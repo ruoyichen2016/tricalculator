@@ -309,6 +309,7 @@ pub struct IncarnumAttack {
 }
 /// Natural attacks never gain iterative attacks from BAB; Second Slam is an explicit exception.
 fn attack_routine(
+    active_abilities: &[String],
     d: &CharacterDraft,
     bab: i32,
     l: &IncarnumLoadout,
@@ -317,13 +318,17 @@ fn attack_routine(
     mongoose: bool,
 ) -> Result<Vec<IncarnumAttack>, String> {
     let ls = class_levels(d);
-    let ranger = ls.get("Ranger").copied().unwrap_or(0);
-    let twf = ranger >= 2 || has_feat(d, "Two-Weapon Fighting") || p.gloves;
-    let improved = ranger >= 6
-        || has_feat(d, "Improved Two-Weapon Fighting")
-        || (p.gloves && twf && (ranger >= 2 || has_feat(d, "Two-Weapon Fighting")));
-    let greater = ranger >= 11 || has_feat(d, "Greater Two-Weapon Fighting");
-    let sneak = (ls.get("Sneak Attack Fighter").copied().unwrap_or(0) + 1) / 2
+    let has = |name: &str| {
+        has_feat(d, name)
+            || active_abilities
+                .iter()
+                .any(|id| id == &name.to_ascii_lowercase().replace(' ', "_"))
+    };
+    let twf = has("Two-Weapon Fighting") || p.gloves;
+    let improved = has("Improved Two-Weapon Fighting") || (p.gloves && has("Two-Weapon Fighting"));
+    let greater = has("Greater Two-Weapon Fighting");
+    let sneak = (ls.get("Rogue").copied().unwrap_or(0) + 1) / 2
+        + (ls.get("Sneak Attack Fighter").copied().unwrap_or(0) + 1) / 2
         + (ls.get("Umbral Disciple").copied().unwrap_or(0) + 1) / 3;
     let precision =
         sneak > 0 && (p.denied_dex || p.flanking) && !p.precision_immune && !p.target_concealment;
@@ -439,6 +444,7 @@ impl Engine {
         if !out.errors.is_empty() {
             return out;
         }
+        let active_abilities = self.evaluate(d).active_abilities;
         let mut budget = TurnBudget::default();
         let mut ended = false;
         let mut mongoose = false;
@@ -516,7 +522,8 @@ impl Engine {
                         if p.target_feet > s.effects.own_turn_reach_feet {
                             return Err("Target outside own-turn melee reach".into());
                         }
-                        let mut attacks = attack_routine(d, bab, &l, &s, p, mongoose)?;
+                        let mut attacks =
+                            attack_routine(&active_abilities, d, bab, &l, &s, p, mongoose)?;
                         if matches!(a, IncarnumAction::PouncingCharge { .. }) {
                             for hit in &mut attacks {
                                 hit.base_bonus += 2;

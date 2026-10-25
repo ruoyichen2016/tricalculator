@@ -164,6 +164,20 @@ fn render(
         }
         out.push_str("</section>");
 
+        if track.eq_ignore_ascii_case("Cleric") {
+            match e.cleric_domain_preparation_options(d) {
+                Ok(options) if !options.is_empty()=>{
+                    out.push_str("<section><h2>Additional domain preparation</h2><p>Preparation candidates only. Record ordinary preparations and their origins first. Selecting a domain-only spell here does not add it to ordinary spells known.</p><form method=post action=/spellcasting>");
+                    for (key,value) in [("id",q.id.clone()),("track",track.clone()),("revision",d.class_play.revision.to_string())] {let _=write!(out,"<input type=hidden name=\"{key}\" value=\"{}\">",escape(&value));}
+                    out.push_str("<label>Domain preparation<select name=spell>");
+                    for option in options {let _=write!(out,"<option value=\"{}\">{} · level {} · {}</option>",escape(&option.spell),escape(&option.spell),option.level,escape(&option.source));}
+                    out.push_str("</select></label>");super::forms::input(&mut out,"Actual preparation and prayer source","domain_preparation_source","","text");super::forms::checked(&mut out,"Actual preparation conditions completed","actual_domain_preparation",false);out.push_str("<button name=op value=prepare_domain>Prepare one additional domain copy</button></form></section>");
+                },
+                Err(error)=>{let _=write!(out,"<p>Domain preparation unavailable: {}</p>",escape(&error));},
+                _=>{},
+            }
+        }
+
         if let Some(s) = list
             .iter()
             .find(|s| s.spell == q.spell && s.known && !s.prohibited)
@@ -204,6 +218,12 @@ fn render(
                     "number",
                 );
                 out.push_str("<button name=\"op\" value=\"prepare\">Record preparations</button>");
+                if track.eq_ignore_ascii_case("Cleric") {
+                    super::forms::input(&mut out,"Actual domain preparation and prayer source","domain_preparation_source","","text");
+                    super::forms::checked(&mut out,"Actual domain preparation conditions completed","actual_domain_preparation",false);
+                    out.push_str("<p>Record ordinary preparations and their slot origins first. This adds one extra domain copy at the selected spell's legal domain level; compatible cure/inflict alternatives require recorded original polarity.</p><button name=\"op\" value=\"prepare_domain\">Prepare one additional domain copy</button>");
+                }
+
             }
             let mut available = Vec::new();
             let state_eff = pcgen_engine::apply_effects(&e.pack, d);
@@ -374,6 +394,12 @@ pub(super) async fn action(
             .ok_or("Missing revision")?;
         if revision != env.character.class_play.revision {
             return Err("Character changed; reload this form".into());
+        }
+        if f.get("op").is_some_and(|op|op=="prepare_domain") {
+            if !q.track.eq_ignore_ascii_case("Cleric") {return Err("Domain preparation uses the Cleric track".into());}
+            env.character=e.prepare_cleric_domain_spell(&env.character,&q.spell,f.get("domain_preparation_source").map(String::as_str).unwrap_or(""),f.contains_key("actual_domain_preparation"))?;
+            state.repository.replace_current(&env).map_err(|error|error.to_string())?;
+            return Ok(("One additional domain copy prepared with its slot origin. No spell was cast.".into(),None));
         }
         if f.get("op").is_some_and(|s| s == "prepare") {
             let copies = f

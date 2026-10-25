@@ -128,6 +128,16 @@ pub fn normalize_pcgen_formula(expression: &str, owner: Option<&str>) -> String 
             }
         }
 
+        if let Some(after) = strip_prefix_ci(rest, "SynergyBonus") {
+            let previous_is_identifier =
+                index > 0 && (bytes[index - 1].is_ascii_alphanumeric() || bytes[index - 1] == b'_');
+            if !previous_is_identifier && !continues_word(after) {
+                out.push_str(pcgen_core::formula_vocab::SKILL_SYNERGY_BONUS);
+                index += "SynergyBonus".len();
+                continue;
+            }
+        }
+
         // Anything else passes through one character at a time.
         let character = rest.chars().next().expect("non-empty");
         out.push(character);
@@ -159,6 +169,18 @@ fn continues_word(after: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn skill_synergy_uses_native_vocabulary_without_matching_substrings() {
+        assert_eq!(
+            normalize_pcgen_formula("SynergyBonus+1", None),
+            "SkillSynergyBonus+1"
+        );
+        assert_eq!(
+            normalize_pcgen_formula("OtherSynergyBonus+SynergyBonusExtra", None),
+            "OtherSynergyBonus+SynergyBonusExtra"
+        );
+    }
 
     #[test]
     fn bare_cl_becomes_the_owning_class() {

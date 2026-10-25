@@ -8,8 +8,8 @@
     },
     "cw_martial": {
       "title": "Complete Warrior",
-      "reference": "data/packs/custom/original/pcgen-BahamutDragon-master/data/35e/wizards_of_the_coast/supplement/complete_warrior/cw_classes.lst",
-      "locator": "Swashbuckler pp.11-12; local cw_abilities.lst."
+      "reference": "https://trowa.big-metto.net/CORE_-_Complete_Warrior.pdf",
+      "locator": "Swashbuckler printed pp.11-12, Table 1-4. Native execution boundaries are recorded in docs/CORE_CLASS_AUDIT.md; progression presence does not establish complete execution."
     },
     "shs_martial": {
       "title": "Shining South",
@@ -826,87 +826,177 @@
             {
               "level": 1,
               "name": "Weapon and Armor Proficiency",
-              "summary": "Swashbucklers are proficient with all simple and martial weapons, and with light armor. Some of the swashbuckler's class features, as noted below, rely on her being no more than lightly armored and unencumbered."
+              "summary": "Simple and martial weapons, light armor; no shield proficiency."
             },
             {
               "level": 1,
               "name": "Weapon Finesse",
-              "summary": "A swashbuckler gains Weapon Finesse as a bonus feat at 1st level even if she does not qualify for the feat."
+              "summary": "Gain Weapon Finesse at class level 1 without its usual prerequisites."
             },
             {
               "level": 2,
               "name": "Grace",
-              "summary": "A swashbuckler gains a +1 competence bonus on Reflex saves at 2nd level. This bonus increases to +2 at 11th level and to +3 at 20th level. A swashbuckler loses this bonus when wearing medium or heavy armor or when carrying a medium or heavy load.  [Cannot use this ability]|PREVARGTEQ:ENCUMBERANCE,1,var(\"COUNT[EQTYPE.ARMOR.IS.MEDIUM]\"),1"
+              "summary": "Competence Reflex bonus +1/+2/+3 at class levels 2/11/20; requires light or no armor and a light load.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified native execution: Grace uses typed competence stacking and recorded armor/load eligibility; critical riders use the shared melee and ability-damage path; Slippery Mind shares one source-bound retry with Rogue grants. Ranged critical delivery, nonspell Enchantment retries and complete class execution remain pending."
+              }
             },
             {
               "level": 3,
               "name": "Insightful Strike",
-              "summary": "At 3rd level, a swashbuckler becomes able to place her finesse attacks where they deal greater damage. She applies her Intelligence bonus (if any) as a bonus on damage rolls (in addition to any Strength bonus she may have) with any light weapon, as well as any other weapon that can be used with Weapon Finesse, such as a rapier, whip, or spiked chain. Targets immune to sneak attacks or critical hits are immune to the swashbuckler's insightful strike. A swashbuckler cannot use this ability when wearing medium or heavy armor or when carrying a medium or heavy load. [+%1 Bonus]|InsightfulStrikeBonus  [Cannot use this ability]|PREVARGTEQ:ENCUMBERANCE,1,var(\"COUNT[EQTYPE.ARMOR.IS.MEDIUM]\"),1"
+              "summary": "Add positive Intelligence to finesse-eligible weapon damage; precision-immune targets and restrictive armor/load exclude it.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified native Insightful Strike uses positive Intelligence, recorded armor/load eligibility, standard finesse-compatible melee/natural weapon profiles and target immunity; it shares critical/DR damage calculation. Acrobatic Skill Mastery permits stressed Jump/Tumble take 10 through the common skill resolver. Custom finesse/precision immunity data, ranged delivery and complete class execution remain pending."
+              }
             },
             {
               "level": 5,
               "name": "Dodge Bonus",
-              "summary": "A swashbuckler is trained at focusing her defenses on a single opponent in melee. During her action, she may designate an opponent and receive a +1 dodge bonus to Armor Class against melee attacks from that opponent. She can select a new opponent on any action. This bonus increases by +1 at every five levels after 5th (+2 at 10th level, +3 at 15th, and +4 at 20th). A swashbuckler loses this bonus when wearing medium or heavy armor or when carrying a medium or heavy load. If the swashbuckler also has the Dodge feat, she need not designate the same target for this ability as for the Dodge feat. (If she designates the same target, the bonuses stack.)  [Cannot use this ability]|PREVARGTEQ:ENCUMBERANCE,1,var(\"COUNT[EQTYPE.ARMOR.IS.MEDIUM]\"),1"
+              "summary": "During an action, choose one opponent for a melee-only dodge AC bonus of +1 per five class levels; armor/load limits apply.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified native opponent designation and attack-specific melee dodge contribution enforce armor/load, Dexterity and current-state restrictions. It is separate from a Dodge feat target. Full hit/miss resolution and externally included AC provenance remain pending."
+              }
             },
             {
               "level": 7,
               "name": "Acrobatic Charge",
-              "summary": "A swashbuckler of 7th level or higher can charge in situations where others cannot. She may charge over difficult terrain that normally slows movement or allies blocking her path. This ability enables her to run down steep stairs, leap down from a balcony, or to tumble over tables to get to her target. Depending on the circumstance, she may still need to make appropriate checks (Jump or Tumble checks, in particular) to successfully move over the terrain."
+              "summary": "Charge through qualifying difficult terrain or allied obstructions; required movement skill checks still apply.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified native full-round land charge executes movement, one equipped-weapon attack with +2 and -2 AC until next actual own turn. Swashbuckler 7 permits declared difficult terrain/allied obstructions. Route geometry, successful traversal/reaction facts, failed movement, other charge modes and full action budgeting remain incomplete."
+              }
             },
             {
               "level": 8,
               "name": "Improved Flanking",
-              "summary": "A swashbuckler of 8th level or higher who is flanking an opponent gains a +4 bonus on attacks instead of a +2 bonus on attacks. (Other characters flanking with the swashbuckler don't gain this increased bonus.)"
+              "summary": "While flanking, use +4 attack instead of +2; the flanking partner does not inherit this increase.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified next-melee flank facts replace the ordinary +2 with +4 for Swashbuckler 8 on native weapon/natural and unwilling touch attack/confirmation rolls. Partner geometry, threat, anti-flanking defenses and full-attack per-strike inputs remain explicit boundaries."
+              }
             },
             {
               "level": 11,
               "name": "Lucky",
-              "summary": "Many swashbucklers live by the credo \"Better lucky than good.\" Once per day, a swashbuckler of 11th level or higher may reroll any failed attack roll, skill check, ability check, or saving throw. The character must take the result of the reroll, even if it's worse than the original roll."
+              "summary": "Once daily, replace a failed attack, skill, ability or saving throw with a mandatory reroll.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified Lucky supports native melee/touch/single-ray/Eldritch Blast attacks, main spell saves, supported poison stages, Slippery Mind retries and source-identified skill/ordinary ability checks, sharing one daily use and mandatory replacement. Other saves, physical ranged weapons, multiple rays, situational modifiers, task consequences, ordering and after-commit replacement remain incomplete."
+              }
             },
             {
               "level": 13,
               "name": "Acrobatic Skill Mastery",
-              "summary": "At 13th level, a swashbuckler becomes so certain in the use of her acrobatic skills that she can use them reliably even under adverse conditions. When making a Jump or Tumble check, a swashbuckler may take 10 even if stress and distractions would normally prevent her from doing so."
+              "summary": "At class level 13, Jump and Tumble may use take 10 despite stress or distractions.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified native Insightful Strike uses positive Intelligence, recorded armor/load eligibility, standard finesse-compatible melee/natural weapon profiles and target immunity; it shares critical/DR damage calculation. Acrobatic Skill Mastery permits stressed Jump/Tumble take 10 through the common skill resolver. Custom finesse/precision immunity data, ranged delivery and complete class execution remain pending."
+              }
             },
             {
               "level": 14,
               "name": "Weakening Critical",
-              "summary": "A swashbuckler of 14th level or higher who scores a critical hit against a creature also deals 2 points of Strength damage to the creature. Creatures immune to critical hits are immune to this effect."
+              "summary": "A confirmed critical adds two Strength damage, subject to critical-hit immunity.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified native execution: Grace uses typed competence stacking and recorded armor/load eligibility; critical riders use the shared melee and ability-damage path; Slippery Mind shares one source-bound retry with Rogue grants. Ranged critical delivery, nonspell Enchantment retries and complete class execution remain pending."
+              }
             },
             {
               "level": 17,
               "name": "Slippery Mind",
-              "summary": "When a swashbuckler reaches 17th level, her mind becomes more difficult to control. If the swashbuckler fails her save against an enchantment spell or effect, she can attempt the save again 1 round later at the same DC (assuming she is still alive). She gets only this one extra chance to succeed at a certain saving throw."
+              "summary": "After failing against Enchantment, gain one retry one round later at the same DC.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified native Swashbuckler/Rogue Slippery Mind grants share one source-bound, delayed spell-save retry. Current save bonuses, eligible Countersong, optional failed-save Lucky replacement, survival checks and source cleanup apply. Nonspell Enchantment and other effect representations remain incomplete."
+              }
             },
             {
               "level": 19,
               "name": "Wounding Critical",
-              "summary": "A swashbuckler of 19th level or higher who scores a critical hit against a creature also deals 2 points of Constitution damage to the creature. (This damage is in addition to the Strength damage dealt by the swashbuckler's weakening critical class feature.) Creatures immune to critical hits are immune to this effect."
+              "summary": "A confirmed critical adds two Constitution damage alongside Weakening Critical, subject to critical-hit immunity.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified native execution: Grace uses typed competence stacking and recorded armor/load eligibility; critical riders use the shared melee and ability-damage path; Slippery Mind shares one source-bound retry with Rogue grants. Ranged critical delivery, nonspell Enchantment retries and complete class execution remain pending."
+              }
             },
             {
               "level": 10,
               "name": "Dodge Bonus",
-              "summary": "+2 dodge AC against the selected opponent."
+              "summary": "During an action, choose one opponent for a melee-only dodge AC bonus of +1 per five class levels; armor/load limits apply.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified native opponent designation and attack-specific melee dodge contribution enforce armor/load, Dexterity and current-state restrictions. It is separate from a Dodge feat target. Full hit/miss resolution and externally included AC provenance remain pending."
+              }
             },
             {
               "level": 15,
               "name": "Dodge Bonus",
-              "summary": "+3 dodge AC against the selected opponent."
+              "summary": "During an action, choose one opponent for a melee-only dodge AC bonus of +1 per five class levels; armor/load limits apply.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified native opponent designation and attack-specific melee dodge contribution enforce armor/load, Dexterity and current-state restrictions. It is separate from a Dodge feat target. Full hit/miss resolution and externally included AC provenance remain pending."
+              }
             },
             {
               "level": 20,
               "name": "Dodge Bonus",
-              "summary": "+4 dodge AC against the selected opponent."
+              "summary": "During an action, choose one opponent for a melee-only dodge AC bonus of +1 per five class levels; armor/load limits apply.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified native opponent designation and attack-specific melee dodge contribution enforce armor/load, Dexterity and current-state restrictions. It is separate from a Dodge feat target. Full hit/miss resolution and externally included AC provenance remain pending."
+              }
             },
             {
               "level": 11,
               "name": "Grace",
-              "summary": "+2 Reflex while lightly armored and lightly loaded."
+              "summary": "Competence Reflex bonus +1/+2/+3 at class levels 2/11/20; requires light or no armor and a light load.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified native execution: Grace uses typed competence stacking and recorded armor/load eligibility; critical riders use the shared melee and ability-damage path; Slippery Mind shares one source-bound retry with Rogue grants. Ranged critical delivery, nonspell Enchantment retries and complete class execution remain pending."
+              }
             },
             {
               "level": 20,
               "name": "Grace",
-              "summary": "+3 Reflex while lightly armored and lightly loaded."
+              "summary": "Competence Reflex bonus +1/+2/+3 at class levels 2/11/20; requires light or no armor and a light load.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified native execution: Grace uses typed competence stacking and recorded armor/load eligibility; critical riders use the shared melee and ability-damage path; Slippery Mind shares one source-bound retry with Rogue grants. Ranged critical delivery, nonspell Enchantment retries and complete class execution remain pending."
+              }
             }
           ],
           "feature_values": [
@@ -930,11 +1020,25 @@
               "level": 1,
               "feat": "Weapon Finesse"
             }
+          ],
+          "proficiencies": [
+            {
+              "level": 1,
+              "weapon_groups": [
+                "Simple",
+                "Martial"
+              ],
+              "weapons": [],
+              "armor": [
+                "light"
+              ],
+              "shields": []
+            }
           ]
         }
       },
       "pending": [
-        "Full class progression and numeric tiers recorded. The martial stress replay executes the Shadow Pounce case; other class-specific encounter abilities are descriptive until their own resolver is provided."
+        "Unverified native class features now have supported execution paths, including equipped-weapon land Acrobatic Charge. This is not complete class execution: failed traversal, other charge modes, other saves and physical-ranged Lucky, situational checks/tasks, full attack-aware AC, per-strike full-attack/charge-flank choices, custom finesse/precision immunity data and nonspell Enchantment retries remain incomplete. No tests, compilation checks or audits have run."
       ]
     },
     {

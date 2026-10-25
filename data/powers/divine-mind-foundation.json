@@ -1,0 +1,79 @@
+{
+  "format": "gladius.powers/1",
+  "powers": [
+    {
+      "power": "force_screen",
+      "name": "Force Screen",
+      "mantle": "Force",
+      "level": 1,
+      "base_cost": 1,
+      "duration_seconds_per_level": 60,
+      "display": "Auditory",
+      "source": "Revised SRD, Force Screen: https://www.d20srd.org/srd/psionic/powers/forceScreen.htm; Complete Psionic, Force mantle in pp.66-71, Ardent pp.5-8 and Divine Mind pp.9-10. The manifesting class and actual learning provenance are stored separately from these shared power mechanics.",
+      "effect": {
+        "kind": "force_shield",
+        "base_bonus": 4,
+        "additional_points_per_bonus": 4
+      }
+    },
+    {
+      "power": "vigor",
+      "name": "Vigor",
+      "mantle": "Physical Power",
+      "level": 1,
+      "base_cost": 1,
+      "duration_seconds_per_level": 60,
+      "display": "Material and olfactory",
+      "source": "Revised SRD, Vigor: https://www.d20srd.org/srd/psionic/powers/vigor.htm; Complete Psionic, Physical Power mantle p.71, Ardent pp.5-8 and Divine Mind pp.9-10. The manifesting class and actual learning provenance are stored separately from these shared power mechanics.",
+      "effect": {
+        "kind": "vigor",
+        "base_temporary_hp": 5,
+        "temporary_hp_per_additional_point": 5
+      }
+    },
+    {
+      "power": "burst",
+      "name": "Burst",
+      "mantle": "",
+      "level": 1,
+      "base_cost": 1,
+      "duration_seconds_per_level": 0,
+      "fixed_duration_seconds": 6,
+      "display": "Auditory",
+      "source": "Revised SRD Burst: https://www.d20srd.org/srd/psionic/powers/burst.htm; Complete Psionic pp.65-66 Lurk power list.",
+      "effect": {
+        "kind": "land_speed",
+        "feet": 10
+      }
+    },
+    {
+      "power": "chameleon",
+      "name": "Chameleon",
+      "mantle": "",
+      "level": 1,
+      "base_cost": 1,
+      "duration_seconds_per_level": 600,
+      "display": "Olfactory",
+      "source": "Revised SRD Chameleon: https://www.d20srd.org/srd/psionic/powers/chameleon.htm; Complete Psionic pp.65-66 Lurk list.",
+      "effect": {
+        "kind": "hide_enhancement",
+        "bonus": 10
+      }
+    },
+    {
+      "power": "offensive_precognition",
+      "name": "Precognition, Offensive",
+      "mantle": "",
+      "level": 1,
+      "base_cost": 1,
+      "duration_seconds_per_level": 60,
+      "display": "Material and visual",
+      "source": "Revised SRD Precognition, Offensive: https://www.d20srd.org/srd/psionic/powers/precognitionOffensive.htm; Complete Psionic pp.65-66 Lurk list.",
+      "effect": {
+        "kind": "attack_insight",
+        "base_bonus": 1,
+        "points_per_bonus": 3
+      }
+    }
+  ]
+}

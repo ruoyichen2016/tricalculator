@@ -578,3 +578,32 @@ fn template_region_gates_preregion_by_prefix() {
     assert!(!chosen.variables.contains_key("SubregionOnly"));
     assert_eq!(chosen.variables.get("NotWrong").copied(), Some(2));
 }
+
+#[test]
+fn virtual_grants_ignore_feat_prerequisites_but_keep_grant_conditions() {
+    for (grant, expected) in [
+        ("FEAT|VIRTUAL|Agile Feat", true),
+        ("FEAT|AUTOMATIC|Agile Feat", false),
+        ("FEAT|VIRTUAL|Agile Feat|PRELEVEL:MIN=2", false),
+    ] {
+        let records = vec![
+            record("RACE", "Human", &[("ABILITY", grant)]),
+            record("FEAT", "Agile Feat", &[("PRESTAT", "1,DEX=17")]),
+        ];
+        let (pack, _) = lower_records(Some("35e".into()), vec![], &records);
+        let e = Engine::new(pack);
+        let d = CharacterDraft {
+            race_id: "Human".into(),
+            stats: [("DEX".into(), 10)].into(),
+            ..Default::default()
+        };
+        assert_eq!(
+            e.evaluate(&d)
+                .active_abilities
+                .iter()
+                .any(|a| a == "agile_feat"),
+            expected,
+            "{grant}"
+        );
+    }
+}

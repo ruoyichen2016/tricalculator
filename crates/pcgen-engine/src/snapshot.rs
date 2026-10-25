@@ -10,6 +10,10 @@ use std::collections::{BTreeMap, BTreeSet};
 /// Derived state for one companion owned by the character.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct CompanionSnapshot {
+    #[serde(default)]
+    pub animal_statistics:Option<pcgen_core::druid::AnimalCompanionStatistics>,
+    #[serde(default)]
+    pub bonus_tricks:u32,
     pub companion_type: String,
     pub master_level: u32,
     #[serde(default)]
@@ -100,7 +104,7 @@ impl CharacterSnapshot {
 impl Serialize for CharacterSnapshot {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeStruct;
-        let mut output = serializer.serialize_struct("CharacterSnapshot", 80)?;
+        let mut output = serializer.serialize_struct("CharacterSnapshot", 82)?;
         output.serialize_field("validity", &self.validity())?;
         output.serialize_field("rule_gaps", &self.rule_gaps)?;
         output.serialize_field("spell_access", &self.available(&self.spell_access))?;
@@ -136,6 +140,7 @@ impl Serialize for CharacterSnapshot {
         output.serialize_field("saves", &self.available(&self.saves))?;
         output.serialize_field("skills", &self.available(&self.skills))?;
         output.serialize_field("attack_bonuses", &self.available(&self.attack_bonuses))?;
+        output.serialize_field("insight_bonuses", &self.available(&self.insight_bonuses))?;
         output.serialize_field("caster_levels", &self.available(&self.caster_levels))?;
         output.serialize_field(
             "caster_level_bonus",
@@ -165,6 +170,7 @@ impl Serialize for CharacterSnapshot {
             &self.available(&self.manifester_levels),
         )?;
         output.serialize_field("powers_known", &self.available(&self.powers_known))?;
+        output.serialize_field("powers_unavailable", &self.available(&self.powers_unavailable))?;
         output.serialize_field("ability_lists", &self.available(&self.ability_lists))?;
         output.serialize_field("ability_pools", &self.available(&self.ability_pools))?;
         output.serialize_field(
@@ -263,6 +269,10 @@ pub struct CharacterSnapshot {
     /// Typed attack bonus totals keyed by canonical target (e.g.
     /// `COMBAT.TOHIT`, `WEAPON.TOHIT`, `WEAPONPROF=Longbow.TOHIT`).
     pub attack_bonuses: BTreeMap<String, i32>,
+    /// Positive competing Insight components already included in native totals.
+    /// Explicitly stacking exceptions remain additive and are excluded here.
+    /// Attack selectors are unchanged; saves/skills use SAVE./SKILL. prefixes.
+    pub insight_bonuses: BTreeMap<String, i32>,
     pub caster_levels: BTreeMap<String, i32>,
     /// Max caster level contribution from active domain grants such as
     /// ``DOMAINGRANTS:You cast law spells at +1 caster level.``.
@@ -292,6 +302,9 @@ pub struct CharacterSnapshot {
     pub manifester_levels: BTreeMap<String, i32>,
     /// Psionic powers available/known per manifester class at current level.
     pub powers_known: BTreeMap<String, Vec<String>>,
+    /// Explicit active access losses; learning history is retained separately.
+    /// Currently implemented for acquisition-backed sole Lurk, Ardent or Divine Mind tracks.
+    pub powers_unavailable:BTreeMap<String,Vec<String>>,
     /// `ABILITYLIST` membership keyed by ability-category id.
     pub ability_lists: BTreeMap<String, Vec<String>>,
     /// `POOL` points keyed by ability-category id, resolved from variables.
@@ -443,7 +456,8 @@ pub fn uncanny_dodge_classes(active_abilities: &[String]) -> (Vec<String>, Vec<S
 pub struct TurningSnapshot {
     /// Effective turning level.  A cleric uses her cleric level; a paladin
     /// turns "as a cleric of three levels lower", and a multiclass character
-    /// uses "her cleric level plus her paladin level minus 3".
+    /// uses "her cleric level plus her paladin level minus 3". Current native
+    /// negative levels reduce the effective result, with a floor of zero.
     pub level: u32,
     /// Positive or negative energy, or a choice the player still has to make.
     pub mode: TurningMode,

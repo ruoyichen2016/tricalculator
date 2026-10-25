@@ -3,7 +3,7 @@
   "sources": {
     "joker_cd": {
       "title": "Complete Divine",
-      "reference": "data/packs/custom/original/pcgen-BahamutDragon-master/data/35e/wizards_of_the_coast/supplement/complete_divine/cd_classes.lst",
+      "reference": "https://dtdnd.neocities.org/books/player/CompleteDivine.pdf",
       "locator": "Named class and companion abilities records. Ability prose takes precedence over malformed ANY advancement and missing bonus-feat grants. Complete Divine pp.6-10,26-28; Book of Exalted Deeds pp.61-62; Players Guide to Faerun pp.75-77."
     },
     "joker_be": {
@@ -15,6 +15,11 @@
       "title": "Players Guide To Faerun",
       "reference": "data/packs/custom/original/pcgen-BahamutDragon-master/data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/players_guide_to_faerun/pg_classes.lst",
       "locator": "Named class and companion abilities records. Ability prose takes precedence over malformed ANY advancement and missing bonus-feat grants. Complete Divine pp.6-10,26-28; Book of Exalted Deeds pp.61-62; Players Guide to Faerun pp.75-77."
+    },
+    "cd_favored_soul_features": {
+      "title": "Complete Divine: Favored Soul class features",
+      "reference": "https://dtdnd.neocities.org/books/player/CompleteDivine.pdf",
+      "locator": "Printed p.8: Deity's Weapon Focus and Energy Resistance. Printed p.10: Deity's Weapon Specialization, Wings and Damage Reduction. Source-bound native metadata and separately documented execution consumers."
     }
   },
   "rules": [
@@ -156,6 +161,52 @@
               "divine_unless_on": [],
               "target_class": "Favored Soul",
               "power": "divine"
+            }
+          ],
+          "feature_values": [
+            {
+              "at_level": 5,
+              "name": "Energy Resistance",
+              "values": {
+                "resistance": "10",
+                "choices": "min(3,floor(CLASSLEVEL/5))"
+              },
+              "classification": {
+                "kind": "extraordinary",
+                "source": "Complete Divine printed p.8, Favored Soul: Energy Resistance. https://dtdnd.neocities.org/books/player/CompleteDivine.pdf"
+              }
+            },
+            {
+              "at_level": 17,
+              "name": "Wings",
+              "values": {
+                "speed_feet": "60"
+              },
+              "classification": {
+                "kind": "extraordinary",
+                "source": "Complete Divine printed p.10, Favored Soul: Wings. https://dtdnd.neocities.org/books/player/CompleteDivine.pdf"
+              }
+            },
+            {
+              "at_level": 20,
+              "name": "Damage Reduction",
+              "values": {
+                "amount": "10"
+              },
+              "classification": {
+                "kind": "supernatural",
+                "source": "Complete Divine printed p.10, Favored Soul: Damage Reduction. https://dtdnd.neocities.org/books/player/CompleteDivine.pdf"
+              }
+            },
+            {
+              "at_level": 3,
+              "name": "Deity's Weapon Focus",
+              "values": {}
+            },
+            {
+              "at_level": 12,
+              "name": "Deity's Weapon Specialization",
+              "values": {}
             }
           ]
         },
@@ -1331,15 +1382,26 @@
     "Shield": {
       "range": "personal",
       "spellguard_defensive": true,
-      "duration": "1 minute/level",
+      "duration": "1 minute/level (D)",
       "instantaneous": false,
       "discharged": false,
       "targets_creatures": true,
       "harmless_or_willing": true,
+      "verbal": true,
       "somatic": true,
       "material_cost_gp": 0,
       "xp_cost": 0,
       "hit_point_damage": false,
+      "affects_objects": false,
+      "defense": {
+        "save": "none",
+        "on_save": "none",
+        "harmless": true,
+        "spell_resistance": false
+      },
+      "impact": {
+        "kind": "shield"
+      },
       "targeting": {
         "living_only": false,
         "allied_only": false,

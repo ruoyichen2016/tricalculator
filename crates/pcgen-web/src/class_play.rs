@@ -504,7 +504,208 @@ pub(super) async fn commit(
                 env.pcc.as_deref().ok_or("Missing rules")?,
             ),
         )?;
-        let facts = if ["necro_lich", "necro_negative_day"].contains(&value(&fields, "op")?) {
+        let facts = if value(&fields,"op")? == "magic_mantle_umd_reconcile" {
+            env.character=engine.reconcile_magic_mantle_umd(&env.character,super::forms::number(&fields,"prior_points")?,value(&fields,"source")?,fields.contains_key("complete_actual_purchases"))?;
+            vec!["Original Magic-mantle UMD purchase evidence and one-time additional ranks recorded. No skill points were refunded or created; historical purchases were not reconstructed from current ranks.".into()]
+        } else if matches!(value(&fields,"op")?,"ardent_learning_level"|"ardent_mantle_select"|"ardent_power_select"|"ardent_priority_decide") {
+            env.character=super::ardent_forms::execute(&engine,&env.character,&fields)?;
+            vec!["Ardent acquisition recorded with its actual learning context and source. Known powers and mantle priorities retain their original acquisition history; no power was manifested and no power points were recovered.".into()]
+        } else if value(&fields,"op")? == "divine_mind_patron" {
+            env.character=engine.select_divine_mind_patron(&env.character,value(&fields,"deity")?,value(&fields,"source")?)?;
+            vec!["Divine Mind patron and alignment qualification recorded; no mantle, power or power points granted by this choice.".into()]
+        } else if value(&fields,"op")? == "divine_mind_power" {
+            env.character=engine.select_divine_mind_power(&env.character,super::forms::number(&fields,"slot")?,value(&fields,"mantle")?,value(&fields,"power")?,value(&fields,"source")?)?;
+            vec!["Divine Mind known power recorded with its native definition, mantle, acquisition slot and source; no manifestation or power-point recovery occurred.".into()]
+        } else if value(&fields,"op")? == "divine_mind_mantle" {
+            env.character=engine.select_divine_mind_mantle(&env.character,super::forms::number(&fields,"slot")?,value(&fields,"mantle")?,value(&fields,"source")?)?;
+            vec!["Divine Mind mantle selection recorded against its deity assignment and acquired slot; no aura activated and no power learned.".into()]
+        } else if value(&fields,"op")? == "writing_inscription_complete" {
+            env.character=engine.complete_wu_jen_inscription(&env.character,value(&fields,"writing_id")?,value(&fields,"source")?,fields.contains_key("actual_writing_and_access"))?;
+            vec!["Inscription completed: copied spell recorded without prepared copies; reserved materials consumed once; the corresponding source scroll spell consumed when applicable. Source spellbooks remain intact.".into()]
+        } else if value(&fields,"op")? == "writing_borrowed_prepare" {
+            env.character=engine.prepare_wu_jen_from_borrowed_book_check(&env.character,value(&fields,"writing_id")?,if fields.contains_key("take_ten") {None} else {Some(super::forms::number(&fields,"die")?)},!fields.contains_key("actual_quiet"),fields.get("school_modifier").filter(|value|!value.trim().is_empty()).map(|value|value.parse::<i32>().map_err(|_|"Invalid specialist modifier")).transpose()?.unwrap_or(0),fields.contains_key("included_school_modifier"),value(&fields,"source")?,fields.contains_key("actual_preparation"))?;
+            vec!["Borrowed-book preparation attempt recorded. Success adds one ordinary prepared copy; failure adds none and prevents another attempt from the same physical source until the next actual day. The book's ownership and access are unchanged.".into()]
+        } else if value(&fields,"op")? == "writing_reconstruction_complete" {
+            env.character=engine.complete_wu_jen_book_reconstruction(&env.character,value(&fields,"writing_id")?,value(&fields,"source")?,fields.contains_key("actual_work_and_access"))?;
+            vec!["Book reconstruction completed: receiving-book entry recorded, actual reserved materials consumed once, and one prepared copy expended without casting.".into()]
+        } else if value(&fields,"op")? == "scout_bonus_feat" {
+            env.character=engine.select_scout_bonus_feat_with_target(&env.character,super::forms::number(&fields,"slot")?,value(&fields,"feat")?,
+                fields.get("skill_target").map(|value|value.trim()).filter(|value|!value.is_empty()))?;
+            vec!["Scout class bonus feat and recording-time prerequisites stored".into()]
+        } else if value(&fields,"op")? == "knight_bonus_feat" {
+            let feat=serde_json::from_value(serde_json::Value::String(value(&fields,"feat")?.into())).map_err(|_|"Invalid Knight bonus feat")?;
+            env.character=engine.select_knight_bonus_feat(&env.character,super::forms::number(&fields,"slot")?,feat)?;
+            vec!["Knight class bonus feat and recording-time prerequisites stored".into()]
+        } else if value(&fields,"op")? == "animal_companion_feat" {
+            env.character=engine.select_companion_feat(&env.character,super::forms::number(&fields,"hit_dice")?,value(&fields,"feat")?)?;
+            vec!["Companion feat and acquisition prerequisites recorded".into()]
+        } else if value(&fields,"op")? == "animal_companion_skills" {
+            let mut purchases=std::collections::BTreeMap::new();
+            for line in value(&fields,"purchases")?.lines().map(str::trim).filter(|line|!line.is_empty()) {
+                let (name,points)=line.split_once('=').ok_or("Use Skill=points for each purchase")?;
+                let points=points.trim().parse().map_err(|_|"Invalid skill point amount")?;
+                if purchases.insert(name.trim().to_string(),points).is_some() {return Err("Duplicate skill purchase".into());}
+            }
+            env.character=engine.allocate_companion_skills(&env.character,super::forms::number(&fields,"hit_dice")?,purchases)?;
+            vec!["Companion skill-point history recorded".into()]
+        } else if value(&fields,"op")? == "animal_companion_ability_increase" {
+            let ability=serde_json::from_value(serde_json::Value::String(value(&fields,"ability")?.into())).map_err(|_|"Invalid companion ability")?;
+            env.character=engine.select_companion_ability_increase(&env.character,super::forms::number(&fields,"hit_dice")?,ability)?;
+            vec!["Acquired companion ability increase recorded".into()]
+        } else if value(&fields,"op")? == "animal_companion_base_profile" {
+            env.character=super::druid_forms::configure_base(&engine,&env.character,&fields)?;
+            vec!["Companion base profile and bonus Hit Dice recorded".into()]
+        } else if value(&fields,"op")? == "animal_companion_trick" {
+            let trick=serde_json::from_value(serde_json::Value::String(value(&fields,"trick")?.into())).map_err(|_|"Invalid companion trick")?;
+            env.character=engine.learn_companion_bonus_trick(&env.character,trick,fields.contains_key("scent"))?;
+            vec!["Permanent animal companion bonus trick selected".into()]
+        } else if value(&fields,"op")? == "animal_companion_ceremony_complete" {
+            env.character=engine.complete_companion_ceremony(&env.character,fields.contains_key("uninterrupted"))?;
+            vec!["Animal companion replacement ceremony completed".into()]
+        } else if value(&fields,"op")? == "animal_companion_configure" {
+            let race_id=fields.get("companion_race").filter(|text|!text.trim().is_empty()).map(|text|text.trim().to_string());
+            let selection=pcgen_core::druid::AnimalCompanionSelection {
+                base_profile:None,
+                bonus_tricks:vec![],actor_id:fields.get("companion_actor").filter(|text|!text.trim().is_empty()).map(|text|text.trim().into()),
+                species:value(&fields,"species")?.into(),race_id,aquatic_campaign:fields.contains_key("aquatic_campaign"),
+            };
+            if fields.get("companion_mode").is_some_and(|mode|mode=="ceremony") {
+                let result=engine.begin_companion_ceremony(&env.character,selection)?;
+                env.character.class_play=result.state;
+                result.facts
+            } else {
+                env.character=engine.configure_animal_companion(&env.character,selection)?;
+                vec!["Animal companion configuration saved".into()]
+            }
+        } else if value(&fields,"op")? == "monk_bonus_feat" {
+            let feat=serde_json::from_value(serde_json::Value::String(value(&fields,"feat")?.into()))
+                .map_err(|_|"Invalid Monk bonus feat")?;
+            env.character=engine.select_monk_bonus_feat(&env.character,feat)?;
+            vec!["Monk bonus feat recorded; ordinary prerequisites waived".into()]
+        } else if value(&fields,"op")? == "skill_mastery_select" {
+            env.character = super::rogue_forms::mastery(&engine,&env.character,&fields)?;
+            vec!["Skill Mastery selection recorded".into()]
+        } else if value(&fields,"op")? == "warlock_invocation_learn" {
+            let old=fields.get("replace_old").map(|value|value.trim()).filter(|value|!value.is_empty());
+            let new=fields.get("replace_new").map(|value|value.trim()).filter(|value|!value.is_empty());
+            let replacement=match (old,new) {
+                (None,None)=>None,
+                (Some(old),Some(new))=>Some(pcgen_core::warlock::InvocationReplacement {old:old.into(),new:new.into()}),
+                _=>return Err("Supply both old and new invocations for an optional replacement".into()),
+            };
+            env.character=engine.learn_warlock_invocation(&env.character,value(&fields,"learned_invocation")?,replacement)?;
+            vec!["Warlock invocation learning and optional replacement recorded at the next acquisition level; selection does not activate an effect".into()]
+        } else if value(&fields,"op")? == "warlock_imbue_spell" {
+            let die=fields.get("imbue_die").filter(|value|!value.trim().is_empty()).map(|value|value.parse().map_err(|_|"Invalid Imbue Item d20")).transpose()?;
+            let request=pcgen_core::warlock::ImbueSpellRequest {
+                project:value(&fields,"project")?.into(),creation_feat:value(&fields,"creation_feat")?.into(),spell:value(&fields,"required_spell")?.into(),
+                spell_level:value(&fields,"required_level")?.parse().map_err(|_|"Invalid crafting spell level")?,divine:fields.contains_key("divine"),die,
+            };
+            env.character=engine.attempt_warlock_imbue_spell(&env.character,&request)?;
+            let attempt=env.character.warlock_imbue_item.attempts.last().ok_or("Imbue Item attempt unavailable")?;
+            vec![format!("Imbue Item {} vs DC {}; success {}. Only the spell prerequisite is adjudicated; no item, gp or XP transaction is created.",attempt.total,attempt.dc,attempt.succeeded)]
+        } else if value(&fields,"op")? == "warlock_energy_select" {
+            let energy=|key:&str|->Result<pcgen_core::magic::Energy,String>{
+                serde_json::from_value(serde_json::Value::String(value(&fields,key)?.into())).map_err(|_|"Invalid Warlock energy type".into())
+            };
+            env.character=engine.select_warlock_energy_resistance(&env.character,[energy("first_energy")?,energy("second_energy")?])?;
+            vec!["Permanent Warlock energy resistance types recorded".into()]
+        } else if value(&fields,"op")? == "dragon_totem_begin" {
+            env.character=engine.begin_dragon_totem_ritual(&env.character,value(&fields,"new_totem")?,value(&fields,"mentor")?,value(&fields,"mentor_level")?.parse().map_err(|_|"Invalid mentor class level")?,value(&fields,"mentor_totem")?,value(&fields,"mentor_source")?)?;
+            vec!["Totem-change ritual begun. Record seven distinct daily mentor expenditures; current totem is unchanged until completion.".into()]
+        } else if value(&fields,"op")? == "dragon_totem_day" {
+            env.character=engine.record_dragon_totem_ritual_day(&env.character,fields.contains_key("all_vitality_expended"),value(&fields,"expenditure_source")?)?;
+            vec!["Completed mentor expenditure recorded for this ritual day. No self resource or duplicate healing was applied.".into()]
+        } else if value(&fields,"op")? == "dragon_totem_end" {
+            env.character=engine.end_dragon_totem_ritual(&env.character,value(&fields,"end_reason")?)?;
+            vec!["Ritual ended; expenditure history retained without refund.".into()]
+        } else if value(&fields,"op")? == "dragon_totem_complete" {
+            let mut focus=std::collections::BTreeMap::new();
+            for slot in [2,8,16] {if env.character.level_in_class("Dragon Shaman")>=slot {focus.insert(slot,value(&fields,&format!("focus_{slot}"))?.into());}}
+            env.character=engine.complete_dragon_totem_ritual(&env.character,&focus)?;
+            vec!["Week-long totem ritual completed. New totem and class Skill Focus choices applied together; existing spell durations and resource expenditure remain.".into()]
+        } else if value(&fields,"op")? == "ranger_style_select" {
+            env.character=engine.select_core_ranger_combat_style(&env.character,value(&fields,"style")?,fields.contains_key("at_acquisition"))?;
+            vec!["Core Ranger combat style acquired at level 2. Existing native tier/equipment predicates control its virtual feat benefits; no ordinary feat slot was spent.".into()]
+        } else if value(&fields,"op")? == "dragon_skill_focus_select" {
+            let slot=value(&fields,"slot")?.parse().map_err(|_|"Invalid Dragon Shaman Skill Focus slot")?;
+            env.character=engine.select_dragon_skill_focus(&env.character,slot,value(&fields,"skill")?,fields.contains_key("at_acquisition"))?;
+            vec!["Dragon Shaman Skill Focus acquired without spending an ordinary feat slot.".into()]
+        } else if value(&fields,"op")? == "draconic_aura_learn" {
+            let aura=serde_json::from_value(serde_json::Value::String(value(&fields,"aura")?.into())).map_err(|_|"Invalid Draconic Aura")?;
+            env.character=engine.learn_draconic_aura(&env.character,aura,fields.contains_key("at_acquisition"))?;
+            vec!["Draconic Aura acquired. Known-aura capacity is enforced.".into()]
+        } else if value(&fields,"op")? == "hamper_magic_select" {
+            env.character=engine.select_spellthief_hamper_magic(&env.character,fields.contains_key("replace_at_three"))?;
+            vec!["Hamper Magic selected; energy-resistance and SLA theft are replaced.".into()]
+        } else if value(&fields,"op")? == "trickster_select" {
+            env.character=engine.select_spellthief_trickster(&env.character,fields.contains_key("replace_trickster_features"))?;
+            vec!["Trickster selected at character creation: reduced skill budget/list, no Spellthief Trapfinding, initial Sneak Attack die only, Bard daily/known casting progression and combined spell lists. Historical acquisition remains unsupported.".into()]
+        } else if value(&fields,"op")? == "spellskill_select" {
+            env.character=engine.select_spellthief_spellskill(&env.character,fields.contains_key("replace_casting_at_four"))?;
+            vec!["Spellskill selected in place of native Spellthief spells known and daily casting; stolen-spell casting is retained.".into()]
+        } else if value(&fields,"op")? == "spelleater_select" {
+            env.character=engine.select_spellthief_spelleater(&env.character,fields.contains_key("replace_absorb"))?;
+            vec!["Spelleater selected in place of Absorb Spell. Stored-energy healing and level-12 remedies are available, including supported Restoration recovery components. Historical experience-level restoration remains incomplete.".into()]
+        } else if value(&fields,"op")? == "cursed_blow_select" {
+            env.character=engine.select_spellthief_cursed_blow(&env.character,fields.contains_key("replace_sneak_at_five"))?;
+            vec!["Cursed Blow selected: the level-5 Sneak Attack increase is surrendered. Curse execution and the printed save/duration ambiguities remain unresolved.".into()]
+        } else if value(&fields,"op")? == "hexblade_bonus_feat" {
+            env.character=engine.select_hexblade_bonus_feat_with_school(&env.character,super::forms::number(&fields,"slot")?,value(&fields,"feat")?,fields.get("school").map(String::as_str).filter(|school|!school.trim().is_empty()))?;
+            vec!["Hexblade bonus feat acquired in its dedicated class slot; normal prerequisites apply. The grant is retained after loss of spells and supernatural powers.".into()]
+        } else if value(&fields,"op")? == "hexblade_familiar_departure" {
+            env.character=engine.record_hexblade_familiar_departure(&env.character,value(&fields,"departure_source")?,fields.contains_key("actually_departed"))?;
+            vec!["The ex-Hexblade's ordinary animal has actually departed. This is not a familiar death or voluntary dismissal and does not apply their XP loss.".into()]
+        } else if value(&fields,"op")? == "hexblade_familiar_loss" {
+            let died=match value(&fields,"loss_kind")? {"death"=>true,"dismissal"=>false,_=>return Err("Choose death or dismissal".into())};
+            env.character=engine.lose_hexblade_familiar(&env.character,died,number(&fields,"fortitude_die")?,value(&fields,"event_source")?,number(&fields,"days_per_year")?,value(&fields,"calendar_source")?)?;
+            vec!["Familiar loss resolved against DC 15 Fortitude; native advancement XP reduced with a zero floor. Familiar removed and calendar-specific year-and-day replacement waiting period recorded. Any resulting character-level loss still requires advancement reconciliation.".into()]
+        } else if value(&fields,"op")? == "hexblade_familiar_restore" {
+            env.character=engine.restore_hexblade_familiar(&env.character,value(&fields,"resurrection_source")?,fields.contains_key("completed_resurrection"))?;
+            vec!["The same slain familiar returned from a recorded completed resurrection. No familiar level or Constitution penalty and no reimbursement of the master's XP. This does not cast or pay for resurrection.".into()]
+        } else if value(&fields,"op")? == "hexblade_familiar_begin" {
+            env.character=engine.begin_hexblade_familiar_ritual(&env.character,value(&fields,"species")?,value(&fields,"payment_source")?,fields.contains_key("materials_paid"))?;
+            vec!["Hexblade familiar ritual begun; external 100 gp material expenditure recorded. Complete 24 uninterrupted hours before acquisition.".into()]
+        } else if value(&fields,"op")? == "hexblade_familiar_interrupt" {
+            env.character=engine.interrupt_hexblade_familiar_ritual(&env.character)?;
+            vec!["Familiar ritual interrupted; no familiar acquired or automatic material refund applied.".into()]
+        } else if value(&fields,"op")? == "hexblade_familiar_complete" {
+            env.character=engine.complete_hexblade_familiar_ritual(&env.character,fields.contains_key("uninterrupted"))?;
+            vec!["Hexblade familiar acquired after the timed ritual. Native loss and recorded resurrection are available; actor-body synchronization and resulting character-level loss remain incomplete.".into()]
+        } else if value(&fields,"op")? == "spirit_retrieval_commit" {
+            let choices=super::spirit_shaman_forms::retrieval_choices(&fields)?;
+            env.character=engine.commit_spirit_retrieval_variants(&env.character,&choices)?;
+            vec!["Daily Spirit Shaman variants committed once; apply the separate recent-cast-aware recovery at this completion time.".into()]
+        } else if value(&fields,"op")? == "wizard_specialization" {
+            let school=fields.get("school").map(String::as_str).filter(|name|!name.trim().is_empty());
+            let prohibited=value(&fields,"prohibited")?.split(';').map(str::trim).filter(|name|!name.is_empty()).map(str::to_string).collect::<Vec<_>>();
+            env.character=engine.select_wizard_specialization(&env.character,school,&prohibited,value(&fields,"source")?,fields.contains_key("actual_acquisition"))?;
+            vec!["Permanent actual Wizard-1 school choice recorded.".into()]
+        } else if value(&fields,"op")? == "wizard_level_book" {
+            let selected=value(&fields,"spells")?.split(';').map(str::trim).filter(|name|!name.is_empty()).map(str::to_string).collect::<Vec<_>>();
+            env.character=engine.acquire_wizard_level_book_spells(&env.character,value(&fields,"book")?,&selected,value(&fields,"source")?,fields.contains_key("actual_acquisition"))?;
+            vec!["Two actual Wizard-level book spells recorded unprepared; no slots refreshed.".into()]
+        } else if value(&fields,"op")? == "wizard_initial_book" {
+            let selected=value(&fields,"spells")?.split(';').map(str::trim).filter(|name|!name.is_empty()).map(str::to_string).collect::<Vec<_>>();
+            env.character=engine.acquire_wizard_initial_book(&env.character,value(&fields,"book")?,&selected,value(&fields,"source")?,fields.contains_key("actual_acquisition"))?;
+            vec!["Initial Wizard book recorded with unprepared native spells; no slots refreshed.".into()]
+        } else if value(&fields,"op")? == "core_spontaneous_learn" {
+            let old=fields.get("replace").map(String::as_str).filter(|value|!value.trim().is_empty());
+            env.character=engine.learn_core_spontaneous_spell(&env.character,value(&fields,"track")?,value(&fields,"spell")?,old,value(&fields,"source")?,fields.contains_key("at_acquisition"))?;
+            vec!["Actual core spontaneous spell acquisition recorded; no daily slots refreshed.".into()]
+        } else if value(&fields,"op")? == "hexblade_learn" {
+            let old=fields.get("replace").map(String::as_str).filter(|value|!value.trim().is_empty());
+            env.character=engine.learn_hexblade_spell(&env.character,value(&fields,"spell")?,old,fields.contains_key("at_acquisition"))?;
+            vec!["Hexblade spell acquisition or class-level exchange recorded. Spell-effect execution and historical acquisition remain incomplete.".into()]
+        } else if value(&fields,"op")? == "spellthief_learn" {
+            let old=fields.get("replace").map(String::as_str).filter(|value|!value.trim().is_empty());
+            let list_level=fields.get("list_level").filter(|value|!value.trim().is_empty()).map(|value|value.parse::<u32>().map_err(|_|"Invalid combined-list spell level")).transpose()?;
+            env.character=engine.learn_spellthief_spell_at_list_level(&env.character,value(&fields,"spell")?,old,fields.contains_key("at_acquisition"),list_level)?;
+            vec!["Spellthief own-spell acquisition/replacement recorded".into()]
+        } else if value(&fields, "op")? == "favored_enemy_select" {
+            env.character = super::favored_enemy_forms::select(&engine, &env.character, &fields)?;
+            vec!["Favored enemy acquired".into()]
+        } else if ["necro_lich", "necro_negative_day"].contains(&value(&fields, "op")?) {
             let (character, facts) =
                 super::necromancy_forms::character_change(&engine, &env.character, &fields)?;
             env.character = character;

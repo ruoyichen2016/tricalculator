@@ -55,21 +55,23 @@ fn no_reassert(s: &mut ControlledSpell) {
         end_spell(s, "Concentration ended");
     }
 }
+/// End original self concentration once; existing duration tails are preserved.
+pub(crate) fn end_incompatible_attention(state:&mut ClassPlay) {
+    if !crate::combat::condition(state,"self","nauseated") && state.encounter.rage.is_none() {return;}
+    for spell in state.spells.values_mut().filter(|spell|spell.ended.is_none() && spell.concentration && spell.original_caster=="self" && spell.controller==SpellController::Original && spell.tail_remaining.is_none()) {
+        no_reassert(spell);
+    }
+    if !crate::spirit_detection::detection_is_guided(&state,"detect_magic") {state.tactics.spellthief_detect_magic=None;}
+    if !crate::spirit_detection::detection_is_guided(&state,"detect_evil") {state.tactics.paladin_evil_detection=None;}
+    crate::bard::end_concentrating_music(state);
+}
+
 impl Engine {
     pub fn air_pool(&self, draft: &CharacterDraft) -> Result<AirPool, String> {
-        let has = draft.domains.iter().any(|d| d.eq_ignore_ascii_case("Air"))
-            || crate::engine::effective_class_levels(&self.pack, draft)
-                .iter()
-                .any(|l| {
-                    crate::magic::class_magic(&self.pack, &l.class_id).is_some_and(|m| {
-                        m.domains
-                            .iter()
-                            .any(|d| d.domain == "Air" && l.level >= d.level)
-                    })
-                });
-        if !has {
-            return Err("Air domain is not acquired".into());
-        }
+        let independently_granted=crate::cleric_faith::independent_domain_grant(&self.pack,draft,"Air");
+        let selected=draft.domains.iter().any(|domain|domain.eq_ignore_ascii_case("Air"));
+        if !selected && !independently_granted {return Err("Air domain is not acquired".into());}
+        if !crate::cleric_faith::active(draft) && !independently_granted {return Err("Ex-Cleric Air-domain power is unavailable; a selected domain name alone does not establish an independent surviving grant")?;}
         let snap = self.evaluate(draft);
         if !snap.is_available() {
             return Err(snap.diagnostics.join("; "));
@@ -82,7 +84,7 @@ impl Engine {
             .count() as i64;
         let total = u32::try_from((3i64 + cha as i64 + 4 * extra).max(0))
             .map_err(|_| "Air pool overflow")?;
-        let cleric = draft.level_in_class("Cleric");
+        let cleric = if crate::cleric_faith::active(draft) {draft.level_in_class("Cleric")} else {0};
         let (level, basis) = if let Some(r) = draft.domain_level_rulings.get("Air") {
             if r.reason.trim().is_empty() || r.level > 10000 {
                 return Err(
@@ -112,6 +114,7 @@ impl Engine {
         draft: &CharacterDraft,
         r: &AirRequest,
     ) -> Result<PlayResult, String> {
+        crate::necromancy::require_turning_action(draft)?;
         let pool = self.air_pool(draft)?;
         let level = pool.effective_level.ok_or(
             "Choose an explicit Air-domain effective Cleric level before rolling HD effects",
@@ -133,6 +136,7 @@ impl Engine {
         let damage =
             (die(r.damage_die_1, 6)? + die(r.damage_die_2, 6)? + level as i64 + cha).max(0) as u32;
         let mut state = draft.class_play.clone();
+        crate::reactive_actions::spend_standard_action(&mut state)?;
         let mut facts = vec![
             pool.basis,
             format!(

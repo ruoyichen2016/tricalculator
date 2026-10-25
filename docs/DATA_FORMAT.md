@@ -6,6 +6,14 @@
 
 ---
 
+## Format constraints for new class rules (confirmed 2026-10-20)
+
+New class data uses this project's independent structured model. Reference projects serve as evidence and legacy import sources, not as the data format for new features. Do not carry their tag syntax, delimited choice strings, or implicit conventions into new models. Existing compatibility code has not all been migrated; document its actual dependencies. Saving data as JSON alone does not establish an independent model.
+
+The native `CharacterDraft.skill_mastery` record maps acquired slot numbers to `skills: Vec<String>` and `intelligence_modifier_at_selection: i32`. It does not encode multiple skills in a generic `choices` string or rewrite imported MULT metadata. Historical acquisition validation and a dedicated editing interface remain pending.
+
+Working files and new documentation use English; user-facing conversation follows the user's language preference.
+
 ## 0. 为什么要改：证据
 
 不是"PCGen 的格式老"，而是**它的语义是隐式的**。本项目的缺陷几乎全部落在这条边界上。

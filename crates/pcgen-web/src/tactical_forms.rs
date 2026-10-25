@@ -10,6 +10,20 @@ use pcgen_core::{
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::{collections::BTreeMap, fmt::Write};
+fn opportunity_defenses(out:&mut String) {
+    checked(out,"Opponent has cover relative to this attacker","opportunity_cover",false);
+    checked(out,"Opponent has total concealment","opportunity_concealment",false);
+    out.push_str("<label>Movement protection<select name=movement_protection><option value=none>None</option><option value=five_foot_step>Legal five-foot step</option><option value=visible_attacker_withdraw_start>Withdrawal starting square; attacker visible to mover</option><option value=successful_tumble>Successful Tumble against this attacker</option></select></label>");
+}
+fn opportunity_event(f:&BTreeMap<String,String>,opponent:&str)->Result<OpportunityEvent,String> {
+    Ok(OpportunityEvent {
+        id:value(f,"opportunity_id")?.trim().into(),opponent:opponent.into(),
+        movement:f.contains_key("opportunity_movement"),cover:f.contains_key("opportunity_cover"),
+        total_concealment:f.contains_key("opportunity_concealment"),
+        movement_protection:serde_json::from_value(serde_json::Value::String(value(f,"movement_protection")?.into()))
+            .map_err(|_|"Invalid movement protection")?,
+    })
+}
 fn target_select(out: &mut String, d: &CharacterDraft, name: &str, blank: bool) {
     let _ = write!(out, "<label>Target<select name={name}>");
     if blank {
@@ -26,6 +40,34 @@ fn target_select(out: &mut String, d: &CharacterDraft, name: &str, blank: bool) 
     out.push_str("</select></label>");
 }
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine) {
+    out.push_str("<details><summary>Ordinary melee attack</summary><p>Uses the saved weapon setup and target defenses. A declared smite for this target is consumed by this attack.</p>");
+    begin(out,id,d.class_play.revision,"melee_weapon_attack");
+    target_select(out,d,"target",false);
+    out.push_str("<label><input type=checkbox name=opportunity>This is an actual provoked opportunity attack</label>");
+    input(out,"Provoking event ID (opportunity only)","opportunity_id","","text");
+    out.push_str("<label><input type=checkbox name=opportunity_movement>Provocation is movement out of threatened squares</label>");
+    opportunity_defenses(out);
+    for (label,name) in [("Attack d20","attack_roll"),("Weapon dice total","weapon_roll"),("Critical confirmation d20 (if threatened)","confirm_roll"),("Full critical dice total (if confirmed)","critical_roll"),("Massive damage Fortitude d20 (if required)","massive_roll")] {
+        input(out,label,name,"","number");
+    }
+    out.push_str("<details><summary>Optional full-round land charge</summary>");
+    checked(out,"Resolve this attack as a charge","charge",false);
+    input(out,"Charge destination grid X","charge_x","","number");
+    input(out,"Charge destination grid Y","charge_y","","number");
+    for (label,key) in [
+        ("A full round is available and no five-foot step was taken","charge_full_round"),
+        ("Line of sight to this opponent existed at the start of this turn","charge_initial_sight"),
+        ("The route goes directly toward the opponent","charge_straight"),
+        ("Destination is the closest space from which this weapon can attack","charge_closest"),
+        ("That closest destination is unoccupied and clear","charge_destination_clear"),
+        ("No other obstruction prevents the charge","charge_no_other_obstruction"),
+        ("All required traversal checks and their consequences were resolved successfully","charge_traversal_resolved"),
+        ("Movement opportunities/readied attacks were resolved or absent","charge_opportunities_resolved"),
+    ] {checked(out,label,key,false);}
+    checked(out,"Difficult terrain requires Acrobatic Charge","charge_difficult_terrain",false);
+    checked(out,"Blocking allies require Acrobatic Charge","charge_allies_blocking",false);
+    out.push_str("</details><button>Resolve melee attack</button></form></details>");
+
     if d.class_play.tactics.channel.is_none()
         && !d
             .class_levels()
@@ -124,6 +166,9 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
             }
         }
         out.push_str("</select></label>");
+        input(out,"Provoking event ID (opportunity only)","opportunity_id","","text");
+        out.push_str("<label><input type=checkbox name=opportunity_movement>Provocation is movement out of threatened squares</label>");
+        opportunity_defenses(out);
         out.push_str("<label>Channel action<select name=channel_action>");
         if d.class_play
             .tactics
@@ -211,6 +256,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
                     "number",
                 );
             }
+            super::forms::invocation_dispel_inputs(out,d,&format!("dispel_{i}_"));
             input(
                 out,
                 "Spell damage roll",
@@ -274,12 +320,13 @@ pub(super) fn execute(
         "tactical_attack_event" => {
             e.record_challenge_attack(d, value(f, "attacker")?, value(f, "target")?)
         }
-        "tactical_touch" => e.deliver_held_touch(
-            d,
-            &TouchRequest {
+        "tactical_touch" => {
+            let request=TouchRequest {
                 roll: optional(f, "touch_attack")?,
                 confirmation: optional(f, "touch_confirmation")?,
                 defense: DefenseRequest {
+                    absorb:None,
+                    trap: false,
                     target: value(f, "target")?.into(),
                     damage_roll: optional(f, "touch_damage")?,
                     effect_roll: optional(f, "touch_effect")?,
@@ -312,12 +359,27 @@ pub(super) fn execute(
                         })
                         .collect::<Result<_, _>>()?,
                 },
-            },
-        ),
+            };
+            if d.class_play.familiar_touch_designation.is_some() {
+                let path=serde_json::from_value(serde_json::Value::String(value(f,"familiar_delivery_path")?.into())).map_err(|_|"Invalid familiar delivery path")?;
+                if d.class_play.actors.get(&request.defense.target).is_some_and(|actor|!actor.willing()) {
+                    let attack=pcgen_core::hexblade::FamiliarTouchAttack {
+                        incorporeal_die:optional(f,"familiar_incorporeal_percentile")?,
+                        die:request.roll.ok_or("Familiar unwilling touch requires its attack d20")?,confirmation:request.confirmation,
+                        use_finesse:f.contains_key("familiar_use_finesse"),shield_check_penalty:number(f,"familiar_shield_penalty")?,
+                        other_attack_bonus:value(f,"familiar_other_attack")?.parse().map_err(|_|"Invalid familiar other attack bonus")?,other_touch_ac:value(f,"familiar_other_ac")?.parse().map_err(|_|"Invalid familiar other touch AC")?,
+                        miss_chance:number(f,"familiar_miss_chance")?,percentile:optional(f,"familiar_miss_percentile")?,
+                        ordinary_context:f.contains_key("familiar_ordinary_context"),source:value(f,"familiar_attack_source")?.into(),
+                    };
+                    e.deliver_familiar_attack_touch(d,&request.defense,value(f,"familiar_action_event")?,value(f,"familiar_action_source")?,f.contains_key("familiar_standard_spent"),path,&attack)
+                } else {e.deliver_familiar_willing_touch(d,&request.defense,value(f,"familiar_action_event")?,value(f,"familiar_action_source")?,f.contains_key("familiar_standard_spent"),path)}
+            } else {e.deliver_held_touch_with_finesse(d,&request,f.contains_key("touch_use_finesse"),optional(f,"touch_shield_penalty")?.unwrap_or(0),f.get("touch_finesse_source").map(String::as_str).unwrap_or(""))}
+        },
         "tactical_object_contact" => e.record_charge_object_contact(d),
         "tactical_channel" => {
             let action = f.get("channel_action").ok_or("Choose a channel action")?;
             let mut r = ChannelRequest {
+                opportunity_event:if action=="opportunity" {Some(opportunity_event(f,value(f,"target_0")?)?)} else {None},
                 finish_attacks: f.contains_key("finish_attacks"),
                 opportunity: action == "opportunity",
                 cast: CastRequest {
@@ -342,6 +404,8 @@ pub(super) fn execute(
                     confirmation_roll: optional(f, &format!("confirmation_{i}"))?,
                     critical_dice_roll: optional(f, &format!("critical_damage_{i}"))?,
                     spell: DefenseRequest {
+                        absorb:None,
+                        trap: false,
                         destination_path: match f
                             .get(&format!("destination_path_{i}"))
                             .map(String::as_str)
@@ -403,7 +467,27 @@ fn render_held_touch(out: &mut String, id: &str, d: &CharacterDraft) {
     };
     let _=write!(out,"<h3>Held touch: {}</h3><p>{} touches remaining · CL {} · no additional spell slot. A miss keeps the charge; contact spends a touch even if saved or resisted. Casting another spell dissipates it.</p>",escape(&cast.spell),c.remaining,cast.caster_level);
     begin(out, id, d.class_play.revision, "tactical_touch");
+    if let Some(designation)=&d.class_play.familiar_touch_designation {
+        out.push_str(&format!("<p>Designated toucher: {}. Willing contact uses no attack roll; an unwilling target uses the familiar's own touch terms. Original caster parameters are retained.</p>",escape(&designation.familiar)));
+        input(out,"Unique actual familiar standard-action event ID","familiar_action_event","","text");
+        input(out,"External action evidence","familiar_action_source","","text");
+        checked(out,"The familiar's actual standard action was spent externally","familiar_standard_spent",false);
+        out.push_str("<label>Actual familiar-to-recipient physical path<select name=familiar_delivery_path><option value=clear>Clear</option><option value=obscured>Obscured but physically clear</option><option value=blocked>Blocked</option></select></label>");
+        out.push_str("<details><summary>Familiar unwilling touch circumstances</summary>");
+        checked(out,"Ordinary corporeal attack; special senses, invisibility, fortification and other exceptional defenses require no unresolved transition","familiar_ordinary_context",false);
+        checked(out,"Choose the familiar's sourced Weapon Finesse","familiar_use_finesse",false);
+        for (label,key) in [("Finesse shield armor check penalty","familiar_shield_penalty"),("Other familiar attack modifier (exclude native ability/size/fear/sickness/curse/prone/negative levels)","familiar_other_attack"),("Other touch AC adjustment (exclude native ability/stun/helpless/blind/prone/Heroics)","familiar_other_ac"),("Effective concealment/other non-incorporeal miss chance (0–50)","familiar_miss_chance")] {input(out,label,key,"0","number");}
+        input(out,"Miss-chance percentile if otherwise hit","familiar_miss_percentile","","number");
+        input(out,"Separate incorporeal damage-ignore percentile (only if needed after contact)","familiar_incorporeal_percentile","","number");
+        input(out,"Source of actual attack and defense circumstances","familiar_attack_source","","text");
+        out.push_str("<p>Use the touch attack/confirmation fields below. Misses retain the charge. No master attack feats or natural weapon damage are copied. A corporeal familiar with its own unused Force aura grant can contact an incorporeal target without the separate 50% damage-ignore check. Without Force, supply an independent incorporeal percentile for HP-damage contact when required; it does not reuse the concealment roll. Incorporeal familiar sources and exceptional senses/defenses remain separate work.</p></details>");
+    }
     target_select(out, d, "target", false);
+    if d.class_play.familiar_touch_designation.is_none() {
+        checked(out,"Use own Weapon Finesse: Dexterity instead of Strength for this spell touch","touch_use_finesse",false);
+        input(out,"Actual shield armor-check penalty magnitude (zero if none)","touch_shield_penalty","0","number");
+        input(out,"Source of actual shield penalty and finesse circumstances","touch_finesse_source","","text");
+    }
     for (label, key) in [
         ("Melee touch attack d20 (unwilling target)", "touch_attack"),
         (
@@ -436,7 +520,31 @@ fn render_held_touch(out: &mut String, id: &str, d: &CharacterDraft) {
             "number",
         );
     }
+    super::forms::invocation_dispel_inputs(out,d,"touch_dispel_");
     out.push_str("</details><button>Deliver held touch</button></form>");
     begin(out, id, d.class_play.revision, "tactical_object_contact");
     out.push_str("<p>Record an actual incidental touch of an object, including an ineligible object. This is not a free spell dismissal.</p><button>Record incidental object contact</button></form>");
+}
+
+pub(super) fn melee(e:&Engine,d:&CharacterDraft,f:&BTreeMap<String,String>)->Result<PlayResult,String> {
+    fn optional<T:std::str::FromStr>(f:&BTreeMap<String,String>,key:&str)->Result<Option<T>,String> {
+        f.get(key).filter(|s|!s.is_empty()).map(|s|s.parse().map_err(|_|format!("Invalid {key}"))).transpose()
+    }
+    let strike=MeleeStrike {
+        target:value(f,"target")?.into(),roll:number(f,"attack_roll")?,
+        weapon_dice_roll:value(f,"weapon_roll")?.parse().map_err(|_|"Invalid weapon dice")?,
+        confirmation_roll:optional(f,"confirm_roll")?,critical_dice_roll:optional(f,"critical_roll")?,
+        spell:DefenseRequest {massive_roll:optional(f,"massive_roll")?,..Default::default()},
+    };
+    if f.contains_key("charge") {
+        if f.contains_key("opportunity") {return Err("A full-round charge is not an opportunity attack".into());}
+        e.native_charge_attack(d,&NativeChargeRequest {
+            x:value(f,"charge_x")?.parse().map_err(|_|"Invalid charge X")?,y:value(f,"charge_y")?.parse().map_err(|_|"Invalid charge Y")?,
+            full_round_available:f.contains_key("charge_full_round"),initial_line_of_sight:f.contains_key("charge_initial_sight"),
+            straight_route:f.contains_key("charge_straight"),closest_attack_space:f.contains_key("charge_closest"),destination_clear:f.contains_key("charge_destination_clear"),
+            difficult_terrain:f.contains_key("charge_difficult_terrain"),allies_blocking:f.contains_key("charge_allies_blocking"),no_other_obstruction:f.contains_key("charge_no_other_obstruction"),
+            traversal_checks_resolved:f.contains_key("charge_traversal_resolved"),opportunities_resolved:f.contains_key("charge_opportunities_resolved"),strike,
+        })
+    } else if f.contains_key("opportunity") {e.melee_opportunity_attack(d,&strike,&opportunity_event(f,&strike.target)?)}
+    else {e.melee_weapon_attack(d,&strike)}
 }

@@ -576,6 +576,9 @@ pub struct EquipmentDefinition {
     pub max_dex_bonus: Option<i32>,
     #[serde(default)]
     pub armor_check_penalty: i32,
+    /// Sourced base arcane failure percentage. None means unavailable, not zero.
+    #[serde(default)]
+    pub arcane_failure_percent: Option<u32>,
     #[serde(default)]
     pub type_tags: Vec<String>,
     /// Base damage dice (PCGen `DAMAGE:`), e.g. `1d8`.
@@ -632,6 +635,7 @@ impl EquipmentDefinition {
             armor_bonus: 0,
             max_dex_bonus: None,
             armor_check_penalty: 0,
+            arcane_failure_percent: None,
             type_tags: Vec::new(),
             damage: None,
             crit_mult: None,

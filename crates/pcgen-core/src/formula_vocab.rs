@@ -60,3 +60,6 @@ pub fn ability_count_selectors(name: &str) -> Option<(String, String)> {
     };
     Some((decode(a)?, decode(b)?))
 }
+
+/// Core ruleset bonus for a qualifying skill synergy.
+pub const SKILL_SYNERGY_BONUS: &str = "SkillSynergyBonus";

@@ -141,7 +141,7 @@ pub(super) fn render(out: &mut String, d: &CharacterDraft, engine: Option<&Engin
                                         selected: d
                                             .abilities
                                             .iter()
-                                            .find(|(p, _)| p == &pool)
+                                            .find(|(p, _)| p.eq_ignore_ascii_case(&pool))
                                             .map(|(_, n)| n.clone()),
                                         pool,
                                         class_id: entity.name.clone(),
@@ -252,7 +252,9 @@ pub(super) fn render(out: &mut String, d: &CharacterDraft, engine: Option<&Engin
             "<input type=hidden name=\"choice_key_{i}\" value=\"{}\">",
             escape(key)
         );
-        if let Some(rule) = rules.get(key) {
+        if key=="Dragon Shaman.Totem" && d.level_in_class("Dragon Shaman")>0 && !value.trim().is_empty() {
+            let _=write!(out,"<input type=hidden name=\"choice_value_{i}\" value=\"{}\"><p>Totem dragon: {}. Change an established totem through the week-long mentor ritual on the class-play page.</p>",escape(value),escape(value));
+        } else if let Some(rule) = rules.get(key) {
             let _=write!(out,"<label>{}<select name=\"choice_value_{i}\"><option value=\"\">Choose an option</option>",escape(&rule.label));
             for option in &rule.options {
                 let _ = write!(
@@ -354,6 +356,9 @@ pub(super) fn render(out: &mut String, d: &CharacterDraft, engine: Option<&Engin
             .unwrap_or(""),
         "text",
     );
+    out.push_str("</details><details><summary>Magic-domain device effective level</summary><p>Actual active Cleric levels apply by default. An independently acquired non-Cleric Magic domain requires a source-specific effective Cleric level ruling; this does not grant Wizard spells or slots.</p>");
+    input(out,"Effective Cleric level (blank: actual Cleric levels)","magic_level",&d.domain_level_rulings.get("Magic").map(|record|record.level.to_string()).unwrap_or_default(),"number");
+    input(out,"Actual source and reason for this ruling","magic_reason",d.domain_level_rulings.get("Magic").map(|record|record.reason.as_str()).unwrap_or(""),"text");
     out.push_str("</details>");
 }
 fn get<'a>(f: &'a BTreeMap<String, String>, key: &str) -> Result<&'a str, String> {
@@ -564,6 +569,14 @@ pub(super) fn apply(
                 reason: reason.into(),
             },
         );
+    }
+    if let Some(level)=f.get("magic_level") {
+        if level.trim().is_empty() {d.domain_level_rulings.remove("Magic");} else {
+            let level=level.parse::<u32>().map_err(|_|"Invalid Magic-domain effective level")?;
+            let reason=get(f,"magic_reason")?;
+            if level>10000 || reason.trim().is_empty() || reason.len()>1000 {return Err("Magic-domain ruling requires an actual bounded source and level from 0 to 10000")?;}
+            d.domain_level_rulings.insert("Magic".into(),pcgen_core::class_play::DomainLevelRuling {level,reason:reason.trim().into()});
+        }
     }
     Ok(())
 }

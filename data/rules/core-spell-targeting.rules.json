@@ -1,0 +1,23 @@
+{
+  "format": "gladius.module/1",
+  "sources": {
+    "srd_animal_growth_targeting": {
+      "title": "Revised SRD: Animal Growth",
+      "reference": "https://www.d20srd.org/srd/spells/animalGrowth.htm",
+      "locator": "Targets entry. Animal type and 30-foot pair distance only; size ceiling, recipient count, growth geometry and effect execution remain separate requirements."
+    }
+  },
+  "spell_targeting": {
+    "Animal Growth": {
+      "source": "srd_animal_growth_targeting",
+      "targeting": {
+        "maximum_size": "gargantuan",
+        "living_only": false,
+        "allied_only": false,
+        "creature_types": ["animal"],
+        "max_pair_distance_feet": 30,
+        "choices": []
+      }
+    }
+  }
+}

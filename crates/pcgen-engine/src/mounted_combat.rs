@@ -1,0 +1,253 @@
+//! Mounted Combat: SRD Feats. Incoming hits are explicit external combat facts;
+//! their damage still uses native dice validation, DR and encounter HP transitions.
+use crate::{CharacterDraft,Engine,class_play::PlayResult};
+use pcgen_core::{tactics::*,combat::WeaponTrait};
+pub(crate) fn require_resolved_weapon_miss_chance(hit:&IncomingWeaponHit)->Result<(),String> {
+    if !hit.ki_dodge_checked && (hit.ninja_invisibility || hit.ninja_ki_miss_chance>0 || hit.entropic_ward || hit.hexblade_unluck) {
+        return Err("Resolve the captured weapon miss chance before confirming contact or committing damage-dependent protection".into());
+    }
+    Ok(())
+}
+impl Engine {
+    /// Record an existing riding relationship, not a free mount/dismount action.
+    pub fn record_riding_mount(&self,d:&CharacterDraft,mount:Option<&str>)->Result<PlayResult,String> {
+        if let Some(target)=mount {
+            let rider=d.class_play.actors.get("self").ok_or("Register self")?;
+            let actor=d.class_play.actors.get(target).ok_or("Unknown mount")?;
+            if target=="self" || rider.dead || rider.unconscious || actor.dead || actor.unconscious || !actor.willing() {
+                return Err("A conscious rider and a separate, willing, conscious mount are required".into());
+            }
+            crate::monk_actions::require_same_plane(&d.class_play,"self",target)?;
+            if rider.x<actor.x || rider.y<actor.y || i64::from(rider.x)>=i64::from(actor.x)+i64::from(actor.space)
+                || i64::from(rider.y)>=i64::from(actor.y)+i64::from(actor.space) {
+                return Err("Record the rider within the mount's occupied space before binding the relationship".into());
+            }
+        }
+        let mut state=d.class_play.clone();
+        state.tactics.riding_mount=mount.map(str::to_string);
+        crate::feature_resolution::finish(state,true,vec![format!("Riding relationship recorded: {}. Mounting/dismounting action costs are adjudicated separately.",mount.unwrap_or("none"))])
+    }
+
+    pub fn record_incoming_weapon_hit(&self,d:&CharacterDraft,id:&str,attacker:&str,target:&str,
+        attack_total:i32,source:PhysicalWeaponSource,traits:Vec<WeaponTrait>)->Result<PlayResult,String> {
+        if id.trim().is_empty() || id.len()>200 || d.class_play.tactics.incoming_weapon_hits.contains_key(id)
+            || d.class_play.trap_weapon_attacks.contains_key(id)
+            || d.class_play.tactics.deflected_attacks.contains(id)
+            || attacker==target || !d.class_play.actors.contains_key(attacker) || !d.class_play.actors.contains_key(target)
+            || !(-1000..=1000).contains(&attack_total) {
+            return Err("Record a unique confirmed weapon-hit ID, separate registered actors and a bounded attack total".into());
+        }
+        crate::monk_actions::require_same_plane(&d.class_play,attacker,target)?;
+        if !traits.iter().any(|kind|matches!(kind,WeaponTrait::Bludgeoning|WeaponTrait::Piercing|WeaponTrait::Slashing)) {
+            return Err("Record at least one physical weapon damage type".into());
+        }
+        let mut traits=traits;
+        for aura_trait in crate::divine_mind::weapon_aura_traits(d,attacker) {if !traits.contains(&aura_trait) {traits.push(aura_trait);}}
+        let mut state=d.class_play.clone();
+        let elements_aura=crate::mantle_elements_aura::capture(d,attacker,target)?;
+        crate::combat::note_confusion_attack(d,&mut state,attacker,target);
+        state.tactics.incoming_weapon_hits.insert(id.into(),IncomingWeaponHit {
+            attack_ward_sources:crate::attack_wards::source_ids(d,target,source==PhysicalWeaponSource::Ranged),
+            elements_aura,
+            registered_seconds:Some(state.encounter.seconds),
+            spirit_form_defense:if target=="self" && crate::spirit_form::active(&d.class_play) {Some(pcgen_core::spirit_shaman::SpiritFormWeaponDefense {seconds:state.encounter.seconds,source_incorporeal:crate::spirit_form::incorporeal(&d.class_play,attacker),weakened:crate::spirit_shaman::weakened(&d.class_play,target),resolved:false,immune:false,ignored:false,ghost_touch:None,die:None,source:String::new()})} else {None},
+            hexblade_unluck:crate::attack_wards::active(d,target,pcgen_core::combat::AttackWardKind::AuraOfUnluck),
+            energy_shield:if source==PhysicalWeaponSource::Melee {
+                let amount=2*crate::dragon_aura::bonus(&self.pack,d,target,pcgen_core::dragon_aura::DraconicAura::EnergyShield);
+                crate::dragon_aura::energy(&self.pack,d).filter(|_|amount>0).map(|energy|pcgen_core::dragon_aura::EnergyShieldHit {energy,damage:amount,resolved:false})
+            } else {None},
+            entropic_ward:source==PhysicalWeaponSource::Ranged && crate::attack_wards::active(d,target,pcgen_core::combat::AttackWardKind::EntropicShield),
+            resolved_at:None,
+            ninja_unseen:false,ninja_concealed:false,
+            ninja_invisibility:target=="self" && crate::ninja_ghost::invisible(&d.class_play),
+            ninja_ki_miss_chance:if target=="self" && !d.class_play.tactics.ninja_ki_suppressed {
+                d.class_play.tactics.ninja_ki_dodge.as_ref().filter(|effect|effect.expires>d.class_play.encounter.seconds).map_or(0,|effect|effect.miss_chance)
+            } else {0},
+            ki_dodge_checked:false,
+            attacker:attacker.into(),target:target.into(),attack_total,source,traits,cancelled:false,
+            mounted_combat_attempted:false,shield_ally_absorption:None,resolved_damage:None,
+        });
+        crate::feature_resolution::finish(state,true,vec![format!("Confirmed weapon hit {id} recorded before damage. Resolve eligible reactions before applying damage.")])
+    }
+
+    pub fn mounted_combat_reaction(&self,d:&CharacterDraft,hit_id:&str,ride_die:u32)->Result<PlayResult,String> {
+        let hit=d.class_play.tactics.incoming_weapon_hits.get(hit_id).ok_or("Unknown incoming hit")?;
+        if hit.resolved_damage.is_some() || hit.cancelled || hit.mounted_combat_attempted {return Err("This hit is resolved, cancelled or already checked".into());}
+        require_resolved_weapon_miss_chance(hit)?;
+        if d.class_play.tactics.riding_mount.as_deref()!=Some(hit.target.as_str()) {return Err("This hit must target the mount currently being ridden".into());}
+        let rider=d.class_play.actors.get("self").ok_or("Register self")?;
+        let mount=d.class_play.actors.get(&hit.target).ok_or("Mount unavailable")?;
+        crate::monk_actions::require_same_plane(&d.class_play,"self",&hit.target)?;
+        if rider.x<mount.x || rider.y<mount.y || i64::from(rider.x)>=i64::from(mount.x)+i64::from(mount.space)
+            || i64::from(rider.y)>=i64::from(mount.y)+i64::from(mount.space) {
+            return Err("Rider and mount positions no longer establish the recorded riding relationship".into());
+        }
+        if rider.dead || rider.unconscious || mount.dead || mount.unconscious
+            || ["stunned","paralyzed","fascinated"].iter().any(|condition|crate::combat::condition(&d.class_play,"self",condition)) {
+            return Err("The rider cannot make this mounted reaction".into());
+        }
+        if d.class_play.mounted_combat_used_turn.is_some() && d.class_play.tactics.reactive_actions.is_none() {return Err("Restore actual turn tracking before another turn-bound Mounted Combat attempt".into());}
+        let tracked_turn=d.class_play.tactics.reactive_actions.as_ref().map(|turn|turn.turn);
+        let used_this_round=if let Some(turn)=tracked_turn {
+            d.class_play.mounted_combat_used_turn==Some(turn)
+                || d.class_play.mounted_combat_used_turn.is_none() && d.class_play.tactics.mounted_combat_next_use>d.class_play.encounter.seconds
+        } else {d.class_play.tactics.mounted_combat_next_use>d.class_play.encounter.seconds};
+        if used_this_round {return Err("Mounted Combat has already been attempted this actual round; advancing seconds does not refresh it".into());}
+        let definition=self.pack.skills.values().find(|skill|skill.name.eq_ignore_ascii_case("Ride")).ok_or("Ride skill unavailable")?;
+        if !d.skills.iter().any(|(name,ranks)|*ranks>=1.0 && (name.eq_ignore_ascii_case(&definition.name) || name.eq_ignore_ascii_case(&definition.id))) {
+            return Err("Mounted Combat requires at least one Ride rank".into());
+        }
+        let snapshot=self.evaluate(d);
+        if !snapshot.is_available() {return Err(snapshot.diagnostics.join("; "));}
+        if !snapshot.active_abilities.iter().any(|key|key.eq_ignore_ascii_case("mounted_combat")) {return Err("Mounted Combat is not active".into());}
+        let total=self.skill_check_total(d,"Ride",Some(ride_die),true)?;
+        let negated=total>i64::from(hit.attack_total);
+        let mut state=d.class_play.clone();
+        state.tactics.mounted_combat_next_use=state.encounter.seconds.checked_add(6).ok_or("Time overflow")?;
+        state.mounted_combat_used_turn=tracked_turn;
+        let recorded=state.tactics.incoming_weapon_hits.get_mut(hit_id).ok_or("Hit unavailable")?;
+        recorded.mounted_combat_attempted=true;
+        recorded.cancelled=negated;
+        crate::feature_resolution::finish(state,negated,vec![format!("Mounted Combat Ride {total} vs attack total {}; hit negated {negated}. Equality does not negate the hit; one round's attempt spent.",hit.attack_total)])
+    }
+
+    pub fn resolve_incoming_weapon_damage(&self,d:&CharacterDraft,hit_id:&str,r:&IncomingWeaponDamage)->Result<PlayResult,String> {
+        let hit=d.class_play.tactics.incoming_weapon_hits.get(hit_id).ok_or("Unknown incoming weapon hit")?;
+        if hit.resolved_damage.is_some() {return Err("This hit's damage has already been resolved".into());}
+        let mut state=d.class_play.clone();
+        if hit.cancelled {
+            let mut facts=vec!["The hit was cancelled; no weapon damage can be applied.".into()];
+            if state.time_mantle_damage.contains_key(hit_id) {crate::time_mantle::capture(d,&mut state,hit_id,0,0,None,&mut facts)?;}
+            let now=state.encounter.seconds;
+            let recorded=state.tactics.incoming_weapon_hits.get_mut(hit_id).ok_or("Hit unavailable")?;
+            recorded.resolved_damage=Some(0);recorded.resolved_at=Some(now);recorded.energy_shield=None;
+            crate::loyal_death::close_untriggered_weapon(&mut state,hit_id,"Incoming hit was cancelled before damage",&mut facts);
+            return crate::feature_resolution::finish(state,false,facts);
+        }
+        require_resolved_weapon_miss_chance(hit)?;
+        if let Some(defense)=&hit.spirit_form_defense {
+            if !defense.resolved {return Err("Resolve this hit's captured Spirit Form nonmagical immunity / independent damage-ignore first".into());}
+            if defense.immune || defense.ignored {
+                if state.time_mantle_damage.contains_key(hit_id) {crate::time_mantle::capture(d,&mut state,hit_id,0,0,None,&mut Vec::new())?;}
+                let recorded=state.tactics.incoming_weapon_hits.get_mut(hit_id).ok_or("Hit disappeared")?;
+                recorded.resolved_damage=Some(0);recorded.resolved_at=Some(state.encounter.seconds);
+                if defense.immune {if let Some(shield)=recorded.energy_shield.as_mut() {shield.resolved=true;}}
+
+                let mut facts=vec![format!("Spirit Form: incoming weapon damage is zero (nonmagical immunity {}, incorporeal damage-ignore {}). The hit is not rewritten as a concealment miss; no DR, injury, HP loss or intercepted damage is applied.",defense.immune,defense.ignored)];
+                crate::loyal_death::close_untriggered_weapon(&mut state,hit_id,"Captured Spirit Form prevented the weapon damage",&mut facts);
+                return crate::feature_resolution::finish(state,false,facts);
+            }
+        } else if hit.target=="self" && hit.registered_seconds.is_none() && crate::spirit_form::active(&d.class_play) {return Err("Legacy hit has no captured impact time/form defense; reconcile its actual event before damage instead of borrowing the present form".into());}
+        let count=i64::from(r.dice_count);
+        let sides=i64::from(r.die_sides);
+        if !(1..=100).contains(&r.dice_count) || !(2..=100).contains(&r.die_sides)
+            || !(count..=count*sides).contains(&r.dice_total) || !(-10000..=10000).contains(&r.flat_bonus) {
+            return Err("Supply valid full weapon damage dice and flat bonus, including any confirmed critical contributions".into());
+        }
+        let mut facts=vec![];
+        if r.precision.len()>3 {return Err("Supply at most one component per supported precision damage kind".into());}
+        let mut precision=0i64;
+        let mut kinds=std::collections::BTreeSet::new();
+        for component in &r.precision {
+            if !kinds.insert(format!("{:?}",component.kind)) {return Err("Duplicate incoming precision damage kind".into());}
+            if component.kind==PrecisionDamageKind::FavoredEnemy && component.dice_count!=0 {
+                return Err("Favored Enemy uses a flat bonus, including any already-confirmed critical contribution".into());
+            }
+            let count=i64::from(component.dice_count);
+            let sides=i64::from(component.die_sides);
+            if component.dice_count>100 || component.flat_bonus<0 || component.flat_bonus>10000
+                || if component.dice_count==0 {component.dice_total!=0} else {
+                    !(2..=100).contains(&component.die_sides) || !(count..=count*sides).contains(&component.dice_total)
+                } {return Err("Supply valid separate precision dice and nonnegative flat bonus".into());}
+            let target=d.class_play.actors.get(&hit.target).ok_or("Damage target unavailable")?;
+            let incorporeal=hit.spirit_form_defense.is_some() || crate::spirit_form::incorporeal(&d.class_play,&hit.target);
+            let precision_immune=!target.living() || crate::combat::immune(&d.class_play,&hit.target,pcgen_core::class_play::BodyImmunity::CriticalHits)
+                || crate::combat::immune(&d.class_play,&hit.target,pcgen_core::class_play::BodyImmunity::PrecisionDamage) || incorporeal;
+            let blocked=match component.kind {
+                PrecisionDamageKind::FavoredEnemy=>hit.ninja_unseen || incorporeal,
+                PrecisionDamageKind::SneakAttack|PrecisionDamageKind::SuddenStrike=>hit.ninja_concealed || precision_immune,
+            };
+            let amount=if blocked {0} else {component.dice_total+i64::from(component.flat_bonus)};
+            precision=precision.checked_add(amount).ok_or("Precision damage overflow")?;
+            facts.push(format!("{:?}: separately supplied extra damage {amount}; blocked by recorded visibility/concealment or target immunity {blocked}. Sneak Attack/Sudden Strike dice do not multiply on criticals; Favored Enemy flat input includes any confirmed critical contribution. Other feature qualifications must already be established.",component.kind));
+        }
+        let traits=hit.traits.iter().copied().collect();
+        let aura_adjustment=if let Some(record)=d.class_play.divine_mind_ally_attacks.get(hit_id) {
+            if !record.hit || record.attacker!=hit.attacker || record.target!=hit.target || hit.registered_seconds!=Some(record.seconds) {return Err("Ally aura attack provenance no longer matches this weapon hit".into());}
+            facts.push(format!("Divine Mind ally attack: frozen morale damage adjustment {}, including recorded critical multiplier {}; applied once before DR, without recalculating later aura positions.",record.damage_adjustment,record.critical_multiplier));
+            i64::from(record.damage_adjustment)
+        } else {0};
+        let raw=(r.dice_total+i64::from(r.flat_bonus)+precision+aura_adjustment).max(1);
+        let mut reductions=self.encounter_physical_reductions(d,&hit.target)?;
+        crate::mantle_elements_aura::apply(hit.elements_aura.as_ref(),&hit.target,&mut reductions,&mut facts)?;
+        let (amount,absorbed)=if let Some(absorption)=&hit.shield_ally_absorption {
+            let basis=match absorption.mitigation {
+                ShieldAllyMitigation::AfterAllyDr=>crate::combat::physical_after_dr(&reductions,&traits,raw,&mut facts),
+                ShieldAllyMitigation::BeforeRecipientDr=>raw,
+            };
+            let knight=match absorption.share {ShieldAllyShare::Half=>basis/2,ShieldAllyShare::All=>basis};
+            let ally=basis-knight;
+            match absorption.mitigation {
+                ShieldAllyMitigation::AfterAllyDr=>(ally,knight),
+                ShieldAllyMitigation::BeforeRecipientDr=>{
+                    let mut knight_reductions=self.encounter_physical_reductions(d,"self")?;
+                    crate::mantle_elements_aura::apply(absorption.elements_aura.as_ref(),"self",&mut knight_reductions,&mut facts)?;
+                    (crate::combat::physical_after_dr(&reductions,&traits,ally,&mut facts),
+                        crate::combat::physical_after_dr(&knight_reductions,&traits,knight,&mut facts))
+                },
+            }
+        } else {(crate::combat::physical_after_dr(&reductions,&traits,raw,&mut facts),0)};
+        let energy=d.class_play.divine_mind_ally_attacks.get(hit_id).and_then(|record|record.energy);
+        let amount=if let Some((energy,extra))=energy {
+            if !(1..=5).contains(&extra) {return Err("Invalid frozen Energy aura packet; reconcile the originating attack".into());}
+            if hit.shield_ally_absorption.is_some() {return Err("Energy aura packets with Shield Ally require separate physical/energy splitting before recipient defenses".into());}
+            let protections=self.encounter_protections(d,&hit.target)?;
+            let extra=crate::encounter_health::energy_after_resistance(&protections,energy,extra,&mut facts);
+            facts.push(format!("Frozen Energy aura {energy:?}: after-resistance packet {extra}, without physical DR or critical multiplication. Entered weapon dice/flat damage must exclude this separately resolved packet."));
+            amount.checked_add(extra).ok_or("Combined incoming weapon and Energy aura damage overflow")?
+        } else {amount};
+        let amount=if let Some(reaction)=&r.defensive_roll {
+            if hit.target!="self" || hit.shield_ally_absorption.is_some() {return Err("Integrated Defensive Roll applies only to a direct hit on self, without Shield Ally splitting".into());}
+            self.defensive_roll_damage(d,&pcgen_core::rogue::DefensiveRollRequest {
+                damage:amount,source:pcgen_core::rogue::IncomingDamageSource::WeaponOrBlow,
+                aware:reaction.aware,denied_dexterity:reaction.denied_dexterity
+                    || hit.ninja_unseen && !self.evaluate(d).uncanny_dodge.as_ref().is_some_and(|feature|feature.uncanny_dodge),
+                reflex_roll:reaction.reflex_roll,massive_damage_roll:r.massive_roll,
+            },&mut state,&mut facts)?.0
+        } else {amount};
+        for roll in [r.massive_roll,r.shield_ally_massive_roll].into_iter().flatten() {
+            if !(1..=20).contains(&roll) {return Err("Massive-damage dice must be d20 results".into());}
+        }
+        let damage_event_start=state.native_damage_events.len();
+        if amount>0 {
+            let fortitude=self.effective_save_bonus(d,&hit.target,pcgen_core::magic::SaveKind::Fortitude)?;
+            let delayed=hit.target=="self" && crate::time_mantle::capture(d,&mut state,hit_id,amount,fortitude,r.massive_roll,&mut facts)?;
+            if !delayed {
+                if hit.target=="self" {crate::loyal_death::trigger(self,d,&mut state,hit_id,amount,&mut facts)?;}
+                let knight_hp=if hit.target=="self" {let hp=state.health.get("self").ok_or("Self HP missing")?;Some((hp.current,hp.current.checked_sub(amount-hp.temporary.min(amount)).ok_or("Knight defeat HP overflow")?))} else {None};
+                crate::encounter_health::apply_damage(self,d,&mut state,&hit.target,amount,r.massive_roll,fortitude,&mut facts)?;
+                if let Some((before,after))=knight_hp {crate::tactical_features::record_native_knight_defeat(d,&mut state,&hit.attacker,&hit.target,&format!("weapon:{hit_id}"),before,after,&mut facts)?;}
+            }
+        }
+        if amount==0 && state.time_mantle_damage.contains_key(hit_id) {crate::time_mantle::capture(d,&mut state,hit_id,0,0,None,&mut facts)?;}
+        if absorbed>0 {
+            let fortitude=self.effective_save_bonus(d,"self",pcgen_core::magic::SaveKind::Fortitude)?;
+            crate::loyal_death::trigger_shield_ally(self,d,&mut state,hit_id,absorbed,&mut facts)?;
+            let hp=state.health.get("self").ok_or("Shield Ally self HP missing")?;
+            let before=hp.current;let after=before.checked_sub(absorbed-hp.temporary.min(absorbed)).ok_or("Shield Ally defeat HP overflow")?;
+            crate::encounter_health::apply_damage(self,d,&mut state,"self",absorbed,r.shield_ally_massive_roll,fortitude,&mut facts)?;
+            crate::tactical_features::record_native_knight_defeat(d,&mut state,&hit.attacker,&hit.target,&format!("shield-ally:{hit_id}:self"),before,after,&mut facts)?;
+        }
+        if hit.shield_ally_absorption.is_some() {facts.push(format!("Shield Ally: {amount} damage to ally; {absorbed} damage to knight. Odd half-damage remainder stays with the ally."));}
+        state.tactics.incoming_weapon_hits.get_mut(hit_id).ok_or("Hit unavailable")?.resolved_damage=Some(amount);
+        for event in state.native_damage_events.iter_mut().skip(damage_event_start) {
+            event.source_hit=Some(hit_id.into());event.source=format!("Resolved incoming weapon hit {hit_id}");
+        }
+        state.tactics.incoming_weapon_hits.get_mut(hit_id).ok_or("Hit unavailable")?.resolved_at=Some(state.encounter.seconds);
+        crate::pain_mantle::reflect(self,d,&mut state,hit_id,amount,&mut facts)?;
+        state.tactics.last_other_melee_damage=if amount>0 && !state.time_mantle_damage.contains_key(hit_id) && hit.source==PhysicalWeaponSource::Melee && hit.attacker!="self" {Some(hit_id.into())} else {None};
+        facts.push(format!("Incoming weapon hit {hit_id}: {amount} damage resolved once."));
+        crate::loyal_death::close_untriggered_weapon(&mut state,hit_id,"Original weapon/absorbed packet completed without triggering this declaration",&mut facts);
+        crate::feature_resolution::finish(state,true,facts)
+    }
+}

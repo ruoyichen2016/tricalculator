@@ -22,7 +22,7 @@ impl Engine {
             ("Access",format!("{} via {} ({:?}); knowledge and prohibited schools checked",r.spell,r.class_id,r.power)),
             ("Transformations",format!("Effective level {}; required slot {}; caster level {}; save DC {}; range {:?}",r.effective_level,r.required_slot_level,r.caster_level,r.save_dc,r.range)),
             ("Resources",format!("Pay {} slot(s) of level {}; {} turning attempts. Current saved resource counters used.",r.paid_slots,r.paid_slot_level,r.turning_cost)),
-            ("Action",format!("{:?}. {}. Encounter-wide action expenditure is not automatically tracked by this operation.",r.action_cost,r.casting_time_note)),
+            ("Action",format!("{:?}. {}. Supported standard/full-round costs are recorded on commit when actual-turn tracking is active; swift/immediate costs use their own ledger. The encounter-wide action budget and longer casting timelines remain incomplete.",r.action_cost,r.casting_time_note)),
             ("Targets",if request.tapestry{"Tapestry membership, target restrictions and geometry checked".into()}else{"No tapestry requested; effect-specific recipient resolution remains separate".into()}),
         ] {steps.push(RuleDecision{level:d.total_level(),subject:subject.into(),status:DecisionStatus::Satisfied,tags:Vec::new(),explanation:text,source:None});}
         if r.action_cost.is_none() {
@@ -71,12 +71,21 @@ impl Engine {
         spell: &str,
         copies: u32,
     ) -> Result<CharacterDraft, String> {
+        self.prepare_spell_from_source(d,track,spell,copies,false)
+    }
+    pub(crate) fn prepare_spell_from_source(&self,d:&CharacterDraft,track:&str,spell:&str,copies:u32,borrowed_book:bool)->Result<CharacterDraft,String> {
         let mut current = d.materialized()?;
         let class = self
             .pack
             .classes
             .get(track)
             .ok_or("Unknown casting track")?;
+        if class.id.eq_ignore_ascii_case("Paladin") && !crate::paladin::active(&current) {
+            return Err("A fallen or non-lawful-good Paladin cannot prepare Paladin spells before appropriate atonement".into());
+        }
+        if class.id.eq_ignore_ascii_case("Druid") && !crate::druid_actions::druid_abilities_available(&current) {
+            return Err("The current alignment or unresolved Druid loss prevents preparation of Druid spells".into());
+        }
         if class.casting_type != pcgen_core::CastingType::Prepared {
             return Err("This track does not prepare spells".into());
         }
@@ -92,11 +101,23 @@ impl Engine {
                     .into(),
             );
         }
+        if class.id.eq_ignore_ascii_case("Cleric") && (current.class_play.cleric_domain_slots_spent.values().any(|spent|*spent>0) || current.class_play.resources.prepared_spent.iter().any(|(key,spent)|key.starts_with("cleric|") && *spent>0)) {return Err("Recover Cleric spells before changing preparations after ordinary or domain expenditure")?;}
+        if class.id.eq_ignore_ascii_case("Cleric") && !current.class_play.cleric_preparation_kinds.is_empty() {return Err("Current preparation origins are already bound; ordinary preparation edits cannot invalidate their recorded slot identities. Complete spell recovery before a new preparation cycle")?;}
         let list = self.spell_catalog(&current, track)?;
         let selected = list
             .iter()
             .find(|s| s.spell.eq_ignore_ascii_case(spell) && s.known && !s.prohibited)
             .ok_or("Spell is not available for preparation on this track")?;
+        if copies>0 && class.id.eq_ignore_ascii_case("Cleric") {
+            let definition=self.pack.spells.values().find(|spell|spell.name.eq_ignore_ascii_case(&selected.spell)).ok_or("Cleric spell definition unavailable")?;
+            self.require_cleric_spell_alignment(&current,&definition.descriptors)?;
+        }
+        if copies>0 && class.id.eq_ignore_ascii_case("Wu Jen") && !selected.spell.eq_ignore_ascii_case("Read Magic") {
+            let available=current.spells.iter().any(|entry|entry.name.eq_ignore_ascii_case(&selected.spell)
+                && entry.class_id.as_deref().is_some_and(|id|id.eq_ignore_ascii_case("Wu Jen"))
+                && entry.book.as_deref().is_some_and(|book|current.class_play.wu_jen_book_access.get(&book.trim().to_ascii_lowercase()).is_some_and(|access|access.available)));
+            if !available && !borrowed_book {return Err("Wu Jen preparation requires an available recorded book containing this spell; confirm book access first. Read Magic may be prepared from memory".into());}
+        }
         let mut errors = Vec::new();
         let tracks = crate::magic::casting_levels(&self.pack, &current, &mut errors);
         if !errors.is_empty() {

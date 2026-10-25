@@ -967,21 +967,26 @@ fn parse_skill(record: &RawRecord) -> SkillDefinition {
 
 fn parse_spell(record: &RawRecord) -> SpellDefinition {
     let mut spell = SpellDefinition::new(record.key.clone(), record.name.clone());
-    spell.profile.somatic = tag(record, "COMPS").and_then(|s| {
+    if let Some(s) = tag(record, "COMPS") {
         let parts = s
             .split(',')
             .map(|c| c.trim().to_ascii_uppercase())
             .collect::<Vec<_>>();
-        parts
-            .iter()
-            .all(|c| {
-                matches!(
-                    c.as_str(),
-                    "V" | "S" | "M" | "F" | "DF" | "XP" | "F/DF" | "M/DF" | "NONE"
-                )
-            })
-            .then(|| parts.iter().any(|c| c == "S"))
-    });
+        if parts.iter().all(|c| {
+            matches!(
+                c.as_str(),
+                "V" | "S" | "M" | "F" | "DF" | "XP" | "F/DF" | "M/DF" | "NONE"
+            )
+        }) {
+            spell.profile.somatic = Some(parts.iter().any(|c| c == "S"));
+            if !parts.iter().any(|c| c == "XP") && tag(record, "XPCOST").is_none() {
+                spell.profile.xp_cost = Some(0);
+            }
+        }
+    }
+    if let Some(xp) = tag(record, "XPCOST").and_then(|s| s.trim().parse::<u32>().ok()) {
+        spell.profile.xp_cost = Some(xp);
+    }
     use pcgen_core::magic::SpellCastingTime;
     spell.profile.casting_time =
         tag(record, "CASTTIME").and_then(|s| match s.trim().to_ascii_lowercase().as_str() {
@@ -1093,6 +1098,8 @@ fn parse_equipment(record: &RawRecord) -> EquipmentDefinition {
     equipment.armor_check_penalty = tag(record, "ACCHECK")
         .and_then(|value| value.parse().ok())
         .unwrap_or(0);
+    equipment.arcane_failure_percent=tag(record,"SPELLFAILURE")
+        .and_then(|value|value.parse::<u32>().ok()).filter(|value|*value<=100);
     equipment.type_tags = type_tags(record);
     equipment.damage = tag(record, "DAMAGE").map(str::to_string);
     equipment.crit_mult = tag(record, "CRITMULT").map(str::to_string);

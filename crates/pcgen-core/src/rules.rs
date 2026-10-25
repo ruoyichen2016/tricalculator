@@ -774,6 +774,8 @@ pub enum EffectAction {
     },
     Grant {
         entity: EntityId,
+        #[serde(default)]
+        ignore_prerequisites: bool,
     },
     /// Grant abilities matching a type within one category.
     GrantByType {

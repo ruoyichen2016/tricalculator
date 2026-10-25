@@ -87,11 +87,17 @@ pub fn draft_from_pcg(draft: PcgDraft) -> CharacterDraft {
         templates: draft.templates,
         active_states: Vec::new(),
         choices: draft.choices,
+        skill_mastery: Default::default(),
+        animal_companion:None,
+        monk_bonus_feats: Default::default(),
+        knight_bonus_feats:Default::default(),
+        favored_enemies: Default::default(),
         companions: Vec::new(),
         class_subclasses: draft.class_subclasses,
         deity: draft.deity,
         domains: draft.domains,
         deity_domains: draft.deity_domains,
+        ..CharacterDraft::default()
     }
 }
 

@@ -1,0 +1,77 @@
+{
+  "format": "gladius.module/1",
+  "sources": {
+    "cpsi_ardent": {
+      "title": "Complete Psionic: Ardent",
+      "reference": "https://dtdnd.neocities.org/books/player/CompletePsionic.pdf",
+      "locator": "Printed pp.5-8, Table 1-2 on p.6, acquisition rules on pp.7-8; mantle lists pp.66-71. Ordinary power costs follow the SRD Psionic Powers Overview, Power Points table."
+    }
+  },
+  "rules": [
+    {
+      "id": "35e:cpsi_ardent:class:ardent",
+      "source": "cpsi_ardent",
+      "key": "Ardent",
+      "name": "Ardent",
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 6,
+        "max_level": 20,
+        "prestige": false,
+        "psionic": true,
+        "attack": "three_quarter",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": ["Autohypnosis", "Concentration", "TYPE.Craft", "Diplomacy", "Heal", "TYPE.Knowledge", "TYPE.Profession", "Psicraft"],
+        "magic": {
+          "proficiencies": [{"level": 1, "weapon_groups": ["Simple"], "weapons": [], "armor": ["light", "medium", "heavy"], "shields": ["buckler", "light", "heavy"]}],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Assume Psionic Mantles: Two Primary; Powers Known; Power Points",
+              "summary": "Choose two primary mantles and two one-PP powers; acquire one new power at every later Ardent level. Wisdom controls learning and bonus PP. Baseline PP and manifesting levels use actual Ardent levels.",
+              "coverage": {"data": "recorded", "qualification": "partial", "execution": "partial", "note": "Native sourced level contexts, mantle and power selection, duplicate prevention and class progression exist. Power selection does not imply a complete manifestation engine or every mantle granted ability. See ARDENT_CONTINUATION.md; uncompiled."}
+            },
+            {
+              "level": 2,
+              "name": "Assume Psionic Mantle: Secondary",
+              "summary": "Acquire a third mantle; secondary known-power counts are limited by both primary mantles unless only otherwise-illegal choices remain.",
+              "coverage": {"data": "recorded", "qualification": "partial", "execution": "partial", "note": "Native ordered acquisition and complete printed-list learning alternatives; effect implementation availability does not manufacture an exhausted-choice exception."}
+            },
+            {
+              "level": 5,
+              "name": "Assume Psionic Mantle: Secondary",
+              "summary": "Acquire a fourth distinct mantle.",
+              "coverage": {"data": "recorded", "qualification": "partial", "execution": "partial", "note": "Native acquisition preserves its actual class and character learning level, source and primary/secondary role."}
+            },
+            {
+              "level": 8,
+              "name": "Optional Mantle Priority Swap",
+              "summary": "Swap one primary and one secondary mantle, or decline; a newly promoted mantle with fewer powers creates mandatory subsequent learning until it exceeds every other mantle.",
+              "coverage": {"data": "recorded", "qualification": "partial", "execution": "partial", "note": "Native once-per-level swap/decline before or after that level's power choice, with persistent catch-up completion. Overlapping unfinished swap obligations require separate resolution."}
+            },
+            {
+              "level": 10,
+              "name": "Assume Psionic Mantle: Secondary",
+              "summary": "Acquire a fifth distinct mantle.",
+              "coverage": {"data": "recorded", "qualification": "partial", "execution": "partial", "note": "Native ordered mantle and known-power acquisition; a mantle does not automatically grant every listed power."}
+            },
+            {
+              "level": 15,
+              "name": "Assume Psionic Mantle: Secondary; Optional Mantle Priority Swap",
+              "summary": "Acquire a sixth mantle and a second opportunity to swap one primary and secondary mantle.",
+              "coverage": {"data": "recorded", "qualification": "partial", "execution": "partial", "note": "Native distinct mantle choice and sourced optional swap or decline; powers keep their actual selected mantle attribution."}
+            }
+          ]
+        }
+      },
+      "pending": [
+        "Ardent learning uses native independent acquisition records. Earlier choices require sourced earlier Wisdom and character-level evidence; current higher stats are not substituted. Baseline manifester level equals actual Ardent class level. Practiced Manifester, prestige advancement, other ML changes and power-cost exceptions require separate source-aware integration.",
+        "Primary membership transcription covers the thirty printed CPsi mantle lists independently of runnable power effects. Generic SRD costs are derived from printed mantle level. Specific exceptions, extra feats, online substitute-power options and missing granted-ability consumers are not silently invented.",
+        "No spell slots or prepared spell track are granted. Full manifestation, augmentation, PP recovery and campaign effects of aligned manifestations remain separate. Native supported power effects can use an acquired power once their own entry point integrates this source identity. These additions have not been compiled, tested, formatted or audited."
+      ]
+    }
+  ]
+}

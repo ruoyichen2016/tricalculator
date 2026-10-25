@@ -1,0 +1,870 @@
+{
+  "format": "gladius.module/1",
+  "sources": {
+    "cd_spirit_shaman": {
+      "title": "Complete Divine",
+      "reference": "https://dtdnd.neocities.org/books/player/CompleteDivine.pdf",
+      "locator": "Printed pp.15\u201318; Tables 1\u20135 and 1\u20136; What Is a Spirit? p.17. Primary-book text; implementation unverified."
+    }
+  },
+  "rules": [
+    {
+      "id": "35e:cd_spirit_shaman:class:spirit_shaman",
+      "source": "cd_spirit_shaman",
+      "key": "Spirit Shaman",
+      "name": "Spirit Shaman",
+      "requirements": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 20,
+        "prestige": false,
+        "attack": "three_quarter",
+        "fortitude": "good",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 4,
+        "class_skills": [
+          "Concentration",
+          "TYPE.Craft",
+          "Diplomacy",
+          "Handle Animal",
+          "Heal",
+          "Knowledge (Geography)",
+          "Knowledge (History)",
+          "Knowledge (Local)",
+          "Knowledge (Nature)",
+          "Listen",
+          "TYPE.Profession",
+          "Ride",
+          "Spellcraft",
+          "Spot",
+          "Survival",
+          "Swim"
+        ],
+        "magic": {
+          "progression": [
+            {
+              "level": 1,
+              "name": "Spirit Guide",
+              "summary": "Internal guide grants Alertness; it is not a separate creature or familiar.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "not_implemented",
+                "execution": "not_implemented",
+                "note": "Source recorded; full source-specific execution remains unfinished. Spirit Guide Alertness uses the native bonus-feat grant."
+              }
+            },
+            {
+              "level": 1,
+              "name": "Wild Empathy",
+              "summary": "Influence animals using class level and Charisma; magical beasts excluded.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified native Spirit Shaman class-level plus current Charisma animal attitude resolution through shared Wild Empathy workflow, including timed interaction, observation/range/plane gates and English controls. Magical beasts explicitly excluded even at INT 1\u20132. Exceptional timing, retry adjudication and cross-class stacking remain unfinished."
+              }
+            },
+            {
+              "level": 1,
+              "name": "Spell Retrieval",
+              "summary": "Druid-list divine casting: Wisdom for access/bonus slots, Charisma for DC; daily variants are fixed during one-hour meditation without ordinary spontaneous metamagic delay.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified partial class. Native daily meditation, supported retrieval-time metamagic, exact-variant cast binding and recent-cast-aware class-specific recovery have English scene controls. Timed negative-level recovery, dynamic payment/context features, exceptional cost policies, full long-cast integration and other class abilities remain unfinished."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Chastise Spirits",
+              "summary": "Standard-action pulse; class-level d6, 30 feet, Will half DC 10 + class level + Charisma; daily uses 3 + Charisma.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified native area damage and English scene controls: class-level d6, all eligible registered spirits within 30 feet/line of effect, Will half, one use/action, actual HP and injury concentration. Native spirit classification plus sourced additional categories. Weaken Spirits, exceptional defenses and complete scene discovery remain unfinished."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Detect Spirits",
+              "summary": "At-will spell-like detection using the printed spirit categories.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified native staged concentration detection, sourced cone/barriers/categories, actual injury/grapple/environment/non-damaging spell checks and English controls. Destroyed-spirit residuals have fixed location/plane, one original-power duration d6, dim detection and expiry without overwhelming stun. Actual activation injury sequencing, automatic cone/residual discovery, fractional HD and Guide Magic remain unfinished."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Blessing of the Spirits",
+              "summary": "Ten-minute self rite; persistent protection against spirits until dismissed or dispelled.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified timed self rite/lifecycle and English controls, typed current resistance baseline and +2 spirit-origin resistance save benefit in native spell/SLA, delayed enchantment and Chastise paths. Native casts freeze original spirit classification; temporary additional categories have source/profile/expiry binding. AC, mental-control/summoned contact, source exceptions and complete interruption sequencing remain unfinished."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Follow the Guide",
+              "summary": "One enchantment save retry one round later at the original DC.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified failed native ongoing Enchantment save queues an independent one-round-later retry at original DC. Actual current saves/Countersong, supernatural-use guard, one-time resolution and source effect ending are integrated with English controls. Nonspell enchantments, suppression provenance, Lucky/Guardian interactions and historical replay remain unfinished."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Ghost Warrior",
+              "summary": "Held weapons gain ghost touch; use normal AC against incorporeal touch attacks.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified native held-weapon ghost touch and incoming incorporeal touch versus normal AC, with English controls. Melee resolves ordinary nonmagical immunity/separate damage-ignore and Ghost Strike/Weaken exceptions without granting magic enhancement/DR bypass. Holding/suppression evidence is manual; changing selected weapons invalidates old holding evidence. Full hand lifecycle, automatic AC assembly, exceptional defenses and source effect delivery remain unfinished."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Warding of the Spirits",
+              "summary": "One-minute rite once daily; spirit-focused circle protection for ten minutes per level.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified one-minute daily rite with actual initial action/use, interruption and injury concentration, completion-time center contact, captured SLA CL and timed ten-foot outward emanation. Native sourced recipient resistance saves and self AC share nonstacking spirit protection. Non-self center paths bind actual positions. Actual status events preserve original expiry. Supported native weapon melee, held touch, single ray, Eldritch Blast and Spirit Form touch consume sourced nonstacking recipient deflection. Ordinary/Greater single-effect targeted dispel uses the captured CL and actual source-to-center geometry; successful checks end that circle, and dismissal requires touch-range access. Current covered hosts reject new spirit possessions without SR, preserving earlier possessions and original onset/source. Historical circle coverage, other attacks, ongoing mental control, summoned entry/contact, inward binding, automatic geometry and complete source-casting resource linkage remain unfinished."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Spirit Form",
+              "summary": "One-minute incorporeality once daily, increasing to twice at 15 and three times at 20.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified native standard-action transformation, one-minute lifetime and 1/2/3 daily uses at class levels 9/15/20. Temporary derived incorporeality preserves base body/subtypes and feeds selected native ray, critical and precision consumers. Corporeal physical weapon delivery and unresolved incoming weapon paths are blocked while transformed. Native derived AC removes ordinary material armor/shields and positive natural armor, retains force Shield, and adds current Charisma as nonstacking Deflection (minimum +1). Native special melee touch uses Dexterity, actual d20/d6, ordinary critical confirmation, concealment/Blind-Fight, magic-only DR bypass and shared HP damage. Ghost-touch equipment, optional attack riders, Horizontal movement through solids spends one native move action, checks source-confirmed exterior adjacency/force barriers and crossed-object space, and records actual interior status. Ending inside requires actual resolved materialization before further native actions. Unstructured nonweapon sources, Source-resolved suppression/restoration updates form consumers without extending original duration or refunding a use; independent incorporeal sources remain. Interior cover/perception, automatic suppression geometry and automatic materialization remain unfinished. No tests or compilation checks have run."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Guide Magic",
+              "summary": "Guide maintains one concentration effect; shaman can act independently.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified native free-action Guide Magic assignment to Detect Spirits, class Detect Magic, Detect Evil or Augment Familiar, independent concentration, standard-action return, single-guide exclusivity and source-specific supernatural suppression. Independent suppression instances block assignment until all end; lost guided detection is archived and does not return automatically; Augment Familiar enters its original duration tail. Self-maintained detection is not silently reassigned. Other concentration spell/SLA paths, direct switching and automatic suppression geometry remain unfinished."
+              }
+            },
+            {
+              "level": 11,
+              "name": "Recall Spirit",
+              "summary": "Weekly raise-dead-like recovery within one round, stabilized at -1 HP without ordinary loss penalties.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified timed weekly SLA revival, defensive/grapple/native current damage and continuous-damage injury checks, harmless SR, -1 stable HP, damaged-zero recovery and classified ordinary poison/disease cures. Weapon/native-event aliases cannot repeat one injury. Incapacitating activation sequencing, earlier ongoing-damage timing, special bodies, exception policies and companion lifecycle remain unfinished."
+              }
+            },
+            {
+              "level": 13,
+              "name": "Exorcism",
+              "summary": "Full-round class-level plus Charisma check against possession; success bars same-victim repossession for 24 hours.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified sourced actual possession binding, Spirit Shaman 13 full-round class-level/CHA check versus actual possessor HD/current CHA, once-only attempt records, relationship removal and same-pair 24-hour ban with English controls. Source-specific body return/placement, lingering effects and exceptional access remain unfinished."
+              }
+            },
+            {
+              "level": 16,
+              "name": "Weaken Spirits",
+              "summary": "Exchange each three Chastise damage dice for one round of selected defense loss; successful Will prevents weakening.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified native Chastise exchange and timed failed-save effects; SR zero and supported DR suppression consumers, with automatic expiry and English controls. Full incorporeal defenses/movement, source suppression, mixed adamantine bypass and exceptional interactions remain unfinished."
+              }
+            },
+            {
+              "level": 17,
+              "name": "Spirit Journey",
+              "summary": "Daily self-only spirit-world travel based on Shadow Walk.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "not_implemented",
+                "execution": "not_implemented",
+                "note": "Source recorded; full source-specific execution remains unfinished. Spirit Guide Alertness uses the native bonus-feat grant."
+              }
+            },
+            {
+              "level": 19,
+              "name": "Favored of the Spirits",
+              "summary": "Eight-hour, 1000-XP protective rite with contingent recovery.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified eight-hour native self rite, 1,000 actual XP with level-floor/payment proof, interruption/injury checks and completed protection. Native incoming HP damage and ability damage/drain trigger one Heal before death/zero-score consequences, using current Spirit Shaman class level. Actual dismissal/dispel/suppression events preserve costs and discharge. Exceptional Heal bodies/mental sources, full massive-damage timing, nonstandard loss paths and automatic source dispelling remain unfinished."
+              }
+            },
+            {
+              "level": 20,
+              "name": "Spirit Who Walks",
+              "summary": "Fey treatment for magical effects and DR 5/cold iron.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Unverified native level-20 DR 5/cold iron and humanoid-to-fey magical target treatment. Shared spell/tapestry/effect-theft targeting and spirit classification consume the magical type without rewriting the physical actor. Perfect Self replacement conflicts require acquisition precedence; full type-sensitive consumers and source exceptions remain unfinished."
+              }
+            }
+          ],
+          "bonus_feats": [
+            {
+              "level": 1,
+              "feat": "Alertness"
+            }
+          ],
+          "proficiencies": [
+            {
+              "level": 1,
+              "weapon_groups": [],
+              "weapons": [
+                "Club",
+                "Dagger",
+                "Dart",
+                "Axe (Hand)",
+                "Javelin",
+                "Longspear",
+                "Quarterstaff",
+                "Shortspear",
+                "Spear",
+                "Sling",
+                "Shortbow",
+                "Axe (Throwing)"
+              ],
+              "armor": [
+                "light"
+              ],
+              "shields": [
+                "buckler",
+                "light",
+                "heavy"
+              ]
+            }
+          ],
+          "save_dc_ability": "CHA",
+          "list_access": [
+            {
+              "at_level": 1,
+              "list": "Druid",
+              "divine_unless_on": [],
+              "target_class": "Spirit Shaman",
+              "power": "divine"
+            }
+          ],
+          "feature_values": [
+            {
+              "at_level": 2,
+              "name": "Chastise Spirits",
+              "values": {},
+              "classification": {
+                "kind": "supernatural",
+                "source": "Complete Divine, printed p.17, Chastise Spirits: https://dtdnd.neocities.org/books/player/CompleteDivine.pdf"
+              }
+            },
+            {
+              "at_level": 3,
+              "name": "Detect Spirits",
+              "values": {},
+              "classification": {
+                "kind": "spell_like",
+                "source": "Complete Divine, printed p.17, Detect Spirits: https://dtdnd.neocities.org/books/player/CompleteDivine.pdf"
+              }
+            },
+            {
+              "at_level": 4,
+              "name": "Blessing of the Spirits",
+              "values": {},
+              "classification": {
+                "kind": "spell_like",
+                "source": "Complete Divine, printed p.17, Blessing of the Spirits: https://dtdnd.neocities.org/books/player/CompleteDivine.pdf"
+              }
+            },
+            {
+              "at_level": 5,
+              "name": "Follow the Guide",
+              "values": {},
+              "classification": {
+                "kind": "supernatural",
+                "source": "Complete Divine, printed p.17, Follow the Guide: https://dtdnd.neocities.org/books/player/CompleteDivine.pdf"
+              }
+            },
+            {
+              "at_level": 6,
+              "name": "Ghost Warrior",
+              "values": {},
+              "classification": {
+                "kind": "supernatural",
+                "source": "Complete Divine, printed p.17, Ghost Warrior: https://dtdnd.neocities.org/books/player/CompleteDivine.pdf"
+              }
+            },
+            {
+              "at_level": 7,
+              "name": "Warding of the Spirits",
+              "values": {},
+              "classification": {
+                "kind": "spell_like",
+                "source": "Complete Divine, printed p.17, Warding of the Spirits: https://dtdnd.neocities.org/books/player/CompleteDivine.pdf"
+              }
+            },
+            {
+              "at_level": 9,
+              "name": "Spirit Form",
+              "values": {},
+              "classification": {
+                "kind": "supernatural",
+                "source": "Complete Divine, printed p.17, Spirit Form: https://dtdnd.neocities.org/books/player/CompleteDivine.pdf"
+              }
+            },
+            {
+              "at_level": 10,
+              "name": "Guide Magic",
+              "values": {},
+              "classification": {
+                "kind": "supernatural",
+                "source": "Complete Divine, printed p.18, Guide Magic: https://dtdnd.neocities.org/books/player/CompleteDivine.pdf"
+              }
+            },
+            {
+              "at_level": 11,
+              "name": "Recall Spirit",
+              "values": {},
+              "classification": {
+                "kind": "spell_like",
+                "source": "Complete Divine, printed p.18, Recall Spirit: https://dtdnd.neocities.org/books/player/CompleteDivine.pdf"
+              }
+            },
+            {
+              "at_level": 13,
+              "name": "Exorcism",
+              "values": {},
+              "classification": {
+                "kind": "supernatural",
+                "source": "Complete Divine, printed p.18, Exorcism: https://dtdnd.neocities.org/books/player/CompleteDivine.pdf"
+              }
+            },
+            {
+              "at_level": 16,
+              "name": "Weaken Spirits",
+              "values": {},
+              "classification": {
+                "kind": "supernatural",
+                "source": "Complete Divine, printed p.18, Weaken Spirits: https://dtdnd.neocities.org/books/player/CompleteDivine.pdf"
+              }
+            },
+            {
+              "at_level": 17,
+              "name": "Spirit Journey",
+              "values": {},
+              "classification": {
+                "kind": "spell_like",
+                "source": "Complete Divine, printed p.18, Spirit Journey: https://dtdnd.neocities.org/books/player/CompleteDivine.pdf"
+              }
+            },
+            {
+              "at_level": 19,
+              "name": "Favored of the Spirits",
+              "values": {},
+              "classification": {
+                "kind": "spell_like",
+                "source": "Complete Divine, printed p.18, Favored of the Spirits: https://dtdnd.neocities.org/books/player/CompleteDivine.pdf"
+              }
+            }
+          ]
+        },
+        "casting": {
+          "ability": "WIS",
+          "mode": "spontaneous",
+          "power": "divine",
+          "slots": [
+            {
+              "level": 1,
+              "slots": [
+                3,
+                2
+              ]
+            },
+            {
+              "level": 2,
+              "slots": [
+                4,
+                3
+              ]
+            },
+            {
+              "level": 3,
+              "slots": [
+                5,
+                4,
+                2
+              ]
+            },
+            {
+              "level": 4,
+              "slots": [
+                6,
+                5,
+                3
+              ]
+            },
+            {
+              "level": 5,
+              "slots": [
+                6,
+                6,
+                4,
+                2
+              ]
+            },
+            {
+              "level": 6,
+              "slots": [
+                6,
+                6,
+                5,
+                3
+              ]
+            },
+            {
+              "level": 7,
+              "slots": [
+                6,
+                6,
+                6,
+                4,
+                2
+              ]
+            },
+            {
+              "level": 8,
+              "slots": [
+                6,
+                6,
+                6,
+                5,
+                3
+              ]
+            },
+            {
+              "level": 9,
+              "slots": [
+                6,
+                6,
+                6,
+                6,
+                4,
+                2
+              ]
+            },
+            {
+              "level": 10,
+              "slots": [
+                6,
+                6,
+                6,
+                6,
+                5,
+                3
+              ]
+            },
+            {
+              "level": 11,
+              "slots": [
+                6,
+                6,
+                6,
+                6,
+                6,
+                4,
+                2
+              ]
+            },
+            {
+              "level": 12,
+              "slots": [
+                6,
+                6,
+                6,
+                6,
+                6,
+                5,
+                3
+              ]
+            },
+            {
+              "level": 13,
+              "slots": [
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                4,
+                2
+              ]
+            },
+            {
+              "level": 14,
+              "slots": [
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                5,
+                3
+              ]
+            },
+            {
+              "level": 15,
+              "slots": [
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                4,
+                2
+              ]
+            },
+            {
+              "level": 16,
+              "slots": [
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                5,
+                3
+              ]
+            },
+            {
+              "level": 17,
+              "slots": [
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                4,
+                2
+              ]
+            },
+            {
+              "level": 18,
+              "slots": [
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                5,
+                3
+              ]
+            },
+            {
+              "level": 19,
+              "slots": [
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                4
+              ]
+            },
+            {
+              "level": 20,
+              "slots": [
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                6,
+                5
+              ]
+            }
+          ],
+          "known": [
+            {
+              "level": 1,
+              "slots": [
+                3,
+                1
+              ]
+            },
+            {
+              "level": 2,
+              "slots": [
+                3,
+                2
+              ]
+            },
+            {
+              "level": 3,
+              "slots": [
+                3,
+                2,
+                1
+              ]
+            },
+            {
+              "level": 4,
+              "slots": [
+                3,
+                3,
+                1
+              ]
+            },
+            {
+              "level": 5,
+              "slots": [
+                3,
+                3,
+                1,
+                1
+              ]
+            },
+            {
+              "level": 6,
+              "slots": [
+                3,
+                3,
+                2,
+                1
+              ]
+            },
+            {
+              "level": 7,
+              "slots": [
+                3,
+                3,
+                2,
+                1,
+                1
+              ]
+            },
+            {
+              "level": 8,
+              "slots": [
+                3,
+                3,
+                2,
+                2,
+                1
+              ]
+            },
+            {
+              "level": 9,
+              "slots": [
+                3,
+                3,
+                3,
+                2,
+                1,
+                1
+              ]
+            },
+            {
+              "level": 10,
+              "slots": [
+                3,
+                3,
+                3,
+                2,
+                2,
+                1
+              ]
+            },
+            {
+              "level": 11,
+              "slots": [
+                3,
+                3,
+                3,
+                3,
+                2,
+                1,
+                1
+              ]
+            },
+            {
+              "level": 12,
+              "slots": [
+                3,
+                3,
+                3,
+                3,
+                2,
+                2,
+                1
+              ]
+            },
+            {
+              "level": 13,
+              "slots": [
+                3,
+                3,
+                3,
+                3,
+                3,
+                2,
+                1,
+                1
+              ]
+            },
+            {
+              "level": 14,
+              "slots": [
+                3,
+                3,
+                3,
+                3,
+                3,
+                2,
+                2,
+                1
+              ]
+            },
+            {
+              "level": 15,
+              "slots": [
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                2,
+                1,
+                1
+              ]
+            },
+            {
+              "level": 16,
+              "slots": [
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                2,
+                2,
+                1
+              ]
+            },
+            {
+              "level": 17,
+              "slots": [
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                2,
+                1,
+                1
+              ]
+            },
+            {
+              "level": 18,
+              "slots": [
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                2,
+                2,
+                1
+              ]
+            },
+            {
+              "level": 19,
+              "slots": [
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                2,
+                2
+              ]
+            },
+            {
+              "level": 20,
+              "slots": [
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                3,
+                2
+              ]
+            }
+          ]
+        }
+      },
+      "pending": [
+        "Unverified partial class. Native daily meditation, supported retrieval-time metamagic, exact-variant cast binding and recent-cast-aware class-specific recovery have English scene controls. Timed negative-level recovery, dynamic payment/context features, exceptional cost policies, full long-cast integration and other class abilities remain unfinished."
+      ]
+    }
+  ]
+}

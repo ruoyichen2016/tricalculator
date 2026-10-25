@@ -301,10 +301,14 @@ impl Engine {
             ..Default::default()
         };
         let ls = levels(d, d.total_level());
+        let active_abilities = self.evaluate(d).active_abilities;
         let has = |name: &str| {
             d.abilities
                 .iter()
                 .any(|(_, n)| n.eq_ignore_ascii_case(name))
+                || active_abilities
+                    .iter()
+                    .any(|id| id == &name.to_ascii_lowercase().replace(' ', "_"))
         };
         let cha = (d.stats.get("CHA").copied().unwrap_or(10) - 10).div_euclid(2);
         let extra = d

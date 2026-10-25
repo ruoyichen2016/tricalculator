@@ -1,0 +1,127 @@
+{
+  "format": "gladius.module/1",
+  "sources": {
+    "srd_light": {
+      "title": "Revised SRD: Light",
+      "reference": "https://www.d20srd.org/srd/spells/light.htm",
+      "locator": "Spell statistics and opposing-descriptor dispelling; automatic light propagation remains separate."
+    },
+    "srd_daylight": {
+      "title": "Revised SRD: Daylight",
+      "reference": "https://www.d20srd.org/srd/spells/daylight.htm",
+      "locator": "Spell statistics; deliberate dispelling differs from temporary overlap negation."
+    },
+    "srd_darkness": {
+      "title": "Revised SRD: Darkness",
+      "reference": "https://www.d20srd.org/srd/spells/darkness.htm",
+      "locator": "Spell statistics and opposing-descriptor dispelling; darkvision does not remove magical shadow concealment."
+    },
+    "srd_deeper_darkness": {
+      "title": "Revised SRD: Deeper Darkness",
+      "reference": "https://www.d20srd.org/srd/spells/deeperDarkness.htm",
+      "locator": "Inherits Darkness except radius and duration; deliberate dispelling is separate from Daylight overlap."
+    }
+  },
+  "spell_profiles": {
+    "Light": {
+      "range": "touch",
+      "casting_time": "standard",
+      "duration": "10 min./level (D)",
+      "instantaneous": false,
+      "discharged": false,
+      "targets_creatures": false,
+      "affects_objects": true,
+      "harmless_or_willing": true,
+      "hit_point_damage": false,
+      "verbal": true,
+      "somatic": false,
+      "material_or_focus": true,
+      "material_cost_gp": 0,
+      "xp_cost": 0,
+      "variable_numeric_effect": false,
+      "widenable": false,
+      "touch_uses": "1",
+      "defense": {
+        "save": "none",
+        "on_save": "none",
+        "spell_resistance": false,
+        "harmless": true
+      }
+    },
+    "Daylight": {
+      "range": "touch",
+      "casting_time": "standard",
+      "duration": "10 min./level (D)",
+      "instantaneous": false,
+      "discharged": false,
+      "targets_creatures": false,
+      "affects_objects": true,
+      "harmless_or_willing": true,
+      "hit_point_damage": false,
+      "verbal": true,
+      "somatic": true,
+      "material_or_focus": false,
+      "material_cost_gp": 0,
+      "xp_cost": 0,
+      "variable_numeric_effect": false,
+      "widenable": false,
+      "touch_uses": "1",
+      "defense": {
+        "save": "none",
+        "on_save": "none",
+        "spell_resistance": false,
+        "harmless": true
+      }
+    },
+    "Darkness": {
+      "range": "touch",
+      "casting_time": "standard",
+      "duration": "10 min./level (D)",
+      "instantaneous": false,
+      "discharged": false,
+      "targets_creatures": false,
+      "affects_objects": true,
+      "harmless_or_willing": true,
+      "hit_point_damage": false,
+      "verbal": true,
+      "somatic": false,
+      "material_or_focus": true,
+      "material_cost_gp": 0,
+      "xp_cost": 0,
+      "variable_numeric_effect": false,
+      "widenable": false,
+      "touch_uses": "1",
+      "defense": {
+        "save": "none",
+        "on_save": "none",
+        "spell_resistance": false,
+        "harmless": true
+      }
+    },
+    "Deeper Darkness": {
+      "range": "touch",
+      "casting_time": "standard",
+      "duration": "1 day/level (D)",
+      "instantaneous": false,
+      "discharged": false,
+      "targets_creatures": false,
+      "affects_objects": true,
+      "harmless_or_willing": true,
+      "hit_point_damage": false,
+      "verbal": true,
+      "somatic": false,
+      "material_or_focus": true,
+      "material_cost_gp": 0,
+      "xp_cost": 0,
+      "variable_numeric_effect": false,
+      "widenable": false,
+      "touch_uses": "1",
+      "defense": {
+        "save": "none",
+        "on_save": "none",
+        "spell_resistance": false,
+        "harmless": true
+      }
+    }
+  }
+}

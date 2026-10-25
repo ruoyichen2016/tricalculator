@@ -1,0 +1,75 @@
+//! CAd pp.6-8: daily ki and Ki Dodge. Expenditure is separate from temporary effects.
+use crate::{CharacterDraft,Engine,class_play::PlayResult};
+pub(crate) fn capacity(d:&CharacterDraft,wisdom:i32)->u32 {
+    let level=d.level_in_class("Ninja");
+    if level==0 {0} else {(level/2).max(1)+(wisdom-10).div_euclid(2).max(0) as u32}
+}
+pub(crate) fn will_bonus(d:&CharacterDraft,wisdom:i32)->i32 {
+    if !d.class_play.tactics.ninja_ki_suppressed
+        && d.class_play.resources.daily.get("ninja_ki").copied().unwrap_or(0)<capacity(d,wisdom) {2} else {0}
+}
+impl Engine {
+    pub fn record_ninja_ki_suppression(&self,d:&CharacterDraft,suppressed:bool)->Result<PlayResult,String> {
+        let mut state=d.class_play.clone();state.tactics.ninja_ki_suppressed=suppressed;
+        crate::feature_resolution::finish(state,true,vec![format!("Ninja supernatural suppression recorded: {suppressed}. Spent daily uses and expiration times are unchanged.")])
+    }
+    pub fn activate_ninja_ki_dodge(&self,d:&CharacterDraft,own_action:bool,swift_available:bool)->Result<PlayResult,String> {
+        crate::spellthief::require_supernatural_use(d,"self")?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
+        if d.level_in_class("Ninja")<6 || d.class_play.tactics.ninja_ki_suppressed || !own_action || !swift_available
+            || d.class_play.tactics.reactive_actions.is_none() && (d.class_play.tactics.ninja_next_swift>d.class_play.encounter.seconds
+            || d.class_play.tactics.spellthief_next_swift>d.class_play.encounter.seconds) {
+            return Err("Ki Dodge requires Ninja 6, unsuppressed power and an available swift action during the ninja's own action".into());
+        }
+        let actor=d.class_play.actors.get("self").ok_or("Register self")?;
+        if actor.dead || actor.unconscious {return Err("A conscious ninja is required".into());}
+        let snapshot=self.evaluate(d);
+        if !snapshot.is_available() {return Err(snapshot.diagnostics.join("; "));}
+        if !crate::ninja::unarmored_light(d,&snapshot.equipment) {return Err("Ki powers require no armor and light load".into());}
+        let cap=capacity(d,*snapshot.stats.get("WIS").ok_or("Wisdom unavailable")?);
+        let spent=d.class_play.resources.daily.get("ninja_ki").copied().unwrap_or(0);
+        if spent>=cap {return Err("No daily Ninja ki uses remain".into());}
+        let mut state=d.class_play.clone();
+        state.resources.daily.insert("ninja_ki".into(),spent.checked_add(1).ok_or("Ki use overflow")?);
+        let expires=state.encounter.seconds.checked_add(6).ok_or("Time overflow")?;
+        let miss_chance=if d.level_in_class("Ninja")>=18 {50} else {20};
+        state.tactics.ninja_ki_dodge=Some(pcgen_core::tactics::NinjaKiDodge {expires,miss_chance});
+        if state.tactics.reactive_actions.is_some() {crate::reactive_actions::spend_swift(&mut state)?;}
+        state.tactics.ninja_next_swift=expires;
+        crate::feature_resolution::finish(state,true,vec![format!("Ki Dodge: swift action, no opportunity attack; one ki use spent ({}/{cap}); {miss_chance}% miss chance for six seconds. Does not stack with other concealment.",spent+1)])
+    }
+    pub fn ninja_ki_dodge_reaction(&self,d:&CharacterDraft,hit_id:&str,percentile:u32,attacker_true_seeing:bool,other_concealment:u32)->Result<PlayResult,String> {
+        self.ninja_concealment_reaction(d,hit_id,percentile,attacker_true_seeing,false,other_concealment,false,None)
+    }
+    pub fn ninja_concealment_reaction(&self,d:&CharacterDraft,hit_id:&str,percentile:u32,attacker_true_seeing:bool,bypasses_invisibility:bool,other_concealment:u32,blind_fight:bool,reroll:Option<u32>)->Result<PlayResult,String> {
+        if !(1..=100).contains(&percentile) || other_concealment>50 {return Err("Supply percentile 1-100 and other remaining concealment chance 0-50".into());}
+        let hit=d.class_play.tactics.incoming_weapon_hits.get(hit_id).ok_or("Register the incoming weapon hit")?;
+        if hit.cancelled || hit.resolved_damage.is_some() || hit.ki_dodge_checked
+            || !hit.ninja_invisibility && hit.ninja_ki_miss_chance==0 && !hit.entropic_ward && !hit.hexblade_unluck {
+            return Err("This pending hit has no unresolved recorded concealment, Entropic Warding or Aura of Unluck".into());
+        }
+        let ki=if attacker_true_seeing {0} else {hit.ninja_ki_miss_chance};
+        let invisible=if hit.ninja_invisibility && !attacker_true_seeing && !bypasses_invisibility {50} else {0};
+        let ward=if hit.entropic_ward {20} else {0};
+        let unluck=if hit.hexblade_unluck {20} else {0};
+        let concealment=ki.max(invisible).max(other_concealment);
+        let chance=concealment.max(ward).max(unluck);
+        let first_miss=percentile<=chance;
+        let may_reroll=blind_fight && hit.source==pcgen_core::tactics::PhysicalWeaponSource::Melee && first_miss && concealment>0 && concealment==chance;
+        let missed=if may_reroll {
+            let roll=reroll.filter(|roll|(1..=100).contains(roll)).ok_or("Supply the melee Blind-Fight reroll percentile after the first concealment miss")?;
+            roll<=chance
+        } else {
+            if reroll.is_some() {return Err("Blind-Fight reroll requires a first-roll concealment miss on a melee attack".into());}
+            first_miss
+        };
+        let ward_sources=hit.attack_ward_sources.clone();
+        let mut state=d.class_play.clone();
+        let hit=state.tactics.incoming_weapon_hits.get_mut(hit_id).ok_or("Hit unavailable")?;
+        hit.ki_dodge_checked=true;hit.cancelled=missed;
+        if missed {hit.energy_shield=None;}
+        hit.ninja_unseen=invisible>0;hit.ninja_concealed=ki.max(invisible).max(other_concealment)>0;
+        crate::feature_resolution::finish(state,missed,vec![format!("Miss percentile {percentile} vs {chance}%; Entropic Shield/Warding {ward}%; Aura of Unluck {unluck}%; captured ward sources {ward_sources:?}; Ki Dodge {ki}%; invisibility {invisible}%; other remaining concealment {other_concealment}%; True Seeing {attacker_true_seeing}; Blind-Fight reroll {reroll:?}; hit cancelled {missed}. See Invisibility bypasses invisibility alone. Highest chance used once; Blind-Fight permits one eligible melee concealment reroll, never a ward-only reroll or one roll per source.")])
+    }
+}

@@ -9,6 +9,8 @@ pub struct IncarnumCase {
     pub name: String,
     pub levels: Vec<String>,
     pub feats: Vec<(u32, String)>,
+    #[serde(default)]
+    pub ranger_combat_style: Option<String>,
     pub training: MartialTraining,
     pub probe_stats: BTreeMap<String, i32>,
     pub probe_alignment: String,
@@ -60,6 +62,11 @@ impl IncarnumCase {
             .filter(|(n, _)| *n <= through)
             .map(|(_, f)| ("FEAT".into(), f.clone()))
             .collect();
+        if counts.get(&"Ranger".to_string()).copied().unwrap_or(0) >= 2 {
+            if let Some(style) = &self.ranger_combat_style {
+                d.abilities.push(("Special Ability".into(), style.clone()));
+            }
+        }
         d.martial_training = self.training.clone();
         d.martial_training
             .acquisitions
@@ -117,7 +124,8 @@ impl Engine {
                 .filter_map(|(n, l)| self.pack.progressions.get(n).map(|p| p.bab(*l)))
                 .sum();
             let allocation = self.incarnum_snapshot(&d, &IncarnumLoadout::default());
-            let sneak = (ls.get("Sneak Attack Fighter").copied().unwrap_or(0) + 1) / 2
+            let sneak = (ls.get("Rogue").copied().unwrap_or(0) + 1) / 2
+                + (ls.get("Sneak Attack Fighter").copied().unwrap_or(0) + 1) / 2
                 + (ls.get("Umbral Disciple").copied().unwrap_or(0) + 1) / 3;
             // Attack arithmetic at the milestone does not require initiating any maneuver.
             let mut attacks_d = d.clone();

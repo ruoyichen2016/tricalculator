@@ -1,0 +1,519 @@
+{
+  "format": "gladius.module/1",
+  "sources": {
+    "car_primary": {
+      "title": "Complete Arcane",
+      "reference": "https://files.spawningpool.net/docs/Vault2.0.-.TTRPG-Gamebooks/Dungeons%20%26%20Dragons%20%5Bmulti%5D/D%26D%203.5/Complete%20Arcane.pdf",
+      "locator": "Warlock printed pp.7-9; Table 1-1 on p.8. Warmage Edge printed pp.13-14, Battle Caster p.75 and Extra Edge p.79. Native independent schema; individual invocation and class execution boundaries are recorded separately."
+    },
+    "car_errata": {
+      "title": "Complete Arcane Errata (Wizards of the Coast, 2005-03-16)",
+      "reference": "https://www.scribd.com/document/511430654/Complete-Arcane-Errata-03-16-2005",
+      "locator": "p.1, corrections to book pp.7-8: unmodified Eldritch Blast is a first-level at-will invocation; shape/essence equivalents override."
+    }
+  },
+  "spell_lists": {
+    "Wu Jen": {
+      "Arcane Mark":0,"Dancing Lights":0,"Daze":0,"Detect Magic":0,
+      "Detect Poison":0,"Disrupt Undead":0,"Flare":0,"Ghost Sound":0,
+      "Light":0,"Mage Hand":0,"Mending":0,"Message":0,"Open/Close":0,
+      "Prestidigitation":0,"Ray of Frost":0,"Read Magic":0,"Resistance":0,
+      "Animate Rope":1,"Charm Person":1,"Comprehend Languages":1,
+      "Detect Chaos":1,"Detect Evil":1,"Detect Good":1,"Detect Law":1,
+      "Disguise Self":1,"Endure Elements":1,"Hold Portal":1,"Hypnotism":1,
+      "Jump":1,"Magic Missile":1,"Magic Weapon":1,"Obscuring Mist":1,
+      "Protection from Chaos":1,"Protection from Evil":1,
+      "Protection from Good":1,"Protection from Law":1,"Shield":1,
+      "Silent Image":1,"Sleep":1,"Summon Monster I":1,"True Strike":1,
+      "Unseen Servant":1,"Ventriloquism":1,"Accuracy":1,"Animate Water":1,
+      "Animate Wood":1,"Backbiter":1,"Hail of Stone":1,
+      "Alter Self":2,"Arcane Lock":2,"Bear's Endurance":2,"Blur":2,
+      "Bull's Strength":2,"Cat's Grace":2,"Detect Thoughts":2,"Fog Cloud":2,
+      "Hold Person":2,"Hypnotic Pattern":2,"Invisibility":2,"Knock":2,
+      "Locate Object":2,"Minor Image":2,"Misdirection":2,
+      "Protection from Arrows":2,"Pyrotechnics":2,"Resist Energy":2,
+      "Rope Trick":2,"See Invisibility":2,"Spider Climb":2,
+      "Summon Monster II":2,"Warp Wood":2,"Whispering Wind":2,"Wood Shape":2,
+      "Dispel Magic":3,"Displacement":3,"Fireball":3,"Gaseous Form":3,
+      "Haste":3,"Illusory Script":3,"Keen Edge":3,"Magic Weapon (Greater)":3,
+      "Magic Circle against Chaos":3,"Magic Circle against Evil":3,
+      "Magic Circle against Good":3,"Magic Circle against Law":3,
+      "Major Image":3,"Plant Growth":3,"Protection from Energy":3,
+      "Remove Curse":3,"Stinking Cloud":3,"Suggestion":3,
+      "Summon Monster III":3,"Tongues":3,"Water Breathing":3,
+      "Animate Dead":4,"Antiplant Shell":4,"Charm Monster":4,
+      "Command Plants":4,"Confusion":4,"Crushing Despair":4,
+      "Dimension Door":4,"Dismissal":4,"Fire Shield":4,"Fire Trap":4,
+      "Globe of Invulnerability (Lesser)":4,"Good Hope":4,"Ice Storm":4,
+      "Invisibility (Greater)":4,"Locate Creature":4,"Minor Creation":4,
+      "Polymorph":4,"Rusting Grasp":4,"Scrying":4,"Shout":4,
+      "Solid Fog":4,"Stoneskin":4,"Summon Monster IV":4,
+      "Wall of Fire":4,"Wall of Ice":4,
+      "Animal Growth":5,"Baleful Polymorph":5,"Cone of Cold":5,
+      "Dominate Person":5,"Dream":5,"Fabricate":5,"Feeblemind":5,
+      "Hold Monster":5,"Major Creation":5,"Nightmare":5,"Passwall":5,
+      "Permanency":5,"Persistent Image":5,"Stone Shape":5,
+      "Summon Monster V":5,"Symbol of Pain":5,"Symbol of Sleep":5,
+      "Telekinesis":5,"Teleport":5,"Wall of Force":5,"Wall of Stone":5,
+      "Control Water":6,"Control Weather":6,"Dispel Magic (Greater)":6,
+      "Fire Seeds":6,"Flesh to Stone":6,"Geas/Quest":6,
+      "Globe of Invulnerability":6,"Ironwood":6,"Move Earth":6,
+      "Permanent Image":6,"Programmed Image":6,"Repel Wood":6,
+      "Repulsion":6,"Speak with Dead":6,"Stone to Flesh":6,
+      "Suggestion (Mass)":6,"Summon Monster VI":6,"Symbol of Fear":6,
+      "Symbol of Persuasion":6,"True Seeing":6,"Veil":6,"Wall of Iron":6,
+      "Scrying (Greater)":7,"Statue":7,"Delayed Blast Fireball":7,
+      "Transmute Metal to Wood":7,"Disintegrate":7,"Ethereal Jaunt":7,
+      "Limited Wish":7,"Power Word Blind":7,"Summon Monster VII":7,
+      "Symbol of Stunning":7,"Symbol of Weakness":7,"Teleport (Greater)":7,
+      "Teleport Object":7,
+      "Earthquake":8,"Incendiary Cloud":8,"Repel Metal or Stone":8,
+      "Horrid Wilting":8,"Control Plants":8,"Antipathy":8,"Mind Blank":8,
+      "Polymorph Any Object":8,"Power Word Stun":8,"Summon Monster VIII":8,
+      "Symbol of Death":8,"Symbol of Insanity":8,"Sympathy":8,"Whirlwind":8,
+      "Astral Projection":9,"Dominate Monster":9,"Etherealness":9,
+      "Freedom":9,"Gate":9,"Imprisonment":9,"Power Word Kill":9,
+      "Shapechange":9,"Summon Monster IX":9,"Teleportation Circle":9,
+      "Time Stop":9,"Wish":9
+    }
+  },
+  "spell_profiles": {
+    "Hail of Stone": {
+      "range":"medium","duration":"Instantaneous","instantaneous":true,
+      "casting_time":"longer","verbal":true,"somatic":true,
+      "material_cost_gp":5,"xp_cost":0,
+      "affects_objects":true,"targets_creatures":true,
+      "hit_point_damage":true,"variable_numeric_effect":true,
+      "damage_kind":{"kind":"untyped"},
+      "defense":{"save":"none","on_save":"none","harmless":false,"spell_resistance":true},
+      "damage":{"dice":"min(CASTERLEVEL,5)","die_sides":4,"flat":"0","packets":"1","area":true}
+    }
+  },
+  "rules": [
+    {
+      "id":"35e:car_primary:feat:guardian_spirit",
+      "source":"car_primary","key":"Guardian Spirit","name":"Guardian Spirit",
+      "requirements":[{"class_requirement":{"specs":[{"kind":"class","value":{"class_id":"Wu Jen","min_level":1}}],"min_count":1}}],
+      "effects":[],"pending":[],
+      "mechanics":{"kind":"feat","types":["General"]}
+    },
+    {
+      "id":"35e:car_primary:feat:extra_spell_secret",
+      "source":"car_primary","key":"Extra Spell Secret","name":"Extra Spell Secret",
+      "requirements":[
+        {"class_requirement":{"specs":[{"kind":"class","value":{"class_id":"Wu Jen","min_level":3}}],"min_count":1}},
+        {"spell_type":{"specs":[{"spell_type":"Arcane","min_level":2},{"spell_type":"Divine","min_level":2}],"count":1}}
+      ],
+      "effects":[],"pending":[],
+      "mechanics":{"kind":"feat","types":["General"],"repeatable":true}
+    },
+    {
+      "id": "35e:car_primary:class:wu_jen",
+      "source": "car_primary",
+      "key": "Wu Jen",
+      "name": "Wu Jen",
+      "requirements": [{"alignment":{"allowed":["NG","N","NE","CG","CN","CE"]}}],
+      "mechanics": {
+        "kind":"class",
+        "hit_die":4,
+        "max_level":20,
+        "prestige":false,
+        "attack":"half",
+        "fortitude":"poor",
+        "reflex":"poor",
+        "will":"good",
+        "skill_points":2,
+        "class_skills":["Concentration","TYPE.Craft","TYPE.Knowledge","TYPE.Profession","Spellcraft"],
+        "advancement":[],
+        "casting": {
+          "ability":"INT",
+          "mode":"prepared",
+          "power":"arcane",
+          "slots":[
+            {"level":1,"slots":[3,1]},
+            {"level":2,"slots":[4,2]},
+            {"level":3,"slots":[4,2,1]},
+            {"level":4,"slots":[4,3,2]},
+            {"level":5,"slots":[4,3,2,1]},
+            {"level":6,"slots":[4,3,3,2]},
+            {"level":7,"slots":[4,4,3,2,1]},
+            {"level":8,"slots":[4,4,3,3,2]},
+            {"level":9,"slots":[4,4,4,3,2,1]},
+            {"level":10,"slots":[4,4,4,3,3,2]},
+            {"level":11,"slots":[4,4,4,4,3,2,1]},
+            {"level":12,"slots":[4,4,4,4,3,3,2]},
+            {"level":13,"slots":[4,4,4,4,4,3,2,1]},
+            {"level":14,"slots":[4,4,4,4,4,3,3,2]},
+            {"level":15,"slots":[4,4,4,4,4,4,3,2,1]},
+            {"level":16,"slots":[4,4,4,4,4,4,3,3,2]},
+            {"level":17,"slots":[4,4,4,4,4,4,4,3,2,1]},
+            {"level":18,"slots":[4,4,4,4,4,4,4,3,3,2]},
+            {"level":19,"slots":[4,4,4,4,4,4,4,4,3,3]},
+            {"level":20,"slots":[4,4,4,4,4,4,4,4,4,4]}
+          ]
+        },
+        "magic": {
+          "proficiencies":[{"level":1,"weapon_groups":["Simple"],"weapons":[],"armor":[],"shields":[]}],
+          "progression":[
+            {"level":1,"name":"Watchful Spirit","summary":"Reroll initiative once per day immediately before learning order; keep the better roll."},
+            {"level":1,"name":"Bonus Metamagic Feat","summary":"One metamagic bonus feat, with normal prerequisites."},
+            {"level":1,"name":"Taboos","summary":"Choose an initial taboo and one more for each learned spell secret; a violation bars further spells that day."},
+            {"level":3,"name":"Spell Secret","summary":"Permanently Enlarge, Extend, Still or Silence one known spell without a spell-level increase."},
+            {"level":6,"name":"Elemental Mastery","summary":"Choose one of five spell groups; +2 caster level and +2 competence on saves against its spells, including All-group spells."},
+            {"level":9,"name":"Spell Secret","summary":"One additional permanent spell/modification pair and taboo."},
+            {"level":12,"name":"Spell Secret","summary":"One additional permanent spell/modification pair and taboo."},
+            {"level":15,"name":"Spell Secret","summary":"One additional permanent spell/modification pair and taboo."},
+            {"level":18,"name":"Spell Secret","summary":"One additional permanent spell/modification pair and taboo."}
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:car_primary:class:warlock",
+      "source": "car_primary",
+      "key": "Warlock",
+      "name": "Warlock",
+      "requirements": [
+        {
+          "alignment": {
+            "allowed": [
+              "LE",
+              "NE",
+              "CE",
+              "CN",
+              "CG"
+            ]
+          }
+        }
+      ],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 6,
+        "max_level": 20,
+        "prestige": false,
+        "attack": "three_quarter",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Bluff",
+          "Concentration",
+          "TYPE.Craft",
+          "Disguise",
+          "Intimidate",
+          "Jump",
+          "Knowledge (Arcana)",
+          "Knowledge (The Planes)",
+          "Knowledge (Religion)",
+          "TYPE.Profession",
+          "Sense Motive",
+          "Spellcraft",
+          "Use Magic Device"
+        ],
+        "magic": {
+          "progression": [
+            {
+              "level": 1,
+              "name": "Eldritch blast 1d6; least invocations",
+              "summary": "CAr Table 1-1, printed p.8: Eldritch blast 1d6; least invocations.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native base progression and proficiencies; cold-iron DR uses supernatural suppression and the shared physical damage pipeline. Deceive Item permits trained Use Magic Device take 10 under stress. Other named features remain pending; table presence does not execute them. Native invocation acquisition now records chronological learning and optional same/lower-grade replacement at each new-known level, with least/lesser/greater/dark access checked at the acquisition level. This records choices only; individual activation/effects, extra-invocation feats and prestige advancement remain pending. Native at-will Eldritch Blast activation uses official errata equivalent level 1 and freezes base-class damage progression 1d6 through 9d6 in a guarded SLA event. Ranged touch delivery, shapes/essences and full attack/defense integration remain pending."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Detect magic",
+              "summary": "CAr Table 1-1, printed p.8: Detect magic.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native base progression and proficiencies; cold-iron DR uses supernatural suppression and the shared physical damage pipeline. Deceive Item permits trained Use Magic Device take 10 under stress. Other named features remain pending; table presence does not execute them. Native at-will Warlock Detect Magic now records source class and class-level caster level, concentration duration, staged aura studies, residual auras and damage disruption without spending Spellthief daily resources. Scene discovery and complete interruption handling remain pending."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Damage reduction 1/cold iron; eldritch blast 2d6",
+              "summary": "CAr Table 1-1, printed p.8: Damage reduction 1/cold iron; eldritch blast 2d6.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native base progression and proficiencies; cold-iron DR uses supernatural suppression and the shared physical damage pipeline. Deceive Item permits trained Use Magic Device take 10 under stress. Other named features remain pending; table presence does not execute them. Native at-will Eldritch Blast activation uses official errata equivalent level 1 and freezes base-class damage progression 1d6 through 9d6 in a guarded SLA event. Ranged touch delivery, shapes/essences and full attack/defense integration remain pending."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Deceive item",
+              "summary": "CAr Table 1-1, printed p.8: Deceive item.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native base progression and proficiencies; cold-iron DR uses supernatural suppression and the shared physical damage pipeline. Deceive Item permits trained Use Magic Device take 10 under stress. Other named features remain pending; table presence does not execute them."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Eldritch blast 3d6",
+              "summary": "CAr Table 1-1, printed p.8: Eldritch blast 3d6.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native base progression and proficiencies; cold-iron DR uses supernatural suppression and the shared physical damage pipeline. Deceive Item permits trained Use Magic Device take 10 under stress. Other named features remain pending; table presence does not execute them. Native at-will Eldritch Blast activation uses official errata equivalent level 1 and freezes base-class damage progression 1d6 through 9d6 in a guarded SLA event. Ranged touch delivery, shapes/essences and full attack/defense integration remain pending."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Lesser invocations",
+              "summary": "CAr Table 1-1, printed p.8: Lesser invocations.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native base progression and proficiencies; cold-iron DR uses supernatural suppression and the shared physical damage pipeline. Deceive Item permits trained Use Magic Device take 10 under stress. Other named features remain pending; table presence does not execute them. Native invocation acquisition now records chronological learning and optional same/lower-grade replacement at each new-known level, with least/lesser/greater/dark access checked at the acquisition level. This records choices only; individual activation/effects, extra-invocation feats and prestige advancement remain pending."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Damage reduction 2/cold iron; eldritch blast 4d6",
+              "summary": "CAr Table 1-1, printed p.8: Damage reduction 2/cold iron; eldritch blast 4d6.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native base progression and proficiencies; cold-iron DR uses supernatural suppression and the shared physical damage pipeline. Deceive Item permits trained Use Magic Device take 10 under stress. Other named features remain pending; table presence does not execute them. Native at-will Eldritch Blast activation uses official errata equivalent level 1 and freezes base-class damage progression 1d6 through 9d6 in a guarded SLA event. Ranged touch delivery, shapes/essences and full attack/defense integration remain pending."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Fiendish resilience 1",
+              "summary": "CAr Table 1-1, printed p.8: Fiendish resilience 1.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native base progression and proficiencies; cold-iron DR uses supernatural suppression and the shared physical damage pipeline. Deceive Item permits trained Use Magic Device take 10 under stress. Other named features remain pending; table presence does not execute them. Native Fiendish Resilience activation spends one daily use as an own-turn free action and stores a 120-second fast-healing state at rate 1/2/5. Explicit actual-turn healing consumes each turn once and updates supported encounter HP; supernatural suppression prevents healing without extending duration. Nonlethal wounds, other fast-healing sources and exact start-phase scheduling remain pending."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Eldritch blast 5d6",
+              "summary": "CAr Table 1-1, printed p.8: Eldritch blast 5d6.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native base progression and proficiencies; cold-iron DR uses supernatural suppression and the shared physical damage pipeline. Deceive Item permits trained Use Magic Device take 10 under stress. Other named features remain pending; table presence does not execute them. Native at-will Eldritch Blast activation uses official errata equivalent level 1 and freezes base-class damage progression 1d6 through 9d6 in a guarded SLA event. Ranged touch delivery, shapes/essences and full attack/defense integration remain pending."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Energy resistance 5",
+              "summary": "CAr Table 1-1, printed p.8: Energy resistance 5.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native base progression and proficiencies; cold-iron DR uses supernatural suppression and the shared physical damage pipeline. Deceive Item permits trained Use Magic Device take 10 under stress. Other named features remain pending; table presence does not execute them. Native immutable two-energy selection at class level 10 grants resistance 5, increasing to 10 at level 20, through encounter spell/breath damage consumers. Supernatural suppression removes only this contribution; other resistance uses the highest value. Other grouped features remain pending."
+              }
+            },
+            {
+              "level": 11,
+              "name": "Damage reduction 3/cold iron; eldritch blast 6d6; greater invocations",
+              "summary": "CAr Table 1-1, printed p.8: Damage reduction 3/cold iron; eldritch blast 6d6; greater invocations.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native base progression and proficiencies; cold-iron DR uses supernatural suppression and the shared physical damage pipeline. Deceive Item permits trained Use Magic Device take 10 under stress. Other named features remain pending; table presence does not execute them. Native invocation acquisition now records chronological learning and optional same/lower-grade replacement at each new-known level, with least/lesser/greater/dark access checked at the acquisition level. This records choices only; individual activation/effects, extra-invocation feats and prestige advancement remain pending. Native at-will Eldritch Blast activation uses official errata equivalent level 1 and freezes base-class damage progression 1d6 through 9d6 in a guarded SLA event. Ranged touch delivery, shapes/essences and full attack/defense integration remain pending."
+              }
+            },
+            {
+              "level": 12,
+              "name": "Imbue item",
+              "summary": "CAr Table 1-1, printed p.8: Imbue item.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native base progression and proficiencies; cold-iron DR uses supernatural suppression and the shared physical damage pipeline. Deceive Item permits trained Use Magic Device take 10 under stress. Other named features remain pending; table presence does not execute them. Native Imbue Item spell-prerequisite UMD checks retain corresponding creation feats, use arcane/divine DCs, support Deceive Item and lock failed canonical spells across projects until a higher character level. Recipe facts and complete crafting output/cost/time transactions remain pending."
+              }
+            },
+            {
+              "level": 13,
+              "name": "Fiendish resilience 2",
+              "summary": "CAr Table 1-1, printed p.8: Fiendish resilience 2.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native base progression and proficiencies; cold-iron DR uses supernatural suppression and the shared physical damage pipeline. Deceive Item permits trained Use Magic Device take 10 under stress. Other named features remain pending; table presence does not execute them. Native Fiendish Resilience activation spends one daily use as an own-turn free action and stores a 120-second fast-healing state at rate 1/2/5. Explicit actual-turn healing consumes each turn once and updates supported encounter HP; supernatural suppression prevents healing without extending duration. Nonlethal wounds, other fast-healing sources and exact start-phase scheduling remain pending."
+              }
+            },
+            {
+              "level": 14,
+              "name": "Eldritch blast 7d6",
+              "summary": "CAr Table 1-1, printed p.8: Eldritch blast 7d6.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native base progression and proficiencies; cold-iron DR uses supernatural suppression and the shared physical damage pipeline. Deceive Item permits trained Use Magic Device take 10 under stress. Other named features remain pending; table presence does not execute them. Native at-will Eldritch Blast activation uses official errata equivalent level 1 and freezes base-class damage progression 1d6 through 9d6 in a guarded SLA event. Ranged touch delivery, shapes/essences and full attack/defense integration remain pending."
+              }
+            },
+            {
+              "level": 15,
+              "name": "Damage reduction 4/cold iron",
+              "summary": "CAr Table 1-1, printed p.8: Damage reduction 4/cold iron.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native base progression and proficiencies; cold-iron DR uses supernatural suppression and the shared physical damage pipeline. Deceive Item permits trained Use Magic Device take 10 under stress. Other named features remain pending; table presence does not execute them."
+              }
+            },
+            {
+              "level": 16,
+              "name": "Dark invocations",
+              "summary": "CAr Table 1-1, printed p.8: Dark invocations.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native base progression and proficiencies; cold-iron DR uses supernatural suppression and the shared physical damage pipeline. Deceive Item permits trained Use Magic Device take 10 under stress. Other named features remain pending; table presence does not execute them. Native invocation acquisition now records chronological learning and optional same/lower-grade replacement at each new-known level, with least/lesser/greater/dark access checked at the acquisition level. This records choices only; individual activation/effects, extra-invocation feats and prestige advancement remain pending."
+              }
+            },
+            {
+              "level": 17,
+              "name": "Eldritch blast 8d6",
+              "summary": "CAr Table 1-1, printed p.8: Eldritch blast 8d6.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native base progression and proficiencies; cold-iron DR uses supernatural suppression and the shared physical damage pipeline. Deceive Item permits trained Use Magic Device take 10 under stress. Other named features remain pending; table presence does not execute them. Native at-will Eldritch Blast activation uses official errata equivalent level 1 and freezes base-class damage progression 1d6 through 9d6 in a guarded SLA event. Ranged touch delivery, shapes/essences and full attack/defense integration remain pending."
+              }
+            },
+            {
+              "level": 18,
+              "name": "Fiendish resilience 5",
+              "summary": "CAr Table 1-1, printed p.8: Fiendish resilience 5.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native base progression and proficiencies; cold-iron DR uses supernatural suppression and the shared physical damage pipeline. Deceive Item permits trained Use Magic Device take 10 under stress. Other named features remain pending; table presence does not execute them. Native Fiendish Resilience activation spends one daily use as an own-turn free action and stores a 120-second fast-healing state at rate 1/2/5. Explicit actual-turn healing consumes each turn once and updates supported encounter HP; supernatural suppression prevents healing without extending duration. Nonlethal wounds, other fast-healing sources and exact start-phase scheduling remain pending."
+              }
+            },
+            {
+              "level": 19,
+              "name": "Damage reduction 5/cold iron",
+              "summary": "CAr Table 1-1, printed p.8: Damage reduction 5/cold iron.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native base progression and proficiencies; cold-iron DR uses supernatural suppression and the shared physical damage pipeline. Deceive Item permits trained Use Magic Device take 10 under stress. Other named features remain pending; table presence does not execute them."
+              }
+            },
+            {
+              "level": 20,
+              "name": "Eldritch blast 9d6; energy resistance 10",
+              "summary": "CAr Table 1-1, printed p.8: Eldritch blast 9d6; energy resistance 10.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native base progression and proficiencies; cold-iron DR uses supernatural suppression and the shared physical damage pipeline. Deceive Item permits trained Use Magic Device take 10 under stress. Other named features remain pending; table presence does not execute them. Native immutable two-energy selection at class level 10 grants resistance 5, increasing to 10 at level 20, through encounter spell/breath damage consumers. Supernatural suppression removes only this contribution; other resistance uses the highest value. Other grouped features remain pending. Native at-will Eldritch Blast activation uses official errata equivalent level 1 and freezes base-class damage progression 1d6 through 9d6 in a guarded SLA event. Ranged touch delivery, shapes/essences and full attack/defense integration remain pending."
+              }
+            }
+          ],
+          "proficiencies": [
+            {
+              "level": 1,
+              "weapon_groups": [
+                "Simple"
+              ],
+              "weapons": [],
+              "armor": [
+                "light"
+              ],
+              "shields": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:car_primary:feat:battle_caster",
+      "source": "car_primary",
+      "key": "Battle Caster",
+      "name": "Battle Caster",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [],
+      "pending": [],
+      "mechanics": {"kind": "feat", "types": ["General"]}
+    },
+    {
+      "id": "35e:car_primary:feat:extra_edge",
+      "source": "car_primary",
+      "key": "Extra Edge",
+      "name": "Extra Edge",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "class_requirement": {
+            "specs": [{"kind": "class", "value": {"class_id": "Warmage", "min_level": 4}}],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {"kind": "feat", "types": ["General"]}
+    }
+  ],
+  "spells": [
+    {
+      "id": "native-warlock-eldritch-blast",
+      "name": "Eldritch Blast",
+      "level": 1,
+      "school": "",
+      "class_levels": {},
+      "profile": {
+        "range": "fixed",
+        "fixed_range_feet": 60,
+        "casting_time": "standard",
+        "somatic": true,
+        "verbal": false,
+        "instantaneous": true,
+        "affects_objects": true,
+        "targets_creatures": true,
+        "hit_point_damage": true,
+        "damage_kind": {
+          "kind": "untyped"
+        },
+        "defense": {
+          "save": "none",
+          "on_save": "none",
+          "harmless": false,
+          "spell_resistance": true
+        },
+        "damage": {
+          "dice": "1",
+          "die_sides": 6,
+          "flat": "0",
+          "packets": "1",
+          "area": false
+        }
+      }
+    }
+  ]
+}

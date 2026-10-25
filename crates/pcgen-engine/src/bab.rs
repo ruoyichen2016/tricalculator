@@ -158,6 +158,7 @@ fn gestalt_progression(
     variables: &BTreeMap<String, i32>,
 ) -> Result<pcgen_core::gestalt::GestaltPlan, FormulaError> {
     let source = ProgressSource {
+        draft,
         pack,
         race_id: &draft.race_id,
         variables,

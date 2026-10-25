@@ -796,6 +796,9 @@ fn lower_grant(record: &RawRecord, tag: &crate::source::RawTag) -> Option<Effect
         } else {
             EffectAction::Grant {
                 entity: EntityId::new("pcgen", record.source.source_id.clone(), category, key),
+                ignore_prerequisites: parts
+                    .iter()
+                    .any(|part| part.eq_ignore_ascii_case("VIRTUAL")),
             }
         },
         source: Provenance::new(

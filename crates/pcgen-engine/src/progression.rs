@@ -10,6 +10,19 @@ use std::collections::BTreeMap;
 
 pub use pcgen_core::domain::ClassProgression as ClassProgress;
 
+pub(crate) fn spellthief_progression(draft:&crate::CharacterDraft,class_id:&str,base:&ClassProgress)->ClassProgress {
+    let mut projected=base.clone();
+    if crate::divine_mind::magic_mantle_class_skill(draft)
+        && !projected.class_skills.iter().any(|skill|skill.eq_ignore_ascii_case("Use Magic Device")) {
+        projected.class_skills.push("Use Magic Device".into());
+    }
+    if class_id.eq_ignore_ascii_case("Spellthief") && draft.spellthief_substitutions.contains(&pcgen_core::spelltheft::SpellthiefSubstitution::Trickster) {
+        projected.skill_points_per_level=projected.skill_points_per_level.saturating_sub(2);
+        projected.class_skills.retain(|skill|!crate::spellthief::trickster_removes_class_skill(draft,class_id,skill));
+    }
+    projected
+}
+
 /// Racial awards are added before the first character level's multiplier.
 pub(crate) fn skill_points_for_level(
     progression: &ClassProgress,
@@ -155,6 +168,7 @@ pub(crate) fn variants_for<'a>(
 }
 
 pub(crate) struct ProgressSource<'a> {
+    pub(crate) draft: &'a crate::CharacterDraft,
     pub(crate) pack: &'a CompiledRulePack,
     pub(crate) race_id: &'a str,
     pub(crate) variables: &'a BTreeMap<String, i32>,
@@ -197,8 +211,9 @@ impl pcgen_core::ClassProgressSource for ProgressSource<'_> {
         first_level: bool,
     ) -> Option<u32> {
         find_progression(self.pack, class_id).map(|progression| {
+            let progression=spellthief_progression(self.draft,class_id,progression);
             skill_points_for_level(
-                progression,
+                &progression,
                 find_race(self.pack, self.race_id),
                 intelligence_modifier,
                 first_level,
@@ -207,7 +222,7 @@ impl pcgen_core::ClassProgressSource for ProgressSource<'_> {
     }
 
     fn class_skills(&self, class_id: &str) -> Option<Vec<String>> {
-        find_progression(self.pack, class_id).map(|p| p.class_skills.clone())
+        find_progression(self.pack, class_id).map(|p| spellthief_progression(self.draft,class_id,p).class_skills)
     }
 
     fn is_prestige(&self, class_id: &str) -> bool {

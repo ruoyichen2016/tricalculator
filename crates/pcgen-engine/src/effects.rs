@@ -11,7 +11,255 @@ use pcgen_core::{CastingType, SpellPowerType};
 use pcgen_core::{ChoiceKind, EntityCategory};
 use pcgen_core::{CompiledEntity, EffectAction, EntityId, ModifierOperation, Predicate};
 use pcgen_formula::{Value as FormulaValue, VariableResolver};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::sync::{Arc, Mutex, OnceLock};
+
+pub(crate) struct PackEffectIndex {
+    pub class_traits: Arc<BTreeMap<String, ClassTraits>>,
+    pub ability_traits: Arc<BTreeMap<String, AbilityTraits>>,
+    pub skill_types: Arc<BTreeMap<String, Vec<String>>>,
+    pub normalized_keys: Vec<String>,
+    pub normalized_names: Vec<String>,
+    pub internal_race_selectors: Vec<usize>,
+    pub flaw_entities: Vec<usize>,
+    pub by_key: HashMap<String, Vec<usize>>,
+    pub by_name: HashMap<String, Vec<usize>>,
+    pub mod_name_entities: Vec<usize>,
+    pub declared_variables: HashSet<String>,
+    pub grant_by_type_candidates: HashMap<(String, String), Vec<usize>>,
+    pub prohibited_costs: BTreeMap<String, i32>,
+    pub pending_rule_entities: Vec<usize>,
+    pub weapon_prof_by_type: HashMap<String, Vec<String>>,
+    pub trait_bearing_entities: Vec<usize>,
+    pub dr_bearing_entities: Vec<usize>,
+    pub ability_lists: BTreeMap<String, Vec<String>>,
+    pub repeatable_abilities: Vec<String>,
+    pub class_choices: BTreeMap<String, String>,
+    pub class_magic_by_name: HashMap<String, usize>,
+    pub class_entities: Vec<usize>,
+    pub class_level_entities: Vec<(usize, String, u32)>,
+}
+
+impl PackEffectIndex {
+    fn build(pack: &CompiledRulePack) -> Self {
+        let class_traits: BTreeMap<String, ClassTraits> = pack
+            .classes
+            .iter()
+            .map(|(id, class)| {
+                (
+                    id.clone(),
+                    ClassTraits {
+                        type_tags: class
+                            .type_tags
+                            .iter()
+                            .map(|tag| tag.to_ascii_lowercase())
+                            .collect(),
+                        is_prestige: class.is_prestige,
+                        is_monster: class.is_monster,
+                        is_psionic: class.is_psionic,
+                        is_spellcaster: class.spellcasting_ability.is_some(),
+                        spell_power: class.spell_power,
+                    },
+                )
+            })
+            .collect();
+        let ability_traits: BTreeMap<String, AbilityTraits> = pack
+            .entities
+            .iter()
+            .filter(|entity| entity.category.is_ability_like())
+            .map(|entity| {
+                (
+                    normalized(&entity.id.key),
+                    AbilityTraits {
+                        name: entity.name.clone(),
+                        category: entity.ability_category.clone().unwrap_or_default(),
+                        types: entity
+                            .type_tags
+                            .iter()
+                            .map(|tag| tag.to_ascii_lowercase())
+                            .collect(),
+                    },
+                )
+            })
+            .collect();
+        let skill_types = skill_type_index(pack);
+        let mut normalized_keys = Vec::with_capacity(pack.entities.len());
+        let mut normalized_names = Vec::with_capacity(pack.entities.len());
+        let mut internal_race_selectors = Vec::new();
+        let mut flaw_entities = Vec::new();
+        let mut by_key: HashMap<String, Vec<usize>> = HashMap::with_capacity(pack.entities.len());
+        let mut by_name: HashMap<String, Vec<usize>> = HashMap::with_capacity(pack.entities.len());
+        let mut mod_name_entities = Vec::new();
+        let mut declared_variables = HashSet::new();
+        let mut grant_by_type_candidates: HashMap<(String, String), Vec<usize>> = HashMap::new();
+        let mut prohibited_costs = BTreeMap::new();
+        let mut pending_rule_entities = Vec::new();
+        let mut trait_bearing_entities = Vec::new();
+        let mut dr_bearing_entities = Vec::new();
+        let mut class_magic_by_name: HashMap<String, usize> = HashMap::new();
+        let mut class_entities = Vec::new();
+        let mut class_level_entities = Vec::new();
+        let default_traits = pcgen_core::CreatureTraits::default();
+
+        for (index, entity) in pack.entities.iter().enumerate() {
+            let nkey = normalized(&entity.id.key);
+            let nname = normalized(&entity.name);
+            by_key.entry(nkey.clone()).or_default().push(index);
+            by_name.entry(nname.clone()).or_default().push(index);
+            if nname.ends_with(".mod") {
+                mod_name_entities.push(index);
+            }
+            if entity.category == EntityCategory::Class {
+                class_entities.push(index);
+            } else if entity.category == EntityCategory::ClassLevel {
+                if let Some((cid, lvl)) = entity.id.key.split_once('#') {
+                    class_level_entities.push((
+                        index,
+                        normalized(cid),
+                        lvl.parse::<u32>().unwrap_or(0),
+                    ));
+                }
+            }
+            if entity.metadata.class_magic.is_some() {
+                class_magic_by_name.insert(entity.name.to_ascii_lowercase(), index);
+            }
+            if !entity.traits.damage_reduction.is_empty() {
+                dr_bearing_entities.push(index);
+            }
+            if entity.traits != default_traits {
+                trait_bearing_entities.push(index);
+            }
+            if let Some(pool) = entity.ability_category.as_deref() {
+                let pool_lower = pool.to_ascii_lowercase();
+                for tag in &entity.type_tags {
+                    grant_by_type_candidates
+                        .entry((pool_lower.clone(), tag.to_ascii_lowercase()))
+                        .or_default()
+                        .push(index);
+                }
+            }
+            if let Some(cost) = entity.metadata.prohibited_cost {
+                prohibited_costs.insert(entity.id.key.clone(), cost);
+            }
+            if entity.facts.contains_key("NativeRulePending") {
+                pending_rule_entities.push(index);
+            }
+            if entity.category.is_ability_like() {
+                if internal_race_selector(entity) {
+                    internal_race_selectors.push(index);
+                }
+                if entity.type_tags.iter().any(|t| t.eq_ignore_ascii_case("Flaw")) {
+                    flaw_entities.push(index);
+                }
+            }
+            for effect in &entity.effects {
+                if let EffectAction::DefineVariable { name, .. }
+                | EffectAction::DeclareVariable { name, .. } = &effect.action
+                {
+                    declared_variables.insert(name.clone());
+                }
+            }
+            normalized_keys.push(nkey);
+            normalized_names.push(nname);
+        }
+
+        let mut weapon_prof_by_type: HashMap<String, Vec<String>> = HashMap::new();
+        for definition in pack.equipment.values() {
+            let nname = normalized(&definition.name);
+            let nid = normalized(&definition.id);
+            for tag in &definition.type_tags {
+                let ntag = normalized(tag);
+                let list = weapon_prof_by_type.entry(ntag).or_default();
+                list.push(nname.clone());
+                list.push(nid.clone());
+            }
+        }
+
+        let ability_lists: BTreeMap<String, Vec<String>> = pack
+            .ability_categories
+            .iter()
+            .map(|(id, category)| (id.clone(), category.ability_list.clone()))
+            .collect();
+        let mut repeatable_abilities: Vec<String> = pack
+            .abilities
+            .iter()
+            .filter(|(_, ability)| ability.stack == Some(true) || ability.multi == Some(true))
+            .map(|(id, _)| id.clone())
+            .collect();
+        if pack
+            .abilities
+            .contains_key("rogue_special_ability_~_skill_mastery")
+        {
+            repeatable_abilities.push("rogue_special_ability_~_skill_mastery".into());
+        }
+        repeatable_abilities.sort();
+        repeatable_abilities.dedup();
+        let class_choices: BTreeMap<String, String> = pack
+            .classes
+            .iter()
+            .filter_map(|(id, class)| {
+                class
+                    .subclass_choice
+                    .as_ref()
+                    .map(|choice| (id.clone(), choice.clone()))
+            })
+            .collect();
+
+        Self {
+            class_traits: Arc::new(class_traits),
+            ability_traits: Arc::new(ability_traits),
+            skill_types: Arc::new(skill_types),
+            normalized_keys,
+            normalized_names,
+            internal_race_selectors,
+            flaw_entities,
+            by_key,
+            by_name,
+            mod_name_entities,
+            declared_variables,
+            grant_by_type_candidates,
+            prohibited_costs,
+            pending_rule_entities,
+            weapon_prof_by_type,
+            trait_bearing_entities,
+            dr_bearing_entities,
+            ability_lists,
+            repeatable_abilities,
+            class_choices,
+            class_magic_by_name,
+            class_entities,
+            class_level_entities,
+        }
+    }
+}
+
+pub(crate) fn pack_effect_index(pack: &CompiledRulePack) -> Arc<PackEffectIndex> {
+    type CacheKey = (usize, usize, usize, usize, String);
+    static CACHE: OnceLock<Mutex<HashMap<CacheKey, Arc<PackEffectIndex>>>> = OnceLock::new();
+    let first_key = pack
+        .entities
+        .first()
+        .map(|e| e.id.key.clone())
+        .unwrap_or_default();
+    let key = (
+        pack.entities.as_ptr() as usize,
+        pack.entities.len(),
+        pack.classes.len(),
+        pack.skills.len(),
+        first_key,
+    );
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Some(found) = cache.lock().unwrap().get(&key).cloned() {
+        return found;
+    }
+    let built = Arc::new(PackEffectIndex::build(pack));
+    let mut guard = cache.lock().unwrap();
+    if guard.len() > 16 {
+        guard.clear();
+    }
+    guard.insert(key, built.clone());
+    built
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TypedBonus {
@@ -43,6 +291,7 @@ pub struct EffectState {
     /// target-specific stacking (AC, saves, attack, skills) can be applied
     /// with bonus type / stack key semantics.
     pub typed_bonuses: Vec<TypedBonus>,
+    pub granted_entity_indices: BTreeSet<usize>,
     pub active_abilities: BTreeSet<String>,
     pub choices: BTreeMap<String, String>,
     /// The chosen deity's alignment, for `PREDEITYALIGN` (PCGen).
@@ -65,7 +314,7 @@ pub struct EffectState {
     /// Skill type tag (lowercased) to the skills carrying it, for
     /// `PRESKILL:1,TYPE.Perform=5`.  `predicate_holds` has no pack, so the map
     /// is built once here.
-    pub skill_types: BTreeMap<String, Vec<String>>,
+    pub skill_types: Arc<BTreeMap<String, Vec<String>>>,
     /// Skills that are class skills for this character (lowercased), for
     /// `PRECSKILL`.  Built from the character's classes, including any class
     /// skills an archetype or substitution level swaps in.
@@ -144,10 +393,10 @@ pub struct EffectState {
     pub campaigns: Vec<pcgen_core::CampaignSource>,
     /// Ability key (normalised) to its name, category and `TYPE:` tags, for
     /// `PREABILITY`.  Built once because `predicate_holds` has no pack.
-    pub ability_traits: BTreeMap<String, AbilityTraits>,
+    pub ability_traits: Arc<BTreeMap<String, AbilityTraits>>,
     /// Class id to what `PRECLASS` needs to know about it, built for the same
     /// reason.
-    pub class_traits: BTreeMap<String, ClassTraits>,
+    pub class_traits: Arc<BTreeMap<String, ClassTraits>>,
     /// Vision entries from the race and the active templates (`VISION`), as
     /// written, e.g. `Darkvision (DarkvisionRange)`.
     pub vision: Vec<String>,
@@ -242,7 +491,53 @@ impl VariableResolver for EffectState {
 }
 
 /// Apply all effects reachable from the draft.
+/// Known Druid class-ability sources; class chassis and proficiencies remain.
+fn unavailable_druid_source(draft:&CharacterDraft,key:&str)->bool {
+    if crate::druid_actions::druid_abilities_available(draft) {return false;}
+    let key=normalized(key);
+    let Some(ability)=key.strip_prefix("druid_~_") else {return false;};
+    ["nature_sense","wild_empathy","animal_companion","woodland_stride","trackless_step","resist_nature's_lure","venom_immunity","a_thousand_faces","timeless_body","spontaneous_casting"].contains(&ability)
+        || ability.starts_with("wild_shape")
+}
+
+// Retract this source edge, not a shared ability identity that another class
+// may still grant. Direct proficiency grants and the proficiency wrapper survive.
+fn unavailable_cleric_grant(draft:&CharacterDraft,source:Option<&pcgen_core::EntityId>,target:&pcgen_core::EntityId)->bool {
+    if crate::cleric_faith::active(draft) {return false;}
+    let Some(source)=source else {return false;};
+    let source=normalized(&source.key);
+    if source!="cleric" && !source.strip_prefix("cleric#").is_some_and(|level|level.parse::<u32>().is_ok()) {return false;}
+    let kind=target.entity_type.to_ascii_lowercase();
+    if matches!(kind.as_str(),"weaponprof"|"armorprof"|"shieldprof") {return false;}
+    !matches!(normalized(&target.key).as_str(),"weapon_and_armor_proficiency"|"cleric_~_weapon_and_armor_proficiency")
+}
+
+fn unavailable_class_source(pack:&CompiledRulePack,draft:&CharacterDraft,key:&str)->bool {
+    if !crate::cleric_faith::active(draft) {
+        let normalized_key=normalized(key);
+        if let Some(domain)=normalized_key.strip_prefix("cleric_domain_~_") {
+            let name=pack.domains.values().find(|definition|normalized(&definition.id)==domain || normalized(&definition.name)==domain).map(|definition|definition.name.as_str()).unwrap_or(domain);
+            if !crate::cleric_faith::independent_domain_grant(pack,draft,name) {return true;}
+        }
+    }
+    if unavailable_druid_source(draft,key) {return true;}
+    if draft.spellthief_substitutions.contains(&pcgen_core::spelltheft::SpellthiefSubstitution::Trickster)
+        && normalized(key).strip_prefix("spellthief_~_").is_some_and(|ability|ability=="trapfinding" || ability.starts_with("trapfinding_")) {return true;}
+    if draft.level_in_class("Dragon Shaman")==0 {return false;}
+    let key=normalized(key);
+    let Some(ability)=key.strip_prefix("dragon_shaman_~_").or_else(||key.strip_prefix("dragonshaman_~_")) else {return false;};
+    if crate::dragon_aura::compatible_totem(pack,draft) {return false;}
+    ["draconic_aura","draconic_adaptation","draconic_resolve","natural_armor","energy_immunity","touch_of_vitality","commune_with_dragon_spirit","draconic_wings","skill_focus"].iter().any(|name|ability==*name || ability.starts_with(&format!("{name}_")))
+        || ability.starts_with("breath_weapon")
+}
+
 pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectState {
+    if draft.equipment.iter().any(|item|crate::druid_actions::equipment_is_melded(draft,item)) {
+        let mut available=draft.clone();
+        available.equipment.retain(|item|!crate::druid_actions::equipment_is_melded(draft,item));
+        available.equip_slots.retain(|item,_|!crate::druid_actions::equipment_is_melded(draft,item));
+        return apply_effects(pack,&available);
+    }
     if draft.build_history.is_some() {
         return match draft.materialized() {
             Ok(d) => apply_effects(pack, &d),
@@ -251,6 +546,12 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
                 ..Default::default()
             },
         };
+    }
+    // Retract only this class source before seeding identity and prerequisites.
+    // Independent general/Scout Skill Focus acquisitions remain in the draft.
+    if !draft.dragon_skill_focus.is_empty() && !crate::dragon_aura::compatible_totem(pack,draft) {
+        let mut available=draft.clone();available.dragon_skill_focus.clear();
+        return apply_effects(pack,&available);
     }
     // Resolve base size from the draft's race so PREBASESIZE* predicates work.
     let base_size = pack
@@ -269,47 +570,10 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
                 .collect()
         })
         .unwrap_or_default();
-    let class_traits: BTreeMap<String, ClassTraits> = pack
-        .classes
-        .iter()
-        .map(|(id, class)| {
-            (
-                id.clone(),
-                ClassTraits {
-                    type_tags: class
-                        .type_tags
-                        .iter()
-                        .map(|tag| tag.to_ascii_lowercase())
-                        .collect(),
-                    is_prestige: class.is_prestige,
-                    is_monster: class.is_monster,
-                    is_psionic: class.is_psionic,
-                    is_spellcaster: class.spellcasting_ability.is_some(),
-                    spell_power: class.spell_power,
-                },
-            )
-        })
-        .collect();
-    let ability_traits: BTreeMap<String, AbilityTraits> = pack
-        .entities
-        .iter()
-        .filter(|entity| entity.category.is_ability_like())
-        .map(|entity| {
-            (
-                normalized(&entity.id.key),
-                AbilityTraits {
-                    name: entity.name.clone(),
-                    category: entity.ability_category.clone().unwrap_or_default(),
-                    types: entity
-                        .type_tags
-                        .iter()
-                        .map(|tag| tag.to_ascii_lowercase())
-                        .collect(),
-                },
-            )
-        })
-        .collect();
-    let skill_types = skill_type_index(pack);
+    let pack_index = pack_effect_index(pack);
+    let class_traits = pack_index.class_traits.clone();
+    let ability_traits = pack_index.ability_traits.clone();
+    let skill_types = pack_index.skill_types.clone();
     // `PRECSKILL` asks whether a skill is a *class skill*, which is a property of
     // the character's classes rather than of anything spent.  It has to be known
     // before the effect loop, like vision and the base saves.
@@ -464,7 +728,8 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
         }
     }
     let hands = race.map(|race| race.hands).unwrap_or(2);
-    let movement = race.map(|race| race.movement.clone()).unwrap_or_default();
+    let movement = crate::druid_actions::shape_movement(draft)
+        .unwrap_or_else(||race.map(|race| race.movement.clone()).unwrap_or_default());
     let mut equipment_values = BTreeSet::new();
     let mut equipped_primary = BTreeSet::new();
     let mut equipped_secondary = BTreeSet::new();
@@ -556,12 +821,24 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
                 for group in &grant.weapon_groups {
                     seed_weapon_bonus(pack, &mut weapon_proficiencies, &format!("TYPE.{group}"));
                 }
+                for weapon in &grant.weapons {
+                    seed_weapon_bonus(pack,&mut weapon_proficiencies,weapon);
+                }
             }
         }
     }
+    if let Some(record)=crate::cleric_war::active_grant(draft).filter(|record|record.martial_feat.is_some()) {seed_weapon_bonus(pack,&mut weapon_proficiencies,&record.weapon);}
+    let favored_soul_weapon=crate::favored_soul::favored_weapon(pack,draft);
+    if let Ok(Some(weapon))=&favored_soul_weapon {seed_weapon_bonus(pack,&mut weapon_proficiencies,weapon);}
     let mut languages: BTreeSet<String> = BTreeSet::new();
+    for (slot,selection) in &draft.creation_bonus_languages {
+        if *slot>0 && *slot<=selection.capacity && !selection.language.trim().is_empty() {
+            languages.insert(normalized(&selection.language));
+        }
+    }
     for &index in &initial {
         if let Some(entity) = pack.entities.get(index) {
+            if entity.id.entity_type.eq_ignore_ascii_case("domain") && !crate::cleric_faith::domain_available(pack,draft,&entity.id.key) {continue;}
             for bonus in &entity.metadata.weapon_bonus {
                 seed_weapon_bonus(pack, &mut weapon_proficiencies, bonus);
             }
@@ -577,16 +854,22 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
     let mut domains = BTreeSet::new();
     for frame in &draft.advancement {
         for lane in &frame.lanes {
+            if lane.class_id.eq_ignore_ascii_case("Cleric") && !crate::cleric_faith::active(draft) {continue;}
             domains.extend(lane.domains.iter().map(|domain| normalized(domain)));
         }
     }
     let mut ability_modifiers = BTreeMap::new();
     let mut diagnostics = Vec::new();
+    let has_fs_deity=draft.deity.is_some() || draft.advancement.iter().any(|frame|frame.lanes.iter().any(|lane|lane.class_id.eq_ignore_ascii_case("Favored Soul") && lane.deity.is_some()));
+    if has_fs_deity {
+        if let Err(error)=favored_soul_weapon {diagnostics.push(error);}
+    }
     let mut unresolved_variables = BTreeSet::new();
     {
         let mut stats = crate::feature_resolution::encounter_stats(draft);
         if let Some(race) = pack.races.get(&draft.race_id) {
             for (stat, adjustment) in &race.ability_adjustments {
+                if crate::druid_actions::replaces_physical(draft,stat) {continue;}
                 *stats.entry(stat.clone()).or_insert(10) += adjustment;
             }
         }
@@ -675,22 +958,27 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
     }
 
     // Selected abilities and granted abilities use the same identity set.
-    state.active_abilities.extend(
-        pack.entities
-            .iter()
-            .filter(|e| e.category.is_ability_like() && ability_matches_draft(draft, e))
-            .map(|e| e.id.key.clone()),
-    );
-    let flaws: Vec<_> = pack
-        .entities
-        .iter()
-        .filter(|e| {
-            e.category.is_ability_like()
-                && e.type_tags.iter().any(|t| t.eq_ignore_ascii_case("Flaw"))
+    if draft_has_ability_sources(draft) {
+        for (idx, e) in pack.entities.iter().enumerate() {
+            if e.category.is_ability_like()
                 && ability_matches_draft(draft, e)
-        })
-        .collect();
-    if flaws.len() > 2 {
+                && !unavailable_class_source(pack, draft, &e.id.key)
+            {
+                state.active_abilities.insert(e.id.key.clone());
+                state.granted_entity_indices.insert(idx);
+            }
+        }
+    }
+    let flaws_count = if draft.abilities.is_empty() {
+        0
+    } else {
+        pack_index
+            .flaw_entities
+            .iter()
+            .filter(|&&idx| ability_matches_draft(draft, &pack.entities[idx]))
+            .count()
+    };
+    if flaws_count > 2 {
         state
             .diagnostics
             .push("At most two creation flaws are permitted".into());
@@ -700,6 +988,18 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
     // engine only has to publish the values those names refer to.  Doing it
     // here also means `CL` is resolved from the *class* rather than guessed
     // from whichever record happened to carry the formula.
+    // The core 3.5 skill synergy amount is a ruleset constant. Imported
+    // references are normalized at the compiler boundary, not parsed here.
+    if pack
+        .header
+        .game_mode
+        .as_deref()
+        .is_some_and(|mode| mode.eq_ignore_ascii_case("35e"))
+    {
+        state
+            .variables
+            .insert(pcgen_core::formula_vocab::SKILL_SYNERGY_BONUS.into(), 2);
+    }
     state.variables.insert(
         pcgen_core::formula_vocab::CHARACTER_LEVEL.to_string(),
         draft.total_level() as i32,
@@ -708,6 +1008,14 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
         pcgen_core::formula_vocab::HIT_DICE.to_string(),
         state.hit_dice as i32,
     );
+    // Dragon #344 explicitly includes class precision-damage dice in ambush
+    // prerequisites. This native quantity does not reuse imported formulas.
+    state.variables.insert("NativeAmbushPrecisionDice".into(),crate::ambush::native_precision_dice(draft) as i32);
+    let native_ninja_level=draft.level_in_class("Ninja").min(20);
+    state.variables.insert("NativeNinjaSuddenStrikeDice".into(),if native_ninja_level==0 {0} else {(1+(native_ninja_level-1)/2) as i32});
+    state.variables.insert("NativeNinjaAcrobatics".into(),i32::from(native_ninja_level>=6));
+    let scout_level=draft.level_in_class("Scout").min(20);
+    state.variables.insert("NativeScoutSkirmishDice".into(),if scout_level==0 {0} else {(1+(scout_level-1)/4) as i32});
     for entry in crate::engine::effective_class_levels(pack, draft) {
         state.variables.insert(
             pcgen_core::formula_vocab::class_level_variable(&entry.class_id),
@@ -721,6 +1029,17 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
     // from the same seed, so an invalidated gate retracts its effects. The
     // activation signature is finite: recurrence is a rule cycle, not a reason
     // to keep adding bonuses or impose an arbitrary iteration limit.
+    if crate::dragon_aura::compatible_totem(pack,draft) {
+        let skills=draft.dragon_skill_focus.iter().filter(|(level,_)|[2,8,16].contains(level) && draft.level_in_class("Dragon Shaman")>=**level).map(|(_,skill)|skill.clone()).collect::<Vec<_>>();
+        if !skills.is_empty() {state.choice_bindings.entry("skill_focus".into()).or_default().extend(skills);}
+    }
+    for (level,record) in &draft.class_play.favored_soul_alternative_feats {
+        if [3,12].contains(level) && draft.level_in_class("Favored Soul")>=*level && record.acquisition.feat_name.eq_ignore_ascii_case("Skill Focus") {
+            if let Some(pcgen_core::tactics::ClassFeatChoice::Skill {name})=&record.acquisition.choice {
+                state.choice_bindings.entry("skill_focus".into()).or_default().push(name.clone());
+            }
+        }
+    }
     let seed = state;
     let mut previous = seed.clone();
     let mut seen = BTreeSet::new();
@@ -790,15 +1109,17 @@ fn execute_effects(
     // `PREDR` reads the same kind of pre-loop snapshot: the character's own DR,
     // with each entry's own gate evaluated.
     let mut damage_reduction: BTreeMap<String, i32> = BTreeMap::new();
-    for index in initial {
-        let Some(entity) = pack.entities.get(*index) else {
+    let pack_index = pack_effect_index(pack);
+    for &index in &pack_index.dr_bearing_entities {
+        let entity = &pack.entities[index];
+        if !initial.contains(&index) && !condition_state.active_abilities.contains(&entity.id.key) {
             continue;
-        };
+        }
         for entry in &entity.traits.damage_reduction {
             if !predicate_holds(entry.condition.as_ref(), draft, condition_state) {
                 continue;
             }
-            let Some((amount, kind)) = split_damage_reduction(&entry.value) else {
+            let Some((amount, kind)) = split_damage_reduction(&entry.value, condition_state) else {
                 continue;
             };
             // Several `DR:` rows can name the same type; PCGen keeps one value per
@@ -846,6 +1167,7 @@ fn execute_effects(
             let Some(entity) = pack.entities.get(index) else {
                 continue;
             };
+            if unavailable_class_source(pack,draft,&entity.id.key) {continue;}
             for (effect_index, effect) in entity.effects.iter().enumerate() {
                 if !effect_condition_holds(effect, draft, condition_state, &mut state) {
                     continue;
@@ -1063,6 +1385,71 @@ fn apply_action(
     queued: &mut BTreeSet<usize>,
     changed: &mut bool,
 ) {
+    if source_entity.is_some_and(|source|unavailable_class_source(pack,draft,&source.key)) {return;}
+    if source_entity.is_some_and(|source|source.entity_type.eq_ignore_ascii_case("domain") && !crate::cleric_faith::domain_available(pack,draft,&source.key)) {return;}
+    if !crate::cleric_faith::active(draft) && source_entity.is_some_and(|source|normalized(&source.key)=="turn_or_rebuke_undead") {
+        let cleric_turning_variable=|name:&str|matches!(name.to_ascii_lowercase().as_str(),"turnlevelbase"|"turndamageplusbase");
+        match &effect.action {
+            EffectAction::ModifyVariable {names,..} if !names.is_empty() && names.iter().all(|name|cleric_turning_variable(name))=>return,
+            EffectAction::ModifyFormula {target,..} if cleric_turning_variable(target.strip_prefix("VAR.").unwrap_or(target))=>return,
+            _=>{},
+        }
+    }
+    if source_entity.is_some_and(|source| {
+        let key=normalized(&source.key);
+        key.starts_with("dragon_shaman_~_natural_armor") || key.starts_with("dragonshaman_~_natural_armor")
+    }) {
+        let target=match &effect.action {EffectAction::Modify {modifier}=>Some(modifier.target.as_str()),EffectAction::ModifyFormula {target,..}=>Some(target.as_str()),_=>None};
+        if target.is_some_and(|target|{let target=target.to_ascii_uppercase();target=="AC" || target.starts_with("AC.") || target=="COMBAT.AC" || target.starts_with("COMBAT.AC.")}) {return;}
+    }
+    if source_entity.is_some_and(|source|normalized(&source.key)=="ascetic_mage") {
+        let target=match &effect.action {
+            EffectAction::Modify {modifier}=>Some(modifier.target.as_str()),
+            EffectAction::ModifyFormula {target,..}=>Some(target.as_str()),
+            _=>None,
+        };
+        if target.is_some_and(|target| {
+            let target=target.to_ascii_uppercase();
+            target=="AC" || target=="COMBAT.AC" || target.starts_with("AC.") || target.starts_with("COMBAT.AC.")
+        }) {return;}
+    }
+    if source_entity.is_some_and(|source|source.key.eq_ignore_ascii_case("skill_focus"))
+        && (draft.scout_bonus_feats.iter().any(|(level,record)|draft.level_in_class("Scout")>=*level && record.feat_name.eq_ignore_ascii_case("Skill Focus"))
+            || draft.dragon_skill_focus.iter().any(|(level,_)|[2,8,16].contains(level) && draft.level_in_class("Dragon Shaman")>=*level)
+            || draft.class_play.favored_soul_alternative_feats.iter().any(|(level,record)|[3,12].contains(level) && draft.level_in_class("Favored Soul")>=*level && record.acquisition.feat_name.eq_ignore_ascii_case("Skill Focus")))
+        && !draft.abilities.iter().any(|(_,id)|id.eq_ignore_ascii_case("skill_focus") || id.eq_ignore_ascii_case("Skill Focus"))
+        && matches!(&effect.action,EffectAction::Choose {..}|EffectAction::Modify {..}|EffectAction::ModifyFormula {..}) {
+        // Each native acquisition binds its own skill; a single imported CHOOSE
+        // value cannot represent multiple independent class slots.
+        return;
+    }
+    // The Core I Monk speed progression is applied natively with armor/load
+    // eligibility. Keep the imported entity for identity and other grants,
+    // but do not also execute its compatibility movement formula.
+    if draft.level_in_class("Paladin")>0 && source_entity.is_some_and(|source|normalized(&source.key)=="paladin_~_divine_grace") {
+        let target=match &effect.action {
+            EffectAction::Modify {modifier}=>Some(modifier.target.as_str()),
+            EffectAction::ModifyFormula {target,..}=>Some(target.as_str()),
+            _=>None,
+        };
+        if target.is_some_and(|target|target.to_ascii_uppercase().starts_with("SAVE")) {return;}
+    }
+    if source_entity.is_some_and(|source| {
+        let key=normalized(&source.key);
+        draft.level_in_class("Monk")>0 && ["monk_~_fast_movement","monk_~_ac_bonus"].contains(&key.as_str())
+            || draft.level_in_class("Barbarian")>0 && key=="barbarian_~_fast_movement"
+            || draft.level_in_class("Ninja")>0 && key=="ninja_~_ac_bonus"
+    }) {
+        let target=match &effect.action {
+            EffectAction::Modify {modifier}=>Some(modifier.target.as_str()),
+            EffectAction::ModifyFormula {target,..}=>Some(target.as_str()),
+            _=>None,
+        };
+        if target.is_some_and(|target| {
+            let upper=target.to_ascii_uppercase();
+            upper.starts_with("MOVEADD") || upper=="AC" || upper=="COMBAT.AC"
+        }) {return;}
+    }
     match &effect.action {
         EffectAction::DefineVariable { name, expression } => {
             variables.define(
@@ -1117,6 +1504,12 @@ fn apply_action(
             ..
         } => {
             for name in names {
+                if source_entity.is_some_and(|source|normalized(&source.key)=="paladin_~_turn_undead")
+                    && ["TurnLevelBase","TurnDamagePlusBase"].iter().any(|target|name.eq_ignore_ascii_case(target)) {
+                    // The native Paladin contribution is conditional on current
+                    // standing; other classes' contributions remain independent.
+                    continue;
+                }
                 variables.bonus(
                     name,
                     expression.clone(),
@@ -1145,7 +1538,10 @@ fn apply_action(
                 });
             }
         }
-        EffectAction::Grant { entity } => {
+        EffectAction::Grant {
+            entity,
+            ignore_prerequisites,
+        } => {
             let source_key = source_entity.map(|entity| normalized(&entity.key));
             let resolved = EntityId {
                 key: bind_choices(&entity.key, condition_state, source_key.as_deref()),
@@ -1161,6 +1557,8 @@ fn apply_action(
                     .push(format!("unresolved grant choice `{}`", resolved.key));
                 return;
             }
+            if unavailable_cleric_grant(draft,source_entity,&resolved) {return;}
+            if unavailable_class_source(pack,draft,&resolved.key) {return;}
             if resolved.entity_type.eq_ignore_ascii_case("weaponprof") {
                 seed_weapon_bonus(pack, &mut state.weapon_proficiencies, &resolved.key);
             } else if resolved.entity_type.eq_ignore_ascii_case("lang")
@@ -1169,7 +1567,9 @@ fn apply_action(
                 state.languages.insert(normalized(&resolved.key));
             }
             if let Some(target) = find_entity(pack, &resolved) {
-                if !grant_allowed(&pack.entities[target], draft, condition_state) {
+                if !ignore_prerequisites
+                    && !grant_allowed(&pack.entities[target], draft, condition_state)
+                {
                     state.diagnostics.push(format!(
                         "grant `{}` failed embedded prerequisites",
                         resolved.key
@@ -1179,28 +1579,33 @@ fn apply_action(
                 if !active.contains(&target) && queued.insert(target) {
                     *changed = true;
                 }
+                state.granted_entity_indices.insert(target);
                 state.active_abilities.insert(resolved.key.clone());
             } else {
                 state.active_abilities.insert(resolved.key.clone());
             }
         }
         EffectAction::GrantByType { category, type_tag } => {
-            for (index, candidate) in pack.entities.iter().enumerate() {
-                if !type_tag.is_empty()
-                    && candidate
-                        .ability_category
-                        .as_deref()
-                        .is_some_and(|pool| pool.eq_ignore_ascii_case(category))
-                    && candidate
-                        .type_tags
-                        .iter()
-                        .any(|tag| tag.eq_ignore_ascii_case(type_tag))
-                    && grant_allowed(candidate, draft, condition_state)
-                {
-                    if !active.contains(&index) && queued.insert(index) {
-                        *changed = true;
+            if !type_tag.is_empty() {
+                let pack_index = pack_effect_index(pack);
+                let key = (category.to_ascii_lowercase(), type_tag.to_ascii_lowercase());
+                if let Some(indices) = pack_index.grant_by_type_candidates.get(&key) {
+                    for &index in indices {
+                        let candidate = &pack.entities[index];
+                        if unavailable_cleric_grant(draft, source_entity, &candidate.id) {
+                            continue;
+                        }
+                        if unavailable_class_source(pack, draft, &candidate.id.key) {
+                            continue;
+                        }
+                        if grant_allowed(candidate, draft, condition_state) {
+                            if !active.contains(&index) && queued.insert(index) {
+                                *changed = true;
+                            }
+                            state.granted_entity_indices.insert(index);
+                            state.active_abilities.insert(candidate.id.key.clone());
+                        }
                     }
-                    state.active_abilities.insert(candidate.id.key.clone());
                 }
             }
         }
@@ -1237,6 +1642,37 @@ fn apply_choose(
     source_entity: Option<&pcgen_core::EntityId>,
     pack: &CompiledRulePack,
 ) {
+    if let (Some(entity),Some(record))=(source_entity,crate::cleric_war::active_grant(draft)) {
+        if entity.key==record.focus_feat || record.martial_feat.as_ref()==Some(&entity.key) {record_choice(state,spec,record.weapon.clone(),source_entity);}
+    }
+    if source_entity.is_some_and(|entity|entity.key.eq_ignore_ascii_case("rapid_reload")) {
+        let choices=draft.scout_bonus_feats.iter().filter(|(level,_)|draft.level_in_class("Scout")>=**level)
+            .filter_map(|(_,record)|match &record.choice {
+                Some(pcgen_core::tactics::ClassFeatChoice::Crossbow {kind}) if record.feat_name.eq_ignore_ascii_case("Rapid Reload")=>
+                    Some(format!("Crossbow ({})",match kind {pcgen_core::tactics::CrossbowKind::Hand=>"Hand",pcgen_core::tactics::CrossbowKind::Light=>"Light",pcgen_core::tactics::CrossbowKind::Heavy=>"Heavy"})),
+                _=>None,
+            }).collect::<Vec<_>>();
+        if !choices.is_empty() {
+            for choice in choices {record_choice(state,spec,choice,source_entity);}
+            return;
+        }
+    }
+    if let Some(entity)=source_entity.filter(|entity|["spell_focus","greater_spell_focus","spell focus","greater spell focus"].contains(&entity.key.to_ascii_lowercase().as_str())) {
+        let choices=draft.hexblade_bonus_feats.iter().filter(|(level,record)|[5,10,15,20].contains(level) && draft.level_in_class("Hexblade")>=**level && record.feat_id==entity.key)
+            .filter_map(|(_,record)|match &record.choice {Some(pcgen_core::tactics::ClassFeatChoice::School {name})=>Some(name.clone()),_=>None}).collect::<Vec<_>>();
+        if !choices.is_empty() {for choice in choices {record_choice(state,spec,choice,source_entity);}return;}
+    }
+    if source_entity.is_some_and(|entity|entity.key.eq_ignore_ascii_case("weapon_focus"))
+        && draft.knight_bonus_feats.iter().any(|(level,choice)|[5,10,15].contains(level) && draft.level_in_class("Knight")>=*level
+            && choice.feat==pcgen_core::tactics::KnightBonusFeat::WeaponFocusLance) {
+        record_choice(state,spec,"Lance".into(),source_entity);
+    }
+    if let Some(entity)=source_entity {
+        for (_,record) in draft.class_play.favored_soul_weapon_feats.iter().filter(|(level,record)|
+            draft.class_play.favored_soul_deitys_favor.is_none() && [3,12].contains(level) && draft.level_in_class("Favored Soul")>=**level && record.feat_id==entity.key) {
+            record_choice(state,spec,record.weapon.clone(),source_entity);
+        }
+    }
     let spec = spec.trim();
     if let Some(choice) = draft.choices.get(spec).cloned().or_else(|| {
         draft
@@ -1261,6 +1697,10 @@ fn apply_choose(
             return;
         }
     }
+    if let (Some(entity),Some(record))=(source_entity,crate::cleric_war::active_grant(draft)) {
+        if entity.key==record.focus_feat || record.martial_feat.as_ref()==Some(&entity.key) {return;}
+    }
+    if source_entity.is_some_and(|entity|normalized(&entity.key)=="weapon_focus" && state.choice_bindings.get("weapon_focus").is_some_and(|choices|!choices.is_empty())) {return;}
     if spec.eq_ignore_ascii_case("NOCHOICE") {
         record_choice(state, spec, String::new(), source_entity);
         return;
@@ -1287,11 +1727,10 @@ fn record_choice(
 ) {
     state.choices.insert(spec.to_string(), choice.clone());
     if let Some(entity) = source_entity {
-        state
-            .choice_bindings
-            .entry(normalized(&entity.key))
-            .or_default()
-            .push(choice);
+        let key=normalized(&entity.key);
+        let single_weapon_benefit=key=="weapon_focus" || key=="martial_weapon_proficiency";
+        let bindings=state.choice_bindings.entry(key).or_default();
+        if !single_weapon_benefit || !bindings.iter().any(|known|known.trim().eq_ignore_ascii_case(choice.trim())) {bindings.push(choice);}
     }
 }
 
@@ -1428,15 +1867,39 @@ fn contains_race_predicate(predicate: &Predicate) -> bool {
 }
 
 pub fn ability_matches_draft(draft: &CharacterDraft, entity: &CompiledEntity) -> bool {
-    draft.abilities.iter().any(|(_, ability)| {
+    let cleric_war=entity.category==pcgen_core::EntityCategory::Feat && crate::cleric_war::active_grant(draft).is_some_and(|record|entity.id.key==record.focus_feat || record.martial_feat.as_ref()==Some(&entity.id.key));
+    let familiar_alertness=entity.category==pcgen_core::EntityCategory::Feat && entity.name.eq_ignore_ascii_case("Alertness")
+        && crate::hexblade_familiar::alertness_active(&draft.class_play,"self");
+    let knight_grant=entity.category==pcgen_core::EntityCategory::Feat && (
+        draft.level_in_class("Knight")>=2 && entity.name.eq_ignore_ascii_case("Mounted Combat")
+        || draft.knight_bonus_feats.iter().any(|(level,choice)|[5,10,15].contains(level)
+            && draft.level_in_class("Knight")>=*level && entity.name.eq_ignore_ascii_case(choice.feat.name())));
+    let monk_grant=draft.monk_bonus_feats.iter().any(|(level,feat)|
+        *level==feat.class_level() && draft.level_in_class("Monk")>=*level
+            && entity.name.eq_ignore_ascii_case(feat.name()));
+    let scout_grant=entity.category==pcgen_core::EntityCategory::Feat && draft.scout_bonus_feats.iter().any(|(level,choice)|
+        [4,8,12,16,20].contains(level) && draft.level_in_class("Scout")>=*level && entity.id.key==choice.feat_id);
+    let hexblade_grant=entity.category==pcgen_core::EntityCategory::Feat && draft.hexblade_bonus_feats.iter().any(|(level,choice)|
+        [5,10,15,20].contains(level) && draft.level_in_class("Hexblade")>=*level && entity.id.key==choice.feat_id);
+    let dragon_focus=entity.category==pcgen_core::EntityCategory::Feat && entity.name.eq_ignore_ascii_case("Skill Focus")
+        && draft.dragon_skill_focus.iter().any(|(level,_)|[2,8,16].contains(level) && draft.level_in_class("Dragon Shaman")>=*level);
+    let favored_soul_grant=draft.class_play.favored_soul_deitys_favor.is_none() && entity.category==pcgen_core::EntityCategory::Feat && draft.class_play.favored_soul_weapon_feats.iter().any(|(level,record)|
+        [3,12].contains(level) && draft.level_in_class("Favored Soul")>=*level && entity.id.key==record.feat_id
+        && entity.name.eq_ignore_ascii_case(if *level==3 {"Weapon Focus"} else {"Weapon Specialization"})
+        && !record.weapon.trim().is_empty() && !record.source.trim().is_empty());
+    let favored_soul_alternative=draft.class_play.favored_soul_deitys_favor.is_none() && entity.category==pcgen_core::EntityCategory::Feat && draft.class_play.favored_soul_alternative_feats.iter().any(|(level,record)|
+        [3,12].contains(level) && draft.level_in_class("Favored Soul")>=*level && entity.id.key==record.acquisition.feat_id
+            && !record.weapon.trim().is_empty() && !record.source.trim().is_empty());
+    cleric_war || familiar_alertness || favored_soul_alternative || favored_soul_grant || knight_grant || monk_grant || scout_grant || hexblade_grant || dragon_focus || draft.abilities.iter().any(|(_, ability)| {
         ability.eq_ignore_ascii_case(&entity.id.key) || ability.eq_ignore_ascii_case(&entity.name)
     })
 }
 
 pub(crate) fn equipment_matches_draft(draft: &CharacterDraft, entity: &CompiledEntity) -> bool {
     draft.equipment.iter().any(|item| {
-        normalized(item) == normalized(&entity.id.key)
-            || normalized(item) == normalized(&entity.name)
+        !crate::druid_actions::equipment_is_melded(draft,item)
+            && (normalized(item) == normalized(&entity.id.key)
+            || normalized(item) == normalized(&entity.name))
     })
 }
 
@@ -1452,117 +1915,161 @@ pub(crate) fn class_level_is_active(
     })
 }
 
+fn draft_has_ability_sources(draft: &CharacterDraft) -> bool {
+    !draft.abilities.is_empty()
+        || !draft.monk_bonus_feats.is_empty()
+        || !draft.scout_bonus_feats.is_empty()
+        || !draft.hexblade_bonus_feats.is_empty()
+        || !draft.dragon_skill_focus.is_empty()
+        || !draft.knight_bonus_feats.is_empty()
+        || !draft.class_play.favored_soul_weapon_feats.is_empty()
+        || !draft.class_play.favored_soul_alternative_feats.is_empty()
+        || draft.level_in_class("Knight") >= 2
+        || crate::cleric_war::active_grant(draft).is_some()
+        || crate::hexblade_familiar::alertness_active(&draft.class_play, "self")
+}
+
 fn initial_entities(pack: &CompiledRulePack, draft: &CharacterDraft) -> Vec<usize> {
     let mut indexes = BTreeSet::new();
     let class_levels = crate::engine::effective_class_levels(pack, draft);
-    for (index, entity) in pack.entities.iter().enumerate() {
-        let key = normalized(&entity.id.key);
-        let active = match &entity.category {
-            EntityCategory::Race => key == normalized(&draft.race_id),
-            EntityCategory::Class => {
-                // `name` is a fallback class identifier here, not just a label,
-                // which makes it load-bearing: `entity.name` must keep PCGen's
-                // `.MOD` / `.COPY=` suffixes.
-                //
-                // Stripping them looks like a harmless cosmetic cleanup — 38
-                // RSRD entities are named things like `F.MOD` — but it is not.
-                // A `.COPY=` record such as `Rogue.COPY=Rogue (CS)` is named
-                // `Rogue.COPY=Rogue (CS)` and matched no class; stripped to
-                // `Rogue`, it starts matching any character with Rogue levels.
-                // That changed `skill_total` by 2 on two 3e oracle cases.
-                draft.level_in_class(&entity.id.key) > 0 || draft.level_in_class(&entity.name) > 0
+    let pack_index = pack_effect_index(pack);
+    let norm_race = normalized(&draft.race_id);
+    if let Some(race_indices) = pack_index.by_key.get(&norm_race) {
+        for &idx in race_indices {
+            if pack.entities[idx].category == EntityCategory::Race {
+                indexes.insert(idx);
             }
-            EntityCategory::ClassLevel => {
-                entity
-                    .id
-                    .key
-                    .split_once('#')
-                    .is_some_and(|(class_id, level)| {
-                        class_level_is_active(
-                            &class_levels,
-                            class_id,
-                            level.parse::<u32>().unwrap_or(0),
-                        )
-                    })
+        }
+    }
+    for &idx in &pack_index.internal_race_selectors {
+        indexes.insert(idx);
+    }
+    for &idx in &pack_index.class_entities {
+        let entity = &pack.entities[idx];
+        if draft.level_in_class(&entity.id.key) > 0 || draft.level_in_class(&entity.name) > 0 {
+            indexes.insert(idx);
+        }
+    }
+    if !class_levels.is_empty() {
+        let active_class_map: HashMap<String, u32> = class_levels
+            .iter()
+            .map(|entry| (normalized(&entry.class_id), entry.level))
+            .collect();
+        for &(idx, ref norm_cid, level) in &pack_index.class_level_entities {
+            if active_class_map.get(norm_cid).is_some_and(|&cl| cl >= level) {
+                indexes.insert(idx);
             }
-            EntityCategory::Equipment => equipment_matches_draft(draft, entity),
-            EntityCategory::Spell | EntityCategory::Skill => {
-                draft.active_states.iter().any(|state| {
-                    normalized(state) == key || normalized(state) == normalized(&entity.name)
-                })
+        }
+    }
+    let has_abilities = draft_has_ability_sources(draft);
+    let has_extra = !draft.equipment.is_empty()
+        || !draft.active_states.is_empty()
+        || !draft.templates.is_empty()
+        || has_abilities;
+    if has_extra {
+        for (index, entity) in pack.entities.iter().enumerate() {
+            let key = &pack_index.normalized_keys[index];
+            let active = match &entity.category {
+                EntityCategory::Equipment => {
+                    !draft.equipment.is_empty() && equipment_matches_draft(draft, entity)
+                }
+                EntityCategory::Spell | EntityCategory::Skill => {
+                    !draft.active_states.is_empty()
+                        && draft.active_states.iter().any(|state| {
+                            let ns = normalized(state);
+                            ns == *key || ns == pack_index.normalized_names[index]
+                        })
+                }
+                EntityCategory::Template => {
+                    !draft.templates.is_empty()
+                        && draft.templates.iter().any(|template| {
+                            let nt = normalized(template);
+                            nt == *key || nt == pack_index.normalized_names[index]
+                        })
+                }
+                category if category.is_ability_like() => {
+                    has_abilities && ability_matches_draft(draft, entity)
+                }
+                _ => false,
+            };
+            if active {
+                indexes.insert(index);
             }
-            EntityCategory::Template => draft.templates.iter().any(|template| {
-                normalized(template) == key || normalized(template) == normalized(&entity.name)
-            }),
-            category if category.is_ability_like() => {
-                internal_race_selector(entity) || ability_matches_draft(draft, entity)
-            }
-            _ => false,
-        };
-        if active {
-            indexes.insert(index);
         }
     }
     indexes.into_iter().collect()
 }
 
 fn find_entity(pack: &CompiledRulePack, entity: &pcgen_core::EntityId) -> Option<usize> {
-    pack.entities
+    let pack_index = pack_effect_index(pack);
+    let target_key = normalized(&entity.key);
+    let mut candidate_indices: Vec<usize> = Vec::new();
+    if let Some(indices) = pack_index.by_key.get(&target_key) {
+        candidate_indices.extend(indices.iter().copied());
+    }
+    if let Some(indices) = pack_index.by_name.get(&target_key) {
+        candidate_indices.extend(indices.iter().copied());
+    }
+    for &idx in &pack_index.mod_name_entities {
+        let cname = &pack_index.normalized_names[idx];
+        if cname
+            .strip_suffix(".mod")
+            .is_some_and(|base| base == target_key || base.ends_with(&target_key))
+        {
+            candidate_indices.push(idx);
+        }
+    }
+    candidate_indices.sort_unstable();
+    candidate_indices.dedup();
+    if let Some(&exact) = candidate_indices
         .iter()
-        .position(|candidate| candidate.id == *entity)
-        .or_else(|| {
-            // A grant's `entity_type` is the PCGen ability *pool*
-            // (`ABILITY:Special Ability|...`), while the entity's own
-            // `ability_category` records that pool.  Prefer the entity whose
-            // pool matches, so two abilities with the same key in different
-            // pools resolve to the right one.
-            //
-            // PCGen ability `.MOD` records often carry the real effects while
-            // the base key is an empty shell.  When a name/key match exists,
-            // prefer the candidate with effects so `Halfling Racial Trait
-            // Default` resolves to its `.MOD` implementation.
-            let target_key = normalized(&entity.key);
-            let mut key_fallback: Option<usize> = None;
-            let mut name_fallback: Option<usize> = None;
-            let mut effect_fallback: Option<usize> = None;
-            for (index, candidate) in pack.entities.iter().enumerate() {
-                let candidate_key = normalized(&candidate.id.key);
-                let candidate_name = normalized(&candidate.name);
-                let name_match = candidate_name == target_key
-                    || candidate_name
-                        .strip_suffix(".mod")
-                        .is_some_and(|base| base == target_key || base.ends_with(&target_key));
-                let key_match = candidate_key == target_key;
-                if !key_match && !name_match {
-                    continue;
-                }
-                if key_match
-                    && candidate
-                        .ability_category
-                        .as_deref()
-                        .is_some_and(|pool| pool.eq_ignore_ascii_case(&entity.entity_type))
-                {
-                    return Some(index);
-                }
-                if name_match && !candidate.effects.is_empty() {
-                    return Some(index);
-                }
-                if key_match {
-                    key_fallback.get_or_insert(index);
-                } else {
-                    name_fallback.get_or_insert(index);
-                }
-                if !candidate.effects.is_empty() {
-                    effect_fallback.get_or_insert(index);
-                }
-            }
-            key_fallback.or(name_fallback).or(effect_fallback)
-        })
+        .find(|&&idx| pack.entities[idx].id == *entity)
+    {
+        return Some(exact);
+    }
+    let mut key_fallback: Option<usize> = None;
+    let mut name_fallback: Option<usize> = None;
+    let mut effect_fallback: Option<usize> = None;
+    for index in candidate_indices {
+        let candidate = &pack.entities[index];
+        let candidate_key = &pack_index.normalized_keys[index];
+        let candidate_name = &pack_index.normalized_names[index];
+        let name_match = *candidate_name == target_key
+            || candidate_name
+                .strip_suffix(".mod")
+                .is_some_and(|base| base == target_key || base.ends_with(&target_key));
+        let key_match = *candidate_key == target_key;
+        if !key_match && !name_match {
+            continue;
+        }
+        if key_match
+            && candidate
+                .ability_category
+                .as_deref()
+                .is_some_and(|pool| pool.eq_ignore_ascii_case(&entity.entity_type))
+        {
+            return Some(index);
+        }
+        if name_match && !candidate.effects.is_empty() {
+            return Some(index);
+        }
+        if key_match {
+            key_fallback.get_or_insert(index);
+        } else {
+            name_fallback.get_or_insert(index);
+        }
+        if !candidate.effects.is_empty() {
+            effect_fallback.get_or_insert(index);
+        }
+    }
+    key_fallback.or(name_fallback).or(effect_fallback)
 }
 
 fn is_typed_bonus_target(target: &str) -> bool {
     let upper = target.to_ascii_uppercase();
     upper == "AC"
+        || ["INIT","INITIATIVE","COMBAT.INITIATIVE"].contains(&upper.as_str())
+        || upper=="MOVEADD" || upper.starts_with("MOVEADD.")
         || upper.starts_with("DC.")
         || upper == "COMBAT.AC"
         || upper.starts_with("SAVE")
@@ -1715,6 +2222,12 @@ fn derive_spellcasting_prereq(
 }
 
 fn variable_value(state: &EffectState, expression: &str) -> Option<i32> {
+    if expression.eq_ignore_ascii_case("NativeShurikenWeaponFocus") {
+        // Only resolved choices bound to the actual Weapon Focus entity count.
+        // An unrelated free-form choice mentioning shuriken is insufficient.
+        return Some(i32::from(state.choice_bindings.get("weapon_focus")
+            .is_some_and(|choices|choices.iter().any(|choice|choice.trim().eq_ignore_ascii_case("shuriken")))));
+    }
     struct PredicateScope<'a>(&'a EffectState);
     impl VariableResolver for PredicateScope<'_> {
         fn resolve(&self, name: &str) -> Option<FormulaValue> {
@@ -1992,15 +2505,16 @@ fn reach_value(state: &EffectState) -> i32 {
 
 /// Split a `DR:` value such as `5/Magic` into its amount and its type.
 ///
-/// The type is lower-cased because `PREDR` and `BONUS:DR` name it in whatever
-/// case the data uses.  A formula amount (`DR:5+HD/Magic`) does not parse as an
-/// integer and is skipped, which leaves that type at 0 — the fail-closed
-/// direction.
-fn split_damage_reduction(value: &str) -> Option<(i32, String)> {
-    let (amount, kind) = value.split_once('/')?;
-    let amount = amount.trim().parse::<i32>().ok()?;
+/// Evaluate against the preceding fixed-point state, just like the row's gate.
+/// This permits class-granted formula DR without granting an unknown formula.
+fn split_damage_reduction(value: &str, state: &EffectState) -> Option<(i32, String)> {
+    let (amount, kind) = value.rsplit_once('/')?;
+    let amount = pcgen_formula::Formula::parse(amount.trim())
+        .ok()?
+        .eval_i32(state)
+        .ok()?;
     let kind = kind.trim().to_ascii_lowercase();
-    if kind.is_empty() {
+    if kind.is_empty() || amount < 0 {
         return None;
     }
     Some((amount, kind))
@@ -2951,15 +3465,9 @@ fn seed_weapon_bonus(pack: &CompiledRulePack, proficiencies: &mut BTreeSet<Strin
     {
         let kind = kind.trim().to_string();
         proficiencies.insert(format!("type.{kind}"));
-        for definition in pack.equipment.values() {
-            if definition
-                .type_tags
-                .iter()
-                .any(|tag| normalized(tag) == kind)
-            {
-                proficiencies.insert(normalized(&definition.name));
-                proficiencies.insert(normalized(&definition.id));
-            }
+        let pack_index = pack_effect_index(pack);
+        if let Some(items) = pack_index.weapon_prof_by_type.get(&kind) {
+            proficiencies.extend(items.iter().cloned());
         }
     } else {
         proficiencies.insert(token);
@@ -3057,6 +3565,14 @@ fn skill_type_index(pack: &CompiledRulePack) -> BTreeMap<String, Vec<String>> {
 pub fn class_skill_names(pack: &CompiledRulePack, draft: &CharacterDraft) -> BTreeSet<String> {
     character_class_skills(pack, draft, &skill_type_index(pack))
 }
+/// Purchase cost belongs to the class whose level supplied the skill points;
+/// the union across all classes instead governs the ordinary rank ceiling.
+pub(crate) fn class_skill_names_for_class(pack:&CompiledRulePack,draft:&CharacterDraft,class_id:&str)->BTreeSet<String> {
+    let mut isolated=draft.clone();
+    for frame in &mut isolated.advancement {frame.lanes.retain(|lane|lane.class_id.eq_ignore_ascii_case(class_id));}
+    isolated.advancement.retain(|frame|!frame.lanes.is_empty());
+    character_class_skills(pack,&isolated,&skill_type_index(pack))
+}
 fn character_class_skills(
     pack: &CompiledRulePack,
     draft: &CharacterDraft,
@@ -3081,6 +3597,7 @@ fn character_class_skills(
         }
         names.insert(lower);
     };
+    if crate::divine_mind::magic_mantle_class_skill(draft) {add("Use Magic Device",&mut names);}
     for level in crate::engine::effective_class_levels(pack, draft) {
         if let Some(m) = crate::magic::class_magic(pack, &level.class_id) {
             for rule in m.choices.iter().filter(|r| r.at_level <= level.level) {
@@ -3098,6 +3615,7 @@ fn character_class_skills(
         match class_progression_for(pack, &level.class_id) {
             Some(progression) => {
                 for skill in &progression.class_skills {
+                    if crate::spellthief::trickster_removes_class_skill(draft,&level.class_id,skill) {continue;}
                     add(skill, &mut names);
                 }
             }
@@ -3109,6 +3627,7 @@ fn character_class_skills(
                         .map(|(_, class)| class)
                 }) {
                     for skill in &class.class_skills {
+                        if crate::spellthief::trickster_removes_class_skill(draft,&level.class_id,skill) {continue;}
                         add(skill, &mut names);
                     }
                 }
@@ -3140,6 +3659,17 @@ fn character_class_skills(
                     }
                 }
             }
+        }
+    }
+    if draft.level_in_class("Cleric")>0 && crate::cleric_faith::active(draft) {
+        let mut domains=draft.domains.iter().map(|domain|domain.to_ascii_lowercase()).collect::<BTreeSet<_>>();
+        domains.extend(draft.advancement.iter().flat_map(|frame|frame.lanes.iter()).filter(|lane|lane.class_id.eq_ignore_ascii_case("Cleric")).flat_map(|lane|lane.domains.iter()).map(|domain|domain.to_ascii_lowercase()));
+        let has=|name:&str|domains.iter().any(|id|id.eq_ignore_ascii_case(name) || pack.domains.iter().find(|(key,_)|key.eq_ignore_ascii_case(id)).is_some_and(|(_,domain)|domain.name.eq_ignore_ascii_case(name)));
+        if has("Animal") || has("Plant") {add("Knowledge (nature)",&mut names);}
+        if has("Travel") {add("Survival",&mut names);}
+        if has("Trickery") {for skill in ["Bluff","Disguise","Hide"] {add(skill,&mut names);}}
+        if has("Knowledge") {
+            for skill in pack.skills.values().filter(|skill|skill.type_tags.iter().any(|tag|tag.eq_ignore_ascii_case("Knowledge")) || skill.name.to_ascii_lowercase().starts_with("knowledge (")) {add(&skill.name,&mut names);}
         }
     }
     names

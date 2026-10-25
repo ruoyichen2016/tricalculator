@@ -1202,6 +1202,10 @@ fn named_tapestry_geometry_and_spell_trigger_rules() {
         .unwrap()
         .stored
         .push(StoredWeaving {
+            source_class: None,
+            penetration_bonus: 0,
+            bypass_sr: false,
+            cloaked_casting: None,
             spell: "Fire Shield, Mass".into(),
             caster_level: 10,
             save_dc: 20,
@@ -1506,6 +1510,7 @@ fn shared_staff_metamagic_and_initial_defenses() {
     assert_eq!((o.saved, o.damage), (Some(false), Some(71)));
     assert!(engine.resolve_spell_defenses(&d, &cast, &r).is_err());
     let different = DefenseRequest {
+        trap: false,
         target: "ally2".into(),
         damage_roll: Some(72),
         ..r.clone()
@@ -1514,6 +1519,7 @@ fn shared_staff_metamagic_and_initial_defenses() {
         .resolve_spell_defenses(&d, &cast, &different)
         .is_err());
     let r = DefenseRequest {
+        trap: false,
         target: "ally2".into(),
         save_roll: Some(20),
         ..r.clone()
@@ -1529,6 +1535,7 @@ fn shared_staff_metamagic_and_initial_defenses() {
         .unwrap()
         .spell_resistance = 41;
     let r = DefenseRequest {
+        trap: false,
         target: "ally3".into(),
         sr_roll: Some(20),
         save_roll: None,

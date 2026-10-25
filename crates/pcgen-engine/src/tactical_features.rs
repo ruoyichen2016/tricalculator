@@ -1,6 +1,30 @@
 //! Executable PHB II tactical actions use shared saves, mitigation and HP transitions.
 use crate::{class_features::ResolvedClassFeature, class_play::PlayResult, CharacterDraft, Engine};
 use pcgen_core::{class_play::*, magic::*};
+pub(crate) fn refresh_challenge_expiry(state:&mut ClassPlay) {
+    let now=state.encounter.seconds;
+    if state.tactics.fighting.as_ref().is_some_and(|challenge|challenge.expires<=now) {state.tactics.fighting=None;}
+    state.tactics.mettle.retain(|_,until|*until>now);
+}
+pub(crate) fn record_native_knight_defeat(d:&CharacterDraft,state:&mut ClassPlay,attacker:&str,original_target:&str,event:&str,before:i64,after:i64,facts:&mut Vec<String>)->Result<(),String> {
+    if !crate::knight_defense::lawful(d) || d.level_in_class("Knight")==0 || attacker=="self" || before<0 || after>0 || after>=before {return Ok(());}
+    if let Some(record)=state.knight_defeats.get(event) {
+        if record.attacker==attacker && record.original_target.as_deref()==Some(original_target) && record.before==before && record.after==after && record.seconds==state.encounter.seconds {return Ok(());}
+        return Err("This Knight defeat identity has different original damage/source evidence".into());
+    }
+    let now=state.encounter.seconds;
+    let lost=state.tactics.fighting.as_ref().is_some_and(|challenge|challenge.target==attacker && challenge.expires>now);
+    let gained=original_target=="self" && state.tactics.mettle.get(attacker).is_some_and(|until|*until>now) && !state.tactics.mettle_reward;
+    if !lost && !gained {return Ok(());}
+    if lost {
+        let used=state.resources.daily.get("Knight: Knight's Challenge").copied().unwrap_or(0);
+        state.resources.daily.insert("Knight: Knight's Challenge".into(),used.checked_add(2).ok_or("Fighting Challenge defeat expenditure overflow")?);
+        state.tactics.fighting=None;
+    }
+    if gained {state.tactics.mettle_reward=true;state.tactics.extra_challenge=state.tactics.extra_challenge.checked_add(1).ok_or("Test of Mettle reward overflow")?;}
+    state.knight_defeats.insert(event.into(),pcgen_core::knight_defeat::KnightDefeat {original_target:Some(original_target.into()),attacker:attacker.into(),before,after,seconds:now,lost_uses:if lost {2} else {0},gained_use:gained,source:"Actual native HP damage before a subsequent immediate healing reaction; any survival payment already made remains spent. Mettle reward requires the actual original attack to target the knight".into()});
+    facts.push(format!("Native Knight defeat {event}, source {attacker}: HP {before} -> {after}; Fighting Challenge extra uses lost {}, Test of Mettle daily reward {gained}. Actual survival does not negate the HP defeat; this event cannot be charged twice.",if lost {2} else {0}));Ok(())
+}
 impl Engine {
     pub(crate) fn resolve_breath(
         &self,
@@ -8,6 +32,8 @@ impl Engine {
         r: &FeatureRequest,
         f: &ResolvedClassFeature,
     ) -> Result<PlayResult, String> {
+        if f.class_id.eq_ignore_ascii_case("Dragon Shaman") {crate::dragon_aura::require_power(&self.pack,d)?;crate::spellthief::require_supernatural_use(d,"self")?;}
+        crate::native_charge::require_ordinary_action(d)?;
         let mut s = d.class_play.clone();
         let mut facts = vec!["Breath Weapon: standard action".into()];
         let key = format!("{}: {}", f.class_id, f.name);
@@ -55,6 +81,9 @@ impl Engine {
             _ => return Err("Choose a cardinal breath direction".into()),
         };
         let origin = s.actors.get("self").ok_or("Register self")?.clone();
+        if origin.dead || origin.unconscious || crate::bard::fascinated(d,"self") {
+            return Err("A conscious, unfascinated caster is required to use a breath weapon".into());
+        }
         if origin.space != 1 {
             return Err("Choose a 5-foot origin before resolving this breath template".into());
         }
@@ -64,6 +93,7 @@ impl Engine {
             .filter(|(id, a)| {
                 if id.as_str() == "self"
                     || a.dead
+                    || crate::monk_actions::require_same_plane(&s,"self",id).is_err()
                     || !matches!(a.path, TargetPath::Clear | TargetPath::Obscured)
                 {
                     return false;
@@ -87,18 +117,19 @@ impl Engine {
             })
             .map(|(id, _)| id.clone())
             .collect();
+        // Commit this action only once for the entire template, including an
+        // empty area or targets immune to its energy. Errors remain atomic.
+        crate::reactive_actions::spend_standard_action(&mut s)?;
         for target in targets {
             crate::necromancy::require_actor(&s, &target)?;
             let actor = s.actors[&target].clone();
-            let p = s
-                .protections
-                .get(&target)
-                .ok_or("Record target energy protections and evasion")?;
+            let resolved_protections = self.encounter_protections(d, &target)?;
+            let p = &resolved_protections;
             let immune = p.immunity.contains(&rule.energy);
             let saved = if immune {
                 false
             } else {
-                crate::feature_resolution::saved(
+                self.effective_save(
                     d,
                     &target,
                     SaveKind::Reflex,
@@ -107,7 +138,7 @@ impl Engine {
                     &mut facts,
                 )?
             };
-            let evade = crate::encounter_health::evasion_applies(&actor, p);
+            let evade = self.evasion_with_freedom(d,&s, &target, &actor, p);
             let n = if saved && evade && p.evasion != Evasion::None {
                 0
             } else if saved || evade && p.evasion == Evasion::Improved {
@@ -115,10 +146,11 @@ impl Engine {
             } else {
                 amount
             };
-            let n = crate::encounter_health::energy_after_resistance(p, rule.energy, n, &mut facts);
+            let energy_protection=crate::spellthief_resistance::energy_protection(d,&target,p);
+            let n = crate::encounter_health::energy_after_resistance(&energy_protection, rule.energy, n, &mut facts);
             if n > 0 {
-                let fort = crate::feature_resolution::save_bonus(d, &target, SaveKind::Fortitude)?;
-                crate::encounter_health::apply_damage(
+                let fort = self.effective_save_bonus(d, &target, SaveKind::Fortitude)?;
+                crate::encounter_health::apply_damage(self,d,
                     &mut s,
                     &target,
                     n,
@@ -128,9 +160,8 @@ impl Engine {
                 )?;
             }
         }
-        s.encounter
-            .cooldowns
-            .insert(key, s.encounter.seconds + u64::from(recharge) * 6);
+        let ready=s.encounter.seconds.checked_add(u64::from(recharge)*6).ok_or("Breath recharge time overflow")?;
+        s.encounter.cooldowns.insert(key,ready);
         facts.push(format!(
             "Shared {}d6 roll {amount}; {:?} {}; recharge {recharge} rounds",
             dice,
@@ -166,6 +197,7 @@ impl Engine {
         f: &ResolvedClassFeature,
         mode: ChallengeMode,
     ) -> Result<PlayResult, String> {
+        if !crate::knight_defense::lawful(d) {return Err("Nonlawful ex-knights cannot use challenge-dependent class abilities (PHB II p.30)".into());}
         let mut s = d.class_play.clone();
         let mut facts = vec![format!("{}: swift action", f.name)];
         let resource = self
@@ -176,7 +208,7 @@ impl Engine {
         let cap = resource
             .daily_uses
             .ok_or("Challenge daily budget unavailable")?
-            + s.tactics.extra_challenge;
+            .checked_add(s.tactics.extra_challenge).ok_or("Challenge daily budget overflow")?;
         let spent = s
             .resources
             .daily
@@ -187,8 +219,19 @@ impl Engine {
         }
         *spent += 1;
         let origin = s.actors.get("self").ok_or("Register self")?.clone();
+        if origin.dead || origin.unconscious || crate::bard::fascinated(d,"self")
+            || ["dazed","stunned","paralyzed"].iter().any(|name|crate::combat::condition(&s,"self",name)) {
+            return Err("A conscious capable knight is required to issue a challenge".into());
+        }
+        // All three challenge modes share the same actual-turn swift budget,
+        // even when no creature is eligible or all targets resist the effect.
+        if s.tactics.reactive_actions.is_some() {
+            crate::reactive_actions::spend_swift(&mut s)?;
+        }
         let now = s.encounter.seconds;
         let targets = if mode == ChallengeMode::Fighting {
+            if r.target=="self" {return Err("A fighting challenge requires another creature".into());}
+            crate::monk_actions::require_same_plane(&s,"self",&r.target)?;
             if let Some(active) = &s.tactics.fighting {
                 if active.expires > now
                     && !s.actors.get(&active.target).is_none_or(|a| a.dead)
@@ -203,7 +246,8 @@ impl Engine {
                 .iter()
                 .filter(|(id, a)| {
                     id.as_str() != "self"
-                        && !a.allied
+                        && crate::monk_actions::require_same_plane(&s,"self",id).is_ok()
+                        && (mode == ChallengeMode::Daunting || !a.allied)
                         && !a.dead
                         && a.path == TargetPath::Clear
                         && crate::targeting::distance(&origin, a) <= 100
@@ -211,11 +255,31 @@ impl Engine {
                 .map(|(id, _)| id.clone())
                 .collect()
         };
-        let duration = *f
-            .values
-            .get("duration_rounds")
-            .ok_or("Challenge duration unavailable")? as u64
-            * 6;
+        let duration = if mode == ChallengeMode::Daunting {
+            let ruling = r.duration_ruling.as_ref().ok_or(
+                "PHB II does not specify Daunting Challenge duration; supply a duration ruling",
+            )?;
+            if ruling.rounds == 0 || ruling.reason.trim().is_empty() {
+                return Err("Duration ruling requires positive rounds and a reason".into());
+            }
+            let seconds = ruling
+                .rounds
+                .checked_mul(6)
+                .ok_or("Duration is too large")?;
+            facts.push(format!(
+                "Daunting Challenge duration ruling: {} rounds ({})",
+                ruling.rounds, ruling.reason
+            ));
+            u64::from(seconds)
+        } else {
+            let rounds=*f.values
+                .get("duration_rounds")
+                .ok_or("Challenge duration unavailable")?;
+            u64::try_from(rounds).ok().filter(|rounds|*rounds>0)
+                .and_then(|rounds|rounds.checked_mul(6)).ok_or("Challenge requires a positive bounded duration")?
+        };
+        let expires=now.checked_add(duration).ok_or("Challenge expiry overflow")?;
+        let condition_seconds=u32::try_from(duration).map_err(|_|"Challenge condition duration is too large")?;
         for target in targets {
             crate::necromancy::require_actor(&s, &target)?;
             let actor = s.actors.get(&target).ok_or("Unknown challenge target")?;
@@ -230,14 +294,16 @@ impl Engine {
                 .get(&target)
                 .ok_or("Record target challenge rating and language")?;
             let strong = t.challenge_rating >= f64::from(d.total_level()) - 2.0;
+            let hears=t.hears && !crate::combat::condition(&s,&target,"deafened")
+                && !crate::combat::condition(&s,&target,"deaf");
             let eligible = c.intelligence >= 5
                 && t.language
                 && !actor.dead
                 && !t.fled
                 && if mode == ChallengeMode::Daunting {
-                    !strong && t.hears
+                    !strong && hears
                 } else {
-                    strong
+                    strong && (mode==ChallengeMode::Fighting || hears)
                 };
             if !eligible {
                 facts.push(format!(
@@ -253,7 +319,7 @@ impl Engine {
                 s.tactics.fighting = Some(FightingChallenge {
                     target: target.clone(),
                     bonus,
-                    expires: now + duration,
+                    expires,
                 });
                 facts.push(format!("{target}: +{bonus} morale to attacks and damage against this foe; +{bonus} morale to Will saves"));
                 continue;
@@ -270,28 +336,27 @@ impl Engine {
                 continue;
             }
             if mode == ChallengeMode::Daunting
-                && (c.fear_immune || actor.body == TargetBody::Undead)
+                && (c.fear_immune || crate::combat::immune(&s,&target,BodyImmunity::MindAffecting) || crate::paladin::fear_immune(d,&target))
             {
-                facts.push(format!("{target}: fear immune"));
+                facts.push(format!("{target}: immune to fear or mind-affecting fear; the issued challenge and daily target attempt remain spent"));
                 continue;
             }
-            if !crate::feature_resolution::saved(
-                d,
-                &target,
-                SaveKind::Will,
-                *f.values.get("will_dc").ok_or("Challenge DC unavailable")?,
-                r.saves.get(&target).copied(),
-                &mut facts,
-            )? {
+            let dc=*f.values.get("will_dc").ok_or("Challenge DC unavailable")?;
+            let saved=if mode==ChallengeMode::Daunting {
+                self.effective_fear_save(d,&target,SaveKind::Will,dc,r.saves.get(&target).copied(),&mut facts)?
+            } else {
+                self.effective_save(d,&target,SaveKind::Will,dc,r.saves.get(&target).copied(),&mut facts)?
+            };
+            if !saved {
                 if mode == ChallengeMode::Mettle {
-                    s.tactics.mettle.insert(target.clone(), now + duration);
+                    s.tactics.mettle.insert(target.clone(), expires);
                     facts.push(format!("{target}: must prefer attacking the knight; ends if another actor attacks it"));
                 } else {
                     s.encounter.conditions.push(EncounterCondition {
                         source: "Daunting Challenge".into(),
                         target: target.clone(),
                         name: "shaken".into(),
-                        remaining_seconds: Some(duration as u32),
+                        remaining_seconds: Some(condition_seconds),
                         aura_radius_feet: None,
                     });
                 }
@@ -310,31 +375,12 @@ impl Engine {
         if !s.actors.contains_key(attacker) || !s.actors.contains_key(target) {
             return Err("Register both actors")?;
         }
+        crate::combat::note_confusion_attack(d,&mut s,attacker,target);
         let mut facts = vec![format!("Attack event: {attacker} -> {target}")];
         if attacker != "self" && s.tactics.mettle.remove(target).is_some() {
             facts.push("Test of Mettle ended for the attacked target".into());
         }
-        if target == "self" && s.health.get("self").is_some_and(|h| h.current <= 0) {
-            if s.tactics
-                .fighting
-                .as_ref()
-                .is_some_and(|c| c.target == attacker)
-            {
-                *s.resources
-                    .daily
-                    .entry("Knight: Knight's Challenge".into())
-                    .or_default() += 2;
-                s.tactics.fighting = None;
-                facts.push("Defeat by challenged foe: two additional challenge uses lost".into());
-            }
-            if s.tactics.mettle.contains_key(attacker) && !s.tactics.mettle_reward {
-                s.tactics.mettle_reward = true;
-                s.tactics.extra_challenge = 1;
-                facts.push(
-                    "Test of Mettle defeat: one additional daily use gained, once per day".into(),
-                );
-            }
-        }
+        facts.push("This attack marker does not settle HP defeat expenditures/rewards. Connected native damage consumers use original attacker, actual HP reduction and a unique damage event instead of inferring a new defeat from already-low HP.".into());
         crate::feature_resolution::finish(s, true, facts)
     }
     pub fn arcane_channel(
@@ -342,6 +388,7 @@ impl Engine {
         d: &CharacterDraft,
         r: &ChannelRequest,
     ) -> Result<PlayResult, String> {
+        crate::spellthief::require_supernatural_use(d,"self")?;
         let f = self
             .class_feature_values(d)?
             .into_iter()
@@ -375,6 +422,16 @@ impl Engine {
         let full = held.map_or(r.full_attack, |c| {
             c.mode == pcgen_core::tactics::ChargeMode::FullChannel
         });
+        if !r.opportunity {
+            if r.resume && full {
+                if let Some(turn)=d.class_play.tactics.reactive_actions.as_ref() {
+                    let casting=&held.ok_or("No full channeling action to resume")?.casting;
+                    if !turn.own_turn_open || !d.class_play.tactics.channel_action_turn.as_ref().is_some_and(|(source,id)|source==casting && *id==turn.turn) {
+                        return Err("Resume full-attack channeling only within its original recorded own-turn action".into());
+                    }
+                }
+            } else {crate::native_charge::require_attack_action(d)?;}
+        }
         if full && f.values.get("full_attack") != Some(&1) {
             return Err("Full-attack channeling requires Duskblade level 13".into());
         }
@@ -402,6 +459,7 @@ impl Engine {
             {
                 return Err("Channeling expired".into());
             }
+            if !full && !r.opportunity {crate::reactive_actions::spend_standard_action(&mut current.class_play)?;}
             held
         } else {
             let spell = self
@@ -444,7 +502,8 @@ impl Engine {
                     "Touch spell resolution unavailable; no partial action committed".into(),
                 );
             }
-            let result = self.cast_and_record(d, &r.cast)?;
+            let cost=if full {pcgen_core::actions::ActionCost::FullRound} else {pcgen_core::actions::ActionCost::Standard};
+            let result = self.cast_and_record_action(d, &r.cast,Some(cost))?;
             let key = result
                 .state
                 .cast_effects
@@ -453,6 +512,9 @@ impl Engine {
                 .ok_or("New casting record unavailable")?
                 .clone();
             current.class_play = result.state;
+            if let Some(turn)=current.class_play.tactics.reactive_actions.as_ref() {
+                current.class_play.tactics.channel_action_turn=Some((key.clone(),turn.turn));
+            }
             facts.extend(result.facts);
             ChannelState {
                 casting: key,
@@ -484,23 +546,22 @@ impl Engine {
         }
         current.class_play.tactics.channel = Some(channel.clone());
         if r.opportunity {
-            let reflexes = self.pack.entities.iter().any(|v| {
-                v.name.eq_ignore_ascii_case("Combat Reflexes")
-                    && crate::effects::ability_matches_draft(d, v)
-            });
-            let dex = (*snap.stats.get("DEX").ok_or("DEX unavailable")? - 10)
-                .div_euclid(2)
-                .max(0) as u32;
-            let limit = 1 + if reflexes { dex } else { 0 };
-            let epoch = current.class_play.encounter.seconds / 6;
-            if current.class_play.tactics.opportunity_round != epoch {
-                current.class_play.tactics.opportunity_round = epoch;
-                current.class_play.tactics.opportunities_used = 0;
+            if r.strikes.len()!=1 {
+                return Err("One provoking opportunity permits exactly one melee attack".into());
             }
-            if current.class_play.tactics.opportunities_used >= limit {
-                return Err("Opportunity attack budget exhausted for this round".into());
+            let fallback=pcgen_core::tactics::OpportunityEvent {
+                id:format!("channel-aoo-{}-{}",current.class_play.encounter.seconds,current.class_play.tactics.opportunities_used+1),
+                opponent:r.strikes[0].target.clone(),
+                movement:false,
+                movement_protection:pcgen_core::tactics::MovementProtection::None,
+                cover:false,
+                total_concealment:false,
+            };
+            let event=r.opportunity_event.as_ref().unwrap_or(&fallback);
+            if r.strikes[0].target!=event.opponent {
+                return Err("Opportunity attack must target the provoking opponent".into());
             }
-            current.class_play.tactics.opportunities_used += 1;
+            current.class_play=self.spend_opportunity(&current,event)?;
             facts.push("Recorded one provoked opportunity; normal attack bonus, outside the iterative sequence".into());
         }
         let origin = current
@@ -549,6 +610,11 @@ impl Engine {
             && (channel.attacks_closed
                 || channel.attacks_used >= channel.attack_limit
                 || r.finish_attacks);
+        if full && channel.attacks_closed && !r.opportunity {
+            if let Some(weapon)=current.class_play.combat_state.weapon.as_ref().map(|weapon|weapon.equipment.clone()) {
+                crate::weapon_finesse::close_sequence(&mut current.class_play,&weapon,&mut facts);
+            }
+        }
         if full {
             facts.push(format!("Full attack: {}/{} iterative attacks used; sequence {}; distinct spell targets {}; charge expires at {} seconds",channel.attacks_used,channel.attack_limit,if channel.attacks_closed{"closed"}else{"open"},channel.targets.len(),channel.expires.unwrap()));
         }

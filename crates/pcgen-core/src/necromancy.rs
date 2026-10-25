@@ -1,6 +1,11 @@
 //! Persistent afflictions and undead allegiance; independent of encounter boundaries.
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+#[derive(Debug,Clone,Copy,Default,PartialEq,Eq,Serialize,Deserialize)]
+#[serde(rename_all="snake_case")]
+pub enum AfflictionOrigin {#[default] Unknown,Ordinary,Magical,Supernatural}
+/// Compatibility name retained for existing native immunity consumers.
+pub type DiseaseOrigin=AfflictionOrigin;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DiseaseRule {
@@ -14,6 +19,12 @@ pub struct DiseaseRule {
 #[serde(deny_unknown_fields)]
 pub struct NecromancyState {
     #[serde(default)]
+    pub spell_loss_events:Vec<EnergyDrainSpellLoss>,
+    #[serde(default)]
+    pub timed_level_unconscious:std::collections::BTreeSet<String>,
+    #[serde(default)]
+    pub timed_negative_levels:Vec<TimedNegativeLevel>,
+    #[serde(default)]
     pub spell_bonds: BTreeMap<String, UndeadBond>,
     #[serde(default)]
     pub animated: BTreeMap<String, UndeadBond>,
@@ -26,7 +37,15 @@ pub struct NecromancyState {
     pub diseases: Vec<DiseaseCase>,
     pub negative_levels: Vec<NegativeLevel>,
     pub actors: BTreeMap<String, AfflictedActor>,
+    #[serde(default)]
+    pub turning_checks:BTreeMap<String,i32>,
+    #[serde(default)]
+    pub turning_sources:BTreeMap<String,UndeadTurningSource>,
+    #[serde(default)]
+    pub bolsters:Vec<UndeadBolster>,
     pub commands: BTreeMap<String, u32>,
+    #[serde(default)]
+    pub mental_orders:BTreeMap<String,UndeadMentalOrder>,
 }
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -56,13 +75,24 @@ pub struct ArmedDrain {
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DiseaseCase {
+    #[serde(default)]
+    pub remove_disease_minimum:Option<DiseaseCureMinimum>,
+    #[serde(default)]
+    pub origin:AfflictionOrigin,
+    #[serde(default)]
+    pub origin_source:String,
     pub target: String,
     pub rule: DiseaseRule,
     pub due: u64,
     pub successes: u32,
 }
+#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DiseaseCureMinimum {pub caster_level:u32,pub source:String}
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct NegativeLevel {
+    #[serde(default)]
+    pub psionic_loss_index:Option<usize>,
     pub target: String,
     pub dc: i32,
     pub due: u64,
@@ -97,4 +127,39 @@ pub struct UndeadSpellRequest {
     pub hp_totals: BTreeMap<String, u32>,
     pub racial_hit_dice: BTreeMap<String, u32>,
     pub onyx_gp: u32,
+}
+
+#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+pub struct TimedNegativeLevel {
+    #[serde(default)]
+    pub slot_loss_after_refresh:bool,
+    pub source:String,pub target:String,pub expires:u64,
+    #[serde(default)]
+    pub lost_slot:Option<String>,
+}
+
+#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+pub struct EnergyDrainSpellLoss {
+    pub source:String,pub target:String,pub level:u32,pub prepared_copy:Option<String>,pub seconds:u64,
+}
+
+#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+pub struct UndeadMentalOrder {
+    pub instruction:String,
+    pub issued_seconds:u64,
+}
+
+#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+pub struct UndeadTurningSource {
+    pub origin:String,
+    pub check:i32,
+    pub source:String,
+}
+
+#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+pub struct UndeadBolster {
+    pub origin:String,
+    pub target:String,
+    pub effective_hd:u32,
+    pub expires:u64,
 }

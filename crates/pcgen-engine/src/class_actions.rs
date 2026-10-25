@@ -2,6 +2,22 @@
 use crate::{CharacterDraft, Engine};
 use pcgen_core::magic::*;
 use serde::Serialize;
+pub(crate) fn devoted_dazed(state:&pcgen_core::class_play::ClassPlay,target:&str)->bool {
+    state.devoted_inquisitor_dazes.iter().any(|effect|effect.target==target && effect.ended.is_none()
+        && state.tactics.reactive_actions.as_ref().is_none_or(|turn|turn.turn<effect.ends_on_turn))
+}
+pub(crate) fn end_devoted_dazes(state:&mut pcgen_core::class_play::ClassPlay,target:&str,source:&str) {
+    for effect in state.devoted_inquisitor_dazes.iter_mut().filter(|effect|effect.target==target && effect.ended.is_none()) {
+        effect.ended=Some(state.encounter.seconds);effect.source.push_str(&format!("; ended: {source}"));
+    }
+}
+pub(crate) fn expire_devoted_dazes(state:&mut pcgen_core::class_play::ClassPlay,facts:&mut Vec<String>) {
+    let Some(turn)=state.tactics.reactive_actions.as_ref().map(|turn|turn.turn) else {return;};
+    for effect in state.devoted_inquisitor_dazes.iter_mut().filter(|effect|effect.ended.is_none() && turn>=effect.ends_on_turn) {
+        effect.ended=Some(state.encounter.seconds);
+        facts.push(format!("Devoted Inquisitor daze on {} ended before actual own turn {turn}; other daze/stun sources retain their own durations.",effect.target));
+    }
+}
 
 #[derive(Debug, Serialize)]
 pub struct TriggerEffect {
@@ -20,11 +36,196 @@ pub struct ClassActionResolution {
     pub charges_spent: Option<u32>,
 }
 impl Engine {
+    pub(crate) fn selected_class_pair_feat(&self,d:&CharacterDraft,name:&str)->bool {
+        let Some(entity)=self.pack.entities.iter().find(|entity|entity.category==pcgen_core::EntityCategory::Feat
+            && entity.name.eq_ignore_ascii_case(name) && crate::effects::ability_matches_draft(d,entity)) else {return false;};
+        let mut state=crate::apply_effects(&self.pack,d);
+        if !crate::paladin::standing_allows(d) {
+            state.active_abilities.retain(|key|!key.trim().to_ascii_lowercase().replace(' ',"_").starts_with("paladin_~_"));
+        }
+        entity.requirements.iter().all(|predicate|crate::effects::predicate_holds(Some(predicate),d,&state))
+    }
+    pub(crate) fn bardic_music_linger_seconds(&self,d:&CharacterDraft)->u64 {
+        if self.selected_class_pair_feat(d,"Lingering Song") {60} else {30}
+    }
+    pub fn bardic_music_daily_limit(&self,d:&CharacterDraft)->u32 {
+        let bard=d.level_in_class("Bard");
+        if bard==0 {return 0;}
+        let extra_music=if self.selected_class_pair_feat(d,"Extra Music") {
+            self.pack.entities.iter().find(|entity|entity.category==pcgen_core::EntityCategory::Feat && entity.name.eq_ignore_ascii_case("Extra Music"))
+                .map_or(0,|entity|u32::try_from(d.abilities.iter().filter(|(category,key)|category.eq_ignore_ascii_case("FEAT")
+                    && (key.eq_ignore_ascii_case(&entity.id.key) || key.eq_ignore_ascii_case(&entity.name))).count()).unwrap_or(u32::MAX))
+        } else {0};
+        bard.saturating_add(if self.selected_class_pair_feat(d,"Devoted Performer") {d.level_in_class("Paladin")} else {0})
+            .saturating_add(extra_music.saturating_mul(4))
+    }
+    pub(crate) fn ascetic_unarmed_level(&self,d:&CharacterDraft)->u32 {
+        let monk=d.level_in_class("Monk");
+        if monk==0 {return 0;}
+        [("Ascetic Hunter","Ranger"),("Ascetic Knight","Paladin"),("Ascetic Rogue","Rogue")].iter()
+            .filter(|(feat,_)|self.selected_class_pair_feat(d,feat))
+            .fold(monk,|level,(_,class)|level.saturating_add(d.level_in_class(class)))
+    }
+    pub(crate) fn devoted_smite_damage_level(&self,d:&CharacterDraft)->u32 {
+        let paladin=d.level_in_class("Paladin");
+        if paladin==0 {return 0;}
+        [("Ascetic Knight","Monk"),("Devoted Performer","Bard"),("Devoted Tracker","Ranger")].iter()
+            .filter(|(feat,_)|self.selected_class_pair_feat(d,feat))
+            .fold(paladin,|level,(_,class)|level.saturating_add(d.level_in_class(class)))
+    }
+    pub fn ascetic_mage_available(&self,d:&CharacterDraft)->bool {
+        self.selected_class_pair_feat(d,"Ascetic Mage")
+    }
+    pub(crate) fn ascetic_mage_strike_bonus(&self,d:&CharacterDraft)->i32 {
+        if !self.selected_class_pair_feat(d,"Ascetic Mage") {return 0;}
+        d.class_play.ascetic_mage_empowerment.as_ref().filter(|effect|effect.expires>d.class_play.encounter.seconds
+            && d.class_play.tactics.reactive_actions.as_ref().is_some_and(|turn|turn.turn<effect.ends_at_turn))
+            .map_or(0,|effect|effect.bonus as i32)
+    }
+    pub fn empower_ascetic_mage(&self,d:&CharacterDraft,track:&str,spell:&str)->Result<crate::class_play::PlayResult,String> {
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
+        if !self.selected_class_pair_feat(d,"Ascetic Mage") {return Err("Acquire Ascetic Mage first".into());}
+        let actor=d.class_play.actors.get("self").ok_or("Register self")?;
+        if actor.dead || actor.unconscious || ["dazed","fascinated"].iter().any(|name|crate::combat::condition(&d.class_play,"self",name)) {return Err("The actor cannot activate Ascetic Mage".into());}
+        let class=self.pack.classes.get(track).ok_or("Unknown daily spellcasting track")?;
+        if class.id.eq_ignore_ascii_case("Druid") && !crate::druid_actions::druid_abilities_available(d)
+            || class.id.eq_ignore_ascii_case("Paladin") && !crate::paladin::active(d) {return Err("That class's daily spells are unavailable through lost standing".into());}
+        if !matches!(class.casting_type,pcgen_core::CastingType::Prepared|pcgen_core::CastingType::Spontaneous) {return Err("Sacrifice requires a supported daily prepared or spontaneous spell allotment".into());}
+        let catalog=self.spell_catalog(d,&class.id)?;
+        let selected=catalog.iter().find(|entry|entry.spell.eq_ignore_ascii_case(spell) && entry.known && !entry.prohibited).ok_or("Choose an available spell on this daily casting track")?;
+        let level=selected.level;
+        let mut errors=Vec::new();
+        let levels=crate::magic::casting_levels(&self.pack,d,&mut errors);
+        if !errors.is_empty() {return Err(errors.join("; "));}
+        let progression=levels.get(&class.id).ok_or("Casting progression unavailable")?;
+        let base=*class.spell_slots.get(progression).and_then(|row|row.get(level as usize)).ok_or("That daily spell level has not been acquired")?;
+        let minimum=crate::magic::class_magic(&self.pack,&class.id).map_or(0,|magic|magic.first_spell_level);
+        if level<minimum || level>9 {return Err("Unsupported daily spell level")?;}
+        let snapshot=self.evaluate(d);
+        if !snapshot.is_available() {return Err(snapshot.diagnostics.join("; "));}
+        let score=*snapshot.stats.get(class.spellcasting_ability.as_ref().ok_or("Casting ability unavailable")?).ok_or("Casting score unavailable")?;
+        let modifier=(score-10).div_euclid(2);
+        let extra=if level>0 && modifier>=level as i32 {1+(modifier-level as i32) as u32/4} else {0};
+        let track_key=class.id.to_ascii_lowercase();
+        let spent=d.class_play.resources.slots_spent.get(&track_key).and_then(|row|row.get(&level)).copied().unwrap_or(0);
+        if spent>=base.checked_add(extra).ok_or("Daily slot allowance overflow")? {return Err("No unspent daily slot of this level".into());}
+        let prepared_key=format!("{}|{}",track_key,selected.spell.to_ascii_lowercase());
+        if class.casting_type==pcgen_core::CastingType::Prepared && d.prepared_copies(&class.id,&selected.spell)?<=d.class_play.resources.prepared_spent.get(&prepared_key).copied().unwrap_or(0) {return Err("No unspent prepared copy of this spell".into());}
+        let turn=d.class_play.tactics.reactive_actions.as_ref().filter(|turn|turn.own_turn_open).ok_or("Open the actual own turn for this swift action")?.turn;
+        let mut state=d.class_play.clone();
+        crate::reactive_actions::spend_swift(&mut state)?;
+        state.resources.slots_spent.entry(track_key).or_default().insert(level,spent.checked_add(1).ok_or("Slot expenditure overflow")?);
+        if class.casting_type==pcgen_core::CastingType::Prepared {
+            let used=state.resources.prepared_spent.entry(prepared_key).or_default();
+            *used=used.checked_add(1).ok_or("Prepared expenditure overflow")?;
+        }
+        state.ascetic_mage_empowerment=Some(pcgen_core::class_play::AsceticMageEmpowerment {bonus:level,expires:state.encounter.seconds.checked_add(6).ok_or("Empowerment expiry overflow")?,ends_at_turn:turn.checked_add(1).ok_or("Turn overflow")?});
+        crate::feature_resolution::finish(state,true,vec![format!("Ascetic Mage sacrificed {} from {} at spell level {level}: one daily spell and swift action spent; unarmed attack and damage +{level} for one round. No spell is cast, component/XP cost charged, held charge discharged, or spell effect created.",selected.spell,class.id)])
+    }
+    pub fn devoted_inquisitor_available(&self,d:&CharacterDraft)->bool {
+        self.selected_class_pair_feat(d,"Devoted Inquisitor")
+    }
+    pub fn record_devoted_inquisitor_save(&self,d:&CharacterDraft,die:u32)->Result<crate::class_play::PlayResult,String> {
+        if !self.devoted_inquisitor_available(d) || !(1..=20).contains(&die) {return Err("Acquire Devoted Inquisitor and supply its target Will d20".into());}
+        let target=d.class_play.pending_smite_target.as_ref().ok_or("Declare the Smite Evil target first")?;
+        let mut state=d.class_play.clone();
+        state.tactics.devoted_inquisitor_save=Some(pcgen_core::tactics::DevotedInquisitorSave {target:target.clone(),die});
+        crate::feature_resolution::finish(state,true,vec![format!("Devoted Inquisitor Will d20 recorded for {target}; it is used only if this smiting attack also qualifies for Sneak Attack. No extra action or daily use spent.")])
+    }
+    pub(crate) fn resolve_devoted_inquisitor(&self,d:&CharacterDraft,state:&mut pcgen_core::class_play::ClassPlay,target:&str,save:Option<&pcgen_core::tactics::DevotedInquisitorSave>,facts:&mut Vec<String>)->Result<(),String> {
+        if state.actors.get(target).is_none_or(|actor|actor.dead) {return Ok(());}
+        if crate::combat::immune(state,target,pcgen_core::class_play::BodyImmunity::Dazed) {facts.push(format!("{target}: immune to dazing; Devoted Inquisitor has no effect"));return Ok(());}
+        let die=save.filter(|save|save.target==target).map(|save|save.die).ok_or("Record the Devoted Inquisitor target's Will d20 before resolving this qualifying smiting Sneak Attack")?;
+        let stats=crate::feature_resolution::encounter_stats(d);
+        let charisma=(*stats.get("CHA").ok_or("Charisma unavailable")?-10).div_euclid(2);
+        let dc=10+i64::from(d.total_level()/2)+i64::from(charisma);
+        let bonus=self.effective_save_bonus(d,target,pcgen_core::magic::SaveKind::Will)?;
+        let saved=crate::feature_resolution::saving_throw_succeeds(d,target,die,bonus,dc);
+        if !saved {
+            if let Some(turn)=state.tactics.reactive_actions.as_ref().filter(|turn|turn.own_turn_open).map(|turn|turn.turn) {
+                state.devoted_inquisitor_dazes.push(pcgen_core::class_play::DevotedInquisitorDaze {target:target.into(),applied_turn:turn,ends_on_turn:turn.checked_add(1).ok_or("Daze turn overflow")?,started:state.encounter.seconds,ended:None,dc,die,save_bonus:bonus,source:"Native Devoted Inquisitor smiting Sneak Attack".into()});
+            } else {
+                let until=state.encounter.seconds.checked_add(6).ok_or("Daze expiry overflow")?;
+                state.tactics.dazed_until.entry(target.into()).and_modify(|old|*old=(*old).max(until)).or_insert(until);
+            }
+        }
+        facts.push(format!("Devoted Inquisitor: {target} Will {die} + {bonus} vs DC {dc}; saved {saved}. Failure dazes for one round without the AC penalties of stunning."));
+        Ok(())
+    }
+    /// Class-specific standing for a genuinely added level, not old history.
+    pub fn require_class_advancement(&self,d:&CharacterDraft,class:&str)->Result<(),String> {
+        let current=d.materialized()?;
+        if class.eq_ignore_ascii_case("Cleric") {crate::cleric_faith::require(&current)?;}
+        if class.eq_ignore_ascii_case("Wu Jen") {
+            let level=current.level_in_class("Wu Jen");
+            if level==1 && !current.abilities.iter().any(|(pool,_)|pool.eq_ignore_ascii_case("wu_jen_bonus_metamagic_1")) {
+                return Err("Choose the first-level Wu Jen bonus metamagic feat before gaining another Wu Jen level".into());
+            }
+            if level==6 && current.wu_jen_elemental_mastery.is_none() {
+                return Err("Choose Wu Jen Elemental Mastery before gaining another Wu Jen level".into());
+            }
+            if level==1 && current.wu_jen_taboos.get(&1).is_none_or(|taboo|taboo.trim().is_empty()) {
+                return Err("Choose the first-level Wu Jen taboo before gaining another Wu Jen level".into());
+            }
+            if [3,9,12,15,18].contains(&level) {
+                if !current.wu_jen_spell_secrets.contains_key(&level) {
+                    return Err(format!("Choose the Wu Jen level {level} Spell Secret before gaining another Wu Jen level"));
+                }
+                if current.wu_jen_taboos.get(&level).is_none_or(|taboo|taboo.trim().is_empty()) {
+                    return Err(format!("Record the additional taboo for the Wu Jen level {level} Spell Secret before gaining another Wu Jen level"));
+                }
+            }
+        }
+        if class.eq_ignore_ascii_case("Druid") {return self.require_druid_advancement(&current,class);}
+        if class.eq_ignore_ascii_case("Bard") || class.eq_ignore_ascii_case("Barbarian") {
+            crate::spontaneous_domain::cleric_alignment_axes(&current.alignment)
+                .map_err(|_|format!("Record a recognized actual alignment before {class} advancement; blank or unknown alignment does not establish nonlawful eligibility"))?;
+        }
+        let lawful=crate::knight_defense::lawful(&current);
+        if class.eq_ignore_ascii_case("Wu Jen") && lawful {return Err("Wu Jen advancement requires a nonlawful alignment".into());}
+        let has_feat=|name:&str|self.selected_class_pair_feat(&current,name);
+        let pair_exception=|restricted:&str,other:&str| {
+            let feat=match (restricted.to_ascii_lowercase().as_str(),other.to_ascii_lowercase().as_str()) {
+                ("monk","ranger")=>"Ascetic Hunter",
+                ("monk","paladin") | ("paladin","monk")=>"Ascetic Knight",
+                ("monk","sorcerer")=>"Ascetic Mage",
+                ("monk","rogue")=>"Ascetic Rogue",
+                ("paladin","rogue")=>"Devoted Inquisitor",
+                ("paladin","bard")=>"Devoted Performer",
+                ("paladin","ranger")=>"Devoted Tracker",
+                _=>return false,
+            };
+            has_feat(feat)
+        };
+        if (class.eq_ignore_ascii_case("Bard") && !has_feat("Devoted Performer") || class.eq_ignore_ascii_case("Barbarian")) && lawful {
+            return Err(format!("A lawful character cannot gain another {class} level; retained abilities follow that class's own rules"));
+        }
+        if class.eq_ignore_ascii_case("Monk") && !lawful {return Err("A nonlawful ex-Monk cannot gain another Monk level; existing Monk abilities are retained".into());}
+        if class.eq_ignore_ascii_case("Paladin") && !crate::paladin::standing_allows(&current) {return Err("Paladin advancement requires lawful-good alignment and no unresolved recorded fall".into());}
+        if class.eq_ignore_ascii_case("Monk") || class.eq_ignore_ascii_case("Paladin") {
+            if let Some(first)=current.advancement.iter().filter(|frame|frame.lanes.iter().any(|lane|lane.class_id.eq_ignore_ascii_case(class))).map(|frame|frame.character_level).min() {
+                let departure=current.advancement.iter().filter(|frame|frame.character_level>first)
+                    .filter(|frame|frame.lanes.iter().any(|lane|!lane.class_id.eq_ignore_ascii_case(class) && !pair_exception(class,&lane.class_id)))
+                    .min_by_key(|frame|frame.character_level);
+                if let Some(frame)=departure {
+                    return Err(format!("Core {class} multiclass return is barred after another class was raised at character level {}. A feat, prestige-class or campaign exception requires its source-specific handling; this core path cannot assume one.",frame.character_level));
+                }
+                if current.advancement.iter().any(|frame|frame.character_level>=first && frame.lanes.len()>1) {
+                    return Err(format!("{class} continuation in simultaneous multi-lane advancement needs an explicit applicable multiclass ruling; the single-class core rule cannot infer it"));
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub fn class_action(
         &self,
         draft: &CharacterDraft,
         request: &ClassActionRequest,
     ) -> Result<ClassActionResolution, String> {
+        crate::monk_actions::require_action_available(draft)?;
+        crate::combat::require_attention(draft)?;
         let snapshot = self.evaluate(draft);
         if !snapshot.is_available() {
             return Err(snapshot.diagnostics.join("; "));
@@ -188,32 +389,9 @@ impl Engine {
                     return Err("Too many allies for the casting ability modifier".into());
                 }
                 let allies = members.len();
-                let die = match roll {
-                    Some(n) if (1..=20).contains(n) => *n,
-                    Some(_) => return Err("D20 must be 1 to 20".into()),
-                    None if *threatened || *distracted => {
-                        return Err("Cannot take 10 while threatened or distracted".into())
-                    }
-                    None => 10,
-                };
-                let skill = snapshot
-                    .skills
-                    .iter()
-                    .find(|(k, _)| k.eq_ignore_ascii_case("Craft (Weaving)"))
-                    .map(|(_, v)| *v)
-                    .or_else(|| {
-                        self.untrained_skill_base(
-                            "Craft (Weaving)",
-                            &snapshot
-                                .stats
-                                .iter()
-                                .map(|(k, v)| (k.clone(), (v - 10).div_euclid(2)))
-                                .collect(),
-                            0,
-                        )
-                    })
-                    .ok_or("Craft (Weaving) modifier is unavailable")?;
-                let check = die as i32 + skill;
+                let check=self.skill_check_total(draft,"Craft (Weaving)",*roll,*threatened || *distracted)?;
+                let die=(*roll).unwrap_or(10);
+                let skill=check-i64::from(die);
                 result.feature = "Eldritch Tapestry".into();
                 result.action = "10 minutes".into();
                 result.success = check >= 15;

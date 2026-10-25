@@ -11,6 +11,12 @@ use std::{
 #[serde(deny_unknown_fields)]
 pub struct RuleDatabase {
     #[serde(default)]
+    pub spell_targeting: BTreeMap<String, SpellTargetProfile>,
+    #[serde(default)]
+    pub spell_components: BTreeMap<String, SpellComponentProfile>,
+    #[serde(default)]
+    pub equipment_casting: BTreeMap<String, EquipmentCastingProfile>,
+    #[serde(default)]
     pub maneuvers: BTreeMap<String, pcgen_core::martial::Maneuver>,
     #[serde(default)]
     pub includes: Vec<String>,
@@ -38,9 +44,35 @@ pub struct ClassProfile {
     pub source: String,
     pub magic: pcgen_core::magic::ClassMagic,
 }
+#[derive(Debug,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EquipmentCastingProfile {
+    pub source:String,
+    pub arcane_failure_percent:u32,
+}
+#[derive(Debug,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpellComponentProfile {
+    pub source:String,
+    pub verbal:bool,
+    pub somatic:bool,
+    pub material_or_focus:bool,
+}
+#[derive(Debug,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpellTargetProfile {
+    pub source:String,
+    pub targeting:pcgen_core::magic::TargetingRule,
+}
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RuleModule {
+    #[serde(default)]
+    spell_targeting:BTreeMap<String,SpellTargetProfile>,
+    #[serde(default)]
+    spell_components:BTreeMap<String,SpellComponentProfile>,
+    #[serde(default)]
+    equipment_casting:BTreeMap<String,EquipmentCastingProfile>,
     #[serde(default)]
     skills: Vec<SkillDefinition>,
     #[serde(default)]
@@ -115,6 +147,8 @@ pub enum NativeMechanics {
         hit_die: u32,
         max_level: u32,
         prestige: bool,
+        #[serde(default)]
+        psionic: bool,
         attack: AttackProgression,
         fortitude: SaveProgression,
         reflex: SaveProgression,
@@ -222,6 +256,9 @@ pub fn read_database(path: &Path) -> Result<RuleDatabase, String> {
         merge_unique(&mut db.spell_lists, m.spell_lists, "spell list")?;
         merge_unique(&mut db.class_profiles, m.class_profiles, "class profile")?;
         merge_unique(&mut db.maneuvers, m.maneuvers, "maneuver")?;
+        merge_unique(&mut db.equipment_casting,m.equipment_casting,"equipment casting profile")?;
+        merge_unique(&mut db.spell_components,m.spell_components,"spell component profile")?;
+        merge_unique(&mut db.spell_targeting,m.spell_targeting,"spell targeting profile")?;
         db.rules.extend(m.rules);
         db.spells.extend(m.spells);
         db.skills.extend(m.skills);
@@ -237,6 +274,12 @@ pub fn compile_database(path: &Path) -> Result<CompiledRulePack, String> {
     let db = read_database(path)?;
     let (mut pack, _) = crate::compile_pcc(base_path(path, &db)).map_err(|e| e.to_string())?;
     merge_unique(&mut pack.maneuvers, db.maneuvers.clone(), "maneuver")?;
+    for (name,profile) in &db.equipment_casting {
+        if profile.arcane_failure_percent>100 || !db.sources.contains_key(&profile.source) {return Err(format!("{name}: equipment casting profile requires a known source and percentage 0–100"));}
+        let item=pack.equipment.values_mut().find(|item|item.name.eq_ignore_ascii_case(name) || item.id.eq_ignore_ascii_case(name))
+            .ok_or_else(||format!("Missing equipment for native casting profile: {name}"))?;
+        item.arcane_failure_percent=Some(profile.arcane_failure_percent);
+    }
     for skill in &db.skills {
         if pack.skills.values().any(|s| {
             s.id.eq_ignore_ascii_case(&skill.id) || s.name.eq_ignore_ascii_case(&skill.name)
@@ -269,9 +312,27 @@ pub fn compile_database(path: &Path) -> Result<CompiledRulePack, String> {
             .ok_or_else(|| format!("Missing spell for profile: {name}"))?;
         let casting_time = profile.casting_time.or(spell.profile.casting_time);
         let somatic = profile.somatic.or(spell.profile.somatic);
+        let xp_cost = profile.xp_cost.or(spell.profile.xp_cost);
         spell.profile = profile.clone();
         spell.profile.casting_time = casting_time;
         spell.profile.somatic = somatic;
+        spell.profile.xp_cost = xp_cost;
+    }
+    for (name,profile) in &db.spell_targeting {
+        if !db.sources.contains_key(&profile.source) {return Err(format!("{name}: unknown spell targeting source {}",profile.source));}
+        let spell=pack.spells.values_mut().find(|spell|spell.name.eq_ignore_ascii_case(name) || spell.id.eq_ignore_ascii_case(name))
+            .ok_or_else(||format!("Missing spell for targeting profile: {name}"))?;
+        spell.profile.targeting=Some(profile.targeting.clone());
+    }
+    // Apply source-backed component facts after complete effect profiles, so
+    // adding components cannot erase damage, range or other execution metadata.
+    for (name,components) in &db.spell_components {
+        if !db.sources.contains_key(&components.source) {return Err(format!("{name}: unknown spell component source {}",components.source));}
+        let spell=pack.spells.values_mut().find(|spell|spell.name.eq_ignore_ascii_case(name) || spell.id.eq_ignore_ascii_case(name))
+            .ok_or_else(||format!("Missing spell for component profile: {name}"))?;
+        spell.profile.verbal=Some(components.verbal);
+        spell.profile.somatic=Some(components.somatic);
+        spell.profile.material_or_focus=Some(components.material_or_focus);
     }
     pack.ability_categories
         .entry("feat".into())
@@ -368,6 +429,7 @@ pub fn compile_database(path: &Path) -> Result<CompiledRulePack, String> {
                 hit_die,
                 max_level,
                 prestige,
+                psionic,
                 attack,
                 fortitude,
                 reflex,
@@ -391,6 +453,7 @@ pub fn compile_database(path: &Path) -> Result<CompiledRulePack, String> {
                 class.hit_die = format!("d{hit_die}");
                 class.max_level = *max_level;
                 class.is_prestige = *prestige;
+                class.is_psionic = *psionic;
                 class.attack_progression = *attack;
                 class.fortitude = *fortitude;
                 class.reflex = *reflex;
@@ -601,7 +664,10 @@ pub fn compile_database(path: &Path) -> Result<CompiledRulePack, String> {
                     }],
                     min_count: 1,
                 }),
-                action: EffectAction::Grant { entity: feat },
+                action: EffectAction::Grant {
+                    entity: feat,
+                    ignore_prerequisites: false,
+                },
                 source: Provenance::new(&e.source, "Automatic class bonus feat"),
             });
         }

@@ -1,0 +1,345 @@
+{
+  "format": "gladius.module/1",
+  "sources": {
+    "cpsi_lurk": {
+      "title": "Complete Psionic: Lurk",
+      "reference": "https://dtdnd.neocities.org/books/player/CompletePsionic.pdf",
+      "locator": "Printed pp.13-16; Table 1-5 and class skills on p.15; Initiative Boost, Evasion and Slippery Mind on p.16."
+    }
+  },
+  "rules": [
+    {
+      "id": "35e:cpsi_lurk:class:lurk",
+      "source": "cpsi_lurk",
+      "key": "Lurk",
+      "name": "Lurk",
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 6,
+        "max_level": 20,
+        "prestige": false,
+        "psionic": true,
+        "attack": "three_quarter",
+        "fortitude": "poor",
+        "reflex": "good",
+        "will": "good",
+        "skill_points": 4,
+        "class_skills": [
+          "Autohypnosis",
+          "Bluff",
+          "Climb",
+          "Concentration",
+          "TYPE.Craft",
+          "Disguise",
+          "Escape Artist",
+          "Hide",
+          "Jump",
+          "Knowledge (Psionics)",
+          "Listen",
+          "Move Silently",
+          "TYPE.Profession",
+          "Psicraft",
+          "Sleight of Hand",
+          "Spot",
+          "Swim",
+          "Tumble",
+          "Use Psionic Device"
+        ],
+        "magic": {
+          "proficiencies": [
+            {
+              "level": 1,
+              "weapon_groups": [
+                "Simple",
+                "Martial"
+              ],
+              "weapons": [],
+              "armor": [
+                "light"
+              ],
+              "shields": [
+                "buckler",
+                "light",
+                "heavy"
+              ]
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Lurk Augment",
+              "summary": "Base power points 1; total powers known 1; maximum power level 1. Intelligence governs powers. Native base PP capacity is projected; known-power acquisition and manifestations remain incomplete. No prepared spell track is granted.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native chassis and Initiative Boost are present. Native PP capacity, Initiative Boost, focused precision and selected defenses are connected. Power learning/recovery and augment execution remain incomplete; uncompiled and untested."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Psionic Sneak Attack +1d6",
+              "summary": "Base power points 2; total powers known 2; maximum power level 1. Intelligence governs powers. Native base PP capacity is projected; known-power acquisition and manifestations remain incomplete. No prepared spell track is granted.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native chassis and Initiative Boost are present. Native PP capacity, Initiative Boost, focused precision and selected defenses are connected. Power learning/recovery and augment execution remain incomplete; uncompiled and untested."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Psionic Progression",
+              "summary": "Base power points 3; total powers known 3; maximum power level 1. Intelligence governs powers. Native base PP capacity is projected; known-power acquisition and manifestations remain incomplete. No prepared spell track is granted.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native chassis and Initiative Boost are present. Native PP capacity, Initiative Boost, focused precision and selected defenses are connected. Power learning/recovery and augment execution remain incomplete; uncompiled and untested."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Psionic Progression",
+              "summary": "Base power points 5; total powers known 4; maximum power level 2. Intelligence governs powers. Native base PP capacity is projected; known-power acquisition and manifestations remain incomplete. No prepared spell track is granted.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native chassis and Initiative Boost are present. Native PP capacity, Initiative Boost, focused precision and selected defenses are connected. Power learning/recovery and augment execution remain incomplete; uncompiled and untested."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Psionic Progression",
+              "summary": "Base power points 7; total powers known 5; maximum power level 2. Intelligence governs powers. Native base PP capacity is projected; known-power acquisition and manifestations remain incomplete. No prepared spell track is granted.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native chassis and Initiative Boost are present. Native PP capacity, Initiative Boost, focused precision and selected defenses are connected. Power learning/recovery and augment execution remain incomplete; uncompiled and untested."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Initiative Boost",
+              "summary": "Base power points 11; total powers known 6; maximum power level 2. Intelligence governs powers. Initiative Boost adds the Intelligence bonus without requiring focus.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native chassis and Initiative Boost are present. Native PP capacity, Initiative Boost, focused precision and selected defenses are connected. Power learning/recovery and augment execution remain incomplete; uncompiled and untested."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Psionic Sneak Attack +2d6",
+              "summary": "Base power points 15; total powers known 7; maximum power level 3. Intelligence governs powers. Native base PP capacity is projected; known-power acquisition and manifestations remain incomplete. No prepared spell track is granted.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native chassis and Initiative Boost are present. Native PP capacity, Initiative Boost, focused precision and selected defenses are connected. Power learning/recovery and augment execution remain incomplete; uncompiled and untested."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Psionic Progression",
+              "summary": "Base power points 19; total powers known 8; maximum power level 3. Intelligence governs powers. Native base PP capacity is projected; known-power acquisition and manifestations remain incomplete. No prepared spell track is granted.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native chassis and Initiative Boost are present. Native PP capacity, Initiative Boost, focused precision and selected defenses are connected. Power learning/recovery and augment execution remain incomplete; uncompiled and untested."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Evasion",
+              "summary": "Base power points 23; total powers known 9; maximum power level 3. Intelligence governs powers. Native base PP capacity is projected; known-power acquisition and manifestations remain incomplete. No prepared spell track is granted.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native chassis and Initiative Boost are present. Native PP capacity, Initiative Boost, focused precision and selected defenses are connected. Power learning/recovery and augment execution remain incomplete; uncompiled and untested."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Lurk Augment: Two at Once",
+              "summary": "Base power points 27; total powers known 10; maximum power level 4. Intelligence governs powers. Native base PP capacity is projected; known-power acquisition and manifestations remain incomplete. No prepared spell track is granted.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native chassis and Initiative Boost are present. Native PP capacity, Initiative Boost, focused precision and selected defenses are connected. Power learning/recovery and augment execution remain incomplete; uncompiled and untested."
+              }
+            },
+            {
+              "level": 11,
+              "name": "Psionic Progression",
+              "summary": "Base power points 35; total powers known 11; maximum power level 4. Intelligence governs powers. Native base PP capacity is projected; known-power acquisition and manifestations remain incomplete. No prepared spell track is granted.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native chassis and Initiative Boost are present. Native PP capacity, Initiative Boost, focused precision and selected defenses are connected. Power learning/recovery and augment execution remain incomplete; uncompiled and untested."
+              }
+            },
+            {
+              "level": 12,
+              "name": "Psionic Sneak Attack +3d6",
+              "summary": "Base power points 43; total powers known 12; maximum power level 4. Intelligence governs powers. Native base PP capacity is projected; known-power acquisition and manifestations remain incomplete. No prepared spell track is granted.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native chassis and Initiative Boost are present. Native PP capacity, Initiative Boost, focused precision and selected defenses are connected. Power learning/recovery and augment execution remain incomplete; uncompiled and untested."
+              }
+            },
+            {
+              "level": 13,
+              "name": "Psionic Progression",
+              "summary": "Base power points 51; total powers known 13; maximum power level 5. Intelligence governs powers. Native base PP capacity is projected; known-power acquisition and manifestations remain incomplete. No prepared spell track is granted.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native chassis and Initiative Boost are present. Native PP capacity, Initiative Boost, focused precision and selected defenses are connected. Power learning/recovery and augment execution remain incomplete; uncompiled and untested."
+              }
+            },
+            {
+              "level": 14,
+              "name": "Psionic Progression",
+              "summary": "Base power points 59; total powers known 14; maximum power level 5. Intelligence governs powers. Native base PP capacity is projected; known-power acquisition and manifestations remain incomplete. No prepared spell track is granted.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native chassis and Initiative Boost are present. Native PP capacity, Initiative Boost, focused precision and selected defenses are connected. Power learning/recovery and augment execution remain incomplete; uncompiled and untested."
+              }
+            },
+            {
+              "level": 15,
+              "name": "Slippery Mind",
+              "summary": "Base power points 67; total powers known 15; maximum power level 5. Intelligence governs powers. Native base PP capacity is projected; known-power acquisition and manifestations remain incomplete. No prepared spell track is granted.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native chassis and Initiative Boost are present. Native PP capacity, Initiative Boost, focused precision and selected defenses are connected. Power learning/recovery and augment execution remain incomplete; uncompiled and untested."
+              }
+            },
+            {
+              "level": 16,
+              "name": "Psionic Progression",
+              "summary": "Base power points 79; total powers known 16; maximum power level 6. Intelligence governs powers. Native base PP capacity is projected; known-power acquisition and manifestations remain incomplete. No prepared spell track is granted.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native chassis and Initiative Boost are present. Native PP capacity, Initiative Boost, focused precision and selected defenses are connected. Power learning/recovery and augment execution remain incomplete; uncompiled and untested."
+              }
+            },
+            {
+              "level": 17,
+              "name": "Psionic Sneak Attack +4d6",
+              "summary": "Base power points 91; total powers known 17; maximum power level 6. Intelligence governs powers. Native base PP capacity is projected; known-power acquisition and manifestations remain incomplete. No prepared spell track is granted.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native chassis and Initiative Boost are present. Native PP capacity, Initiative Boost, focused precision and selected defenses are connected. Power learning/recovery and augment execution remain incomplete; uncompiled and untested."
+              }
+            },
+            {
+              "level": 18,
+              "name": "Lurk Augment: Three at Once",
+              "summary": "Base power points 103; total powers known 18; maximum power level 6. Intelligence governs powers. Native base PP capacity is projected; known-power acquisition and manifestations remain incomplete. No prepared spell track is granted.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native chassis and Initiative Boost are present. Native PP capacity, Initiative Boost, focused precision and selected defenses are connected. Power learning/recovery and augment execution remain incomplete; uncompiled and untested."
+              }
+            },
+            {
+              "level": 19,
+              "name": "Psionic Progression",
+              "summary": "Base power points 115; total powers known 19; maximum power level 6. Intelligence governs powers. Native base PP capacity is projected; known-power acquisition and manifestations remain incomplete. No prepared spell track is granted.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native chassis and Initiative Boost are present. Native PP capacity, Initiative Boost, focused precision and selected defenses are connected. Power learning/recovery and augment execution remain incomplete; uncompiled and untested."
+              }
+            },
+            {
+              "level": 20,
+              "name": "Psionic Progression",
+              "summary": "Base power points 127; total powers known 20; maximum power level 6. Intelligence governs powers. Native base PP capacity is projected; known-power acquisition and manifestations remain incomplete. No prepared spell track is granted.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Native chassis and Initiative Boost are present. Native PP capacity, Initiative Boost, focused precision and selected defenses are connected. Power learning/recovery and augment execution remain incomplete; uncompiled and untested."
+              }
+            }
+          ],
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "Lurk Augment",
+              "values": {},
+              "classification": {
+                "kind": "extraordinary",
+                "source": "Complete Psionic, printed p.14, Lurk Augment: https://dtdnd.neocities.org/books/player/CompletePsionic.pdf"
+              }
+            },
+            {
+              "at_level": 2,
+              "name": "Psionic Sneak Attack",
+              "values": {},
+              "classification": {
+                "kind": "extraordinary",
+                "source": "Complete Psionic, printed p.16, Psionic Sneak Attack: https://dtdnd.neocities.org/books/player/CompletePsionic.pdf"
+              }
+            },
+            {
+              "at_level": 6,
+              "name": "Initiative Boost",
+              "values": {},
+              "classification": {
+                "kind": "extraordinary",
+                "source": "Complete Psionic, printed p.16, Initiative Boost: https://dtdnd.neocities.org/books/player/CompletePsionic.pdf"
+              }
+            },
+            {
+              "at_level": 9,
+              "name": "Evasion",
+              "values": {},
+              "classification": {
+                "kind": "extraordinary",
+                "source": "Complete Psionic, printed p.16, Evasion: https://dtdnd.neocities.org/books/player/CompletePsionic.pdf"
+              }
+            },
+            {
+              "at_level": 15,
+              "name": "Slippery Mind",
+              "values": {},
+              "classification": {
+                "kind": "extraordinary",
+                "source": "Complete Psionic, printed p.16, Slippery Mind: https://dtdnd.neocities.org/books/player/CompletePsionic.pdf"
+              }
+            }
+          ]
+        }
+      },
+      "pending": [
+        "No spell slots or prepared spell track are granted. Native PP capacity uses the printed Lurk table. Known-power acquisition, daily recovery and manifestation integration remain incomplete.",
+        "Native swift-action payment, daily augment counts and selected attack consumers are present. Individual augmentation is capped at actual Lurk level; combined totals use the native Lurk manifester-level projection. External ML increases remain unsupported by the baseline projection. Power Drain and Greater Power Drain now have standalone/combined activation, native melee transfer, delayed proceeds and selected payment consumers; external payment remains incomplete. Stygian Weapon now has standalone/combined melee activation, sourced impact/resistance input and shared timed-level/stun consumers; native resistance calculation remains incomplete. Lurk Augment is extraordinary, including its PP-powered options; Synaptic Disconnect must not treat it as a manifested power.",
+        "Psionic Sneak Attack requires maintained focus. Evasion at nine and Slippery Mind at fifteen now use supported shared-defense consumers. External effects and complete power-based equivalents remain unfinished; catalog entries alone do not establish execution."
+      ]
+    }
+  ]
+}

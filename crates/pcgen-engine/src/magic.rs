@@ -9,6 +9,37 @@ fn find_class<'a>(pack: &'a CompiledRulePack, id: &str) -> Option<&'a ClassDefin
         .values()
         .find(|c| c.id.eq_ignore_ascii_case(id))
 }
+pub(crate) fn has_battle_caster(pack:&CompiledRulePack,draft:&CharacterDraft)->bool {
+    !draft.abilities.is_empty()
+        && pack.entities.iter().rev().any(|entity|entity.name.eq_ignore_ascii_case("Battle Caster")
+            && crate::effects::ability_matches_draft(draft,entity))
+}
+pub(crate) fn base_armored_casting_rank(pack:&CompiledRulePack,track:&str,level:u32)->u32 {
+    let feature=class_magic(pack,track).and_then(|magic|magic.armored_casting.as_ref());
+    if feature.is_some_and(|feature|level>=feature.medium_from_level) {2}
+    else if level>0 && (track.eq_ignore_ascii_case("Bard") || track.eq_ignore_ascii_case("Warlock")
+        || feature.is_some_and(|feature|level>=feature.light_from_level)) {1}
+    else {0}
+}
+/// Derive only fully sourced, unambiguous worn armor/shield contexts.
+fn equipment_armor_context(equipment:&[pcgen_core::EquipmentDefinition])->Option<ArmorContext> {
+    let mut context=ArmorContext::default();
+    for item in equipment {
+        if item.location.as_deref().is_some_and(|location|location.eq_ignore_ascii_case("Carried") || location.eq_ignore_ascii_case("Not Carried")) {continue;}
+        let tag=|name:&str|item.type_tags.iter().any(|tag|tag.eq_ignore_ascii_case(name));
+        let proficiency=item.proficiency.as_deref().unwrap_or("").to_ascii_lowercase();
+        if tag("Shield") || proficiency.starts_with("shield") {
+            if context.shield!=ShieldWeight::None {return None;}
+            context.shield=if tag("Buckler") {ShieldWeight::Buckler} else if tag("Tower") {ShieldWeight::Tower} else if tag("Heavy") {ShieldWeight::Heavy} else if tag("Light") {ShieldWeight::Light} else {return None;};
+            context.shield_failure=item.arcane_failure_percent.filter(|chance|*chance<=100)?;
+        } else if tag("Armor") || proficiency.starts_with("armor") {
+            if context.armor!=ArmorWeight::None {return None;}
+            context.armor=if tag("Heavy") {ArmorWeight::Heavy} else if tag("Medium") {ArmorWeight::Medium} else if tag("Light") {ArmorWeight::Light} else {return None;};
+            context.armor_failure=item.arcane_failure_percent.filter(|chance|*chance<=100)?;
+        }
+    }
+    Some(context)
+}
 pub(crate) fn casting_levels(
     pack: &CompiledRulePack,
     draft: &CharacterDraft,
@@ -51,6 +82,9 @@ pub(crate) fn casting_levels(
                         }
                     }
                     let target = find_class(pack, &track.class_id)?;
+                    if target.id.eq_ignore_ascii_case("Spellthief") && draft.spellthief_substitutions.contains(&pcgen_core::spelltheft::SpellthiefSubstitution::Spellskill) {
+                        return None;
+                    }
                     if target.spellcasting_ability.is_none()
                         || target.is_psionic
                         || !target.level_spellcaster_advance.is_empty()
@@ -108,6 +142,9 @@ pub(crate) fn casting_levels(
         .iter()
         .filter_map(|entry| {
             let c = find_class(pack, &entry.class_id)?;
+            if c.id.eq_ignore_ascii_case("Spellthief") && draft.spellthief_substitutions.contains(&pcgen_core::spelltheft::SpellthiefSubstitution::Spellskill) {
+                return None;
+            }
             if c.spellcasting_ability.is_none()
                 || c.is_psionic
                 || (c.is_prestige && !c.level_spellcaster_advance.is_empty())
@@ -142,10 +179,11 @@ pub(crate) fn casting_levels(
 }
 
 pub(crate) fn class_magic<'a>(pack: &'a CompiledRulePack, id: &str) -> Option<&'a ClassMagic> {
-    pack.entities
-        .iter()
-        .find(|e| e.name.eq_ignore_ascii_case(id) && e.metadata.class_magic.is_some())
-        .and_then(|e| e.metadata.class_magic.as_ref())
+    let pack_index = crate::effects::pack_effect_index(pack);
+    pack_index
+        .class_magic_by_name
+        .get(&id.to_ascii_lowercase())
+        .and_then(|&idx| pack.entities[idx].metadata.class_magic.as_ref())
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct AccessibleSpell {
@@ -158,6 +196,8 @@ pub struct AccessibleSpell {
 }
 #[derive(Debug, Serialize)]
 pub struct CastResolution {
+    pub cloaked_casting:Option<pcgen_core::class_play::CloakedCastingTarget>,
+    pub immediate_action:bool,
     pub action_cost: Option<pcgen_core::actions::ActionCost>,
     pub feature_costs: BTreeMap<String, u32>,
     pub penetration_bonus: i32,
@@ -208,6 +248,10 @@ impl Engine {
             return Err(errors.join("; "));
         }
         let c = find_class(&self.pack, track).ok_or("Unknown casting class")?;
+        let projected=self.spellthief_casting_projection(draft,c)?;
+        let c=projected.as_ref().unwrap_or(c);
+        if c.id.eq_ignore_ascii_case("Cleric") {crate::cleric_faith::require(draft)?;}
+        if c.id.eq_ignore_ascii_case("Hexblade") && !crate::hexblade::active(draft) {return Err("Ex-Hexblade spellcasting is unavailable".into());}
         let cl = tracks
             .get(&c.id)
             .ok_or("Character does not have this casting track")?;
@@ -219,11 +263,13 @@ impl Engine {
             .checked_sub(1)
             .ok_or("Empty spell-slot progression")? as u32;
         let policy = class_magic(&self.pack, &c.id);
-        let minimum = policy.map(|m| m.first_spell_level).unwrap_or(0);
+        let trickster=c.id.eq_ignore_ascii_case("Spellthief") && draft.spellthief_substitutions.contains(&pcgen_core::spelltheft::SpellthiefSubstitution::Trickster);
+        let minimum = if trickster {0} else {policy.map(|m| m.first_spell_level).unwrap_or(0)};
         let all_known = policy.is_some_and(|m| m.knows_entire_list || m.prepared_entire_list);
         let levels = crate::engine::effective_class_levels(&self.pack, draft);
         let access: Vec<_> = levels
             .iter()
+            .filter(|level|!level.class_id.eq_ignore_ascii_case("Cleric") || crate::cleric_faith::active(draft))
             .filter_map(|l| class_magic(&self.pack, &l.class_id).map(|m| (l, m)))
             .flat_map(|(l, m)| m.list_access.iter().filter(move |a| a.at_level <= l.level))
             .filter(|a| {
@@ -236,18 +282,25 @@ impl Engine {
         let learned = crate::class_features::learned_spells(&self.pack, draft, &c.id)?;
         let domain_access: Vec<_> = levels
             .iter()
+            .filter(|level|!level.class_id.eq_ignore_ascii_case("Cleric") || crate::cleric_faith::active(draft))
             .filter_map(|l| class_magic(&self.pack, &l.class_id).map(|m| (l, m)))
             .flat_map(|(l, m)| m.domains.iter().filter(move |d| d.level <= l.level))
             .collect();
-        let prohibited = native_prohibited_schools(&self.pack, draft)?;
+        let mut prohibited = native_prohibited_schools(&self.pack, draft)?;
+        if c.id.eq_ignore_ascii_case("Wizard") && draft.level_in_class("Wizard")>0 {prohibited.extend(crate::wizard_specialization::choices(draft)?.1);}
         let mut result = Vec::new();
         for spell in self.pack.spells.values() {
-            let own = spell
+            let native = spell
                 .class_levels
                 .iter()
                 .find(|(id, _)| id.eq_ignore_ascii_case(&c.id))
                 .map(|(_, l)| *l);
+            let bard=if trickster {spell.class_levels.iter().find(|(id,_)|id.eq_ignore_ascii_case("Bard")).map(|(_,level)|*level)} else {None};
+            // Keep differing list levels explicit until a source-backed choice
+            // policy exists; never silently replace the Spellthief list level.
+            let own=native.or(bard);
             let extra = access.iter().find_map(|a| {
+                if !a.schools.is_empty() && !a.schools.iter().any(|school|school.eq_ignore_ascii_case(&spell.school)) {return None;}
                 spell
                     .class_levels
                     .iter()
@@ -267,13 +320,23 @@ impl Engine {
                     .find(|(name, _)| name.eq_ignore_ascii_case(&spell.name))
                     .map(|(_, l)| (*l, d.domain.clone()))
             });
-            let Some(level) = own
+            let Some(mut level) = own
                 .or(learned_level)
                 .or_else(|| extra.map(|(l, _)| l))
                 .or_else(|| domain.as_ref().map(|(l, _)| *l))
             else {
                 continue;
             };
+            if trickster {
+                if let Some(chosen)=draft.spells.iter().find(|known|known.name.eq_ignore_ascii_case(&spell.name)
+                    && known.class_id.as_deref().is_some_and(|id|id.eq_ignore_ascii_case(&c.id))) {
+                    if chosen.level!=level && bard!=Some(chosen.level) && native!=Some(chosen.level)
+                        && extra.map(|(level,_)|level)!=Some(chosen.level) {
+                        return Err(format!("{}: recorded Trickster spell level is absent from both accessible source lists",spell.name));
+                    }
+                    level=chosen.level;
+                }
+            }
             // Even a spell already on the warmage list can become divine under
             // the Cleric Spell Access rule; Wizard/Sorcerer/Bard overlap decides.
             let power = if let Some((_, a)) = extra {
@@ -295,6 +358,9 @@ impl Engine {
             let known = level >= minimum
                 && level <= max_level
                 && ((all_known && (own.is_some() || learned_level.is_some() || extra.is_some()))
+                    // CAr p.16: Wu Jen can prepare Read Magic from memory;
+                    // no fictitious spellbook entry or prepared copy is added.
+                    || c.id.eq_ignore_ascii_case("Wu Jen") && spell.name.eq_ignore_ascii_case("Read Magic")
                     || draft.spells.iter().any(|s| {
                         s.name.eq_ignore_ascii_case(&spell.name)
                             && s.class_id
@@ -309,8 +375,8 @@ impl Engine {
                 prohibited: prohibited
                     .iter()
                     .any(|s| s.eq_ignore_ascii_case(&spell.school)),
-                source_list: if own.is_some() {
-                    c.id.clone()
+                source_list: if trickster && bard==Some(level) && native!=Some(level) {"Bard (Trickster)".into()} else if own.is_some() {
+                    if trickster && native.is_none() {"Bard (Trickster)".into()} else {c.id.clone()}
                 } else {
                     extra
                         .map(|(_, a)| a.list.clone())
@@ -318,6 +384,19 @@ impl Engine {
                         .unwrap_or_else(|| "Advanced Learning".into())
                 },
             });
+        }
+        if c.id.eq_ignore_ascii_case("Cleric") {
+            if let Some(choice)=draft.class_play.spontaneous_domain_casting.as_ref().filter(|choice|draft.domains.iter().any(|domain|domain.eq_ignore_ascii_case(&choice.domain))) {
+                if let Some(domain)=self.pack.domains.iter().find(|(id,_)|id.eq_ignore_ascii_case(&choice.domain)).map(|(_,domain)|domain) {
+                    for entry in domain.domain_spells.iter().filter(|entry|entry.level>=minimum && entry.level<=max_level) {
+                        if let Some(spell)=self.pack.spells.values().find(|spell|spell.name.eq_ignore_ascii_case(&entry.name)) {
+                            if !result.iter().any(|access|access.spell.eq_ignore_ascii_case(&spell.name)) {
+                                result.push(AccessibleSpell {spell:spell.name.clone(),level:entry.level,power:SpellPowerType::Divine,known:true,prohibited:prohibited.iter().any(|school|school.eq_ignore_ascii_case(&spell.school)),source_list:format!("Domain: {} (Spontaneous Domain Casting)",choice.domain)});
+                            }
+                        }
+                    }
+                }
+            }
         }
         Ok(result)
     }
@@ -327,17 +406,40 @@ impl Engine {
         draft: &CharacterDraft,
         request: &CastRequest,
     ) -> Result<CastResolution, String> {
+        self.cast_preview_energy(draft,request,None,false)
+    }
+    pub(crate) fn cast_preview_energy(&self,draft:&CharacterDraft,request:&CastRequest,stolen_energy:Option<u32>,immediate_override:bool)->Result<CastResolution,String> {
+        self.cast_preview_energy_action(draft,request,stolen_energy,immediate_override,None)
+    }
+    /// A native combined class action supplies its own action cost. This is
+    /// internal and cannot be selected by an ordinary casting request.
+    pub(crate) fn cast_preview_energy_action(&self,draft:&CharacterDraft,request:&CastRequest,stolen_energy:Option<u32>,immediate_override:bool,action_override:Option<pcgen_core::actions::ActionCost>)->Result<CastResolution,String> {
+        self.cast_preview_domain_payment(draft,request,stolen_energy,immediate_override,action_override,None,false)
+    }
+    pub(crate) fn cast_preview_domain_payment(&self,draft:&CharacterDraft,request:&CastRequest,stolen_energy:Option<u32>,immediate_override:bool,action_override:Option<pcgen_core::actions::ActionCost>,domain_payment:Option<&crate::spontaneous_domain::DomainConversionPayment>,domain_slot:bool)->Result<CastResolution,String> {
+        crate::monk_actions::require_action_available(draft)?;
+        crate::rogue_strike::require_synaptic_access(&draft.class_play,"self")?;
+        crate::combat::require_attention(draft)?;
+        crate::combat::require_confusion_spell_allowed(draft)?;
         if draft.build_history.is_some() {
-            return self.cast_preview(&draft.materialized()?, request);
+            return self.cast_preview_domain_payment(&draft.materialized()?,request,stolen_energy,immediate_override,action_override,domain_payment,domain_slot);
         }
+        let spirit_retrieved=if request.class_id.eq_ignore_ascii_case("Spirit Shaman") {Some(crate::spirit_shaman::retrieved_cast(draft,request)?)} else {None};
+        if request.class_id.eq_ignore_ascii_case("Druid") {crate::druid_actions::require_druid_power(draft)?;}
+        self.require_wu_jen_taboo_spellcasting(draft)?;
+        if draft.class_play.one_round_castings.values().any(|casting|!casting.completed && casting.ended.is_none()) {return Err("Finish or explicitly abandon the pending one-round spell before casting another spell".into());}
+        if crate::combat::condition(&draft.class_play,"self","fascinated") {return Err("Cannot take this action while fascinated".into());}
+        if crate::bard::music_performing(draft) {return Err("Cannot cast or activate this item while performing bardic music".into());}
         if draft.class_play.encounter.rage.is_some() {
             return Err("Cannot cast spells while raging".into());
         }
         let catalog = self.spell_catalog(draft, &request.class_id)?;
-        let access = catalog
-            .iter()
-            .find(|s| s.spell.eq_ignore_ascii_case(&request.spell))
+        let domain_preparation=if domain_slot {Some(draft.class_play.cleric_preparation_kinds.values().find(|record|record.spell.eq_ignore_ascii_case(&request.spell) && record.domain>0).ok_or("Validated domain preparation unavailable")?)} else {None};
+        let mut access = catalog.iter().find(|s|s.spell.eq_ignore_ascii_case(&request.spell)).cloned()
+            .or_else(||domain_preparation.map(|record|AccessibleSpell {spell:record.spell.clone(),level:record.level,power:SpellPowerType::Divine,known:true,prohibited:false,source_list:"Validated domain preparation".into()}))
             .ok_or("Spell is not on an accessible list")?;
+        if let Some(record)=domain_preparation {access.level=record.level;access.known=true;access.power=SpellPowerType::Divine;}
+        if let Some(payment)=domain_payment {access.level=payment.spell_level;access.known=true;access.power=SpellPowerType::Divine;}
         if access.prohibited {
             return Err("Focused Studies prohibits this spell school".into());
         }
@@ -351,7 +453,41 @@ impl Engine {
             .find(|s| s.name.eq_ignore_ascii_case(&access.spell))
             .ok_or("Missing spell definition")?;
         let c = find_class(&self.pack, &request.class_id).ok_or("Unknown casting class")?;
+        let projected=self.spellthief_casting_projection(draft,c)?;
+        let c=projected.as_ref().unwrap_or(c);
+        if c.id.eq_ignore_ascii_case("Cleric") {self.require_cleric_spell_alignment(draft,&spell.descriptors)?;}
+        let permanent_modifications=self.wu_jen_secret_modifications(draft,&c.id,&spell.name)?;
+        if let Some(target)=request.target.as_deref() {self.require_familiar_spell_target(draft,&spell.name,"self",target)?;}
+        let mut component_modifications=request.metamagic.clone();
+        for rule in &permanent_modifications {
+            if component_modifications.contains(rule) {return Err("A permanent Spell Secret modification cannot be applied again to the same casting".into());}
+            component_modifications.push(*rule);
+        }
+        if c.id.eq_ignore_ascii_case("Paladin") && !crate::paladin::active(draft) {
+            return Err("Paladin spellcasting is unavailable while fallen or not lawful good; record appropriate completed atonement before casting from this class".into());
+        }
         let state = crate::apply_effects(&self.pack, draft);
+        let mut component_profile=spell.profile.clone();
+        if c.id.eq_ignore_ascii_case("Bard") {
+            if component_modifications.contains(&SpellRule::Silent) {return Err("Bard spells cannot be enhanced by Silent Spell".into());}
+            component_profile.verbal=Some(true);
+        }
+        crate::spell_components::require_physical_components(draft,&component_profile,&component_modifications)?;
+        self.require_shape_spell_components(draft,&component_profile,&component_modifications,&state.active_abilities)?;
+        if crate::concentration::grappled(&draft.class_play) {
+            if !component_modifications.contains(&SpellRule::Still) && component_profile.somatic!=Some(false) {
+                return Err("Grapple casting requires verified absence or legal removal of somatic components".into());
+            }
+            if !draft.class_play.tactics.next_grappled_casting_check.as_ref().is_some_and(|check|check.components_in_hand && (1..=20).contains(&check.die)) {
+                return Err("Queue a grapple casting Concentration d20 and confirm required components are already in hand".into());
+            }
+        }
+        if crate::combat::condition(&draft.class_play,"self","deafened") && !component_modifications.contains(&SpellRule::Silent) {
+            if component_profile.verbal.is_none() {return Err("Verify verbal component data before a deafened casting attempt".into());}
+            if component_profile.verbal==Some(true) {
+                if !draft.class_play.tactics.next_cast_deafness_roll.is_some_and(|die|(1..=100).contains(&die)) {return Err("Queue a deafness casting percentile before this verbal casting attempt".into());}
+            }
+        }
         if !state.diagnostics.is_empty() {
             return Err(state.diagnostics.join("; "));
         }
@@ -400,6 +536,7 @@ impl Engine {
             .caster_levels
             .get(&c.id)
             .ok_or("Caster level unavailable")?;
+        caster_level=caster_level.checked_add(self.domain_spell_caster_level_bonus(draft,&spell.school,spell.subschool.as_deref(),&spell.descriptors)).ok_or("Domain caster-level bonus overflow")?;
         for l in crate::engine::effective_class_levels(&self.pack, draft) {
             if let Some(m) = class_magic(&self.pack, &l.class_id) {
                 for bonus in &m.descriptor_bonuses {
@@ -446,6 +583,10 @@ impl Engine {
             effective += 1;
             caster_level += heightening as i32;
         }
+        if c.id.eq_ignore_ascii_case("Wu Jen") && self.wu_jen_mastery_matches(draft,&spell.name) {
+            caster_level=caster_level.checked_add(2).ok_or("Elemental Mastery caster level overflow")?;
+        }
+        caster_level=crate::spellthief::hampered_caster_level(&draft.class_play,"self",caster_level)?;
         let mut duration = spell.profile.duration.clone();
         let mut range = spell.profile.range;
         if request.spellguard_touch {
@@ -459,6 +600,13 @@ impl Engine {
         let mut range_multiplier = 1;
         let mut turning_cost = 0;
         let mut applied = Vec::new();
+        for rule in &permanent_modifications {
+            // Spell Secret applies the transformation without requiring feat
+            // possession, increasing spell/slot level, or spending a daily use.
+            crate::metamagic::transform(&self.pack,spell,*rule,request.inside_sanctum,
+                &mut effective,&mut duration,range,&mut range_multiplier)?;
+            applied.push(*rule);
+        }
         for rule in &request.metamagic {
             if applied.contains(rule) {
                 return Err("A metamagic feat cannot be applied twice".into());
@@ -478,12 +626,14 @@ impl Engine {
             }
             let instant = request.instant_metamagic == Some(*rule);
             if *rule == SpellRule::Quicken
-                && c.casting_type == CastingType::Spontaneous
+                && (c.casting_type == CastingType::Spontaneous || domain_payment.is_some())
+                && spirit_retrieved.is_none()
                 && !instant
                 && !sudden
             {
                 return Err("Normal spontaneous metamagic cannot use Quicken Spell".into());
             }
+            if *rule==SpellRule::Quicken && sudden && domain_payment.is_some_and(|payment|payment.sudden_no_delay==Some(false)) {return Err("Sudden Quicken cannot use this selected spontaneous-delay ruling")?;}
             let adjustment = crate::metamagic::transform(
                 &self.pack,
                 spell,
@@ -499,6 +649,7 @@ impl Engine {
                 return Err("Choose only one payment method for each metamagic application".into());
             }
             if request.divine_metamagic == Some(*rule) {
+                crate::spellthief::require_supernatural_use(draft,"self")?;
                 require(SpellRule::DivineMetamagic)?;
                 if access.power != SpellPowerType::Divine {
                     return Err("Divine Metamagic requires a divine spell; cleric-list overlap does not suffice".into());
@@ -540,6 +691,9 @@ impl Engine {
         if score < 10 + effective.max(0) {
             return Err("Casting ability is too low for the effective spell level".into());
         }
+        if spirit_retrieved.as_ref().is_some_and(|retrieved|retrieved.base_level!=access.level || retrieved.retrieval_level!=slot) {
+            return Err("The retrieved variant's source spell level or adjusted slot cost changed; reconcile retrieval rather than silently changing its payment".into());
+        }
         let levels = crate::engine::effective_class_levels(&self.pack, draft);
         let turning_total = snapshot
             .turning
@@ -551,7 +705,8 @@ impl Engine {
         {
             return Err(format!("Insufficient turning attempts: need {turning_cost}, total {turning_total}, already spent {}",request.turning_spent));
         }
-        let (paid_slot_level, paid_slots) = if request.versatile {
+        if domain_payment.is_some_and(|payment|payment.preparation.level<slot) {return Err("The surrendered ordinary preparation is too low for the domain spell's adjusted metamagic slot requirement")?;}
+        let (paid_slot_level, paid_slots) = if let Some(payment)=domain_payment {(payment.preparation.level,1)} else if request.versatile {
             require(SpellRule::Versatile)?;
             if c.casting_type != CastingType::Spontaneous || slot == 0 {
                 return Err("Versatile Spellcaster requires spontaneous casting and a nonzero resulting slot level".into());
@@ -609,7 +764,8 @@ impl Engine {
         let base = *table
             .get(paid_slot_level as usize)
             .ok_or("Requested slot level has not been acquired")?;
-        if paid_slot_level
+        let trickster=c.id.eq_ignore_ascii_case("Spellthief") && draft.spellthief_substitutions.contains(&pcgen_core::spelltheft::SpellthiefSubstitution::Trickster);
+        if !trickster && paid_slot_level
             < class_magic(&self.pack, &c.id)
                 .map(|m| m.first_spell_level)
                 .unwrap_or(0)
@@ -626,18 +782,25 @@ impl Engine {
             .get(&paid_slot_level)
             .copied()
             .unwrap_or(0);
-        if spent > base + bonus || paid_slots > base + bonus - spent {
+        if domain_slot {
+            if !c.id.eq_ignore_ascii_case("Cleric") || domain_payment.is_some() || paid_slots!=1 || paid_slot_level==0 || base==0 || draft.class_play.cleric_domain_slots_spent.get(&paid_slot_level).copied().unwrap_or(0)>=1 {return Err("Require one unspent additional Cleric domain slot at an acquired nonzero spell level")?;}
+        } else if let Some(energy)=stolen_energy {
+            if !c.id.eq_ignore_ascii_case("Spellthief") || draft.level_in_class("Spellthief")<4 || paid_slots!=1 || paid_slot_level>energy {
+                return Err("Stolen energy funds one known Spellthief spell of the same level or lower, from class level four".into());
+            }
+        } else if spent > base + bonus || paid_slots > base + bonus - spent {
             return Err("Insufficient spell slots".into());
         }
         if c.casting_type == CastingType::Prepared {
-            if !request.metamagic.is_empty() || request.heighten_to.is_some() || request.versatile {
+            if domain_payment.is_none() && (!request.metamagic.is_empty() || request.heighten_to.is_some() || request.versatile) {
                 return Err("Prepared metamagic needs a recorded prepared variant; spontaneous payment is not applicable".into());
             }
-            let copies = draft.prepared_copies(&c.id, &spell.name)?;
+            let payment_spell=domain_payment.map(|payment|payment.preparation.spell.as_str()).unwrap_or(&spell.name);
+            let copies = draft.prepared_copies(&c.id, payment_spell)?;
             let key = format!(
                 "{}|{}",
                 c.id.to_ascii_lowercase(),
-                spell.name.to_ascii_lowercase()
+                payment_spell.to_ascii_lowercase()
             );
             let used = draft
                 .class_play
@@ -649,29 +812,32 @@ impl Engine {
             if copies <= used {
                 return Err("No unspent prepared copy of this spell".into());
             }
+            if c.id.eq_ignore_ascii_case("Cleric") && domain_payment.is_none() && !domain_slot {
+                if let Some(record)=draft.class_play.cleric_preparation_kinds.get(&key) {
+                    let classified=record.ordinary_spent.checked_add(record.domain_spent).ok_or("Classified preparation spending overflow")?;
+                    let unknown=used.checked_sub(classified).ok_or("Classified spending exceeds actual prepared expenditure")?;
+                    if record.copies!=copies || record.ordinary.checked_add(record.domain)!=Some(copies) || record.level!=access.level || record.ordinary_spent.checked_add(unknown).is_none_or(|spent|spent>=record.ordinary) {return Err("No provably available same-level ordinary Cleric preparation; use the explicit domain-slot path for a domain copy")?;}
+                }
+            }
         }
         let track_magic = class_magic(&self.pack, &c.id);
         let warmage_edge = match (
             track_magic.and_then(|m| m.edge_ability.as_ref()),
             spell.profile.hit_point_damage,
         ) {
-            (Some(key), Some(true)) => Some(
-                (snapshot.stats.get(key).ok_or("Edge ability unavailable")? - 10)
-                    .div_euclid(2)
-                    .max(0),
-            ),
+            (Some(key), Some(true)) => Some(crate::warmage::edge(self,draft,&snapshot,&c.id,key)?),
             (Some(_), None) => None,
             _ => Some(0),
         };
-        let arcane_failure_percent = request
-            .armor
-            .as_ref()
+        let derived_armor=if draft.equipment_modifiers.values().any(|modifiers|!modifiers.is_empty()) {None} else {equipment_armor_context(&snapshot.equipment)};
+        let arcane_failure_percent = if access.power==SpellPowerType::Divine || applied.contains(&SpellRule::Still) || spell.profile.somatic==Some(false) {Some(0)} else {request
+            .armor.as_ref().or(derived_armor.as_ref())
             .map(|armor| -> Result<u32, String> {
                 if armor.armor_failure > 100 || armor.shield_failure > 100 {
                     return Err("Armor failure percentages must be 0 to 100".into());
                 }
                 if access.power == SpellPowerType::Divine
-                    || request.metamagic.contains(&SpellRule::Still)
+                    || applied.contains(&SpellRule::Still)
                     || spell.profile.somatic == Some(false)
                 {
                     return Ok(0);
@@ -685,11 +851,13 @@ impl Engine {
                     .map(|l| l.level)
                     .ok_or("Casting class level unavailable")?;
                 let feature = track_magic.and_then(|m| m.armored_casting.as_ref());
+                let base_rank=base_armored_casting_rank(&self.pack,&c.id,level);
+                let armor_rank=if base_rank>0 && has_battle_caster(&self.pack,draft) {base_rank+1} else {base_rank};
                 let ignores_armor = match armor.armor {
                     ArmorWeight::None => true,
-                    ArmorWeight::Light => feature.is_some_and(|f| level >= f.light_from_level),
-                    ArmorWeight::Medium => feature.is_some_and(|f| level >= f.medium_from_level),
-                    ArmorWeight::Heavy => false,
+                    ArmorWeight::Light => armor_rank>=1,
+                    ArmorWeight::Medium => armor_rank>=2,
+                    ArmorWeight::Heavy => armor_rank>=3,
                 };
                 let ignores_shield = armor.shield == ShieldWeight::None
                     || (armor.shield == ShieldWeight::Heavy
@@ -709,7 +877,7 @@ impl Engine {
                 })
                 .min(100))
             })
-            .transpose()?;
+            .transpose()?};
         let mut material_cost_gp = spell.profile.material_cost_gp;
         let mut xp_cost = spell.profile.xp_cost;
         let mut capacity = None;
@@ -781,7 +949,7 @@ impl Engine {
                     p,
                     caster_level,
                     warmage_edge.ok_or("Warmage Edge applicability unavailable")?,
-                    &request.metamagic,
+                    &applied,
                 )
             })
             .transpose()?;
@@ -807,12 +975,23 @@ impl Engine {
                 return Err(resolved.rejected.join("; "));
             }
         }
-        let cloaked = (request.target_denied_dex
-            || request
-                .target
-                .as_ref()
-                .is_some_and(|t| crate::feature_resolution::feint_applies(draft, t)))
-            && class_magic(&self.pack, &c.id).is_some_and(|m| m.cloaked_casting);
+        let supports_cloaked=class_magic(&self.pack,&c.id).is_some_and(|magic|magic.cloaked_casting);
+        let mut cloaked_targets=request.cloaked_target_sources.clone();
+        if cloaked_targets.len()>100 || (!supports_cloaked && !cloaked_targets.is_empty()) {return Err("Cloaked Casting target evidence requires the acquired class feature and at most 100 affected foes".into());}
+        for (target,source) in &cloaked_targets {
+            let actor=draft.class_play.actors.get(target).ok_or("Register each Cloaked Casting affected foe")?;
+            if target=="self" || actor.allied || actor.dead || source.trim().is_empty() || source.len()>1000 {return Err("Each Cloaked Casting recipient needs a surviving nonallied foe and bounded actual target/denial source".into());}
+        }
+        if supports_cloaked {
+            if let Some(target)=&request.target {
+                if request.target_denied_dex || crate::feature_resolution::spell_feint_applies(draft,target) {
+                    let actor=draft.class_play.actors.get(target).ok_or("Register the qualifying Cloaked Casting target")?;
+                    if target=="self" || actor.allied || actor.dead {return Err("Cloaked Casting requires a qualifying affected foe".into());}
+                    cloaked_targets.entry(target.clone()).or_insert_with(||if request.target_denied_dex {"Explicit actual primary-target Dexterity denial".into()} else {"Current native Surprise Casting feint".into()});
+                }
+            }
+        }
+        let cloaked=supports_cloaked && (!cloaked_targets.is_empty() || (request.target.is_none() && request.target_denied_dex));
         let own_level = draft.level_in_class(&c.id);
         let cloaked_dc = if cloaked && own_level >= 2 {
             if own_level >= 14 {
@@ -823,22 +1002,24 @@ impl Engine {
         } else {
             0
         };
-        let spontaneous_delay = c.casting_type == CastingType::Spontaneous
+        let spontaneous_delay = (c.casting_type == CastingType::Spontaneous || domain_payment.is_some())
+            && spirit_retrieved.is_none()
             && (heightening > 0
                 || applied.iter().any(|r| {
                     Some(*r) != request.divine_metamagic
                         && Some(*r) != request.instant_metamagic
-                        && !request.sudden.contains(r)
+                        && (!request.sudden.contains(r) || domain_payment.is_some_and(|payment|payment.sudden_no_delay==Some(false)))
                 }));
         let mut feature_costs = BTreeMap::new();
+        if request.quick_cast && action_override.is_some() {return Err("Quick Cast cannot be charged while another native class action overrides its swift casting action".into());}
         if request.quick_cast {
             let quick =
                 crate::class_features::resolve_feature_values(&self.pack, draft, &snapshot.stats)?
                     .into_iter()
                     .find(|f| {
-                        f.class_id == c.id && f.resolution == Some(FeatureResolution::QuickCast)
+                        f.class_id.eq_ignore_ascii_case("Duskblade") && f.resolution == Some(FeatureResolution::QuickCast)
                     })
-                    .ok_or("Quick Cast is not acquired on this casting track")?;
+                    .ok_or("Duskblade Quick Cast is not acquired")?;
             let key = format!("{}: {}", quick.class_id, quick.name);
             let capacity = quick.daily_uses.ok_or("Quick Cast allowance unavailable")?;
             if draft
@@ -870,14 +1051,35 @@ impl Engine {
             }
             feature_costs.insert(key, 1);
         }
-        Ok(CastResolution {
-            action_cost: if request.quick_cast || applied.contains(&SpellRule::Quicken) {Some(pcgen_core::actions::ActionCost::Swift)} else {match spell.profile.casting_time {
+        let action_cost=if action_override.is_some() {action_override} else if request.quick_cast || applied.contains(&SpellRule::Quicken) {Some(pcgen_core::actions::ActionCost::Swift)} else {match spell.profile.casting_time {
                 Some(SpellCastingTime::Standard) if spontaneous_delay => Some(pcgen_core::actions::ActionCost::FullRound),
                 Some(SpellCastingTime::Standard) => Some(pcgen_core::actions::ActionCost::Standard),
                 Some(SpellCastingTime::FullRound) if !spontaneous_delay => Some(pcgen_core::actions::ActionCost::FullRound),
                 Some(SpellCastingTime::Swift) if !spontaneous_delay => Some(pcgen_core::actions::ActionCost::Swift),
                 _ => None,
-            }},
+            }};
+        let immediate_action=action_override.is_none() && (immediate_override || !request.quick_cast && !applied.contains(&SpellRule::Quicken) && !spontaneous_delay && matches!(spell.profile.casting_time,Some(SpellCastingTime::Immediate)));
+        if crate::concentration::grappled(&draft.class_play) && !immediate_action && !matches!(action_cost,Some(pcgen_core::actions::ActionCost::Standard|pcgen_core::actions::ActionCost::Move|pcgen_core::actions::ActionCost::Swift)) {
+            return Err("Grapple casting cannot take longer than one standard action, including spontaneous metamagic increases".into());
+        }
+        if !immediate_action && action_cost!=Some(pcgen_core::actions::ActionCost::Swift) {
+            crate::native_charge::require_ordinary_action(draft)?;
+        }
+        if immediate_action || draft.class_play.tactics.reactive_actions.is_some() && action_cost==Some(pcgen_core::actions::ActionCost::Swift) {
+            let mut check=draft.class_play.clone();
+            if immediate_action {crate::reactive_actions::spend_immediate(&mut check)?;} else {crate::reactive_actions::spend_swift(&mut check)?;}
+        }
+        if !immediate_action {
+            let mut check=draft.class_play.clone();
+            match action_cost {
+                Some(pcgen_core::actions::ActionCost::Standard)=>crate::reactive_actions::spend_standard_action(&mut check)?,
+                Some(pcgen_core::actions::ActionCost::FullRound)=>crate::reactive_actions::spend_full_round_action(&mut check)?,
+                _=>{},
+            }
+        }
+        Ok(CastResolution {
+            cloaked_casting:if cloaked {Some(pcgen_core::class_play::CloakedCastingTarget {target:cloaked_targets.keys().next().cloned().unwrap_or_else(||"foe".into()),targets:cloaked_targets.clone(),class_level:own_level,penetration_bonus:if own_level>=8 {2} else {0},bypass_sr:own_level>=20})} else {None},
+            immediate_action,action_cost,
             feature_costs,
             penetration_bonus:if cloaked && own_level>=8 {2}else{0},
             bypass_sr:cloaked && own_level>=20,
@@ -886,7 +1088,7 @@ impl Engine {
             instant_uses_remaining:crate::class_features::instant_uses(&self.pack,draft).saturating_sub(request.instant_spent.saturating_add(u32::from(request.instant_metamagic.is_some()))),
             warmage_edge, arcane_failure_percent, material_cost_gp, xp_cost,
             effect_timing: if request.quiescent {"Dormant until release; duration starts on release. A move action releases every stored spell in casting order; targets must be legal and in range at release."}else{"Effect starts when casting completes"}.into(),
-            applied_metamagic: request.metamagic.clone(),
+            applied_metamagic: applied.clone(),
             spell: spell.name.clone(),
             class_id: c.id.clone(),
             power: access.power,
@@ -910,7 +1112,7 @@ impl Engine {
             } else {
                 Vec::new()
             },
-            casting_time_note: if request.quick_cast { "Swift action (Quick Cast)".into() } else if applied.contains(&SpellRule::Quicken) { "Swift action (Quicken Spell)".into() } else if spontaneous_delay
+            casting_time_note: if let Some(cost)=action_override {format!("Native combined class action ({cost:?}); casting and its associated attacks share this expenditure")} else if request.quick_cast { "Swift action (Quick Cast)".into() } else if applied.contains(&SpellRule::Quicken) { "Swift action (Quicken Spell)".into() } else if spontaneous_delay
             {
                 "Spontaneous metamagic: standard-action spells become full-round; longer spells add a full-round action".into()
             } else {

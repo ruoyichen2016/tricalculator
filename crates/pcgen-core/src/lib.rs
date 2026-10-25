@@ -6,6 +6,34 @@
 //! vocabulary; it deliberately contains no PCGen `.lst` parsing.
 
 pub mod advancement;
+pub mod ambush;
+pub mod ambush_hinder;
+pub mod sensory_ambush;
+pub mod painful_strike;
+pub mod weaken_heart;
+pub mod ordinary_casting;
+pub mod repose;
+pub mod consumption_mantle;
+pub mod pain_mantle;
+pub mod fate_granted;
+pub mod loyal_death;
+pub mod knight_defeat;
+pub mod knight_tumble;
+pub mod magic_mantle;
+pub mod corruption_aura;
+pub mod consumption_aura;
+pub mod native_powers;
+pub mod ardent;
+pub mod lurk;
+pub mod sunder;
+pub mod druid;
+pub mod dragon_aura;
+pub mod fear;
+pub mod samurai;
+pub mod spirit_shaman;
+pub mod hexblade;
+pub mod warlock;
+pub mod movement;
 pub mod algorithms;
 pub mod class_grant;
 
@@ -17,11 +45,13 @@ pub use rules::{
     SpellDescriptorSpec, SpellSchoolSpec, SpellSchoolSubSpec, SpellTypeSpec, VisionSpec,
 };
 pub mod domain;
+pub mod environment;
 pub mod equipment;
 pub mod faith;
 pub mod fingerprint;
 pub mod formula_vocab;
 pub mod pack;
+pub mod social;
 
 pub use pack::{CampaignSource, CompiledPackHeader, CompiledRulePack, ImportReport};
 pub mod gestalt;
@@ -92,3 +122,16 @@ pub mod incarnum;
 pub mod build;
 
 pub mod actions;
+
+pub mod tracking;
+
+pub mod favored_enemy;
+
+pub mod aging;
+
+pub mod rogue;
+pub mod spelltheft;
+
+pub mod bard;
+
+pub mod experience;

@@ -1,0 +1,51 @@
+{
+  "format": "gladius.module/1",
+  "sources": {
+    "srd_heal_execution": {
+      "title": "Revised SRD: Heal",
+      "reference": "https://www.d20srd.org/srd/spells/heal.htm",
+      "locator": "Heal spell entry; native living-body execution only. Undead inversion, LivingConstruct and source-bound Feeblemind/Insanity restoration remain unfinished. Favored of the Spirits ritual/XP/automatic trigger is not implemented by catalog presence."
+    }
+  },
+  "rules": [],
+  "spells": [
+    {
+      "id": "native-srd-heal",
+      "name": "Heal",
+      "level": 6,
+      "school": "Conjuration",
+      "subschool": "Healing",
+      "class_levels": {
+        "Cleric": 6,
+        "Druid": 7
+      },
+      "profile": {
+        "casting_time": "standard",
+        "range": "touch",
+        "touch_uses": "1",
+        "verbal": true,
+        "somatic": true,
+        "material_or_focus": false,
+        "material_cost_gp": 0,
+        "xp_cost": 0,
+        "duration": "Instantaneous",
+        "instantaneous": true,
+        "targets_creatures": true,
+        "affects_objects": false,
+        "hit_point_damage": false,
+        "harmless_or_willing": true,
+        "spellguard_defensive": true,
+        "variable_numeric_effect": false,
+        "defense": {
+          "save": "will",
+          "on_save": "negates",
+          "harmless": true,
+          "spell_resistance": true
+        },
+        "impact": {
+          "kind": "heal"
+        }
+      }
+    }
+  ]
+}

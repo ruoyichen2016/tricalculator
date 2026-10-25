@@ -223,7 +223,7 @@ fn level_row_entities_are_keyed_by_their_class() {
         .effects
         .iter()
         .filter_map(|effect| match &effect.action {
-            pcgen_core::EffectAction::Grant { entity } => Some(entity.key.clone()),
+            pcgen_core::EffectAction::Grant { entity, .. } => Some(entity.key.clone()),
             _ => None,
         })
         .collect();

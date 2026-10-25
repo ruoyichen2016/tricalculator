@@ -415,6 +415,10 @@
                 "save_dc_bonus": "if(CLASSLEVEL>=14,2,1)",
                 "penetration_bonus": "if(CLASSLEVEL>=8,2,0)",
                 "bypass_sr": "if(CLASSLEVEL>=20,1,0)"
+              },
+              "classification": {
+                "kind": "extraordinary",
+                "source": "Player's Handbook II, printed p.6, Cloaked Casting: https://dtdnd.neocities.org/books/player/PlayersHandbookII.pdf"
               }
             },
             {
@@ -425,6 +429,28 @@
               },
               "resolution": {
                 "kind": "surprise_feint"
+              },
+              "classification": {
+                "kind": "extraordinary",
+                "source": "Player's Handbook II, printed p.7, Surprise Casting: https://dtdnd.neocities.org/books/player/PlayersHandbookII.pdf"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "Armored Mage",
+              "values": {},
+              "classification": {
+                "kind": "extraordinary",
+                "source": "Player's Handbook II, printed p.6, Armored Mage: https://dtdnd.neocities.org/books/player/PlayersHandbookII.pdf"
+              }
+            },
+            {
+              "at_level": 3,
+              "name": "Advanced Learning",
+              "values": {},
+              "classification": {
+                "kind": "extraordinary",
+                "source": "Player's Handbook II, printed p.7, Advanced Learning: https://dtdnd.neocities.org/books/player/PlayersHandbookII.pdf"
               }
             }
           ],

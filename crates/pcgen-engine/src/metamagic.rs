@@ -41,7 +41,7 @@ pub(crate) fn transform(
                         || (d.to_lowercase().contains("concentration") && !d.contains('+'))
                 })
             {
-                return Err("Extend requires a verified finite duration".into());
+                return Err("Extend requires a verified finite duration without concentration, instantaneous or permanent duration; a '+' tail is not an established exception".into());
             }
             *duration = duration.as_ref().map(|d| {
                 if d == "24 hours" {
@@ -74,7 +74,12 @@ pub(crate) fn transform(
                 );
             }
         }
-        SpellRule::Silent | SpellRule::Still | SpellRule::Quicken => {}
+        SpellRule::Silent | SpellRule::Still => {}
+        SpellRule::Quicken => {
+            if !matches!(spell.profile.casting_time,Some(SpellCastingTime::Standard|SpellCastingTime::Swift|SpellCastingTime::Immediate|SpellCastingTime::FullRound)) {
+                return Err("Quicken requires a verified eligible casting time; unknown or Longer profiles need their exact native timing before they can be shortened".into());
+            }
+        }
         _ => return Err("This feat needs its dedicated casting parameters".into()),
     }
     Ok(cost)
@@ -185,12 +190,6 @@ impl Engine {
         {
             return Err("Spellcraft is trained only; at least one rank is required".into());
         }
-        let modifier = *snapshot
-            .skills
-            .iter()
-            .find(|(s, _)| s.eq_ignore_ascii_case("Spellcraft"))
-            .map(|(_, v)| v)
-            .ok_or("Spellcraft modifier is unavailable")?;
         let ability = *snapshot
             .stats
             .get(&feature.uses_ability)
@@ -262,9 +261,9 @@ impl Engine {
             .checked_mul(modified)
             .and_then(|x| x.checked_add(feature.dc_base))
             .ok_or("Spellcraft DC overflow")?;
-        let total = modifier
-            .checked_add(die as i32)
-            .ok_or("Spellcraft total overflow")?;
+        let actual_total=self.skill_check_total(draft,"Spellcraft",request.roll,request.threatened || request.distracted)?;
+        let total=i32::try_from(actual_total).map_err(|_|"Spellcraft total overflow")?;
+        let modifier=total.checked_sub(die as i32).ok_or("Spellcraft modifier overflow")?;
         let success = i64::from(total) >= i64::from(dc); // Natural 20 is not an automatic skill success.
         if success {
             applied.push(request.apply);

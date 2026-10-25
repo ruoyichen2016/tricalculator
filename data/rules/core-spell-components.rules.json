@@ -1,0 +1,51 @@
+{
+  "format": "gladius.module/1",
+  "sources": {
+    "srd_dimension_door_components": {
+      "title": "Revised SRD: Dimension Door",
+      "reference": "https://www.d20srd.org/srd/spells/dimensionDoor.htm",
+      "locator": "Components: V. Intrinsic spell components only; Bard casting adds its mandatory verbal requirement."
+    },
+    "srd_knock_components": {
+      "title": "Revised SRD: Knock",
+      "reference": "https://www.d20srd.org/srd/spells/knock.htm",
+      "locator": "Components: V. Intrinsic spell components only; class-specific requirements remain separate."
+    },
+    "srd_blur_components": {
+      "title": "Revised SRD: Blur",
+      "reference": "https://www.d20srd.org/srd/spells/blur.htm",
+      "locator": "Components: V. Intrinsic spell components only; class-specific requirements remain separate."
+    },
+    "srd_displacement_components": {
+      "title": "Revised SRD: Displacement",
+      "reference": "https://www.d20srd.org/srd/spells/displacement.htm",
+      "locator": "Components: V, M. Intrinsic spell components only; class-specific requirements remain separate."
+    }
+  },
+  "spell_components": {
+    "Dimension Door": {
+      "source": "srd_dimension_door_components",
+      "verbal": true,
+      "somatic": false,
+      "material_or_focus": false
+    },
+    "Knock": {
+      "source": "srd_knock_components",
+      "verbal": true,
+      "somatic": false,
+      "material_or_focus": false
+    },
+    "Blur": {
+      "source": "srd_blur_components",
+      "verbal": true,
+      "somatic": false,
+      "material_or_focus": false
+    },
+    "Displacement": {
+      "source": "srd_displacement_components",
+      "verbal": true,
+      "somatic": false,
+      "material_or_focus": true
+    }
+  }
+}

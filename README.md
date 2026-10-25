@@ -386,3 +386,5 @@ qualification from an explicit virtual-slot ruling. See `ARCHITECTURE.md` for
 which rules execute and which still need state transitions.
 
 当前单职业动作增量：Dread Necromancer 的 Scabrous/Enervating Touch、疾病与负向等级生命周期、亡灵创建/控制和巫妖转化；Dragon Shaman 吐息；Duskblade 引导；Knight 三类挑战。页面使用英文静态普通表单。具体支持边界见 [ARCHITECTURE.md](ARCHITECTURE.md#persistent-afflictions-and-tactical-actions)。
+
+The [class transcription audit](docs/CORE_CLASS_AUDIT.md) records 131 Core I summaries across 11 classes, Core II Dragon Shaman and Knight additions, source corrections, and implementation boundaries. The source does not specify a duration for Daunting Challenge; execution requires the campaign's duration and adjudication reason.

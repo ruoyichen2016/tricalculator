@@ -141,3 +141,61 @@ fn a_conditional_dr_row_is_only_counted_when_its_gate_holds() {
         &[]
     ));
 }
+
+#[test]
+fn formula_dr_uses_resolved_variables_and_preserves_thresholds() {
+    let variables = [("DEFINE", "ClassDR|0"), ("BONUS", "VAR|ClassDR|5")];
+    assert!(gated("PREDR:1,-=5", &[("DR", "ClassDR/-")], &variables));
+    assert!(!gated("PREDR:1,-=6", &[("DR", "ClassDR/-")], &variables));
+    assert!(gated(
+        "PREDR:1,Magic=2",
+        &[("DR", "ClassDR/2/Magic")],
+        &variables
+    ));
+    assert!(!gated(
+        "PREDR:1,Magic=3",
+        &[("DR", "ClassDR/2/Magic")],
+        &variables
+    ));
+    assert!(!gated("PREDR:1,-=1", &[("DR", "UnknownDR/-")], &[]));
+    assert!(!gated(
+        "PREDR:1,-=1",
+        &[("DR", "ClassDR/-|PRELEVEL:MIN=10")],
+        &variables
+    ));
+}
+
+#[test]
+fn automatically_granted_formula_dr_reaches_prerequisites() {
+    let records = vec![
+        record(
+            "RACE",
+            "Test Race",
+            &[("ABILITY", "Special Ability|AUTOMATIC|Class DR")],
+        ),
+        record(
+            "ABILITY",
+            "Class DR",
+            &[
+                ("CATEGORY", "Special Ability"),
+                ("DEFINE", "ClassDR|0"),
+                ("BONUS", "VAR|ClassDR|5"),
+                ("DR", "ClassDR/-"),
+            ],
+        ),
+        record("FEAT", "Gated", &[("BONUS", "VAR|Passed|1|PREDR:1,-=5")]),
+    ];
+    let (pack, _) = lower_records(Some("35e".into()), vec![], &records);
+    let mut draft = CharacterDraft {
+        race_id: "Test Race".into(),
+        abilities: vec![("FEAT".into(), "Gated".into())],
+        ..Default::default()
+    };
+    let state = apply_effects(&pack, &draft);
+    assert!(state.diagnostics.is_empty(), "{:?}", state.diagnostics);
+    assert_eq!(state.variables.get("Passed"), Some(&1));
+    draft.race_id.clear();
+    assert!(!apply_effects(&pack, &draft)
+        .variables
+        .contains_key("Passed"));
+}

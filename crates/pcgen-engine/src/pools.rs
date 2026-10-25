@@ -1,6 +1,6 @@
 //! Ability pool capacity and expenditure are resolved together here.
-use crate::effects::EffectState;
-use pcgen_core::{CharacterDraft, CompiledRulePack, EffectAction};
+use crate::effects::{pack_effect_index, EffectState};
+use pcgen_core::{CharacterDraft, CompiledRulePack};
 use pcgen_formula::VariableResolver;
 use std::collections::BTreeMap;
 fn normalized_name(value: &str) -> String {
@@ -13,6 +13,7 @@ pub(crate) fn ability_pools(
     feat_slots: u32,
     diagnostics: &mut Vec<String>,
 ) -> BTreeMap<String, i32> {
+    let pack_index = pack_effect_index(pack);
     let mut ability_pools: BTreeMap<String, i32> = pack
         .ability_categories
         .iter()
@@ -20,9 +21,15 @@ pub(crate) fn ability_pools(
             category.pool.as_ref().and_then(|pool| {
                 // A category backed only by an inactive ability's declared variable
                 // has no pool on this character (e.g. Ranger pools on a Fighter).
-                let declared = pack.entities.iter().flat_map(|entity| &entity.effects).any(|effect| matches!(&effect.action, EffectAction::DefineVariable { name, .. } | EffectAction::DeclareVariable { name, .. } if name == pool));
-                let selected = draft.abilities.iter().any(|(selected, _)| normalized_name(selected) == normalized_name(id) || selected.eq_ignore_ascii_case(&category.name));
-                if declared && effect_state.resolve(pool).is_none() && !selected { return None; }
+                if effect_state.resolve(pool).is_none() {
+                    let selected = draft.abilities.iter().any(|(selected, _)| {
+                        normalized_name(selected) == normalized_name(id)
+                            || selected.eq_ignore_ascii_case(&category.name)
+                    });
+                    if !selected && pack_index.declared_variables.contains(pool) {
+                        return None;
+                    }
+                }
                 let value = match pcgen_formula::Formula::parse(pool).and_then(|formula| formula.eval_floor_i32(effect_state)) {
                     Ok(value) => value,
                     result => {
@@ -64,6 +71,17 @@ pub(crate) fn ability_pools(
                 .unwrap_or_else(|| normalized_name(name));
             *ability_pools.entry(id).or_default() += value;
         }
+    }
+    // Rogue's pool is granted only starting at level 10. Keep a zero
+    // capacity for an earlier explicit selection so it cannot evade validation.
+    if draft
+        .abilities
+        .iter()
+        .any(|(category, _)| normalized_name(category) == "rogue_special_ability")
+    {
+        ability_pools
+            .entry("rogue_special_ability".into())
+            .or_insert(0);
     }
     match crate::class_features::sudden_slots(pack, draft) {
         Ok(slots) => {

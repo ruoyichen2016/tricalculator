@@ -1,0 +1,30 @@
+{
+  "format": "gladius.module/1",
+  "sources": {
+    "phb_armor_casting": {
+      "title": "Player's Handbook / Revised SRD: Armor and Shields",
+      "reference": "https://www.d20srd.org/srd/equipment/armor.htm",
+      "locator": "Table: Armor and Shields, Arcane Spell Failure Chance column. Base equipment only; material and magical modifications require separate rules."
+    }
+  },
+  "equipment_casting": {
+    "Padded": {"source": "phb_armor_casting", "arcane_failure_percent": 5},
+    "Leather": {"source": "phb_armor_casting", "arcane_failure_percent": 10},
+    "Studded Leather": {"source": "phb_armor_casting", "arcane_failure_percent": 15},
+    "Chain Shirt": {"source": "phb_armor_casting", "arcane_failure_percent": 20},
+    "Hide": {"source": "phb_armor_casting", "arcane_failure_percent": 20},
+    "Scale Mail": {"source": "phb_armor_casting", "arcane_failure_percent": 25},
+    "Chainmail": {"source": "phb_armor_casting", "arcane_failure_percent": 30},
+    "Breastplate": {"source": "phb_armor_casting", "arcane_failure_percent": 25},
+    "Splint Mail": {"source": "phb_armor_casting", "arcane_failure_percent": 40},
+    "Banded Mail": {"source": "phb_armor_casting", "arcane_failure_percent": 35},
+    "Half-Plate": {"source": "phb_armor_casting", "arcane_failure_percent": 40},
+    "Full Plate": {"source": "phb_armor_casting", "arcane_failure_percent": 35},
+    "Buckler": {"source": "phb_armor_casting", "arcane_failure_percent": 5},
+    "Shield (Light/Metal)": {"source": "phb_armor_casting", "arcane_failure_percent": 5},
+    "Shield (Light/Wood)": {"source": "phb_armor_casting", "arcane_failure_percent": 5},
+    "Shield (Heavy/Metal)": {"source": "phb_armor_casting", "arcane_failure_percent": 15},
+    "Shield (Heavy/Wood)": {"source": "phb_armor_casting", "arcane_failure_percent": 15},
+    "Shield (Tower/Wood)": {"source": "phb_armor_casting", "arcane_failure_percent": 50}
+  }
+}

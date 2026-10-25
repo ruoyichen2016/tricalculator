@@ -6,15 +6,15 @@
     "ca": {
       "title": "Complete Arcane",
       "reference": "data/packs/custom/original/pcgen-BahamutDragon-master/data/35e/wizards_of_the_coast/supplement/complete_arcane/car_classes.lst",
-      "locator": "pp.10\u201313; feats pp.81\u201383; Warmage spell list pp.90\u201391; native spell definitions from named car_spells.lst records; p.13 Warmage Edge and Armored Mage; https://dnd.arkalseif.info/classes/warmage/index.html; Sudden feats pp.83-84: separate daily uses; class duplicate rewards at levels 7, 10, 15, 20.; spell list pp.90\u201391: all six final entries are level 9 (corrects the old LST 10\u201314 error); Mass Fire Shield spell entry."
+      "locator": "pp.10–13; feats pp.81–83; Warmage spell list pp.90–91; native spell definitions from named car_spells.lst records; p.13 Warmage Edge and Armored Mage; https://dnd.arkalseif.info/classes/warmage/index.html; Sudden feats pp.83-84: separate daily uses; class duplicate rewards at levels 7, 10, 15, 20.; spell list pp.90–91: all six final entries are level 9 (corrects the old LST 10–14 error); Mass Fire Shield spell entry."
     },
     "cd": {
       "title": "Complete Divine",
       "reference": "data/packs/custom/original/pcgen-BahamutDragon-master/data/35e/wizards_of_the_coast/supplement/complete_divine/cd_classes.lst",
-      "locator": "pp.54\u201358; Divine Metamagic p.80; Rainbow Servant uses the spellcasting prose, not the conflicting table; p.20 Extra Domains; pp.54-55 Grow Wings and detection; p.56 Exorcism; Extra Domains p.20 does not provide a noncleric effective-level conversion. Air uses SRD elemental turning; noncleric HD resolution requires an explicit table ruling."
+      "locator": "pp.54–58; Divine Metamagic p.80; Rainbow Servant uses the spellcasting prose, not the conflicting table; p.20 Extra Domains; pp.54-55 Grow Wings and detection; p.56 Exorcism; Extra Domains p.20 does not provide a noncleric effective-level conversion. Air uses SRD elemental turning; noncleric HD resolution requires an explicit table ruling."
     },
     "pgf": {
-      "title": "Player\u2019s Guide to Faer\u00fbn",
+      "title": "Player’s Guide to Faerûn",
       "reference": "https://arkalseif.info/classes/players-guide-to-faerun--22/incantatrix/index.html",
       "locator": "Players Guide to Faerun pp.61-62; complete ten-level class progression and metamagic features."
     },
@@ -61,7 +61,7 @@
     "staffs": {
       "title": "Revised SRD: staffs",
       "reference": "https://www.d20srd.org/srd/magicItems/staffs.htm",
-      "locator": "SRD Staffs: shared 50-charge pool; Fire, Frost and Life powers and base costs; stored heightened powers use their effective spell level. Incantatrix PGtF pp.61\u201362: base cost plus additional metamagic charges; Improved Metamagic reduces each adjustment by one, minimum one."
+      "locator": "SRD Staffs: shared 50-charge pool; Fire, Frost and Life powers and base costs; stored heightened powers use their effective spell level. Incantatrix PGtF pp.61–62: base cost plus additional metamagic charges; Improved Metamagic reduces each adjustment by one, minimum one."
     },
     "spell_defenses": {
       "title": "Revised SRD: saving throws and spell resistance",
@@ -3876,6 +3876,12 @@
     },
     "Magic Missile": {
       "range": "medium",
+      "casting_time": "standard",
+      "verbal": true,
+      "affects_objects": false,
+      "damage_kind": {"kind": "untyped"},
+      "defense": {"save": "none", "on_save": "none", "harmless": false, "spell_resistance": true},
+      "targeting": {"living_only": false, "allied_only": false, "creature_types": [], "max_pair_distance_feet": 15, "choices": []},
       "duration": "Instantaneous",
       "instantaneous": true,
       "discharged": false,
@@ -4055,6 +4061,7 @@
       "energy": "fire"
     },
     "Fire Shield, Mass": {
+      "casting_time": "standard",
       "range": "close",
       "duration": "1 round/level (D)",
       "instantaneous": false,
@@ -4239,6 +4246,9 @@
       "widenable": true
     },
     "Acid Arrow": {
+      "ranged_touch": true,
+      "casting_time": "standard",
+      "verbal": true,
       "range": "long",
       "duration": "1 round + 1 round per three levels",
       "instantaneous": false,
@@ -4266,6 +4276,84 @@
         "harmless": false,
         "spell_resistance": false
       }
+    },
+    "Ray of Frost": {
+      "ranged_touch": true,
+      "range": "close",
+      "casting_time": "standard",
+      "somatic": true,
+      "verbal": true,
+      "material_cost_gp": 0,
+      "xp_cost": 0,
+      "instantaneous": true,
+      "targets_creatures": true,
+      "hit_point_damage": true,
+      "energy": "cold",
+      "damage_kind": {
+        "kind": "energy",
+        "energy": "cold"
+      },
+      "defense": {
+        "save": "none",
+        "on_save": "none",
+        "harmless": false,
+        "spell_resistance": true
+      },
+      "damage": {
+        "dice": "1",
+        "die_sides": 3,
+        "flat": "0",
+        "packets": "1",
+        "area": false
+      }
+    },
+    "Ray of Enfeeblement": {
+      "ranged_touch": true,
+      "range": "close",
+      "casting_time": "standard",
+      "somatic": true,
+      "verbal": true,
+      "material_cost_gp": 0,
+      "xp_cost": 0,
+      "duration": "1 minute/level",
+      "instantaneous": false,
+      "targets_creatures": true,
+      "hit_point_damage": false,
+      "defense": {
+        "save": "none",
+        "on_save": "none",
+        "harmless": false,
+        "spell_resistance": true
+      },
+      "impact": {
+        "kind": "ray_strength_penalty",
+        "seconds": "CASTERLEVEL*60"
+      }
+    },
+    "Enervation": {
+      "ranged_touch": true,
+      "range": "close",
+      "casting_time": "standard",
+      "somatic": true,
+      "verbal": true,
+      "material_cost_gp": 0,
+      "xp_cost": 0,
+      "instantaneous": true,
+      "targets_creatures": true,
+      "hit_point_damage": false,
+      "damage_kind": {
+        "kind": "negative_energy"
+      },
+      "defense": {
+        "save": "none",
+        "on_save": "none",
+        "harmless": false,
+        "spell_resistance": true
+      },
+      "impact": {
+        "kind": "enervation",
+        "critical_multiplier": 1
+      }
     }
   },
   "skills": [
@@ -4282,9 +4370,23 @@
     }
   ],
   "includes": [
+    "core-armor-casting.rules.json",
+    "core-spell-components.rules.json",
+    "core-spell-targeting.rules.json",
+    "core-heal.rules.json",
+    "core-curse-removal.rules.json",
+    "complete-warrior-classes.rules.json",
+    "complete-divine-classes.rules.json",
     "fixed-list-casters.rules.json",
     "core-classes.rules.json",
     "phb2-classes.rules.json",
+    "complete-adventurer.rules.json",
+    "dragon344-spellthief.rules.json",
+    "complete-arcane.rules.json",
+    "complete-psionic.rules.json",
+    "ardent.rules.json",
+    "lurk.rules.json",
+    "core-illumination.rules.json",
     "martial-classes.rules.json",
     "incarnum-classes.rules.json",
     "joker-classes.rules.json"

@@ -2255,7 +2255,14 @@ mod editor_fields;
 mod class_play;
 
 mod class_resource_forms;
+mod paladin_detection_forms;
+mod samurai_forms;
+mod hexblade_forms;
+mod spirit_shaman_forms;
+mod spirit_detection_forms;
+mod spirit_blessing_forms;
 mod feature_forms;
+mod social_forms;
 
 mod scene_forms;
 
@@ -2271,6 +2278,8 @@ mod library;
 mod necromancy_forms;
 
 mod tactical_forms;
+mod knight_defense_forms;
+mod mounted_forms;
 
 mod combat_forms;
 
@@ -2284,3 +2293,41 @@ mod cases_forms;
 mod spellcasting_forms;
 
 mod character_page;
+
+mod tracking_forms;
+mod source_resource_forms;
+mod corruption_aura_forms;
+mod consumption_aura_forms;
+mod fate_aura_forms;
+mod sunder_forms;
+mod hinder_forms;
+mod sensory_ambush_forms;
+mod painful_strike_forms;
+mod shuriken_forms;
+mod weaken_heart_forms;
+mod ordinary_casting_forms;
+mod repose_forms;
+mod consumption_mantle_forms;
+mod pain_mantle_forms;
+mod fate_granted_forms;
+mod loyal_death_forms;
+mod magic_mantle_forms;
+mod native_powers_forms;
+mod ardent_forms;
+
+mod favored_enemy_forms;
+
+mod paladin_forms;
+
+mod rogue_forms;
+
+mod bard_forms;
+mod monk_forms;
+mod druid_forms;
+
+mod spirit_warding_forms;
+
+mod experience_forms;
+mod spellbook_learning_forms;
+
+mod favored_spirits_forms;

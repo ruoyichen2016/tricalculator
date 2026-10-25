@@ -1,0 +1,20 @@
+//! Forward age transitions and Timeless Body; racial age thresholds are scene facts.
+use crate::{CharacterDraft,Engine,class_play::PlayResult};
+use pcgen_core::aging::AgeStage;
+impl Engine {
+    pub fn advance_age_stage(&self,d:&CharacterDraft,next:AgeStage,magical:bool)->Result<PlayResult,String> {
+        let snapshot=self.evaluate(d);
+        if !snapshot.is_available() {return Err(snapshot.diagnostics.join("; "));}
+        let timeless=snapshot.active_abilities.iter().any(|id|id=="druid_~_timeless_body" || id=="monk_~_timeless_body");
+        if magical && timeless {
+            return crate::feature_resolution::finish(d.class_play.clone(),false,vec!["Timeless Body prevents magical aging.".into()]);
+        }
+        let previous=&d.class_play.aging;
+        if next<=previous.stage {return Err("Choose a later age stage; this action cannot rejuvenate or repeat an age transition".into());}
+        let mut state=d.class_play.clone();
+        state.aging.stage=next;
+        state.aging.mental_bonus+=next.mental_bonus()-previous.stage.mental_bonus();
+        if !timeless {state.aging.physical_penalty+=next.physical_penalty()-previous.stage.physical_penalty();}
+        crate::feature_resolution::finish(state,true,vec![format!("Age advanced to {next:?}. Prior penalties remain; mental age bonuses accrue. Timeless Body active: {timeless}."),"Age thresholds and maximum lifespan remain campaign facts; Timeless Body does not prevent death from old age.".into()])
+    }
+}
