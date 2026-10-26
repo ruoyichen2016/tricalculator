@@ -3228,3 +3228,329 @@ fn expanded_base_and_prestige_classes_audit() {
     let sc_catalog = e.spell_catalog(&sc, "Sublime Chord").unwrap();
     assert!(!sc_catalog.is_empty(), "Sublime Chord should access 4th-9th Wizard and 4th-6th Bard spells");
 }
+
+#[test]
+fn minmax_builds_and_full_classes_audit() {
+    let e = engine();
+
+    // 1. Audit all 14 MinMax Prestige Classes across their full level range (1..=max_level)
+    let minmax_classes = [
+        ("Spellsword", 10u32, 8u32, 10i32, 7i32, 3i32, 7i32),
+        ("Dervish", 10, 10, 10, 3, 7, 7),
+        ("Ultimate Magus", 10, 4, 5, 3, 3, 7),
+        ("Master Specialist", 10, 4, 5, 3, 3, 7),
+        ("Shadowcraft Mage", 5, 4, 2, 1, 1, 4),
+        ("Ur-Priest", 10, 8, 7, 3, 3, 7),
+        ("Mindbender", 10, 8, 5, 7, 3, 7),
+        ("Slayer", 10, 8, 10, 3, 3, 7),
+        ("Elocater", 10, 6, 7, 3, 7, 7),
+        ("Cerebremancer", 10, 4, 5, 3, 3, 7),
+        ("Jade Phoenix Mage", 10, 6, 10, 7, 3, 3),
+        ("Master of Nine", 5, 8, 3, 1, 1, 4),
+        ("Eternal Blade", 10, 10, 10, 7, 3, 3),
+        ("Divine Oracle", 10, 6, 5, 3, 3, 7),
+    ];
+
+    for (name, max_lvl, hd, expected_bab, expected_fort, expected_ref, expected_will) in minmax_classes {
+        let cls = e
+            .pack
+            .classes
+            .get(name)
+            .unwrap_or_else(|| panic!("Missing MinMax class `{name}`"));
+        assert_eq!(cls.max_level, max_lvl, "{name} max_level");
+        assert_eq!(cls.hit_die, format!("d{hd}"), "{name} hit_die");
+        assert!(cls.is_prestige, "{name} should be prestige");
+
+        let mut d = CharacterDraft {
+            race_id: "Human".into(),
+            alignment: "LE".into(),
+            stats: ["STR", "DEX", "CON", "INT", "WIS", "CHA"]
+                .map(|s| (s.into(), 20))
+                .into_iter()
+                .collect(),
+            ..Default::default()
+        };
+        for lvl in 1..=max_lvl {
+            d.advancement
+                .push(AdvancementFrame::single(lvl, name, lvl, ((hd / 2) + 1) as i32, 0));
+            let s = e.evaluate(&d);
+            assert_eq!(s.total_level, lvl);
+            if lvl == max_lvl {
+                assert_eq!(s.base_attack_bonus, expected_bab, "{name} BAB at L{max_lvl}");
+                assert_eq!(
+                    s.saves["Fortitude"],
+                    expected_fort + 5,
+                    "{name} Fort at L{max_lvl}"
+                );
+                assert_eq!(
+                    s.saves["Reflex"],
+                    expected_ref + 5,
+                    "{name} Ref at L{max_lvl}"
+                );
+                assert_eq!(
+                    s.saves["Will"],
+                    expected_will + 5,
+                    "{name} Will at L{max_lvl}"
+                );
+            }
+        }
+    }
+
+    // 2. Verify all 45 MinMax Forum Feats are registered in the compiled rulepack
+    let minmax_feats = [
+        "Practiced Spellcaster",
+        "Arcane Strike",
+        "Minor Shapeshift",
+        "Destructive Rage",
+        "Intimidating Rage",
+        "Leap Attack",
+        "Shock Trooper",
+        "Extra Rage",
+        "Steadfast Determination",
+        "Swift Hunter",
+        "Daring Outlaw",
+        "Improved Skirmish",
+        "Travel Devotion",
+        "Knowledge Devotion",
+        "Greater Manyshot",
+        "Mindsight",
+        "Arcane Thesis",
+        "Practical Metamagic",
+        "Easy Metamagic",
+        "Twin Spell",
+        "Energy Admixture",
+        "Split Ray",
+        "Fell Drain",
+        "Signature Spell",
+        "Cooperative Spell",
+        "Ascetic Mage",
+        "Divine Might",
+        "Practiced Manifester",
+        "Overchannel",
+        "Talented",
+        "Psionic Meditation",
+        "Linked Power",
+        "Expanded Knowledge",
+        "Rapidstrike",
+        "Improved Rapidstrike",
+        "Robilar's Gambit",
+        "Karmic Strike",
+        "Stand Still",
+        "Adaptive Style",
+        "Extra Granted Maneuver",
+        "Ocular Spell",
+        "Invisible Spell",
+        "Reach Spell",
+        "Metamagic School Focus",
+        "Extra Turning",
+    ];
+    for feat in minmax_feats {
+        assert!(
+            e.pack
+                .entities
+                .iter()
+                .any(|ent| ent.name.eq_ignore_ascii_case(feat)),
+            "Missing MinMax feat `{feat}`"
+        );
+    }
+
+    // 3. Audit all 12 canonical 20-level MinMax Forum Builds end-to-end
+    for id in [
+        "sorcadin",
+        "ubercharger",
+        "swift-hunter",
+        "ultimate-magus",
+        "killer-gnome",
+        "ur-theurge",
+        "ruby-knight-windicator",
+        "king-of-smack",
+        "mailman",
+        "rainbow-warsnake",
+        "jade-phoenix-gish",
+        "codzilla-dmm-cleric",
+    ] {
+        let summary = e
+            .case_summary(id)
+            .unwrap_or_else(|err| panic!("case_summary({id}) failed: {err}"));
+        let errors = summary.acquisition.errors();
+        assert!(
+            errors.is_empty(),
+            "MinMax build `{id}` had failed acquisition decisions: {errors:?}"
+        );
+        assert!(
+            !summary.claims.is_empty(),
+            "MinMax build `{id}` should report verified claims"
+        );
+    }
+
+    // 4. Verify specific mechanical assertions on the 12 MinMax Forum Builds
+    // 4a. Sorcadin: BAB 16, Sorcerer effective level 18, Sorcerer CL 20 (with Practiced Spellcaster)
+    let sorcadin = pcgen_engine::minmax_cases::MinMaxBuildCase::load("sorcadin")
+        .unwrap()
+        .character(20);
+    let sorc_snap = e.evaluate(&sorcadin);
+    let mut sorc_errs = Vec::new();
+    let sorc_tracks = pcgen_engine::magic::casting_levels(&e.pack, &sorcadin, &mut sorc_errs);
+    assert_eq!(sorc_snap.base_attack_bonus, 16);
+    assert_eq!(sorc_tracks["Sorcerer"], 18);
+    assert_eq!(
+        sorc_snap.caster_levels["Sorcerer"], 20,
+        "Practiced Spellcaster (Sorcerer) should bring Sorcadin CL to 20"
+    );
+    assert_eq!(sorc_snap.variables["SpellswordIgnoreASF"], 10);
+    assert_eq!(sorc_snap.variables["AbjurantArmorBonus"], 5);
+    assert!(sorc_snap.turning.is_some());
+
+    // 4b. Ubercharger: BAB 20, Frenzy +10 STR, 5/day
+    let ubercharger = pcgen_engine::minmax_cases::MinMaxBuildCase::load("ubercharger")
+        .unwrap()
+        .character(20);
+    let uber_snap = e.evaluate(&ubercharger);
+    assert_eq!(uber_snap.base_attack_bonus, 20);
+    assert_eq!(uber_snap.variables["FrenzyStrBonus"], 10);
+    assert_eq!(uber_snap.variables["FrenzyUsesPerDay"], 5);
+
+    // 4c. Swift Hunter: Scout 4 / Ranger 16 -> BAB 19, Skirmish 7d6 (5d6 + 2d6 Improved Skirmish), +5 AC, Favored Enemy level 20
+    let swift_hunter = pcgen_engine::minmax_cases::MinMaxBuildCase::load("swift-hunter")
+        .unwrap()
+        .character(20);
+    let sh_snap = e.evaluate(&swift_hunter);
+    assert_eq!(sh_snap.base_attack_bonus, 19);
+    assert_eq!(sh_snap.variables["SwiftHunterFavoredEnemyLevel"], 20);
+    let (eff_skirmish, skirmish_dice, skirmish_ac) = e.skirmish_summary(&swift_hunter);
+    assert_eq!(eff_skirmish, 20);
+    assert_eq!(
+        skirmish_dice, 5,
+        "Scout 4 + Ranger 16 with Swift Hunter = 5d6 base skirmish"
+    );
+    assert_eq!(skirmish_ac, 5, "Scout 4 + Ranger 16 = +5 skirmish AC");
+
+    // 4d. Ultimate Magus: Beguiler 1 / Wizard 4 / Ultimate Magus 10 / Archmage 5
+    // With Practiced Spellcaster (Beguiler), UM 1 & UM 4 advance Wizard, UM 7 advances Beguiler:
+    // Wizard effective level = 4 + 9 (UM) + 5 (Archmage) = 18; Beguiler effective level = 1 + 8 (UM) = 9
+    let um = pcgen_engine::minmax_cases::MinMaxBuildCase::load("ultimate-magus")
+        .unwrap()
+        .character(20);
+    let um_snap = e.evaluate(&um);
+    let mut um_errs = Vec::new();
+    let um_tracks = pcgen_engine::magic::casting_levels(&e.pack, &um, &mut um_errs);
+    assert_eq!(um_tracks["Wizard"], 18);
+    assert_eq!(um_tracks["Beguiler"], 9);
+    assert_eq!(um_snap.variables["UltimateMagusSpellPower"], 4);
+    assert_eq!(
+        um_snap.caster_levels["Wizard"], 22,
+        "Wizard 18 + Arcane Spell Power (+4) = CL 22"
+    );
+
+    // 4e. Killer Gnome: Wizard 3 / Master Specialist 4 / Shadowcraft Mage 5 / Archmage 3 / Incantatrix 5 -> 20/20 Wizard
+    let kg = pcgen_engine::minmax_cases::MinMaxBuildCase::load("killer-gnome")
+        .unwrap()
+        .character(20);
+    let kg_snap = e.evaluate(&kg);
+    let mut kg_errs = Vec::new();
+    let kg_tracks = pcgen_engine::magic::casting_levels(&e.pack, &kg, &mut kg_errs);
+    assert_eq!(kg_tracks["Wizard"], 20);
+    assert_eq!(kg_snap.variables["ShadowIllusionRealityBonus"], 20);
+    assert_eq!(kg_snap.variables["CloakOfShadowMissChance"], 40);
+
+    // 4f. Ur-Theurge: Wizard 5 / Mindbender 1 / Ur-Priest 2 / Mystic Theurge 8 / Archmage 4
+    // Dual 9th-level Arcane (Wizard 18) & 9th-level Divine (Ur-Priest 10)
+    let ut = pcgen_engine::minmax_cases::MinMaxBuildCase::load("ur-theurge")
+        .unwrap()
+        .character(20);
+    let ut_snap = e.evaluate(&ut);
+    let mut ut_errs = Vec::new();
+    let ut_tracks = pcgen_engine::magic::casting_levels(&e.pack, &ut, &mut ut_errs);
+    assert_eq!(ut_tracks["Wizard"], 18);
+    assert_eq!(ut_tracks["Ur-Priest"], 10);
+    assert!(ut_snap.spell_slots["Wizard|9"] >= 2);
+    assert_eq!(ut_snap.spell_slots["Ur-Priest|9"], 1);
+    assert_eq!(ut_snap.variables["TelepathyRangeFeet"], 100);
+    assert_eq!(ut_snap.variables["UrPriestDivineSR"], 0); // Ur-Priest class level is 2 (casting level is 10)
+
+    // 4g. Ruby Knight Windicator: Cleric 4 / Crusader 1 / Ruby Knight Vindicator 10 / Sacred Exorcist 5
+    // BAB 17, Cleric effective level 17 (9th-level spells), CL 20 (Practiced Spellcaster), Crusader IL 15
+    let rkw = pcgen_engine::minmax_cases::MinMaxBuildCase::load("ruby-knight-windicator")
+        .unwrap()
+        .character(20);
+    let rkw_snap = e.evaluate(&rkw);
+    let mut rkw_errs = Vec::new();
+    let rkw_tracks = pcgen_engine::magic::casting_levels(&e.pack, &rkw, &mut rkw_errs);
+    assert_eq!(rkw_snap.base_attack_bonus, 17);
+    assert_eq!(rkw_tracks["Cleric"], 17);
+    assert_eq!(rkw_snap.caster_levels["Cleric"], 20);
+    assert!(rkw_snap.spell_slots["Cleric|9"] >= 2);
+    assert_eq!(e.initiator_level(&rkw, "Crusader", 20).unwrap(), 15);
+
+    // 4h. King of Smack: Psychic Warrior 10 / Slayer 10
+    // BAB 17, Effective Manifester Level 19 (10 + 9), ML 20 with Practiced Manifester
+    let kos = pcgen_engine::minmax_cases::MinMaxBuildCase::load("king-of-smack")
+        .unwrap()
+        .character(20);
+    let kos_snap = e.evaluate(&kos);
+    assert_eq!(kos_snap.base_attack_bonus, 17);
+    assert_eq!(kos_snap.variables["SlayerFavoredEnemyBonus"], 8);
+    assert_eq!(kos_snap.variables["SlayerLucidBufferBonus"], 4);
+    assert_eq!(kos_snap.manifester_levels["Psychic Warrior"], 20);
+    assert!(kos_snap.power_points["Psychic Warrior"] >= 127);
+
+    // 4i. The Mailman: Sorcerer 6 / Mindbender 1 / Incantatrix 10 / Archmage 3
+    // BAB 9, Sorcerer 20/20, Telepathy 100 ft
+    let mailman = pcgen_engine::minmax_cases::MinMaxBuildCase::load("mailman")
+        .unwrap()
+        .character(20);
+    let mm_snap = e.evaluate(&mailman);
+    let mut mm_errs = Vec::new();
+    let mm_tracks = pcgen_engine::magic::casting_levels(&e.pack, &mailman, &mut mm_errs);
+    assert_eq!(mm_snap.base_attack_bonus, 9);
+    assert_eq!(mm_tracks["Sorcerer"], 20);
+    assert_eq!(mm_snap.caster_levels["Sorcerer"], 20);
+    assert_eq!(mm_snap.variables["TelepathyRangeFeet"], 100);
+
+    // 4j. Rainbow Warsnake: Warmage 6 / Rainbow Servant 10 / Sacred Exorcist 1 / Abjurant Champion 3
+    // BAB 11, Warmage effective level 16 (20 CL with Practiced Spellcaster), Cleric spell list access, Turn Undead active
+    let rws = pcgen_engine::minmax_cases::MinMaxBuildCase::load("rainbow-warsnake")
+        .unwrap()
+        .character(20);
+    let rws_snap = e.evaluate(&rws);
+    let mut rws_errs = Vec::new();
+    let rws_tracks = pcgen_engine::magic::casting_levels(&e.pack, &rws, &mut rws_errs);
+    assert_eq!(rws_snap.base_attack_bonus, 11);
+    assert!(rws_tracks["Warmage"] >= 16);
+    assert_eq!(rws_snap.caster_levels["Warmage"], 20);
+    assert_eq!(rws_snap.variables["AbjurantArmorBonus"], 3);
+    assert!(rws_snap.turning.is_some());
+    assert!(
+        e.spell_catalog(&rws, "Warmage").unwrap().len() > 100,
+        "Rainbow Servant 10 should expand Warmage spontaneous spell catalog with full Cleric list"
+    );
+
+    // 4k. Jade Phoenix Gish: Wizard 5 / Crusader 1 / Jade Phoenix Mage 10 / Abjurant Champion 4
+    // BAB 17, Wizard effective level 17 (9th-level spells), Wizard CL 20, Crusader IL 15
+    let jpg = pcgen_engine::minmax_cases::MinMaxBuildCase::load("jade-phoenix-gish")
+        .unwrap()
+        .character(20);
+    let jpg_snap = e.evaluate(&jpg);
+    let mut jpg_errs = Vec::new();
+    let jpg_tracks = pcgen_engine::magic::casting_levels(&e.pack, &jpg, &mut jpg_errs);
+    assert_eq!(jpg_snap.base_attack_bonus, 17);
+    assert_eq!(jpg_tracks["Wizard"], 17);
+    assert_eq!(jpg_snap.caster_levels["Wizard"], 20);
+    assert_eq!(jpg_snap.variables["JadePhoenixMysticStanceDR"], 10);
+    assert_eq!(e.initiator_level(&jpg, "Crusader", 20).unwrap(), 15);
+
+    // 4l. CoDzilla DMM Cleric: Cleric 5 / Divine Oracle 2 / Radiant Servant of Pelor 5 / Contemplative 8
+    // BAB 11, Cleric effective level 20, Cleric CL 20, Prescient Sense + Contemplative DR 10/magic
+    let cod = pcgen_engine::minmax_cases::MinMaxBuildCase::load("codzilla-dmm-cleric")
+        .unwrap()
+        .character(20);
+    let cod_snap = e.evaluate(&cod);
+    let mut cod_errs = Vec::new();
+    let cod_tracks = pcgen_engine::magic::casting_levels(&e.pack, &cod, &mut cod_errs);
+    assert_eq!(cod_snap.base_attack_bonus, 11);
+    assert_eq!(cod_tracks["Cleric"], 20);
+    assert_eq!(cod_snap.caster_levels["Cleric"], 20);
+    assert_eq!(cod_snap.variables["PrescientSenseHeavyEvasion"], 1);
+    assert_eq!(cod_snap.variables["ContemplativeSpellResistance"], 23);
+    assert_eq!(cod_snap.variables["ContemplativeWholenessHP"], 32);
+}

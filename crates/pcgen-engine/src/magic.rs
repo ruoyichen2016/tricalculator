@@ -40,7 +40,7 @@ fn equipment_armor_context(equipment:&[pcgen_core::EquipmentDefinition])->Option
     }
     Some(context)
 }
-pub(crate) fn casting_levels(
+pub fn casting_levels(
     pack: &CompiledRulePack,
     draft: &CharacterDraft,
     diagnostics: &mut Vec<String>,
@@ -49,7 +49,20 @@ pub(crate) fn casting_levels(
     // Each advancing level belongs to one selected casting track. Never
     // broadcast an Arcane advance to every arcane class on the character.
     let mut advanced: BTreeMap<String, u32> = BTreeMap::new();
-    for entry in &class_levels {
+    let mut ordered_classes = class_levels.clone();
+    ordered_classes.sort_by_key(|entry| {
+        draft
+            .advancement
+            .iter()
+            .find(|f| {
+                f.lanes
+                    .iter()
+                    .any(|l| l.class_id.eq_ignore_ascii_case(&entry.class_id))
+            })
+            .map(|f| f.character_level)
+            .unwrap_or(u32::MAX)
+    });
+    for entry in &ordered_classes {
         let Some(class) = find_class(pack, &entry.class_id) else {
             continue;
         };
@@ -98,6 +111,12 @@ pub(crate) fn casting_levels(
                             || kind == "SPELLCASTER"
                             || (kind == "ARCANE"
                                 && target.spell_power == pcgen_core::SpellPowerType::Arcane)
+                            || (kind == "ARCANEPREPARED"
+                                && target.spell_power == pcgen_core::SpellPowerType::Arcane
+                                && target.casting_type == pcgen_core::CastingType::Prepared)
+                            || (kind == "ARCANESPONTANEOUS"
+                                && target.spell_power == pcgen_core::SpellPowerType::Arcane
+                                && target.casting_type == pcgen_core::CastingType::Spontaneous)
                             || (kind == "DIVINE"
                                 && target.spell_power == pcgen_core::SpellPowerType::Divine)
                     });
@@ -135,6 +154,12 @@ pub(crate) fn casting_levels(
                                     || kind == "SPELLCASTER"
                                     || (kind == "ARCANE"
                                         && target.spell_power == pcgen_core::SpellPowerType::Arcane)
+                                    || (kind == "ARCANEPREPARED"
+                                        && target.spell_power == pcgen_core::SpellPowerType::Arcane
+                                        && target.casting_type == pcgen_core::CastingType::Prepared)
+                                    || (kind == "ARCANESPONTANEOUS"
+                                        && target.spell_power == pcgen_core::SpellPowerType::Arcane
+                                        && target.casting_type == pcgen_core::CastingType::Spontaneous)
                                     || (kind == "DIVINE"
                                         && target.spell_power == pcgen_core::SpellPowerType::Divine)
                             })
@@ -169,6 +194,40 @@ pub(crate) fn casting_levels(
                             .cloned()
                     }
                     [] if candidates.len() == 1 => candidates.first().cloned(),
+                    [] if entry.class_id.eq_ignore_ascii_case("Ultimate Magus") && candidates.len() > 1 => {
+                        let hd = acquired_at.unwrap_or_else(|| draft.total_level());
+                        candidates
+                            .iter()
+                            .min_by_key(|cid| {
+                                let base = if let Some(acq) = acquired_at {
+                                    draft
+                                        .advancement
+                                        .iter()
+                                        .filter(|f| f.character_level < acq)
+                                        .flat_map(|f| &f.lanes)
+                                        .filter(|l| l.class_id.eq_ignore_ascii_case(cid))
+                                        .count() as u32
+                                } else {
+                                    class_levels
+                                        .iter()
+                                        .find(|cl| cl.class_id.eq_ignore_ascii_case(cid))
+                                        .map(|cl| cl.level)
+                                        .unwrap_or(0)
+                                } + advanced.get(*cid).copied().unwrap_or(0);
+                                let practiced = draft.abilities.iter().any(|(_, feat)| {
+                                    feat.eq_ignore_ascii_case(&format!("Practiced Spellcaster ({cid})"))
+                                });
+                                let eff_cl = if practiced {
+                                    (base + 4).min(hd)
+                                } else {
+                                    base
+                                };
+                                let is_spontaneous = find_class(pack, cid)
+                                    .is_some_and(|c| c.casting_type == pcgen_core::CastingType::Spontaneous);
+                                (eff_cl, is_spontaneous)
+                            })
+                            .cloned()
+                    }
                     _ => None,
                 };
                 if let Some(target) = target {

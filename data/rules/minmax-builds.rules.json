@@ -1,0 +1,5263 @@
+{
+  "format": "gladius.module/1",
+  "sources": {
+    "cw_minmax": {
+      "title": "Complete Warrior",
+      "reference": "https://dnd.arkalseif.info/classes/spellsword/index.html",
+      "locator": "Dervish pp. 25-28; Spellsword pp. 79-81; Feats pp. 96-112 (Arcane Strike, Destructive Rage, Extra Rage, Intimidating Rage, Shock Trooper)."
+    },
+    "cm_minmax": {
+      "title": "Complete Mage",
+      "reference": "https://dnd.arkalseif.info/classes/ultimate-magus/index.html",
+      "locator": "Master Specialist pp. 70-71; Ultimate Magus pp. 77-81; Minor Shapeshift p. 45."
+    },
+    "ros_minmax": {
+      "title": "Races of Stone",
+      "reference": "https://dnd.arkalseif.info/classes/shadowcraft-mage/index.html",
+      "locator": "Shadowcraft Mage pp. 120-122."
+    },
+    "cd_minmax": {
+      "title": "Complete Divine",
+      "reference": "https://dnd.arkalseif.info/classes/ur-priest/index.html",
+      "locator": "Ur-Priest pp. 70-72, Table 2-25."
+    },
+    "car_minmax": {
+      "title": "Complete Arcane",
+      "reference": "https://dnd.arkalseif.info/classes/mindbender/index.html",
+      "locator": "Mindbender pp. 54-56; Feats pp. 76-84 (Cooperative Spell, Energy Admixture, Practiced Spellcaster, Split Ray, Twin Spell)."
+    },
+    "cs_minmax": {
+      "title": "Complete Scoundrel",
+      "reference": "https://dnd.arkalseif.info/feats/complete-scoundrel--60/swift-hunter--2867/index.html",
+      "locator": "Daring Outlaw p. 76; Improved Skirmish p. 78; Swift Hunter p. 81."
+    },
+    "cc_minmax": {
+      "title": "Complete Champion",
+      "reference": "https://dnd.arkalseif.info/feats/complete-champion--57/travel-devotion--2965/index.html",
+      "locator": "Knowledge Devotion p. 60; Travel Devotion p. 62."
+    },
+    "cad_minmax": {
+      "title": "Complete Adventurer",
+      "reference": "https://dnd.arkalseif.info/feats/complete-adventurer--54/leap-attack--1741/index.html",
+      "locator": "Ascetic Mage p. 105; Leap Attack p. 110."
+    },
+    "phb2_minmax": {
+      "title": "Player's Handbook II",
+      "reference": "https://dnd.arkalseif.info/feats/players-handbook-ii--80/arcane-thesis--119/index.html",
+      "locator": "Arcane Thesis p. 74; Steadfast Determination p. 83."
+    },
+    "lom_minmax": {
+      "title": "Lords of Madness (3.5e)",
+      "reference": "https://dnd.arkalseif.info/feats/lords-of-madness--72/ocular-spell--2081/index.html",
+      "locator": "Lords of Madness p. 181: Ocular Spell."
+    },
+    "rotd_minmax": {
+      "title": "Races of the Dragon",
+      "reference": "https://dnd.arkalseif.info/feats/races-of-the-dragon--83/practical-metamagic--2218/index.html",
+      "locator": "Practical Metamagic p. 101."
+    },
+    "lm_minmax": {
+      "title": "Libris Mortis",
+      "reference": "https://dnd.arkalseif.info/feats/libris-mortis-the-book-of-undead--71/fell-drain--1125/index.html",
+      "locator": "Fell Drain p. 27."
+    },
+    "pgf_minmax": {
+      "title": "Player's Guide to Faer\u00fbn",
+      "reference": "https://dnd.arkalseif.info/feats/players-guide-to-faerun--22/signature-spell--2628/index.html",
+      "locator": "Signature Spell p. 43."
+    },
+    "drg_minmax": {
+      "title": "Dragon Magazine #325 / Expanded Psionics Handbook",
+      "reference": "https://www.d20srd.org/srd/psionic/psionicFeats.htm#greaterManyshot",
+      "locator": "Easy Metamagic (Dragon #325 p. 62); Greater Manyshot (XPH p. 47)."
+    },
+    "xph_minmax": {
+      "title": "Expanded Psionics Handbook (3.5e)",
+      "reference": "https://www.d20srd.org/srd/psionic/prestigeClasses/slayer.htm",
+      "locator": "Expanded Psionics Handbook pp. 136-157: Slayer (Illithid Slayer), Elocater, Cerebremancer, Overchannel, Talented, Psionic Meditation, Expanded Knowledge, Stand Still."
+    },
+    "cpsi_minmax": {
+      "title": "Complete Psionic (3.5e)",
+      "reference": "https://dnd.arkalseif.info/feats/complete-psionic--58/practiced-manifester--2231/index.html",
+      "locator": "Complete Psionic pp. 57, 62: Practiced Manifester, Linked Power."
+    },
+    "tob_minmax": {
+      "title": "Tome of Battle: The Book of Nine Swords (3.5e)",
+      "reference": "https://dnd.arkalseif.info/classes/jade-phoenix-mage/index.html",
+      "locator": "Tome of Battle pp. 28-30, 109-122: Jade Phoenix Mage, Master of Nine, Eternal Blade, Adaptive Style, Extra Granted Maneuver."
+    },
+    "drac_minmax": {
+      "title": "Draconomicon (3.5e)",
+      "reference": "https://dnd.arkalseif.info/feats/draconomicon--92/rapidstrike--2365/index.html",
+      "locator": "Draconomicon pp. 70, 73: Rapidstrike, Improved Rapidstrike."
+    },
+    "city_minmax": {
+      "title": "Cityscape (3.5e)",
+      "reference": "https://dnd.arkalseif.info/feats/cityscape--53/invisible-spell--1679/index.html",
+      "locator": "Cityscape p. 61: Invisible Spell."
+    }
+  },
+  "rules": [
+    {
+      "id": "35e:cw_minmax:class:spellsword",
+      "source": "cw_minmax",
+      "key": "Spellsword",
+      "name": "Spellsword",
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 4
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Arcana)",
+                "is_type": false,
+                "min_ranks": 6
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "spell_type": {
+            "specs": [
+              {
+                "spell_type": "Arcane",
+                "min_level": 2
+              }
+            ],
+            "count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "SpellswordIgnoreASF",
+            "expression": "10+5*floor((ClassLevel_spellsword-1)/2)"
+          },
+          "source": {
+            "source": "cw_minmax",
+            "line": null,
+            "rule_id": "35e:cw_minmax:spellsword:spellswordignoreasf",
+            "reason": "Spellsword Ignore Spell Failure percentage"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "SpellswordChannelSpellUses",
+            "expression": "if(ClassLevel_spellsword>=8,5,if(ClassLevel_spellsword>=6,4,if(ClassLevel_spellsword>=4,3,0)))"
+          },
+          "source": {
+            "source": "cw_minmax",
+            "line": null,
+            "rule_id": "35e:cw_minmax:spellsword:spellswordchannelspelluses",
+            "reason": "Channel Spell daily uses"
+          }
+        }
+      ],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "full",
+        "fortitude": "good",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Climb",
+          "Concentration",
+          "Jump",
+          "TYPE.Knowledge",
+          "TYPE.Profession",
+          "Spellcraft"
+        ],
+        "feat_pools": [
+          {
+            "id": "spellsword_bonus_feat",
+            "name": "Spellsword Bonus Feat",
+            "levels": [
+              2
+            ],
+            "allowed_types": [
+              "Fighter",
+              "Metamagic"
+            ],
+            "allowed_feats": []
+          }
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "arcane"
+          },
+          {
+            "level": 3,
+            "scope": "arcane"
+          },
+          {
+            "level": 5,
+            "scope": "arcane"
+          },
+          {
+            "level": 7,
+            "scope": "arcane"
+          },
+          {
+            "level": 9,
+            "scope": "arcane"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "Ignore Spell Failure",
+              "values": {
+                "asf_reduction_percent": "10+5*floor((CLASSLEVEL-1)/2)"
+              }
+            },
+            {
+              "at_level": 4,
+              "name": "Channel Spell",
+              "values": {
+                "multiple_spells": "if(CLASSLEVEL>=10,2,1)"
+              },
+              "daily_uses": "if(CLASSLEVEL>=8,5,if(CLASSLEVEL>=6,4,3))"
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Ignore Spell Failure 10%, +1 Arcane Spellcaster Level",
+              "summary": "Reduces arcane spell failure chance from armor and shields by 10%; advances arcane spellcasting.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Bonus Feat",
+              "summary": "Gains a Fighter or Metamagic bonus feat.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Ignore Spell Failure 15%, +1 Arcane Spellcaster Level",
+              "summary": "Arcane spell failure reduction increases to 15%; advances arcane spellcasting.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Channel Spell 3/day",
+              "summary": "Channel any targeted spell into a melee weapon as a move action (3/day) and deliver it on the next hit.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Ignore Spell Failure 20%, +1 Arcane Spellcaster Level",
+              "summary": "Arcane spell failure reduction increases to 20%; advances arcane spellcasting.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Channel Spell 4/day",
+              "summary": "Channel Spell uses increase to 4/day.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Ignore Spell Failure 25%, +1 Arcane Spellcaster Level",
+              "summary": "Arcane spell failure reduction increases to 25%; advances arcane spellcasting.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Channel Spell 5/day",
+              "summary": "Channel Spell uses increase to 5/day.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Ignore Spell Failure 30%, +1 Arcane Spellcaster Level",
+              "summary": "Arcane spell failure reduction increases to 30%; advances arcane spellcasting.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Multiple Channel Spell",
+              "summary": "Can channel two spells simultaneously into a melee weapon and release both on a single hit.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:cw_minmax:class:dervish",
+      "source": "cw_minmax",
+      "key": "Dervish",
+      "name": "Dervish",
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 5
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Perform (Dance)",
+                "is_type": false,
+                "min_ranks": 3
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Tumble",
+                "is_type": false,
+                "min_ranks": 3
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Combat Expertise"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Dodge"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Mobility"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "DervishDanceUses",
+            "expression": "1+floor((ClassLevel_dervish-1)/2)"
+          },
+          "source": {
+            "source": "cw_minmax",
+            "line": null,
+            "rule_id": "35e:cw_minmax:dervish:dervishdanceuses",
+            "reason": "Dervish Dance daily uses"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "DervishDanceBonus",
+            "expression": "1+floor((ClassLevel_dervish-1)/2)"
+          },
+          "source": {
+            "source": "cw_minmax",
+            "line": null,
+            "rule_id": "35e:cw_minmax:dervish:dervishdancebonus",
+            "reason": "Dervish Dance attack and damage bonus"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "DervishACBonus",
+            "expression": "if(ClassLevel_dervish>=9,3,if(ClassLevel_dervish>=5,2,1))"
+          },
+          "source": {
+            "source": "cw_minmax",
+            "line": null,
+            "rule_id": "35e:cw_minmax:dervish:dervishacbonus",
+            "reason": "Dervish AC bonus"
+          }
+        }
+      ],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 10,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "full",
+        "fortitude": "poor",
+        "reflex": "good",
+        "will": "good",
+        "skill_points": 4,
+        "class_skills": [
+          "Balance",
+          "TYPE.Craft",
+          "Escape Artist",
+          "Jump",
+          "Listen",
+          "TYPE.Perform",
+          "TYPE.Profession",
+          "Swim",
+          "Tumble"
+        ],
+        "magic": {
+          "bonus_feats": [
+            {
+              "level": 3,
+              "feat": "Spring Attack"
+            }
+          ],
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "Dervish Dance",
+              "values": {
+                "attack_damage_bonus": "1+floor((CLASSLEVEL-1)/2)"
+              },
+              "daily_uses": "1+floor((CLASSLEVEL-1)/2)"
+            },
+            {
+              "at_level": 1,
+              "name": "AC Bonus",
+              "values": {
+                "bonus": "if(CLASSLEVEL>=9,3,if(CLASSLEVEL>=5,2,1))"
+              }
+            },
+            {
+              "at_level": 2,
+              "name": "Fast Movement",
+              "values": {
+                "speed_bonus_feet": "5*floor((CLASSLEVEL+2)/4)"
+              }
+            },
+            {
+              "at_level": 10,
+              "name": "A Thousand Cuts",
+              "values": {
+                "attack_multiplier": "2"
+              },
+              "daily_uses": "1"
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Dervish Dance 1/day (+1), AC Bonus +1, Movement Mastery, Slashing Blades",
+              "summary": "Dervish Dance (+1 attack/damage while moving and full attacking with slashing weapons) 1/day; treats scimitar as a light weapon; can take 10 on Jump, Perform (Dance), and Tumble.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Fast Movement +5 ft.",
+              "summary": "Land speed increases by +5 ft.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Spring Attack, Dervish Dance 2/day (+2)",
+              "summary": "Gains Spring Attack as a bonus feat; Dervish Dance 2/day (+2).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Dance of Death",
+              "summary": "While in a Dervish Dance, gains the benefit of the Cleave feat even while moving.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Fast Movement +10 ft., Dervish Dance 3/day (+3), AC Bonus +2",
+              "summary": "Fast Movement +10 ft., Dervish Dance 3/day (+3), AC Bonus +2.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Improved Reaction (+2 Initiative)",
+              "summary": "+2 bonus on initiative checks.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Elaborate Parry, Dervish Dance 4/day (+4)",
+              "summary": "+4 extra AC when fighting defensively or using total defense; Dervish Dance 4/day (+4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Fast Movement +15 ft.",
+              "summary": "Fast Movement increases to +15 ft.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Tireless Dance, Dervish Dance 5/day (+5), AC Bonus +3",
+              "summary": "No longer fatigued at the end of a Dervish Dance; Dervish Dance 5/day (+5), AC Bonus +3.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 10,
+              "name": "A Thousand Cuts 1/day",
+              "summary": "Once per day, double the number of melee attacks made during a full attack action.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:cm_minmax:class:ultimate_magus",
+      "source": "cm_minmax",
+      "key": "Ultimate Magus",
+      "name": "Ultimate Magus",
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Arcana)",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Spellcraft",
+                "is_type": false,
+                "min_ranks": 8
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "type",
+                "value": "Metamagic"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "spell_type": {
+            "specs": [
+              {
+                "spell_type": "Arcane",
+                "min_level": 2
+              }
+            ],
+            "count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "UltimateMagusSpellPower",
+            "expression": "1+floor((ClassLevel_ultimate_20magus-1)/3)"
+          },
+          "source": {
+            "source": "cm_minmax",
+            "line": null,
+            "rule_id": "35e:cm_minmax:ultimate_magus:ultimatemagusspellpower",
+            "reason": "Ultimate Magus Arcane Spell Power caster level bonus"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "AugmentedCastingUses",
+            "expression": "if(ClassLevel_ultimate_20magus>=3,3+floor(ClassLevel_ultimate_20magus/2),0)"
+          },
+          "source": {
+            "source": "cm_minmax",
+            "line": null,
+            "rule_id": "35e:cm_minmax:ultimate_magus:augmentedcastinguses",
+            "reason": "Augmented Casting daily uses"
+          }
+        }
+      ],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 4,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "half",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 4,
+        "class_skills": [
+          "Concentration",
+          "TYPE.Craft",
+          "Decipher Script",
+          "TYPE.Knowledge",
+          "TYPE.Profession",
+          "Spellcraft",
+          "Use Magic Device"
+        ],
+        "feat_pools": [
+          {
+            "id": "ultimate_magus_bonus_metamagic",
+            "name": "Ultimate Magus Bonus Metamagic Feat",
+            "levels": [
+              5,
+              9
+            ],
+            "allowed_types": [
+              "Metamagic"
+            ],
+            "allowed_feats": []
+          }
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "arcane"
+          },
+          {
+            "level": 2,
+            "scope": "arcane_prepared"
+          },
+          {
+            "level": 2,
+            "scope": "arcane_spontaneous"
+          },
+          {
+            "level": 3,
+            "scope": "arcane_prepared"
+          },
+          {
+            "level": 3,
+            "scope": "arcane_spontaneous"
+          },
+          {
+            "level": 4,
+            "scope": "arcane"
+          },
+          {
+            "level": 5,
+            "scope": "arcane_prepared"
+          },
+          {
+            "level": 5,
+            "scope": "arcane_spontaneous"
+          },
+          {
+            "level": 6,
+            "scope": "arcane_prepared"
+          },
+          {
+            "level": 6,
+            "scope": "arcane_spontaneous"
+          },
+          {
+            "level": 7,
+            "scope": "arcane"
+          },
+          {
+            "level": 8,
+            "scope": "arcane_prepared"
+          },
+          {
+            "level": 8,
+            "scope": "arcane_spontaneous"
+          },
+          {
+            "level": 9,
+            "scope": "arcane_prepared"
+          },
+          {
+            "level": 9,
+            "scope": "arcane_spontaneous"
+          },
+          {
+            "level": 10,
+            "scope": "arcane_prepared"
+          },
+          {
+            "level": 10,
+            "scope": "arcane_spontaneous"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "Arcane Spell Power",
+              "values": {
+                "caster_level_bonus": "1+floor((CLASSLEVEL-1)/3)"
+              }
+            },
+            {
+              "at_level": 2,
+              "name": "Expanded Spell Knowledge",
+              "values": {
+                "max_spell_level": "floor(CLASSLEVEL/2)"
+              }
+            },
+            {
+              "at_level": 3,
+              "name": "Augmented Casting",
+              "values": {
+                "max_metamagic_level": "floor(CLASSLEVEL/2)"
+              },
+              "daily_uses": "3+floor(CLASSLEVEL/2)"
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Arcane Spell Power +1, +1 Lowest Arcane Caster Level",
+              "summary": "+1 caster level for all arcane spells; advances lowest-level existing arcane spellcasting class.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Expanded Spell Knowledge (1st), +1 Prepared & +1 Spontaneous Arcane Level",
+              "summary": "Add one 1st-level spellbook spell to spontaneous spells known; advances both arcane casting classes.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Augmented Casting, +1 Prepared & +1 Spontaneous Arcane Level",
+              "summary": "Sacrifice a spell slot from one arcane class to apply a metamagic feat to a spell from the other class (3 + 1/2 CL times/day).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Arcane Spell Power +2, Expanded Spell Knowledge (2nd), +1 Lowest Arcane Caster Level",
+              "summary": "+2 caster level for all arcane spells; add up to 2nd-level spellbook spell; advances lowest-level arcane class.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Bonus Metamagic Feat, +1 Prepared & +1 Spontaneous Arcane Level",
+              "summary": "Gains a bonus metamagic feat; advances both arcane casting classes.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Expanded Spell Knowledge (3rd), +1 Prepared & +1 Spontaneous Arcane Level",
+              "summary": "Add up to 3rd-level spellbook spell to spontaneous spells known; advances both arcane classes.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Arcane Spell Power +3, +1 Lowest Arcane Caster Level",
+              "summary": "+3 caster level for all arcane spells; advances lowest-level arcane class.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Expanded Spell Knowledge (4th), +1 Prepared & +1 Spontaneous Arcane Level",
+              "summary": "Add up to 4th-level spellbook spell to spontaneous spells known; advances both arcane classes.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Bonus Metamagic Feat, +1 Prepared & +1 Spontaneous Arcane Level",
+              "summary": "Gains a second bonus metamagic feat; advances both arcane classes.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Arcane Spell Power +4, Expanded Spell Knowledge (5th), +1 Prepared & +1 Spontaneous Arcane Level",
+              "summary": "+4 caster level for all arcane spells; add up to 5th-level spellbook spell; advances both arcane classes.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:cm_minmax:class:master_specialist",
+      "source": "cm_minmax",
+      "key": "Master Specialist",
+      "name": "Master Specialist",
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Arcana)",
+                "is_type": false,
+                "min_ranks": 5
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Spellcraft",
+                "is_type": false,
+                "min_ranks": 5
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "spell_type": {
+            "specs": [
+              {
+                "spell_type": "Arcane",
+                "min_level": 2
+              }
+            ],
+            "count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "MasterSpecialistCLBonus",
+            "expression": "if(ClassLevel_master_20specialist>=9,2,if(ClassLevel_master_20specialist>=6,1,0))"
+          },
+          "source": {
+            "source": "cm_minmax",
+            "line": null,
+            "rule_id": "35e:cm_minmax:master_specialist:masterspecialistclbonus",
+            "reason": "Master Specialist caster level bonus"
+          }
+        }
+      ],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 4,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "half",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Concentration",
+          "TYPE.Craft",
+          "Decipher Script",
+          "TYPE.Knowledge",
+          "TYPE.Profession",
+          "Spellcraft"
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "arcane"
+          },
+          {
+            "level": 2,
+            "scope": "arcane"
+          },
+          {
+            "level": 3,
+            "scope": "arcane"
+          },
+          {
+            "level": 4,
+            "scope": "arcane"
+          },
+          {
+            "level": 5,
+            "scope": "arcane"
+          },
+          {
+            "level": 6,
+            "scope": "arcane"
+          },
+          {
+            "level": 7,
+            "scope": "arcane"
+          },
+          {
+            "level": 8,
+            "scope": "arcane"
+          },
+          {
+            "level": 9,
+            "scope": "arcane"
+          },
+          {
+            "level": 10,
+            "scope": "arcane"
+          }
+        ],
+        "magic": {
+          "bonus_feats": [
+            {
+              "level": 1,
+              "feat": "Skill Focus"
+            },
+            {
+              "level": 3,
+              "feat": "Greater Spell Focus"
+            }
+          ],
+          "feature_values": [
+            {
+              "at_level": 2,
+              "name": "Expanded Spellbook",
+              "values": {
+                "extra_school_spells": "1+floor((CLASSLEVEL-2)/3)"
+              }
+            },
+            {
+              "at_level": 4,
+              "name": "School Esoterica",
+              "values": {
+                "tier": "if(CLASSLEVEL>=10,3,if(CLASSLEVEL>=7,2,1))"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Skill Focus (Spellcraft), +1 Arcane Spellcaster Level",
+              "summary": "Gains Skill Focus (Spellcraft) as a bonus feat; advances arcane spellcasting.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Expanded Spellbook (1st), +1 Arcane Spellcaster Level",
+              "summary": "Add one spell of the chosen school from any arcane list to spellbook.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Greater Spell Focus, +1 Arcane Spellcaster Level",
+              "summary": "Gains Greater Spell Focus in the chosen school.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Minor School Esoterica, +1 Arcane Spellcaster Level",
+              "summary": "Gains Minor School Esoterica for the specialist school (e.g., Illusion: +2 Will disbelieve DC).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Expanded Spellbook (2nd), +1 Arcane Spellcaster Level",
+              "summary": "Add a second spell of the chosen school to spellbook.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Caster Level Increase (+1), +1 Arcane Spellcaster Level",
+              "summary": "+1 bonus to caster level when casting spells of the chosen school.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Moderate School Esoterica, +1 Arcane Spellcaster Level",
+              "summary": "Gains Moderate School Esoterica (e.g., Illusion: concealment after casting an illusion).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Expanded Spellbook (3rd), +1 Arcane Spellcaster Level",
+              "summary": "Add a third spell of the chosen school to spellbook.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Caster Level Increase (+2), +1 Arcane Spellcaster Level",
+              "summary": "Caster level bonus for the chosen school increases to +2.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Major School Esoterica, +1 Arcane Spellcaster Level",
+              "summary": "Gains Major School Esoterica (e.g., Illusion: Still, Silent, and Eschew Materials on figments/glamers/patterns 3/day).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:ros_minmax:class:shadowcraft_mage",
+      "source": "ros_minmax",
+      "key": "Shadowcraft Mage",
+      "name": "Shadowcraft Mage",
+      "requirements": [
+        {
+          "race_matches": {
+            "specs": [
+              {
+                "kind": "name",
+                "value": "Gnome"
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Bluff",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Hide",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "spell_type": {
+            "specs": [
+              {
+                "spell_type": "Arcane",
+                "min_level": 3
+              }
+            ],
+            "count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "CloakOfShadowMissChance",
+            "expression": "15+5*ClassLevel_shadowcraft_20mage"
+          },
+          "source": {
+            "source": "ros_minmax",
+            "line": null,
+            "rule_id": "35e:ros_minmax:shadowcraft_mage:cloakofshadowmisschance",
+            "reason": "Cloak of Shadow concealment miss chance %"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ShadowIllusionRealityBonus",
+            "expression": "if(ClassLevel_shadowcraft_20mage>=5,20,0)"
+          },
+          "source": {
+            "source": "ros_minmax",
+            "line": null,
+            "rule_id": "35e:ros_minmax:shadowcraft_mage:shadowillusionrealitybonus",
+            "reason": "Powerful Shadow Magic +20% reality bonus"
+          }
+        }
+      ],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 4,
+        "max_level": 5,
+        "prestige": true,
+        "attack": "half",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 4,
+        "class_skills": [
+          "Bluff",
+          "Concentration",
+          "TYPE.Craft",
+          "Disguise",
+          "Hide",
+          "Intimidate",
+          "TYPE.Knowledge",
+          "Move Silently",
+          "TYPE.Perform",
+          "TYPE.Profession",
+          "Spellcraft",
+          "Spot"
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "arcane"
+          },
+          {
+            "level": 2,
+            "scope": "arcane"
+          },
+          {
+            "level": 3,
+            "scope": "arcane"
+          },
+          {
+            "level": 4,
+            "scope": "arcane"
+          },
+          {
+            "level": 5,
+            "scope": "arcane"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "Cloak of Shadow",
+              "values": {
+                "concealment_percent": "15+5*CLASSLEVEL"
+              }
+            },
+            {
+              "at_level": 3,
+              "name": "Shadow Illusion",
+              "values": {
+                "reality_per_spell_level_percent": "10",
+                "powerful_shadow_bonus_percent": "if(CLASSLEVEL>=5,20,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Cloak of Shadow (20%), +1 Spellcaster Level",
+              "summary": "While in shadowy illumination, gains 20% concealment miss chance (+5% per additional level).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Silent Illusion, Cloak of Shadow (25%), +1 Spellcaster Level",
+              "summary": "All illusion spells are cast without verbal components as if using Silent Spell without level adjustment.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Shadow Illusion, Cloak of Shadow (30%), +1 Spellcaster Level",
+              "summary": "Infuse figments (Silent Image, Major Image, etc.) heightened to 1st+ level with shadow stuff to duplicate Sorcerer/Wizard Evocation, Conjuration (Summoning), or Conjuration (Creation) spells of lower level at 10% * spell level reality.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Extended Illusion, Cloak of Shadow (35%), +1 Spellcaster Level",
+              "summary": "All illusion (shadow) spells and figments transformed via Shadow Illusion have doubled duration as if Extended.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Powerful Shadow Magic (+20% Reality), Cloak of Shadow (40%), +1 Spellcaster Level",
+              "summary": "All Shadow Illusion, Shadow Conjuration, and Shadow Evocation spells deal an extra +20% reality damage on a successful Will disbelieve save (reaching 100%+ at 8th-9th level).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:cd_minmax:class:ur-priest",
+      "source": "cd_minmax",
+      "key": "Ur-Priest",
+      "name": "Ur-Priest",
+      "requirements": [
+        {
+          "alignment": {
+            "allowed": [
+              "LE",
+              "NE",
+              "CE"
+            ]
+          }
+        },
+        {
+          "base_save": {
+            "save": "Fortitude",
+            "min": 3
+          }
+        },
+        {
+          "base_save": {
+            "save": "Will",
+            "min": 3
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Bluff",
+                "is_type": false,
+                "min_ranks": 6
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Arcana)",
+                "is_type": false,
+                "min_ranks": 5
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Religion)",
+                "is_type": false,
+                "min_ranks": 8
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (The Planes)",
+                "is_type": false,
+                "min_ranks": 5
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Spellcraft",
+                "is_type": false,
+                "min_ranks": 8
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Iron Will"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "UrPriestDivineSR",
+            "expression": "if(ClassLevel_ur_2dpriest>=8,20,if(ClassLevel_ur_2dpriest>=4,15,0))"
+          },
+          "source": {
+            "source": "cd_minmax",
+            "line": null,
+            "rule_id": "35e:cd_minmax:ur-priest:urpriestdivinesr",
+            "reason": "Ur-Priest Divine Spell Resistance"
+          }
+        }
+      ],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Bluff",
+          "Concentration",
+          "TYPE.Craft",
+          "Disguise",
+          "Knowledge (Arcana)",
+          "Knowledge (History)",
+          "Knowledge (Religion)",
+          "Knowledge (The Planes)",
+          "TYPE.Profession",
+          "Spellcraft"
+        ],
+        "casting": {
+          "ability": "WIS",
+          "mode": "prepared",
+          "power": "divine",
+          "slots": [
+            {
+              "level": 1,
+              "slots": [
+                2,
+                1
+              ]
+            },
+            {
+              "level": 2,
+              "slots": [
+                3,
+                2,
+                1
+              ]
+            },
+            {
+              "level": 3,
+              "slots": [
+                3,
+                2,
+                2,
+                1
+              ]
+            },
+            {
+              "level": 4,
+              "slots": [
+                3,
+                3,
+                2,
+                2,
+                1
+              ]
+            },
+            {
+              "level": 5,
+              "slots": [
+                4,
+                3,
+                3,
+                2,
+                2,
+                1
+              ]
+            },
+            {
+              "level": 6,
+              "slots": [
+                4,
+                3,
+                3,
+                3,
+                2,
+                2,
+                1
+              ]
+            },
+            {
+              "level": 7,
+              "slots": [
+                4,
+                4,
+                3,
+                3,
+                3,
+                2,
+                2,
+                1
+              ]
+            },
+            {
+              "level": 8,
+              "slots": [
+                4,
+                4,
+                4,
+                3,
+                3,
+                3,
+                2,
+                2,
+                1
+              ]
+            },
+            {
+              "level": 9,
+              "slots": [
+                5,
+                4,
+                4,
+                4,
+                3,
+                3,
+                3,
+                2,
+                2,
+                0
+              ]
+            },
+            {
+              "level": 10,
+              "slots": [
+                5,
+                5,
+                4,
+                4,
+                4,
+                3,
+                3,
+                3,
+                2,
+                1
+              ]
+            }
+          ],
+          "known": []
+        },
+        "magic": {
+          "prepared_entire_list": true,
+          "save_dc_ability": "WIS",
+          "list_access": [
+            {
+              "at_level": 1,
+              "target_class": "Ur-Priest",
+              "list": "Cleric",
+              "divine_unless_on": []
+            }
+          ],
+          "feature_values": [
+            {
+              "at_level": 2,
+              "name": "Rebuke Undead",
+              "values": {
+                "effective_cleric_level": "CLASSLEVEL-1"
+              },
+              "daily_uses": "3+max(CHA,0)"
+            },
+            {
+              "at_level": 4,
+              "name": "Divine Spell Resistance",
+              "values": {
+                "sr_vs_divine": "if(CLASSLEVEL>=8,20,15)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Spells (1st)",
+              "summary": "Steals divine spell energy directly from the gods; WIS-based prepared divine spellcasting from the Cleric spell list.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Rebuke Undead, Spells (2nd)",
+              "summary": "Rebukes or commands undead as an evil cleric of level equal to Ur-Priest level - 1.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Spells (3rd)",
+              "summary": "Gains 3rd-level divine spell slots.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Divine Spell Resistance 15, Spells (4th)",
+              "summary": "Gains Spell Resistance 15 against all divine spells and spell-like abilities of outsiders.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Spells (5th)",
+              "summary": "Gains 5th-level divine spell slots.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Siphon Spell Power, Spells (6th)",
+              "summary": "1/day combine lower-level spell slots to cast a higher-level spell; gains 6th-level slots.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Spells (7th)",
+              "summary": "Gains 7th-level divine spell slots.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Divine Spell Resistance 20, Spells (8th)",
+              "summary": "Divine Spell Resistance increases to 20; gains 8th-level slots.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Spells (9th)",
+              "summary": "Gains 9th-level divine spell slots (with bonus WIS slots; 1 base slot at L10).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Steal Spell-Like Ability, Spells (9th)",
+              "summary": "1/day steal a spell-like ability from a creature within 50 ft and use it up to 3 times in 24 hours.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:car_minmax:class:mindbender",
+      "source": "car_minmax",
+      "key": "Mindbender",
+      "name": "Mindbender",
+      "requirements": [
+        {
+          "alignment": {
+            "allowed": [
+              "LN",
+              "LE",
+              "TN",
+              "NE",
+              "CN",
+              "CE"
+            ]
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Bluff",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Diplomacy",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Intimidate",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Sense Motive",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "spell_type": {
+            "specs": [
+              {
+                "spell_type": "Arcane",
+                "min_level": 3
+              }
+            ],
+            "count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "TelepathyRangeFeet",
+            "expression": "if(ClassLevel_mindbender>=1,100,0)"
+          },
+          "source": {
+            "source": "car_minmax",
+            "line": null,
+            "rule_id": "35e:car_minmax:mindbender:telepathyrangefeet",
+            "reason": "Mindbender Telepathy range in feet"
+          }
+        }
+      ],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "half",
+        "fortitude": "good",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Bluff",
+          "Concentration",
+          "Diplomacy",
+          "Intimidate",
+          "TYPE.Knowledge",
+          "TYPE.Profession",
+          "Sense Motive",
+          "Spellcraft"
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "arcane"
+          },
+          {
+            "level": 3,
+            "scope": "arcane"
+          },
+          {
+            "level": 5,
+            "scope": "arcane"
+          },
+          {
+            "level": 7,
+            "scope": "arcane"
+          },
+          {
+            "level": 9,
+            "scope": "arcane"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "Telepathy",
+              "values": {
+                "range_feet": "100"
+              }
+            },
+            {
+              "at_level": 2,
+              "name": "Push the Weak Mind",
+              "values": {},
+              "daily_uses": "if(CLASSLEVEL>=8,3,if(CLASSLEVEL>=5,2,1))"
+            },
+            {
+              "at_level": 3,
+              "name": "Skill Boost",
+              "values": {
+                "competence_bonus": "2*floor((CLASSLEVEL-1)/2)"
+              }
+            },
+            {
+              "at_level": 4,
+              "name": "Eternal Charm",
+              "values": {
+                "max_charmed": "1+floor((CLASSLEVEL-4)/2)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Telepathy (100 ft.), +1 Arcane Spellcaster Level",
+              "summary": "Communicate telepathically with any creature within 100 ft that has a language; qualifies for Mindsight.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Push the Weak Mind 1/day, +0 Spellcaster",
+              "summary": "Suggestion (Sp) 1/day via telepathy.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Skill Boost +2, +1 Arcane Spellcaster Level",
+              "summary": "+2 competence bonus on Bluff, Diplomacy, Intimidate, and Sense Motive.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Eternal Charm (1 max)",
+              "summary": "Charm Monster (Sp) with permanent duration (up to 1 charmed creature at a time).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Push the Weak Mind 2/day, Skill Boost +4, +1 Arcane Spellcaster Level",
+              "summary": "Push the Weak Mind 2/day; Skill Boost +4.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Eternal Charm (2 max)",
+              "summary": "Eternal Charm limit increases to 2 creatures.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Skill Boost +6, +1 Arcane Spellcaster Level",
+              "summary": "Skill Boost increases to +6.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Push the Weak Mind 3/day, Eternal Charm (3 max)",
+              "summary": "Push the Weak Mind 3/day; Eternal Charm limit 3.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Dominate, Skill Boost +8, +1 Arcane Spellcaster Level",
+              "summary": "Dominate Monster (Sp) 1/day (24 hours); Skill Boost +8.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Thrall, Eternal Charm (4 max)",
+              "summary": "Dominate Monster duration becomes permanent (1 thrall at a time); Eternal Charm limit 4.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:car_minmax:feat:practiced_spellcaster",
+      "source": "car_minmax",
+      "key": "Practiced Spellcaster",
+      "name": "Practiced Spellcaster",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Spellcraft",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": true
+      }
+    },
+    {
+      "id": "35e:cw_minmax:feat:arcane_strike",
+      "source": "cw_minmax",
+      "key": "Arcane Strike",
+      "name": "Arcane Strike",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 4
+          }
+        },
+        {
+          "spell_type": {
+            "specs": [
+              {
+                "spell_type": "Arcane",
+                "min_level": 3
+              }
+            ],
+            "count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cm_minmax:feat:minor_shapeshift",
+      "source": "cm_minmax",
+      "key": "Minor Shapeshift",
+      "name": "Minor Shapeshift",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Arcana)",
+                "is_type": false,
+                "min_ranks": 9
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "spell_type": {
+            "specs": [
+              {
+                "spell_type": "Arcane",
+                "min_level": 4
+              }
+            ],
+            "count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "Reserve"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cw_minmax:feat:destructive_rage",
+      "source": "cw_minmax",
+      "key": "Destructive Rage",
+      "name": "Destructive Rage",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cw_minmax:feat:intimidating_rage",
+      "source": "cw_minmax",
+      "key": "Intimidating Rage",
+      "name": "Intimidating Rage",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cad_minmax:feat:leap_attack",
+      "source": "cad_minmax",
+      "key": "Leap Attack",
+      "name": "Leap Attack",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Jump",
+                "is_type": false,
+                "min_ranks": 8
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Power Attack"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cw_minmax:feat:shock_trooper",
+      "source": "cw_minmax",
+      "key": "Shock Trooper",
+      "name": "Shock Trooper",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 6
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Improved Bull Rush"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Power Attack"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "Tactical",
+          "Fighter"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cw_minmax:feat:extra_rage",
+      "source": "cw_minmax",
+      "key": "Extra Rage",
+      "name": "Extra Rage",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": true
+      }
+    },
+    {
+      "id": "35e:phb2_minmax:feat:steadfast_determination",
+      "source": "phb2_minmax",
+      "key": "Steadfast Determination",
+      "name": "Steadfast Determination",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Endurance"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General",
+          "Fighter"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cs_minmax:feat:swift_hunter",
+      "source": "cs_minmax",
+      "key": "Swift Hunter",
+      "name": "Swift Hunter",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General",
+          "Scout",
+          "Fighter"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cs_minmax:feat:daring_outlaw",
+      "source": "cs_minmax",
+      "key": "Daring Outlaw",
+      "name": "Daring Outlaw",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cs_minmax:feat:improved_skirmish",
+      "source": "cs_minmax",
+      "key": "Improved Skirmish",
+      "name": "Improved Skirmish",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General",
+          "Scout",
+          "Fighter"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cc_minmax:feat:travel_devotion",
+      "source": "cc_minmax",
+      "key": "Travel Devotion",
+      "name": "Travel Devotion",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "Domain",
+          "General"
+        ],
+        "repeatable": true
+      }
+    },
+    {
+      "id": "35e:cc_minmax:feat:knowledge_devotion",
+      "source": "cc_minmax",
+      "key": "Knowledge Devotion",
+      "name": "Knowledge Devotion",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Arcana)",
+                "is_type": false,
+                "min_ranks": 5
+              }
+            ],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "Domain",
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:drg_minmax:feat:greater_manyshot",
+      "source": "drg_minmax",
+      "key": "Greater Manyshot",
+      "name": "Greater Manyshot",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 6
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Manyshot"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Point Blank Shot"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Rapid Shot"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General",
+          "Fighter"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:lom_minmax:feat:mindsight",
+      "source": "lom_minmax",
+      "key": "Mindsight",
+      "name": "Mindsight",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:phb2_minmax:feat:arcane_thesis",
+      "source": "phb2_minmax",
+      "key": "Arcane Thesis",
+      "name": "Arcane Thesis",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Arcana)",
+                "is_type": false,
+                "min_ranks": 9
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "spell_type": {
+            "specs": [
+              {
+                "spell_type": "Arcane",
+                "min_level": 1
+              }
+            ],
+            "count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": true
+      }
+    },
+    {
+      "id": "35e:rotd_minmax:feat:practical_metamagic",
+      "source": "rotd_minmax",
+      "key": "Practical Metamagic",
+      "name": "Practical Metamagic",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Spellcraft",
+                "is_type": false,
+                "min_ranks": 8
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "type",
+                "value": "Metamagic"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "Metamagic"
+        ],
+        "repeatable": true
+      }
+    },
+    {
+      "id": "35e:drg_minmax:feat:easy_metamagic",
+      "source": "drg_minmax",
+      "key": "Easy Metamagic",
+      "name": "Easy Metamagic",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "type",
+                "value": "Metamagic"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "Metamagic"
+        ],
+        "repeatable": true
+      }
+    },
+    {
+      "id": "35e:car_minmax:feat:twin_spell",
+      "source": "car_minmax",
+      "key": "Twin Spell",
+      "name": "Twin Spell",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "type",
+                "value": "Metamagic"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "Metamagic"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:car_minmax:feat:energy_admixture",
+      "source": "car_minmax",
+      "key": "Energy Admixture",
+      "name": "Energy Admixture",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Arcana)",
+                "is_type": false,
+                "min_ranks": 5
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Spellcraft",
+                "is_type": false,
+                "min_ranks": 5
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Energy Substitution"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "Metamagic"
+        ],
+        "repeatable": true
+      }
+    },
+    {
+      "id": "35e:car_minmax:feat:split_ray",
+      "source": "car_minmax",
+      "key": "Split Ray",
+      "name": "Split Ray",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "type",
+                "value": "Metamagic"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "Metamagic"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:lm_minmax:feat:fell_drain",
+      "source": "lm_minmax",
+      "key": "Fell Drain",
+      "name": "Fell Drain",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "Metamagic"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:pgf_minmax:feat:signature_spell",
+      "source": "pgf_minmax",
+      "key": "Signature Spell",
+      "name": "Signature Spell",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Spell Mastery"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": true
+      }
+    },
+    {
+      "id": "35e:car_minmax:feat:cooperative_spell",
+      "source": "car_minmax",
+      "key": "Cooperative Spell",
+      "name": "Cooperative Spell",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "Metamagic"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cad_minmax:feat:ascetic_mage",
+      "source": "cad_minmax",
+      "key": "Ascetic Mage",
+      "name": "Ascetic Mage",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Improved Unarmed Strike"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cw_minmax:feat:divine_might",
+      "source": "cw_minmax",
+      "key": "Divine Might",
+      "name": "Divine Might",
+      "replaces_base": true,
+      "requirements": [
+        {
+          "stat": {
+            "stat": "STR",
+            "min": 13,
+            "max": null
+          }
+        },
+        {
+          "stat": {
+            "stat": "CHA",
+            "min": 13,
+            "max": null
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Power Attack"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "Divine",
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:xph_minmax:class:slayer",
+      "source": "xph_minmax",
+      "key": "Slayer",
+      "name": "Slayer",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 4
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Dungeoneering)",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Track"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "SlayerFavoredEnemyBonus",
+            "expression": "2+2*floor((ClassLevel_slayer-1)/3)"
+          },
+          "source": {
+            "source": "xph_minmax",
+            "line": null,
+            "rule_id": "35e:xph_minmax:slayer:slayerfavoredenemybonus",
+            "reason": "Slayer Favored Enemy bonus (+2/+4/+6/+8)"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "SlayerLucidBufferBonus",
+            "expression": "if(ClassLevel_slayer>=3,4,0)"
+          },
+          "source": {
+            "source": "xph_minmax",
+            "line": null,
+            "rule_id": "35e:xph_minmax:slayer:slayerlucidbufferbonus",
+            "reason": "Slayer Lucid Buffer +4 Will save bonus vs mind-affecting"
+          }
+        }
+      ],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "full",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 4,
+        "class_skills": [
+          "Bluff",
+          "Concentration",
+          "Knowledge (Dungeoneering)",
+          "Knowledge (Psionics)",
+          "Listen",
+          "Psicraft",
+          "Sense Motive",
+          "Spot",
+          "Survival"
+        ],
+        "advancement": [
+          {
+            "level": 2,
+            "scope": "psionic"
+          },
+          {
+            "level": 3,
+            "scope": "psionic"
+          },
+          {
+            "level": 4,
+            "scope": "psionic"
+          },
+          {
+            "level": 5,
+            "scope": "psionic"
+          },
+          {
+            "level": 6,
+            "scope": "psionic"
+          },
+          {
+            "level": 7,
+            "scope": "psionic"
+          },
+          {
+            "level": 8,
+            "scope": "psionic"
+          },
+          {
+            "level": 9,
+            "scope": "psionic"
+          },
+          {
+            "level": 10,
+            "scope": "psionic"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "Favored Enemy",
+              "values": {
+                "bonus": "2+2*floor((CLASSLEVEL-1)/3)"
+              }
+            },
+            {
+              "at_level": 3,
+              "name": "Lucid Buffer",
+              "values": {
+                "will_save_vs_mind_affecting": "4"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Favored Enemy +2, Enemy Sense, +0 Manifester",
+              "summary": "Sense psionic/aberration favored enemies within 60 ft; +2 weapon damage and skill bonus against them.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Brain Nausea, +1 Psionic Manifester Level",
+              "summary": "Mind flayers must succeed on Will save (DC 15 + Slayer level) to eat your brain; advances manifesting.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Lucid Buffer (+4 Will vs mind-affecting), +1 Psionic Manifester Level",
+              "summary": "+4 competence bonus on saving throws against all mind-affecting effects.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Favored Enemy +4, +1 Psionic Manifester Level",
+              "summary": "Favored Enemy bonus increases to +4.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 5,
+              "name": "+1 Psionic Manifester Level",
+              "summary": "Continues psionic manifesting progression.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Cerebral Blind, +1 Psionic Manifester Level",
+              "summary": "Protected from all devices, powers, and spells that detect, influence, or read emotions/thoughts or determine location (Mind Blank-like protection while psionically focused).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Favored Enemy +6, +1 Psionic Manifester Level",
+              "summary": "Favored Enemy bonus increases to +6.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Breach Power Resistance, +1 Psionic Manifester Level",
+              "summary": "Successful melee hit reduces favored enemy's Power Resistance by 10 for 1 round.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Cerebral Immunity, +1 Psionic Manifester Level",
+              "summary": "Immunity to all mind-affecting spells and powers while psionically focused (Mind Blank equivalent).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Favored Enemy +8, Blast Feedback, +1 Psionic Manifester Level",
+              "summary": "Favored Enemy bonus +8; reflect mental blast back on attacker.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:xph_minmax:class:elocater",
+      "source": "xph_minmax",
+      "key": "Elocater",
+      "name": "Elocater",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 3
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Concentration",
+                "is_type": false,
+                "min_ranks": 8
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Dodge"
+              },
+              {
+                "kind": "name",
+                "value": "Mobility"
+              },
+              {
+                "kind": "name",
+                "value": "Spring Attack"
+              }
+            ],
+            "excluded": [],
+            "min_count": 3
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "OpportunisticStrikeBonus",
+            "expression": "if(ClassLevel_elocater>=8,6,if(ClassLevel_elocater>=5,4,if(ClassLevel_elocater>=2,2,0)))"
+          },
+          "source": {
+            "source": "xph_minmax",
+            "line": null,
+            "rule_id": "35e:xph_minmax:elocater:opportunisticstrikebonus",
+            "reason": "Elocater Opportunistic Strike attack and damage bonus"
+          }
+        }
+      ],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 6,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "poor",
+        "reflex": "good",
+        "will": "good",
+        "skill_points": 6,
+        "class_skills": [
+          "Autohypnosis",
+          "Balance",
+          "Climb",
+          "Concentration",
+          "TYPE.Craft",
+          "Disable Device",
+          "Escape Artist",
+          "Hide",
+          "Jump",
+          "Knowledge (Local)",
+          "Knowledge (Psionics)",
+          "Listen",
+          "Move Silently",
+          "Open Lock",
+          "TYPE.Perform",
+          "TYPE.Profession",
+          "Psicraft",
+          "Search",
+          "Sleight of Hand",
+          "Spot",
+          "Swim",
+          "Tumble",
+          "Use Psionic Device",
+          "Use Rope"
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "psionic"
+          },
+          {
+            "level": 3,
+            "scope": "psionic"
+          },
+          {
+            "level": 4,
+            "scope": "psionic"
+          },
+          {
+            "level": 6,
+            "scope": "psionic"
+          },
+          {
+            "level": 7,
+            "scope": "psionic"
+          },
+          {
+            "level": 9,
+            "scope": "psionic"
+          },
+          {
+            "level": 10,
+            "scope": "psionic"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 2,
+              "name": "Opportunistic Strike",
+              "values": {
+                "bonus": "2+2*floor((CLASSLEVEL-2)/3)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Scorn Earth, Terminal Velocity, +1 Psionic Manifester Level",
+              "summary": "Float 1 ft above solid/liquid surfaces, ignoring terrain penalties; +1 manifesting level.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Opportunistic Strike +2, +0 Manifester",
+              "summary": "+2 insight bonus on attack and damage rolls when making an attack of opportunity or attacking an enemy just struck by an ally.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Dimension Step 1/day, +1 Psionic Manifester Level",
+              "summary": "Psionic Dimension Door 1/day as a standard action.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Flanker, +1 Psionic Manifester Level",
+              "summary": "Can flank from any adjacent square chosen at the start of turn.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Opportunistic Strike +4, +0 Manifester",
+              "summary": "Opportunistic Strike bonus increases to +4.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Transporter, +1 Psionic Manifester Level",
+              "summary": "Learn Psionic Teleport and Psionic Plane Shift as 3rd-level powers.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Capricious Step, +1 Psionic Manifester Level",
+              "summary": "Take an extra 5-foot step in any round you don't move.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Opportunistic Strike +6, +0 Manifester",
+              "summary": "Opportunistic Strike bonus increases to +6.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Dimension Spring Attack, +1 Psionic Manifester Level",
+              "summary": "Combine Dimension Step with Spring Attack up to 60 ft.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Accelerated Action, +1 Psionic Manifester Level",
+              "summary": "Spend 2 power points to gain +30 ft speed, +2 AC/Reflex, or an extra move/attack action for 1 round (up to 5 rounds/day).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:xph_minmax:class:cerebremancer",
+      "source": "xph_minmax",
+      "key": "Cerebremancer",
+      "name": "Cerebremancer",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Arcana)",
+                "is_type": false,
+                "min_ranks": 6
+              },
+              {
+                "name": "Knowledge (Psionics)",
+                "is_type": false,
+                "min_ranks": 6
+              }
+            ],
+            "min_count": 2
+          }
+        },
+        {
+          "spell_type": {
+            "specs": [
+              {
+                "spell_type": "Arcane",
+                "min_level": 2
+              }
+            ],
+            "count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 4,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "half",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Concentration",
+          "TYPE.Craft",
+          "Decipher Script",
+          "Knowledge (Arcana)",
+          "Knowledge (Psionics)",
+          "TYPE.Profession",
+          "Psicraft",
+          "Spellcraft"
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "arcane"
+          },
+          {
+            "level": 2,
+            "scope": "arcane"
+          },
+          {
+            "level": 3,
+            "scope": "arcane"
+          },
+          {
+            "level": 4,
+            "scope": "arcane"
+          },
+          {
+            "level": 5,
+            "scope": "arcane"
+          },
+          {
+            "level": 6,
+            "scope": "arcane"
+          },
+          {
+            "level": 7,
+            "scope": "arcane"
+          },
+          {
+            "level": 8,
+            "scope": "arcane"
+          },
+          {
+            "level": 9,
+            "scope": "arcane"
+          },
+          {
+            "level": 10,
+            "scope": "arcane"
+          },
+          {
+            "level": 1,
+            "scope": "psionic"
+          },
+          {
+            "level": 2,
+            "scope": "psionic"
+          },
+          {
+            "level": 3,
+            "scope": "psionic"
+          },
+          {
+            "level": 4,
+            "scope": "psionic"
+          },
+          {
+            "level": 5,
+            "scope": "psionic"
+          },
+          {
+            "level": 6,
+            "scope": "psionic"
+          },
+          {
+            "level": 7,
+            "scope": "psionic"
+          },
+          {
+            "level": 8,
+            "scope": "psionic"
+          },
+          {
+            "level": 9,
+            "scope": "psionic"
+          },
+          {
+            "level": 10,
+            "scope": "psionic"
+          }
+        ],
+        "magic": {
+          "progression": [
+            {
+              "level": 1,
+              "name": "+1 Arcane Spellcaster Level / +1 Psionic Manifester Level",
+              "summary": "Simultaneously advances both arcane spellcasting and psionic manifesting.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 2,
+              "name": "+1 Arcane Spellcaster Level / +1 Psionic Manifester Level",
+              "summary": "Simultaneously advances both arcane spellcasting and psionic manifesting.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 3,
+              "name": "+1 Arcane Spellcaster Level / +1 Psionic Manifester Level",
+              "summary": "Simultaneously advances both arcane spellcasting and psionic manifesting.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 4,
+              "name": "+1 Arcane Spellcaster Level / +1 Psionic Manifester Level",
+              "summary": "Simultaneously advances both arcane spellcasting and psionic manifesting.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 5,
+              "name": "+1 Arcane Spellcaster Level / +1 Psionic Manifester Level",
+              "summary": "Simultaneously advances both arcane spellcasting and psionic manifesting.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 6,
+              "name": "+1 Arcane Spellcaster Level / +1 Psionic Manifester Level",
+              "summary": "Simultaneously advances both arcane spellcasting and psionic manifesting.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 7,
+              "name": "+1 Arcane Spellcaster Level / +1 Psionic Manifester Level",
+              "summary": "Simultaneously advances both arcane spellcasting and psionic manifesting.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 8,
+              "name": "+1 Arcane Spellcaster Level / +1 Psionic Manifester Level",
+              "summary": "Simultaneously advances both arcane spellcasting and psionic manifesting.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 9,
+              "name": "+1 Arcane Spellcaster Level / +1 Psionic Manifester Level",
+              "summary": "Simultaneously advances both arcane spellcasting and psionic manifesting.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 10,
+              "name": "+1 Arcane Spellcaster Level / +1 Psionic Manifester Level, Weave Energy",
+              "summary": "Simultaneously advances both arcane spellcasting and psionic manifesting.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:tob_minmax:class:jade_phoenix_mage",
+      "source": "tob_minmax",
+      "key": "Jade Phoenix Mage",
+      "name": "Jade Phoenix Mage",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "alignment": {
+            "allowed": [
+              "LG",
+              "NG",
+              "CG",
+              "LN",
+              "TN",
+              "CN"
+            ]
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Concentration",
+                "is_type": false,
+                "min_ranks": 9
+              },
+              {
+                "name": "Knowledge (Arcana)",
+                "is_type": false,
+                "min_ranks": 2
+              },
+              {
+                "name": "Knowledge (History)",
+                "is_type": false,
+                "min_ranks": 2
+              }
+            ],
+            "min_count": 3
+          }
+        },
+        {
+          "spell_type": {
+            "specs": [
+              {
+                "spell_type": "Arcane",
+                "min_level": 2
+              }
+            ],
+            "count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "JadePhoenixMysticStanceDR",
+            "expression": "if(ClassLevel_jade_20phoenix_20mage>=10,10,if(ClassLevel_jade_20phoenix_20mage>=8,8,if(ClassLevel_jade_20phoenix_20mage>=6,6,if(ClassLevel_jade_20phoenix_20mage>=4,4,if(ClassLevel_jade_20phoenix_20mage>=2,2,0)))))"
+          },
+          "source": {
+            "source": "tob_minmax",
+            "line": null,
+            "rule_id": "35e:tob_minmax:jade_20phoenix_20mage:jadephoenixmysticstancedr",
+            "reason": "Jade Phoenix Mage Mystic Phoenix Stance DR/evil"
+          }
+        }
+      ],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 6,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "full",
+        "fortitude": "good",
+        "reflex": "poor",
+        "will": "poor",
+        "skill_points": 2,
+        "class_skills": [
+          "Concentration",
+          "TYPE.Craft",
+          "Diplomacy",
+          "Intimidate",
+          "Jump",
+          "TYPE.Knowledge",
+          "Martial Lore",
+          "TYPE.Profession",
+          "Sense Motive",
+          "Spellcraft",
+          "Tumble"
+        ],
+        "advancement": [
+          {
+            "level": 2,
+            "scope": "arcane"
+          },
+          {
+            "level": 3,
+            "scope": "arcane"
+          },
+          {
+            "level": 4,
+            "scope": "arcane"
+          },
+          {
+            "level": 5,
+            "scope": "arcane"
+          },
+          {
+            "level": 7,
+            "scope": "arcane"
+          },
+          {
+            "level": 8,
+            "scope": "arcane"
+          },
+          {
+            "level": 9,
+            "scope": "arcane"
+          },
+          {
+            "level": 10,
+            "scope": "arcane"
+          }
+        ],
+        "magic": {
+          "martial": {
+            "disciplines": [
+              "Desert Wind",
+              "Devoted Spirit"
+            ],
+            "prestige": true,
+            "levels": {
+              "1": {
+                "known": 1,
+                "readied": 0,
+                "stances": 0
+              },
+              "2": {
+                "known": 0,
+                "readied": 0,
+                "stances": 0
+              },
+              "3": {
+                "known": 1,
+                "readied": 1,
+                "stances": 0
+              },
+              "4": {
+                "known": 0,
+                "readied": 0,
+                "stances": 0
+              },
+              "5": {
+                "known": 1,
+                "readied": 0,
+                "stances": 1
+              },
+              "6": {
+                "known": 0,
+                "readied": 1,
+                "stances": 0
+              },
+              "7": {
+                "known": 1,
+                "readied": 0,
+                "stances": 0
+              },
+              "8": {
+                "known": 0,
+                "readied": 0,
+                "stances": 0
+              },
+              "9": {
+                "known": 1,
+                "readied": 1,
+                "stances": 0
+              },
+              "10": {
+                "known": 0,
+                "readied": 0,
+                "stances": 0
+              }
+            }
+          },
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "Arcane Wrath",
+              "values": {
+                "attack_bonus": "4",
+                "d10_per_spell_level": "1"
+              }
+            },
+            {
+              "at_level": 2,
+              "name": "Mystic Phoenix Stance",
+              "values": {
+                "caster_level_bonus": "1",
+                "dr_evil": "2*floor(CLASSLEVEL/2)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Arcane Wrath, Rite of Waking, +1 Maneuver Known",
+              "summary": "Sacrifice an arcane spell/slot as a swift action for +4 attack and +1d10 damage per spell level; +2 competence on Knowledge checks and saves vs fear/death.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Mystic Phoenix Stance, +1 Arcane Spellcaster Level",
+              "summary": "Expend a martial stance to gain +1 AC per allies, +1 caster level, and DR 2/evil (up to 10/evil at L10).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 3,
+              "name": "+1 Maneuver Known, +1 Readied, +1 Arcane Spellcaster Level",
+              "summary": "Advances martial maneuvers and arcane spellcasting.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Empowering Strike, +1 Arcane Spellcaster Level",
+              "summary": "1/encounter after hitting with a martial strike, next spell cast before end of next turn is automatically Empowered without slot increase.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 5,
+              "name": "+1 Maneuver Known, +1 Stance Known, +1 Arcane Spellcaster Level",
+              "summary": "Gains a new stance and advances arcane spellcasting.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Firebird Stance, Jade Phoenix Master, +1 Readied, +0 Spellcaster",
+              "summary": "Gain Fire resistance 20 and +3 CL on fire spells while in Firebird Stance; +1 initiator level to Desert Wind/Devoted Spirit.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 7,
+              "name": "+1 Maneuver Known, +1 Arcane Spellcaster Level",
+              "summary": "Advances martial maneuvers and arcane spellcasting.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Quickening Strike, +1 Arcane Spellcaster Level",
+              "summary": "1/encounter after hitting with a martial strike, next spell cast (up to caster level / 2) is automatically Quickened as a free action.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 9,
+              "name": "+1 Maneuver Known, +1 Readied, +1 Arcane Spellcaster Level",
+              "summary": "Advances martial maneuvers and arcane spellcasting.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Emerald Immolation, +1 Arcane Spellcaster Level",
+              "summary": "1/week explode in a 20-ft radius for 20d6 fire/divine damage (dismissing extraplanar creatures) and reform healed in 1d6 rounds.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:tob_minmax:class:master_of_nine",
+      "source": "tob_minmax",
+      "key": "Master of Nine",
+      "name": "Master of Nine",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Adaptive Style"
+              },
+              {
+                "kind": "name",
+                "value": "Blind-Fight"
+              },
+              {
+                "kind": "name",
+                "value": "Dodge"
+              },
+              {
+                "kind": "name",
+                "value": "Improved Initiative"
+              },
+              {
+                "kind": "name",
+                "value": "Improved Unarmed Strike"
+              }
+            ],
+            "excluded": [],
+            "min_count": 5
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "MasterOfNineDCBonus",
+            "expression": "if(ClassLevel_master_20of_20nine>=3,1,0)"
+          },
+          "source": {
+            "source": "tob_minmax",
+            "line": null,
+            "rule_id": "35e:tob_minmax:master_20of_20nine:masterofninedcbonus",
+            "reason": "Master of Nine Perfect Form +1 maneuver save DC"
+          }
+        }
+      ],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 5,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 6,
+        "class_skills": [
+          "Balance",
+          "Climb",
+          "Concentration",
+          "TYPE.Craft",
+          "Diplomacy",
+          "Disguise",
+          "Escape Artist",
+          "Hide",
+          "Intimidate",
+          "Jump",
+          "Knowledge (History)",
+          "Knowledge (Local)",
+          "Knowledge (Nobility and Royalty)",
+          "Listen",
+          "Martial Lore",
+          "Move Silently",
+          "Ride",
+          "Sense Motive",
+          "Spot",
+          "Swim",
+          "Tumble"
+        ],
+        "advancement": [],
+        "magic": {
+          "martial": {
+            "disciplines": [
+              "Desert Wind",
+              "Devoted Spirit",
+              "Diamond Mind",
+              "Iron Heart",
+              "Setting Sun",
+              "Shadow Hand",
+              "Stone Dragon",
+              "Tiger Claw",
+              "White Raven"
+            ],
+            "prestige": true,
+            "levels": {
+              "1": {
+                "known": 2,
+                "readied": 1,
+                "stances": 0
+              },
+              "2": {
+                "known": 1,
+                "readied": 1,
+                "stances": 1
+              },
+              "3": {
+                "known": 2,
+                "readied": 1,
+                "stances": 0
+              },
+              "4": {
+                "known": 1,
+                "readied": 1,
+                "stances": 1
+              },
+              "5": {
+                "known": 2,
+                "readied": 1,
+                "stances": 0
+              }
+            }
+          },
+          "feature_values": [
+            {
+              "at_level": 2,
+              "name": "Dual Stance",
+              "values": {
+                "rounds_per_day": "2*CLASSLEVEL"
+              }
+            },
+            {
+              "at_level": 3,
+              "name": "Perfect Form",
+              "values": {
+                "maneuver_dc_bonus": "1"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "+2 Maneuvers Known, +1 Readied (All 9 Disciplines)",
+              "summary": "Learn maneuvers from any of the nine martial disciplines.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Dual Stance, +1 Maneuver Known, +1 Readied, +1 Stance Known",
+              "summary": "Maintain two stances simultaneously for up to 2 rounds per class level per day.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Perfect Form (+1 Maneuver DC), +2 Maneuvers Known, +1 Readied",
+              "summary": "Save DCs of all martial maneuvers you initiate increase by +1.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Counter Stance, +1 Maneuver Known, +1 Readied, +1 Stance Known",
+              "summary": "Whenever you initiate a counter maneuver, you can switch stances as part of the same immediate action.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Mastery of Nine, +2 Maneuvers Known, +1 Readied",
+              "summary": "+2 insight bonus on attack rolls and +2 damage per different discipline from which you have readied maneuvers.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:tob_minmax:class:eternal_blade",
+      "source": "tob_minmax",
+      "key": "Eternal Blade",
+      "name": "Eternal Blade",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 10
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Weapon Focus"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "EternalTrainingUses",
+            "expression": "floor((ClassLevel_eternal_20blade+1)/2)"
+          },
+          "source": {
+            "source": "tob_minmax",
+            "line": null,
+            "rule_id": "35e:tob_minmax:eternal_20blade:eternaltraininguses",
+            "reason": "Eternal Blade Eternal Training uses per day"
+          }
+        }
+      ],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 10,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "full",
+        "fortitude": "good",
+        "reflex": "poor",
+        "will": "poor",
+        "skill_points": 2,
+        "class_skills": [
+          "Balance",
+          "Concentration",
+          "TYPE.Craft",
+          "Diplomacy",
+          "Intimidate",
+          "Jump",
+          "Knowledge (History)",
+          "Knowledge (Nobility and Royalty)",
+          "Martial Lore",
+          "Ride",
+          "Spot",
+          "Swim",
+          "Tumble"
+        ],
+        "advancement": [],
+        "magic": {
+          "martial": {
+            "disciplines": [
+              "Devoted Spirit",
+              "Diamond Mind",
+              "Iron Heart",
+              "White Raven"
+            ],
+            "prestige": true,
+            "levels": {
+              "1": {
+                "known": 1,
+                "readied": 0,
+                "stances": 0
+              },
+              "2": {
+                "known": 0,
+                "readied": 0,
+                "stances": 0
+              },
+              "3": {
+                "known": 1,
+                "readied": 1,
+                "stances": 0
+              },
+              "4": {
+                "known": 0,
+                "readied": 0,
+                "stances": 0
+              },
+              "5": {
+                "known": 1,
+                "readied": 0,
+                "stances": 1
+              },
+              "6": {
+                "known": 0,
+                "readied": 1,
+                "stances": 0
+              },
+              "7": {
+                "known": 1,
+                "readied": 0,
+                "stances": 0
+              },
+              "8": {
+                "known": 0,
+                "readied": 0,
+                "stances": 0
+              },
+              "9": {
+                "known": 1,
+                "readied": 1,
+                "stances": 0
+              },
+              "10": {
+                "known": 0,
+                "readied": 0,
+                "stances": 0
+              }
+            }
+          },
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "Eternal Training",
+              "values": {
+                "bonus": "max(INT,0)"
+              },
+              "daily_uses": "floor((CLASSLEVEL+1)/2)"
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Blade Guide, Eternal Training 1/day, +1 Maneuver Known",
+              "summary": "Add INT modifier to melee attack and damage against a chosen creature type for 1 encounter, plus learn an extra Devoted Spirit/Diamond Mind maneuver.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Guided Strike",
+              "summary": "Swift action: melee attacks ignore all Damage Reduction this turn.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Armored Uncanny Dodge, Eternal Training 2/day, +1 Maneuver Known, +1 Readied",
+              "summary": "Retain DEX to AC in any armor; Eternal Training 2/day.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Eternal Knowledge",
+              "summary": "Add Eternal Blade level + INT modifier to Knowledge checks via Blade Guide.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Eternal Training 3/day, +1 Maneuver Known, +1 Stance Known",
+              "summary": "Eternal Training 3/day; learn a new stance.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Defensive Insight, +1 Readied",
+              "summary": "Swift action: gain insight bonus to AC equal to INT modifier for 1 round.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Eternal Training 4/day, +1 Maneuver Known",
+              "summary": "Eternal Training 4/day.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Tactical Insight",
+              "summary": "Swift action: melee hit grants adjacent allies an immediate melee attack or 5-foot step.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Eternal Training 5/day, +1 Maneuver Known, +1 Readied",
+              "summary": "Eternal Training 5/day.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Island in Time",
+              "summary": "1/encounter take an entire extra turn as an immediate action.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:cd_minmax:class:divine_oracle",
+      "source": "cd_minmax",
+      "key": "Divine Oracle",
+      "name": "Divine Oracle",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Religion)",
+                "is_type": false,
+                "min_ranks": 8
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Skill Focus"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "DivineOracleTrapSense",
+            "expression": "floor(ClassLevel_divine_20oracle/3)"
+          },
+          "source": {
+            "source": "cd_minmax",
+            "line": null,
+            "rule_id": "35e:cd_minmax:divine_20oracle:divineoracletrapsense",
+            "reason": "Divine Oracle Trap Sense bonus (+1/+2/+3)"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "PrescientSenseHeavyEvasion",
+            "expression": "if(ClassLevel_divine_20oracle>=2,1,0)"
+          },
+          "source": {
+            "source": "cd_minmax",
+            "line": null,
+            "rule_id": "35e:cd_minmax:divine_20oracle:prescientsenseheavyevasion",
+            "reason": "Divine Oracle Prescient Sense (Evasion in any armor)"
+          }
+        }
+      ],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 6,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "half",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Concentration",
+          "TYPE.Craft",
+          "Heal",
+          "Intimidate",
+          "TYPE.Knowledge",
+          "TYPE.Profession",
+          "Sense Motive",
+          "Spellcraft"
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "any"
+          },
+          {
+            "level": 2,
+            "scope": "any"
+          },
+          {
+            "level": 3,
+            "scope": "any"
+          },
+          {
+            "level": 4,
+            "scope": "any"
+          },
+          {
+            "level": 5,
+            "scope": "any"
+          },
+          {
+            "level": 6,
+            "scope": "any"
+          },
+          {
+            "level": 7,
+            "scope": "any"
+          },
+          {
+            "level": 8,
+            "scope": "any"
+          },
+          {
+            "level": 9,
+            "scope": "any"
+          },
+          {
+            "level": 10,
+            "scope": "any"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "Scry Bonus",
+              "values": {
+                "dc_bonus": "1"
+              }
+            },
+            {
+              "at_level": 2,
+              "name": "Prescient Sense",
+              "values": {
+                "evasion_any_armor": "1"
+              }
+            },
+            {
+              "at_level": 3,
+              "name": "Trap Sense",
+              "values": {
+                "bonus": "floor(CLASSLEVEL/3)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Oracle Domain, Scry Bonus (+1 DC), +1 Spellcaster Level",
+              "summary": "Gains the Oracle bonus domain (+2 CL on Divination spells) and +1 save DC on scrying spells.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Prescient Sense (Evasion in Any Armor), +1 Spellcaster Level",
+              "summary": "Take no damage on successful Reflex saves for half damage, even while wearing medium or heavy armor.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Trap Sense +1, +1 Spellcaster Level",
+              "summary": "+1 bonus on Reflex saves and AC against traps.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Divination Enhancement, +1 Spellcaster Level",
+              "summary": "Roll twice on Augury and Divination percentage checks.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Uncanny Dodge, +1 Spellcaster Level",
+              "summary": "Retain DEX bonus to AC when flat-footed.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Trap Sense +2, +1 Spellcaster Level",
+              "summary": "Trap Sense bonus increases to +2.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Improved Uncanny Dodge, +1 Spellcaster Level",
+              "summary": "Cannot be flanked.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 8,
+              "name": "+1 Spellcaster Level",
+              "summary": "Continues full spellcasting progression.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Trap Sense +3, +1 Spellcaster Level",
+              "summary": "Trap Sense bonus increases to +3.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Immune to Surprise, +1 Spellcaster Level",
+              "summary": "Never surprised; can always act in the surprise round.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:cpsi_minmax:feat:practiced_manifester",
+      "source": "cpsi_minmax",
+      "key": "Practiced Manifester",
+      "name": "Practiced Manifester",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Psicraft",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "Psionic",
+          "General"
+        ],
+        "repeatable": true
+      }
+    },
+    {
+      "id": "35e:xph_minmax:feat:overchannel",
+      "source": "xph_minmax",
+      "key": "Overchannel",
+      "name": "Overchannel",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "Psionic",
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:xph_minmax:feat:talented",
+      "source": "xph_minmax",
+      "key": "Talented",
+      "name": "Talented",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Overchannel"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "Psionic",
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:xph_minmax:feat:psionic_meditation",
+      "source": "xph_minmax",
+      "key": "Psionic Meditation",
+      "name": "Psionic Meditation",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "stat": {
+            "stat": "WIS",
+            "min": 13,
+            "max": null
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Concentration",
+                "is_type": false,
+                "min_ranks": 7
+              }
+            ],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "Psionic",
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cpsi_minmax:feat:linked_power",
+      "source": "cpsi_minmax",
+      "key": "Linked Power",
+      "name": "Linked Power",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "Metapsionic",
+          "Psionic",
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:xph_minmax:feat:expanded_knowledge",
+      "source": "xph_minmax",
+      "key": "Expanded Knowledge",
+      "name": "Expanded Knowledge",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "Psionic",
+          "General"
+        ],
+        "repeatable": true
+      }
+    },
+    {
+      "id": "35e:drac_minmax:feat:rapidstrike",
+      "source": "drac_minmax",
+      "key": "Rapidstrike",
+      "name": "Rapidstrike",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 10
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:drac_minmax:feat:improved_rapidstrike",
+      "source": "drac_minmax",
+      "key": "Improved Rapidstrike",
+      "name": "Improved Rapidstrike",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 15
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Rapidstrike"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:phb2_minmax:feat:robilar's_gambit",
+      "source": "phb2_minmax",
+      "key": "Robilar's Gambit",
+      "name": "Robilar's Gambit",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 12
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Combat Reflexes"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General",
+          "Fighter"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cw_minmax:feat:karmic_strike",
+      "source": "cw_minmax",
+      "key": "Karmic Strike",
+      "name": "Karmic Strike",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "stat": {
+            "stat": "DEX",
+            "min": 13,
+            "max": null
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Combat Expertise"
+              },
+              {
+                "kind": "name",
+                "value": "Dodge"
+              }
+            ],
+            "excluded": [],
+            "min_count": 2
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:xph_minmax:feat:stand_still",
+      "source": "xph_minmax",
+      "key": "Stand Still",
+      "name": "Stand Still",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "stat": {
+            "stat": "STR",
+            "min": 13,
+            "max": null
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Combat Reflexes"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General",
+          "Fighter"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:tob_minmax:feat:adaptive_style",
+      "source": "tob_minmax",
+      "key": "Adaptive Style",
+      "name": "Adaptive Style",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:tob_minmax:feat:extra_granted_maneuver",
+      "source": "tob_minmax",
+      "key": "Extra Granted Maneuver",
+      "name": "Extra Granted Maneuver",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:lom_minmax:feat:ocular_spell",
+      "source": "lom_minmax",
+      "key": "Ocular Spell",
+      "name": "Ocular Spell",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "Metamagic"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:city_minmax:feat:invisible_spell",
+      "source": "city_minmax",
+      "key": "Invisible Spell",
+      "name": "Invisible Spell",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "Metamagic"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cd_minmax:feat:reach_spell",
+      "source": "cd_minmax",
+      "key": "Reach Spell",
+      "name": "Reach Spell",
+      "replaces_base": true,
+      "requirements": [],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "Metamagic"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cm_minmax:feat:metamagic_school_focus",
+      "source": "cm_minmax",
+      "key": "Metamagic School Focus",
+      "name": "Metamagic School Focus",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Spell Focus"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cd_minmax:feat:extra_turning",
+      "source": "cd_minmax",
+      "key": "Extra Turning",
+      "name": "Extra Turning",
+      "replaces_base": true,
+      "requirements": [],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": true
+      }
+    }
+  ]
+}

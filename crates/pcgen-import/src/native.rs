@@ -212,14 +212,20 @@ pub struct SpellSlotRow {
 #[serde(rename_all = "snake_case")]
 pub enum AdvancementScope {
     Arcane,
+    ArcanePrepared,
+    ArcaneSpontaneous,
     Divine,
+    Psionic,
     Any,
 }
 impl AdvancementScope {
     fn name(&self) -> &'static str {
         match self {
             Self::Arcane => "Arcane",
+            Self::ArcanePrepared => "ArcanePrepared",
+            Self::ArcaneSpontaneous => "ArcaneSpontaneous",
             Self::Divine => "Divine",
+            Self::Psionic => "Psionic",
             Self::Any => "SPELLCASTER",
         }
     }

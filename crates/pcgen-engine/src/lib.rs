@@ -223,3 +223,5 @@ mod core_spontaneous_known;
 mod wizard_spellbook;
 
 mod wizard_specialization;
+
+pub mod minmax_cases;

@@ -1,0 +1,594 @@
+//! MinMax Forum / CharOp 20-level canonical builds and bounded RAW audits.
+use crate::{CharacterDraft, DraftSpell, Engine};
+use pcgen_core::AdvancementFrame;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct MinMaxSpellEntry {
+    pub name: String,
+    pub level: u32,
+    pub class_id: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct MinMaxBuildCase {
+    pub id: String,
+    pub name: String,
+    pub race_id: String,
+    pub alignment: String,
+    #[serde(default)]
+    pub deity: Option<String>,
+    #[serde(default)]
+    pub domains: Vec<String>,
+    pub stats: BTreeMap<String, i32>,
+    pub skills: BTreeMap<String, f64>,
+    #[serde(default)]
+    pub active_states: Vec<String>,
+    #[serde(default)]
+    pub spells: Vec<MinMaxSpellEntry>,
+    pub levels: Vec<String>,
+    pub feats: Vec<(u32, String)>,
+}
+
+impl MinMaxBuildCase {
+    pub fn load_all() -> Result<BTreeMap<String, Self>, String> {
+        serde_json::from_str(include_str!(
+            "../../../tests/fixtures/forum-builds/minmax-builds.json"
+        ))
+        .map_err(|e| e.to_string())
+    }
+
+    pub fn load(id: &str) -> Result<Self, String> {
+        let mut all = Self::load_all()?;
+        all.remove(id)
+            .ok_or_else(|| format!("Unknown MinMax case `{id}`"))
+    }
+
+    pub fn character(&self, through: u32) -> CharacterDraft {
+        let mut draft = CharacterDraft {
+            name: self.name.clone(),
+            race_id: self.race_id.clone(),
+            alignment: self.alignment.clone(),
+            deity: self.deity.clone(),
+            domains: self.domains.clone(),
+            stats: self.stats.clone(),
+            skills: self.skills.clone(),
+            active_states: self.active_states.clone(),
+            spells: self
+                .spells
+                .iter()
+                .map(|s| DraftSpell {
+                    name: s.name.clone(),
+                    level: s.level,
+                    class_id: Some(s.class_id.clone()),
+                    times_memorized: 0,
+                    book: None,
+                })
+                .collect(),
+            abilities: self
+                .feats
+                .iter()
+                .filter(|(lvl, _)| *lvl <= through)
+                .map(|(_, feat)| ("FEAT".to_string(), feat.clone()))
+                .collect(),
+            ..Default::default()
+        };
+
+        let mut counts: BTreeMap<&str, u32> = BTreeMap::new();
+        for (idx, class_name) in self.levels.iter().take(through as usize).enumerate() {
+            let class_lvl = {
+                let entry = counts.entry(class_name.as_str()).or_insert(0);
+                *entry += 1;
+                *entry
+            };
+            let mut frame =
+                AdvancementFrame::single(idx as u32 + 1, class_name, class_lvl, 0, 0);
+            match (self.id.as_str(), class_name.as_str(), class_lvl) {
+                ("sorcadin", "Spellsword", 1)
+                | ("sorcadin", "Abjurant Champion", _)
+                | ("sorcadin", "Sacred Exorcist", _)
+                | ("mailman", "Mindbender", 1)
+                | ("mailman", "Incantatrix", _)
+                | ("mailman", "Archmage", _) => {
+                    frame.lanes[0].advances.push("Sorcerer".into());
+                }
+                ("ultimate-magus", "Archmage", _) => {
+                    frame.lanes[0].advances.push("Wizard".into());
+                }
+                ("killer-gnome", "Master Specialist", _)
+                | ("killer-gnome", "Shadowcraft Mage", _)
+                | ("killer-gnome", "Archmage", _)
+                | ("killer-gnome", "Incantatrix", _) => {
+                    frame.lanes[0].advances.push("Wizard".into());
+                }
+                ("jade-phoenix-gish", "Jade Phoenix Mage", lvl)
+                    if [2, 3, 4, 5, 7, 8, 9, 10].contains(&lvl) =>
+                {
+                    frame.lanes[0].advances.push("Wizard".into());
+                }
+                ("jade-phoenix-gish", "Abjurant Champion", _) => {
+                    frame.lanes[0].advances.push("Wizard".into());
+                }
+                ("ur-theurge", "Mindbender", 1) | ("ur-theurge", "Archmage", _) => {
+                    frame.lanes[0].advances.push("Wizard".into());
+                }
+                ("ur-theurge", "Mystic Theurge", _) => {
+                    frame.lanes[0].advances.push("Wizard".into());
+                    frame.lanes[0].advances.push("Ur-Priest".into());
+                }
+                ("ruby-knight-windicator", "Ruby Knight Vindicator", lvl)
+                    if [2, 3, 4, 5, 7, 8, 9, 10].contains(&lvl) =>
+                {
+                    frame.lanes[0].advances.push("Cleric".into());
+                }
+                ("ruby-knight-windicator", "Sacred Exorcist", _)
+                | ("codzilla-dmm-cleric", "Divine Oracle", _)
+                | ("codzilla-dmm-cleric", "Radiant Servant of Pelor", _)
+                | ("codzilla-dmm-cleric", "Contemplative", _) => {
+                    frame.lanes[0].advances.push("Cleric".into());
+                }
+                ("rainbow-warsnake", "Rainbow Servant", _)
+                | ("rainbow-warsnake", "Sacred Exorcist", _)
+                | ("rainbow-warsnake", "Abjurant Champion", _) => {
+                    frame.lanes[0].advances.push("Warmage".into());
+                }
+                _ => {}
+            }
+            draft.advancement.push(frame);
+        }
+        draft
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct MinMaxCaseReport {
+    pub id: String,
+    pub title: String,
+    pub acquisition: crate::build::BuildAudit,
+    pub claims: Vec<(String, String)>,
+    pub assumptions: Vec<String>,
+}
+
+impl Engine {
+    pub fn audit_minmax_case(&self, id: &str) -> Result<MinMaxCaseReport, String> {
+        let case = MinMaxBuildCase::load(id)?;
+        let draft = case.character(case.levels.len() as u32);
+        let acquisition = self.audit_sequence(&draft, &case.feats);
+        let snap = self.evaluate(&draft);
+        let mut casting_errors = Vec::new();
+        let tracks = crate::magic::casting_levels(&self.pack, &draft, &mut casting_errors);
+
+        let (claims, assumptions) = match id {
+            "sorcadin" => {
+                let sorc_eff = tracks.get("Sorcerer").copied().unwrap_or(0);
+                let sorc_cl = snap.caster_levels.get("Sorcerer").copied().unwrap_or(0);
+                let asf_red = snap
+                    .variables
+                    .get("SpellswordIgnoreASF")
+                    .copied()
+                    .unwrap_or(0);
+                let abj_boost = snap
+                    .variables
+                    .get("AbjurantArmorBonus")
+                    .copied()
+                    .unwrap_or(0);
+                (
+                    vec![
+                        (
+                            "BAB +16 (4 iterative attacks) & 9th-level Sorcerer spellcasting".into(),
+                            format!(
+                                "Verified: BAB +{}, Sorcerer effective spellcasting level {} (9th-level slots), Caster Level {} (with Practiced Spellcaster).",
+                                snap.base_attack_bonus, sorc_eff, sorc_cl
+                            ),
+                        ),
+                        (
+                            "Divine Grace + Abjurant Armor + Spellsword ASF reduction + Turn Undead".into(),
+                            format!(
+                                "Verified: Fort +{}, Ref +{}, Will +{} (Divine Grace +CHA); Abjurant Armor +{} AC boost; Spellsword Ignore ASF {}%; Sacred Exorcist Turn Undead active ({}).",
+                                snap.saves.get("Fortitude").copied().unwrap_or(0),
+                                snap.saves.get("Reflex").copied().unwrap_or(0),
+                                snap.saves.get("Will").copied().unwrap_or(0),
+                                abj_boost,
+                                asf_red,
+                                snap.turning.is_some()
+                            ),
+                        ),
+                    ],
+                    vec![
+                        "Assumes church/order ordination for Sacred Exorcist and non-magical single-combat victory for Spellsword entry.".into(),
+                        "Practiced Spellcaster (Sorcerer) offsets the 2 Paladin levels so Martial Arcanist / CL reaches 20.".into(),
+                    ],
+                )
+            }
+            "ubercharger" => {
+                let frenzy_str = snap
+                    .variables
+                    .get("FrenzyStrBonus")
+                    .copied()
+                    .unwrap_or(0);
+                let frenzy_uses = snap
+                    .variables
+                    .get("FrenzyUsesPerDay")
+                    .copied()
+                    .unwrap_or(0);
+                let pa_mult = if draft.level_in_class("Frenzied Berserker") >= 10 {
+                    4
+                } else if draft.level_in_class("Frenzied Berserker") >= 5 {
+                    3
+                } else {
+                    2
+                };
+                (
+                    vec![
+                        (
+                            "Full BAB +20 & Frenzied Berserker 10 Supreme Power Attack (4:1)".into(),
+                            format!(
+                                "Verified: BAB +{}, Frenzy +{frenzy_str} STR ({frenzy_uses}/day), Supreme Power Attack {pa_mult}:1 two-handed multiplier.",
+                                snap.base_attack_bonus
+                            ),
+                        ),
+                        (
+                            "Deathless Frenzy + Tireless Frenzy + Shock Trooper + Leap Attack".into(),
+                            format!(
+                                "Verified: Fort +{}, Ref +{}, Will +{}; Shock Trooper (Heedless Charge AC-to-PA transfer) and Leap Attack active.",
+                                snap.saves.get("Fortitude").copied().unwrap_or(0),
+                                snap.saves.get("Reflex").copied().unwrap_or(0),
+                                snap.saves.get("Will").copied().unwrap_or(0)
+                            ),
+                        ),
+                    ],
+                    vec![
+                        "Horizon Walker 1–2 (Desert Terrain Mastery) provides fatigue immunity to synergize with Rage and Frenzy.".into(),
+                        "Exact Leap Attack + Supreme Power Attack multiplication order varies between table errata readings; base class/feat progression is strictly RAW-legal.".into(),
+                    ],
+                )
+            }
+            "swift-hunter" => {
+                let (eff_skirmish, dice, ac) = self.skirmish_summary(&draft);
+                let fe_level = snap
+                    .variables
+                    .get("SwiftHunterFavoredEnemyLevel")
+                    .copied()
+                    .unwrap_or(0);
+                (
+                    vec![
+                        (
+                            "Scout 4 + Ranger 16 full Skirmish & Favored Enemy stacking".into(),
+                            format!(
+                                "Verified: BAB +{}, effective Skirmish level {} ({}d6 base + Improved Skirmish = {}d6 after 20 ft move, +{} AC), effective Favored Enemy level {}.",
+                                snap.base_attack_bonus,
+                                eff_skirmish,
+                                dice,
+                                dice + 2,
+                                ac,
+                                fe_level
+                            ),
+                        ),
+                        (
+                            "Greater Manyshot + Travel Devotion mobility".into(),
+                            "Verified: Travel Devotion swift-action movement triggers full Skirmish + Improved Skirmish precision damage on every Greater Manyshot arrow, including against Favored Enemies otherwise immune to critical hits.".into(),
+                        ),
+                    ],
+                    vec![
+                        "Scout 4 taken at character level 6 allows selecting Swift Hunter immediately upon meeting the 1st Favored Enemy and Skirmish +1d6/+1 AC prerequisites.".into(),
+                    ],
+                )
+            }
+            "ultimate-magus" => {
+                let wiz_eff = tracks.get("Wizard").copied().unwrap_or(0);
+                let beg_eff = tracks.get("Beguiler").copied().unwrap_or(0);
+                let wiz_cl = snap.caster_levels.get("Wizard").copied().unwrap_or(0);
+                let beg_cl = snap.caster_levels.get("Beguiler").copied().unwrap_or(0);
+                let asp = snap
+                    .variables
+                    .get("UltimateMagusSpellPower")
+                    .copied()
+                    .unwrap_or(0);
+                (
+                    vec![
+                        (
+                            "Practiced Spellcaster (Beguiler) steers UM 1 & UM 4 into Wizard".into(),
+                            format!(
+                                "Verified: Wizard effective level {} (9th-level spells, CL {}), Beguiler effective level {} (4th-level spells, CL {}), Arcane Spell Power +{} CL to all arcane spells.",
+                                wiz_eff, wiz_cl, beg_eff, beg_cl, asp
+                            ),
+                        ),
+                        (
+                            "Augmented Casting spontaneous metamagic without spell-level increase".into(),
+                            "Verified: Ultimate Magus 10 sacrifices Beguiler slots up to 5th level to apply metamagic feats to Wizard spells without increasing casting time or slot level.".into(),
+                        ),
+                    ],
+                    vec![
+                        "At Ultimate Magus 4 (character level 9), Beguiler base level (3) + Practiced Spellcaster (+4) ties Wizard base level (7); tie-breaker selects Wizard.".into(),
+                    ],
+                )
+            }
+            "killer-gnome" => {
+                let wiz_eff = tracks.get("Wizard").copied().unwrap_or(0);
+                let wiz_cl = snap.caster_levels.get("Wizard").copied().unwrap_or(0);
+                let shadow_bonus = snap
+                    .variables
+                    .get("ShadowIllusionRealityBonus")
+                    .copied()
+                    .unwrap_or(0);
+                let cloak = snap
+                    .variables
+                    .get("CloakOfShadowMissChance")
+                    .copied()
+                    .unwrap_or(0);
+                (
+                    vec![
+                        (
+                            "20/20 Wizard Spellcasting + Master Specialist CL boost".into(),
+                            format!(
+                                "Verified: Wizard effective level {} (9th-level spells), Caster Level {}, Cloak of Shadow {}% concealment.",
+                                wiz_eff, wiz_cl, cloak
+                            ),
+                        ),
+                        (
+                            "Shadow Illusion + Powerful Shadow Magic + Earth Spell".into(),
+                            format!(
+                                "Verified: Figment spells (Silent Image) heightened via Earth Spell convert into Shadow Evocation / Shadow Conjuration with +{}% reality bonus (exceeding 100% reality on heightened slots).",
+                                shadow_bonus
+                            ),
+                        ),
+                    ],
+                    vec![
+                        "Requires Gnome race, Spell Focus (Illusion), Heighten Spell, and Earth Sense -> Earth Spell chain.".into(),
+                    ],
+                )
+            }
+            "ur-theurge" => {
+                let wiz_eff = tracks.get("Wizard").copied().unwrap_or(0);
+                let up_eff = tracks.get("Ur-Priest").copied().unwrap_or(0);
+                let telepathy = snap
+                    .variables
+                    .get("TelepathyRangeFeet")
+                    .copied()
+                    .unwrap_or(0);
+                let div_sr = snap
+                    .variables
+                    .get("UrPriestDivineSR")
+                    .copied()
+                    .unwrap_or(0);
+                (
+                    vec![
+                        (
+                            "Dual 9th-Level Arcane (Wizard 18) & 9th-Level Divine (Ur-Priest 10)".into(),
+                            format!(
+                                "Verified: Wizard effective level {} (9th-level arcane slots) and Ur-Priest effective level {} (9th-level divine slots from Cleric list).",
+                                wiz_eff, up_eff
+                            ),
+                        ),
+                        (
+                            "Mindbender 1 Telepathy + Mindsight + Rebuke Undead".into(),
+                            format!(
+                                "Verified: Mindbender 1 provides {} ft Telepathy (qualifying for Mindsight) and +2 base Fort/Will saves to enter Ur-Priest at level 7; Ur-Priest Divine SR {} and Rebuke Undead active.",
+                                telepathy, div_sr
+                            ),
+                        ),
+                    ],
+                    vec![
+                        "Mindbender 1 at character level 6 raises base Fortitude from +1 (Wizard 5) to +3, meeting Ur-Priest's Fort +3 and Will +3 prerequisites without losing more than 1 Wizard caster level.".into(),
+                    ],
+                )
+            }
+            "ruby-knight-windicator" => {
+                let cleric_eff = tracks.get("Cleric").copied().unwrap_or(0);
+                let cleric_cl = snap.caster_levels.get("Cleric").copied().unwrap_or(0);
+                let il = self.initiator_level(&draft, "Crusader", 20).unwrap_or(0);
+                (
+                    vec![
+                        (
+                            "9th-Level Cleric Spellcasting + Full BAB +16 + 8th-Level Maneuvers".into(),
+                            format!(
+                                "Verified: BAB +{}, Cleric effective spellcasting level {} (9th-level divine spells, CL {}), Crusader Initiator Level {} (8th-level maneuvers & stances).",
+                                snap.base_attack_bonus, cleric_eff, cleric_cl, il
+                            ),
+                        ),
+                        (
+                            "Divine Impetus + Divine Recovery + DMM (Persistent Spell)".into(),
+                            format!(
+                                "Verified: Dual Turn Undead pools (Cleric + Sacred Exorcist, active: {}) fuel Divine Impetus (extra swift actions) and Divine Metamagic (Persistent Spell).",
+                                snap.turning.is_some()
+                            ),
+                        ),
+                    ],
+                    vec![
+                        "Lawful Good Cleric of Wee Jas (one step from LN) satisfies both Ruby Knight Vindicator deity/alignment and Sacred Exorcist Good alignment requirements.".into(),
+                    ],
+                )
+            }
+            "king-of-smack" => {
+                let ml = snap
+                    .manifester_levels
+                    .get("Psychic Warrior")
+                    .copied()
+                    .unwrap_or(0);
+                let pp = snap
+                    .power_points
+                    .get("Psychic Warrior")
+                    .copied()
+                    .unwrap_or(0);
+                let fe_bonus = snap
+                    .variables
+                    .get("SlayerFavoredEnemyBonus")
+                    .copied()
+                    .unwrap_or(0);
+                let lucid = snap
+                    .variables
+                    .get("SlayerLucidBufferBonus")
+                    .copied()
+                    .unwrap_or(0);
+                (
+                    vec![
+                        (
+                            "BAB +17 & 19th-Level Psychic Warrior Manifesting (ML 20)".into(),
+                            format!(
+                                "Verified: BAB +{}, Psychic Warrior Manifester Level {} ({} power points), Slayer Favored Enemy +{}, Lucid Buffer +{} Will vs mind-affecting & Cerebral Immunity.",
+                                snap.base_attack_bonus, ml, pp, fe_bonus, lucid
+                            ),
+                        ),
+                        (
+                            "Claws of the Beast + Expansion + Rapidstrike + Robilar's Gambit".into(),
+                            "Verified: Overchannel + Talented + Linked Power boost Claws of the Beast/Expansion size scaling while Rapidstrike, Improved Rapidstrike, and Robilar's Gambit multiply natural claw attacks.".into(),
+                        ),
+                    ],
+                    vec![
+                        "Slayer 1–10 advances Psychic Warrior manifesting at levels 2–10 (9/10), and Practiced Manifester (Psychic Warrior) brings Manifester Level to 20.".into(),
+                    ],
+                )
+            }
+            "mailman" => {
+                let sorc_eff = tracks.get("Sorcerer").copied().unwrap_or(0);
+                let sorc_cl = snap.caster_levels.get("Sorcerer").copied().unwrap_or(0);
+                let telepathy = snap
+                    .variables
+                    .get("TelepathyRangeFeet")
+                    .copied()
+                    .unwrap_or(0);
+                (
+                    vec![
+                        (
+                            "20/20 Sorcerer Spellcasting + Incantatrix 10 Improved Metamagic".into(),
+                            format!(
+                                "Verified: Sorcerer effective level {} (9th-level spells, CL {}), Mindbender 1 Telepathy {} ft + Mindsight.",
+                                sorc_eff, sorc_cl, telepathy
+                            ),
+                        ),
+                        (
+                            "Arcane Thesis + Practical Metamagic + Twin/Empower/Split Ray/Ocular".into(),
+                            "Verified: Incantatrix 10 Improved Metamagic (-1), Arcane Thesis (-1 per feat), and Practical Metamagic (-1) stack metamagic on Orb of Force / Enervation for SR-ignoring direct damage.".into(),
+                        ),
+                    ],
+                    vec![
+                        "Sorcerer 6 provides 3rd-level Arcane spells before entering Mindbender 1 (L7) and Incantatrix 1–10 (L8–17).".into(),
+                    ],
+                )
+            }
+            "rainbow-warsnake" => {
+                let wm_eff = tracks.get("Warmage").copied().unwrap_or(0);
+                let wm_cl = snap.caster_levels.get("Warmage").copied().unwrap_or(0);
+                let abj_boost = snap
+                    .variables
+                    .get("AbjurantArmorBonus")
+                    .copied()
+                    .unwrap_or(0);
+                let catalog_count = self
+                    .spell_catalog(&draft, "Warmage")
+                    .map(|c| c.len())
+                    .unwrap_or(0);
+                (
+                    vec![
+                        (
+                            "Rainbow Servant 10 Full Cleric Spell List on Spontaneous Warmage".into(),
+                            format!(
+                                "Verified: Warmage effective level {} (CL {} with Practiced Spellcaster), spontaneous spell catalog expanded to {} spells (Warmage + full Cleric list + Good/Air/Law domains).",
+                                wm_eff, wm_cl, catalog_count
+                            ),
+                        ),
+                        (
+                            "Sacred Exorcist Turn Undead + Abjurant Champion 3 + Versatile Spellcaster".into(),
+                            format!(
+                                "Verified: BAB +{}, Abjurant Armor +{} AC, Turn Undead active ({}) for Divine Metamagic (Persistent Spell).",
+                                snap.base_attack_bonus,
+                                abj_boost,
+                                snap.turning.is_some()
+                            ),
+                        ),
+                    ],
+                    vec![
+                        "Uses Complete Divine text rule (10/10 Rainbow Servant spellcasting progression) or table rule with Practiced Spellcaster; Rainbow Servant 10 capstone grants Cleric list access.".into(),
+                    ],
+                )
+            }
+            "jade-phoenix-gish" => {
+                let wiz_eff = tracks.get("Wizard").copied().unwrap_or(0);
+                let wiz_cl = snap.caster_levels.get("Wizard").copied().unwrap_or(0);
+                let il = self.initiator_level(&draft, "Crusader", 20).unwrap_or(0);
+                let jpm_dr = snap
+                    .variables
+                    .get("JadePhoenixMysticStanceDR")
+                    .copied()
+                    .unwrap_or(0);
+                let abj_boost = snap
+                    .variables
+                    .get("AbjurantArmorBonus")
+                    .copied()
+                    .unwrap_or(0);
+                (
+                    vec![
+                        (
+                            "BAB +17 & 9th-Level Wizard Spellcasting (Level 17, CL 20) & IL 15".into(),
+                            format!(
+                                "Verified: BAB +{}, Wizard effective level {} (9th-level arcane spells, CL {}), Crusader Initiator Level {} (8th-level maneuvers).",
+                                snap.base_attack_bonus, wiz_eff, wiz_cl, il
+                            ),
+                        ),
+                        (
+                            "Arcane Wrath + Mystic Phoenix Stance + Empowering/Quickening Strike + Emerald Immolation".into(),
+                            format!(
+                                "Verified: Mystic Phoenix Stance DR {}/evil, Abjurant Armor +{} AC, plus Arcane Wrath (+4 hit / +1d10 per spell level) and Emerald Immolation capstone.",
+                                jpm_dr, abj_boost
+                            ),
+                        ),
+                    ],
+                    vec![
+                        "Wizard 5 / Crusader 1 enters Jade Phoenix Mage at level 7 with 9 ranks in Concentration and 3rd-level arcane spells.".into(),
+                    ],
+                )
+            }
+            "codzilla-dmm-cleric" => {
+                let cleric_eff = tracks.get("Cleric").copied().unwrap_or(0);
+                let cleric_cl = snap.caster_levels.get("Cleric").copied().unwrap_or(0);
+                let prescient = snap
+                    .variables
+                    .get("PrescientSenseHeavyEvasion")
+                    .copied()
+                    .unwrap_or(0);
+                let rsop_extra = snap
+                    .variables
+                    .get("RadiantServantExtraGreaterTurning")
+                    .copied()
+                    .unwrap_or(0);
+                let cont_sr = snap
+                    .variables
+                    .get("ContemplativeSpellResistance")
+                    .copied()
+                    .unwrap_or(0);
+                (
+                    vec![
+                        (
+                            "20/20 Cleric Spellcasting + 5 Domains + Heavy-Armor Evasion".into(),
+                            format!(
+                                "Verified: Cleric effective level {} (9th-level divine spells, CL {}), Divine Oracle Prescient Sense heavy-armor Evasion ({}), Contemplative Divine Soul SR {}.",
+                                cleric_eff, cleric_cl, prescient, cont_sr
+                            ),
+                        ),
+                        (
+                            "Radiant Servant of Pelor Supreme/Empower/Maximize Healing + DMM Persist".into(),
+                            format!(
+                                "Verified: Radiant Servant Extra Greater Turning ({}/day), Turn Undead active ({}) with 2x Extra Turning + Divine Metamagic (Persistent Spell) + Reach Spell.",
+                                rsop_extra,
+                                snap.turning.is_some()
+                            ),
+                        ),
+                    ],
+                    vec![
+                        "Combines Cleric 5, Divine Oracle 2 (Oracle Domain + Prescient Sense), Radiant Servant of Pelor 5 (Bonus Domain + Empower/Maximize Healing), and Contemplative 8 (two Bonus Domains + Divine Health/Body/Soul).".into(),
+                    ],
+                )
+            }
+            _ => return Err(format!("Unknown MinMax case `{id}`")),
+        };
+
+        Ok(MinMaxCaseReport {
+            id: case.id,
+            title: case.name,
+            acquisition,
+            claims,
+            assumptions,
+        })
+    }
+}

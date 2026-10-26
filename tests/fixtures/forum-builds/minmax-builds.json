@@ -1,0 +1,1060 @@
+{
+  "sorcadin": {
+    "id": "sorcadin",
+    "name": "The Classic Sorcadin \u2014 Paladin 2 / Sorcerer 4 / Spellsword 1 / Abjurant Champion 5 / Sacred Exorcist 8",
+    "race_id": "Human",
+    "alignment": "LG",
+    "stats": {
+      "STR": 16,
+      "DEX": 12,
+      "CON": 14,
+      "INT": 14,
+      "WIS": 10,
+      "CHA": 20
+    },
+    "skills": {
+      "Concentration": 15.0,
+      "Knowledge (Arcana)": 12.0,
+      "Knowledge (Religion)": 10.0,
+      "Knowledge (The Planes)": 10.0,
+      "Spellcraft": 15.0
+    },
+    "active_states": [
+      "Defeated Enemy in Combat Without Magic",
+      "Chosen by Church or Sacred Order"
+    ],
+    "spells": [
+      {
+        "name": "Shield",
+        "level": 1,
+        "class_id": "Sorcerer"
+      },
+      {
+        "name": "Dismissal",
+        "level": 4,
+        "class_id": "Sorcerer"
+      }
+    ],
+    "levels": [
+      "Paladin",
+      "Paladin",
+      "Sorcerer",
+      "Sorcerer",
+      "Sorcerer",
+      "Sorcerer",
+      "Spellsword",
+      "Abjurant Champion",
+      "Abjurant Champion",
+      "Abjurant Champion",
+      "Abjurant Champion",
+      "Abjurant Champion",
+      "Sacred Exorcist",
+      "Sacred Exorcist",
+      "Sacred Exorcist",
+      "Sacred Exorcist",
+      "Sacred Exorcist",
+      "Sacred Exorcist",
+      "Sacred Exorcist",
+      "Sacred Exorcist"
+    ],
+    "feats": [
+      [
+        1,
+        "Combat Casting"
+      ],
+      [
+        1,
+        "Power Attack"
+      ],
+      [
+        3,
+        "Practiced Spellcaster (Sorcerer)"
+      ],
+      [
+        6,
+        "Arcane Strike"
+      ],
+      [
+        9,
+        "Extend Spell"
+      ],
+      [
+        12,
+        "Persistent Spell"
+      ],
+      [
+        15,
+        "Divine Might"
+      ],
+      [
+        18,
+        "Minor Shapeshift"
+      ]
+    ]
+  },
+  "ubercharger": {
+    "id": "ubercharger",
+    "name": "The Frenzied Ubercharger \u2014 Barbarian 2 / Fighter 2 / Warblade 4 / Frenzied Berserker 10 / Horizon Walker 2",
+    "race_id": "Human",
+    "alignment": "CG",
+    "stats": {
+      "STR": 22,
+      "DEX": 14,
+      "CON": 18,
+      "INT": 13,
+      "WIS": 10,
+      "CHA": 12
+    },
+    "skills": {
+      "Intimidate": 15.0,
+      "Jump": 15.0,
+      "Knowledge (Geography)": 8.0,
+      "Balance": 5.0
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Barbarian",
+      "Barbarian",
+      "Fighter",
+      "Fighter",
+      "Warblade",
+      "Warblade",
+      "Frenzied Berserker",
+      "Frenzied Berserker",
+      "Frenzied Berserker",
+      "Frenzied Berserker",
+      "Frenzied Berserker",
+      "Frenzied Berserker",
+      "Frenzied Berserker",
+      "Frenzied Berserker",
+      "Frenzied Berserker",
+      "Frenzied Berserker",
+      "Horizon Walker",
+      "Horizon Walker",
+      "Warblade",
+      "Warblade"
+    ],
+    "feats": [
+      [
+        1,
+        "Power Attack"
+      ],
+      [
+        1,
+        "Cleave"
+      ],
+      [
+        3,
+        "Destructive Rage"
+      ],
+      [
+        3,
+        "Improved Bull Rush"
+      ],
+      [
+        4,
+        "Intimidating Rage"
+      ],
+      [
+        6,
+        "Leap Attack"
+      ],
+      [
+        9,
+        "Shock Trooper"
+      ],
+      [
+        12,
+        "Extra Rage"
+      ],
+      [
+        15,
+        "Endurance"
+      ],
+      [
+        18,
+        "Steadfast Determination"
+      ]
+    ]
+  },
+  "swift-hunter": {
+    "id": "swift-hunter",
+    "name": "The Swift Hunter \u2014 Scout 4 / Ranger 16",
+    "race_id": "Human",
+    "alignment": "NG",
+    "stats": {
+      "STR": 14,
+      "DEX": 20,
+      "CON": 14,
+      "INT": 14,
+      "WIS": 14,
+      "CHA": 10
+    },
+    "skills": {
+      "Hide": 15.0,
+      "Move Silently": 15.0,
+      "Survival": 15.0,
+      "Spot": 15.0,
+      "Listen": 15.0,
+      "Search": 10.0,
+      "Tumble": 10.0,
+      "Knowledge (Nature)": 8.0
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Scout",
+      "Scout",
+      "Scout",
+      "Ranger",
+      "Ranger",
+      "Scout",
+      "Ranger",
+      "Ranger",
+      "Ranger",
+      "Ranger",
+      "Ranger",
+      "Ranger",
+      "Ranger",
+      "Ranger",
+      "Ranger",
+      "Ranger",
+      "Ranger",
+      "Ranger",
+      "Ranger",
+      "Ranger"
+    ],
+    "feats": [
+      [
+        1,
+        "Point Blank Shot"
+      ],
+      [
+        1,
+        "Precise Shot"
+      ],
+      [
+        3,
+        "Rapid Shot"
+      ],
+      [
+        6,
+        "Swift Hunter"
+      ],
+      [
+        9,
+        "Improved Skirmish"
+      ],
+      [
+        12,
+        "Manyshot"
+      ],
+      [
+        15,
+        "Greater Manyshot"
+      ],
+      [
+        18,
+        "Travel Devotion"
+      ]
+    ]
+  },
+  "ultimate-magus": {
+    "id": "ultimate-magus",
+    "name": "The Beguiler/Wizard Ultimate Magus \u2014 Beguiler 1 / Wizard 4 / Ultimate Magus 10 / Archmage 5",
+    "race_id": "Human",
+    "alignment": "NG",
+    "stats": {
+      "STR": 8,
+      "DEX": 14,
+      "CON": 14,
+      "INT": 22,
+      "WIS": 10,
+      "CHA": 12
+    },
+    "skills": {
+      "Concentration": 18.0,
+      "Knowledge (Arcana)": 18.0,
+      "Spellcraft": 18.0,
+      "Use Magic Device": 10.0,
+      "Bluff": 6.0
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Beguiler",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Ultimate Magus",
+      "Ultimate Magus",
+      "Ultimate Magus",
+      "Ultimate Magus",
+      "Ultimate Magus",
+      "Ultimate Magus",
+      "Ultimate Magus",
+      "Ultimate Magus",
+      "Ultimate Magus",
+      "Ultimate Magus",
+      "Archmage",
+      "Archmage",
+      "Archmage",
+      "Archmage",
+      "Archmage"
+    ],
+    "feats": [
+      [
+        1,
+        "Spell Focus (Illusion)"
+      ],
+      [
+        1,
+        "Extend Spell"
+      ],
+      [
+        2,
+        "Scribe Scroll"
+      ],
+      [
+        3,
+        "Practiced Spellcaster (Beguiler)"
+      ],
+      [
+        6,
+        "Spell Focus (Transmutation)"
+      ],
+      [
+        9,
+        "Persistent Spell"
+      ],
+      [
+        12,
+        "Skill Focus (Spellcraft)"
+      ],
+      [
+        15,
+        "Arcane Thesis"
+      ],
+      [
+        18,
+        "Quicken Spell"
+      ]
+    ]
+  },
+  "killer-gnome": {
+    "id": "killer-gnome",
+    "name": "The Killer Gnome \u2014 Wizard 3 / Master Specialist 4 / Shadowcraft Mage 5 / Archmage 3 / Incantatrix 5",
+    "race_id": "Gnome",
+    "alignment": "NG",
+    "stats": {
+      "STR": 8,
+      "DEX": 14,
+      "CON": 16,
+      "INT": 22,
+      "WIS": 14,
+      "CHA": 10
+    },
+    "skills": {
+      "Concentration": 18.0,
+      "Knowledge (Arcana)": 18.0,
+      "Spellcraft": 18.0,
+      "Bluff": 6.0,
+      "Hide": 6.0,
+      "Disguise": 5.0
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Master Specialist",
+      "Master Specialist",
+      "Master Specialist",
+      "Master Specialist",
+      "Shadowcraft Mage",
+      "Shadowcraft Mage",
+      "Shadowcraft Mage",
+      "Shadowcraft Mage",
+      "Shadowcraft Mage",
+      "Archmage",
+      "Archmage",
+      "Archmage",
+      "Incantatrix",
+      "Incantatrix",
+      "Incantatrix",
+      "Incantatrix",
+      "Incantatrix"
+    ],
+    "feats": [
+      [
+        1,
+        "Spell Focus (Illusion)"
+      ],
+      [
+        3,
+        "Heighten Spell"
+      ],
+      [
+        6,
+        "Earth Sense"
+      ],
+      [
+        9,
+        "Earth Spell"
+      ],
+      [
+        12,
+        "Spell Focus (Transmutation)"
+      ],
+      [
+        15,
+        "Iron Will"
+      ],
+      [
+        18,
+        "Signature Spell"
+      ]
+    ]
+  },
+  "ur-theurge": {
+    "id": "ur-theurge",
+    "name": "The Ur-Theurge \u2014 Wizard 5 / Mindbender 1 / Ur-Priest 2 / Mystic Theurge 8 / Archmage 4",
+    "race_id": "Human",
+    "alignment": "LE",
+    "stats": {
+      "STR": 8,
+      "DEX": 14,
+      "CON": 14,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 14
+    },
+    "skills": {
+      "Bluff": 6.0,
+      "Concentration": 18.0,
+      "Diplomacy": 4.0,
+      "Intimidate": 4.0,
+      "Knowledge (Arcana)": 15.0,
+      "Knowledge (Religion)": 15.0,
+      "Knowledge (The Planes)": 8.0,
+      "Sense Motive": 4.0,
+      "Spellcraft": 18.0
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Mindbender",
+      "Ur-Priest",
+      "Ur-Priest",
+      "Mystic Theurge",
+      "Mystic Theurge",
+      "Mystic Theurge",
+      "Mystic Theurge",
+      "Mystic Theurge",
+      "Mystic Theurge",
+      "Mystic Theurge",
+      "Mystic Theurge",
+      "Archmage",
+      "Archmage",
+      "Archmage",
+      "Archmage"
+    ],
+    "feats": [
+      [
+        1,
+        "Iron Will"
+      ],
+      [
+        1,
+        "Spell Focus (Evil)"
+      ],
+      [
+        3,
+        "Spell Focus (Transmutation)"
+      ],
+      [
+        5,
+        "Extend Spell"
+      ],
+      [
+        6,
+        "Mindsight"
+      ],
+      [
+        9,
+        "Skill Focus (Spellcraft)"
+      ],
+      [
+        12,
+        "Practiced Spellcaster (Ur-Priest)"
+      ],
+      [
+        15,
+        "Persistent Spell"
+      ],
+      [
+        18,
+        "Twin Spell"
+      ]
+    ]
+  },
+  "ruby-knight-windicator": {
+    "id": "ruby-knight-windicator",
+    "name": "The Ruby Knight Windicator \u2014 Cleric 4 / Crusader 1 / Ruby Knight Vindicator 10 / Sacred Exorcist 5",
+    "race_id": "Human",
+    "alignment": "LG",
+    "deity": "Wee Jas",
+    "domains": [
+      "Law",
+      "Magic"
+    ],
+    "stats": {
+      "STR": 16,
+      "DEX": 12,
+      "CON": 14,
+      "INT": 12,
+      "WIS": 20,
+      "CHA": 18
+    },
+    "skills": {
+      "Concentration": 15.0,
+      "Hide": 4.0,
+      "Intimidate": 4.0,
+      "Knowledge (Religion)": 15.0,
+      "Knowledge (The Planes)": 10.0,
+      "Spellcraft": 12.0,
+      "Martial Lore": 6.0
+    },
+    "active_states": [
+      "rkv_devoted_spirit_maneuver",
+      "rkv_devoted_spirit_stance",
+      "rkv_turn_or_rebuke",
+      "Chosen by Church or Sacred Order"
+    ],
+    "spells": [
+      {
+        "name": "Dismissal",
+        "level": 4,
+        "class_id": "Cleric"
+      }
+    ],
+    "levels": [
+      "Cleric",
+      "Cleric",
+      "Cleric",
+      "Cleric",
+      "Crusader",
+      "Ruby Knight Vindicator",
+      "Ruby Knight Vindicator",
+      "Ruby Knight Vindicator",
+      "Ruby Knight Vindicator",
+      "Ruby Knight Vindicator",
+      "Ruby Knight Vindicator",
+      "Ruby Knight Vindicator",
+      "Ruby Knight Vindicator",
+      "Ruby Knight Vindicator",
+      "Ruby Knight Vindicator",
+      "Sacred Exorcist",
+      "Sacred Exorcist",
+      "Sacred Exorcist",
+      "Sacred Exorcist",
+      "Sacred Exorcist"
+    ],
+    "feats": [
+      [
+        1,
+        "Extend Spell"
+      ],
+      [
+        1,
+        "Persistent Spell"
+      ],
+      [
+        3,
+        "Divine Metamagic (Persistent Spell)"
+      ],
+      [
+        6,
+        "Extra Turning"
+      ],
+      [
+        9,
+        "Adaptive Style"
+      ],
+      [
+        12,
+        "Extra Granted Maneuver"
+      ],
+      [
+        15,
+        "Power Attack"
+      ],
+      [
+        18,
+        "Practiced Spellcaster (Cleric)"
+      ]
+    ]
+  },
+  "king-of-smack": {
+    "id": "king-of-smack",
+    "name": "The King of Smack \u2014 Psychic Warrior 10 / Slayer 10",
+    "race_id": "Human",
+    "alignment": "LN",
+    "stats": {
+      "STR": 20,
+      "DEX": 14,
+      "CON": 16,
+      "INT": 14,
+      "WIS": 18,
+      "CHA": 10
+    },
+    "skills": {
+      "Concentration": 18.0,
+      "Knowledge (Dungeoneering)": 4.0,
+      "Knowledge (Psionics)": 15.0,
+      "Psicraft": 15.0,
+      "Autohypnosis": 12.0
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Psychic Warrior",
+      "Psychic Warrior",
+      "Psychic Warrior",
+      "Psychic Warrior",
+      "Psychic Warrior",
+      "Psychic Warrior",
+      "Slayer",
+      "Slayer",
+      "Slayer",
+      "Slayer",
+      "Slayer",
+      "Slayer",
+      "Slayer",
+      "Slayer",
+      "Slayer",
+      "Slayer",
+      "Psychic Warrior",
+      "Psychic Warrior",
+      "Psychic Warrior",
+      "Psychic Warrior"
+    ],
+    "feats": [
+      [
+        1,
+        "Track"
+      ],
+      [
+        1,
+        "Overchannel"
+      ],
+      [
+        1,
+        "Combat Expertise"
+      ],
+      [
+        2,
+        "Dodge"
+      ],
+      [
+        3,
+        "Talented"
+      ],
+      [
+        5,
+        "Combat Reflexes"
+      ],
+      [
+        6,
+        "Practiced Manifester (Psychic Warrior)"
+      ],
+      [
+        9,
+        "Psionic Meditation"
+      ],
+      [
+        12,
+        "Linked Power"
+      ],
+      [
+        15,
+        "Rapidstrike"
+      ],
+      [
+        18,
+        "Robilar's Gambit"
+      ],
+      [
+        20,
+        "Improved Rapidstrike"
+      ]
+    ]
+  },
+  "mailman": {
+    "id": "mailman",
+    "name": "The Mailman: Direct-Damage Sorcerer \u2014 Sorcerer 6 / Mindbender 1 / Incantatrix 10 / Archmage 3",
+    "race_id": "Human",
+    "alignment": "LN",
+    "stats": {
+      "STR": 8,
+      "DEX": 14,
+      "CON": 14,
+      "INT": 14,
+      "WIS": 10,
+      "CHA": 22
+    },
+    "skills": {
+      "Bluff": 6.0,
+      "Concentration": 18.0,
+      "Diplomacy": 4.0,
+      "Intimidate": 4.0,
+      "Knowledge (Arcana)": 18.0,
+      "Sense Motive": 4.0,
+      "Spellcraft": 18.0
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Sorcerer",
+      "Sorcerer",
+      "Sorcerer",
+      "Sorcerer",
+      "Sorcerer",
+      "Sorcerer",
+      "Mindbender",
+      "Incantatrix",
+      "Incantatrix",
+      "Incantatrix",
+      "Incantatrix",
+      "Incantatrix",
+      "Incantatrix",
+      "Incantatrix",
+      "Incantatrix",
+      "Incantatrix",
+      "Incantatrix",
+      "Archmage",
+      "Archmage",
+      "Archmage"
+    ],
+    "feats": [
+      [
+        1,
+        "Iron Will"
+      ],
+      [
+        1,
+        "Spell Focus (Conjuration)"
+      ],
+      [
+        3,
+        "Spell Focus (Evocation)"
+      ],
+      [
+        6,
+        "Empower Spell"
+      ],
+      [
+        9,
+        "Mindsight"
+      ],
+      [
+        10,
+        "Twin Spell"
+      ],
+      [
+        12,
+        "Arcane Thesis"
+      ],
+      [
+        13,
+        "Split Ray"
+      ],
+      [
+        15,
+        "Skill Focus (Spellcraft)"
+      ],
+      [
+        16,
+        "Ocular Spell"
+      ],
+      [
+        18,
+        "Practical Metamagic"
+      ]
+    ]
+  },
+  "rainbow-warsnake": {
+    "id": "rainbow-warsnake",
+    "name": "The Rainbow Warsnake \u2014 Warmage 6 / Rainbow Servant 10 / Sacred Exorcist 1 / Abjurant Champion 3",
+    "race_id": "Human",
+    "alignment": "NG",
+    "stats": {
+      "STR": 12,
+      "DEX": 14,
+      "CON": 14,
+      "INT": 16,
+      "WIS": 14,
+      "CHA": 22
+    },
+    "skills": {
+      "Concentration": 18.0,
+      "Knowledge (Arcana)": 18.0,
+      "Knowledge (Religion)": 7.0,
+      "Knowledge (The Planes)": 12.0,
+      "Spellcraft": 18.0
+    },
+    "active_states": [
+      "visited_couatl_temple",
+      "Chosen by Church or Sacred Order"
+    ],
+    "spells": [
+      {
+        "name": "Shield",
+        "level": 1,
+        "class_id": "Warmage"
+      },
+      {
+        "name": "Dismissal",
+        "level": 4,
+        "class_id": "Warmage"
+      }
+    ],
+    "levels": [
+      "Warmage",
+      "Warmage",
+      "Warmage",
+      "Warmage",
+      "Warmage",
+      "Warmage",
+      "Rainbow Servant",
+      "Rainbow Servant",
+      "Rainbow Servant",
+      "Rainbow Servant",
+      "Rainbow Servant",
+      "Rainbow Servant",
+      "Rainbow Servant",
+      "Rainbow Servant",
+      "Rainbow Servant",
+      "Rainbow Servant",
+      "Sacred Exorcist",
+      "Abjurant Champion",
+      "Abjurant Champion",
+      "Abjurant Champion"
+    ],
+    "feats": [
+      [
+        1,
+        "Combat Casting"
+      ],
+      [
+        1,
+        "Versatile Spellcaster"
+      ],
+      [
+        3,
+        "Extend Spell"
+      ],
+      [
+        6,
+        "Persistent Spell"
+      ],
+      [
+        9,
+        "Practiced Spellcaster (Warmage)"
+      ],
+      [
+        12,
+        "Rapid Metamagic"
+      ],
+      [
+        15,
+        "Extra Turning"
+      ],
+      [
+        18,
+        "Divine Metamagic (Persistent Spell)"
+      ]
+    ]
+  },
+  "jade-phoenix-gish": {
+    "id": "jade-phoenix-gish",
+    "name": "The Jade Phoenix Gish \u2014 Wizard 5 / Crusader 1 / Jade Phoenix Mage 10 / Abjurant Champion 4",
+    "race_id": "Human",
+    "alignment": "NG",
+    "stats": {
+      "STR": 16,
+      "DEX": 14,
+      "CON": 16,
+      "INT": 22,
+      "WIS": 10,
+      "CHA": 12
+    },
+    "skills": {
+      "Concentration": 18.0,
+      "Knowledge (Arcana)": 18.0,
+      "Knowledge (History)": 8.0,
+      "Knowledge (Religion)": 8.0,
+      "Martial Lore": 10.0,
+      "Spellcraft": 18.0
+    },
+    "active_states": [],
+    "spells": [
+      {
+        "name": "Shield",
+        "level": 1,
+        "class_id": "Wizard"
+      }
+    ],
+    "levels": [
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Crusader",
+      "Jade Phoenix Mage",
+      "Jade Phoenix Mage",
+      "Jade Phoenix Mage",
+      "Jade Phoenix Mage",
+      "Jade Phoenix Mage",
+      "Jade Phoenix Mage",
+      "Jade Phoenix Mage",
+      "Jade Phoenix Mage",
+      "Jade Phoenix Mage",
+      "Jade Phoenix Mage",
+      "Abjurant Champion",
+      "Abjurant Champion",
+      "Abjurant Champion",
+      "Abjurant Champion"
+    ],
+    "feats": [
+      [
+        1,
+        "Combat Casting"
+      ],
+      [
+        1,
+        "Power Attack"
+      ],
+      [
+        3,
+        "Practiced Spellcaster (Wizard)"
+      ],
+      [
+        5,
+        "Extend Spell"
+      ],
+      [
+        6,
+        "Adaptive Style"
+      ],
+      [
+        9,
+        "Arcane Strike"
+      ],
+      [
+        12,
+        "Extra Granted Maneuver"
+      ],
+      [
+        15,
+        "Minor Shapeshift"
+      ],
+      [
+        18,
+        "Quicken Spell"
+      ]
+    ]
+  },
+  "codzilla-dmm-cleric": {
+    "id": "codzilla-dmm-cleric",
+    "name": "The DMM Persist CoDzilla \u2014 Cleric 5 / Divine Oracle 2 / Radiant Servant of Pelor 5 / Contemplative 8",
+    "race_id": "Human",
+    "alignment": "NG",
+    "deity": "Pelor",
+    "domains": [
+      "Healing",
+      "Sun"
+    ],
+    "stats": {
+      "STR": 16,
+      "DEX": 12,
+      "CON": 16,
+      "INT": 12,
+      "WIS": 22,
+      "CHA": 16
+    },
+    "skills": {
+      "Concentration": 18.0,
+      "Heal": 10.0,
+      "Knowledge (Religion)": 18.0,
+      "Spellcraft": 18.0
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Cleric",
+      "Cleric",
+      "Cleric",
+      "Cleric",
+      "Cleric",
+      "Divine Oracle",
+      "Divine Oracle",
+      "Radiant Servant of Pelor",
+      "Radiant Servant of Pelor",
+      "Radiant Servant of Pelor",
+      "Radiant Servant of Pelor",
+      "Radiant Servant of Pelor",
+      "Contemplative",
+      "Contemplative",
+      "Contemplative",
+      "Contemplative",
+      "Contemplative",
+      "Contemplative",
+      "Contemplative",
+      "Contemplative"
+    ],
+    "feats": [
+      [
+        1,
+        "Extend Spell"
+      ],
+      [
+        1,
+        "Persistent Spell"
+      ],
+      [
+        3,
+        "Skill Focus (Knowledge (Religion))"
+      ],
+      [
+        6,
+        "Extra Turning"
+      ],
+      [
+        9,
+        "Divine Metamagic (Persistent Spell)"
+      ],
+      [
+        12,
+        "Reach Spell"
+      ],
+      [
+        15,
+        "Extra Turning"
+      ],
+      [
+        18,
+        "Quicken Spell"
+      ]
+    ]
+  }
+}

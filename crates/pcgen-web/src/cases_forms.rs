@@ -24,6 +24,18 @@ pub(super) async fn page(
         ("shadow-pounce", "Shadow Pounce"),
         ("warforged-umbral", "Warforged Umbral Disciple"),
         ("joker", "The Joker"),
+        ("sorcadin", "The Classic Sorcadin"),
+        ("ubercharger", "The Frenzied Ubercharger"),
+        ("swift-hunter", "The Swift Hunter"),
+        ("ultimate-magus", "The Ultimate Magus"),
+        ("killer-gnome", "The Killer Gnome"),
+        ("ur-theurge", "The Ur-Theurge"),
+        ("ruby-knight-windicator", "Ruby Knight Windicator"),
+        ("king-of-smack", "The King of Smack"),
+        ("mailman", "The Mailman"),
+        ("rainbow-warsnake", "The Rainbow Warsnake"),
+        ("jade-phoenix-gish", "The Jade Phoenix Gish"),
+        ("codzilla-dmm-cleric", "The DMM Persist CoDzilla"),
     ] {
         let _ = write!(
             out,

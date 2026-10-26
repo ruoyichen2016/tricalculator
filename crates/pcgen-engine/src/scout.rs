@@ -38,8 +38,32 @@ pub(crate) fn fast_movement(d:&CharacterDraft,equipment:&[EquipmentDefinition])-
     if !lightly_equipped(d,equipment) {return 0;}
     match d.level_in_class("Scout") {0..=2=>0,3..=10=>10,_=>20}
 }
+pub fn effective_skirmish_level(d: &CharacterDraft) -> u32 {
+    let scout = d.level_in_class("Scout");
+    let ranger = d.level_in_class("Ranger");
+    let has_swift_hunter = d
+        .abilities
+        .iter()
+        .any(|(_, feat)| feat.eq_ignore_ascii_case("Swift Hunter"));
+    if scout >= 3 && ranger >= 1 && has_swift_hunter {
+        scout + ranger
+    } else {
+        scout
+    }
+}
+impl Engine {
+    pub fn skirmish_summary(&self, d: &CharacterDraft) -> (u32, u32, i32) {
+        let eff = effective_skirmish_level(d).min(20);
+        if eff == 0 {
+            return (0, 0, 0);
+        }
+        let dice = 1 + (eff - 1) / 4;
+        let ac = if eff >= 3 { 1 + ((eff - 3) / 4) as i32 } else { 0 };
+        (eff, dice, ac)
+    }
+}
 pub(crate) fn skirmish_ac(d:&CharacterDraft,equipment:&[EquipmentDefinition])->i32 {
-    let level=d.level_in_class("Scout");
+    let level=effective_skirmish_level(d);
     if level<3 || !lightly_equipped(d,equipment) || d.class_play.tactics.riding_mount.is_some()
         || !d.class_play.tactics.scout_turn.as_ref().is_some_and(|turn|turn.qualifying_movement
             && turn.expires>d.class_play.encounter.seconds
@@ -47,7 +71,7 @@ pub(crate) fn skirmish_ac(d:&CharacterDraft,equipment:&[EquipmentDefinition])->i
     1+((level.min(20)-3)/4) as i32
 }
 pub(crate) fn skirmish_damage(d:&CharacterDraft,equipment:&[EquipmentDefinition],r:&pcgen_core::tactics::SkirmishStrike)->Result<i64,String> {
-    let level=d.level_in_class("Scout");
+    let level=effective_skirmish_level(d);
     if level==0 {return Err("Skirmish requires Scout levels".into());}
     let count=1+(level.min(20)-1)/4;
     if r.dice.len()!=count as usize || r.dice.iter().any(|die|!(1..=6).contains(die)) {

@@ -1811,7 +1811,7 @@ impl Engine {
             let Some(&effective_level) = tracks.get(&class.id) else {
                 continue;
             };
-            let cl = if class.id.eq_ignore_ascii_case("Spellthief") && draft.spellthief_substitutions.contains(&pcgen_core::spelltheft::SpellthiefSubstitution::Trickster) {
+            let mut cl = if class.id.eq_ignore_ascii_case("Spellthief") && draft.spellthief_substitutions.contains(&pcgen_core::spelltheft::SpellthiefSubstitution::Trickster) {
                 effective_level as i32
             } else if let Some(formula) = crate::magic::class_magic(&self.pack, &class.id)
                 .and_then(|m| m.caster_level_formula.as_ref())
@@ -1834,6 +1834,30 @@ impl Engine {
             } else {
                 effective_level as i32
             };
+            let practiced_for_class = draft.abilities.iter().any(|(_, feat)| {
+                feat.eq_ignore_ascii_case(&format!("Practiced Spellcaster ({})", class.id))
+                    || (feat.eq_ignore_ascii_case("Practiced Spellcaster")
+                        && (tracks.len() == 1
+                            || draft
+                                .choices
+                                .get("Practiced Spellcaster")
+                                .is_some_and(|c| c.eq_ignore_ascii_case(&class.id))))
+            });
+            if practiced_for_class && cl > 0 {
+                cl = (cl + 4).min(draft.total_level() as i32).max(cl);
+            }
+            if class.spell_power == pcgen_core::SpellPowerType::Arcane {
+                let um_level = draft.level_in_class("Ultimate Magus");
+                if um_level > 0 {
+                    cl += (1 + (um_level - 1) / 3) as i32;
+                }
+                let ms_level = draft.level_in_class("Master Specialist");
+                if ms_level >= 9 {
+                    cl += 2;
+                } else if ms_level >= 6 {
+                    cl += 1;
+                }
+            }
             caster_levels.insert(class.id.clone(), cl);
             if let Some(slots) = class.spell_slots.get(&effective_level) {
                 for (level, count) in slots.iter().enumerate() {
@@ -1925,15 +1949,20 @@ impl Engine {
             let Some(class) = self.class(&entry.class_id) else {
                 continue;
             };
-            let advances_psionic = class
+            let psionic_advances = class
                 .level_spellcaster_advance
-                .values()
-                .flatten()
-                .any(|value| value.to_ascii_uppercase().contains("PSIONIC"));
+                .iter()
+                .filter(|(&lvl, kinds)| {
+                    lvl <= entry.level
+                        && kinds
+                            .iter()
+                            .any(|value| value.to_ascii_uppercase().contains("PSIONIC"))
+                })
+                .count() as u32;
             if class.is_psionic && !class.is_prestige {
                 base_tracks.insert(class.id.clone(), entry.level);
-            } else if advances_psionic {
-                advanced_levels += entry.level;
+            } else if psionic_advances > 0 {
+                advanced_levels += psionic_advances;
             }
         }
         // Preserve the legacy first-track projection for other psionic classes.
@@ -1961,9 +1990,24 @@ impl Engine {
             // Mental Power raises Wisdom by two only for this class's bonus
             // power points: +1 ability modifier, not +2 to the actual score.
             let point_modifier=ability_mod+if divine_mind {crate::divine_mind::mental_power_pp_modifier(draft)} else if ardent && crate::ardent::mantle_granted(draft,"Mental Power") {1} else {0};
-            let total = pcgen_core::total_power_points(class_id, *level, point_modifier, 0);
-            power_points.insert(class_id.clone(), total);
-            manifester_levels.insert(class_id.clone(), if divine_mind {level.saturating_sub(4) as i32} else {*level as i32});
+            let practiced = draft.abilities.iter().any(|(_, feat)| {
+                feat.eq_ignore_ascii_case(&format!("Practiced Manifester ({class_id})"))
+                    || (feat.eq_ignore_ascii_case("Practiced Manifester") && base_tracks.len() == 1)
+            });
+            let base_ml = if divine_mind {
+                level.saturating_sub(4) as i32
+            } else {
+                *level as i32
+            };
+            let eff_ml = if practiced && base_ml > 0 {
+                (base_ml + 4).min(draft.total_level() as i32).max(base_ml)
+            } else {
+                base_ml
+            };
+            let base_pp = pcgen_core::total_power_points(class_id, *level, 0, 0);
+            let bonus_pp = pcgen_core::ability_bonus_power_points(point_modifier, eff_ml as u32);
+            power_points.insert(class_id.clone(), base_pp + bonus_pp);
+            manifester_levels.insert(class_id.clone(), eff_ml);
             let mut known: Vec<String> = self
                 .pack
                 .spells

@@ -1014,8 +1014,11 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
     let native_ninja_level=draft.level_in_class("Ninja").min(20);
     state.variables.insert("NativeNinjaSuddenStrikeDice".into(),if native_ninja_level==0 {0} else {(1+(native_ninja_level-1)/2) as i32});
     state.variables.insert("NativeNinjaAcrobatics".into(),i32::from(native_ninja_level>=6));
-    let scout_level=draft.level_in_class("Scout").min(20);
-    state.variables.insert("NativeScoutSkirmishDice".into(),if scout_level==0 {0} else {(1+(scout_level-1)/4) as i32});
+    let scout_level=crate::scout::effective_skirmish_level(draft).min(20);
+    let improved_skirmish=draft.abilities.iter().any(|(_,feat)|feat.eq_ignore_ascii_case("Improved Skirmish"));
+    state.variables.insert("NativeScoutSkirmishDice".into(),if scout_level==0 {0} else {(1+(scout_level-1)/4 + if improved_skirmish && scout_level>=5 {2} else {0}) as i32});
+    state.variables.insert("SwiftHunterFavoredEnemyLevel".into(),if draft.abilities.iter().any(|(_,feat)|feat.eq_ignore_ascii_case("Swift Hunter")) && draft.level_in_class("Scout")>=3 && draft.level_in_class("Ranger")>=1 {(draft.level_in_class("Scout")+draft.level_in_class("Ranger")) as i32} else {draft.level_in_class("Ranger") as i32});
+    state.variables.insert("DaringOutlawSneakAttackDice".into(),if draft.abilities.iter().any(|(_,feat)|feat.eq_ignore_ascii_case("Daring Outlaw")) && draft.level_in_class("Rogue")>=3 && draft.level_in_class("Swashbuckler")>=2 {((draft.level_in_class("Rogue")+draft.level_in_class("Swashbuckler")+1)/2) as i32} else {((draft.level_in_class("Rogue")+1)/2) as i32});
     for entry in crate::engine::effective_class_levels(pack, draft) {
         state.variables.insert(
             pcgen_core::formula_vocab::class_level_variable(&entry.class_id),

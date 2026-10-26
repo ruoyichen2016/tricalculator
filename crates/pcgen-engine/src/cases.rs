@@ -38,6 +38,21 @@ impl Engine {
                 let last = r.milestones.last().ok_or("Missing milestones")?;
                 (c.name,r.acquisition,vec![("BAB 16".into(),format!("Actual standard multiclass BAB: {}",last.bab)),("16 essentia".into(),format!("Separate repair probe: {} essentia. Repeated Bonus Essentia does not grant a second benefit.",last.essentia))],r.assumptions,"/incarnum")
             }
+            "sorcadin"
+            | "ubercharger"
+            | "swift-hunter"
+            | "ultimate-magus"
+            | "killer-gnome"
+            | "ur-theurge"
+            | "ruby-knight-windicator"
+            | "king-of-smack"
+            | "mailman"
+            | "rainbow-warsnake"
+            | "jade-phoenix-gish"
+            | "codzilla-dmm-cleric" => {
+                let r = self.audit_minmax_case(id)?;
+                (r.title, r.acquisition, r.claims, r.assumptions, "/build")
+            }
             _ => return Err("Unknown case".into()),
         };
         Ok(CaseSummary {
