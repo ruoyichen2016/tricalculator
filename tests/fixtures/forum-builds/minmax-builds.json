@@ -1,7 +1,7 @@
 {
   "sorcadin": {
     "id": "sorcadin",
-    "name": "The Classic Sorcadin \u2014 Paladin 2 / Sorcerer 4 / Spellsword 1 / Abjurant Champion 5 / Sacred Exorcist 8",
+    "name": "The Classic Sorcadin — Paladin 2 / Sorcerer 4 / Spellsword 1 / Abjurant Champion 5 / Sacred Exorcist 8",
     "race_id": "Human",
     "alignment": "LG",
     "stats": {
@@ -94,7 +94,7 @@
   },
   "ubercharger": {
     "id": "ubercharger",
-    "name": "The Frenzied Ubercharger \u2014 Barbarian 2 / Fighter 2 / Warblade 4 / Frenzied Berserker 10 / Horizon Walker 2",
+    "name": "The Frenzied Ubercharger — Barbarian 2 / Fighter 2 / Warblade 4 / Frenzied Berserker 10 / Horizon Walker 2",
     "race_id": "Human",
     "alignment": "CG",
     "stats": {
@@ -180,7 +180,7 @@
   },
   "swift-hunter": {
     "id": "swift-hunter",
-    "name": "The Swift Hunter \u2014 Scout 4 / Ranger 16",
+    "name": "The Swift Hunter — Scout 4 / Ranger 16",
     "race_id": "Human",
     "alignment": "NG",
     "stats": {
@@ -262,7 +262,7 @@
   },
   "ultimate-magus": {
     "id": "ultimate-magus",
-    "name": "The Beguiler/Wizard Ultimate Magus \u2014 Beguiler 1 / Wizard 4 / Ultimate Magus 10 / Archmage 5",
+    "name": "The Beguiler/Wizard Ultimate Magus — Beguiler 1 / Wizard 4 / Ultimate Magus 10 / Archmage 5",
     "race_id": "Human",
     "alignment": "NG",
     "stats": {
@@ -345,7 +345,7 @@
   },
   "killer-gnome": {
     "id": "killer-gnome",
-    "name": "The Killer Gnome \u2014 Wizard 3 / Master Specialist 4 / Shadowcraft Mage 5 / Archmage 3 / Incantatrix 5",
+    "name": "The Killer Gnome — Wizard 3 / Master Specialist 4 / Shadowcraft Mage 5 / Archmage 3 / Incantatrix 5",
     "race_id": "Gnome",
     "alignment": "NG",
     "stats": {
@@ -421,7 +421,7 @@
   },
   "ur-theurge": {
     "id": "ur-theurge",
-    "name": "The Ur-Theurge \u2014 Wizard 5 / Mindbender 1 / Ur-Priest 2 / Mystic Theurge 8 / Archmage 4",
+    "name": "The Ur-Theurge — Wizard 5 / Mindbender 1 / Ur-Priest 2 / Mystic Theurge 8 / Archmage 4",
     "race_id": "Human",
     "alignment": "LE",
     "stats": {
@@ -508,7 +508,7 @@
   },
   "ruby-knight-windicator": {
     "id": "ruby-knight-windicator",
-    "name": "The Ruby Knight Windicator \u2014 Cleric 4 / Crusader 1 / Ruby Knight Vindicator 10 / Sacred Exorcist 5",
+    "name": "The Ruby Knight Windicator — Cleric 4 / Crusader 1 / Ruby Knight Vindicator 10 / Sacred Exorcist 5",
     "race_id": "Human",
     "alignment": "LG",
     "deity": "Wee Jas",
@@ -605,7 +605,7 @@
   },
   "king-of-smack": {
     "id": "king-of-smack",
-    "name": "The King of Smack \u2014 Psychic Warrior 10 / Slayer 10",
+    "name": "The King of Smack — Psychic Warrior 10 / Slayer 10",
     "race_id": "Human",
     "alignment": "LN",
     "stats": {
@@ -700,7 +700,7 @@
   },
   "mailman": {
     "id": "mailman",
-    "name": "The Mailman: Direct-Damage Sorcerer \u2014 Sorcerer 6 / Mindbender 1 / Incantatrix 10 / Archmage 3",
+    "name": "The Mailman: Direct-Damage Sorcerer — Sorcerer 6 / Mindbender 1 / Incantatrix 10 / Archmage 3",
     "race_id": "Human",
     "alignment": "LN",
     "stats": {
@@ -793,7 +793,7 @@
   },
   "rainbow-warsnake": {
     "id": "rainbow-warsnake",
-    "name": "The Rainbow Warsnake \u2014 Warmage 6 / Rainbow Servant 10 / Sacred Exorcist 1 / Abjurant Champion 3",
+    "name": "The Rainbow Warsnake — Warmage 6 / Rainbow Servant 10 / Sacred Exorcist 1 / Abjurant Champion 3",
     "race_id": "Human",
     "alignment": "NG",
     "stats": {
@@ -886,7 +886,7 @@
   },
   "jade-phoenix-gish": {
     "id": "jade-phoenix-gish",
-    "name": "The Jade Phoenix Gish \u2014 Wizard 5 / Crusader 1 / Jade Phoenix Mage 10 / Abjurant Champion 4",
+    "name": "The Jade Phoenix Gish — Wizard 5 / Crusader 1 / Jade Phoenix Mage 10 / Abjurant Champion 4",
     "race_id": "Human",
     "alignment": "NG",
     "stats": {
@@ -976,7 +976,7 @@
   },
   "codzilla-dmm-cleric": {
     "id": "codzilla-dmm-cleric",
-    "name": "The DMM Persist CoDzilla \u2014 Cleric 5 / Divine Oracle 2 / Radiant Servant of Pelor 5 / Contemplative 8",
+    "name": "The DMM Persist CoDzilla — Cleric 5 / Divine Oracle 2 / Radiant Servant of Pelor 5 / Contemplative 8",
     "race_id": "Human",
     "alignment": "NG",
     "deity": "Pelor",
@@ -1054,6 +1054,517 @@
       [
         18,
         "Quicken Spell"
+      ]
+    ]
+  },
+  "anima-mage": {
+    "id": "anima-mage",
+    "name": "The Anima-Incantatrix — Binder 1 / Wizard 3 / Anima Mage 10 / Incantatrix 6",
+    "race_id": "Human",
+    "alignment": "LN",
+    "deity": null,
+    "domains": [],
+    "stats": {
+      "STR": 10,
+      "DEX": 14,
+      "CON": 16,
+      "INT": 22,
+      "WIS": 12,
+      "CHA": 16
+    },
+    "skills": {
+      "Concentration": 18.0,
+      "Intimidate": 4.0,
+      "Knowledge (Arcana)": 18.0,
+      "Knowledge (The Planes)": 8.0,
+      "Spellcraft": 18.0
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Binder",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Anima Mage",
+      "Anima Mage",
+      "Anima Mage",
+      "Anima Mage",
+      "Anima Mage",
+      "Anima Mage",
+      "Anima Mage",
+      "Anima Mage",
+      "Anima Mage",
+      "Anima Mage",
+      "Incantatrix",
+      "Incantatrix",
+      "Incantatrix",
+      "Incantatrix",
+      "Incantatrix",
+      "Incantatrix"
+    ],
+    "feats": [
+      [
+        1,
+        "Improved Binding"
+      ],
+      [
+        1,
+        "Extend Spell"
+      ],
+      [
+        3,
+        "Iron Will"
+      ],
+      [
+        6,
+        "Persistent Spell"
+      ],
+      [
+        9,
+        "Twin Spell"
+      ],
+      [
+        12,
+        "Arcane Thesis"
+      ],
+      [
+        15,
+        "Practical Metamagic"
+      ],
+      [
+        15,
+        "Ocular Spell"
+      ],
+      [
+        18,
+        "Easy Metamagic"
+      ],
+      [
+        18,
+        "Invisible Spell"
+      ]
+    ]
+  },
+  "bear-warrior-warshaper": {
+    "id": "bear-warrior-warshaper",
+    "name": "The MoMF / Warshaper Shifter — Druid 5 / Master of Many Forms 7 / Warshaper 5 / Druid +3",
+    "race_id": "Human",
+    "alignment": "NG",
+    "deity": "Obad-Hai",
+    "domains": [],
+    "stats": {
+      "STR": 18,
+      "DEX": 14,
+      "CON": 18,
+      "INT": 12,
+      "WIS": 20,
+      "CHA": 10
+    },
+    "skills": {
+      "Concentration": 18.0,
+      "Knowledge (Nature)": 18.0,
+      "Listen": 18.0,
+      "Spot": 18.0,
+      "Survival": 18.0
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Druid",
+      "Druid",
+      "Druid",
+      "Druid",
+      "Druid",
+      "Master of Many Forms",
+      "Master of Many Forms",
+      "Master of Many Forms",
+      "Master of Many Forms",
+      "Master of Many Forms",
+      "Master of Many Forms",
+      "Master of Many Forms",
+      "Warshaper",
+      "Warshaper",
+      "Warshaper",
+      "Warshaper",
+      "Warshaper",
+      "Druid",
+      "Druid",
+      "Druid"
+    ],
+    "feats": [
+      [
+        1,
+        "Alertness"
+      ],
+      [
+        1,
+        "Endurance"
+      ],
+      [
+        3,
+        "Power Attack"
+      ],
+      [
+        6,
+        "Natural Spell"
+      ],
+      [
+        9,
+        "Assume Supernatural Ability"
+      ],
+      [
+        12,
+        "Leap Attack"
+      ],
+      [
+        15,
+        "Rapidstrike"
+      ],
+      [
+        18,
+        "Steadfast Determination"
+      ]
+    ]
+  },
+  "chameleon-factotum": {
+    "id": "chameleon-factotum",
+    "name": "The Factotum / Chameleon Jack of All Trades — Factotum 8 / Chameleon 10 / Warblade 2",
+    "race_id": "Human",
+    "alignment": "TN",
+    "deity": null,
+    "domains": [],
+    "stats": {
+      "STR": 16,
+      "DEX": 14,
+      "CON": 16,
+      "INT": 22,
+      "WIS": 16,
+      "CHA": 12
+    },
+    "skills": {
+      "Bluff": 8.0,
+      "Concentration": 18.0,
+      "Disguise": 8.0,
+      "Knowledge (Arcana)": 18.0,
+      "Knowledge (Dungeoneering)": 12.0,
+      "Knowledge (Nature)": 12.0,
+      "Knowledge (Religion)": 12.0,
+      "Sense Motive": 8.0,
+      "Spellcraft": 12.0,
+      "Tumble": 12.0,
+      "Use Magic Device": 18.0
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Factotum",
+      "Factotum",
+      "Factotum",
+      "Factotum",
+      "Factotum",
+      "Chameleon",
+      "Chameleon",
+      "Chameleon",
+      "Chameleon",
+      "Chameleon",
+      "Chameleon",
+      "Chameleon",
+      "Chameleon",
+      "Chameleon",
+      "Chameleon",
+      "Factotum",
+      "Factotum",
+      "Factotum",
+      "Warblade",
+      "Warblade"
+    ],
+    "feats": [
+      [
+        1,
+        "Able Learner"
+      ],
+      [
+        1,
+        "Font of Inspiration"
+      ],
+      [
+        3,
+        "Knowledge Devotion"
+      ],
+      [
+        6,
+        "Font of Inspiration"
+      ],
+      [
+        9,
+        "Power Attack"
+      ],
+      [
+        12,
+        "Combat Expertise"
+      ],
+      [
+        15,
+        "Improved Trip"
+      ],
+      [
+        18,
+        "Adaptive Style"
+      ]
+    ]
+  },
+  "daring-outlaw-dervish": {
+    "id": "daring-outlaw-dervish",
+    "name": "The Daring Outlaw Dervish — Rogue 4 / Swashbuckler 6 / Dervish 10",
+    "race_id": "Human",
+    "alignment": "CG",
+    "deity": null,
+    "domains": [],
+    "stats": {
+      "STR": 14,
+      "DEX": 22,
+      "CON": 16,
+      "INT": 16,
+      "WIS": 12,
+      "CHA": 10
+    },
+    "skills": {
+      "Balance": 12.0,
+      "Escape Artist": 12.0,
+      "Jump": 12.0,
+      "Listen": 12.0,
+      "Perform (Dance)": 4.0,
+      "Spot": 12.0,
+      "Tumble": 18.0
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Rogue",
+      "Swashbuckler",
+      "Swashbuckler",
+      "Swashbuckler",
+      "Swashbuckler",
+      "Swashbuckler",
+      "Swashbuckler",
+      "Rogue",
+      "Rogue",
+      "Rogue",
+      "Dervish",
+      "Dervish",
+      "Dervish",
+      "Dervish",
+      "Dervish",
+      "Dervish",
+      "Dervish",
+      "Dervish",
+      "Dervish",
+      "Dervish"
+    ],
+    "feats": [
+      [
+        1,
+        "Dodge"
+      ],
+      [
+        1,
+        "Mobility"
+      ],
+      [
+        3,
+        "Combat Expertise"
+      ],
+      [
+        6,
+        "Weapon Focus (Scimitar)"
+      ],
+      [
+        9,
+        "Daring Outlaw"
+      ],
+      [
+        12,
+        "Two-Weapon Fighting"
+      ],
+      [
+        15,
+        "Improved Two-Weapon Fighting"
+      ],
+      [
+        18,
+        "Greater Two-Weapon Fighting"
+      ]
+    ]
+  },
+  "cerebremancer-theurge": {
+    "id": "cerebremancer-theurge",
+    "name": "The Arcane-Psionic Cerebremancer — Wizard 3 / Psion 3 / Cerebremancer 10 / Archmage 4",
+    "race_id": "Human",
+    "alignment": "LN",
+    "deity": null,
+    "domains": [],
+    "stats": {
+      "STR": 10,
+      "DEX": 14,
+      "CON": 16,
+      "INT": 24,
+      "WIS": 12,
+      "CHA": 10
+    },
+    "skills": {
+      "Concentration": 18.0,
+      "Knowledge (Arcana)": 18.0,
+      "Knowledge (Psionics)": 18.0,
+      "Psicraft": 18.0,
+      "Spellcraft": 18.0
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Psion",
+      "Psion",
+      "Psion",
+      "Cerebremancer",
+      "Cerebremancer",
+      "Cerebremancer",
+      "Cerebremancer",
+      "Cerebremancer",
+      "Cerebremancer",
+      "Cerebremancer",
+      "Cerebremancer",
+      "Cerebremancer",
+      "Cerebremancer",
+      "Archmage",
+      "Archmage",
+      "Archmage",
+      "Archmage"
+    ],
+    "feats": [
+      [
+        1,
+        "Skill Focus (Spellcraft)"
+      ],
+      [
+        1,
+        "Spell Focus (Conjuration)"
+      ],
+      [
+        3,
+        "Spell Focus (Transmutation)"
+      ],
+      [
+        6,
+        "Practiced Spellcaster (Wizard)"
+      ],
+      [
+        9,
+        "Practiced Manifester (Psion)"
+      ],
+      [
+        12,
+        "Overchannel"
+      ],
+      [
+        15,
+        "Talented"
+      ],
+      [
+        18,
+        "Linked Power"
+      ]
+    ]
+  },
+  "swiftblade-gish": {
+    "id": "swiftblade-gish",
+    "name": "The Perpetual Swiftblade Gish — Wizard 6 / Swiftblade 10 / Abjurant Champion 4",
+    "race_id": "Human",
+    "alignment": "NG",
+    "deity": null,
+    "domains": [],
+    "stats": {
+      "STR": 18,
+      "DEX": 16,
+      "CON": 16,
+      "INT": 22,
+      "WIS": 12,
+      "CHA": 10
+    },
+    "skills": {
+      "Concentration": 18.0,
+      "Knowledge (Arcana)": 18.0,
+      "Spellcraft": 18.0,
+      "Tumble": 9.0
+    },
+    "active_states": [],
+    "spells": [
+      {
+        "name": "Shield",
+        "level": 1,
+        "class_id": "Wizard"
+      }
+    ],
+    "levels": [
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Swiftblade",
+      "Swiftblade",
+      "Swiftblade",
+      "Swiftblade",
+      "Swiftblade",
+      "Swiftblade",
+      "Swiftblade",
+      "Swiftblade",
+      "Swiftblade",
+      "Swiftblade",
+      "Abjurant Champion",
+      "Abjurant Champion",
+      "Abjurant Champion",
+      "Abjurant Champion"
+    ],
+    "feats": [
+      [
+        1,
+        "Dodge"
+      ],
+      [
+        1,
+        "Mobility"
+      ],
+      [
+        3,
+        "Combat Casting"
+      ],
+      [
+        5,
+        "Extend Spell"
+      ],
+      [
+        6,
+        "Practiced Spellcaster (Wizard)"
+      ],
+      [
+        9,
+        "Power Attack"
+      ],
+      [
+        12,
+        "Arcane Strike"
+      ],
+      [
+        15,
+        "Minor Shapeshift"
+      ],
+      [
+        18,
+        "Elven Spell Lore"
       ]
     ]
   }

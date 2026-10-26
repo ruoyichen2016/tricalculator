@@ -3233,25 +3233,40 @@ fn expanded_base_and_prestige_classes_audit() {
 fn minmax_builds_and_full_classes_audit() {
     let e = engine();
 
-    // 1. Audit all 14 MinMax Prestige Classes across their full level range (1..=max_level)
+    // Verify total registered PC classes reaches 100 (44 Base + 56 Prestige)
+    assert!(
+        e.pack.classes.len() >= 100,
+        "Expected at least 100 full-level classes in rulepack, found {}",
+        e.pack.classes.len()
+    );
+
+    // 1. Audit all 22 MinMax Classes across their full level range (1..=max_level)
     let minmax_classes = [
-        ("Spellsword", 10u32, 8u32, 10i32, 7i32, 3i32, 7i32),
-        ("Dervish", 10, 10, 10, 3, 7, 7),
-        ("Ultimate Magus", 10, 4, 5, 3, 3, 7),
-        ("Master Specialist", 10, 4, 5, 3, 3, 7),
-        ("Shadowcraft Mage", 5, 4, 2, 1, 1, 4),
-        ("Ur-Priest", 10, 8, 7, 3, 3, 7),
-        ("Mindbender", 10, 8, 5, 7, 3, 7),
-        ("Slayer", 10, 8, 10, 3, 3, 7),
-        ("Elocater", 10, 6, 7, 3, 7, 7),
-        ("Cerebremancer", 10, 4, 5, 3, 3, 7),
-        ("Jade Phoenix Mage", 10, 6, 10, 7, 3, 3),
-        ("Master of Nine", 5, 8, 3, 1, 1, 4),
-        ("Eternal Blade", 10, 10, 10, 7, 3, 3),
-        ("Divine Oracle", 10, 6, 5, 3, 3, 7),
+        ("Spellsword", 10u32, 8u32, true, 10i32, 7i32, 3i32, 7i32),
+        ("Dervish", 10, 10, true, 10, 3, 7, 7),
+        ("Ultimate Magus", 10, 4, true, 5, 3, 3, 7),
+        ("Master Specialist", 10, 4, true, 5, 3, 3, 7),
+        ("Shadowcraft Mage", 5, 4, true, 2, 1, 1, 4),
+        ("Ur-Priest", 10, 8, true, 7, 3, 3, 7),
+        ("Mindbender", 10, 8, true, 5, 7, 3, 7),
+        ("Slayer", 10, 8, true, 10, 3, 3, 7),
+        ("Elocater", 10, 6, true, 7, 3, 7, 7),
+        ("Cerebremancer", 10, 4, true, 5, 3, 3, 7),
+        ("Jade Phoenix Mage", 10, 6, true, 10, 7, 3, 3),
+        ("Master of Nine", 5, 8, true, 3, 1, 1, 4),
+        ("Eternal Blade", 10, 10, true, 10, 7, 3, 3),
+        ("Divine Oracle", 10, 6, true, 5, 3, 3, 7),
+        ("Binder", 20, 8, false, 15, 12, 6, 12),
+        ("Anima Mage", 10, 4, true, 5, 3, 3, 7),
+        ("Chameleon", 10, 8, true, 7, 3, 3, 3),
+        ("Warshaper", 5, 8, true, 3, 4, 1, 1),
+        ("Master of Many Forms", 10, 8, true, 7, 7, 7, 3),
+        ("Malconvoker", 9, 4, true, 4, 3, 3, 6),
+        ("Recaster", 5, 4, true, 2, 1, 1, 4),
+        ("Swiftblade", 10, 6, true, 10, 3, 7, 7),
     ];
 
-    for (name, max_lvl, hd, expected_bab, expected_fort, expected_ref, expected_will) in minmax_classes {
+    for (name, max_lvl, hd, is_prestige, expected_bab, expected_fort, expected_ref, expected_will) in minmax_classes {
         let cls = e
             .pack
             .classes
@@ -3259,7 +3274,7 @@ fn minmax_builds_and_full_classes_audit() {
             .unwrap_or_else(|| panic!("Missing MinMax class `{name}`"));
         assert_eq!(cls.max_level, max_lvl, "{name} max_level");
         assert_eq!(cls.hit_die, format!("d{hd}"), "{name} hit_die");
-        assert!(cls.is_prestige, "{name} should be prestige");
+        assert_eq!(cls.is_prestige, is_prestige, "{name} is_prestige");
 
         let mut d = CharacterDraft {
             race_id: "Human".into(),
@@ -3296,7 +3311,7 @@ fn minmax_builds_and_full_classes_audit() {
         }
     }
 
-    // 2. Verify all 45 MinMax Forum Feats are registered in the compiled rulepack
+    // 2. Verify all 57 MinMax Forum Feats are registered in the compiled rulepack
     let minmax_feats = [
         "Practiced Spellcaster",
         "Arcane Strike",
@@ -3343,6 +3358,18 @@ fn minmax_builds_and_full_classes_audit() {
         "Reach Spell",
         "Metamagic School Focus",
         "Extra Turning",
+        "Improved Binding",
+        "Expel Vestige",
+        "Able Learner",
+        "Font of Inspiration",
+        "Natural Spell",
+        "Augment Summoning",
+        "Assume Supernatural Ability",
+        "Beckon the Frozen",
+        "Cloudy Conjuration",
+        "Stormguard Warrior",
+        "Clarion Commander",
+        "Elven Spell Lore",
     ];
     for feat in minmax_feats {
         assert!(
@@ -3354,7 +3381,7 @@ fn minmax_builds_and_full_classes_audit() {
         );
     }
 
-    // 3. Audit all 12 canonical 20-level MinMax Forum Builds end-to-end
+    // 3. Audit all 18 canonical 20-level MinMax Forum Builds end-to-end
     for id in [
         "sorcadin",
         "ubercharger",
@@ -3368,6 +3395,12 @@ fn minmax_builds_and_full_classes_audit() {
         "rainbow-warsnake",
         "jade-phoenix-gish",
         "codzilla-dmm-cleric",
+        "anima-mage",
+        "bear-warrior-warshaper",
+        "chameleon-factotum",
+        "daring-outlaw-dervish",
+        "cerebremancer-theurge",
+        "swiftblade-gish",
     ] {
         let summary = e
             .case_summary(id)
@@ -3553,4 +3586,83 @@ fn minmax_builds_and_full_classes_audit() {
     assert_eq!(cod_snap.variables["PrescientSenseHeavyEvasion"], 1);
     assert_eq!(cod_snap.variables["ContemplativeSpellResistance"], 23);
     assert_eq!(cod_snap.variables["ContemplativeWholenessHP"], 32);
+
+    // 4m. Anima Mage: Binder 1 / Wizard 3 / Anima Mage 10 / Incantatrix 6
+    // Wizard effective level 19, SoulBindingEffectiveLevel = 13 (1 + 10 + 2), VestigeMetamagicUses = 3
+    let am = pcgen_engine::minmax_cases::MinMaxBuildCase::load("anima-mage")
+        .unwrap()
+        .character(20);
+    let am_snap = e.evaluate(&am);
+    let mut am_errs = Vec::new();
+    let am_tracks = pcgen_engine::magic::casting_levels(&e.pack, &am, &mut am_errs);
+    assert_eq!(am_tracks["Wizard"], 19);
+    assert_eq!(am_snap.caster_levels["Wizard"], 19);
+    assert_eq!(am_snap.variables["SoulBindingEffectiveLevel"], 13);
+    assert_eq!(am_snap.variables["VestigeMetamagicUses"], 3);
+
+    // 4n. Bear Warrior Warshaper (MoMF / Warshaper Shifter): Druid 5 / Master of Many Forms 7 / Warshaper 5 / Druid +3
+    // BAB 14 (Druid 8 = 6, MoMF 7 = 5, Warshaper 5 = 3), ExtraordinaryWildShape = 1, MorphicBodyStrBonus = 4
+    let bww = pcgen_engine::minmax_cases::MinMaxBuildCase::load("bear-warrior-warshaper")
+        .unwrap()
+        .character(20);
+    let bww_snap = e.evaluate(&bww);
+    assert_eq!(bww_snap.base_attack_bonus, 14);
+    assert_eq!(bww_snap.variables["MasterOfManyFormsWildShapeUses"], 7);
+    assert_eq!(bww_snap.variables["ExtraordinaryWildShape"], 1);
+    assert_eq!(bww_snap.variables["MorphicBodyStrBonus"], 4);
+    assert_eq!(bww_snap.variables["MorphicBodyConBonus"], 4);
+    assert_eq!(bww_snap.variables["MorphicReachFeet"], 5);
+    assert_eq!(bww_snap.variables["MorphicFastHealing"], 2);
+
+    // 4o. Chameleon Factotum: Factotum 8 / Chameleon 10 / Warblade 2
+    // BAB 15 (Factotum 8 = 6, Chameleon 10 = 7, Warblade 2 = 2), ChameleonAptitudeBonus = 6, ChameleonAbilityBoon = 6, ChameleonDualFocus = 1
+    let cf = pcgen_engine::minmax_cases::MinMaxBuildCase::load("chameleon-factotum")
+        .unwrap()
+        .character(20);
+    let cf_snap = e.evaluate(&cf);
+    assert_eq!(cf_snap.base_attack_bonus, 15);
+    assert!(cf_snap.variables["FactotumInspirationPoints"] >= 7);
+    assert_eq!(cf_snap.variables["ChameleonAptitudeBonus"], 6);
+    assert_eq!(cf_snap.variables["ChameleonAbilityBoon"], 6);
+    assert_eq!(cf_snap.variables["ChameleonDualFocus"], 1);
+    assert_eq!(cf_snap.variables["ChameleonMaxSpellLevel"], 6);
+
+    // 4p. Daring Outlaw Dervish: Rogue 4 / Swashbuckler 6 / Dervish 10
+    // BAB 19 (Rogue 4 = 3, Swashbuckler 6 = 6, Dervish 10 = 10), DaringOutlawSneakAttackDice = 5, DervishDanceBonus = 5
+    let dod = pcgen_engine::minmax_cases::MinMaxBuildCase::load("daring-outlaw-dervish")
+        .unwrap()
+        .character(20);
+    let dod_snap = e.evaluate(&dod);
+    assert_eq!(dod_snap.base_attack_bonus, 19);
+    assert_eq!(dod_snap.variables["DaringOutlawSneakAttackDice"], 5);
+    assert_eq!(dod_snap.variables["DervishDanceBonus"], 5);
+    assert_eq!(dod_snap.variables["DervishACBonus"], 3);
+
+    // 4q. Cerebremancer Theurge: Wizard 3 / Psion 3 / Cerebremancer 10 / Archmage 4
+    // Wizard effective level 17 (CL 20 with Practiced Spellcaster), Psion effective level 13 (ML 17 with Practiced Manifester)
+    let ct = pcgen_engine::minmax_cases::MinMaxBuildCase::load("cerebremancer-theurge")
+        .unwrap()
+        .character(20);
+    let ct_snap = e.evaluate(&ct);
+    let mut ct_errs = Vec::new();
+    let ct_tracks = pcgen_engine::magic::casting_levels(&e.pack, &ct, &mut ct_errs);
+    assert_eq!(ct_tracks["Wizard"], 17);
+    assert_eq!(ct_snap.caster_levels["Wizard"], 20);
+    assert_eq!(ct_snap.manifester_levels["Psion"], 17);
+
+    // 4r. Swiftblade Gish: Wizard 6 / Swiftblade 10 / Abjurant Champion 4
+    // BAB 17, Wizard effective level 16 (CL 20 with Practiced Spellcaster), Blurred Alacrity 50%, Perpetual Options = 1, Innervated Speed = 1
+    let sb = pcgen_engine::minmax_cases::MinMaxBuildCase::load("swiftblade-gish")
+        .unwrap()
+        .character(20);
+    let sb_snap = e.evaluate(&sb);
+    let mut sb_errs = Vec::new();
+    let sb_tracks = pcgen_engine::magic::casting_levels(&e.pack, &sb, &mut sb_errs);
+    assert_eq!(sb_snap.base_attack_bonus, 17);
+    assert_eq!(sb_tracks["Wizard"], 16);
+    assert_eq!(sb_snap.caster_levels["Wizard"], 20);
+    assert_eq!(sb_snap.variables["SwiftbladeBlurredAlacrityMissChance"], 50);
+    assert_eq!(sb_snap.variables["SwiftbladePerpetualOptionsExtraStandardAction"], 1);
+    assert_eq!(sb_snap.variables["SwiftbladeInnervatedSpeedTimeStop"], 1);
+    assert_eq!(sb_snap.variables["AbjurantArmorBonus"], 4);
 }

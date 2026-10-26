@@ -4,12 +4,12 @@
     "cw_minmax": {
       "title": "Complete Warrior",
       "reference": "https://dnd.arkalseif.info/classes/spellsword/index.html",
-      "locator": "Dervish pp. 25-28; Spellsword pp. 79-81; Feats pp. 96-112 (Arcane Strike, Destructive Rage, Extra Rage, Intimidating Rage, Shock Trooper)."
+      "locator": "Dervish pp. 25-28; Spellsword pp. 79-81; Warshaper pp. 89-91; Feats pp. 96-112 (Arcane Strike, Destructive Rage, Extra Rage, Intimidating Rage, Karmic Strike, Shock Trooper)."
     },
     "cm_minmax": {
       "title": "Complete Mage",
       "reference": "https://dnd.arkalseif.info/classes/ultimate-magus/index.html",
-      "locator": "Master Specialist pp. 70-71; Ultimate Magus pp. 77-81; Minor Shapeshift p. 45."
+      "locator": "Master Specialist pp. 70-71; Ultimate Magus pp. 77-81; Cloudy Conjuration p. 40; Metamagic School Focus p. 45; Minor Shapeshift p. 45."
     },
     "ros_minmax": {
       "title": "Races of Stone",
@@ -19,7 +19,7 @@
     "cd_minmax": {
       "title": "Complete Divine",
       "reference": "https://dnd.arkalseif.info/classes/ur-priest/index.html",
-      "locator": "Ur-Priest pp. 70-72, Table 2-25."
+      "locator": "Divine Oracle pp. 34-36; Ur-Priest pp. 70-72, Table 2-25."
     },
     "car_minmax": {
       "title": "Complete Arcane",
@@ -29,7 +29,7 @@
     "cs_minmax": {
       "title": "Complete Scoundrel",
       "reference": "https://dnd.arkalseif.info/feats/complete-scoundrel--60/swift-hunter--2867/index.html",
-      "locator": "Daring Outlaw p. 76; Improved Skirmish p. 78; Swift Hunter p. 81."
+      "locator": "Malconvoker pp. 48-52; Daring Outlaw p. 76; Improved Skirmish p. 78; Swift Hunter p. 81."
     },
     "cc_minmax": {
       "title": "Complete Champion",
@@ -39,12 +39,12 @@
     "cad_minmax": {
       "title": "Complete Adventurer",
       "reference": "https://dnd.arkalseif.info/feats/complete-adventurer--54/leap-attack--1741/index.html",
-      "locator": "Ascetic Mage p. 105; Leap Attack p. 110."
+      "locator": "Master of Many Forms pp. 58-60; Ascetic Mage p. 105; Leap Attack p. 110."
     },
     "phb2_minmax": {
       "title": "Player's Handbook II",
       "reference": "https://dnd.arkalseif.info/feats/players-handbook-ii--80/arcane-thesis--119/index.html",
-      "locator": "Arcane Thesis p. 74; Steadfast Determination p. 83."
+      "locator": "Arcane Thesis p. 74; Elven Spell Lore p. 78; Robilar's Gambit p. 82; Steadfast Determination p. 83."
     },
     "lom_minmax": {
       "title": "Lords of Madness (3.5e)",
@@ -62,7 +62,7 @@
       "locator": "Fell Drain p. 27."
     },
     "pgf_minmax": {
-      "title": "Player's Guide to Faer\u00fbn",
+      "title": "Player's Guide to Faerûn",
       "reference": "https://dnd.arkalseif.info/feats/players-guide-to-faerun--22/signature-spell--2628/index.html",
       "locator": "Signature Spell p. 43."
     },
@@ -84,7 +84,7 @@
     "tob_minmax": {
       "title": "Tome of Battle: The Book of Nine Swords (3.5e)",
       "reference": "https://dnd.arkalseif.info/classes/jade-phoenix-mage/index.html",
-      "locator": "Tome of Battle pp. 28-30, 109-122: Jade Phoenix Mage, Master of Nine, Eternal Blade, Adaptive Style, Extra Granted Maneuver."
+      "locator": "Tome of Battle pp. 28-36, 109-122: Jade Phoenix Mage, Master of Nine, Eternal Blade, Adaptive Style, Clarion Commander, Extra Granted Maneuver, Stormguard Warrior."
     },
     "drac_minmax": {
       "title": "Draconomicon (3.5e)",
@@ -95,6 +95,41 @@
       "title": "Cityscape (3.5e)",
       "reference": "https://dnd.arkalseif.info/feats/cityscape--53/invisible-spell--1679/index.html",
       "locator": "Cityscape p. 61: Invisible Spell."
+    },
+    "tom_minmax": {
+      "title": "Tome of Magic: Pact, Shadow, and Truename Magic (3.5e)",
+      "reference": "https://dnd.arkalseif.info/classes/binder/index.html",
+      "locator": "Tome of Magic pp. 9-14 (Binder), pp. 50-53 (Anima Mage), pp. 73-74 (Expel Vestige, Improved Binding)."
+    },
+    "rod_minmax": {
+      "title": "Races of Destiny (3.5e)",
+      "reference": "https://dnd.arkalseif.info/classes/chameleon/index.html",
+      "locator": "Races of Destiny pp. 111-116 (Chameleon), p. 150 (Able Learner)."
+    },
+    "roe_minmax": {
+      "title": "Races of Eberron (3.5e)",
+      "reference": "https://dnd.arkalseif.info/classes/recaster/index.html",
+      "locator": "Races of Eberron pp. 157-160 (Recaster)."
+    },
+    "we_minmax": {
+      "title": "Wizards of the Coast Web Enhancement (3.5e)",
+      "reference": "https://dnd.arkalseif.info/classes/swiftblade/index.html",
+      "locator": "WotC Web Enhancements: Swiftblade Prestige Class; Font of Inspiration (Dungeonscape Web Enhancement)."
+    },
+    "srd_minmax": {
+      "title": "System Reference Document / Player's Handbook (3.5e)",
+      "reference": "https://www.d20srd.org/srd/feats.htm",
+      "locator": "Player's Handbook pp. 89, 98: Augment Summoning, Natural Spell."
+    },
+    "ss_minmax": {
+      "title": "Savage Species (3.5e)",
+      "reference": "https://dnd.arkalseif.info/feats/savage-species--47/assume-supernatural-ability--143/index.html",
+      "locator": "Savage Species p. 30: Assume Supernatural Ability."
+    },
+    "fb_minmax": {
+      "title": "Frostburn (3.5e)",
+      "reference": "https://dnd.arkalseif.info/feats/frostburn--68/beckon-the-frozen--195/index.html",
+      "locator": "Frostburn p. 47: Beckon the Frozen."
     }
   },
   "rules": [
@@ -2443,7 +2478,23 @@
       "name": "Daring Outlaw",
       "replaces_base": false,
       "requirements": [],
-      "effects": [],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "DaringOutlawSneakAttackDice",
+            "expression": "floor((ClassLevel_rogue+ClassLevel_swashbuckler+1)/2)"
+          },
+          "source": {
+            "source": "cs_minmax",
+            "line": null,
+            "rule_id": "35e:cs_minmax:daring_outlaw:sneak_attack",
+            "reason": "Daring Outlaw stacks Rogue and Swashbuckler levels for Sneak Attack dice"
+          }
+        }
+      ],
       "pending": [],
       "mechanics": {
         "kind": "feat",
@@ -5257,6 +5308,2434 @@
           "General"
         ],
         "repeatable": true
+      }
+    },
+    {
+      "id": "35e:tom_minmax:class:binder",
+      "source": "tom_minmax",
+      "key": "Binder",
+      "name": "Binder",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "SoulBindingEffectiveLevel",
+            "expression": "ClassLevel_binder"
+          },
+          "source": {
+            "source": "tom_minmax",
+            "line": null,
+            "rule_id": "35e:tom_minmax:binder:soulbindingeffectivelevel",
+            "reason": "Effective Binder level for Soul Binding"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "BinderMaxVestigesBound",
+            "expression": "if(ClassLevel_binder>=20,4,if(ClassLevel_binder>=14,3,if(ClassLevel_binder>=8,2,1)))"
+          },
+          "source": {
+            "source": "tom_minmax",
+            "line": null,
+            "rule_id": "35e:tom_minmax:binder:bindermaxvestigesbound",
+            "reason": "Maximum number of vestiges bound simultaneously"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "PactAugmentationCount",
+            "expression": "if(ClassLevel_binder>=20,5,if(ClassLevel_binder>=16,4,if(ClassLevel_binder>=10,3,if(ClassLevel_binder>=5,2,if(ClassLevel_binder>=2,1,0)))))"
+          },
+          "source": {
+            "source": "tom_minmax",
+            "line": null,
+            "rule_id": "35e:tom_minmax:binder:pactaugmentationcount",
+            "reason": "Number of Pact Augmentation abilities active"
+          }
+        }
+      ],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 20,
+        "prestige": false,
+        "attack": "three_quarter",
+        "fortitude": "good",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Bluff",
+          "Concentration",
+          "TYPE.Craft",
+          "Decipher Script",
+          "Diplomacy",
+          "Gather Information",
+          "Intimidate",
+          "Knowledge (Arcana)",
+          "Knowledge (History)",
+          "Knowledge (Religion)",
+          "Knowledge (The Planes)",
+          "TYPE.Profession",
+          "Sense Motive"
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "Soul Binding",
+              "values": {
+                "max_vestiges": "if(CLASSLEVEL>=20,4,if(CLASSLEVEL>=14,3,if(CLASSLEVEL>=8,2,1)))"
+              }
+            },
+            {
+              "at_level": 2,
+              "name": "Pact Augmentation",
+              "values": {
+                "augmentations": "if(CLASSLEVEL>=20,5,if(CLASSLEVEL>=16,4,if(CLASSLEVEL>=10,3,if(CLASSLEVEL>=5,2,1))))"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Soul Binding (1 vestige, max 1st level)",
+              "summary": "Make pacts with vestiges using a binding check (1d20 + effective Binder level + CHA).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Pact Augmentation (1 ability), Suppress Sign",
+              "summary": "Suppress the physical sign of a good pact at will; choose 1 Pact Augmentation (+5 HP, energy resist 5, +1 save/hit/dmg/AC, or DR 1/-).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Soul Binding (max 2nd level)",
+              "summary": "Can bind vestiges up to 2nd level.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Bonus Feat",
+              "summary": "Gain a bonus Binder feat (Improved Binding, Expel Vestige, Sudden Ability Focus, etc.).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Pact Augmentation (2 abilities), Soul Binding (max 3rd level)",
+              "summary": "Choose 2 Pact Augmentations; bind vestiges up to 3rd level.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Soul Guardian (immune to fear)",
+              "summary": "Gain immunity to fear effects while bound to a vestige.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Soul Binding (max 4th level)",
+              "summary": "Can bind vestiges up to 4th level.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Soul Binding (2 vestiges)",
+              "summary": "Can remain bound to up to 2 vestiges simultaneously.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Soul Guardian (slippery mind)",
+              "summary": "Reroll a failed Will save against an enchantment effect 1 round later while bound to a vestige.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Pact Augmentation (3 abilities), Soul Binding (max 5th level)",
+              "summary": "Choose 3 Pact Augmentations; bind vestiges up to 5th level.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 11,
+              "name": "Bonus Feat",
+              "summary": "Gain a bonus Binder feat.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 12,
+              "name": "Soul Binding (max 6th level)",
+              "summary": "Can bind vestiges up to 6th level.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 13,
+              "name": "Soul Guardian (immune to energy drain)",
+              "summary": "Gain immunity to energy drain and negative levels while bound to a vestige.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 14,
+              "name": "Soul Binding (3 vestiges)",
+              "summary": "Can remain bound to up to 3 vestiges simultaneously.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 15,
+              "name": "Soul Binding (max 7th level)",
+              "summary": "Can bind vestiges up to 7th level.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 16,
+              "name": "Pact Augmentation (4 abilities)",
+              "summary": "Choose 4 Pact Augmentations.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 17,
+              "name": "Soul Binding (max 8th level)",
+              "summary": "Can bind vestiges up to 8th level.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 18,
+              "name": "Bonus Feat",
+              "summary": "Gain a bonus Binder feat.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 19,
+              "name": "Soul Guardian (mind blank)",
+              "summary": "Protected by constant Mind Blank while bound to a vestige.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 20,
+              "name": "Pact Augmentation (5 abilities), Soul Binding (4 vestiges)",
+              "summary": "Choose 5 Pact Augmentations and bind up to 4 vestiges simultaneously.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:tom_minmax:class:anima_mage",
+      "source": "tom_minmax",
+      "key": "Anima Mage",
+      "name": "Anima Mage",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Intimidate",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (The Planes)",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "type",
+                "value": "Metamagic"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "spell_type": {
+            "specs": [
+              {
+                "spell_type": "Arcane",
+                "min_level": 2
+              }
+            ],
+            "count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "modify_variable",
+            "bonus_type": null,
+            "names": [
+              "SoulBindingEffectiveLevel"
+            ],
+            "expression": "ClassLevel_anima_20mage",
+            "stack_key": null,
+            "condition": null,
+            "source": {
+              "source": "tom_minmax",
+              "line": null,
+              "rule_id": "35e:tom_minmax:anima_mage:soulbindingeffectivelevel_add",
+              "reason": "Anima Mage advances Soul Binding level"
+            }
+          },
+          "source": {
+            "source": "tom_minmax",
+            "line": null,
+            "rule_id": "35e:tom_minmax:anima_mage:soulbindingeffectivelevel_add",
+            "reason": "Anima Mage advances Soul Binding level"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "VestigeMetamagicUses",
+            "expression": "if(ClassLevel_anima_20mage>=9,3,if(ClassLevel_anima_20mage>=7,2,if(ClassLevel_anima_20mage>=5,1,0)))"
+          },
+          "source": {
+            "source": "tom_minmax",
+            "line": null,
+            "rule_id": "35e:tom_minmax:anima_mage:vestigemetamagicuses",
+            "reason": "Vestige Metamagic daily free metamagic uses"
+          }
+        }
+      ],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 4,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "half",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Bluff",
+          "Concentration",
+          "TYPE.Craft",
+          "Decipher Script",
+          "Diplomacy",
+          "Intimidate",
+          "Knowledge (Arcana)",
+          "Knowledge (History)",
+          "Knowledge (Religion)",
+          "Knowledge (The Planes)",
+          "TYPE.Profession",
+          "Spellcraft"
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "arcane"
+          },
+          {
+            "level": 2,
+            "scope": "arcane"
+          },
+          {
+            "level": 3,
+            "scope": "arcane"
+          },
+          {
+            "level": 4,
+            "scope": "arcane"
+          },
+          {
+            "level": 5,
+            "scope": "arcane"
+          },
+          {
+            "level": 6,
+            "scope": "arcane"
+          },
+          {
+            "level": 7,
+            "scope": "arcane"
+          },
+          {
+            "level": 8,
+            "scope": "arcane"
+          },
+          {
+            "level": 9,
+            "scope": "arcane"
+          },
+          {
+            "level": 10,
+            "scope": "arcane"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 5,
+              "name": "Vestige Metamagic",
+              "values": {
+                "daily_uses": "if(CLASSLEVEL>=9,3,if(CLASSLEVEL>=7,2,1))"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Soul Binding +1, +1 Arcane Spellcaster Level",
+              "summary": "Advances both Soul Binding and Arcane spellcasting.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Exploit Vestige, Soul Binding +1, +1 Arcane Spellcaster Level",
+              "summary": "Forgo one bound vestige's abilities to gain an extra spell slot of your highest arcane spell level.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Vestigeagig (+1 initiative), Soul Binding +1, +1 Arcane Spellcaster Level",
+              "summary": "Gain +1 bonus on initiative checks while bound to a vestige.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Soul Binding +1, +1 Arcane Spellcaster Level",
+              "summary": "Continues dual Soul Binding and Arcane progression.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Vestige Metamagic 1/day, Soul Binding +1, +1 Arcane Spellcaster Level",
+              "summary": "Suspend a bound vestige for 5 rounds to apply any metamagic feat you know to a spell without increasing its level or casting time (1/day).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Vestigeagig (+2 initiative), Soul Binding +1, +1 Arcane Spellcaster Level",
+              "summary": "Initiative bonus while bound increases to +2.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Vestige Metamagic 2/day, Soul Binding +1, +1 Arcane Spellcaster Level",
+              "summary": "Vestige Metamagic uses increase to 2/day.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Soul Binding +1, +1 Arcane Spellcaster Level",
+              "summary": "Continues dual Soul Binding and Arcane progression.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Vestige Metamagic 3/day, Vestigeagig (+3 initiative), Soul Binding +1, +1 Arcane Spellcaster Level",
+              "summary": "Vestige Metamagic 3/day; initiative bonus increases to +3.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Vestige Casting, Soul Binding +1, +1 Arcane Spellcaster Level",
+              "summary": "Cast any arcane spell as an immediate action 1/day by suspending a bound vestige for 5 rounds.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:rod_minmax:class:chameleon",
+      "source": "rod_minmax",
+      "key": "Chameleon",
+      "name": "Chameleon",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Bluff",
+                "is_type": false,
+                "min_ranks": 8
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Disguise",
+                "is_type": false,
+                "min_ranks": 8
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Sense Motive",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Spellcraft",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Able Learner"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ChameleonAptitudeBonus",
+            "expression": "if(ClassLevel_chameleon>=10,6,if(ClassLevel_chameleon>=5,4,2))"
+          },
+          "source": {
+            "source": "rod_minmax",
+            "line": null,
+            "rule_id": "35e:rod_minmax:chameleon:chameleonaptitudebonus",
+            "reason": "Chameleon Aptitude Focus competence bonus (+2/+4/+6)"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ChameleonFloatingBonusFeat",
+            "expression": "if(ClassLevel_chameleon>=2,1,0)"
+          },
+          "source": {
+            "source": "rod_minmax",
+            "line": null,
+            "rule_id": "35e:rod_minmax:chameleon:chameleonfloatingbonusfeat",
+            "reason": "Chameleon daily changeable bonus feat"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ChameleonAbilityBoon",
+            "expression": "if(ClassLevel_chameleon>=10,6,if(ClassLevel_chameleon>=7,4,if(ClassLevel_chameleon>=4,2,0)))"
+          },
+          "source": {
+            "source": "rod_minmax",
+            "line": null,
+            "rule_id": "35e:rod_minmax:chameleon:chameleonabilityboon",
+            "reason": "Chameleon Ability Boon competence bonus (+2/+4/+6)"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ChameleonDualFocus",
+            "expression": "if(ClassLevel_chameleon>=7,1,0)"
+          },
+          "source": {
+            "source": "rod_minmax",
+            "line": null,
+            "rule_id": "35e:rod_minmax:chameleon:chameleondualfocus",
+            "reason": "Chameleon Dual Focus simultaneous aptitude foci"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ChameleonMaxSpellLevel",
+            "expression": "min(6,2+floor((ClassLevel_chameleon-1)/2))"
+          },
+          "source": {
+            "source": "rod_minmax",
+            "line": null,
+            "rule_id": "35e:rod_minmax:chameleon:chameleonmaxspelllevel",
+            "reason": "Maximum spell level castable via Arcane/Divine Focus (1st..6th at CL = 2*Chameleon level)"
+          }
+        }
+      ],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "poor",
+        "skill_points": 4,
+        "class_skills": [
+          "Bluff",
+          "Concentration",
+          "TYPE.Craft",
+          "Disguise",
+          "Hide",
+          "Move Silently",
+          "TYPE.Profession",
+          "Sense Motive",
+          "Spellcraft",
+          "Use Magic Device"
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "Aptitude Focus",
+              "values": {
+                "competence_bonus": "2*floor((CLASSLEVEL+2)/3)",
+                "max_spell_level": "min(6,floor((CLASSLEVEL+1)/2))"
+              }
+            },
+            {
+              "at_level": 4,
+              "name": "Ability Boon",
+              "values": {
+                "bonus": "if(CLASSLEVEL>=10,6,if(CLASSLEVEL>=7,4,2))"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Aptitude Focus 1/day (+2)",
+              "summary": "Adopt Arcane Focus (prepare/cast arcane spells up to 6th level at CL 2*level), Divine Focus (any divine spell up to 6th level), Combat Focus (+2 hit/dmg), Stealth Focus, or Wild Focus.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Bonus Feat (Floating)",
+              "summary": "Gain a bonus feat that can be re-selected at the start of each day.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Mimic Class Feature 1/day",
+              "summary": "Gain Evasion, Rage, Smite, Sneak Attack, or Turn/Rebuke Undead 1/day.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Ability Boon (+2)",
+              "summary": "Gain a +2 competence bonus to any one ability score chosen when adopting an Aptitude Focus.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Aptitude Focus 2/day (+4)",
+              "summary": "Aptitude Focus bonuses increase to +4; change focus 2/day.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Mimic Class Feature 2/day",
+              "summary": "Use Mimic Class Feature 2/day.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Ability Boon (+4), Dual Focus",
+              "summary": "Ability Boon increases to +4; maintain two Aptitude Foci simultaneously (e.g., Arcane Focus + Divine Focus).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Rapid Refocus",
+              "summary": "Change Aptitude Focus in 10 minutes instead of 1 hour.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Mimic Class Feature 3/day",
+              "summary": "Use Mimic Class Feature 3/day.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Ability Boon (+6), Aptitude Focus 3/day (+6)",
+              "summary": "Ability Boon increases to +6; Aptitude Focus bonuses increase to +6.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:cw_minmax:class:warshaper",
+      "source": "cw_minmax",
+      "key": "Warshaper",
+      "name": "Warshaper",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 4
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "MorphicImmunities",
+            "expression": "1"
+          },
+          "source": {
+            "source": "cw_minmax",
+            "line": null,
+            "rule_id": "35e:cw_minmax:warshaper:morphicimmunities",
+            "reason": "Immunity to stunning and critical hits in alternate form"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "MorphicBodyStrBonus",
+            "expression": "if(ClassLevel_warshaper>=2,4,0)"
+          },
+          "source": {
+            "source": "cw_minmax",
+            "line": null,
+            "rule_id": "35e:cw_minmax:warshaper:morphicbodystrbonus",
+            "reason": "Morphic Body +4 Strength in alternate form"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "MorphicBodyConBonus",
+            "expression": "if(ClassLevel_warshaper>=2,4,0)"
+          },
+          "source": {
+            "source": "cw_minmax",
+            "line": null,
+            "rule_id": "35e:cw_minmax:warshaper:morphicbodyconbonus",
+            "reason": "Morphic Body +4 Constitution in alternate form"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "MorphicReachFeet",
+            "expression": "if(ClassLevel_warshaper>=3,5,0)"
+          },
+          "source": {
+            "source": "cw_minmax",
+            "line": null,
+            "rule_id": "35e:cw_minmax:warshaper:morphicreachfeet",
+            "reason": "Morphic Reach +5 ft natural reach in alternate form"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "MorphicFastHealing",
+            "expression": "if(ClassLevel_warshaper>=4,2,0)"
+          },
+          "source": {
+            "source": "cw_minmax",
+            "line": null,
+            "rule_id": "35e:cw_minmax:warshaper:morphicfasthealing",
+            "reason": "Morphic Healing Fast Healing 2 in alternate form"
+          }
+        }
+      ],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 5,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "good",
+        "reflex": "poor",
+        "will": "poor",
+        "skill_points": 2,
+        "class_skills": [
+          "Balance",
+          "Climb",
+          "Concentration",
+          "TYPE.Craft",
+          "Disguise",
+          "Escape Artist",
+          "Jump",
+          "Swim"
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 2,
+              "name": "Morphic Body",
+              "values": {
+                "str_bonus": "4",
+                "con_bonus": "4"
+              }
+            },
+            {
+              "at_level": 3,
+              "name": "Morphic Reach",
+              "values": {
+                "reach_feet": "5"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Morphic Immunities, Morphic Weapons",
+              "summary": "Immune to stunning and critical hits while in an alternate form; grow natural weapons or increase existing natural weapon damage by one size category.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Morphic Body (+4 STR, +4 CON)",
+              "summary": "Gain +4 untyped bonus to Strength and +4 untyped bonus to Constitution while in an alternate form.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Morphic Reach (+5 ft)",
+              "summary": "Extend natural reach by +5 feet while in an alternate form.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Morphic Healing (Fast Healing 2)",
+              "summary": "Gain Fast Healing 2 while in an alternate form and heal 10 HP with a Concentration check.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Multimorph / Flashmorph",
+              "summary": "Change forms as a move action or switch between multiple forms within a single Wild Shape / Polymorph duration.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:cad_minmax:class:master_of_many_forms",
+      "source": "cad_minmax",
+      "key": "Master of Many Forms",
+      "name": "Master of Many Forms",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Alertness"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Endurance"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "MasterOfManyFormsWildShapeUses",
+            "expression": "ClassLevel_master_20of_20many_20forms"
+          },
+          "source": {
+            "source": "cad_minmax",
+            "line": null,
+            "rule_id": "35e:cad_minmax:master_of_many_forms:masterofmanyformswildshapeuses",
+            "reason": "Additional daily Wild Shape uses from Master of Many Forms"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ExtraordinaryWildShape",
+            "expression": "if(ClassLevel_master_20of_20many_20forms>=7,1,0)"
+          },
+          "source": {
+            "source": "cad_minmax",
+            "line": null,
+            "rule_id": "35e:cad_minmax:master_of_many_forms:extraordinarywildshape",
+            "reason": "Extraordinary Wild Shape grants Ex qualities of assumed form"
+          }
+        }
+      ],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "good",
+        "reflex": "good",
+        "will": "poor",
+        "skill_points": 4,
+        "class_skills": [
+          "Climb",
+          "Concentration",
+          "TYPE.Craft",
+          "Diplomacy",
+          "Disguise",
+          "Hide",
+          "Jump",
+          "Knowledge (Nature)",
+          "Listen",
+          "Spot",
+          "Survival",
+          "Swim"
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "Improved Wild Shape",
+              "values": {
+                "extra_uses": "CLASSLEVEL"
+              }
+            },
+            {
+              "at_level": 7,
+              "name": "Extraordinary Wild Shape",
+              "values": {
+                "grants_ex_qualities": "1"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Shifter's Speech, Improved Wild Shape (Humanoid)",
+              "summary": "Speak normally in any Wild Shape form; Wild Shape into Humanoids (+1 use/day).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Improved Wild Shape (Giant, Large)",
+              "summary": "Wild Shape into Giants and Large forms (+2 uses/day).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Fast Wild Shape, Improved Wild Shape (Monstrous Humanoid)",
+              "summary": "Wild Shape as a move action; assume Monstrous Humanoid forms (+3 uses/day).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Improved Wild Shape (Fey, Tiny)",
+              "summary": "Wild Shape into Fey and Tiny forms (+4 uses/day).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Improved Wild Shape (Vermin)",
+              "summary": "Wild Shape into Vermin forms (+5 uses/day).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Improved Wild Shape (Aberration, Huge)",
+              "summary": "Wild Shape into Aberration and Huge forms (+6 uses/day).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Extraordinary Wild Shape, Improved Wild Shape (Plant)",
+              "summary": "Gain all Extraordinary (Ex) special qualities of any assumed Wild Shape form; assume Plant forms (+7 uses/day).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Improved Wild Shape (Ooze, Diminutive)",
+              "summary": "Wild Shape into Ooze and Diminutive forms (+8 uses/day).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Improved Wild Shape (Elemental)",
+              "summary": "Wild Shape into Elemental forms (+9 uses/day).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Evershifting Form, Improved Wild Shape (Dragon, Gargantuan)",
+              "summary": "Gain Shapechanger subtype, immunity to transmutation, no aging penalties, and Wild Shape into Dragons and Gargantuan forms (+10 uses/day).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:cs_minmax:class:malconvoker",
+      "source": "cs_minmax",
+      "key": "Malconvoker",
+      "name": "Malconvoker",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Bluff",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (The Planes)",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Augment Summoning"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "spell_type": {
+            "specs": [
+              {
+                "spell_type": "ANY",
+                "min_level": 3
+              }
+            ],
+            "count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "FiendishLegionExtraCreature",
+            "expression": "if(ClassLevel_malconvoker>=5,1,0)"
+          },
+          "source": {
+            "source": "cs_minmax",
+            "line": null,
+            "rule_id": "35e:cs_minmax:malconvoker:fiendishlegionextracreature",
+            "reason": "Fiendish Legion summons one extra evil creature per Summon Monster spell"
+          }
+        }
+      ],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 4,
+        "max_level": 9,
+        "prestige": true,
+        "attack": "half",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 4,
+        "class_skills": [
+          "Bluff",
+          "Concentration",
+          "TYPE.Craft",
+          "Disguise",
+          "Intimidate",
+          "Knowledge (Arcana)",
+          "Knowledge (Religion)",
+          "Knowledge (The Planes)",
+          "TYPE.Profession",
+          "Sense Motive",
+          "Spellcraft"
+        ],
+        "advancement": [
+          {
+            "level": 2,
+            "scope": "any"
+          },
+          {
+            "level": 3,
+            "scope": "any"
+          },
+          {
+            "level": 4,
+            "scope": "any"
+          },
+          {
+            "level": 5,
+            "scope": "any"
+          },
+          {
+            "level": 6,
+            "scope": "any"
+          },
+          {
+            "level": 7,
+            "scope": "any"
+          },
+          {
+            "level": 8,
+            "scope": "any"
+          },
+          {
+            "level": 9,
+            "scope": "any"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 5,
+              "name": "Fiendish Legion",
+              "values": {
+                "extra_summoned_fiends": "1"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Unrestricted Conjuration, Deceptive Summons (Fury), +0 Spellcaster",
+              "summary": "Cast Conjuration (Summoning) and (Calling) spells of the Evil descriptor without alignment shift; Bluff check doubles duration and grants +2 HP/HD and +2 weapon damage to summoned evil creatures.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Planar Binding (Lesser), +1 Spellcaster Level",
+              "summary": "Add Lesser Planar Binding to spell list; +1 spellcasting level.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Skill Focus (Bluff), +1 Spellcaster Level",
+              "summary": "Gain Skill Focus (Bluff) as a bonus feat; +1 spellcasting level.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Deceptive Summons (Resistance), +1 Spellcaster Level",
+              "summary": "Summoned evil creatures gain +2 turn resistance and +4 against dispel checks.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Fiendish Legion, +1 Spellcaster Level",
+              "summary": "Whenever you cast a Summon Monster spell to summon one or more evil creatures, you summon one additional creature of the same kind (doubling single summons).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Deceitful Bargaining, Planar Binding, +1 Spellcaster Level",
+              "summary": "Add Planar Binding to spell list and add Bluff bonus to Charisma checks when binding evil outsiders.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Deceptive Summons (Savagery), +1 Spellcaster Level",
+              "summary": "Summoned evil creatures gain +2 bonus on attack rolls and +2 on Will saves.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Improved Calling, Greater Planar Binding, +1 Spellcaster Level",
+              "summary": "Add Greater Planar Binding to spell list and increase HD cap of Planar Binding spells by +2 HD.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Safe Summoning, +1 Spellcaster Level",
+              "summary": "Evil outsiders cannot attack you or break free when you win an opposed Bluff check.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:roe_minmax:class:recaster",
+      "source": "roe_minmax",
+      "key": "Recaster",
+      "name": "Recaster",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Spellcraft",
+                "is_type": false,
+                "min_ranks": 8
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "spell_type": {
+            "specs": [
+              {
+                "spell_type": "Arcane",
+                "min_level": 3
+              }
+            ],
+            "count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "RecasterExpandedKnowledgeCount",
+            "expression": "if(ClassLevel_recaster>=4,2,if(ClassLevel_recaster>=2,1,0))"
+          },
+          "source": {
+            "source": "roe_minmax",
+            "line": null,
+            "rule_id": "35e:roe_minmax:recaster:recasterexpandedknowledgecount",
+            "reason": "Recaster Expanded Knowledge spells from any class list"
+          }
+        }
+      ],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 4,
+        "max_level": 5,
+        "prestige": true,
+        "attack": "half",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Bluff",
+          "Concentration",
+          "TYPE.Craft",
+          "Disguise",
+          "Knowledge (Arcana)",
+          "Knowledge (The Planes)",
+          "TYPE.Profession",
+          "Sleight of Hand",
+          "Spellcraft",
+          "Use Magic Device"
+        ],
+        "advancement": [
+          {
+            "level": 2,
+            "scope": "arcane"
+          },
+          {
+            "level": 3,
+            "scope": "arcane"
+          },
+          {
+            "level": 4,
+            "scope": "arcane"
+          },
+          {
+            "level": 5,
+            "scope": "arcane"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 2,
+              "name": "Expanded Knowledge",
+              "values": {
+                "cross_list_spells": "if(CLASSLEVEL>=4,2,1)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Metamorphic Spell (Components), Sudden Metamagic 1/day (Silent/Still), +0 Spellcaster",
+              "summary": "Alter verbal/somatic components and apply Sudden Silent or Sudden Still 1/day per class level.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Expanded Knowledge (1st), Sudden Metamagic (Extend), +1 Arcane Spellcaster Level",
+              "summary": "Learn any one spell from any class list up to 1 level below your highest spell level; +1 arcane spellcasting level.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Metamorphic Spell (Time), Sudden Metamagic (Empower/Maximize), +1 Arcane Spellcaster Level",
+              "summary": "Reduce casting time of spells (1 round -> standard action, standard -> swift 5/day); +1 arcane spellcasting level.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Expanded Knowledge (2nd), Metamorphic Spell (Space), +1 Arcane Spellcaster Level",
+              "summary": "Learn a second spell from any class list; reshape spell area or range; +1 arcane spellcasting level.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Metamorphic Spell (Design), Sudden Metamagic (Quicken/Widen), +1 Arcane Spellcaster Level",
+              "summary": "Modify energy types, saves, or apply Sudden Quicken/Widen; +1 arcane spellcasting level.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:we_minmax:class:swiftblade",
+      "source": "we_minmax",
+      "key": "Swiftblade",
+      "name": "Swiftblade",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 3
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Concentration",
+                "is_type": false,
+                "min_ranks": 6
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Spellcraft",
+                "is_type": false,
+                "min_ranks": 6
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Dodge"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Mobility"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "spell_type": {
+            "specs": [
+              {
+                "spell_type": "Arcane",
+                "min_level": 3
+              }
+            ],
+            "count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "SwiftbladeBlurredAlacrityMissChance",
+            "expression": "min(50,10*floor((ClassLevel_swiftblade+2)/2))"
+          },
+          "source": {
+            "source": "we_minmax",
+            "line": null,
+            "rule_id": "35e:we_minmax:swiftblade:swiftbladeblurredalacritymisschance",
+            "reason": "Blurred Alacrity miss chance (20%..50%) while under Haste"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "SwiftbladePerpetualOptionsExtraStandardAction",
+            "expression": "if(ClassLevel_swiftblade>=9,1,0)"
+          },
+          "source": {
+            "source": "we_minmax",
+            "line": null,
+            "rule_id": "35e:we_minmax:swiftblade:swiftbladeperpetualoptionsextrastandardaction",
+            "reason": "Perpetual Options grants an extra standard action each round while under Haste"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "SwiftbladeInnervatedSpeedTimeStop",
+            "expression": "if(ClassLevel_swiftblade>=10,1,0)"
+          },
+          "source": {
+            "source": "we_minmax",
+            "line": null,
+            "rule_id": "35e:we_minmax:swiftblade:swiftbladeinnervatedspeedtimestop",
+            "reason": "Innervated Speed converts Haste into Ex Time Stop"
+          }
+        }
+      ],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 6,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "full",
+        "fortitude": "poor",
+        "reflex": "good",
+        "will": "good",
+        "skill_points": 4,
+        "class_skills": [
+          "Balance",
+          "Climb",
+          "Concentration",
+          "TYPE.Craft",
+          "Escape Artist",
+          "Jump",
+          "Knowledge (Arcana)",
+          "Listen",
+          "Move Silently",
+          "TYPE.Perform",
+          "TYPE.Profession",
+          "Spellcraft",
+          "Spot",
+          "Swim",
+          "Tumble"
+        ],
+        "advancement": [
+          {
+            "level": 2,
+            "scope": "arcane"
+          },
+          {
+            "level": 3,
+            "scope": "arcane"
+          },
+          {
+            "level": 5,
+            "scope": "arcane"
+          },
+          {
+            "level": 6,
+            "scope": "arcane"
+          },
+          {
+            "level": 8,
+            "scope": "arcane"
+          },
+          {
+            "level": 9,
+            "scope": "arcane"
+          }
+        ],
+        "magic": {
+          "bonus_feats": [
+            {
+              "level": 1,
+              "feat": "Spring Attack"
+            }
+          ],
+          "feature_values": [
+            {
+              "at_level": 2,
+              "name": "Blurred Alacrity",
+              "values": {
+                "miss_chance_percent": "10*floor((CLASSLEVEL+2)/2)"
+              }
+            },
+            {
+              "at_level": 9,
+              "name": "Perpetual Options",
+              "values": {
+                "extra_standard_action": "1"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Spring Attack, Swift Surge (+1 hit/Ref, +10 ft), +0 Spellcaster",
+              "summary": "Gain Spring Attack as a bonus feat and +1 attack, +1 dodge AC/Reflex, +10 ft speed.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Blurred Alacrity (20%), +1 Arcane Spellcaster Level",
+              "summary": "Gain 20% miss chance against attacks while under Haste; +1 arcane spellcasting level.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Sudden Casting, +1 Arcane Spellcaster Level",
+              "summary": "Cast Haste as a free action 1/round; +1 arcane spellcasting level.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Arcane Reflexes, Blurred Alacrity (30%), Swift Surge (+1d6), +0 Spellcaster",
+              "summary": "Add spellcasting ability modifier to Initiative; Blurred Alacrity 30%; +1d6 skirmish damage.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Evasive Celerity (20%), +1 Arcane Spellcaster Level",
+              "summary": "20% miss chance against targeted spells while under Haste; +1 arcane spellcasting level.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Blurred Alacrity (40%), Fortified Hustle, +1 Arcane Spellcaster Level",
+              "summary": "Personal Haste becomes Extraordinary (Ex) and cannot be dispelled; Blurred Alacrity 40%.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Bounding Assault, Swift Surge (+2 hit/Ref, +20 ft), +0 Spellcaster",
+              "summary": "Gain Bounding Assault (two targets with Spring Attack); Swift Surge increases.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Blurred Alacrity (50%), Diligent Rapidity, +1 Arcane Spellcaster Level",
+              "summary": "Automatic Freedom of Movement while under Haste; Blurred Alacrity 50%.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Perpetual Options, +1 Arcane Spellcaster Level",
+              "summary": "Instead of an extra attack from Haste, gain an extra standard action or move action every round!",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Innervated Speed, Swift Surge (+2d6), +0 Spellcaster",
+              "summary": "Expend a 6th+ level slot to turn Haste into an Extraordinary Time Stop for 1–2 rounds.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "implemented",
+                "execution": "implemented",
+                "note": "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:tom_minmax:feat:improved_binding",
+      "source": "tom_minmax",
+      "key": "Improved Binding",
+      "name": "Improved Binding",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Intimidate",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "modify_variable",
+            "bonus_type": null,
+            "names": [
+              "SoulBindingEffectiveLevel"
+            ],
+            "expression": "2",
+            "stack_key": null,
+            "condition": null,
+            "source": {
+              "source": "tom_minmax",
+              "line": null,
+              "rule_id": "35e:tom_minmax:feat:improved_binding:level",
+              "reason": "Improved Binding increases effective Binder level by +2 for qualifying for higher-level vestiges"
+            }
+          },
+          "source": {
+            "source": "tom_minmax",
+            "line": null,
+            "rule_id": "35e:tom_minmax:feat:improved_binding:level",
+            "reason": "Improved Binding increases effective Binder level by +2 for qualifying for higher-level vestiges"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:tom_minmax:feat:expel_vestige",
+      "source": "tom_minmax",
+      "key": "Expel Vestige",
+      "name": "Expel Vestige",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Concentration",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (The Planes)",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:rod_minmax:feat:able_learner",
+      "source": "rod_minmax",
+      "key": "Able Learner",
+      "name": "Able Learner",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:we_minmax:feat:font_of_inspiration",
+      "source": "we_minmax",
+      "key": "Font of Inspiration",
+      "name": "Font of Inspiration",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "stat": {
+            "stat": "INT",
+            "min": 15,
+            "max": null
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "modify_variable",
+            "bonus_type": null,
+            "names": [
+              "FactotumInspirationPoints"
+            ],
+            "expression": "2",
+            "stack_key": null,
+            "condition": null,
+            "source": {
+              "source": "we_minmax",
+              "line": null,
+              "rule_id": "35e:we_minmax:feat:font_of_inspiration:points",
+              "reason": "Font of Inspiration adds additional Inspiration Points"
+            }
+          },
+          "source": {
+            "source": "we_minmax",
+            "line": null,
+            "rule_id": "35e:we_minmax:feat:font_of_inspiration:points",
+            "reason": "Font of Inspiration adds additional Inspiration Points"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": true
+      }
+    },
+    {
+      "id": "35e:srd_minmax:feat:natural_spell",
+      "source": "srd_minmax",
+      "key": "Natural Spell",
+      "name": "Natural Spell",
+      "replaces_base": true,
+      "requirements": [
+        {
+          "stat": {
+            "stat": "WIS",
+            "min": 13,
+            "max": null
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:srd_minmax:feat:augment_summoning",
+      "source": "srd_minmax",
+      "key": "Augment Summoning",
+      "name": "Augment Summoning",
+      "replaces_base": true,
+      "requirements": [
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Spell Focus"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:ss_minmax:feat:assume_supernatural_ability",
+      "source": "ss_minmax",
+      "key": "Assume Supernatural Ability",
+      "name": "Assume Supernatural Ability",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "stat": {
+            "stat": "WIS",
+            "min": 13,
+            "max": null
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": true
+      }
+    },
+    {
+      "id": "35e:fb_minmax:feat:beckon_the_frozen",
+      "source": "fb_minmax",
+      "key": "Beckon the Frozen",
+      "name": "Beckon the Frozen",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Augment Summoning"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cm_minmax:feat:cloudy_conjuration",
+      "source": "cm_minmax",
+      "key": "Cloudy Conjuration",
+      "name": "Cloudy Conjuration",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Spell Focus"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:tob_minmax:feat:stormguard_warrior",
+      "source": "tob_minmax",
+      "key": "Stormguard Warrior",
+      "name": "Stormguard Warrior",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 6
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General",
+          "Fighter",
+          "Tactical"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:tob_minmax:feat:clarion_commander",
+      "source": "tob_minmax",
+      "key": "Clarion Commander",
+      "name": "Clarion Commander",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General",
+          "Fighter",
+          "Tactical"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:phb2_minmax:feat:elven_spell_lore",
+      "source": "phb2_minmax",
+      "key": "Elven Spell Lore",
+      "name": "Elven Spell Lore",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "stat": {
+            "stat": "INT",
+            "min": 17,
+            "max": null
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Arcana)",
+                "is_type": false,
+                "min_ranks": 9
+              }
+            ],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
       }
     }
   ]

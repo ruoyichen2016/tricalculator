@@ -49,7 +49,13 @@ impl Engine {
             | "mailman"
             | "rainbow-warsnake"
             | "jade-phoenix-gish"
-            | "codzilla-dmm-cleric" => {
+            | "codzilla-dmm-cleric"
+            | "anima-mage"
+            | "bear-warrior-warshaper"
+            | "chameleon-factotum"
+            | "daring-outlaw-dervish"
+            | "cerebremancer-theurge"
+            | "swiftblade-gish" => {
                 let r = self.audit_minmax_case(id)?;
                 (r.title, r.acquisition, r.claims, r.assumptions, "/build")
             }

@@ -19,7 +19,7 @@ Every base class or prestige class added to the native rules database (`data/rul
 
 ---
 
-## 2. Verified Base Classes Inventory (43 Base Classes)
+## 2. Verified Base Classes Inventory (44 Base Classes)
 
 | Sourcebook | Classes | Rule Module | Status |
 |---|---|---|---|
@@ -35,32 +35,39 @@ Every base class or prestige class added to the native rules database (`data/rul
 | **Dungeonscape (DS)** | Factotum (1) | `data/rules/expanded-base-classes.rules.json` | Verified (`class_registry`) |
 | **Dragon Magic (DM)** | Dragonfire Adept (1) | `data/rules/expanded-base-classes.rules.json` | Verified (`class_registry`) |
 | **Tome of Battle (ToB)** | Crusader, Swordsage, Warblade (3) | `data/rules/martial-classes.rules.json`, `data/rules/incarnum-classes.rules.json` | Verified (`martial_case`, `incarnum_case`) |
+| **Tome of Magic (ToM)** | Binder (1) | `data/rules/minmax-builds.rules.json` | Verified (`minmax_builds_and_full_classes_audit`) |
 | **Magic of Incarnum (MoI)** | Totemist (1) | `data/rules/incarnum-classes.rules.json` | Verified (`incarnum_case`) |
 | **Unearthed Arcana (UA)** | Sneak Attack Fighter (1) | `data/rules/incarnum-classes.rules.json` | Verified (`incarnum_case`) |
 
 ---
 
-## 3. Verified Prestige Classes Inventory (49 Prestige Classes)
+## 3. Verified Prestige Classes Inventory (56 Prestige Classes — Total 100 Full-Level Classes)
 
 | Sourcebook | Prestige Classes | Rule Module | Status |
 |---|---|---|---|
 | **Dungeon Master's Guide (DMG / SRD)** | Arcane Archer, Arcane Trickster, Archmage, Assassin, Blackguard, Dragon Disciple, Duelist, Dwarven Defender, Eldritch Knight, Hierophant, Horizon Walker, Loremaster, Mystic Theurge, Shadowdancer, Thaumaturgist (15) | `data/rules/dmg-and-complete-prestige.rules.json` | Verified (`class_registry`) |
 | **Expanded Psionics Handbook (XPH / SRD)** | Cerebremancer, Elocater, Slayer (3) | `data/rules/minmax-builds.rules.json` | Verified (`minmax_builds_and_full_classes_audit`) |
+| **Complete Adventurer (CAd)** | Master of Many Forms (1) | `data/rules/minmax-builds.rules.json` | Verified (`minmax_builds_and_full_classes_audit`) |
 | **Complete Arcane (CAr)** | Initiate of the Sevenfold Veil, Mage of the Arcane Order, Mindbender, Sublime Chord (4) | `data/rules/dmg-and-complete-prestige.rules.json`, `data/rules/minmax-builds.rules.json` | Verified (`class_registry`) |
 | **Complete Divine (CD)** | Church Inquisitor, Contemplative, Divine Oracle, Radiant Servant of Pelor, Rainbow Servant, Sacred Exorcist, Ur-Priest (7) | `data/rules/rainbow-warweaver.rules.json`, `data/rules/joker-classes.rules.json`, `data/rules/dmg-and-complete-prestige.rules.json`, `data/rules/minmax-builds.rules.json` | Verified (`native_database`, `joker_case`, `class_registry`) |
 | **Complete Mage (CM)** | Abjurant Champion, Master Specialist, Ultimate Magus, Unseen Seer (4) | `data/rules/dmg-and-complete-prestige.rules.json`, `data/rules/minmax-builds.rules.json` | Verified (`class_registry`) |
-| **Complete Warrior (CW)** | Dervish, Frenzied Berserker, Kensai, Spellsword (4) | `data/rules/dmg-and-complete-prestige.rules.json`, `data/rules/minmax-builds.rules.json` | Verified (`class_registry`) |
+| **Complete Scoundrel (CS)** | Malconvoker (1) | `data/rules/minmax-builds.rules.json` | Verified (`minmax_builds_and_full_classes_audit`) |
+| **Complete Warrior (CW)** | Dervish, Frenzied Berserker, Kensai, Spellsword, Warshaper (5) | `data/rules/dmg-and-complete-prestige.rules.json`, `data/rules/minmax-builds.rules.json` | Verified (`class_registry`) |
+| **Races of Destiny (RoD)** | Chameleon (1) | `data/rules/minmax-builds.rules.json` | Verified (`minmax_builds_and_full_classes_audit`) |
+| **Races of Eberron (RoE)** | Recaster (1) | `data/rules/minmax-builds.rules.json` | Verified (`minmax_builds_and_full_classes_audit`) |
 | **Races of Stone (RoS)** | Shadowcraft Mage (1) | `data/rules/minmax-builds.rules.json` | Verified (`class_registry`) |
 | **Player's Guide to Faerûn (PGtF)** | Incantatrix, Spellguard of Silverymoon (2) | `data/rules/rainbow-warweaver.rules.json`, `data/rules/joker-classes.rules.json` | Verified (`native_database`, `joker_case`) |
 | **Heroes of Battle (HoB)** | War Weaver (1) | `data/rules/rainbow-warweaver.rules.json` | Verified (`native_database`) |
 | **Book of Exalted Deeds (BoED)** | Exalted Arcanist (1) | `data/rules/joker-classes.rules.json` | Verified (`joker_case`) |
 | **Tome of Battle (ToB)** | Eternal Blade, Jade Phoenix Mage, Master of Nine, Ruby Knight Vindicator (4) | `data/rules/martial-classes.rules.json`, `data/rules/minmax-builds.rules.json` | Verified (`martial_case`, `minmax_builds_and_full_classes_audit`) |
+| **Tome of Magic (ToM)** | Anima Mage (1) | `data/rules/minmax-builds.rules.json` | Verified (`minmax_builds_and_full_classes_audit`) |
+| **WotC Web Enhancement (WE)** | Swiftblade (1) | `data/rules/minmax-builds.rules.json` | Verified (`minmax_builds_and_full_classes_audit`) |
 | **Shining South (ShS)** | Crinti Shadow Marauder (1) | `data/rules/martial-classes.rules.json` | Verified (`martial_case`) |
 | **Magic of Incarnum (MoI)** | Incandescent Champion, Umbral Disciple (2) | `data/rules/incarnum-classes.rules.json` | Verified (`incarnum_case`) |
 
 ---
 
-## 4. Verified MinMax Forum / CharOp 20-Level Builds & Feats (12 Canonical Builds + 3 Diagnostic Cases)
+## 4. Verified MinMax Forum / CharOp 20-Level Builds & Feats (18 Canonical Builds + 3 Diagnostic Cases)
 
 | Case ID | Build Name & 20-Level Progression | Key Mechanics & Feats Audited | Status |
 |---|---|---|---|
@@ -74,8 +81,14 @@ Every base class or prestige class added to the native rules database (`data/rul
 | `king-of-smack` | **The King of Smack**: `Psychic Warrior 10 / Slayer 10` | BAB +17 (4 iteratives), 19th-level Psychic Warrior manifesting (6th-level powers, ML 20 with `Practiced Manifester`), Slayer Favored Enemy +8, Cerebral Blind & Immunity, `Rapidstrike`, `Improved Rapidstrike`, `Robilar's Gambit`, `Karmic Strike`, `Overchannel`, `Linked Power` | Verified (`minmax_builds_and_full_classes_audit`) |
 | `mailman` | **The Mailman**: `Sorcerer 6 / Mindbender 1 / Incantatrix 10 / Archmage 3` | 20/20 Sorcerer casting, Improved Metamagic (-1 metamagic cost), Instant Metamagic 2/day, Mindbender 100 ft Telepathy + `Mindsight`, Arcane Reach + Mastery of Shaping, `Arcane Thesis`, `Practical Metamagic`, `Easy Metamagic`, `Twin Spell`, `Energy Admixture`, `Split Ray`, `Ocular Spell`, `Invisible Spell` | Verified (`minmax_builds_and_full_classes_audit`) |
 | `rainbow-warsnake` | **The Rainbow Warsnake**: `Warmage 6 / Rainbow Servant 10 / Sacred Exorcist 1 / Abjurant Champion 3` | Spontaneous Warmage casting (CL 20 with `Practiced Spellcaster`) with full Cleric spell list access (`Rainbow Servant 10`), Turn Undead + DMM (`Persistent Spell`), Extra Domains (Good/Air/Law), Abjurant Armor +3, `Extra Turning`, `Versatile Spellcaster`, `Reach Spell` | Verified (`minmax_builds_and_full_classes_audit`) |
-| `jade-phoenix-gish` | **The Jade Phoenix Gish**: `Wizard 5 / Crusader 1 / Jade Phoenix Mage 10 / Abjurant Champion 4` | BAB +17 (4 iteratives), 17th-level Wizard casting (9th-level spells, CL 20 with `Practiced Spellcaster`), Crusader Initiator Level 15 (8th-level maneuvers), Arcane Wrath, Mystic Phoenix Stance (DR 2/evil), Empowering Strike, Quickening Strike, Emerald Immolation, `Adaptive Style`, `Arcane Strike` | Verified (`minmax_builds_and_full_classes_audit`) |
-| `codzilla-dmm-cleric` | **The CoDzilla (DMM Persist Cleric)**: `Cleric 5 / Divine Oracle 2 / Radiant Servant of Pelor 5 / Contemplative 8` | 20/20 Cleric casting (9th-level spells, CL 20), Prescient Sense (Evasion in heavy armor), 5 Domains (2 Base + Oracle + Radiant Servant + 2 Contemplative), Supreme/Empower/Maximize Healing, Contemplative DR 10/magic + Divine Health/Body/Soul, Turn Undead + DMM (`Persistent Spell`), `Extra Turning`, `Reach Spell` | Verified (`minmax_builds_and_full_classes_audit`) |
+| `jade-phoenix-gish` | **The Jade Phoenix Gish**: `Wizard 5 / Crusader 1 / Jade Phoenix Mage 10 / Abjurant Champion 4` | BAB +17 (4 iteratives), 17th-level Wizard casting (9th-level spells, CL 20 with `Practiced Spellcaster`), Crusader Initiator Level 15 (8th-level maneuvers), Arcane Wrath, Mystic Phoenix Stance (DR 10/evil), Empowering Strike, Quickening Strike, Emerald Immolation, `Adaptive Style`, `Arcane Strike` | Verified (`minmax_builds_and_full_classes_audit`) |
+| `codzilla-dmm-cleric` | **The CoDzilla (DMM Persist Cleric)**: `Cleric 5 / Divine Oracle 2 / Radiant Servant of Pelor 5 / Contemplative 8` | 20/20 Cleric casting (9th-level spells, CL 20), Prescient Sense (Evasion in heavy armor), 5 Domains (2 Base + Oracle + Radiant Servant + 2 Contemplative), Supreme/Empower/Maximize Healing, Contemplative SR 23 + Wholeness 32 HP, Turn Undead + DMM (`Persistent Spell`), `Extra Turning`, `Reach Spell` | Verified (`minmax_builds_and_full_classes_audit`) |
+| `anima-mage` | **The Anima-Incantatrix**: `Binder 1 / Wizard 3 / Anima Mage 10 / Incantatrix 6` | 19/20 Wizard casting (9th-level spells, CL 19), Effective Soul Binding Level 13 (`Binder 1 + Anima Mage 10 + Improved Binding 2`), Vestige Metamagic 3/day + Vestige Casting + Incantatrix Metamagic Effect, `Persistent Spell`, `Twin Spell`, `Arcane Thesis` | Verified (`minmax_builds_and_full_classes_audit`) |
+| `bear-warrior-warshaper` | **The MoMF / Warshaper Shifter**: `Druid 5 / Master of Many Forms 7 / Warshaper 5 / Druid +3` | BAB +14, Extraordinary Wild Shape (gains Ex qualities of Humanoid/Giant/Monstrous Humanoid/Fey/Vermin/Aberration/Plant forms up to Huge), Morphic Immunities (stun/crit immune), Morphic Body (+4 STR, +4 CON), Morphic Reach (+5 ft), Morphic Fast Healing 2, `Natural Spell`, `Assume Supernatural Ability` | Verified (`minmax_builds_and_full_classes_audit`) |
+| `chameleon-factotum` | **The Factotum / Chameleon Jack of All Trades**: `Factotum 8 / Chameleon 10 / Warblade 2` | BAB +15, Factotum 8 Cunning Surge + 9 Inspiration Points (`2x Font of Inspiration`), Chameleon Dual Focus (simultaneous 6th-level Arcane & Divine spells at CL 20), Aptitude Bonus +6, Ability Boon +6, Floating Bonus Feat, `Able Learner`, `Knowledge Devotion` | Verified (`minmax_builds_and_full_classes_audit`) |
+| `daring-outlaw-dervish` | **The Daring Outlaw Dervish**: `Rogue 4 / Swashbuckler 6 / Dervish 10` | BAB +19 (4 iteratives), `Daring Outlaw` stacking Rogue 4 + Swashbuckler 6 for +5d6 Sneak Attack, Dervish Dance +5 hit/damage (5/day), Dervish AC Bonus +3, A Thousand Cuts, full TWF line | Verified (`minmax_builds_and_full_classes_audit`) |
+| `cerebremancer-theurge` | **The Arcane-Psionic Cerebremancer**: `Wizard 3 / Psion 3 / Cerebremancer 10 / Archmage 4` | Dual 9th-level Arcane (`Wizard` 17, CL 20 with `Practiced Spellcaster`) & 7th-level Psionics (`Psion` 13, ML 17 with `Practiced Manifester`), `Overchannel`, `Talented`, `Linked Power` | Verified (`minmax_builds_and_full_classes_audit`) |
+| `swiftblade-gish` | **The Perpetual Swiftblade Gish**: `Wizard 6 / Swiftblade 10 / Abjurant Champion 4` | BAB +17 (4 iteratives), 16th-level Wizard casting (8th-level spells, CL 20 with `Practiced Spellcaster`), Blurred Alacrity 50% miss chance, Fortified Hustle (Ex Haste), Perpetual Options (extra standard action every round), Innervated Speed (Ex Time Stop), Abjurant Armor +4 | Verified (`minmax_builds_and_full_classes_audit`) |
 | `joker` | **The Joker** (Diagnostic Counterexample) | Rejects arcane-only prestige advancements targeting divine Favored Soul | Verified (`joker_case`) |
 | `shadow-pounce` | **Shadow Pounce** (Crinti / Ruby Knight Vindicator) | Evaluates Shadow Pounce + Divine Impetus action economy | Verified (`martial_case`) |
 | `warforged-umbral` | **Warforged Umbral Disciple** | Evaluates Incarnum essentia pool & multiclass BAB | Verified (`incarnum_case`) |

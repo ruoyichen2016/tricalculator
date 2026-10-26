@@ -36,6 +36,12 @@ pub(super) async fn page(
         ("rainbow-warsnake", "The Rainbow Warsnake"),
         ("jade-phoenix-gish", "The Jade Phoenix Gish"),
         ("codzilla-dmm-cleric", "The DMM Persist CoDzilla"),
+        ("anima-mage", "The Anima-Incantatrix"),
+        ("bear-warrior-warshaper", "MoMF / Warshaper Shifter"),
+        ("chameleon-factotum", "Factotum / Chameleon"),
+        ("daring-outlaw-dervish", "Daring Outlaw Dervish"),
+        ("cerebremancer-theurge", "Arcane-Psionic Cerebremancer"),
+        ("swiftblade-gish", "Perpetual Swiftblade Gish"),
     ] {
         let _ = write!(
             out,

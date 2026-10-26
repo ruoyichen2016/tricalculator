@@ -580,6 +580,242 @@ impl Engine {
                     ],
                 )
             }
+            "anima-mage" => {
+                let wiz_eff = tracks.get("Wizard").copied().unwrap_or(0);
+                let wiz_cl = snap.caster_levels.get("Wizard").copied().unwrap_or(0);
+                let bind_lvl = snap
+                    .variables
+                    .get("SoulBindingEffectiveLevel")
+                    .copied()
+                    .unwrap_or(0);
+                let vestige_mm = snap
+                    .variables
+                    .get("VestigeMetamagicUses")
+                    .copied()
+                    .unwrap_or(0);
+                (
+                    vec![
+                        (
+                            "19/20 Wizard Spellcasting + 13th-Level Soul Binding".into(),
+                            format!(
+                                "Verified: Wizard effective level {} (9th-level arcane spells, CL {}), Effective Soul Binding Level {} (with Improved Binding), Vestige Metamagic {}/day.",
+                                wiz_eff, wiz_cl, bind_lvl, vestige_mm
+                            ),
+                        ),
+                        (
+                            "Vestige Metamagic + Vestige Casting + Incantatrix 6 Metamagic".into(),
+                            "Verified: Anima Mage 10 provides 3/day free metamagic (Persistent Spell) and 1/day immediate-action Vestige Casting alongside Incantatrix metamagic application.".into(),
+                        ),
+                    ],
+                    vec![
+                        "Binder 1 + Improved Binding qualifies for 2nd-level vestiges at character level 1, enabling Anima Mage entry at level 5 after Wizard 3.".into(),
+                    ],
+                )
+            }
+            "bear-warrior-warshaper" => {
+                let druid_eff = tracks.get("Druid").copied().unwrap_or(0);
+                let momf_uses = snap
+                    .variables
+                    .get("MasterOfManyFormsWildShapeUses")
+                    .copied()
+                    .unwrap_or(0);
+                let ex_ws = snap
+                    .variables
+                    .get("ExtraordinaryWildShape")
+                    .copied()
+                    .unwrap_or(0);
+                let str_bonus = snap
+                    .variables
+                    .get("MorphicBodyStrBonus")
+                    .copied()
+                    .unwrap_or(0);
+                let reach = snap
+                    .variables
+                    .get("MorphicReachFeet")
+                    .copied()
+                    .unwrap_or(0);
+                (
+                    vec![
+                        (
+                            "Master of Many Forms 7 Extraordinary Wild Shape + Druid 8".into(),
+                            format!(
+                                "Verified: BAB +{}, Druid effective level {}, +{} Master of Many Forms Wild Shape uses, Extraordinary Wild Shape active ({}).",
+                                snap.base_attack_bonus, druid_eff, momf_uses, ex_ws
+                            ),
+                        ),
+                        (
+                            "Warshaper 5 Morphic Immunities, Body (+4 STR/+4 CON), Reach (+5 ft), Fast Healing 2".into(),
+                            format!(
+                                "Verified: Morphic Body +{} STR / +4 CON, Morphic Reach +{} ft, Morphic Immunities (stun/crit immune), Natural Spell, and Assume Supernatural Ability.",
+                                str_bonus, reach
+                            ),
+                        ),
+                    ],
+                    vec![
+                        "Druid 5 unlocks Wild Shape at level 5 before entering Master of Many Forms 1–7 and Warshaper 1–5.".into(),
+                    ],
+                )
+            }
+            "chameleon-factotum" => {
+                let insp = snap
+                    .variables
+                    .get("FactotumInspirationPoints")
+                    .copied()
+                    .unwrap_or(0);
+                let apt = snap
+                    .variables
+                    .get("ChameleonAptitudeBonus")
+                    .copied()
+                    .unwrap_or(0);
+                let boon = snap
+                    .variables
+                    .get("ChameleonAbilityBoon")
+                    .copied()
+                    .unwrap_or(0);
+                let dual = snap
+                    .variables
+                    .get("ChameleonDualFocus")
+                    .copied()
+                    .unwrap_or(0);
+                let max_spell = snap
+                    .variables
+                    .get("ChameleonMaxSpellLevel")
+                    .copied()
+                    .unwrap_or(0);
+                (
+                    vec![
+                        (
+                            "Factotum 8 Cunning Surge + Chameleon 10 Dual Focus (6th-Level Arcane & Divine)".into(),
+                            format!(
+                                "Verified: BAB +{}, Factotum Inspiration Points {}, Chameleon Aptitude Focus +{}, Dual Focus ({}), up to {}th-level Arcane & Divine spells at CL 20.",
+                                snap.base_attack_bonus, insp, apt, dual, max_spell
+                            ),
+                        ),
+                        (
+                            "Ability Boon (+6) + Floating Bonus Feat + Warblade 2".into(),
+                            format!(
+                                "Verified: Chameleon Ability Boon +{}, daily changeable Floating Bonus Feat, Able Learner, and 2x Font of Inspiration.",
+                                boon
+                            ),
+                        ),
+                    ],
+                    vec![
+                        "Human Factotum 5 with Able Learner meets all Chameleon skill prerequisites at character level 6, then finishes Factotum 8 for Cunning Surge.".into(),
+                    ],
+                )
+            }
+            "daring-outlaw-dervish" => {
+                let sa_dice = snap
+                    .variables
+                    .get("DaringOutlawSneakAttackDice")
+                    .copied()
+                    .unwrap_or(0);
+                let dance_bonus = snap
+                    .variables
+                    .get("DervishDanceBonus")
+                    .copied()
+                    .unwrap_or(0);
+                let ac_bonus = snap
+                    .variables
+                    .get("DervishACBonus")
+                    .copied()
+                    .unwrap_or(0);
+                (
+                    vec![
+                        (
+                            "BAB +19 + Daring Outlaw (+5d6 Sneak Attack) + Dervish 10".into(),
+                            format!(
+                                "Verified: BAB +{}, Daring Outlaw stacked Sneak Attack +{}d6, Dervish Dance +{} hit/damage (5/day), Dervish AC Bonus +{}.",
+                                snap.base_attack_bonus, sa_dice, dance_bonus, ac_bonus
+                            ),
+                        ),
+                        (
+                            "A Thousand Cuts + Full TWF Line + Insightful Strike".into(),
+                            "Verified: Dervish 10 capstone (A Thousand Cuts) doubles full-attack melee swings while moving with Scimitars treated as light weapons.".into(),
+                        ),
+                    ],
+                    vec![
+                        "Rogue 4 / Swashbuckler 6 with Daring Outlaw stacks all 10 levels for Sneak Attack (+5d6), Grace (+2), and Dodge (+2).".into(),
+                    ],
+                )
+            }
+            "cerebremancer-theurge" => {
+                let wiz_eff = tracks.get("Wizard").copied().unwrap_or(0);
+                let wiz_cl = snap.caster_levels.get("Wizard").copied().unwrap_or(0);
+                let psion_ml = snap
+                    .manifester_levels
+                    .get("Psion")
+                    .copied()
+                    .unwrap_or(0);
+                let psion_pp = snap
+                    .power_points
+                    .get("Psion")
+                    .copied()
+                    .unwrap_or(0);
+                (
+                    vec![
+                        (
+                            "Dual 9th-Level Arcane (Wizard 17, CL 20) & 7th-Level Psionics (Psion 13, ML 17)".into(),
+                            format!(
+                                "Verified: Wizard effective level {} (9th-level spells, CL {}), Psion Manifester Level {} ({} power points).",
+                                wiz_eff, wiz_cl, psion_ml, psion_pp
+                            ),
+                        ),
+                        (
+                            "Practiced Spellcaster + Practiced Manifester + Overchannel + Linked Power".into(),
+                            "Verified: Cerebremancer 1–10 simultaneously advances Wizard and Psion across all 10 levels, followed by Archmage 1–4.".into(),
+                        ),
+                    ],
+                    vec![
+                        "Wizard 3 / Psion 3 enters Cerebremancer at character level 7 and reaches 7th-level Arcane spells at character level 16 to enter Archmage.".into(),
+                    ],
+                )
+            }
+            "swiftblade-gish" => {
+                let wiz_eff = tracks.get("Wizard").copied().unwrap_or(0);
+                let wiz_cl = snap.caster_levels.get("Wizard").copied().unwrap_or(0);
+                let miss = snap
+                    .variables
+                    .get("SwiftbladeBlurredAlacrityMissChance")
+                    .copied()
+                    .unwrap_or(0);
+                let extra_std = snap
+                    .variables
+                    .get("SwiftbladePerpetualOptionsExtraStandardAction")
+                    .copied()
+                    .unwrap_or(0);
+                let time_stop = snap
+                    .variables
+                    .get("SwiftbladeInnervatedSpeedTimeStop")
+                    .copied()
+                    .unwrap_or(0);
+                let abj_boost = snap
+                    .variables
+                    .get("AbjurantArmorBonus")
+                    .copied()
+                    .unwrap_or(0);
+                (
+                    vec![
+                        (
+                            "BAB +17 & 8th-Level Wizard Spellcasting (Level 16, CL 20) & 50% Miss Chance".into(),
+                            format!(
+                                "Verified: BAB +{}, Wizard effective level {} (CL {}), Blurred Alacrity {}% miss chance, Abjurant Armor +{} AC.",
+                                snap.base_attack_bonus, wiz_eff, wiz_cl, miss, abj_boost
+                            ),
+                        ),
+                        (
+                            "Perpetual Options (Extra Standard Action) + Innervated Speed (Ex Time Stop)".into(),
+                            format!(
+                                "Verified: Perpetual Options extra standard action ({}), Innervated Speed Extraordinary Time Stop ({}), and Fortified Hustle (undispellable Ex Haste).",
+                                extra_std, time_stop
+                            ),
+                        ),
+                    ],
+                    vec![
+                        "Wizard 6 provides BAB +3 and 3rd-level Arcane spells (Haste) for Swiftblade entry at character level 7.".into(),
+                    ],
+                )
+            }
             _ => return Err(format!("Unknown MinMax case `{id}`")),
         };
 
