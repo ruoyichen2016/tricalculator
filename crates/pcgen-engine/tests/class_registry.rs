@@ -3048,3 +3048,183 @@ fn core_resist_natures_lure_uses_frozen_sla_origin() {
         );
     }
 }
+
+#[test]
+fn expanded_base_and_prestige_classes_audit() {
+    let e = engine();
+
+    // 1. Verify the 8 newly added Base Classes at Level 20
+    for (class, hd, bab20, fort20, ref20, will20) in [
+        ("Shugenja", "d6", 10, 6, 6, 12),
+        ("Archivist", "d6", 10, 12, 6, 12),
+        ("Factotum", "d8", 15, 6, 12, 6),
+        ("Dragonfire Adept", "d8", 10, 12, 6, 12),
+        ("Psion", "d4", 10, 6, 6, 12),
+        ("Psychic Warrior", "d8", 15, 12, 6, 6),
+        ("Soulknife", "d10", 15, 6, 12, 12),
+        ("Wilder", "d6", 15, 6, 6, 12),
+    ] {
+        let def = &e.pack.classes[class];
+        assert_eq!(def.hit_die, hd, "{class} hit die");
+        assert!(!def.is_prestige, "{class} should be base class");
+
+        let mut d = character(class, 20);
+        d.stats.values_mut().for_each(|score| *score = 10);
+        let s = e.evaluate(&d);
+        assert!(s.is_available(), "{class} 20 diagnostics: {:?}", s.diagnostics);
+        assert_eq!(s.base_attack_bonus, bab20, "{class} 20 BAB");
+        assert_eq!(s.saves["Fortitude"], fort20, "{class} 20 Fort");
+        assert_eq!(s.saves["Reflex"], ref20, "{class} 20 Ref");
+        assert_eq!(s.saves["Will"], will20, "{class} 20 Will");
+
+        let features = e.class_features(&d);
+        assert!(!features.is_empty(), "{class} 20 should have resolved class features");
+    }
+
+    // Verify Shugenja & Archivist 9th-level divine spellcasting
+    let shugenja = character("Shugenja", 20);
+    let shugenja_sheet = e.evaluate(&shugenja);
+    assert_eq!(shugenja_sheet.caster_levels["Shugenja"], 20);
+    assert_eq!(shugenja_sheet.spell_slots["Shugenja|9"], 5);
+    assert!(!e.spell_catalog(&shugenja, "Shugenja").unwrap().is_empty());
+
+    let archivist = character("Archivist", 20);
+    let archivist_sheet = e.evaluate(&archivist);
+    assert_eq!(archivist_sheet.caster_levels["Archivist"], 20);
+    assert!(archivist_sheet.spell_slots["Archivist|9"] >= 4);
+    assert_eq!(archivist_sheet.variables["DarkKnowledgeUses"], 9);
+    assert_eq!(archivist_sheet.variables["ArchivistLoreMasteryBonus"], 6);
+
+    // Verify Factotum, Dragonfire Adept, Soulknife variables & AC bonuses
+    let factotum = character("Factotum", 20);
+    let factotum_sheet = e.evaluate(&factotum);
+    assert_eq!(factotum_sheet.variables["FactotumInspirationPoints"], 10);
+    assert_eq!(factotum_sheet.variables["ArcaneDilettanteSpells"], 8);
+    assert_eq!(factotum_sheet.variables["ArcaneDilettanteMaxLevel"], 7);
+
+    let dfa = character("Dragonfire Adept", 20);
+    let dfa_sheet = e.evaluate(&dfa);
+    assert_eq!(dfa_sheet.variables["DragonfireBreathDice"], 9);
+    assert_eq!(dfa_sheet.variables["DragonfireInvocationsKnown"], 8);
+    assert_eq!(dfa_sheet.variables["DragonfireScalesBonus"], 5);
+
+    let soulknife = character("Soulknife", 20);
+    let sk_sheet = e.evaluate(&soulknife);
+    assert_eq!(sk_sheet.variables["MindBladeEnhancement"], 5);
+    assert_eq!(sk_sheet.variables["MindBladeSpecialBonus"], 4);
+    assert_eq!(sk_sheet.variables["PsychicStrikeDice"], 5);
+
+    // Verify XPH Psionic Base Classes (Psion, Wilder, Psychic Warrior) power points at L20 (ability 10 -> 0 bonus PP)
+    for (psionic_class, base_pp20) in [("Psion", 343), ("Wilder", 343), ("Psychic Warrior", 127)] {
+        let mut d = character(psionic_class, 20);
+        d.stats.values_mut().for_each(|score| *score = 10);
+        let s = e.evaluate(&d);
+        assert_eq!(s.power_points[psionic_class], base_pp20, "{psionic_class} L20 base PP");
+        assert_eq!(s.manifester_levels[psionic_class], 20, "{psionic_class} L20 ML");
+    }
+
+    // 2. Verify all 15 Core DMG Prestige Classes & 9 Complete Series Prestige Classes are registered with progression
+    for prestige in [
+        "Arcane Archer",
+        "Arcane Trickster",
+        "Archmage",
+        "Assassin",
+        "Blackguard",
+        "Dragon Disciple",
+        "Duelist",
+        "Dwarven Defender",
+        "Eldritch Knight",
+        "Hierophant",
+        "Horizon Walker",
+        "Loremaster",
+        "Mystic Theurge",
+        "Shadowdancer",
+        "Thaumaturgist",
+        "Abjurant Champion",
+        "Unseen Seer",
+        "Mage of the Arcane Order",
+        "Initiate of the Sevenfold Veil",
+        "Sublime Chord",
+        "Radiant Servant of Pelor",
+        "Contemplative",
+        "Frenzied Berserker",
+        "Kensai",
+    ] {
+        let def = &e.pack.classes[prestige];
+        assert!(def.is_prestige, "{prestige} should be marked as prestige");
+        let has_magic = e.pack.entities.iter().any(|ent| {
+            ent.name.eq_ignore_ascii_case(prestige)
+                && ent.metadata.class_magic.as_ref().is_some_and(|m| !m.progression.is_empty())
+        });
+        assert!(has_magic, "{prestige} should have ClassMagic progression metadata");
+    }
+
+    // 3. Verify Mystic Theurge dual Arcane + Divine spellcasting progression (Wizard 3 / Cleric 3 / Mystic Theurge 10)
+    let mut mt = CharacterDraft {
+        race_id: "Human".into(),
+        alignment: "NG".into(),
+        stats: ["STR", "DEX", "CON", "INT", "WIS", "CHA"]
+            .map(|s| (s.into(), 20))
+            .into_iter()
+            .collect(),
+        ..Default::default()
+    };
+    mt.skills.insert("Knowledge (Arcana)".into(), 6.0);
+    mt.skills.insert("Knowledge (Religion)".into(), 6.0);
+    for lvl in 1..=3 {
+        mt.advancement.push(AdvancementFrame::single(mt.total_level() + 1, "Wizard", lvl, 3, 0));
+    }
+    for lvl in 1..=3 {
+        mt.advancement.push(AdvancementFrame::single(mt.total_level() + 1, "Cleric", lvl, 3, 0));
+    }
+    for lvl in 1..=10 {
+        mt.advancement.push(AdvancementFrame::single(mt.total_level() + 1, "Mystic Theurge", lvl, 3, 0));
+    }
+    let mt_sheet = e.evaluate(&mt);
+    assert_eq!(mt_sheet.caster_levels["Wizard"], 13, "Mystic Theurge should advance Wizard to CL 13");
+    assert_eq!(mt_sheet.caster_levels["Cleric"], 13, "Mystic Theurge should advance Cleric to CL 13");
+
+    // 4. Verify Abjurant Champion (Wizard 5 / Abjurant Champion 5 -> Full BAB +5 and Wizard CL 10)
+    let mut ac = CharacterDraft {
+        race_id: "Human".into(),
+        alignment: "LN".into(),
+        stats: ["STR", "DEX", "CON", "INT", "WIS", "CHA"]
+            .map(|s| (s.into(), 20))
+            .into_iter()
+            .collect(),
+        abilities: vec![("FEAT".into(), "Combat Casting".into())],
+        ..Default::default()
+    };
+    for lvl in 1..=5 {
+        ac.advancement.push(AdvancementFrame::single(ac.total_level() + 1, "Wizard", lvl, 3, 0));
+    }
+    for lvl in 1..=5 {
+        ac.advancement.push(AdvancementFrame::single(ac.total_level() + 1, "Abjurant Champion", lvl, 6, 0));
+    }
+    let ac_sheet = e.evaluate(&ac);
+    assert_eq!(ac_sheet.base_attack_bonus, 7, "Wizard 5 (2) + Abjurant Champion 5 (5) = BAB 7");
+    assert_eq!(ac_sheet.caster_levels["Wizard"], 10, "Abjurant Champion 5 advances Wizard to CL 10");
+    assert_eq!(ac_sheet.variables["AbjurantArmorBonus"], 5);
+
+    // 5. Verify Sublime Chord 4th-9th level Arcane spellcasting (Bard 10 / Sublime Chord 10)
+    let mut sc = CharacterDraft {
+        race_id: "Human".into(),
+        alignment: "CG".into(),
+        stats: ["STR", "DEX", "CON", "INT", "WIS", "CHA"]
+            .map(|s| (s.into(), 20))
+            .into_iter()
+            .collect(),
+        ..Default::default()
+    };
+    for lvl in 1..=10 {
+        sc.advancement.push(AdvancementFrame::single(sc.total_level() + 1, "Bard", lvl, 4, 0));
+    }
+    for lvl in 1..=10 {
+        sc.advancement.push(AdvancementFrame::single(sc.total_level() + 1, "Sublime Chord", lvl, 4, 0));
+    }
+    let sc_sheet = e.evaluate(&sc);
+    assert_eq!(sc_sheet.caster_levels["Sublime Chord"], 10);
+    assert!(sc_sheet.spell_slots["Sublime Chord|9"] >= 2, "Sublime Chord 10 should have 9th-level spell slots");
+    let sc_catalog = e.spell_catalog(&sc, "Sublime Chord").unwrap();
+    assert!(!sc_catalog.is_empty(), "Sublime Chord should access 4th-9th Wizard and 4th-6th Bard spells");
+}

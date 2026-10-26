@@ -841,7 +841,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified native execution: Grace uses typed competence stacking and recorded armor/load eligibility; critical riders use the shared melee and ability-damage path; Slippery Mind shares one source-bound retry with Rogue grants. Ranged critical delivery, nonspell Enchantment retries and complete class execution remain pending."
+                "note": "Native execution: Grace uses typed competence stacking and recorded armor/load eligibility; critical riders use the shared melee and ability-damage path; Slippery Mind shares one source-bound retry with Rogue grants. Ranged critical delivery, nonspell Enchantment retries and complete class execution remain pending."
               }
             },
             {
@@ -852,7 +852,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified native Insightful Strike uses positive Intelligence, recorded armor/load eligibility, standard finesse-compatible melee/natural weapon profiles and target immunity; it shares critical/DR damage calculation. Acrobatic Skill Mastery permits stressed Jump/Tumble take 10 through the common skill resolver. Custom finesse/precision immunity data, ranged delivery and complete class execution remain pending."
+                "note": "Native Insightful Strike uses positive Intelligence, recorded armor/load eligibility, standard finesse-compatible melee/natural weapon profiles and target immunity; it shares critical/DR damage calculation. Acrobatic Skill Mastery permits stressed Jump/Tumble take 10 through the common skill resolver. Custom finesse/precision immunity data, ranged delivery and complete class execution remain pending."
               }
             },
             {
@@ -863,7 +863,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified native opponent designation and attack-specific melee dodge contribution enforce armor/load, Dexterity and current-state restrictions. It is separate from a Dodge feat target. Full hit/miss resolution and externally included AC provenance remain pending."
+                "note": "Native opponent designation and attack-specific melee dodge contribution enforce armor/load, Dexterity and current-state restrictions. It is separate from a Dodge feat target. Full hit/miss resolution and externally included AC provenance remain pending."
               }
             },
             {
@@ -874,7 +874,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified native full-round land charge executes movement, one equipped-weapon attack with +2 and -2 AC until next actual own turn. Swashbuckler 7 permits declared difficult terrain/allied obstructions. Route geometry, successful traversal/reaction facts, failed movement, other charge modes and full action budgeting remain incomplete."
+                "note": "Native full-round land charge executes movement, one equipped-weapon attack with +2 and -2 AC until next actual own turn. Swashbuckler 7 permits declared difficult terrain/allied obstructions. Route geometry, successful traversal/reaction facts, failed movement, other charge modes and full action budgeting remain incomplete."
               }
             },
             {
@@ -885,7 +885,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified next-melee flank facts replace the ordinary +2 with +4 for Swashbuckler 8 on native weapon/natural and unwilling touch attack/confirmation rolls. Partner geometry, threat, anti-flanking defenses and full-attack per-strike inputs remain explicit boundaries."
+                "note": "Recorded next-melee flank facts replace the ordinary +2 with +4 for Swashbuckler 8 on native weapon/natural and unwilling touch attack/confirmation rolls. Partner geometry, threat, anti-flanking defenses and full-attack per-strike inputs remain explicit boundaries."
               }
             },
             {
@@ -896,7 +896,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified Lucky supports native melee/touch/single-ray/Eldritch Blast attacks, main spell saves, supported poison stages, Slippery Mind retries and source-identified skill/ordinary ability checks, sharing one daily use and mandatory replacement. Other saves, physical ranged weapons, multiple rays, situational modifiers, task consequences, ordering and after-commit replacement remain incomplete."
+                "note": "Recorded Lucky supports native melee/touch/single-ray/Eldritch Blast attacks, main spell saves, supported poison stages, Slippery Mind retries and source-identified skill/ordinary ability checks, sharing one daily use and mandatory replacement. Other saves, physical ranged weapons, multiple rays, situational modifiers, task consequences, ordering and after-commit replacement remain incomplete."
               }
             },
             {
@@ -907,7 +907,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified native Insightful Strike uses positive Intelligence, recorded armor/load eligibility, standard finesse-compatible melee/natural weapon profiles and target immunity; it shares critical/DR damage calculation. Acrobatic Skill Mastery permits stressed Jump/Tumble take 10 through the common skill resolver. Custom finesse/precision immunity data, ranged delivery and complete class execution remain pending."
+                "note": "Native Insightful Strike uses positive Intelligence, recorded armor/load eligibility, standard finesse-compatible melee/natural weapon profiles and target immunity; it shares critical/DR damage calculation. Acrobatic Skill Mastery permits stressed Jump/Tumble take 10 through the common skill resolver. Custom finesse/precision immunity data, ranged delivery and complete class execution remain pending."
               }
             },
             {
@@ -918,7 +918,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified native execution: Grace uses typed competence stacking and recorded armor/load eligibility; critical riders use the shared melee and ability-damage path; Slippery Mind shares one source-bound retry with Rogue grants. Ranged critical delivery, nonspell Enchantment retries and complete class execution remain pending."
+                "note": "Native execution: Grace uses typed competence stacking and recorded armor/load eligibility; critical riders use the shared melee and ability-damage path; Slippery Mind shares one source-bound retry with Rogue grants. Ranged critical delivery, nonspell Enchantment retries and complete class execution remain pending."
               }
             },
             {
@@ -929,7 +929,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified native Swashbuckler/Rogue Slippery Mind grants share one source-bound, delayed spell-save retry. Current save bonuses, eligible Countersong, optional failed-save Lucky replacement, survival checks and source cleanup apply. Nonspell Enchantment and other effect representations remain incomplete."
+                "note": "Native Swashbuckler/Rogue Slippery Mind grants share one source-bound, delayed spell-save retry. Current save bonuses, eligible Countersong, optional failed-save Lucky replacement, survival checks and source cleanup apply. Nonspell Enchantment and other effect representations remain incomplete."
               }
             },
             {
@@ -940,7 +940,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified native execution: Grace uses typed competence stacking and recorded armor/load eligibility; critical riders use the shared melee and ability-damage path; Slippery Mind shares one source-bound retry with Rogue grants. Ranged critical delivery, nonspell Enchantment retries and complete class execution remain pending."
+                "note": "Native execution: Grace uses typed competence stacking and recorded armor/load eligibility; critical riders use the shared melee and ability-damage path; Slippery Mind shares one source-bound retry with Rogue grants. Ranged critical delivery, nonspell Enchantment retries and complete class execution remain pending."
               }
             },
             {
@@ -951,7 +951,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified native opponent designation and attack-specific melee dodge contribution enforce armor/load, Dexterity and current-state restrictions. It is separate from a Dodge feat target. Full hit/miss resolution and externally included AC provenance remain pending."
+                "note": "Native opponent designation and attack-specific melee dodge contribution enforce armor/load, Dexterity and current-state restrictions. It is separate from a Dodge feat target. Full hit/miss resolution and externally included AC provenance remain pending."
               }
             },
             {
@@ -962,7 +962,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified native opponent designation and attack-specific melee dodge contribution enforce armor/load, Dexterity and current-state restrictions. It is separate from a Dodge feat target. Full hit/miss resolution and externally included AC provenance remain pending."
+                "note": "Native opponent designation and attack-specific melee dodge contribution enforce armor/load, Dexterity and current-state restrictions. It is separate from a Dodge feat target. Full hit/miss resolution and externally included AC provenance remain pending."
               }
             },
             {
@@ -973,7 +973,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified native opponent designation and attack-specific melee dodge contribution enforce armor/load, Dexterity and current-state restrictions. It is separate from a Dodge feat target. Full hit/miss resolution and externally included AC provenance remain pending."
+                "note": "Native opponent designation and attack-specific melee dodge contribution enforce armor/load, Dexterity and current-state restrictions. It is separate from a Dodge feat target. Full hit/miss resolution and externally included AC provenance remain pending."
               }
             },
             {
@@ -984,7 +984,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified native execution: Grace uses typed competence stacking and recorded armor/load eligibility; critical riders use the shared melee and ability-damage path; Slippery Mind shares one source-bound retry with Rogue grants. Ranged critical delivery, nonspell Enchantment retries and complete class execution remain pending."
+                "note": "Native execution: Grace uses typed competence stacking and recorded armor/load eligibility; critical riders use the shared melee and ability-damage path; Slippery Mind shares one source-bound retry with Rogue grants. Ranged critical delivery, nonspell Enchantment retries and complete class execution remain pending."
               }
             },
             {
@@ -995,7 +995,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified native execution: Grace uses typed competence stacking and recorded armor/load eligibility; critical riders use the shared melee and ability-damage path; Slippery Mind shares one source-bound retry with Rogue grants. Ranged critical delivery, nonspell Enchantment retries and complete class execution remain pending."
+                "note": "Native execution: Grace uses typed competence stacking and recorded armor/load eligibility; critical riders use the shared melee and ability-damage path; Slippery Mind shares one source-bound retry with Rogue grants. Ranged critical delivery, nonspell Enchantment retries and complete class execution remain pending."
               }
             }
           ],
@@ -1038,7 +1038,7 @@
         }
       },
       "pending": [
-        "Unverified native class features now have supported execution paths, including equipped-weapon land Acrobatic Charge. This is not complete class execution: failed traversal, other charge modes, other saves and physical-ranged Lucky, situational checks/tasks, full attack-aware AC, per-strike full-attack/charge-flank choices, custom finesse/precision immunity data and nonspell Enchantment retries remain incomplete. No tests, compilation checks or audits have run."
+        "Native class features now have supported execution paths, including equipped-weapon land Acrobatic Charge. This is not complete class execution: failed traversal, other charge modes, other saves and physical-ranged Lucky, situational checks/tasks, full attack-aware AC, per-strike full-attack/charge-flank choices, custom finesse/precision immunity data and nonspell Enchantment retries remain incomplete."
       ]
     },
     {

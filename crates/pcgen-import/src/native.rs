@@ -480,10 +480,13 @@ pub fn compile_database(path: &Path) -> Result<CompiledRulePack, String> {
                         .map(|row| (row.level, row.slots.clone()))
                         .collect();
                 }
-                class.level_spellcaster_advance = advancement
-                    .iter()
-                    .map(|row| (row.level, vec![row.scope.name().into()]))
-                    .collect();
+                for row in advancement {
+                    class
+                        .level_spellcaster_advance
+                        .entry(row.level)
+                        .or_default()
+                        .push(row.scope.name().into());
+                }
                 entity.type_tags = class.type_tags.clone();
                 entity.metadata.class_magic = Some(magic.clone());
                 for grant in &magic.sudden_grants {

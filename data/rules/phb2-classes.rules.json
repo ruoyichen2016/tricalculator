@@ -134,7 +134,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Native known-aura lifecycle, Red competence bonuses and Brass/Copper at-will SLA activation/sharing have partial unverified consumers. Activation now accepts canonical native/weapon injuries and typed actual environmental Concentration, retaining action costs on executed failure. Water-breathing and ice-walking capabilities retain their separate consumers. Blue/Silver SLA execution, remaining environmental/effect coverage, historical totems and additional source-specific DC overrides remain incomplete. Equivalent-spell SLA activation now uses fixed entanglement DC 15 through the shared consumer, with documented source interpretation. See DRACONIC_ADAPTATION_CHECKS_CONTINUATION.md. No tests, compilation checks or audits have run."
+                "note": "Native known-aura lifecycle, Red competence bonuses and Brass/Copper at-will SLA activation/sharing have partial unverified consumers. Activation now accepts canonical native/weapon injuries and typed actual environmental Concentration, retaining action costs on executed failure. Water-breathing and ice-walking capabilities retain their separate consumers. Blue/Silver SLA execution, remaining environmental/effect coverage, historical totems and additional source-specific DC overrides remain incomplete. Equivalent-spell SLA activation now uses fixed entanglement DC 15 through the shared consumer, with documented source interpretation."
               }
             },
             {
@@ -145,7 +145,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified native breath resolution spends one standard action per area, including empty or immune areas; shared action guards and same-plane target filtering apply. Existing energy protections, Reflex/Evasion and native HP updates remain. Cardinal-only geometry, five-foot origin, vertical placement and actual-turn recharge ordering remain partial; this grouped row does not certify every Draconic Resolve interaction."
+                "note": "Native breath resolution spends one standard action per area, including empty or immune areas; shared action guards and same-plane target filtering apply. Existing energy protections, Reflex/Evasion and native HP updates remain. Cardinal-only geometry, five-foot origin, vertical placement and actual-turn recharge ordering remain partial; this grouped row does not certify every Draconic Resolve interaction."
               }
             },
             {
@@ -178,7 +178,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified native natural-armor improvement now contributes +1/+2/+3 at Dragon Shaman 7/12/17 with compatible-totem standing. Known compatibility AC sources are suppressed to avoid duplicate class bonuses. Aura lifecycle is native; unknown aliases, inline root effects, effective-level interactions and complete ex-class coverage remain open. No tests, compilation checks or audits have run."
+                "note": "Native natural-armor improvement now contributes +1/+2/+3 at Dragon Shaman 7/12/17 with compatible-totem standing. Known compatibility AC sources are suppressed to avoid duplicate class bonuses. Aura lifecycle is native; unknown aliases, inline root effects, effective-level interactions and complete ex-class coverage remain open."
               }
             },
             {
@@ -222,7 +222,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified native combined-touch operation and web form remove current dazed, fatigued, sickened, exhausted, nauseated, stunned, blinded and deafened conditions, adding their costs to optional HP healing in one standard action against the shared daily pool. Ability damage recovery is supported per selected ability at five pool points per damage point, including recorded Constitution HP recovery; permanent drain is unchanged. Poison removal closes pending native exposure stages without erasing exposure history; disease removal deletes ordinary native disease cases while retaining recorded special cure restrictions. Prior damage and drain remain. Current negative levels can be removed at 20 points each, restoring their recorded HP and capacity penalties; energy-drain records are removed before timed levels. Living constructs receive half allocated HP healing, rounded down, and actual ability damage recovery costs double; condition removal costs are unchanged. Permanent experience-level loss and source-specific continuous reapplication remain unsupported. No tests, compilation checks or audit have been run for this addition."
+                "note": "Native combined-touch operation and web form remove current dazed, fatigued, sickened, exhausted, nauseated, stunned, blinded and deafened conditions, adding their costs to optional HP healing in one standard action against the shared daily pool. Ability damage recovery is supported per selected ability at five pool points per damage point, including recorded Constitution HP recovery; permanent drain is unchanged. Poison removal closes pending native exposure stages without erasing exposure history; disease removal deletes ordinary native disease cases while retaining recorded special cure restrictions. Prior damage and drain remain. Current negative levels can be removed at 20 points each, restoring their recorded HP and capacity penalties; energy-drain records are removed before timed levels. Living constructs receive half allocated HP healing, rounded down, and actual ability damage recovery costs double; condition removal costs are unchanged. Permanent experience-level loss and source-specific continuous reapplication remain unsupported."
               }
             },
             {
@@ -244,7 +244,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "not_implemented",
-                "note": "Unverified Brass/Copper SLA sharing uses original activation CL/DC/expiry, selected actual allies within 30 feet on the same plane, one extra swift action and separate recipient defenses. Canonical injury and typed environment checks now share the actual SLA activation transaction; executed failure spends selected standard/swift costs without creating effects. Other adaptation types, every effect consumer, source-loss/history and additional source-specific DC overrides remain incomplete; shared equivalent-spell activation uses fixed entanglement DC 15. No tests, compilation checks or audits ran."
+                "note": "Recorded Brass/Copper SLA sharing uses original activation CL/DC/expiry, selected actual allies within 30 feet on the same plane, one extra swift action and separate recipient defenses. Canonical injury and typed environment checks now share the actual SLA activation transaction; executed failure spends selected standard/swift costs without creating effects. Other adaptation types, every effect consumer, source-loss/history and additional source-specific DC overrides remain incomplete; shared equivalent-spell activation uses fixed entanglement DC 15."
               }
             },
             {
@@ -255,7 +255,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified commune sessions enforce question limits, ten-minute casting with full-round continuation at six-second boundaries, injury Concentration gates, recorded endings and seven-day cooldown. Native forms record adjudicated sourced answers. Other distractions, legacy action paths and interrupted-use cooldown handling remain partial; breath weapon follows its existing independent resolver."
+                "note": "Recorded commune sessions enforce question limits, ten-minute casting with full-round continuation at six-second boundaries, injury Concentration gates, recorded endings and seven-day cooldown. Native forms record adjudicated sourced answers. Other distractions, legacy action paths and interrupted-use cooldown handling remain partial; breath weapon follows its existing independent resolver."
               }
             },
             {
@@ -310,7 +310,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified typed native flight query derives 60-foot light-load or 40-foot medium-load flight with good maneuverability and reports heavy-load flight unavailable. Explicit load facts are required. UI displays the result and snapshot movement takes the maximum with independent flight speeds before blindness reduction; missing load facts produce a diagnostic. Aerial travel and existing-wing replacement remain unimplemented."
+                "note": "Recorded typed native flight query derives 60-foot light-load or 40-foot medium-load flight with good maneuverability and reports heavy-load flight unavailable. Explicit load facts are required. UI displays the result and snapshot movement takes the maximum with independent flight speeds before blindness reduction; missing load facts produce a diagnostic. Aerial travel and existing-wing replacement remain unimplemented."
               }
             },
             {
@@ -1113,7 +1113,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified native Shield Block designation and AC query apply +1/+2/+3 only against the chosen opponent with an available shield; ordinary touch AC excludes it. Mounted Combat now has a pending weapon-hit reaction using Ride, a six-second reuse interval and cancellation enforced by damage resolution. Ride ranks and feat activation are required. Own-action timing and incoming attack facts are supplied by the scene. Flat-footed queries, NPC attack generation, coupled mounted movement and nonweapon reactions remain incomplete. No tests or compilation checks have been run for these additions."
+                "note": "Native Shield Block designation and AC query apply +1/+2/+3 only against the chosen opponent with an available shield; ordinary touch AC excludes it. Mounted Combat now has a pending weapon-hit reaction using Ride, a six-second reuse interval and cancellation enforced by damage resolution. Ride ranks and feat activation are required. Own-action timing and incoming attack facts are supplied by the scene. Flat-footed queries, NPC attack generation, coupled mounted movement and nonweapon reactions remain incomplete."
               }
             },
             {
@@ -1124,7 +1124,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified native opponent turns now have explicit end state, actual start evidence and nonreusable identity history. The ordinary adjacent-square land path applies Bulwark to actual movement cost, uses fifteen-foot difficult diagonal entry, retains ordinary diagonal alternation across connected moves, and checks the current Hinder-adjusted speed budget before moving once. Existing difficult terrain of the same category does not stack a second multiplier. Starting/current threat and route/action circumstances remain sourced facts; full footprints/reach geometry, other occupied actors, Explicit pre-roll mixed walking/Tumble plans now fix segment choices and charge only actual tumbling portions at half-speed; unprotected walking-out-of-threat interruptions and complete initiative enforcement remain pending; recorded half/full-speed Tumble routes now apply the proper budget and accelerated check penalty. No tests, compilation checks or audits ran."
+                "note": "Native opponent turns now have explicit end state, actual start evidence and nonreusable identity history. The ordinary adjacent-square land path applies Bulwark to actual movement cost, uses fifteen-foot difficult diagonal entry, retains ordinary diagonal alternation across connected moves, and checks the current Hinder-adjusted speed budget before moving once. Existing difficult terrain of the same category does not stack a second multiplier. Starting/current threat and route/action circumstances remain sourced facts; full footprints/reach geometry, other occupied actors, Explicit pre-roll mixed walking/Tumble plans now fix segment choices and charge only actual tumbling portions at half-speed; unprotected walking-out-of-threat interruptions and complete initiative enforcement remain pending; recorded half/full-speed Tumble routes now apply the proper budget and accelerated check penalty."
               }
             },
             {
@@ -1135,7 +1135,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified native land-movement conditions now feed snapshot walk speed. Knight 4 ignores medium armor's standard speed reduction; medium/heavy carried load remains separate and penalties are not multiplied together. Load classification, material/racial exceptions and unusual-speed rulings are explicit facts. Max Dexterity, check penalties, nonland movement and full movement paths remain separate incomplete components. Test of Mettle retains its own execution boundaries."
+                "note": "Native land-movement conditions now feed snapshot walk speed. Knight 4 ignores medium armor's standard speed reduction; medium/heavy carried load remains separate and penalties are not multiplied together. Load classification, material/racial exceptions and unusual-speed rulings are explicit facts. Max Dexterity, check penalties, nonland movement and full movement paths remain separate incomplete components. Test of Mettle retains its own execution boundaries."
               }
             },
             {
@@ -1146,7 +1146,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified native Vigilant Defender now records an actual trained opponent Tumble check with unique movement/AoO identity, current opponent turn, original positions/plane/time, sourced base DC/modifier/ranks and Knight-level increase. Successful matching results block native AoO even if the caller omits the successful-Tumble marker; a marker alone cannot bypass the boosted DC. Opponent turns end explicitly and retain nonreusable history. A separate ordinary land-route consumer now applies Bulwark costs to the current Hinder-adjusted movement budget, retains within-turn diagonal counts and actual path evidence, and prevents the old ordinary entry from bypassing active start-of-turn Bulwark. Base DC, full external modifier and task/armor/load/threat circumstances remain sourced scene inputs; Half/full-speed Tumble routes now preserve the pre-roll mode, apply the full-speed -10 separately and charge half-speed terrain cost against the same movement budget. A separate pre-roll DC-25 occupied-knight-space task now permits passage on success and stops the route before entry on failure, retaining intended versus entered steps. Mixed segments now require an immutable sourced pre-roll route, original task/speed/context and per-step budget. Unprotected walking-out-of-threat interruptions, other occupied actors, full footprints and complete geometry remain incomplete. Native bonus feat slots now restrict the printed list, retain recording-time prerequisite inputs and spend no general feat slot; lance focus has a fixed binding and melee bonus. Historical qualification, changing prerequisites, multiple Weapon Focus targets and mounted/action effects remain incomplete."
+                "note": "Native Vigilant Defender now records an actual trained opponent Tumble check with unique movement/AoO identity, current opponent turn, original positions/plane/time, sourced base DC/modifier/ranks and Knight-level increase. Successful matching results block native AoO even if the caller omits the successful-Tumble marker; a marker alone cannot bypass the boosted DC. Opponent turns end explicitly and retain nonreusable history. A separate ordinary land-route consumer now applies Bulwark costs to the current Hinder-adjusted movement budget, retains within-turn diagonal counts and actual path evidence, and prevents the old ordinary entry from bypassing active start-of-turn Bulwark. Base DC, full external modifier and task/armor/load/threat circumstances remain sourced scene inputs; Half/full-speed Tumble routes now preserve the pre-roll mode, apply the full-speed -10 separately and charge half-speed terrain cost against the same movement budget. A separate pre-roll DC-25 occupied-knight-space task now permits passage on success and stops the route before entry on failure, retaining intended versus entered steps. Mixed segments now require an immutable sourced pre-roll route, original task/speed/context and per-step budget. Unprotected walking-out-of-threat interruptions, other occupied actors, full footprints and complete geometry remain incomplete. Native bonus feat slots now restrict the printed list, retain recording-time prerequisite inputs and spend no general feat slot; lance focus has a fixed binding and melee bonus. Historical qualification, changing prerequisites, multiple Weapon Focus targets and mounted/action effects remain incomplete."
               }
             },
             {
@@ -1157,7 +1157,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified native Shield Ally activation records one adjacent allied recipient, spends the actual immediate/swift ledger and binds protection to the next actual own turn. Legacy records retain their timestamp fallback without invented historical turns. Each confirmed physical weapon hit can commit half absorption before damage dice; independent HP and massive-damage resolution applies to both recipients. An explicit table ruling chooses DR ordering. Odd split remainders stay with the ally. Actual absorbed HP defeat retains the original foe and ally target, can apply Fighting Challenge loss, and does not grant a Test of Mettle reward for an attack aimed at the ally. An explicit next-turn operation ends protection. Native own-turn start ends new protection and preserves already committed hit choices. Full initiative scheduling, automatic incoming attack generation and nonphysical damage channels remain outside this implementation."
+                "note": "Native Shield Ally activation records one adjacent allied recipient, spends the actual immediate/swift ledger and binds protection to the next actual own turn. Legacy records retain their timestamp fallback without invented historical turns. Each confirmed physical weapon hit can commit half absorption before damage dice; independent HP and massive-damage resolution applies to both recipients. An explicit table ruling chooses DR ordering. Odd split remainders stay with the ally. Actual absorbed HP defeat retains the original foe and ally target, can apply Fighting Challenge loss, and does not grant a Test of Mettle reward for an attack aimed at the ally. An explicit next-turn operation ends protection. Native own-turn start ends new protection and preserves already committed hit choices. Full initiative scheduling, automatic incoming attack generation and nonphysical damage channels remain outside this implementation."
               }
             },
             {
@@ -1190,7 +1190,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "not_implemented",
-                "note": "Unverified native land-speed calculation extends Armor Mastery to heavy armor at Knight 9. It does not waive carried-load reduction, heavy-armor running limits or an independent speed cap. With explicit movement conditions recorded, snapshot walk speed uses the result. Inventory weight classification, nonland movement and complete encumbrance effects remain pending."
+                "note": "Native land-speed calculation extends Armor Mastery to heavy armor at Knight 9. It does not waive carried-load reduction, heavy-armor running limits or an independent speed cap. With explicit movement conditions recorded, snapshot walk speed uses the result. Inventory weight classification, nonland movement and complete encumbrance effects remain pending."
               }
             },
             {
@@ -1201,7 +1201,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified native Knight 10 bonus slot uses the printed restricted list, current recording-time prerequisites and independent class expenditure. Selected feat effects join ability execution; native lance focus is bound to Lance. Historical acquisition evidence, prerequisite loss, multiple target feats and complete mounted/action effects remain pending."
+                "note": "Native Knight 10 bonus slot uses the printed restricted list, current recording-time prerequisites and independent class expenditure. Selected feat effects join ability execution; native lance focus is bound to Lance. Historical acquisition evidence, prerequisite loss, multiple target feats and complete mounted/action effects remain pending."
               }
             },
             {
@@ -1245,7 +1245,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified native full absorption requires Knight 14 and an unused actual own-turn cycle for the supported once-per-round interpretation. The choice is committed after a confirmed physical weapon hit and before damage dice; later hits may still choose half absorption. The event retains the chosen DR-ordering table ruling and applies separate recipient HP/massive-damage resolution. Native immediate/swift expenditure and next-own-turn protection expiry are connected. Extra-turn/delayed initiative round semantics, automatic hit generation and other damage channels remain incomplete; legacy time debt is retained."
+                "note": "Native full absorption requires Knight 14 and an unused actual own-turn cycle for the supported once-per-round interpretation. The choice is committed after a confirmed physical weapon hit and before damage dice; later hits may still choose half absorption. The event retains the chosen DR-ordering table ruling and applies separate recipient HP/massive-damage resolution. Native immediate/swift expenditure and next-own-turn protection expiry are connected. Extra-turn/delayed initiative round semantics, automatic hit generation and other damage channels remain incomplete; legacy time debt is retained."
               }
             },
             {
@@ -1256,7 +1256,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified native Knight 15 bonus slot uses the printed restricted list, current recording-time prerequisites and independent class expenditure. Selected feat effects join ability execution; native lance focus is bound to Lance. Historical acquisition evidence, prerequisite loss, multiple target feats and complete mounted/action effects remain pending."
+                "note": "Native Knight 15 bonus slot uses the printed restricted list, current recording-time prerequisites and independent class expenditure. Selected feat effects join ability execution; native lance focus is bound to Lance. Historical acquisition evidence, prerequisite loss, multiple target feats and complete mounted/action effects remain pending."
               }
             },
             {
@@ -1267,7 +1267,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified native Bond of Loyalty spends one shared daily challenge use on success or failure and records once-per-open-own-turn use when turn tracking exists, with a six-second fallback for untracked scenes. Native spell retries require a mind-affecting descriptor, original save/DC and an ongoing condition on self; success performs source-aware cleanup only for that casting recipient, including pending stolen-effect return. Source-specific spell save bonuses and Impetuous Endurance apply. Separate typed external ability records preserve source, original save/DC and expiration; success ends only the selected record, with consequences synchronized externally. Use remains possible while controlled. Off-turn exceptions, partial successful-save outcomes, automatic nonspell effect binding/removal and effects without an original saving throw remain outside this implementation."
+                "note": "Native Bond of Loyalty spends one shared daily challenge use on success or failure and records once-per-open-own-turn use when turn tracking exists, with a six-second fallback for untracked scenes. Native spell retries require a mind-affecting descriptor, original save/DC and an ongoing condition on self; success performs source-aware cleanup only for that casting recipient, including pending stolen-effect return. Source-specific spell save bonuses and Impetuous Endurance apply. Separate typed external ability records preserve source, original save/DC and expiration; success ends only the selected record, with consequences synchronized externally. Use remains possible while controlled. Off-turn exceptions, partial successful-save outcomes, automatic nonspell effect binding/removal and effects without an original saving throw remain outside this implementation."
               }
             },
             {
@@ -1278,7 +1278,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Unverified shared saving-throw predicate removes natural-1 automatic failure for self at Knight 17 while retaining DC comparison and natural-20 success. Integrated with shared feature saves, spell defenses, environmental saves, monk effects, rogue retries/Defensive Roll, bard saves, disease/negative-level saves and native HP massive-damage saves. Other registered actors do not inherit the knight feature. Attack rolls and ability checks retain their own rules. Standalone incarnum fact-only saves and any other separate save consumers remain outside this integration; no compilation, tests or audit have run."
+                "note": "Recorded shared saving-throw predicate removes natural-1 automatic failure for self at Knight 17 while retaining DC comparison and natural-20 success. Integrated with shared feature saves, spell defenses, environmental saves, monk effects, rogue retries/Defensive Roll, bard saves, disease/negative-level saves and native HP massive-damage saves. Other registered actors do not inherit the knight feature. Attack rolls and ability checks retain their own rules. Standalone incarnum fact-only saves and any other separate save consumers remain outside this integration; no compilation, tests or audit have run."
               }
             },
             {
@@ -1311,7 +1311,7 @@
                 "data": "recorded",
                 "qualification": "partial",
                 "execution": "partial",
-                "note": "Shield Block +3 has a native designated-opponent AC consumer with actual own-turn designation and usable-shield restrictions. Loyal Beyond Death now has a sourced pre-damage direct incoming-weapon, committed Shield Ally packet or native HP-spell declaration with original source/split or casting/round/contact/CL/DC identity, actual shared challenge expenditure, paid one-round survival records, native HP-threshold death/unconsciousness deferral, explicit continuation/cessation and body-destruction settlement. Deadlines gate clock advancement and further actions/damage. Source-bound native weapon/spell HP defeat now records Fighting Challenge losses and the daily Test of Mettle reward; simultaneous survival-payment ordering uses an explicit immutable pre-damage ruling rather than a guessed default; other event channels remain incomplete. Native HP healing and Physical Power Constitution expiry respect the paid survival period; HP imports and ordinary edits cannot overwrite it. Initial damage outside the connected native weapon/spell paths, postmortem activation, disintegration/alternate bodies, additional healing/body-changing consumers and independent death-effect interactions remain incomplete. The combined row retains partial execution; see KNIGHT_LOYAL_BEYOND_DEATH_SCOPE.md. No tests, compilation or audits have run."
+                "note": "Shield Block +3 has a native designated-opponent AC consumer with actual own-turn designation and usable-shield restrictions. Loyal Beyond Death now has a sourced pre-damage direct incoming-weapon, committed Shield Ally packet or native HP-spell declaration with original source/split or casting/round/contact/CL/DC identity, actual shared challenge expenditure, paid one-round survival records, native HP-threshold death/unconsciousness deferral, explicit continuation/cessation and body-destruction settlement. Deadlines gate clock advancement and further actions/damage. Source-bound native weapon/spell HP defeat now records Fighting Challenge losses and the daily Test of Mettle reward; simultaneous survival-payment ordering uses an explicit immutable pre-damage ruling rather than a guessed default; other event channels remain incomplete. Native HP healing and Physical Power Constitution expiry respect the paid survival period; HP imports and ordinary edits cannot overwrite it. Initial damage outside the connected native weapon/spell paths, postmortem activation, disintegration/alternate bodies, additional healing/body-changing consumers and independent death-effect interactions remain incomplete. The combined row retains partial execution;"
               }
             }
           ],

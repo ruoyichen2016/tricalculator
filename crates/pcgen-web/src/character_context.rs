@@ -37,8 +37,9 @@ pub(super) fn classes(engine: &Engine) -> Vec<&pcgen_core::ClassDefinition> {
 }
 
 pub(super) fn first_casting_track(engine: &Engine, d: &pcgen_core::CharacterDraft) -> String {
-    d.class_levels()
-        .into_iter()
+    let levels = d.class_levels();
+    levels
+        .iter()
         .find(|l| {
             engine
                 .pack
@@ -46,6 +47,13 @@ pub(super) fn first_casting_track(engine: &Engine, d: &pcgen_core::CharacterDraf
                 .get(&l.class_id)
                 .is_some_and(|c| c.spellcasting_ability.is_some() && !c.is_prestige)
         })
-        .map(|l| l.class_id)
+        .or_else(|| {
+            levels.iter().find(|l| {
+                engine.pack.classes.get(&l.class_id).is_some_and(|c| {
+                    c.spellcasting_ability.is_some() && c.level_spellcaster_advance.is_empty()
+                })
+            })
+        })
+        .map(|l| l.class_id.clone())
         .unwrap_or_default()
 }

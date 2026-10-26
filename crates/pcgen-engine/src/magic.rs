@@ -120,20 +120,62 @@ pub(crate) fn casting_levels(
                 })
                 .flat_map(|lane| lane.advances.iter().cloned())
                 .collect();
-            let target = match chosen.as_slice() {
-                [target] if candidates.iter().any(|id| id.eq_ignore_ascii_case(target)) => {
-                    candidates
+            if kinds.len() > 1 {
+                for raw_kind in kinds {
+                    let upper = raw_kind.to_ascii_uppercase();
+                    if upper.contains("PSIONIC") {
+                        continue;
+                    }
+                    let kind = upper.strip_prefix("SPELLCASTER|").unwrap_or(&upper);
+                    let slot_candidates: Vec<_> = candidates
                         .iter()
-                        .find(|id| id.eq_ignore_ascii_case(target))
+                        .filter(|cid| {
+                            find_class(pack, cid).is_some_and(|target| {
+                                kind == "ANY"
+                                    || kind == "SPELLCASTER"
+                                    || (kind == "ARCANE"
+                                        && target.spell_power == pcgen_core::SpellPowerType::Arcane)
+                                    || (kind == "DIVINE"
+                                        && target.spell_power == pcgen_core::SpellPowerType::Divine)
+                            })
+                        })
                         .cloned()
+                        .collect();
+                    let slot_chosen: Vec<_> = chosen
+                        .iter()
+                        .filter(|c| slot_candidates.iter().any(|id| id.eq_ignore_ascii_case(c)))
+                        .cloned()
+                        .collect();
+                    let target = match slot_chosen.as_slice() {
+                        [t] => slot_candidates
+                            .iter()
+                            .find(|id| id.eq_ignore_ascii_case(t))
+                            .cloned(),
+                        [] if slot_candidates.len() == 1 => slot_candidates.first().cloned(),
+                        _ => None,
+                    };
+                    if let Some(target) = target {
+                        *advanced.entry(target).or_default() += 1;
+                    } else {
+                        diagnostics.push(format!("{} level {} ({}): casting advancement needs one eligible target; chosen {:?}, eligible {:?}", entry.class_id, level, kind, chosen, slot_candidates));
+                    }
                 }
-                [] if candidates.len() == 1 => candidates.first().cloned(),
-                _ => None,
-            };
-            if let Some(target) = target {
-                *advanced.entry(target).or_default() += 1;
             } else {
-                diagnostics.push(format!("{} level {}: casting advancement needs one eligible target; chosen {:?}, eligible {:?}", entry.class_id, level, chosen, candidates));
+                let target = match chosen.as_slice() {
+                    [target] if candidates.iter().any(|id| id.eq_ignore_ascii_case(target)) => {
+                        candidates
+                            .iter()
+                            .find(|id| id.eq_ignore_ascii_case(target))
+                            .cloned()
+                    }
+                    [] if candidates.len() == 1 => candidates.first().cloned(),
+                    _ => None,
+                };
+                if let Some(target) = target {
+                    *advanced.entry(target).or_default() += 1;
+                } else {
+                    diagnostics.push(format!("{} level {}: casting advancement needs one eligible target; chosen {:?}, eligible {:?}", entry.class_id, level, chosen, candidates));
+                }
             }
         }
     }

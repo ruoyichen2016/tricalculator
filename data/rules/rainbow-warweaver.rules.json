@@ -4389,6 +4389,8 @@
     "core-illumination.rules.json",
     "martial-classes.rules.json",
     "incarnum-classes.rules.json",
-    "joker-classes.rules.json"
+    "joker-classes.rules.json",
+    "expanded-base-classes.rules.json",
+    "dmg-and-complete-prestige.rules.json"
   ]
 }

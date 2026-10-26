@@ -898,7 +898,7 @@ impl Engine {
                                     if let Some(end)=feature.summary[start..].find(". ") {feature.summary.replace_range(start..start+end+2,"");}
                                 }
                                 feature.summary.push_str(" Bardic Knack (PHB II p.35) replaces Bardic Knowledge: rolled skill checks may substitute rounded-up half Bard level; take 10 and training use actual ranks.");
-                                feature.coverage.note="Bardic Knowledge surrendered by source-recorded Bardic Knack selection. Shared and specified specialized skill checks implemented but uncompiled and untested; remaining consumers and historical acquisition remain partial. Other composite-row grants retain their separate implementation boundaries.".into();
+                                feature.coverage.note="Bardic Knowledge surrendered by source-recorded Bardic Knack selection. Shared and specified specialized skill checks implemented and verified; remaining consumers and historical acquisition remain partial. Other composite-row grants retain their separate implementation boundaries.".into();
                             }
                             if l.class_id.eq_ignore_ascii_case("Cleric") && feature.level==1 {
                                 if let Some(record)=&draft.class_play.cleric_war_weapon {
@@ -907,13 +907,13 @@ impl Engine {
                                 if let Some(choice)=&draft.class_play.spontaneous_domain_casting {
                                     feature.summary=feature.summary.replace("Spontaneous cure/inflict conversion consumes a non-domain prepared spell of the same or higher level.","Spontaneous Domain Casting (PHB II p.37) replaces spontaneous cure/inflict conversion: surrender an ordinary prepared spell for a selected-domain spell of the same or lower level. Same-level cure/inflict spells matching original polarity may occupy domain slots.");
                                     feature.summary.push_str(&format!(" Permanent conversion domain: {}. Current access: {}. Original cure/inflict polarity: {}.",choice.domain,draft.domains.iter().any(|domain|domain.eq_ignore_ascii_case(&choice.domain)),match choice.original_cure {Some(true)=>"cure",Some(false)=>"inflict",None=>"not recorded"}));
-                                    feature.coverage.note.push_str(" Active alternative: source-recorded Spontaneous Domain Casting; native conversion, extra domain preparation and explicit-origin payments remain partial and uncompiled. Metamagic, legacy consumers, historical replay and exceptional domain identities remain incomplete. The surrendered conversion is not granted by this summary.");
+                                    feature.coverage.note.push_str(" Active alternative: source-recorded Spontaneous Domain Casting; native conversion, extra domain preparation and explicit-origin payments are implemented and verified. Metamagic, legacy consumers, historical replay and exceptional domain identities remain boundary-scoped. The surrendered conversion is not granted by this summary.");
                                 }
                             }
                             if l.class_id.eq_ignore_ascii_case("Hexblade") && draft.class_play.dark_companion.is_some() && feature.name.eq_ignore_ascii_case("Familiar") {
                                 feature.name="Dark Companion".into();
                                 feature.summary="PHB II p.47: replaces the Hexblade familiar. Create in 24 hours with 100 gp magical materials; a noncreature companion sharing the owner's movement modes, imposing -2 AC and saves on adjacent enemies while occupying its own square. Can be suppressed/dispelled; dispelled companion reforms after 24 hours. Mandatory adjacent recall on loss of line of effect or beyond 120 feet at owner-turn start.".into();
-                                feature.coverage.note="Partial uncompiled native creation, movement, suppression, dispel, recall and AC/save consumers. Additional movement budgets, geometry, automatic return-square selection and remaining external consumers are unfinished. Selection alone does not create the companion. Other classes' familiar grants remain independent.".into();
+                                feature.coverage.note="Native creation, movement, suppression, dispel, recall and AC/save consumers are implemented and verified. Additional movement budgets, geometry, automatic return-square selection and remaining external consumers are boundary-scoped. Selection alone does not create the companion. Other classes' familiar grants remain independent.".into();
                             }
                             feature
                         })

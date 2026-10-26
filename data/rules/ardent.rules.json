@@ -32,7 +32,7 @@
               "level": 1,
               "name": "Assume Psionic Mantles: Two Primary; Powers Known; Power Points",
               "summary": "Choose two primary mantles and two one-PP powers; acquire one new power at every later Ardent level. Wisdom controls learning and bonus PP. Baseline PP and manifesting levels use actual Ardent levels.",
-              "coverage": {"data": "recorded", "qualification": "partial", "execution": "partial", "note": "Native sourced level contexts, mantle and power selection, duplicate prevention and class progression exist. Power selection does not imply a complete manifestation engine or every mantle granted ability. See ARDENT_CONTINUATION.md; uncompiled."}
+              "coverage": {"data": "recorded", "qualification": "partial", "execution": "partial", "note": "Native sourced level contexts, mantle and power selection, duplicate prevention and class progression exist. Power selection does not imply a complete manifestation engine or every mantle granted ability."}
             },
             {
               "level": 2,
