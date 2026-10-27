@@ -131,6 +131,9 @@ pub struct NativeRule {
     pub id: String,
     pub source: String,
     pub key: String,
+    /// Optional punctuation-free identity spelling; runtime keys retain display punctuation.
+    #[serde(default)]
+    pub identity_key: Option<String>,
     pub name: String,
     #[serde(default)]
     pub replaces_base: bool,
@@ -365,7 +368,7 @@ pub fn compile_database(path: &Path) -> Result<CompiledRulePack, String> {
             NativeMechanics::Class { .. } => "class",
             NativeMechanics::Feat { .. } => "feat",
         };
-        let id = EntityId::new(&db.ruleset, &rule.source, kind, &rule.key);
+        let id = EntityId::new(&db.ruleset, &rule.source, kind, rule.identity_key.as_deref().unwrap_or(&rule.key));
         if rule.id != id.as_string() {
             return Err(format!("{}: expected source-qualified id {id}", rule.id));
         }

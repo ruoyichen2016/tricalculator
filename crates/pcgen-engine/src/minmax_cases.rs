@@ -46,6 +46,8 @@ pub struct MinMaxBuildCase {
     pub domains: Vec<String>,
     pub stats: BTreeMap<String, i32>,
     #[serde(default)]
+    pub monk_bonus_feats: BTreeMap<u32, pcgen_core::character::MonkBonusFeat>,
+    #[serde(default)]
     pub choices: BTreeMap<String, String>,
     #[serde(default)]
     pub acquisition_events: Vec<pcgen_core::build::BuildEvent>,
@@ -80,6 +82,7 @@ impl MinMaxBuildCase {
             deity: self.deity.clone(),
             domains: self.domains.clone(),
             stats: self.stats.clone(),
+            monk_bonus_feats: self.monk_bonus_feats.clone(),
             choices: self.choices.clone(),
             skills: self.skills.clone(),
             active_states: self.active_states.clone(),
@@ -236,6 +239,21 @@ impl MinMaxBuildCase {
                 ("warmind-sweeping-slayer", "War Mind", _)
                 | ("warmind-sweeping-slayer", "Slayer", 2..=10) => {
                     frame.lanes[0].advances.push("Psychic Warrior".into());
+                }
+                ("enlightened-fist-carmendine", "Enlightened Fist", 2..=5 | 7..=10)
+                | ("enlightened-fist-carmendine", "Abjurant Champion", _)
+                | ("geometer-elemental-savant", "Elemental Savant", 1..=4 | 6..=9)
+                | ("geometer-elemental-savant", "Geometer", _) => {
+                    frame.lanes[0].advances.push("Wizard".into());
+                }
+                ("tashalatora-zuoken-monk", "Fist of Zuoken", _) => {
+                    frame.lanes[0].advances.push("Psychic Warrior".into());
+                }
+                ("runescarred-natures-warrior", "Nature's Warrior", 2 | 4) => {
+                    frame.lanes[0].advances.push("Druid".into());
+                }
+                ("bone-knight-templar", "Bone Knight", 2..=10) => {
+                    frame.lanes[0].advances.push("Cleric".into());
                 }
                 _ => {}
             }
@@ -1253,6 +1271,96 @@ impl Engine {
                     ("SlayerFavoredEnemyBonus".into(), format!("Evaluated value: {}", snap.variables.get("SlayerFavoredEnemyBonus").copied().unwrap_or(0))),
                 ],
                 vec!["Boundary: The requested War Mind campaign profile advances Psychic Warrior at all ten levels rather than using the printed independent power track; chains and adjacent sweeping attacks require encounter context.".into()],
+            ),
+            "enlightened-fist-carmendine" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}; effective manifesting {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, crate::magic::psionic_levels(&self.pack, &draft), snap.manifester_levels, snap.power_points)),
+                    ("EnlightenedFistMonkProgressionLevel".into(), format!("Evaluated value: {}", snap.variables.get("EnlightenedFistMonkProgressionLevel").copied().unwrap_or(0))),
+                    ("EnlightenedFistArcaneFistActive".into(), format!("Evaluated value: {}", snap.variables.get("EnlightenedFistArcaneFistActive").copied().unwrap_or(0))),
+                    ("EnlightenedFistArcaneRejuvenationActive".into(), format!("Evaluated value: {}", snap.variables.get("EnlightenedFistArcaneRejuvenationActive").copied().unwrap_or(0))),
+                    ("EnlightenedFistHoldRayActive".into(), format!("Evaluated value: {}", snap.variables.get("EnlightenedFistHoldRayActive").copied().unwrap_or(0))),
+                    ("CarmendineMonkIntToACActive".into(), format!("Evaluated value: {}", snap.variables.get("CarmendineMonkIntToACActive").copied().unwrap_or(0))),
+                    ("CarmendineMonkEffectiveLevelBonus".into(), format!("Evaluated value: {}", snap.variables.get("CarmendineMonkEffectiveLevelBonus").copied().unwrap_or(0))),
+                    ("SnapKickExtraUnarmedAttack".into(), format!("Evaluated value: {}", snap.variables.get("SnapKickExtraUnarmedAttack").copied().unwrap_or(0))),
+                    ("SuperiorUnarmedStrikeEffectiveMonkBonus".into(), format!("Evaluated value: {}", snap.variables.get("SuperiorUnarmedStrikeEffectiveMonkBonus").copied().unwrap_or(0))),
+                    ("AbjurantArmorBonus".into(), format!("Evaluated value: {}", snap.variables.get("AbjurantArmorBonus").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Monk progression, Carmendine AC, held rays, arcane rejuvenation and unarmed spell attacks expose bounded values; full stacking and encounter execution require explicit selections.".into()],
+            ),
+            "tashalatora-zuoken-monk" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}; effective manifesting {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, crate::magic::psionic_levels(&self.pack, &draft), snap.manifester_levels, snap.power_points)),
+                    ("FistOfZuokenMonkProgressionLevel".into(), format!("Evaluated value: {}", snap.variables.get("FistOfZuokenMonkProgressionLevel").copied().unwrap_or(0))),
+                    ("FistOfZuokenExtraBonusFeats".into(), format!("Evaluated value: {}", snap.variables.get("FistOfZuokenExtraBonusFeats").copied().unwrap_or(0))),
+                    ("FistOfZuokenPowersKnown".into(), format!("Evaluated value: {}", snap.variables.get("FistOfZuokenPowersKnown").copied().unwrap_or(0))),
+                    ("TashalatoraPsionicMonkStackingActive".into(), format!("Evaluated value: {}", snap.variables.get("TashalatoraPsionicMonkStackingActive").copied().unwrap_or(0))),
+                    ("WildTalentPsionicReserve".into(), format!("Evaluated value: {}", snap.variables.get("WildTalentPsionicReserve").copied().unwrap_or(0))),
+                    ("MonasticTrainingMulticlassMonkActive".into(), format!("Evaluated value: {}", snap.variables.get("MonasticTrainingMulticlassMonkActive").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: The requested Fist of Zuoken campaign profile advances Psychic Warrior instead of its printed independent manifesting track; power selection and Tashalatora monk-feature stacking require explicit subsystem choices.".into()],
+            ),
+            "runescarred-natures-warrior" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}; effective manifesting {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, crate::magic::psionic_levels(&self.pack, &draft), snap.manifester_levels, snap.power_points)),
+                    ("NaturesWarriorWildShapeAdvance".into(), format!("Evaluated value: {}", snap.variables.get("NaturesWarriorWildShapeAdvance").copied().unwrap_or(0))),
+                    ("NaturesWarriorNaturesArmamentCount".into(), format!("Evaluated value: {}", snap.variables.get("NaturesWarriorNaturesArmamentCount").copied().unwrap_or(0))),
+                    ("RunescarredBerserkerMaxRunescars".into(), format!("Evaluated value: {}", snap.variables.get("RunescarredBerserkerMaxRunescars").copied().unwrap_or(0))),
+                    ("RunescarredBerserkerMaxSpellLevel".into(), format!("Evaluated value: {}", snap.variables.get("RunescarredBerserkerMaxSpellLevel").copied().unwrap_or(0))),
+                    ("RunescarredBerserkerExtraRageUses".into(), format!("Evaluated value: {}", snap.variables.get("RunescarredBerserkerExtraRageUses").copied().unwrap_or(0))),
+                    ("RunescarredBerserkerDRCold".into(), format!("Evaluated value: {}", snap.variables.get("RunescarredBerserkerDRCold").copied().unwrap_or(0))),
+                    ("RunescarredBerserkerRitualScarBonus".into(), format!("Evaluated value: {}", snap.variables.get("RunescarredBerserkerRitualScarBonus").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Wild-shape advancement does not itself grant wild shape to Druid four; actual forms, Multiattack eligibility, runescar spells and crafting rituals require explicit feature and campaign evidence.".into()],
+            ),
+            "bone-knight-templar" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}; effective manifesting {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, crate::magic::psionic_levels(&self.pack, &draft), snap.manifester_levels, snap.power_points)),
+                    ("PiousTemplarMettleActive".into(), format!("Evaluated value: {}", snap.variables.get("PiousTemplarMettleActive").copied().unwrap_or(0))),
+                    ("PiousTemplarSmiteUses".into(), format!("Evaluated value: {}", snap.variables.get("PiousTemplarSmiteUses").copied().unwrap_or(0))),
+                    ("PiousTemplarDR".into(), format!("Evaluated value: {}", snap.variables.get("PiousTemplarDR").copied().unwrap_or(0))),
+                    ("PiousTemplarBonusFeats".into(), format!("Evaluated value: {}", snap.variables.get("PiousTemplarBonusFeats").copied().unwrap_or(0))),
+                    ("BoneKnightBonecraftArmorReduction".into(), format!("Evaluated value: {}", snap.variables.get("BoneKnightBonecraftArmorReduction").copied().unwrap_or(0))),
+                    ("BoneKnightBoneCraftShieldActive".into(), format!("Evaluated value: {}", snap.variables.get("BoneKnightBoneCraftShieldActive").copied().unwrap_or(0))),
+                    ("BoneKnightMasterOfTheWhiteBannerBonus".into(), format!("Evaluated value: {}", snap.variables.get("BoneKnightMasterOfTheWhiteBannerBonus").copied().unwrap_or(0))),
+                    ("BoneKnightFillTheRanksActive".into(), format!("Evaluated value: {}", snap.variables.get("BoneKnightFillTheRanksActive").copied().unwrap_or(0))),
+                    ("BoneKnightExoskeletonUndeadImmunities".into(), format!("Evaluated value: {}", snap.variables.get("BoneKnightExoskeletonUndeadImmunities").copied().unwrap_or(0))),
+                    ("BoneKnightDeathStrikeSaveOrDie".into(), format!("Evaluated value: {}", snap.variables.get("BoneKnightDeathStrikeSaveOrDie").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: The requested Pious Templar profile exposes features without its printed independent casting table; bonecraft equipment, undead targets, mettle and death strike require encounter context.".into()],
+            ),
+            "geometer-elemental-savant" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}; effective manifesting {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, crate::magic::psionic_levels(&self.pack, &draft), snap.manifester_levels, snap.power_points)),
+                    ("ElementalSavantResistanceAmount".into(), format!("Evaluated value: {}", snap.variables.get("ElementalSavantResistanceAmount").copied().unwrap_or(0))),
+                    ("ElementalSavantEnergyFocusBonus".into(), format!("Evaluated value: {}", snap.variables.get("ElementalSavantEnergyFocusBonus").copied().unwrap_or(0))),
+                    ("ElementalSavantEnergyPenetrationBonus".into(), format!("Evaluated value: {}", snap.variables.get("ElementalSavantEnergyPenetrationBonus").copied().unwrap_or(0))),
+                    ("ElementalSavantElementalPerfectionImmunity".into(), format!("Evaluated value: {}", snap.variables.get("ElementalSavantElementalPerfectionImmunity").copied().unwrap_or(0))),
+                    ("GeometerSpellglyphSinglePage".into(), format!("Evaluated value: {}", snap.variables.get("GeometerSpellglyphSinglePage").copied().unwrap_or(0))),
+                    ("GeometerBookOfGeometrySinglePagePerSpell".into(), format!("Evaluated value: {}", snap.variables.get("GeometerBookOfGeometrySinglePagePerSpell").copied().unwrap_or(0))),
+                    ("GeometerPowerfulSigilGreaterGlyph".into(), format!("Evaluated value: {}", snap.variables.get("GeometerPowerfulSigilGreaterGlyph").copied().unwrap_or(0))),
+                    ("BornOfTheThreeThundersSonicElectricityActive".into(), format!("Evaluated value: {}", snap.variables.get("BornOfTheThreeThundersSonicElectricityActive").copied().unwrap_or(0))),
+                    ("ResidualMagicFreeMetamagicEcho".into(), format!("Evaluated value: {}", snap.variables.get("ResidualMagicFreeMetamagicEcho").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Energy and spellglyph selections, spellbook costs, Three Thunders aftermath and Residual Magic timing require explicit spell and encounter records.".into()],
+            ),
+            "invisible-scarlet-corsair" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}; effective manifesting {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, crate::magic::psionic_levels(&self.pack, &draft), snap.manifester_levels, snap.power_points)),
+                    ("InvisibleBladeDaggerSneakAttackDice".into(), format!("Evaluated value: {}", snap.variables.get("InvisibleBladeDaggerSneakAttackDice").copied().unwrap_or(0))),
+                    ("InvisibleBladeUnfetteredDefenseMaxIntBonus".into(), format!("Evaluated value: {}", snap.variables.get("InvisibleBladeUnfetteredDefenseMaxIntBonus").copied().unwrap_or(0))),
+                    ("InvisibleBladeBleedingWoundActive".into(), format!("Evaluated value: {}", snap.variables.get("InvisibleBladeBleedingWoundActive").copied().unwrap_or(0))),
+                    ("InvisibleBladeUncannyFeintFreeAction".into(), format!("Evaluated value: {}", snap.variables.get("InvisibleBladeUncannyFeintFreeAction").copied().unwrap_or(0))),
+                    ("ScarletCorsairSneakAttackDice".into(), format!("Evaluated value: {}", snap.variables.get("ScarletCorsairSneakAttackDice").copied().unwrap_or(0))),
+                    ("ScarletCorsairCorsairsFeintFreeEvery2d4".into(), format!("Evaluated value: {}", snap.variables.get("ScarletCorsairCorsairsFeintFreeEvery2d4").copied().unwrap_or(0))),
+                    ("ScarletCorsairScourgeOfTheSeasRadiusFeet".into(), format!("Evaluated value: {}", snap.variables.get("ScarletCorsairScourgeOfTheSeasRadiusFeet").copied().unwrap_or(0))),
+                    ("ScarletCorsairSailorsStepDefenseBonus".into(), format!("Evaluated value: {}", snap.variables.get("ScarletCorsairSailorsStepDefenseBonus").copied().unwrap_or(0))),
+                    ("ScarletCorsairFrighteningLungeSavePenalty".into(), format!("Evaluated value: {}", snap.variables.get("ScarletCorsairFrighteningLungeSavePenalty").copied().unwrap_or(0))),
+                    ("CravenSneakAttackBonusDamage".into(), format!("Evaluated value: {}", snap.variables.get("CravenSneakAttackBonusDamage").copied().unwrap_or(0))),
+                    ("StaggeringStrikeActive".into(), format!("Evaluated value: {}", snap.variables.get("StaggeringStrikeActive").copied().unwrap_or(0))),
+                    ("ImperiousCommandCowerActive".into(), format!("Evaluated value: {}", snap.variables.get("ImperiousCommandCowerActive").copied().unwrap_or(0))),
+                    ("DeadEyeDexToRangedDamage30Ft".into(), format!("Evaluated value: {}", snap.variables.get("DeadEyeDexToRangedDamage30Ft").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Dagger eligibility, sneak-attack conditions, free-action feint timing, fear immunity and the Dead Eye thirty-foot limit require explicit weapon, target and encounter context.".into()],
             ),
             _ => return Err(format!("Unknown MinMax case `{id}`")),
         };

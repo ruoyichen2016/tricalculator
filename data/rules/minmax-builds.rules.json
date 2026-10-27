@@ -530,6 +530,86 @@
       "title": "Races of Eberron",
       "reference": "Print sourcebook: Races of Eberron",
       "locator": "Blade Meditation p. 107; "
+    },
+    "ca_w9": {
+      "title": "Complete Arcane",
+      "reference": "https://files.spawningpool.net/docs/Vault2.0.-.TTRPG-Gamebooks/Dungeons%20%26%20Dragons%20%5Bmulti%5D/D%26D%203.5/Complete%20Arcane.pdf",
+      "locator": "Enlightened Fist p. 34; Elemental Savant p. 32; Geometer p. 39; Born of the Three Thunders p. 76; "
+    },
+    "eph_w9": {
+      "title": "Expanded Psionics Handbook",
+      "reference": "../raw/pcgen-master/data/35e/wizards_of_the_coast/rsrd/psionics/rsrd_classes.lst (Psionic Fist)",
+      "locator": "Fist of Zuoken p. 144; Wild Talent p. 52; "
+    },
+    "ue_w9": {
+      "title": "Unapproachable East",
+      "reference": "data/packs/custom/original/pcgen-BahamutDragon-master/data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/unapproachable_east/una_classes.lst",
+      "locator": "Runescarred Berserker p. 31; "
+    },
+    "cw_w9": {
+      "title": "Complete Warrior",
+      "reference": "data/packs/custom/original/pcgen-BahamutDragon-master/data/35e/wizards_of_the_coast/supplement/complete_warrior/cw_classes.lst",
+      "locator": "Nature's Warrior p. 63; Invisible Blade p. 44; "
+    },
+    "fn_w9": {
+      "title": "Five Nations",
+      "reference": "https://net-clan.com/PDFS/DnD3.5e/D%26D3.5-Eberron-FiveNations.pdf",
+      "locator": "Bone Knight p. 117; "
+    },
+    "cd_w9": {
+      "title": "Complete Divine",
+      "reference": "data/packs/custom/original/pcgen-BahamutDragon-master/data/35e/wizards_of_the_coast/supplement/complete_divine/cd_classes.lst",
+      "locator": "Pious Templar p. 50; "
+    },
+    "sw_w9": {
+      "title": "Stormwrack",
+      "reference": "data/packs/custom/original/pcgen-BahamutDragon-master/data/35e/wizards_of_the_coast/supplement/stormwrack/sto_classes.lst",
+      "locator": "Scarlet Corsair p. 65; "
+    },
+    "ecs_w9": {
+      "title": "Eberron Campaign Setting",
+      "reference": "Print sourcebook: Eberron Campaign Setting",
+      "locator": "Monastic Training p. 57; "
+    },
+    "sos_w9": {
+      "title": "Secrets of Sarlonna",
+      "reference": "Print sourcebook: Secrets of Sarlonna",
+      "locator": "Tashalatora p. 119; "
+    },
+    "tob_w9": {
+      "title": "Tome of Battle",
+      "reference": "Print sourcebook: Tome of Battle",
+      "locator": "Superior Unarmed Strike p. 33; Snap Kick p. 32; "
+    },
+    "cov_w9": {
+      "title": "Champions of Valor",
+      "reference": "Print sourcebook: Champions of Valor",
+      "locator": "Carmendine Monk p. 28; "
+    },
+    "cm_w9": {
+      "title": "Complete Mage",
+      "reference": "Print sourcebook: Complete Mage",
+      "locator": "Residual Magic p. 46; "
+    },
+    "cor_w9": {
+      "title": "Champions of Ruin",
+      "reference": "Print sourcebook: Champions of Ruin",
+      "locator": "Craven p. 17; "
+    },
+    "cad_w9": {
+      "title": "Complete Adventurer",
+      "reference": "Print sourcebook: Complete Adventurer",
+      "locator": "Staggering Strike p. 112; "
+    },
+    "dotu_w9": {
+      "title": "Drow of the Underdark",
+      "reference": "Print sourcebook: Drow of the Underdark",
+      "locator": "Imperious Command p. 50; "
+    },
+    "dc_w9": {
+      "title": "Dragon Compendium",
+      "reference": "Print sourcebook: Dragon Compendium",
+      "locator": "Dead Eye p. 95; "
     }
   },
   "rules": [
@@ -24935,6 +25015,3573 @@
             "line": null,
             "rule_id": "35e:eph_w8:feat:psicrystal_containment:psicrystalcontainmentsecondfocus",
             "reason": "Expanded Psionics Handbook p. 49"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:ca_w9:class:enlightened_fist",
+      "source": "ca_w9",
+      "key": "Enlightened Fist",
+      "name": "Enlightened Fist",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Concentration",
+                "is_type": false,
+                "min_ranks": 4
+              },
+              {
+                "name": "Knowledge (Arcana)",
+                "is_type": false,
+                "min_ranks": 4
+              },
+              {
+                "name": "Knowledge (Religion)",
+                "is_type": false,
+                "min_ranks": 4
+              },
+              {
+                "name": "Tumble",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 4
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Combat Casting"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Improved Unarmed Strike"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "spellcasting_level": {
+            "level": 2,
+            "scope": "arcane"
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "EnlightenedFistMonkProgressionLevel",
+            "expression": "ClassLevel_enlightened_20fist"
+          },
+          "source": {
+            "source": "ca_w9",
+            "line": null,
+            "rule_id": "35e:ca_w9:class:enlightened_fist:enlightenedfistmonkprogressionlevel",
+            "reason": "Complete Arcane p. 34"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "EnlightenedFistArcaneFistActive",
+            "expression": "if(ClassLevel_enlightened_20fist>=3,1,0)"
+          },
+          "source": {
+            "source": "ca_w9",
+            "line": null,
+            "rule_id": "35e:ca_w9:class:enlightened_fist:enlightenedfistarcanefistactive",
+            "reason": "Complete Arcane p. 34"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "EnlightenedFistArcaneRejuvenationActive",
+            "expression": "if(ClassLevel_enlightened_20fist>=5,1,0)"
+          },
+          "source": {
+            "source": "ca_w9",
+            "line": null,
+            "rule_id": "35e:ca_w9:class:enlightened_fist:enlightenedfistarcanerejuvenationactive",
+            "reason": "Complete Arcane p. 34"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "EnlightenedFistHoldRayActive",
+            "expression": "if(ClassLevel_enlightened_20fist>=7,1,0)"
+          },
+          "source": {
+            "source": "ca_w9",
+            "line": null,
+            "rule_id": "35e:ca_w9:class:enlightened_fist:enlightenedfistholdrayactive",
+            "reason": "Complete Arcane p. 34"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "poor",
+        "reflex": "good",
+        "will": "good",
+        "skill_points": 4,
+        "class_skills": [
+          "Balance",
+          "Climb",
+          "Concentration",
+          "TYPE.Craft",
+          "Escape Artist",
+          "Hide",
+          "Jump",
+          "Knowledge (arcana)",
+          "Knowledge (Religion)",
+          "Listen",
+          "Move Silently",
+          "TYPE.Profession",
+          "Spellcraft",
+          "Spot",
+          "Swim",
+          "Tumble"
+        ],
+        "advancement": [
+          {
+            "level": 2,
+            "scope": "arcane"
+          },
+          {
+            "level": 3,
+            "scope": "arcane"
+          },
+          {
+            "level": 4,
+            "scope": "arcane"
+          },
+          {
+            "level": 5,
+            "scope": "arcane"
+          },
+          {
+            "level": 7,
+            "scope": "arcane"
+          },
+          {
+            "level": 8,
+            "scope": "arcane"
+          },
+          {
+            "level": 9,
+            "scope": "arcane"
+          },
+          {
+            "level": 10,
+            "scope": "arcane"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "EnlightenedFistMonkProgressionLevel",
+              "values": {
+                "value": "CLASSLEVEL"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "EnlightenedFistArcaneFistActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=3,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "EnlightenedFistArcaneRejuvenationActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=5,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "EnlightenedFistHoldRayActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=7,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Enlightened Fist 1: Enlightened Fist Monk Progression Level, Enlightened Fist Arcane Fist Active, Enlightened Fist Arcane Rejuvenation Active, Enlightened Fist Hold Ray Active",
+              "summary": "Complete Arcane p. 34, level 1: EnlightenedFistMonkProgressionLevel = 1; EnlightenedFistArcaneFistActive = if(1>=3,1,0); EnlightenedFistArcaneRejuvenationActive = if(1>=5,1,0); EnlightenedFistHoldRayActive = if(1>=7,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Monk stacking is exposed as a progression contribution; arcane fist, rejuvenation costs, held rays and unarmed spell delivery require explicit spell and encounter choices."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Enlightened Fist 2: Enlightened Fist Monk Progression Level, Enlightened Fist Arcane Fist Active, Enlightened Fist Arcane Rejuvenation Active, Enlightened Fist Hold Ray Active / +1 arcane",
+              "summary": "Complete Arcane p. 34, level 2: EnlightenedFistMonkProgressionLevel = 2; EnlightenedFistArcaneFistActive = if(2>=3,1,0); EnlightenedFistArcaneRejuvenationActive = if(2>=5,1,0); EnlightenedFistHoldRayActive = if(2>=7,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Monk stacking is exposed as a progression contribution; arcane fist, rejuvenation costs, held rays and unarmed spell delivery require explicit spell and encounter choices."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Enlightened Fist 3: Enlightened Fist Monk Progression Level, Enlightened Fist Arcane Fist Active, Enlightened Fist Arcane Rejuvenation Active, Enlightened Fist Hold Ray Active / +1 arcane",
+              "summary": "Complete Arcane p. 34, level 3: EnlightenedFistMonkProgressionLevel = 3; EnlightenedFistArcaneFistActive = if(3>=3,1,0); EnlightenedFistArcaneRejuvenationActive = if(3>=5,1,0); EnlightenedFistHoldRayActive = if(3>=7,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Monk stacking is exposed as a progression contribution; arcane fist, rejuvenation costs, held rays and unarmed spell delivery require explicit spell and encounter choices."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Enlightened Fist 4: Enlightened Fist Monk Progression Level, Enlightened Fist Arcane Fist Active, Enlightened Fist Arcane Rejuvenation Active, Enlightened Fist Hold Ray Active / +1 arcane",
+              "summary": "Complete Arcane p. 34, level 4: EnlightenedFistMonkProgressionLevel = 4; EnlightenedFistArcaneFistActive = if(4>=3,1,0); EnlightenedFistArcaneRejuvenationActive = if(4>=5,1,0); EnlightenedFistHoldRayActive = if(4>=7,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Monk stacking is exposed as a progression contribution; arcane fist, rejuvenation costs, held rays and unarmed spell delivery require explicit spell and encounter choices."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Enlightened Fist 5: Enlightened Fist Monk Progression Level, Enlightened Fist Arcane Fist Active, Enlightened Fist Arcane Rejuvenation Active, Enlightened Fist Hold Ray Active / +1 arcane",
+              "summary": "Complete Arcane p. 34, level 5: EnlightenedFistMonkProgressionLevel = 5; EnlightenedFistArcaneFistActive = if(5>=3,1,0); EnlightenedFistArcaneRejuvenationActive = if(5>=5,1,0); EnlightenedFistHoldRayActive = if(5>=7,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Monk stacking is exposed as a progression contribution; arcane fist, rejuvenation costs, held rays and unarmed spell delivery require explicit spell and encounter choices."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Enlightened Fist 6: Enlightened Fist Monk Progression Level, Enlightened Fist Arcane Fist Active, Enlightened Fist Arcane Rejuvenation Active, Enlightened Fist Hold Ray Active",
+              "summary": "Complete Arcane p. 34, level 6: EnlightenedFistMonkProgressionLevel = 6; EnlightenedFistArcaneFistActive = if(6>=3,1,0); EnlightenedFistArcaneRejuvenationActive = if(6>=5,1,0); EnlightenedFistHoldRayActive = if(6>=7,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Monk stacking is exposed as a progression contribution; arcane fist, rejuvenation costs, held rays and unarmed spell delivery require explicit spell and encounter choices."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Enlightened Fist 7: Enlightened Fist Monk Progression Level, Enlightened Fist Arcane Fist Active, Enlightened Fist Arcane Rejuvenation Active, Enlightened Fist Hold Ray Active / +1 arcane",
+              "summary": "Complete Arcane p. 34, level 7: EnlightenedFistMonkProgressionLevel = 7; EnlightenedFistArcaneFistActive = if(7>=3,1,0); EnlightenedFistArcaneRejuvenationActive = if(7>=5,1,0); EnlightenedFistHoldRayActive = if(7>=7,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Monk stacking is exposed as a progression contribution; arcane fist, rejuvenation costs, held rays and unarmed spell delivery require explicit spell and encounter choices."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Enlightened Fist 8: Enlightened Fist Monk Progression Level, Enlightened Fist Arcane Fist Active, Enlightened Fist Arcane Rejuvenation Active, Enlightened Fist Hold Ray Active / +1 arcane",
+              "summary": "Complete Arcane p. 34, level 8: EnlightenedFistMonkProgressionLevel = 8; EnlightenedFistArcaneFistActive = if(8>=3,1,0); EnlightenedFistArcaneRejuvenationActive = if(8>=5,1,0); EnlightenedFistHoldRayActive = if(8>=7,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Monk stacking is exposed as a progression contribution; arcane fist, rejuvenation costs, held rays and unarmed spell delivery require explicit spell and encounter choices."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Enlightened Fist 9: Enlightened Fist Monk Progression Level, Enlightened Fist Arcane Fist Active, Enlightened Fist Arcane Rejuvenation Active, Enlightened Fist Hold Ray Active / +1 arcane",
+              "summary": "Complete Arcane p. 34, level 9: EnlightenedFistMonkProgressionLevel = 9; EnlightenedFistArcaneFistActive = if(9>=3,1,0); EnlightenedFistArcaneRejuvenationActive = if(9>=5,1,0); EnlightenedFistHoldRayActive = if(9>=7,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Monk stacking is exposed as a progression contribution; arcane fist, rejuvenation costs, held rays and unarmed spell delivery require explicit spell and encounter choices."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Enlightened Fist 10: Enlightened Fist Monk Progression Level, Enlightened Fist Arcane Fist Active, Enlightened Fist Arcane Rejuvenation Active, Enlightened Fist Hold Ray Active / +1 arcane",
+              "summary": "Complete Arcane p. 34, level 10: EnlightenedFistMonkProgressionLevel = 10; EnlightenedFistArcaneFistActive = if(10>=3,1,0); EnlightenedFistArcaneRejuvenationActive = if(10>=5,1,0); EnlightenedFistHoldRayActive = if(10>=7,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Monk stacking is exposed as a progression contribution; arcane fist, rejuvenation costs, held rays and unarmed spell delivery require explicit spell and encounter choices."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:eph_w9:class:fist_of_zuoken",
+      "source": "eph_w9",
+      "key": "Fist of Zuoken",
+      "name": "Fist of Zuoken",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 4
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Concentration",
+                "is_type": false,
+                "min_ranks": 9
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Improved Unarmed Strike"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Stunning Fist"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Wild Talent"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "FistOfZuokenMonkProgressionLevel",
+            "expression": "ClassLevel_fist_20of_20zuoken"
+          },
+          "source": {
+            "source": "eph_w9",
+            "line": null,
+            "rule_id": "35e:eph_w9:class:fist_of_zuoken:fistofzuokenmonkprogressionlevel",
+            "reason": "Expanded Psionics Handbook p. 144"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "FistOfZuokenExtraBonusFeats",
+            "expression": "if(ClassLevel_fist_20of_20zuoken>=5,1,0)"
+          },
+          "source": {
+            "source": "eph_w9",
+            "line": null,
+            "rule_id": "35e:eph_w9:class:fist_of_zuoken:fistofzuokenextrabonusfeats",
+            "reason": "Expanded Psionics Handbook p. 144"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "FistOfZuokenPowersKnown",
+            "expression": "min(20,2*ClassLevel_fist_20of_20zuoken)"
+          },
+          "source": {
+            "source": "eph_w9",
+            "line": null,
+            "rule_id": "35e:eph_w9:class:fist_of_zuoken:fistofzuokenpowersknown",
+            "reason": "Expanded Psionics Handbook p. 144"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "poor",
+        "reflex": "good",
+        "will": "good",
+        "skill_points": 4,
+        "class_skills": [
+          "Autohypnosis",
+          "Concentration",
+          "TYPE.Craft",
+          "Escape Artist",
+          "Hide",
+          "Jump",
+          "Knowledge (Psionics)",
+          "Listen",
+          "Move Silently",
+          "Psicraft",
+          "Sense Motive",
+          "Spot",
+          "Tumble"
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "psionic"
+          },
+          {
+            "level": 2,
+            "scope": "psionic"
+          },
+          {
+            "level": 3,
+            "scope": "psionic"
+          },
+          {
+            "level": 4,
+            "scope": "psionic"
+          },
+          {
+            "level": 5,
+            "scope": "psionic"
+          },
+          {
+            "level": 6,
+            "scope": "psionic"
+          },
+          {
+            "level": 7,
+            "scope": "psionic"
+          },
+          {
+            "level": 8,
+            "scope": "psionic"
+          },
+          {
+            "level": 9,
+            "scope": "psionic"
+          },
+          {
+            "level": 10,
+            "scope": "psionic"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "FistOfZuokenMonkProgressionLevel",
+              "values": {
+                "value": "CLASSLEVEL"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "FistOfZuokenExtraBonusFeats",
+              "values": {
+                "value": "if(CLASSLEVEL>=5,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "FistOfZuokenPowersKnown",
+              "values": {
+                "value": "min(20,2*CLASSLEVEL)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Fist of Zuoken 1: Fist Of Zuoken Monk Progression Level, Fist Of Zuoken Extra Bonus Feats, Fist Of Zuoken Powers Known / +1 psionic",
+              "summary": "Expanded Psionics Handbook p. 144, level 1: FistOfZuokenMonkProgressionLevel = 1; FistOfZuokenExtraBonusFeats = if(1>=5,1,0); FistOfZuokenPowersKnown = min(20,2*1).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent power track; monk stacking, power selection and bonus feats require explicit selections."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Fist of Zuoken 2: Fist Of Zuoken Monk Progression Level, Fist Of Zuoken Extra Bonus Feats, Fist Of Zuoken Powers Known / +1 psionic",
+              "summary": "Expanded Psionics Handbook p. 144, level 2: FistOfZuokenMonkProgressionLevel = 2; FistOfZuokenExtraBonusFeats = if(2>=5,1,0); FistOfZuokenPowersKnown = min(20,2*2).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent power track; monk stacking, power selection and bonus feats require explicit selections."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Fist of Zuoken 3: Fist Of Zuoken Monk Progression Level, Fist Of Zuoken Extra Bonus Feats, Fist Of Zuoken Powers Known / +1 psionic",
+              "summary": "Expanded Psionics Handbook p. 144, level 3: FistOfZuokenMonkProgressionLevel = 3; FistOfZuokenExtraBonusFeats = if(3>=5,1,0); FistOfZuokenPowersKnown = min(20,2*3).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent power track; monk stacking, power selection and bonus feats require explicit selections."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Fist of Zuoken 4: Fist Of Zuoken Monk Progression Level, Fist Of Zuoken Extra Bonus Feats, Fist Of Zuoken Powers Known / +1 psionic",
+              "summary": "Expanded Psionics Handbook p. 144, level 4: FistOfZuokenMonkProgressionLevel = 4; FistOfZuokenExtraBonusFeats = if(4>=5,1,0); FistOfZuokenPowersKnown = min(20,2*4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent power track; monk stacking, power selection and bonus feats require explicit selections."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Fist of Zuoken 5: Fist Of Zuoken Monk Progression Level, Fist Of Zuoken Extra Bonus Feats, Fist Of Zuoken Powers Known / +1 psionic",
+              "summary": "Expanded Psionics Handbook p. 144, level 5: FistOfZuokenMonkProgressionLevel = 5; FistOfZuokenExtraBonusFeats = if(5>=5,1,0); FistOfZuokenPowersKnown = min(20,2*5).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent power track; monk stacking, power selection and bonus feats require explicit selections."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Fist of Zuoken 6: Fist Of Zuoken Monk Progression Level, Fist Of Zuoken Extra Bonus Feats, Fist Of Zuoken Powers Known / +1 psionic",
+              "summary": "Expanded Psionics Handbook p. 144, level 6: FistOfZuokenMonkProgressionLevel = 6; FistOfZuokenExtraBonusFeats = if(6>=5,1,0); FistOfZuokenPowersKnown = min(20,2*6).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent power track; monk stacking, power selection and bonus feats require explicit selections."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Fist of Zuoken 7: Fist Of Zuoken Monk Progression Level, Fist Of Zuoken Extra Bonus Feats, Fist Of Zuoken Powers Known / +1 psionic",
+              "summary": "Expanded Psionics Handbook p. 144, level 7: FistOfZuokenMonkProgressionLevel = 7; FistOfZuokenExtraBonusFeats = if(7>=5,1,0); FistOfZuokenPowersKnown = min(20,2*7).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent power track; monk stacking, power selection and bonus feats require explicit selections."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Fist of Zuoken 8: Fist Of Zuoken Monk Progression Level, Fist Of Zuoken Extra Bonus Feats, Fist Of Zuoken Powers Known / +1 psionic",
+              "summary": "Expanded Psionics Handbook p. 144, level 8: FistOfZuokenMonkProgressionLevel = 8; FistOfZuokenExtraBonusFeats = if(8>=5,1,0); FistOfZuokenPowersKnown = min(20,2*8).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent power track; monk stacking, power selection and bonus feats require explicit selections."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Fist of Zuoken 9: Fist Of Zuoken Monk Progression Level, Fist Of Zuoken Extra Bonus Feats, Fist Of Zuoken Powers Known / +1 psionic",
+              "summary": "Expanded Psionics Handbook p. 144, level 9: FistOfZuokenMonkProgressionLevel = 9; FistOfZuokenExtraBonusFeats = if(9>=5,1,0); FistOfZuokenPowersKnown = min(20,2*9).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent power track; monk stacking, power selection and bonus feats require explicit selections."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Fist of Zuoken 10: Fist Of Zuoken Monk Progression Level, Fist Of Zuoken Extra Bonus Feats, Fist Of Zuoken Powers Known / +1 psionic",
+              "summary": "Expanded Psionics Handbook p. 144, level 10: FistOfZuokenMonkProgressionLevel = 10; FistOfZuokenExtraBonusFeats = if(10>=5,1,0); FistOfZuokenPowersKnown = min(20,2*10).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent power track; monk stacking, power selection and bonus feats require explicit selections."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:ue_w9:class:runescarred_berserker",
+      "source": "ue_w9",
+      "key": "Runescarred Berserker",
+      "name": "Runescarred Berserker",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 5
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Intimidate",
+                "is_type": false,
+                "min_ranks": 4
+              },
+              {
+                "name": "Survival",
+                "is_type": false,
+                "min_ranks": 5
+              }
+            ],
+            "min_count": 2
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Endurance"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Iron Will"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "RunescarredBerserkerMaxRunescars",
+            "expression": "7"
+          },
+          "source": {
+            "source": "ue_w9",
+            "line": null,
+            "rule_id": "35e:ue_w9:class:runescarred_berserker:runescarredberserkermaxrunescars",
+            "reason": "Unapproachable East p. 31"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "RunescarredBerserkerMaxSpellLevel",
+            "expression": "min(5,floor((ClassLevel_runescarred_20berserker+1)/2))"
+          },
+          "source": {
+            "source": "ue_w9",
+            "line": null,
+            "rule_id": "35e:ue_w9:class:runescarred_berserker:runescarredberserkermaxspelllevel",
+            "reason": "Unapproachable East p. 31"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "RunescarredBerserkerExtraRageUses",
+            "expression": "floor((ClassLevel_runescarred_20berserker+1)/3)"
+          },
+          "source": {
+            "source": "ue_w9",
+            "line": null,
+            "rule_id": "35e:ue_w9:class:runescarred_berserker:runescarredberserkerextrarageuses",
+            "reason": "Unapproachable East p. 31"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "RunescarredBerserkerDRCold",
+            "expression": "if(ClassLevel_runescarred_20berserker>=9,3,if(ClassLevel_runescarred_20berserker>=6,2,if(ClassLevel_runescarred_20berserker>=3,1,0)))"
+          },
+          "source": {
+            "source": "ue_w9",
+            "line": null,
+            "rule_id": "35e:ue_w9:class:runescarred_berserker:runescarredberserkerdrcold",
+            "reason": "Unapproachable East p. 31"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "RunescarredBerserkerRitualScarBonus",
+            "expression": "floor((ClassLevel_runescarred_20berserker+2)/4)"
+          },
+          "source": {
+            "source": "ue_w9",
+            "line": null,
+            "rule_id": "35e:ue_w9:class:runescarred_berserker:runescarredberserkerritualscarbonus",
+            "reason": "Unapproachable East p. 31"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 12,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "full",
+        "fortitude": "good",
+        "reflex": "poor",
+        "will": "poor",
+        "skill_points": 2,
+        "class_skills": [
+          "Climb",
+          "TYPE.Craft",
+          "Handle Animal",
+          "Intimidate",
+          "Jump",
+          "Listen",
+          "Ride",
+          "Sense Motive",
+          "Swim",
+          "Survival"
+        ],
+        "advancement": [],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "RunescarredBerserkerMaxRunescars",
+              "values": {
+                "value": "7"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "RunescarredBerserkerMaxSpellLevel",
+              "values": {
+                "value": "min(5,floor((CLASSLEVEL+1)/2))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "RunescarredBerserkerExtraRageUses",
+              "values": {
+                "value": "floor((CLASSLEVEL+1)/3)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "RunescarredBerserkerDRCold",
+              "values": {
+                "value": "if(CLASSLEVEL>=9,3,if(CLASSLEVEL>=6,2,if(CLASSLEVEL>=3,1,0)))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "RunescarredBerserkerRitualScarBonus",
+              "values": {
+                "value": "floor((CLASSLEVEL+2)/4)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Runescarred Berserker 1: Runescarred Berserker Max Runescars, Runescarred Berserker Max Spell Level, Runescarred Berserker Extra Rage Uses, Runescarred Berserker DRCold, Runescarred Berserker Ritual Scar Bonus",
+              "summary": "Unapproachable East p. 31, level 1: RunescarredBerserkerMaxRunescars = 7; RunescarredBerserkerMaxSpellLevel = min(5,floor((1+1)/2)); RunescarredBerserkerExtraRageUses = floor((1+1)/3); RunescarredBerserkerDRCold = if(1>=9,3,if(1>=6,2,if(1>=3,1,0))); RunescarredBerserkerRitualScarBonus = floor((1+2)/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Runescar spell choices, crafting rituals and costs, rage activation, regional eligibility and the requested DRCold variable require explicit campaign and encounter context."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Runescarred Berserker 2: Runescarred Berserker Max Runescars, Runescarred Berserker Max Spell Level, Runescarred Berserker Extra Rage Uses, Runescarred Berserker DRCold, Runescarred Berserker Ritual Scar Bonus",
+              "summary": "Unapproachable East p. 31, level 2: RunescarredBerserkerMaxRunescars = 7; RunescarredBerserkerMaxSpellLevel = min(5,floor((2+1)/2)); RunescarredBerserkerExtraRageUses = floor((2+1)/3); RunescarredBerserkerDRCold = if(2>=9,3,if(2>=6,2,if(2>=3,1,0))); RunescarredBerserkerRitualScarBonus = floor((2+2)/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Runescar spell choices, crafting rituals and costs, rage activation, regional eligibility and the requested DRCold variable require explicit campaign and encounter context."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Runescarred Berserker 3: Runescarred Berserker Max Runescars, Runescarred Berserker Max Spell Level, Runescarred Berserker Extra Rage Uses, Runescarred Berserker DRCold, Runescarred Berserker Ritual Scar Bonus",
+              "summary": "Unapproachable East p. 31, level 3: RunescarredBerserkerMaxRunescars = 7; RunescarredBerserkerMaxSpellLevel = min(5,floor((3+1)/2)); RunescarredBerserkerExtraRageUses = floor((3+1)/3); RunescarredBerserkerDRCold = if(3>=9,3,if(3>=6,2,if(3>=3,1,0))); RunescarredBerserkerRitualScarBonus = floor((3+2)/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Runescar spell choices, crafting rituals and costs, rage activation, regional eligibility and the requested DRCold variable require explicit campaign and encounter context."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Runescarred Berserker 4: Runescarred Berserker Max Runescars, Runescarred Berserker Max Spell Level, Runescarred Berserker Extra Rage Uses, Runescarred Berserker DRCold, Runescarred Berserker Ritual Scar Bonus",
+              "summary": "Unapproachable East p. 31, level 4: RunescarredBerserkerMaxRunescars = 7; RunescarredBerserkerMaxSpellLevel = min(5,floor((4+1)/2)); RunescarredBerserkerExtraRageUses = floor((4+1)/3); RunescarredBerserkerDRCold = if(4>=9,3,if(4>=6,2,if(4>=3,1,0))); RunescarredBerserkerRitualScarBonus = floor((4+2)/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Runescar spell choices, crafting rituals and costs, rage activation, regional eligibility and the requested DRCold variable require explicit campaign and encounter context."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Runescarred Berserker 5: Runescarred Berserker Max Runescars, Runescarred Berserker Max Spell Level, Runescarred Berserker Extra Rage Uses, Runescarred Berserker DRCold, Runescarred Berserker Ritual Scar Bonus",
+              "summary": "Unapproachable East p. 31, level 5: RunescarredBerserkerMaxRunescars = 7; RunescarredBerserkerMaxSpellLevel = min(5,floor((5+1)/2)); RunescarredBerserkerExtraRageUses = floor((5+1)/3); RunescarredBerserkerDRCold = if(5>=9,3,if(5>=6,2,if(5>=3,1,0))); RunescarredBerserkerRitualScarBonus = floor((5+2)/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Runescar spell choices, crafting rituals and costs, rage activation, regional eligibility and the requested DRCold variable require explicit campaign and encounter context."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Runescarred Berserker 6: Runescarred Berserker Max Runescars, Runescarred Berserker Max Spell Level, Runescarred Berserker Extra Rage Uses, Runescarred Berserker DRCold, Runescarred Berserker Ritual Scar Bonus",
+              "summary": "Unapproachable East p. 31, level 6: RunescarredBerserkerMaxRunescars = 7; RunescarredBerserkerMaxSpellLevel = min(5,floor((6+1)/2)); RunescarredBerserkerExtraRageUses = floor((6+1)/3); RunescarredBerserkerDRCold = if(6>=9,3,if(6>=6,2,if(6>=3,1,0))); RunescarredBerserkerRitualScarBonus = floor((6+2)/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Runescar spell choices, crafting rituals and costs, rage activation, regional eligibility and the requested DRCold variable require explicit campaign and encounter context."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Runescarred Berserker 7: Runescarred Berserker Max Runescars, Runescarred Berserker Max Spell Level, Runescarred Berserker Extra Rage Uses, Runescarred Berserker DRCold, Runescarred Berserker Ritual Scar Bonus",
+              "summary": "Unapproachable East p. 31, level 7: RunescarredBerserkerMaxRunescars = 7; RunescarredBerserkerMaxSpellLevel = min(5,floor((7+1)/2)); RunescarredBerserkerExtraRageUses = floor((7+1)/3); RunescarredBerserkerDRCold = if(7>=9,3,if(7>=6,2,if(7>=3,1,0))); RunescarredBerserkerRitualScarBonus = floor((7+2)/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Runescar spell choices, crafting rituals and costs, rage activation, regional eligibility and the requested DRCold variable require explicit campaign and encounter context."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Runescarred Berserker 8: Runescarred Berserker Max Runescars, Runescarred Berserker Max Spell Level, Runescarred Berserker Extra Rage Uses, Runescarred Berserker DRCold, Runescarred Berserker Ritual Scar Bonus",
+              "summary": "Unapproachable East p. 31, level 8: RunescarredBerserkerMaxRunescars = 7; RunescarredBerserkerMaxSpellLevel = min(5,floor((8+1)/2)); RunescarredBerserkerExtraRageUses = floor((8+1)/3); RunescarredBerserkerDRCold = if(8>=9,3,if(8>=6,2,if(8>=3,1,0))); RunescarredBerserkerRitualScarBonus = floor((8+2)/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Runescar spell choices, crafting rituals and costs, rage activation, regional eligibility and the requested DRCold variable require explicit campaign and encounter context."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Runescarred Berserker 9: Runescarred Berserker Max Runescars, Runescarred Berserker Max Spell Level, Runescarred Berserker Extra Rage Uses, Runescarred Berserker DRCold, Runescarred Berserker Ritual Scar Bonus",
+              "summary": "Unapproachable East p. 31, level 9: RunescarredBerserkerMaxRunescars = 7; RunescarredBerserkerMaxSpellLevel = min(5,floor((9+1)/2)); RunescarredBerserkerExtraRageUses = floor((9+1)/3); RunescarredBerserkerDRCold = if(9>=9,3,if(9>=6,2,if(9>=3,1,0))); RunescarredBerserkerRitualScarBonus = floor((9+2)/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Runescar spell choices, crafting rituals and costs, rage activation, regional eligibility and the requested DRCold variable require explicit campaign and encounter context."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Runescarred Berserker 10: Runescarred Berserker Max Runescars, Runescarred Berserker Max Spell Level, Runescarred Berserker Extra Rage Uses, Runescarred Berserker DRCold, Runescarred Berserker Ritual Scar Bonus",
+              "summary": "Unapproachable East p. 31, level 10: RunescarredBerserkerMaxRunescars = 7; RunescarredBerserkerMaxSpellLevel = min(5,floor((10+1)/2)); RunescarredBerserkerExtraRageUses = floor((10+1)/3); RunescarredBerserkerDRCold = if(10>=9,3,if(10>=6,2,if(10>=3,1,0))); RunescarredBerserkerRitualScarBonus = floor((10+2)/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Runescar spell choices, crafting rituals and costs, rage activation, regional eligibility and the requested DRCold variable require explicit campaign and encounter context."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:cw_w9:class:natures_warrior",
+      "source": "cw_w9",
+      "key": "Nature's Warrior",
+      "name": "Nature's Warrior",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 4
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Nature)",
+                "is_type": false,
+                "min_ranks": 8
+              },
+              {
+                "name": "Survival",
+                "is_type": false,
+                "min_ranks": 8
+              }
+            ],
+            "min_count": 2
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Track"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ClassLevel_natures_20warrior",
+            "expression": "ClassLevel_nature_27s_20warrior"
+          },
+          "source": {
+            "source": "cw_w9",
+            "line": null,
+            "rule_id": "35e:cw_w9:class:natures_warrior:level_alias",
+            "reason": "Explicit requested formula alias for the losslessly encoded display-name variable"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "NaturesWarriorWildShapeAdvance",
+            "expression": "ClassLevel_natures_20warrior"
+          },
+          "source": {
+            "source": "cw_w9",
+            "line": null,
+            "rule_id": "35e:cw_w9:class:natures_warrior:natureswarriorwildshapeadvance",
+            "reason": "Complete Warrior p. 63"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "NaturesWarriorNaturesArmamentCount",
+            "expression": "floor((ClassLevel_natures_20warrior+1)/2)"
+          },
+          "source": {
+            "source": "cw_w9",
+            "line": null,
+            "rule_id": "35e:cw_w9:class:natures_warrior:natureswarriornaturesarmamentcount",
+            "reason": "Complete Warrior p. 63"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 10,
+        "max_level": 5,
+        "prestige": true,
+        "attack": "full",
+        "fortitude": "good",
+        "reflex": "poor",
+        "will": "poor",
+        "skill_points": 2,
+        "class_skills": [
+          "Diplomacy",
+          "Handle Animal",
+          "Intimidate",
+          "Jump",
+          "Knowledge (Nature)",
+          "Listen",
+          "Survival",
+          "Swim"
+        ],
+        "advancement": [
+          {
+            "level": 2,
+            "scope": "divine"
+          },
+          {
+            "level": 4,
+            "scope": "divine"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "NaturesWarriorWildShapeAdvance",
+              "values": {
+                "value": "CLASSLEVEL"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "NaturesWarriorNaturesArmamentCount",
+              "values": {
+                "value": "floor((CLASSLEVEL+1)/2)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Nature's Warrior 1: Natures Warrior Wild Shape Advance, Natures Warrior Natures Armament Count",
+              "summary": "Complete Warrior p. 63, level 1: NaturesWarriorWildShapeAdvance = 1; NaturesWarriorNaturesArmamentCount = floor((1+1)/2).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Wild-shape advancement is a contribution and does not itself grant wild shape to Druid four; actual eligibility, chosen forms and nature armaments require explicit class-feature evidence and selections."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Nature's Warrior 2: Natures Warrior Wild Shape Advance, Natures Warrior Natures Armament Count / +1 divine",
+              "summary": "Complete Warrior p. 63, level 2: NaturesWarriorWildShapeAdvance = 2; NaturesWarriorNaturesArmamentCount = floor((2+1)/2).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Wild-shape advancement is a contribution and does not itself grant wild shape to Druid four; actual eligibility, chosen forms and nature armaments require explicit class-feature evidence and selections."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Nature's Warrior 3: Natures Warrior Wild Shape Advance, Natures Warrior Natures Armament Count",
+              "summary": "Complete Warrior p. 63, level 3: NaturesWarriorWildShapeAdvance = 3; NaturesWarriorNaturesArmamentCount = floor((3+1)/2).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Wild-shape advancement is a contribution and does not itself grant wild shape to Druid four; actual eligibility, chosen forms and nature armaments require explicit class-feature evidence and selections."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Nature's Warrior 4: Natures Warrior Wild Shape Advance, Natures Warrior Natures Armament Count / +1 divine",
+              "summary": "Complete Warrior p. 63, level 4: NaturesWarriorWildShapeAdvance = 4; NaturesWarriorNaturesArmamentCount = floor((4+1)/2).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Wild-shape advancement is a contribution and does not itself grant wild shape to Druid four; actual eligibility, chosen forms and nature armaments require explicit class-feature evidence and selections."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Nature's Warrior 5: Natures Warrior Wild Shape Advance, Natures Warrior Natures Armament Count",
+              "summary": "Complete Warrior p. 63, level 5: NaturesWarriorWildShapeAdvance = 5; NaturesWarriorNaturesArmamentCount = floor((5+1)/2).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Wild-shape advancement is a contribution and does not itself grant wild shape to Druid four; actual eligibility, chosen forms and nature armaments require explicit class-feature evidence and selections."
+              }
+            }
+          ]
+        }
+      },
+      "identity_key": "Natures Warrior"
+    },
+    {
+      "id": "35e:fn_w9:class:bone_knight",
+      "source": "fn_w9",
+      "key": "Bone Knight",
+      "name": "Bone Knight",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 4
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Craft (Armorsmithing)",
+                "is_type": false,
+                "min_ranks": 6
+              },
+              {
+                "name": "Knowledge (Religion)",
+                "is_type": false,
+                "min_ranks": 8
+              },
+              {
+                "name": "Ride",
+                "is_type": false,
+                "min_ranks": 6
+              }
+            ],
+            "min_count": 3
+          }
+        },
+        {
+          "spellcasting_level": {
+            "level": 1,
+            "scope": "divine"
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "BoneKnightBonecraftArmorReduction",
+            "expression": "if(ClassLevel_bone_20knight>=7,3,if(ClassLevel_bone_20knight>=4,2,1))"
+          },
+          "source": {
+            "source": "fn_w9",
+            "line": null,
+            "rule_id": "35e:fn_w9:class:bone_knight:boneknightbonecraftarmorreduction",
+            "reason": "Five Nations p. 117"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "BoneKnightBoneCraftShieldActive",
+            "expression": "if(ClassLevel_bone_20knight>=1,1,0)"
+          },
+          "source": {
+            "source": "fn_w9",
+            "line": null,
+            "rule_id": "35e:fn_w9:class:bone_knight:boneknightbonecraftshieldactive",
+            "reason": "Five Nations p. 117"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "BoneKnightMasterOfTheWhiteBannerBonus",
+            "expression": "if(ClassLevel_bone_20knight>=3,2,0)"
+          },
+          "source": {
+            "source": "fn_w9",
+            "line": null,
+            "rule_id": "35e:fn_w9:class:bone_knight:boneknightmasterofthewhitebannerbonus",
+            "reason": "Five Nations p. 117"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "BoneKnightFillTheRanksActive",
+            "expression": "if(ClassLevel_bone_20knight>=5,1,0)"
+          },
+          "source": {
+            "source": "fn_w9",
+            "line": null,
+            "rule_id": "35e:fn_w9:class:bone_knight:boneknightfilltheranksactive",
+            "reason": "Five Nations p. 117"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "BoneKnightExoskeletonUndeadImmunities",
+            "expression": "if(ClassLevel_bone_20knight>=8,1,0)"
+          },
+          "source": {
+            "source": "fn_w9",
+            "line": null,
+            "rule_id": "35e:fn_w9:class:bone_knight:boneknightexoskeletonundeadimmunities",
+            "reason": "Five Nations p. 117"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "BoneKnightDeathStrikeSaveOrDie",
+            "expression": "if(ClassLevel_bone_20knight>=10,1,0)"
+          },
+          "source": {
+            "source": "fn_w9",
+            "line": null,
+            "rule_id": "35e:fn_w9:class:bone_knight:boneknightdeathstrikesaveordie",
+            "reason": "Five Nations p. 117"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 10,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "good",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Craft (Armorsmithing)",
+          "Craft (Weaponsmithing)",
+          "Handle Animal",
+          "Intimidate",
+          "Knowledge (Nobility and Royalty)",
+          "Knowledge (Religion)",
+          "Ride"
+        ],
+        "advancement": [
+          {
+            "level": 2,
+            "scope": "divine"
+          },
+          {
+            "level": 3,
+            "scope": "divine"
+          },
+          {
+            "level": 4,
+            "scope": "divine"
+          },
+          {
+            "level": 5,
+            "scope": "divine"
+          },
+          {
+            "level": 6,
+            "scope": "divine"
+          },
+          {
+            "level": 7,
+            "scope": "divine"
+          },
+          {
+            "level": 8,
+            "scope": "divine"
+          },
+          {
+            "level": 9,
+            "scope": "divine"
+          },
+          {
+            "level": 10,
+            "scope": "divine"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "BoneKnightBonecraftArmorReduction",
+              "values": {
+                "value": "if(CLASSLEVEL>=7,3,if(CLASSLEVEL>=4,2,1))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "BoneKnightBoneCraftShieldActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=1,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "BoneKnightMasterOfTheWhiteBannerBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=3,2,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "BoneKnightFillTheRanksActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=5,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "BoneKnightExoskeletonUndeadImmunities",
+              "values": {
+                "value": "if(CLASSLEVEL>=8,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "BoneKnightDeathStrikeSaveOrDie",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Bone Knight 1: Bone Knight Bonecraft Armor Reduction, Bone Knight Bone Craft Shield Active, Bone Knight Master Of The White Banner Bonus, Bone Knight Fill The Ranks Active, Bone Knight Exoskeleton Undead Immunities, Bone Knight Death Strike Save Or Die",
+              "summary": "Five Nations p. 117, level 1: BoneKnightBonecraftArmorReduction = if(1>=7,3,if(1>=4,2,1)); BoneKnightBoneCraftShieldActive = if(1>=1,1,0); BoneKnightMasterOfTheWhiteBannerBonus = if(1>=3,2,0); BoneKnightFillTheRanksActive = if(1>=5,1,0); BoneKnightExoskeletonUndeadImmunities = if(1>=8,1,0); BoneKnightDeathStrikeSaveOrDie = if(1>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bonecraft gear, undead banner targets, rank filling, immunity categories, death strike and Karrnathi ordination require explicit equipment, target and campaign evidence."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Bone Knight 2: Bone Knight Bonecraft Armor Reduction, Bone Knight Bone Craft Shield Active, Bone Knight Master Of The White Banner Bonus, Bone Knight Fill The Ranks Active, Bone Knight Exoskeleton Undead Immunities, Bone Knight Death Strike Save Or Die / +1 divine",
+              "summary": "Five Nations p. 117, level 2: BoneKnightBonecraftArmorReduction = if(2>=7,3,if(2>=4,2,1)); BoneKnightBoneCraftShieldActive = if(2>=1,1,0); BoneKnightMasterOfTheWhiteBannerBonus = if(2>=3,2,0); BoneKnightFillTheRanksActive = if(2>=5,1,0); BoneKnightExoskeletonUndeadImmunities = if(2>=8,1,0); BoneKnightDeathStrikeSaveOrDie = if(2>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bonecraft gear, undead banner targets, rank filling, immunity categories, death strike and Karrnathi ordination require explicit equipment, target and campaign evidence."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Bone Knight 3: Bone Knight Bonecraft Armor Reduction, Bone Knight Bone Craft Shield Active, Bone Knight Master Of The White Banner Bonus, Bone Knight Fill The Ranks Active, Bone Knight Exoskeleton Undead Immunities, Bone Knight Death Strike Save Or Die / +1 divine",
+              "summary": "Five Nations p. 117, level 3: BoneKnightBonecraftArmorReduction = if(3>=7,3,if(3>=4,2,1)); BoneKnightBoneCraftShieldActive = if(3>=1,1,0); BoneKnightMasterOfTheWhiteBannerBonus = if(3>=3,2,0); BoneKnightFillTheRanksActive = if(3>=5,1,0); BoneKnightExoskeletonUndeadImmunities = if(3>=8,1,0); BoneKnightDeathStrikeSaveOrDie = if(3>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bonecraft gear, undead banner targets, rank filling, immunity categories, death strike and Karrnathi ordination require explicit equipment, target and campaign evidence."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Bone Knight 4: Bone Knight Bonecraft Armor Reduction, Bone Knight Bone Craft Shield Active, Bone Knight Master Of The White Banner Bonus, Bone Knight Fill The Ranks Active, Bone Knight Exoskeleton Undead Immunities, Bone Knight Death Strike Save Or Die / +1 divine",
+              "summary": "Five Nations p. 117, level 4: BoneKnightBonecraftArmorReduction = if(4>=7,3,if(4>=4,2,1)); BoneKnightBoneCraftShieldActive = if(4>=1,1,0); BoneKnightMasterOfTheWhiteBannerBonus = if(4>=3,2,0); BoneKnightFillTheRanksActive = if(4>=5,1,0); BoneKnightExoskeletonUndeadImmunities = if(4>=8,1,0); BoneKnightDeathStrikeSaveOrDie = if(4>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bonecraft gear, undead banner targets, rank filling, immunity categories, death strike and Karrnathi ordination require explicit equipment, target and campaign evidence."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Bone Knight 5: Bone Knight Bonecraft Armor Reduction, Bone Knight Bone Craft Shield Active, Bone Knight Master Of The White Banner Bonus, Bone Knight Fill The Ranks Active, Bone Knight Exoskeleton Undead Immunities, Bone Knight Death Strike Save Or Die / +1 divine",
+              "summary": "Five Nations p. 117, level 5: BoneKnightBonecraftArmorReduction = if(5>=7,3,if(5>=4,2,1)); BoneKnightBoneCraftShieldActive = if(5>=1,1,0); BoneKnightMasterOfTheWhiteBannerBonus = if(5>=3,2,0); BoneKnightFillTheRanksActive = if(5>=5,1,0); BoneKnightExoskeletonUndeadImmunities = if(5>=8,1,0); BoneKnightDeathStrikeSaveOrDie = if(5>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bonecraft gear, undead banner targets, rank filling, immunity categories, death strike and Karrnathi ordination require explicit equipment, target and campaign evidence."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Bone Knight 6: Bone Knight Bonecraft Armor Reduction, Bone Knight Bone Craft Shield Active, Bone Knight Master Of The White Banner Bonus, Bone Knight Fill The Ranks Active, Bone Knight Exoskeleton Undead Immunities, Bone Knight Death Strike Save Or Die / +1 divine",
+              "summary": "Five Nations p. 117, level 6: BoneKnightBonecraftArmorReduction = if(6>=7,3,if(6>=4,2,1)); BoneKnightBoneCraftShieldActive = if(6>=1,1,0); BoneKnightMasterOfTheWhiteBannerBonus = if(6>=3,2,0); BoneKnightFillTheRanksActive = if(6>=5,1,0); BoneKnightExoskeletonUndeadImmunities = if(6>=8,1,0); BoneKnightDeathStrikeSaveOrDie = if(6>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bonecraft gear, undead banner targets, rank filling, immunity categories, death strike and Karrnathi ordination require explicit equipment, target and campaign evidence."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Bone Knight 7: Bone Knight Bonecraft Armor Reduction, Bone Knight Bone Craft Shield Active, Bone Knight Master Of The White Banner Bonus, Bone Knight Fill The Ranks Active, Bone Knight Exoskeleton Undead Immunities, Bone Knight Death Strike Save Or Die / +1 divine",
+              "summary": "Five Nations p. 117, level 7: BoneKnightBonecraftArmorReduction = if(7>=7,3,if(7>=4,2,1)); BoneKnightBoneCraftShieldActive = if(7>=1,1,0); BoneKnightMasterOfTheWhiteBannerBonus = if(7>=3,2,0); BoneKnightFillTheRanksActive = if(7>=5,1,0); BoneKnightExoskeletonUndeadImmunities = if(7>=8,1,0); BoneKnightDeathStrikeSaveOrDie = if(7>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bonecraft gear, undead banner targets, rank filling, immunity categories, death strike and Karrnathi ordination require explicit equipment, target and campaign evidence."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Bone Knight 8: Bone Knight Bonecraft Armor Reduction, Bone Knight Bone Craft Shield Active, Bone Knight Master Of The White Banner Bonus, Bone Knight Fill The Ranks Active, Bone Knight Exoskeleton Undead Immunities, Bone Knight Death Strike Save Or Die / +1 divine",
+              "summary": "Five Nations p. 117, level 8: BoneKnightBonecraftArmorReduction = if(8>=7,3,if(8>=4,2,1)); BoneKnightBoneCraftShieldActive = if(8>=1,1,0); BoneKnightMasterOfTheWhiteBannerBonus = if(8>=3,2,0); BoneKnightFillTheRanksActive = if(8>=5,1,0); BoneKnightExoskeletonUndeadImmunities = if(8>=8,1,0); BoneKnightDeathStrikeSaveOrDie = if(8>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bonecraft gear, undead banner targets, rank filling, immunity categories, death strike and Karrnathi ordination require explicit equipment, target and campaign evidence."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Bone Knight 9: Bone Knight Bonecraft Armor Reduction, Bone Knight Bone Craft Shield Active, Bone Knight Master Of The White Banner Bonus, Bone Knight Fill The Ranks Active, Bone Knight Exoskeleton Undead Immunities, Bone Knight Death Strike Save Or Die / +1 divine",
+              "summary": "Five Nations p. 117, level 9: BoneKnightBonecraftArmorReduction = if(9>=7,3,if(9>=4,2,1)); BoneKnightBoneCraftShieldActive = if(9>=1,1,0); BoneKnightMasterOfTheWhiteBannerBonus = if(9>=3,2,0); BoneKnightFillTheRanksActive = if(9>=5,1,0); BoneKnightExoskeletonUndeadImmunities = if(9>=8,1,0); BoneKnightDeathStrikeSaveOrDie = if(9>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bonecraft gear, undead banner targets, rank filling, immunity categories, death strike and Karrnathi ordination require explicit equipment, target and campaign evidence."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Bone Knight 10: Bone Knight Bonecraft Armor Reduction, Bone Knight Bone Craft Shield Active, Bone Knight Master Of The White Banner Bonus, Bone Knight Fill The Ranks Active, Bone Knight Exoskeleton Undead Immunities, Bone Knight Death Strike Save Or Die / +1 divine",
+              "summary": "Five Nations p. 117, level 10: BoneKnightBonecraftArmorReduction = if(10>=7,3,if(10>=4,2,1)); BoneKnightBoneCraftShieldActive = if(10>=1,1,0); BoneKnightMasterOfTheWhiteBannerBonus = if(10>=3,2,0); BoneKnightFillTheRanksActive = if(10>=5,1,0); BoneKnightExoskeletonUndeadImmunities = if(10>=8,1,0); BoneKnightDeathStrikeSaveOrDie = if(10>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bonecraft gear, undead banner targets, rank filling, immunity categories, death strike and Karrnathi ordination require explicit equipment, target and campaign evidence."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:cd_w9:class:pious_templar",
+      "source": "cd_w9",
+      "key": "Pious Templar",
+      "name": "Pious Templar",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 5
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Religion)",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Iron Will"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Weapon Focus"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "PiousTemplarMettleActive",
+            "expression": "if(ClassLevel_pious_20templar>=1,1,0)"
+          },
+          "source": {
+            "source": "cd_w9",
+            "line": null,
+            "rule_id": "35e:cd_w9:class:pious_templar:pioustemplarmettleactive",
+            "reason": "Complete Divine p. 50"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "PiousTemplarSmiteUses",
+            "expression": "floor((ClassLevel_pious_20templar+2)/4)"
+          },
+          "source": {
+            "source": "cd_w9",
+            "line": null,
+            "rule_id": "35e:cd_w9:class:pious_templar:pioustemplarsmiteuses",
+            "reason": "Complete Divine p. 50"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "PiousTemplarDR",
+            "expression": "if(ClassLevel_pious_20templar>=9,3,if(ClassLevel_pious_20templar>=6,2,if(ClassLevel_pious_20templar>=3,1,0)))"
+          },
+          "source": {
+            "source": "cd_w9",
+            "line": null,
+            "rule_id": "35e:cd_w9:class:pious_templar:pioustemplardr",
+            "reason": "Complete Divine p. 50"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "PiousTemplarBonusFeats",
+            "expression": "if(ClassLevel_pious_20templar>=8,2,if(ClassLevel_pious_20templar>=4,1,0))"
+          },
+          "source": {
+            "source": "cd_w9",
+            "line": null,
+            "rule_id": "35e:cd_w9:class:pious_templar:pioustemplarbonusfeats",
+            "reason": "Complete Divine p. 50"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 10,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "full",
+        "fortitude": "good",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Climb",
+          "Concentration",
+          "TYPE.Craft",
+          "Heal",
+          "Jump",
+          "Knowledge (Religion)",
+          "TYPE.Profession",
+          "Swim"
+        ],
+        "advancement": [],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "PiousTemplarMettleActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=1,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "PiousTemplarSmiteUses",
+              "values": {
+                "value": "floor((CLASSLEVEL+2)/4)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "PiousTemplarDR",
+              "values": {
+                "value": "if(CLASSLEVEL>=9,3,if(CLASSLEVEL>=6,2,if(CLASSLEVEL>=3,1,0)))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "PiousTemplarBonusFeats",
+              "values": {
+                "value": "if(CLASSLEVEL>=8,2,if(CLASSLEVEL>=4,1,0))"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Pious Templar 1: Pious Templar Mettle Active, Pious Templar Smite Uses, Pious Templar DR, Pious Templar Bonus Feats",
+              "summary": "Complete Divine p. 50, level 1: PiousTemplarMettleActive = if(1>=1,1,0); PiousTemplarSmiteUses = floor((1+2)/4); PiousTemplarDR = if(1>=9,3,if(1>=6,2,if(1>=3,1,0))); PiousTemplarBonusFeats = if(1>=8,2,if(1>=4,1,0)).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested feature profile does not add the printed independent spell table; deity, favored weapon, bonus feat selections, mettle, smites and DR require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Pious Templar 2: Pious Templar Mettle Active, Pious Templar Smite Uses, Pious Templar DR, Pious Templar Bonus Feats",
+              "summary": "Complete Divine p. 50, level 2: PiousTemplarMettleActive = if(2>=1,1,0); PiousTemplarSmiteUses = floor((2+2)/4); PiousTemplarDR = if(2>=9,3,if(2>=6,2,if(2>=3,1,0))); PiousTemplarBonusFeats = if(2>=8,2,if(2>=4,1,0)).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested feature profile does not add the printed independent spell table; deity, favored weapon, bonus feat selections, mettle, smites and DR require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Pious Templar 3: Pious Templar Mettle Active, Pious Templar Smite Uses, Pious Templar DR, Pious Templar Bonus Feats",
+              "summary": "Complete Divine p. 50, level 3: PiousTemplarMettleActive = if(3>=1,1,0); PiousTemplarSmiteUses = floor((3+2)/4); PiousTemplarDR = if(3>=9,3,if(3>=6,2,if(3>=3,1,0))); PiousTemplarBonusFeats = if(3>=8,2,if(3>=4,1,0)).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested feature profile does not add the printed independent spell table; deity, favored weapon, bonus feat selections, mettle, smites and DR require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Pious Templar 4: Pious Templar Mettle Active, Pious Templar Smite Uses, Pious Templar DR, Pious Templar Bonus Feats",
+              "summary": "Complete Divine p. 50, level 4: PiousTemplarMettleActive = if(4>=1,1,0); PiousTemplarSmiteUses = floor((4+2)/4); PiousTemplarDR = if(4>=9,3,if(4>=6,2,if(4>=3,1,0))); PiousTemplarBonusFeats = if(4>=8,2,if(4>=4,1,0)).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested feature profile does not add the printed independent spell table; deity, favored weapon, bonus feat selections, mettle, smites and DR require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Pious Templar 5: Pious Templar Mettle Active, Pious Templar Smite Uses, Pious Templar DR, Pious Templar Bonus Feats",
+              "summary": "Complete Divine p. 50, level 5: PiousTemplarMettleActive = if(5>=1,1,0); PiousTemplarSmiteUses = floor((5+2)/4); PiousTemplarDR = if(5>=9,3,if(5>=6,2,if(5>=3,1,0))); PiousTemplarBonusFeats = if(5>=8,2,if(5>=4,1,0)).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested feature profile does not add the printed independent spell table; deity, favored weapon, bonus feat selections, mettle, smites and DR require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Pious Templar 6: Pious Templar Mettle Active, Pious Templar Smite Uses, Pious Templar DR, Pious Templar Bonus Feats",
+              "summary": "Complete Divine p. 50, level 6: PiousTemplarMettleActive = if(6>=1,1,0); PiousTemplarSmiteUses = floor((6+2)/4); PiousTemplarDR = if(6>=9,3,if(6>=6,2,if(6>=3,1,0))); PiousTemplarBonusFeats = if(6>=8,2,if(6>=4,1,0)).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested feature profile does not add the printed independent spell table; deity, favored weapon, bonus feat selections, mettle, smites and DR require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Pious Templar 7: Pious Templar Mettle Active, Pious Templar Smite Uses, Pious Templar DR, Pious Templar Bonus Feats",
+              "summary": "Complete Divine p. 50, level 7: PiousTemplarMettleActive = if(7>=1,1,0); PiousTemplarSmiteUses = floor((7+2)/4); PiousTemplarDR = if(7>=9,3,if(7>=6,2,if(7>=3,1,0))); PiousTemplarBonusFeats = if(7>=8,2,if(7>=4,1,0)).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested feature profile does not add the printed independent spell table; deity, favored weapon, bonus feat selections, mettle, smites and DR require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Pious Templar 8: Pious Templar Mettle Active, Pious Templar Smite Uses, Pious Templar DR, Pious Templar Bonus Feats",
+              "summary": "Complete Divine p. 50, level 8: PiousTemplarMettleActive = if(8>=1,1,0); PiousTemplarSmiteUses = floor((8+2)/4); PiousTemplarDR = if(8>=9,3,if(8>=6,2,if(8>=3,1,0))); PiousTemplarBonusFeats = if(8>=8,2,if(8>=4,1,0)).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested feature profile does not add the printed independent spell table; deity, favored weapon, bonus feat selections, mettle, smites and DR require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Pious Templar 9: Pious Templar Mettle Active, Pious Templar Smite Uses, Pious Templar DR, Pious Templar Bonus Feats",
+              "summary": "Complete Divine p. 50, level 9: PiousTemplarMettleActive = if(9>=1,1,0); PiousTemplarSmiteUses = floor((9+2)/4); PiousTemplarDR = if(9>=9,3,if(9>=6,2,if(9>=3,1,0))); PiousTemplarBonusFeats = if(9>=8,2,if(9>=4,1,0)).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested feature profile does not add the printed independent spell table; deity, favored weapon, bonus feat selections, mettle, smites and DR require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Pious Templar 10: Pious Templar Mettle Active, Pious Templar Smite Uses, Pious Templar DR, Pious Templar Bonus Feats",
+              "summary": "Complete Divine p. 50, level 10: PiousTemplarMettleActive = if(10>=1,1,0); PiousTemplarSmiteUses = floor((10+2)/4); PiousTemplarDR = if(10>=9,3,if(10>=6,2,if(10>=3,1,0))); PiousTemplarBonusFeats = if(10>=8,2,if(10>=4,1,0)).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested feature profile does not add the printed independent spell table; deity, favored weapon, bonus feat selections, mettle, smites and DR require explicit choices and encounter context."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:ca_w9:class:elemental_savant",
+      "source": "ca_w9",
+      "key": "Elemental Savant",
+      "name": "Elemental Savant",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Arcana)",
+                "is_type": false,
+                "min_ranks": 8
+              },
+              {
+                "name": "Knowledge (The Planes)",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 2
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Energy Substitution"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "spellcasting_level": {
+            "level": 3,
+            "scope": "any"
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ElementalSavantResistanceAmount",
+            "expression": "if(ClassLevel_elemental_20savant>=7,20,if(ClassLevel_elemental_20savant>=4,10,5))"
+          },
+          "source": {
+            "source": "ca_w9",
+            "line": null,
+            "rule_id": "35e:ca_w9:class:elemental_savant:elementalsavantresistanceamount",
+            "reason": "Complete Arcane p. 32"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ElementalSavantEnergyFocusBonus",
+            "expression": "if(ClassLevel_elemental_20savant>=8,2,if(ClassLevel_elemental_20savant>=3,1,0))"
+          },
+          "source": {
+            "source": "ca_w9",
+            "line": null,
+            "rule_id": "35e:ca_w9:class:elemental_savant:elementalsavantenergyfocusbonus",
+            "reason": "Complete Arcane p. 32"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ElementalSavantEnergyPenetrationBonus",
+            "expression": "if(ClassLevel_elemental_20savant>=9,4,if(ClassLevel_elemental_20savant>=6,2,0))"
+          },
+          "source": {
+            "source": "ca_w9",
+            "line": null,
+            "rule_id": "35e:ca_w9:class:elemental_savant:elementalsavantenergypenetrationbonus",
+            "reason": "Complete Arcane p. 32"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ElementalSavantElementalPerfectionImmunity",
+            "expression": "if(ClassLevel_elemental_20savant>=10,1,0)"
+          },
+          "source": {
+            "source": "ca_w9",
+            "line": null,
+            "rule_id": "35e:ca_w9:class:elemental_savant:elementalsavantelementalperfectionimmunity",
+            "reason": "Complete Arcane p. 32"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 4,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "half",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Concentration",
+          "TYPE.Craft",
+          "Knowledge (Arcana)",
+          "Knowledge (The Planes)",
+          "TYPE.Profession",
+          "Spellcraft"
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "any"
+          },
+          {
+            "level": 2,
+            "scope": "any"
+          },
+          {
+            "level": 3,
+            "scope": "any"
+          },
+          {
+            "level": 4,
+            "scope": "any"
+          },
+          {
+            "level": 6,
+            "scope": "any"
+          },
+          {
+            "level": 7,
+            "scope": "any"
+          },
+          {
+            "level": 8,
+            "scope": "any"
+          },
+          {
+            "level": 9,
+            "scope": "any"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "ElementalSavantResistanceAmount",
+              "values": {
+                "value": "if(CLASSLEVEL>=7,20,if(CLASSLEVEL>=4,10,5))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ElementalSavantEnergyFocusBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=8,2,if(CLASSLEVEL>=3,1,0))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ElementalSavantEnergyPenetrationBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=9,4,if(CLASSLEVEL>=6,2,0))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ElementalSavantElementalPerfectionImmunity",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Elemental Savant 1: Elemental Savant Resistance Amount, Elemental Savant Energy Focus Bonus, Elemental Savant Energy Penetration Bonus, Elemental Savant Elemental Perfection Immunity / +1 any",
+              "summary": "Complete Arcane p. 32, level 1: ElementalSavantResistanceAmount = if(1>=7,20,if(1>=4,10,5)); ElementalSavantEnergyFocusBonus = if(1>=8,2,if(1>=3,1,0)); ElementalSavantEnergyPenetrationBonus = if(1>=9,4,if(1>=6,2,0)); ElementalSavantElementalPerfectionImmunity = if(1>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen element, resistance applicability, energy conversion, penetration and elemental transformation require explicit spell and creature context."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Elemental Savant 2: Elemental Savant Resistance Amount, Elemental Savant Energy Focus Bonus, Elemental Savant Energy Penetration Bonus, Elemental Savant Elemental Perfection Immunity / +1 any",
+              "summary": "Complete Arcane p. 32, level 2: ElementalSavantResistanceAmount = if(2>=7,20,if(2>=4,10,5)); ElementalSavantEnergyFocusBonus = if(2>=8,2,if(2>=3,1,0)); ElementalSavantEnergyPenetrationBonus = if(2>=9,4,if(2>=6,2,0)); ElementalSavantElementalPerfectionImmunity = if(2>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen element, resistance applicability, energy conversion, penetration and elemental transformation require explicit spell and creature context."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Elemental Savant 3: Elemental Savant Resistance Amount, Elemental Savant Energy Focus Bonus, Elemental Savant Energy Penetration Bonus, Elemental Savant Elemental Perfection Immunity / +1 any",
+              "summary": "Complete Arcane p. 32, level 3: ElementalSavantResistanceAmount = if(3>=7,20,if(3>=4,10,5)); ElementalSavantEnergyFocusBonus = if(3>=8,2,if(3>=3,1,0)); ElementalSavantEnergyPenetrationBonus = if(3>=9,4,if(3>=6,2,0)); ElementalSavantElementalPerfectionImmunity = if(3>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen element, resistance applicability, energy conversion, penetration and elemental transformation require explicit spell and creature context."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Elemental Savant 4: Elemental Savant Resistance Amount, Elemental Savant Energy Focus Bonus, Elemental Savant Energy Penetration Bonus, Elemental Savant Elemental Perfection Immunity / +1 any",
+              "summary": "Complete Arcane p. 32, level 4: ElementalSavantResistanceAmount = if(4>=7,20,if(4>=4,10,5)); ElementalSavantEnergyFocusBonus = if(4>=8,2,if(4>=3,1,0)); ElementalSavantEnergyPenetrationBonus = if(4>=9,4,if(4>=6,2,0)); ElementalSavantElementalPerfectionImmunity = if(4>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen element, resistance applicability, energy conversion, penetration and elemental transformation require explicit spell and creature context."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Elemental Savant 5: Elemental Savant Resistance Amount, Elemental Savant Energy Focus Bonus, Elemental Savant Energy Penetration Bonus, Elemental Savant Elemental Perfection Immunity",
+              "summary": "Complete Arcane p. 32, level 5: ElementalSavantResistanceAmount = if(5>=7,20,if(5>=4,10,5)); ElementalSavantEnergyFocusBonus = if(5>=8,2,if(5>=3,1,0)); ElementalSavantEnergyPenetrationBonus = if(5>=9,4,if(5>=6,2,0)); ElementalSavantElementalPerfectionImmunity = if(5>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen element, resistance applicability, energy conversion, penetration and elemental transformation require explicit spell and creature context."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Elemental Savant 6: Elemental Savant Resistance Amount, Elemental Savant Energy Focus Bonus, Elemental Savant Energy Penetration Bonus, Elemental Savant Elemental Perfection Immunity / +1 any",
+              "summary": "Complete Arcane p. 32, level 6: ElementalSavantResistanceAmount = if(6>=7,20,if(6>=4,10,5)); ElementalSavantEnergyFocusBonus = if(6>=8,2,if(6>=3,1,0)); ElementalSavantEnergyPenetrationBonus = if(6>=9,4,if(6>=6,2,0)); ElementalSavantElementalPerfectionImmunity = if(6>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen element, resistance applicability, energy conversion, penetration and elemental transformation require explicit spell and creature context."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Elemental Savant 7: Elemental Savant Resistance Amount, Elemental Savant Energy Focus Bonus, Elemental Savant Energy Penetration Bonus, Elemental Savant Elemental Perfection Immunity / +1 any",
+              "summary": "Complete Arcane p. 32, level 7: ElementalSavantResistanceAmount = if(7>=7,20,if(7>=4,10,5)); ElementalSavantEnergyFocusBonus = if(7>=8,2,if(7>=3,1,0)); ElementalSavantEnergyPenetrationBonus = if(7>=9,4,if(7>=6,2,0)); ElementalSavantElementalPerfectionImmunity = if(7>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen element, resistance applicability, energy conversion, penetration and elemental transformation require explicit spell and creature context."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Elemental Savant 8: Elemental Savant Resistance Amount, Elemental Savant Energy Focus Bonus, Elemental Savant Energy Penetration Bonus, Elemental Savant Elemental Perfection Immunity / +1 any",
+              "summary": "Complete Arcane p. 32, level 8: ElementalSavantResistanceAmount = if(8>=7,20,if(8>=4,10,5)); ElementalSavantEnergyFocusBonus = if(8>=8,2,if(8>=3,1,0)); ElementalSavantEnergyPenetrationBonus = if(8>=9,4,if(8>=6,2,0)); ElementalSavantElementalPerfectionImmunity = if(8>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen element, resistance applicability, energy conversion, penetration and elemental transformation require explicit spell and creature context."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Elemental Savant 9: Elemental Savant Resistance Amount, Elemental Savant Energy Focus Bonus, Elemental Savant Energy Penetration Bonus, Elemental Savant Elemental Perfection Immunity / +1 any",
+              "summary": "Complete Arcane p. 32, level 9: ElementalSavantResistanceAmount = if(9>=7,20,if(9>=4,10,5)); ElementalSavantEnergyFocusBonus = if(9>=8,2,if(9>=3,1,0)); ElementalSavantEnergyPenetrationBonus = if(9>=9,4,if(9>=6,2,0)); ElementalSavantElementalPerfectionImmunity = if(9>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen element, resistance applicability, energy conversion, penetration and elemental transformation require explicit spell and creature context."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Elemental Savant 10: Elemental Savant Resistance Amount, Elemental Savant Energy Focus Bonus, Elemental Savant Energy Penetration Bonus, Elemental Savant Elemental Perfection Immunity",
+              "summary": "Complete Arcane p. 32, level 10: ElementalSavantResistanceAmount = if(10>=7,20,if(10>=4,10,5)); ElementalSavantEnergyFocusBonus = if(10>=8,2,if(10>=3,1,0)); ElementalSavantEnergyPenetrationBonus = if(10>=9,4,if(10>=6,2,0)); ElementalSavantElementalPerfectionImmunity = if(10>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen element, resistance applicability, energy conversion, penetration and elemental transformation require explicit spell and creature context."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:ca_w9:class:geometer",
+      "source": "ca_w9",
+      "key": "Geometer",
+      "name": "Geometer",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Decipher Script",
+                "is_type": false,
+                "min_ranks": 9
+              },
+              {
+                "name": "Knowledge (Arcana)",
+                "is_type": false,
+                "min_ranks": 9
+              },
+              {
+                "name": "Search",
+                "is_type": false,
+                "min_ranks": 4
+              },
+              {
+                "name": "Spellcraft",
+                "is_type": false,
+                "min_ranks": 9
+              }
+            ],
+            "min_count": 4
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Scribe Scroll"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "spellcasting_level": {
+            "level": 3,
+            "scope": "arcane"
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "GeometerSpellglyphSinglePage",
+            "expression": "if(ClassLevel_geometer>=1,1,0)"
+          },
+          "source": {
+            "source": "ca_w9",
+            "line": null,
+            "rule_id": "35e:ca_w9:class:geometer:geometerspellglyphsinglepage",
+            "reason": "Complete Arcane p. 39"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "GeometerBookOfGeometrySinglePagePerSpell",
+            "expression": "if(ClassLevel_geometer>=2,1,0)"
+          },
+          "source": {
+            "source": "ca_w9",
+            "line": null,
+            "rule_id": "35e:ca_w9:class:geometer:geometerbookofgeometrysinglepageperspell",
+            "reason": "Complete Arcane p. 39"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "GeometerSightSigilRangeFeet",
+            "expression": "if(ClassLevel_geometer>=3,30,0)"
+          },
+          "source": {
+            "source": "ca_w9",
+            "line": null,
+            "rule_id": "35e:ca_w9:class:geometer:geometersightsigilrangefeet",
+            "reason": "Complete Arcane p. 39"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "GeometerPassSigilActive",
+            "expression": "if(ClassLevel_geometer>=4,1,0)"
+          },
+          "source": {
+            "source": "ca_w9",
+            "line": null,
+            "rule_id": "35e:ca_w9:class:geometer:geometerpasssigilactive",
+            "reason": "Complete Arcane p. 39"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "GeometerPowerfulSigilGreaterGlyph",
+            "expression": "if(ClassLevel_geometer>=5,1,0)"
+          },
+          "source": {
+            "source": "ca_w9",
+            "line": null,
+            "rule_id": "35e:ca_w9:class:geometer:geometerpowerfulsigilgreaterglyph",
+            "reason": "Complete Arcane p. 39"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 4,
+        "max_level": 5,
+        "prestige": true,
+        "attack": "half",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Concentration",
+          "TYPE.Craft",
+          "Decipher Script",
+          "Disable Device",
+          "TYPE.Knowledge",
+          "TYPE.Profession",
+          "Search",
+          "Spellcraft"
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "arcane"
+          },
+          {
+            "level": 2,
+            "scope": "arcane"
+          },
+          {
+            "level": 3,
+            "scope": "arcane"
+          },
+          {
+            "level": 4,
+            "scope": "arcane"
+          },
+          {
+            "level": 5,
+            "scope": "arcane"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "GeometerSpellglyphSinglePage",
+              "values": {
+                "value": "if(CLASSLEVEL>=1,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "GeometerBookOfGeometrySinglePagePerSpell",
+              "values": {
+                "value": "if(CLASSLEVEL>=2,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "GeometerSightSigilRangeFeet",
+              "values": {
+                "value": "if(CLASSLEVEL>=3,30,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "GeometerPassSigilActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=4,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "GeometerPowerfulSigilGreaterGlyph",
+              "values": {
+                "value": "if(CLASSLEVEL>=5,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Geometer 1: Geometer Spellglyph Single Page, Geometer Book Of Geometry Single Page Per Spell, Geometer Sight Sigil Range Feet, Geometer Pass Sigil Active, Geometer Powerful Sigil Greater Glyph / +1 arcane",
+              "summary": "Complete Arcane p. 39, level 1: GeometerSpellglyphSinglePage = if(1>=1,1,0); GeometerBookOfGeometrySinglePagePerSpell = if(1>=2,1,0); GeometerSightSigilRangeFeet = if(1>=3,30,0); GeometerPassSigilActive = if(1>=4,1,0); GeometerPowerfulSigilGreaterGlyph = if(1>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Glyph creation costs, spellbook inscriptions, sight and pass sigil targets, and greater glyph spell choices require recorded writing and encounter context."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Geometer 2: Geometer Spellglyph Single Page, Geometer Book Of Geometry Single Page Per Spell, Geometer Sight Sigil Range Feet, Geometer Pass Sigil Active, Geometer Powerful Sigil Greater Glyph / +1 arcane",
+              "summary": "Complete Arcane p. 39, level 2: GeometerSpellglyphSinglePage = if(2>=1,1,0); GeometerBookOfGeometrySinglePagePerSpell = if(2>=2,1,0); GeometerSightSigilRangeFeet = if(2>=3,30,0); GeometerPassSigilActive = if(2>=4,1,0); GeometerPowerfulSigilGreaterGlyph = if(2>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Glyph creation costs, spellbook inscriptions, sight and pass sigil targets, and greater glyph spell choices require recorded writing and encounter context."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Geometer 3: Geometer Spellglyph Single Page, Geometer Book Of Geometry Single Page Per Spell, Geometer Sight Sigil Range Feet, Geometer Pass Sigil Active, Geometer Powerful Sigil Greater Glyph / +1 arcane",
+              "summary": "Complete Arcane p. 39, level 3: GeometerSpellglyphSinglePage = if(3>=1,1,0); GeometerBookOfGeometrySinglePagePerSpell = if(3>=2,1,0); GeometerSightSigilRangeFeet = if(3>=3,30,0); GeometerPassSigilActive = if(3>=4,1,0); GeometerPowerfulSigilGreaterGlyph = if(3>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Glyph creation costs, spellbook inscriptions, sight and pass sigil targets, and greater glyph spell choices require recorded writing and encounter context."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Geometer 4: Geometer Spellglyph Single Page, Geometer Book Of Geometry Single Page Per Spell, Geometer Sight Sigil Range Feet, Geometer Pass Sigil Active, Geometer Powerful Sigil Greater Glyph / +1 arcane",
+              "summary": "Complete Arcane p. 39, level 4: GeometerSpellglyphSinglePage = if(4>=1,1,0); GeometerBookOfGeometrySinglePagePerSpell = if(4>=2,1,0); GeometerSightSigilRangeFeet = if(4>=3,30,0); GeometerPassSigilActive = if(4>=4,1,0); GeometerPowerfulSigilGreaterGlyph = if(4>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Glyph creation costs, spellbook inscriptions, sight and pass sigil targets, and greater glyph spell choices require recorded writing and encounter context."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Geometer 5: Geometer Spellglyph Single Page, Geometer Book Of Geometry Single Page Per Spell, Geometer Sight Sigil Range Feet, Geometer Pass Sigil Active, Geometer Powerful Sigil Greater Glyph / +1 arcane",
+              "summary": "Complete Arcane p. 39, level 5: GeometerSpellglyphSinglePage = if(5>=1,1,0); GeometerBookOfGeometrySinglePagePerSpell = if(5>=2,1,0); GeometerSightSigilRangeFeet = if(5>=3,30,0); GeometerPassSigilActive = if(5>=4,1,0); GeometerPowerfulSigilGreaterGlyph = if(5>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Glyph creation costs, spellbook inscriptions, sight and pass sigil targets, and greater glyph spell choices require recorded writing and encounter context."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:cw_w9:class:invisible_blade",
+      "source": "cw_w9",
+      "key": "Invisible Blade",
+      "name": "Invisible Blade",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Bluff",
+                "is_type": false,
+                "min_ranks": 8
+              },
+              {
+                "name": "Sense Motive",
+                "is_type": false,
+                "min_ranks": 6
+              }
+            ],
+            "min_count": 2
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Far Shot"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Point Blank Shot"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Weapon Focus"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "InvisibleBladeDaggerSneakAttackDice",
+            "expression": "floor((ClassLevel_invisible_20blade+1)/2)"
+          },
+          "source": {
+            "source": "cw_w9",
+            "line": null,
+            "rule_id": "35e:cw_w9:class:invisible_blade:invisiblebladedaggersneakattackdice",
+            "reason": "Complete Warrior p. 44"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "InvisibleBladeUnfetteredDefenseMaxIntBonus",
+            "expression": "ClassLevel_invisible_20blade"
+          },
+          "source": {
+            "source": "cw_w9",
+            "line": null,
+            "rule_id": "35e:cw_w9:class:invisible_blade:invisiblebladeunfettereddefensemaxintbonus",
+            "reason": "Complete Warrior p. 44"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "InvisibleBladeBleedingWoundActive",
+            "expression": "if(ClassLevel_invisible_20blade>=2,1,0)"
+          },
+          "source": {
+            "source": "cw_w9",
+            "line": null,
+            "rule_id": "35e:cw_w9:class:invisible_blade:invisiblebladebleedingwoundactive",
+            "reason": "Complete Warrior p. 44"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "InvisibleBladeUncannyFeintFreeAction",
+            "expression": "if(ClassLevel_invisible_20blade>=5,1,0)"
+          },
+          "source": {
+            "source": "cw_w9",
+            "line": null,
+            "rule_id": "35e:cw_w9:class:invisible_blade:invisiblebladeuncannyfeintfreeaction",
+            "reason": "Complete Warrior p. 44"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 6,
+        "max_level": 5,
+        "prestige": true,
+        "attack": "full",
+        "fortitude": "poor",
+        "reflex": "good",
+        "will": "poor",
+        "skill_points": 4,
+        "class_skills": [
+          "Balance",
+          "Bluff",
+          "Climb",
+          "TYPE.Craft",
+          "Escape Artist",
+          "Jump",
+          "Hide",
+          "Listen",
+          "Move Silently",
+          "TYPE.Perform",
+          "TYPE.Profession",
+          "Sense Motive",
+          "Spot",
+          "Tumble"
+        ],
+        "advancement": [],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "InvisibleBladeDaggerSneakAttackDice",
+              "values": {
+                "value": "floor((CLASSLEVEL+1)/2)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "InvisibleBladeUnfetteredDefenseMaxIntBonus",
+              "values": {
+                "value": "CLASSLEVEL"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "InvisibleBladeBleedingWoundActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=2,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "InvisibleBladeUncannyFeintFreeAction",
+              "values": {
+                "value": "if(CLASSLEVEL>=5,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Invisible Blade 1: Invisible Blade Dagger Sneak Attack Dice, Invisible Blade Unfettered Defense Max Int Bonus, Invisible Blade Bleeding Wound Active, Invisible Blade Uncanny Feint Free Action",
+              "summary": "Complete Warrior p. 44, level 1: InvisibleBladeDaggerSneakAttackDice = floor((1+1)/2); InvisibleBladeUnfetteredDefenseMaxIntBonus = 1; InvisibleBladeBleedingWoundActive = if(1>=2,1,0); InvisibleBladeUncannyFeintFreeAction = if(1>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Dagger-specific precision damage, defense armor restrictions, bleeding targets and free-action feint limits require explicit weapons, targets and action adjudication."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Invisible Blade 2: Invisible Blade Dagger Sneak Attack Dice, Invisible Blade Unfettered Defense Max Int Bonus, Invisible Blade Bleeding Wound Active, Invisible Blade Uncanny Feint Free Action",
+              "summary": "Complete Warrior p. 44, level 2: InvisibleBladeDaggerSneakAttackDice = floor((2+1)/2); InvisibleBladeUnfetteredDefenseMaxIntBonus = 2; InvisibleBladeBleedingWoundActive = if(2>=2,1,0); InvisibleBladeUncannyFeintFreeAction = if(2>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Dagger-specific precision damage, defense armor restrictions, bleeding targets and free-action feint limits require explicit weapons, targets and action adjudication."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Invisible Blade 3: Invisible Blade Dagger Sneak Attack Dice, Invisible Blade Unfettered Defense Max Int Bonus, Invisible Blade Bleeding Wound Active, Invisible Blade Uncanny Feint Free Action",
+              "summary": "Complete Warrior p. 44, level 3: InvisibleBladeDaggerSneakAttackDice = floor((3+1)/2); InvisibleBladeUnfetteredDefenseMaxIntBonus = 3; InvisibleBladeBleedingWoundActive = if(3>=2,1,0); InvisibleBladeUncannyFeintFreeAction = if(3>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Dagger-specific precision damage, defense armor restrictions, bleeding targets and free-action feint limits require explicit weapons, targets and action adjudication."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Invisible Blade 4: Invisible Blade Dagger Sneak Attack Dice, Invisible Blade Unfettered Defense Max Int Bonus, Invisible Blade Bleeding Wound Active, Invisible Blade Uncanny Feint Free Action",
+              "summary": "Complete Warrior p. 44, level 4: InvisibleBladeDaggerSneakAttackDice = floor((4+1)/2); InvisibleBladeUnfetteredDefenseMaxIntBonus = 4; InvisibleBladeBleedingWoundActive = if(4>=2,1,0); InvisibleBladeUncannyFeintFreeAction = if(4>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Dagger-specific precision damage, defense armor restrictions, bleeding targets and free-action feint limits require explicit weapons, targets and action adjudication."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Invisible Blade 5: Invisible Blade Dagger Sneak Attack Dice, Invisible Blade Unfettered Defense Max Int Bonus, Invisible Blade Bleeding Wound Active, Invisible Blade Uncanny Feint Free Action",
+              "summary": "Complete Warrior p. 44, level 5: InvisibleBladeDaggerSneakAttackDice = floor((5+1)/2); InvisibleBladeUnfetteredDefenseMaxIntBonus = 5; InvisibleBladeBleedingWoundActive = if(5>=2,1,0); InvisibleBladeUncannyFeintFreeAction = if(5>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Dagger-specific precision damage, defense armor restrictions, bleeding targets and free-action feint limits require explicit weapons, targets and action adjudication."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:sw_w9:class:scarlet_corsair",
+      "source": "sw_w9",
+      "key": "Scarlet Corsair",
+      "name": "Scarlet Corsair",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 5
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Bluff",
+                "is_type": false,
+                "min_ranks": 8
+              },
+              {
+                "name": "Intimidate",
+                "is_type": false,
+                "min_ranks": 8
+              },
+              {
+                "name": "Tumble",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 3
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Combat Expertise"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Improved Feint"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ScarletCorsairSneakAttackDice",
+            "expression": "if(ClassLevel_scarlet_20corsair>=10,3,if(ClassLevel_scarlet_20corsair>=7,2,if(ClassLevel_scarlet_20corsair>=3,1,0)))"
+          },
+          "source": {
+            "source": "sw_w9",
+            "line": null,
+            "rule_id": "35e:sw_w9:class:scarlet_corsair:scarletcorsairsneakattackdice",
+            "reason": "Stormwrack p. 65"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ScarletCorsairCorsairsFeintFreeEvery2d4",
+            "expression": "if(ClassLevel_scarlet_20corsair>=7,1,0)"
+          },
+          "source": {
+            "source": "sw_w9",
+            "line": null,
+            "rule_id": "35e:sw_w9:class:scarlet_corsair:scarletcorsaircorsairsfeintfreeevery2d4",
+            "reason": "Stormwrack p. 65"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ScarletCorsairScourgeOfTheSeasRadiusFeet",
+            "expression": "if(ClassLevel_scarlet_20corsair>=5,30,0)"
+          },
+          "source": {
+            "source": "sw_w9",
+            "line": null,
+            "rule_id": "35e:sw_w9:class:scarlet_corsair:scarletcorsairscourgeoftheseasradiusfeet",
+            "reason": "Stormwrack p. 65"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ScarletCorsairSailorsStepDefenseBonus",
+            "expression": "if(ClassLevel_scarlet_20corsair>=8,4,if(ClassLevel_scarlet_20corsair>=4,2,0))"
+          },
+          "source": {
+            "source": "sw_w9",
+            "line": null,
+            "rule_id": "35e:sw_w9:class:scarlet_corsair:scarletcorsairsailorsstepdefensebonus",
+            "reason": "Stormwrack p. 65"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ScarletCorsairFrighteningLungeSavePenalty",
+            "expression": "if(ClassLevel_scarlet_20corsair>=10,2,0)"
+          },
+          "source": {
+            "source": "sw_w9",
+            "line": null,
+            "rule_id": "35e:sw_w9:class:scarlet_corsair:scarletcorsairfrighteninglungesavepenalty",
+            "reason": "Stormwrack p. 65"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "full",
+        "fortitude": "poor",
+        "reflex": "good",
+        "will": "poor",
+        "skill_points": 4,
+        "class_skills": [
+          "Appraise",
+          "Balance",
+          "Bluff",
+          "Climb",
+          "TYPE.Craft",
+          "Decipher Script",
+          "Diplomacy",
+          "Gather Information",
+          "Intimidate",
+          "Jump",
+          "Knowledge (Geography)",
+          "Knowledge (Local)",
+          "TYPE.Perform",
+          "Profession (Sailor)",
+          "Survival",
+          "Swim",
+          "Tumble",
+          "Use Rope"
+        ],
+        "advancement": [],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "ScarletCorsairSneakAttackDice",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,3,if(CLASSLEVEL>=7,2,if(CLASSLEVEL>=3,1,0)))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ScarletCorsairCorsairsFeintFreeEvery2d4",
+              "values": {
+                "value": "if(CLASSLEVEL>=7,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ScarletCorsairScourgeOfTheSeasRadiusFeet",
+              "values": {
+                "value": "if(CLASSLEVEL>=5,30,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ScarletCorsairSailorsStepDefenseBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=8,4,if(CLASSLEVEL>=4,2,0))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ScarletCorsairFrighteningLungeSavePenalty",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,2,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Scarlet Corsair 1: Scarlet Corsair Sneak Attack Dice, Scarlet Corsair Corsairs Feint Free Every2d4, Scarlet Corsair Scourge Of The Seas Radius Feet, Scarlet Corsair Sailors Step Defense Bonus, Scarlet Corsair Frightening Lunge Save Penalty",
+              "summary": "Stormwrack p. 65, level 1: ScarletCorsairSneakAttackDice = if(1>=10,3,if(1>=7,2,if(1>=3,1,0))); ScarletCorsairCorsairsFeintFreeEvery2d4 = if(1>=7,1,0); ScarletCorsairScourgeOfTheSeasRadiusFeet = if(1>=5,30,0); ScarletCorsairSailorsStepDefenseBonus = if(1>=8,4,if(1>=4,2,0)); ScarletCorsairFrighteningLungeSavePenalty = if(1>=10,2,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Corsair feint cooldown rolls, scourge listeners, sailor movement defenses and frightening-lunge save penalties require explicit encounter and target context."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Scarlet Corsair 2: Scarlet Corsair Sneak Attack Dice, Scarlet Corsair Corsairs Feint Free Every2d4, Scarlet Corsair Scourge Of The Seas Radius Feet, Scarlet Corsair Sailors Step Defense Bonus, Scarlet Corsair Frightening Lunge Save Penalty",
+              "summary": "Stormwrack p. 65, level 2: ScarletCorsairSneakAttackDice = if(2>=10,3,if(2>=7,2,if(2>=3,1,0))); ScarletCorsairCorsairsFeintFreeEvery2d4 = if(2>=7,1,0); ScarletCorsairScourgeOfTheSeasRadiusFeet = if(2>=5,30,0); ScarletCorsairSailorsStepDefenseBonus = if(2>=8,4,if(2>=4,2,0)); ScarletCorsairFrighteningLungeSavePenalty = if(2>=10,2,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Corsair feint cooldown rolls, scourge listeners, sailor movement defenses and frightening-lunge save penalties require explicit encounter and target context."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Scarlet Corsair 3: Scarlet Corsair Sneak Attack Dice, Scarlet Corsair Corsairs Feint Free Every2d4, Scarlet Corsair Scourge Of The Seas Radius Feet, Scarlet Corsair Sailors Step Defense Bonus, Scarlet Corsair Frightening Lunge Save Penalty",
+              "summary": "Stormwrack p. 65, level 3: ScarletCorsairSneakAttackDice = if(3>=10,3,if(3>=7,2,if(3>=3,1,0))); ScarletCorsairCorsairsFeintFreeEvery2d4 = if(3>=7,1,0); ScarletCorsairScourgeOfTheSeasRadiusFeet = if(3>=5,30,0); ScarletCorsairSailorsStepDefenseBonus = if(3>=8,4,if(3>=4,2,0)); ScarletCorsairFrighteningLungeSavePenalty = if(3>=10,2,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Corsair feint cooldown rolls, scourge listeners, sailor movement defenses and frightening-lunge save penalties require explicit encounter and target context."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Scarlet Corsair 4: Scarlet Corsair Sneak Attack Dice, Scarlet Corsair Corsairs Feint Free Every2d4, Scarlet Corsair Scourge Of The Seas Radius Feet, Scarlet Corsair Sailors Step Defense Bonus, Scarlet Corsair Frightening Lunge Save Penalty",
+              "summary": "Stormwrack p. 65, level 4: ScarletCorsairSneakAttackDice = if(4>=10,3,if(4>=7,2,if(4>=3,1,0))); ScarletCorsairCorsairsFeintFreeEvery2d4 = if(4>=7,1,0); ScarletCorsairScourgeOfTheSeasRadiusFeet = if(4>=5,30,0); ScarletCorsairSailorsStepDefenseBonus = if(4>=8,4,if(4>=4,2,0)); ScarletCorsairFrighteningLungeSavePenalty = if(4>=10,2,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Corsair feint cooldown rolls, scourge listeners, sailor movement defenses and frightening-lunge save penalties require explicit encounter and target context."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Scarlet Corsair 5: Scarlet Corsair Sneak Attack Dice, Scarlet Corsair Corsairs Feint Free Every2d4, Scarlet Corsair Scourge Of The Seas Radius Feet, Scarlet Corsair Sailors Step Defense Bonus, Scarlet Corsair Frightening Lunge Save Penalty",
+              "summary": "Stormwrack p. 65, level 5: ScarletCorsairSneakAttackDice = if(5>=10,3,if(5>=7,2,if(5>=3,1,0))); ScarletCorsairCorsairsFeintFreeEvery2d4 = if(5>=7,1,0); ScarletCorsairScourgeOfTheSeasRadiusFeet = if(5>=5,30,0); ScarletCorsairSailorsStepDefenseBonus = if(5>=8,4,if(5>=4,2,0)); ScarletCorsairFrighteningLungeSavePenalty = if(5>=10,2,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Corsair feint cooldown rolls, scourge listeners, sailor movement defenses and frightening-lunge save penalties require explicit encounter and target context."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Scarlet Corsair 6: Scarlet Corsair Sneak Attack Dice, Scarlet Corsair Corsairs Feint Free Every2d4, Scarlet Corsair Scourge Of The Seas Radius Feet, Scarlet Corsair Sailors Step Defense Bonus, Scarlet Corsair Frightening Lunge Save Penalty",
+              "summary": "Stormwrack p. 65, level 6: ScarletCorsairSneakAttackDice = if(6>=10,3,if(6>=7,2,if(6>=3,1,0))); ScarletCorsairCorsairsFeintFreeEvery2d4 = if(6>=7,1,0); ScarletCorsairScourgeOfTheSeasRadiusFeet = if(6>=5,30,0); ScarletCorsairSailorsStepDefenseBonus = if(6>=8,4,if(6>=4,2,0)); ScarletCorsairFrighteningLungeSavePenalty = if(6>=10,2,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Corsair feint cooldown rolls, scourge listeners, sailor movement defenses and frightening-lunge save penalties require explicit encounter and target context."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Scarlet Corsair 7: Scarlet Corsair Sneak Attack Dice, Scarlet Corsair Corsairs Feint Free Every2d4, Scarlet Corsair Scourge Of The Seas Radius Feet, Scarlet Corsair Sailors Step Defense Bonus, Scarlet Corsair Frightening Lunge Save Penalty",
+              "summary": "Stormwrack p. 65, level 7: ScarletCorsairSneakAttackDice = if(7>=10,3,if(7>=7,2,if(7>=3,1,0))); ScarletCorsairCorsairsFeintFreeEvery2d4 = if(7>=7,1,0); ScarletCorsairScourgeOfTheSeasRadiusFeet = if(7>=5,30,0); ScarletCorsairSailorsStepDefenseBonus = if(7>=8,4,if(7>=4,2,0)); ScarletCorsairFrighteningLungeSavePenalty = if(7>=10,2,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Corsair feint cooldown rolls, scourge listeners, sailor movement defenses and frightening-lunge save penalties require explicit encounter and target context."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Scarlet Corsair 8: Scarlet Corsair Sneak Attack Dice, Scarlet Corsair Corsairs Feint Free Every2d4, Scarlet Corsair Scourge Of The Seas Radius Feet, Scarlet Corsair Sailors Step Defense Bonus, Scarlet Corsair Frightening Lunge Save Penalty",
+              "summary": "Stormwrack p. 65, level 8: ScarletCorsairSneakAttackDice = if(8>=10,3,if(8>=7,2,if(8>=3,1,0))); ScarletCorsairCorsairsFeintFreeEvery2d4 = if(8>=7,1,0); ScarletCorsairScourgeOfTheSeasRadiusFeet = if(8>=5,30,0); ScarletCorsairSailorsStepDefenseBonus = if(8>=8,4,if(8>=4,2,0)); ScarletCorsairFrighteningLungeSavePenalty = if(8>=10,2,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Corsair feint cooldown rolls, scourge listeners, sailor movement defenses and frightening-lunge save penalties require explicit encounter and target context."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Scarlet Corsair 9: Scarlet Corsair Sneak Attack Dice, Scarlet Corsair Corsairs Feint Free Every2d4, Scarlet Corsair Scourge Of The Seas Radius Feet, Scarlet Corsair Sailors Step Defense Bonus, Scarlet Corsair Frightening Lunge Save Penalty",
+              "summary": "Stormwrack p. 65, level 9: ScarletCorsairSneakAttackDice = if(9>=10,3,if(9>=7,2,if(9>=3,1,0))); ScarletCorsairCorsairsFeintFreeEvery2d4 = if(9>=7,1,0); ScarletCorsairScourgeOfTheSeasRadiusFeet = if(9>=5,30,0); ScarletCorsairSailorsStepDefenseBonus = if(9>=8,4,if(9>=4,2,0)); ScarletCorsairFrighteningLungeSavePenalty = if(9>=10,2,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Corsair feint cooldown rolls, scourge listeners, sailor movement defenses and frightening-lunge save penalties require explicit encounter and target context."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Scarlet Corsair 10: Scarlet Corsair Sneak Attack Dice, Scarlet Corsair Corsairs Feint Free Every2d4, Scarlet Corsair Scourge Of The Seas Radius Feet, Scarlet Corsair Sailors Step Defense Bonus, Scarlet Corsair Frightening Lunge Save Penalty",
+              "summary": "Stormwrack p. 65, level 10: ScarletCorsairSneakAttackDice = if(10>=10,3,if(10>=7,2,if(10>=3,1,0))); ScarletCorsairCorsairsFeintFreeEvery2d4 = if(10>=7,1,0); ScarletCorsairScourgeOfTheSeasRadiusFeet = if(10>=5,30,0); ScarletCorsairSailorsStepDefenseBonus = if(10>=8,4,if(10>=4,2,0)); ScarletCorsairFrighteningLungeSavePenalty = if(10>=10,2,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Corsair feint cooldown rolls, scourge listeners, sailor movement defenses and frightening-lunge save penalties require explicit encounter and target context."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:ecs_w9:feat:monastic_training",
+      "source": "ecs_w9",
+      "key": "Monastic Training",
+      "name": "Monastic Training",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "MonasticTrainingMulticlassMonkActive",
+            "expression": "1"
+          },
+          "source": {
+            "source": "ecs_w9",
+            "line": null,
+            "rule_id": "35e:ecs_w9:feat:monastic_training:monastictrainingmulticlassmonkactive",
+            "reason": "Eberron Campaign Setting p. 57"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:sos_w9:feat:tashalatora",
+      "source": "sos_w9",
+      "key": "Tashalatora",
+      "name": "Tashalatora",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Concentration",
+                "is_type": false,
+                "min_ranks": 5
+              },
+              {
+                "name": "Autohypnosis",
+                "is_type": false,
+                "min_ranks": 5
+              }
+            ],
+            "min_count": 2
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Monastic Training"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "TashalatoraPsionicMonkStackingActive",
+            "expression": "1"
+          },
+          "source": {
+            "source": "sos_w9",
+            "line": null,
+            "rule_id": "35e:sos_w9:feat:tashalatora:tashalatorapsionicmonkstackingactive",
+            "reason": "Secrets of Sarlonna p. 119"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:tob_w9:feat:superior_unarmed_strike",
+      "source": "tob_w9",
+      "key": "Superior Unarmed Strike",
+      "name": "Superior Unarmed Strike",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 3
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Improved Unarmed Strike"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "SuperiorUnarmedStrikeEffectiveMonkBonus",
+            "expression": "4"
+          },
+          "source": {
+            "source": "tob_w9",
+            "line": null,
+            "rule_id": "35e:tob_w9:feat:superior_unarmed_strike:superiorunarmedstrikeeffectivemonkbonus",
+            "reason": "Tome of Battle p. 33"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:tob_w9:feat:snap_kick",
+      "source": "tob_w9",
+      "key": "Snap Kick",
+      "name": "Snap Kick",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "stat": {
+            "stat": "DEX",
+            "min": 13,
+            "max": null
+          }
+        },
+        {
+          "total_bab": {
+            "min": 6
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Improved Unarmed Strike"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "SnapKickExtraUnarmedAttack",
+            "expression": "1"
+          },
+          "source": {
+            "source": "tob_w9",
+            "line": null,
+            "rule_id": "35e:tob_w9:feat:snap_kick:snapkickextraunarmedattack",
+            "reason": "Tome of Battle p. 32"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cov_w9:feat:carmendine_monk",
+      "source": "cov_w9",
+      "key": "Carmendine Monk",
+      "name": "Carmendine Monk",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "stat": {
+            "stat": "INT",
+            "min": 13,
+            "max": null
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Arcana)",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "CarmendineMonkIntToACActive",
+            "expression": "1"
+          },
+          "source": {
+            "source": "cov_w9",
+            "line": null,
+            "rule_id": "35e:cov_w9:feat:carmendine_monk:carmendinemonkinttoacactive",
+            "reason": "Champions of Valor p. 28"
+          }
+        },
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "CarmendineMonkEffectiveLevelBonus",
+            "expression": "2"
+          },
+          "source": {
+            "source": "cov_w9",
+            "line": null,
+            "rule_id": "35e:cov_w9:feat:carmendine_monk:carmendinemonkeffectivelevelbonus",
+            "reason": "Champions of Valor p. 28"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:eph_w9:feat:wild_talent",
+      "source": "eph_w9",
+      "key": "Wild Talent",
+      "name": "Wild Talent",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "WildTalentPsionicReserve",
+            "expression": "2"
+          },
+          "source": {
+            "source": "eph_w9",
+            "line": null,
+            "rule_id": "35e:eph_w9:feat:wild_talent:wildtalentpsionicreserve",
+            "reason": "Expanded Psionics Handbook p. 52"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:ca_w9:feat:born_of_the_three_thunders",
+      "source": "ca_w9",
+      "key": "Born of the Three Thunders",
+      "name": "Born of the Three Thunders",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Nature)",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Energy Substitution"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "BornOfTheThreeThundersSonicElectricityActive",
+            "expression": "1"
+          },
+          "source": {
+            "source": "ca_w9",
+            "line": null,
+            "rule_id": "35e:ca_w9:feat:born_of_the_three_thunders:bornofthethreethunderssonicelectricityactive",
+            "reason": "Complete Arcane p. 76"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General",
+          "Metamagic"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cm_w9:feat:residual_magic",
+      "source": "cm_w9",
+      "key": "Residual Magic",
+      "name": "Residual Magic",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Spellcraft",
+                "is_type": false,
+                "min_ranks": 12
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "type",
+                "value": "Metamagic"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ResidualMagicFreeMetamagicEcho",
+            "expression": "1"
+          },
+          "source": {
+            "source": "cm_w9",
+            "line": null,
+            "rule_id": "35e:cm_w9:feat:residual_magic:residualmagicfreemetamagicecho",
+            "reason": "Complete Mage p. 46"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cor_w9:feat:craven",
+      "source": "cor_w9",
+      "key": "Craven",
+      "name": "Craven",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "CravenSneakAttackBonusDamage",
+            "expression": "TotalCharacterLevel"
+          },
+          "source": {
+            "source": "cor_w9",
+            "line": null,
+            "rule_id": "35e:cor_w9:feat:craven:cravensneakattackbonusdamage",
+            "reason": "Champions of Ruin p. 17"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cad_w9:feat:staggering_strike",
+      "source": "cad_w9",
+      "key": "Staggering Strike",
+      "name": "Staggering Strike",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 6
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "StaggeringStrikeActive",
+            "expression": "1"
+          },
+          "source": {
+            "source": "cad_w9",
+            "line": null,
+            "rule_id": "35e:cad_w9:feat:staggering_strike:staggeringstrikeactive",
+            "reason": "Complete Adventurer p. 112"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:dotu_w9:feat:imperious_command",
+      "source": "dotu_w9",
+      "key": "Imperious Command",
+      "name": "Imperious Command",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "stat": {
+            "stat": "CHA",
+            "min": 15,
+            "max": null
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Intimidate",
+                "is_type": false,
+                "min_ranks": 8
+              }
+            ],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ImperiousCommandCowerActive",
+            "expression": "1"
+          },
+          "source": {
+            "source": "dotu_w9",
+            "line": null,
+            "rule_id": "35e:dotu_w9:feat:imperious_command:imperiouscommandcoweractive",
+            "reason": "Drow of the Underdark p. 50"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:dc_w9:feat:dead_eye",
+      "source": "dc_w9",
+      "key": "Dead Eye",
+      "name": "Dead Eye",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "stat": {
+            "stat": "DEX",
+            "min": 17,
+            "max": null
+          }
+        },
+        {
+          "total_bab": {
+            "min": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Point Blank Shot"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Weapon Focus"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "DeadEyeDexToRangedDamage30Ft",
+            "expression": "1"
+          },
+          "source": {
+            "source": "dc_w9",
+            "line": null,
+            "rule_id": "35e:dc_w9:feat:dead_eye:deadeyedextorangeddamage30ft",
+            "reason": "Dragon Compendium p. 95"
           }
         }
       ],

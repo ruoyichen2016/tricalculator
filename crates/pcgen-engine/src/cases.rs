@@ -86,6 +86,12 @@ impl Engine {
             | "revenant-tempest-whirlwind"
             | "anarchic-constructor-savant"
             | "warmind-sweeping-slayer"
+            | "enlightened-fist-carmendine"
+            | "tashalatora-zuoken-monk"
+            | "runescarred-natures-warrior"
+            | "bone-knight-templar"
+            | "geometer-elemental-savant"
+            | "invisible-scarlet-corsair"
             => {
                 let r = self.audit_minmax_case(id)?;
                 (r.title, r.acquisition, r.claims, r.assumptions, "/build")

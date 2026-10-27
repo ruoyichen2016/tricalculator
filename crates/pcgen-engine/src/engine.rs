@@ -1378,7 +1378,7 @@ impl Engine {
                             if !catalog.is_empty()
                                 && !catalog
                                     .iter()
-                                    .any(|known| known.eq_ignore_ascii_case(domain))
+                                    .any(|known| known.eq_ignore_ascii_case(domain) || known.eq_ignore_ascii_case("ANY"))
                             {
                                 diagnostics.push(format!(
                                     "domain `{domain}` is not granted by deity `{deity}`"
@@ -1393,7 +1393,7 @@ impl Engine {
                                 ));
                             }
                         }
-                        if let Some(weapon) = definition.favored_weapon.as_ref().filter(|_|!track.class_id.eq_ignore_ascii_case("Favored Soul")) {
+                        if let Some(weapon) = definition.favored_weapon.as_ref().filter(|weapon|!track.class_id.eq_ignore_ascii_case("Favored Soul") && !weapon.eq_ignore_ascii_case("ANY")) {
                             let has_weapon = draft.equipment.iter().any(|item| {
                                 item.eq_ignore_ascii_case(weapon)
                                     || item

@@ -44,7 +44,7 @@ Every base class or prestige class added to the native rules database (`data/rul
 
 ---
 
-## 3. Verified Prestige Classes Inventory (100 Prestige Classes — Total 150 Full-Level Classes)
+## 3. Verified Prestige Classes Inventory (110 Prestige Classes — Total 160 Full-Level Classes)
 
 | Sourcebook | Prestige Classes | Rule Module | Status |
 |---|---|---|---|
@@ -131,7 +131,22 @@ Wave 8 adds ten unique prestige classes, bringing the current inventory to **50 
 | Mind's Eye Web Enhancement Constructor prestige class | Constructor | 1–10 | psionic: 2, 3, 4, 5, 6, 7, 8, 9, 10 |
 | Expanded Psionics Handbook p. 155 | War Mind | 1–10 | psionic: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 |
 
-## 4. Verified MinMax Forum / CharOp 20-Level Builds & Feats (48 Canonical Builds + 3 Diagnostic Cases)
+Wave 9 registers ten further unique prestige classes: **50 base + 110 prestige = 160 full-level classes**, **82 MinMax module classes**, **129 unique MinMax feats**, and **54 canonical twenty-level builds** plus three diagnostic cases. All 22 new rules have `replaces_base: false`, registered sources and nonempty locators.
+
+| Source | New class | Levels | Advancement schedule |
+|---|---|---|---|
+| Complete Arcane p. 34 | Enlightened Fist | 1–10 | arcane: 2, 3, 4, 5, 7, 8, 9, 10 |
+| Expanded Psionics Handbook p. 144 | Fist of Zuoken | 1–10 | psionic: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 |
+| Unapproachable East p. 31 | Runescarred Berserker | 1–10 | None |
+| Complete Warrior p. 63 | Nature's Warrior | 1–5 | divine: 2, 4 |
+| Five Nations p. 117 | Bone Knight | 1–10 | divine: 2, 3, 4, 5, 6, 7, 8, 9, 10 |
+| Complete Divine p. 50 | Pious Templar | 1–10 | None |
+| Complete Arcane p. 32 | Elemental Savant | 1–10 | any: 1, 2, 3, 4, 6, 7, 8, 9 |
+| Complete Arcane p. 39 | Geometer | 1–5 | arcane: 1, 2, 3, 4, 5 |
+| Complete Warrior p. 44 | Invisible Blade | 1–5 | None |
+| Stormwrack p. 65 | Scarlet Corsair | 1–10 | None |
+
+## 4. Verified MinMax Forum / CharOp 20-Level Builds & Feats (54 Canonical Builds + 3 Diagnostic Cases)
 
 | Case ID | Build Name & 20-Level Progression | Key Mechanics & Feats Audited | Status |
 |---|---|---|---|
@@ -183,6 +198,12 @@ Wave 8 adds ten unique prestige classes, bringing the current inventory to **50 
 | `revenant-tempest-whirlwind` | `Ranger 6 / Exotic Weapon Master 3 / Revenant Blade 5 / Tempest 5 / Fighter 1` | BAB +20; stunts 3, ancestry 3, giant slayer +4, tempest defense +3 | Recorded entry prerequisites verified; bounded feature execution |
 | `anarchic-constructor-savant` | `Psion 5 / Anarchic Initiate 10 / Constructor 5` | BAB +12; Psion progression 19 / ML 20; 311 base PP, 361 with INT bonus; complete breach | Recorded entry prerequisites verified; bounded feature execution |
 | `warmind-sweeping-slayer` | `Ranger 2 / Psychic Warrior 4 / War Mind 10 / Slayer 4` | BAB +19; Psychic Warrior progression 17 / ML 20, sixth-level powers; chains +4, DR 3, sweep flag, force 10 dice | Recorded entry prerequisites verified; bounded feature execution |
+| `enlightened-fist-carmendine` | `Monk 2 / Wizard 4 / Enlightened Fist 10 / Abjurant Champion 4` | BAB +14; Wizard progression 16 / CL 20, eighth-level slots; hold ray, arcane fist and rejuvenation; Abjurant Armor +4 | Bounded numerical and historical entry audit |
+| `tashalatora-zuoken-monk` | `Monk 2 / Psychic Warrior 8 / Fist of Zuoken 10` | BAB +14; Psychic Warrior progression 18 / ML 20, sixth-level powers; Zuoken known-power limit 20 and monk contribution 10 | Bounded numerical and historical entry audit |
+| `runescarred-natures-warrior` | `Barbarian 1 / Druid 4 / Nature's Warrior 5 / Runescarred Berserker 10` | BAB +19; Druid progression 6; nature armaments 3, wild-shape contribution 5, runescar level 5 and seven scars | Bounded numerical and historical entry audit |
+| `bone-knight-templar` | `Paladin 2 / Cleric 4 / Pious Templar 4 / Bone Knight 10` | BAB +16; Cleric progression 13 / CL 17, seventh-level slots; mettle, DR 1, banner +2, undead immunity and death-strike flags | Bounded numerical and historical entry audit |
+| `geometer-elemental-savant` | `Wizard 5 / Elemental Savant 10 / Geometer 5` | BAB +9; Wizard progression 18 / CL 20, ninth-level slots; resistance 20, focus +2, penetration +4 and single-page glyph flags | Bounded numerical and historical entry audit |
+| `invisible-scarlet-corsair` | `Rogue 3 / Fighter 2 / Invisible Blade 5 / Scarlet Corsair 10` | BAB +19; dagger sneak attack 3d6, corsair sneak attack 3d6, Craven +20, free feint and fear flags | Bounded numerical and historical entry audit |
 | `joker` | **The Joker** (Diagnostic Counterexample) | Rejects arcane-only prestige advancements targeting divine Favored Soul | Verified (`joker_case`) |
 | `shadow-pounce` | **Shadow Pounce** (Crinti / Ruby Knight Vindicator) | Evaluates Shadow Pounce + Divine Impetus action economy | Verified (`martial_case`) |
 | `warforged-umbral` | **Warforged Umbral Disciple** | Evaluates Incarnum essentia pool & multiclass BAB | Verified (`incarnum_case`) |
@@ -233,3 +254,23 @@ Boundary: Companion identity, construct menu selections, ancestral and exotic-we
 The Fatespinner loses level-five casting and Constructor loses level-one manifesting. Practiced Spellcaster/Manifester increases CL/ML up to total Hit Dice but never effective progression, slots, power grade or base power points. Tests separately remove Practiced Manifester to verify Psion 19 and Psychic Warrior 17, verify maximum power grades 9 and 6, and check 311 base Psion PP plus the INT 20 bonus at ML 20.
 
 Wave 8 verification covers every class level for all 72 module classes, all 117 registered feats, all 48 canonical case summaries, signature-feature thresholds, advancement schedules, source uniqueness against native modules and SRD basics, historical entries, and native Web case/class rendering. `PowerAttackMax` now resolves the stable BAB used by prerequisites so the War Mind entry check can evaluate a real recorded Power Attack acquisition without an unknown-variable diagnostic.
+
+### Wave 9 qualification, sources and boundaries
+
+All ten class profiles retain the objective's exact chassis, listed prerequisites, numeric formulas and advancement schedules. These requested campaign profiles are not a certification that every supplied rule matches the printed source. In particular, Fist of Zuoken advances an existing Psychic Warrior track at all ten levels; Pious Templar supplies the requested signature-feature profile without its independent spell table. Runescarred Berserker uses the requested skill points, rune-level progression and DRCold flag; Bone Knight uses the requested saves, bonecraft shield and death-strike timing. Open-world feature execution remains explicitly bounded in every progression row.
+
+History-backed entry tests materialize pre-entry ranks, feats and spells with `build_at`. The objective says twelve prestige entries, but the exact six class sequences contain **eleven initial prestige entries** (2 + 1 + 2 + 2 + 2 + 2). Tests cover all eleven and additionally check the first base Psychic Warrior transition, for twelve entry queries, without relabeling that base class as prestige. The final Psychic Warrior return retains the same existing class track. No case-specific entry ruling replaces a failed requirement.
+
+The bone-knight sample uses the SRD `None` deity (a divine philosophy) with Good/Law domains; native wildcard domain and favored-weapon entries are now interpreted as unrestricted choices, not literal names requiring an equipped item called ANY. Printed Karrnathi religious ordination remains a boundary condition.
+
+Monk 1's Stunning Fist comes from the native Monk bonus selection and Improved Unarmed Strike from its class grant; neither spends an ordinary feat slot. Wizard 5's Energy Substitution uses the restricted Wizard Feat pool. Fighter 1 and Fighter 2 award Weapon Focus and Improved Feint through the actual Fighter Feat pool. The Invisible Blade has all five required early feats by character level five. Skill ranks are recorded at their acquisition levels, including cross-class Psicraft, Decipher Script and Search. Abjurant Champion now checks an actual recorded first-level-or-higher abjuration; Shield supplies it in the new Monk/Wizard case.
+
+The existing imported Geometer LST has an unrelated class-skill list; its native profile instead follows the printed Complete Arcane list (Concentration, Craft, Decipher Script, Disable Device, all Knowledge skills, Profession, Search and Spellcraft). Bone Knight skills follow Five Nations. Nature's Warrior preserves its punctuated runtime/display name while an explicit `identity_key` supplies the objective's exact `35e:cw_w9:class:natures_warrior` identity; a sourced level alias connects the requested `ClassLevel_natures_20warrior` formulas to the lossless `ClassLevel_nature_27s_20warrior` variable, without a second registration.
+
+Boundary: Druid four does not itself grant wild shape, and the requested Nature's Warrior advancement flag does not create that missing feature; actual shape access and Multiattack's three-natural-attack qualification require explicit character-feature evidence before those features can be used.
+
+Boundary: Monk and Tashalatora stacking, held-ray delivery, rune crafting and costs, nature armament selections, bonecraft equipment, undead control and immunities, mettle and smite execution, elemental choices and Three Thunders aftermath, Residual Magic timing, glyph inscriptions, free feints and fear targets require explicit choices and encounter context.
+
+Runescarred feat allocation: the specified eight feats also need Improved Bull Rush to qualify for Shock Trooper, exceeding the eight ordinary Human twenty-level feat slots. The user authorized one explicitly recorded UA flaw: Inattentive is selected at creation in the existing Flaw pool, grants one ordinary feat slot and applies its −4 Listen and Spot penalties. Improved Bull Rush is recorded before Shock Trooper; all nine requested/supporting ordinary feats fit the resulting nine slots. No prerequisite waiver is granted.
+
+Tests cover all 82 module class level tables, 129 feat registrations, 54 case summaries, every requested class-feature threshold and advancement schedule, unique source registration and SRD-basics collision checks, historical entries, and native Web class and case rendering. Full skill-point expenditure, spellbook costs and open-world feature execution retain the existing bounded coverage limits.

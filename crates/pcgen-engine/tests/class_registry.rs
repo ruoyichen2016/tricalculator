@@ -3233,10 +3233,10 @@ fn expanded_base_and_prestige_classes_audit() {
 fn minmax_builds_and_full_classes_audit() {
     let e = engine();
 
-    // Verify total registered PC classes reaches 150 (50 Base + 100 Prestige)
+    // Verify total registered PC classes reaches 160 (50 Base + 110 Prestige)
     assert!(
-        e.pack.classes.len() >= 150,
-        "Expected at least 150 full-level classes in rulepack, found {}",
+        e.pack.classes.len() >= 160,
+        "Expected at least 160 full-level classes in rulepack, found {}",
         e.pack.classes.len()
     );
 
@@ -3246,9 +3246,9 @@ fn minmax_builds_and_full_classes_audit() {
         .filter_map(|entity| e.pack.classes.get(&entity.name))
         .collect();
     assert_eq!(full_classes.iter().filter(|c| !c.is_prestige).count(), 50);
-    assert_eq!(full_classes.iter().filter(|c| c.is_prestige).count(), 100);
+    assert_eq!(full_classes.iter().filter(|c| c.is_prestige).count(), 110);
 
-    // 1. Audit all 72 MinMax Classes across their full level range (1..=max_level)
+    // 1. Audit all 82 MinMax Classes across their full level range (1..=max_level)
     let minmax_classes = [
         ("Spellsword", 10u32, 8u32, true, 10i32, 7i32, 3i32, 7i32),
         ("Dervish", 10, 10, true, 10, 3, 7, 7),
@@ -3322,13 +3322,24 @@ fn minmax_builds_and_full_classes_audit() {
         ("Anarchic Initiate", 10, 8, true, 7, 3, 3, 7),
         ("Constructor", 10, 6, true, 7, 3, 3, 7),
         ("War Mind", 10, 10, true, 10, 7, 7, 3),
+        ("Enlightened Fist", 10, 8, true, 7, 3, 7, 7),
+        ("Fist of Zuoken", 10, 8, true, 7, 3, 7, 7),
+        ("Runescarred Berserker", 10, 12, true, 10, 7, 3, 3),
+        ("Nature's Warrior", 5, 10, true, 5, 4, 1, 1),
+        ("Bone Knight", 10, 10, true, 7, 7, 3, 7),
+        ("Pious Templar", 10, 10, true, 10, 7, 3, 7),
+        ("Elemental Savant", 10, 4, true, 5, 3, 3, 7),
+        ("Geometer", 5, 4, true, 2, 1, 1, 4),
+        ("Invisible Blade", 5, 6, true, 5, 1, 4, 1),
+        ("Scarlet Corsair", 10, 8, true, 10, 3, 7, 3),
+
 
 
 
     ];
 
-    assert_eq!(minmax_classes.len(), 72);
-    assert_eq!(pcgen_engine::minmax_cases::MinMaxBuildCase::load_all().unwrap().len(), 48);
+    assert_eq!(minmax_classes.len(), 82);
+    assert_eq!(pcgen_engine::minmax_cases::MinMaxBuildCase::load_all().unwrap().len(), 54);
     for (name, max_lvl, hd, is_prestige, expected_bab, expected_fort, expected_ref, expected_will) in minmax_classes {
         let cls = e
             .pack
@@ -3395,7 +3406,7 @@ fn minmax_builds_and_full_classes_audit() {
         }
     }
 
-    // 2. Verify all 117 MinMax Forum Feats are registered in the compiled rulepack
+    // 2. Verify all 129 MinMax Forum Feats are registered in the compiled rulepack
     let minmax_feats = [
         "Devoted Tracker",
         "Sword of the Arcane Order",
@@ -3518,9 +3529,22 @@ fn minmax_builds_and_full_classes_audit() {
         "Oversized Two-Weapon Fighting",
         "Boost Construct",
         "Psicrystal Containment",
+        "Monastic Training",
+        "Tashalatora",
+        "Superior Unarmed Strike",
+        "Snap Kick",
+        "Carmendine Monk",
+        "Wild Talent",
+        "Born of the Three Thunders",
+        "Residual Magic",
+        "Craven",
+        "Staggering Strike",
+        "Imperious Command",
+        "Dead Eye",
+
 
     ];
-    assert_eq!(minmax_feats.len(), 117);
+    assert_eq!(minmax_feats.len(), 129);
     for feat in minmax_feats {
         assert!(
             e.pack
@@ -3531,7 +3555,7 @@ fn minmax_builds_and_full_classes_audit() {
         );
     }
 
-    // 3. Audit all 48 canonical 20-level MinMax Forum Builds end-to-end
+    // 3. Audit all 54 canonical 20-level MinMax Forum Builds end-to-end
     for id in [
         "sorcadin",
         "ubercharger",
@@ -3581,6 +3605,13 @@ fn minmax_builds_and_full_classes_audit() {
         "revenant-tempest-whirlwind",
         "anarchic-constructor-savant",
         "warmind-sweeping-slayer",
+        "enlightened-fist-carmendine",
+        "tashalatora-zuoken-monk",
+        "runescarred-natures-warrior",
+        "bone-knight-templar",
+        "geometer-elemental-savant",
+        "invisible-scarlet-corsair",
+
 
 
 
@@ -4391,8 +4422,8 @@ fn wave6_sources_prerequisites_and_boundaries() {
     let e = engine();
     let module: serde_json::Value = serde_json::from_str(include_str!("../../../data/rules/minmax-builds.rules.json")).unwrap();
     let rules = module["rules"].as_array().unwrap();
-    assert_eq!(rules.iter().filter(|r| r["mechanics"]["kind"] == "class").count(), 72);
-    assert_eq!(rules.iter().filter(|r| r["mechanics"]["kind"] == "feat").count(), 117);
+    assert_eq!(rules.iter().filter(|r| r["mechanics"]["kind"] == "class").count(), 82);
+    assert_eq!(rules.iter().filter(|r| r["mechanics"]["kind"] == "feat").count(), 129);
     let new: Vec<_> = rules.iter().filter(|r| r["source"].as_str().unwrap().ends_with("_w6")).collect();
     assert_eq!(new.len(), 22);
     for rule in new {
@@ -4915,4 +4946,358 @@ fn wave8_bonus_feat_pool_records_reject_unavailable_or_ineligible_rewards() {
         assert!(!snapshot.diagnostics.iter().any(|s| s.contains("unknown variable 'BAB'")));
         assert_eq!(snapshot.variables["PowerAttackMax"], snapshot.base_attack_bonus);
     }
+}
+
+#[test]
+fn wave9_build_values_and_historical_entries() {
+    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    use pcgen_core::build::DecisionStatus;
+    let e = engine();
+    {
+        let case = MinMaxBuildCase::load("enlightened-fist-carmendine").unwrap();
+        assert_eq!(case.levels.len(), 20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d = case.character(20);
+        let report = e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(), "enlightened-fist-carmendine: {:?}", report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d| d.status == DecisionStatus::NeedsRuling));
+        let snap = e.evaluate(&d);
+        assert!(snap.diagnostics.is_empty(), "enlightened-fist-carmendine: {:?}", snap.diagnostics);
+        assert_eq!(snap.base_attack_bonus, 14, "enlightened-fist-carmendine");
+        assert_eq!(snap.variables.get("EnlightenedFistMonkProgressionLevel"), Some(&10), "enlightened-fist-carmendine: EnlightenedFistMonkProgressionLevel");
+        assert_eq!(snap.variables.get("EnlightenedFistArcaneFistActive"), Some(&1), "enlightened-fist-carmendine: EnlightenedFistArcaneFistActive");
+        assert_eq!(snap.variables.get("EnlightenedFistArcaneRejuvenationActive"), Some(&1), "enlightened-fist-carmendine: EnlightenedFistArcaneRejuvenationActive");
+        assert_eq!(snap.variables.get("EnlightenedFistHoldRayActive"), Some(&1), "enlightened-fist-carmendine: EnlightenedFistHoldRayActive");
+        assert_eq!(snap.variables.get("CarmendineMonkIntToACActive"), Some(&1), "enlightened-fist-carmendine: CarmendineMonkIntToACActive");
+        assert_eq!(snap.variables.get("CarmendineMonkEffectiveLevelBonus"), Some(&2), "enlightened-fist-carmendine: CarmendineMonkEffectiveLevelBonus");
+        assert_eq!(snap.variables.get("SnapKickExtraUnarmedAttack"), Some(&1), "enlightened-fist-carmendine: SnapKickExtraUnarmedAttack");
+        assert_eq!(snap.variables.get("SuperiorUnarmedStrikeEffectiveMonkBonus"), Some(&4), "enlightened-fist-carmendine: SuperiorUnarmedStrikeEffectiveMonkBonus");
+        assert_eq!(snap.variables.get("AbjurantArmorBonus"), Some(&4), "enlightened-fist-carmendine: AbjurantArmorBonus");
+        let mut errors = Vec::new();
+        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(tracks["Wizard"], 16);
+        assert_eq!(snap.caster_levels["Wizard"], 20);
+        assert!(snap.spell_slots["Wizard|8"] > 0);
+    }
+    {
+        let case = MinMaxBuildCase::load("tashalatora-zuoken-monk").unwrap();
+        assert_eq!(case.levels.len(), 20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d = case.character(20);
+        let report = e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(), "tashalatora-zuoken-monk: {:?}", report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d| d.status == DecisionStatus::NeedsRuling));
+        let snap = e.evaluate(&d);
+        assert!(snap.diagnostics.is_empty(), "tashalatora-zuoken-monk: {:?}", snap.diagnostics);
+        assert_eq!(snap.base_attack_bonus, 14, "tashalatora-zuoken-monk");
+        assert_eq!(snap.variables.get("FistOfZuokenMonkProgressionLevel"), Some(&10), "tashalatora-zuoken-monk: FistOfZuokenMonkProgressionLevel");
+        assert_eq!(snap.variables.get("FistOfZuokenExtraBonusFeats"), Some(&1), "tashalatora-zuoken-monk: FistOfZuokenExtraBonusFeats");
+        assert_eq!(snap.variables.get("FistOfZuokenPowersKnown"), Some(&20), "tashalatora-zuoken-monk: FistOfZuokenPowersKnown");
+        assert_eq!(snap.variables.get("TashalatoraPsionicMonkStackingActive"), Some(&1), "tashalatora-zuoken-monk: TashalatoraPsionicMonkStackingActive");
+        assert_eq!(snap.variables.get("WildTalentPsionicReserve"), Some(&2), "tashalatora-zuoken-monk: WildTalentPsionicReserve");
+        assert_eq!(snap.variables.get("MonasticTrainingMulticlassMonkActive"), Some(&1), "tashalatora-zuoken-monk: MonasticTrainingMulticlassMonkActive");
+        assert_eq!(snap.manifester_levels["Psychic Warrior"], 20);
+        let mut raw = d.clone(); raw.build_history = None;
+        raw.abilities.retain(|(_, n)| !n.starts_with("Practiced Manifester"));
+        assert_eq!(e.evaluate(&raw).manifester_levels["Psychic Warrior"], 18);
+        let state = pcgen_engine::apply_effects(&e.pack, &raw);
+        assert_eq!(state.max_spell_level[&pcgen_core::SpellPowerType::Psionic], 6);
+    }
+    {
+        let case = MinMaxBuildCase::load("runescarred-natures-warrior").unwrap();
+        assert_eq!(case.levels.len(), 20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d = case.character(20);
+        let report = e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(), "runescarred-natures-warrior: {:?}", report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d| d.status == DecisionStatus::NeedsRuling));
+        let snap = e.evaluate(&d);
+        assert!(snap.diagnostics.is_empty(), "runescarred-natures-warrior: {:?}", snap.diagnostics);
+        assert_eq!(snap.base_attack_bonus, 19, "runescarred-natures-warrior");
+        assert_eq!(snap.variables.get("NaturesWarriorWildShapeAdvance"), Some(&5), "runescarred-natures-warrior: NaturesWarriorWildShapeAdvance");
+        assert_eq!(snap.variables.get("NaturesWarriorNaturesArmamentCount"), Some(&3), "runescarred-natures-warrior: NaturesWarriorNaturesArmamentCount");
+        assert_eq!(snap.variables.get("RunescarredBerserkerMaxRunescars"), Some(&7), "runescarred-natures-warrior: RunescarredBerserkerMaxRunescars");
+        assert_eq!(snap.variables.get("RunescarredBerserkerMaxSpellLevel"), Some(&5), "runescarred-natures-warrior: RunescarredBerserkerMaxSpellLevel");
+        assert_eq!(snap.variables.get("RunescarredBerserkerExtraRageUses"), Some(&3), "runescarred-natures-warrior: RunescarredBerserkerExtraRageUses");
+        assert_eq!(snap.variables.get("RunescarredBerserkerDRCold"), Some(&3), "runescarred-natures-warrior: RunescarredBerserkerDRCold");
+        assert_eq!(snap.variables.get("RunescarredBerserkerRitualScarBonus"), Some(&3), "runescarred-natures-warrior: RunescarredBerserkerRitualScarBonus");
+        let mut errors = Vec::new();
+        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(tracks["Druid"], 6);
+        assert_eq!(snap.caster_levels["Druid"], 6);
+        assert!(snap.spell_slots["Druid|3"] > 0);
+    }
+    {
+        let case = MinMaxBuildCase::load("bone-knight-templar").unwrap();
+        assert_eq!(case.levels.len(), 20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d = case.character(20);
+        let report = e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(), "bone-knight-templar: {:?}", report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d| d.status == DecisionStatus::NeedsRuling));
+        let snap = e.evaluate(&d);
+        assert!(snap.diagnostics.is_empty(), "bone-knight-templar: {:?}", snap.diagnostics);
+        assert_eq!(snap.base_attack_bonus, 16, "bone-knight-templar");
+        assert_eq!(snap.variables.get("PiousTemplarMettleActive"), Some(&1), "bone-knight-templar: PiousTemplarMettleActive");
+        assert_eq!(snap.variables.get("PiousTemplarSmiteUses"), Some(&1), "bone-knight-templar: PiousTemplarSmiteUses");
+        assert_eq!(snap.variables.get("PiousTemplarDR"), Some(&1), "bone-knight-templar: PiousTemplarDR");
+        assert_eq!(snap.variables.get("PiousTemplarBonusFeats"), Some(&1), "bone-knight-templar: PiousTemplarBonusFeats");
+        assert_eq!(snap.variables.get("BoneKnightBonecraftArmorReduction"), Some(&3), "bone-knight-templar: BoneKnightBonecraftArmorReduction");
+        assert_eq!(snap.variables.get("BoneKnightBoneCraftShieldActive"), Some(&1), "bone-knight-templar: BoneKnightBoneCraftShieldActive");
+        assert_eq!(snap.variables.get("BoneKnightMasterOfTheWhiteBannerBonus"), Some(&2), "bone-knight-templar: BoneKnightMasterOfTheWhiteBannerBonus");
+        assert_eq!(snap.variables.get("BoneKnightFillTheRanksActive"), Some(&1), "bone-knight-templar: BoneKnightFillTheRanksActive");
+        assert_eq!(snap.variables.get("BoneKnightExoskeletonUndeadImmunities"), Some(&1), "bone-knight-templar: BoneKnightExoskeletonUndeadImmunities");
+        assert_eq!(snap.variables.get("BoneKnightDeathStrikeSaveOrDie"), Some(&1), "bone-knight-templar: BoneKnightDeathStrikeSaveOrDie");
+        let mut errors = Vec::new();
+        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(tracks["Cleric"], 13);
+        assert_eq!(snap.caster_levels["Cleric"], 17);
+        assert!(snap.spell_slots["Cleric|7"] > 0);
+    }
+    {
+        let case = MinMaxBuildCase::load("geometer-elemental-savant").unwrap();
+        assert_eq!(case.levels.len(), 20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d = case.character(20);
+        let report = e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(), "geometer-elemental-savant: {:?}", report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d| d.status == DecisionStatus::NeedsRuling));
+        let snap = e.evaluate(&d);
+        assert!(snap.diagnostics.is_empty(), "geometer-elemental-savant: {:?}", snap.diagnostics);
+        assert_eq!(snap.base_attack_bonus, 9, "geometer-elemental-savant");
+        assert_eq!(snap.variables.get("ElementalSavantResistanceAmount"), Some(&20), "geometer-elemental-savant: ElementalSavantResistanceAmount");
+        assert_eq!(snap.variables.get("ElementalSavantEnergyFocusBonus"), Some(&2), "geometer-elemental-savant: ElementalSavantEnergyFocusBonus");
+        assert_eq!(snap.variables.get("ElementalSavantEnergyPenetrationBonus"), Some(&4), "geometer-elemental-savant: ElementalSavantEnergyPenetrationBonus");
+        assert_eq!(snap.variables.get("ElementalSavantElementalPerfectionImmunity"), Some(&1), "geometer-elemental-savant: ElementalSavantElementalPerfectionImmunity");
+        assert_eq!(snap.variables.get("GeometerSpellglyphSinglePage"), Some(&1), "geometer-elemental-savant: GeometerSpellglyphSinglePage");
+        assert_eq!(snap.variables.get("GeometerBookOfGeometrySinglePagePerSpell"), Some(&1), "geometer-elemental-savant: GeometerBookOfGeometrySinglePagePerSpell");
+        assert_eq!(snap.variables.get("GeometerPowerfulSigilGreaterGlyph"), Some(&1), "geometer-elemental-savant: GeometerPowerfulSigilGreaterGlyph");
+        assert_eq!(snap.variables.get("BornOfTheThreeThundersSonicElectricityActive"), Some(&1), "geometer-elemental-savant: BornOfTheThreeThundersSonicElectricityActive");
+        assert_eq!(snap.variables.get("ResidualMagicFreeMetamagicEcho"), Some(&1), "geometer-elemental-savant: ResidualMagicFreeMetamagicEcho");
+        let mut errors = Vec::new();
+        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(tracks["Wizard"], 18);
+        assert_eq!(snap.caster_levels["Wizard"], 20);
+        assert!(snap.spell_slots["Wizard|9"] > 0);
+    }
+    {
+        let case = MinMaxBuildCase::load("invisible-scarlet-corsair").unwrap();
+        assert_eq!(case.levels.len(), 20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d = case.character(20);
+        let report = e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(), "invisible-scarlet-corsair: {:?}", report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d| d.status == DecisionStatus::NeedsRuling));
+        let snap = e.evaluate(&d);
+        assert!(snap.diagnostics.is_empty(), "invisible-scarlet-corsair: {:?}", snap.diagnostics);
+        assert_eq!(snap.base_attack_bonus, 19, "invisible-scarlet-corsair");
+        assert_eq!(snap.variables.get("InvisibleBladeDaggerSneakAttackDice"), Some(&3), "invisible-scarlet-corsair: InvisibleBladeDaggerSneakAttackDice");
+        assert_eq!(snap.variables.get("InvisibleBladeUnfetteredDefenseMaxIntBonus"), Some(&5), "invisible-scarlet-corsair: InvisibleBladeUnfetteredDefenseMaxIntBonus");
+        assert_eq!(snap.variables.get("InvisibleBladeBleedingWoundActive"), Some(&1), "invisible-scarlet-corsair: InvisibleBladeBleedingWoundActive");
+        assert_eq!(snap.variables.get("InvisibleBladeUncannyFeintFreeAction"), Some(&1), "invisible-scarlet-corsair: InvisibleBladeUncannyFeintFreeAction");
+        assert_eq!(snap.variables.get("ScarletCorsairSneakAttackDice"), Some(&3), "invisible-scarlet-corsair: ScarletCorsairSneakAttackDice");
+        assert_eq!(snap.variables.get("ScarletCorsairCorsairsFeintFreeEvery2d4"), Some(&1), "invisible-scarlet-corsair: ScarletCorsairCorsairsFeintFreeEvery2d4");
+        assert_eq!(snap.variables.get("ScarletCorsairScourgeOfTheSeasRadiusFeet"), Some(&30), "invisible-scarlet-corsair: ScarletCorsairScourgeOfTheSeasRadiusFeet");
+        assert_eq!(snap.variables.get("ScarletCorsairSailorsStepDefenseBonus"), Some(&4), "invisible-scarlet-corsair: ScarletCorsairSailorsStepDefenseBonus");
+        assert_eq!(snap.variables.get("ScarletCorsairFrighteningLungeSavePenalty"), Some(&2), "invisible-scarlet-corsair: ScarletCorsairFrighteningLungeSavePenalty");
+        assert_eq!(snap.variables.get("CravenSneakAttackBonusDamage"), Some(&20), "invisible-scarlet-corsair: CravenSneakAttackBonusDamage");
+        assert_eq!(snap.variables.get("StaggeringStrikeActive"), Some(&1), "invisible-scarlet-corsair: StaggeringStrikeActive");
+        assert_eq!(snap.variables.get("ImperiousCommandCowerActive"), Some(&1), "invisible-scarlet-corsair: ImperiousCommandCowerActive");
+        assert_eq!(snap.variables.get("DeadEyeDexToRangedDamage30Ft"), Some(&1), "invisible-scarlet-corsair: DeadEyeDexToRangedDamage30Ft");
+    }
+    // Eleven initial prestige entries are present in the specified six builds.
+    // The twelfth transition audited below is the base Psychic Warrior entry.
+    for (id, before, class) in [
+        ("enlightened-fist-carmendine",6,"Enlightened Fist"),
+        ("enlightened-fist-carmendine",16,"Abjurant Champion"),
+        ("tashalatora-zuoken-monk",2,"Psychic Warrior"),
+        ("tashalatora-zuoken-monk",6,"Fist of Zuoken"),
+        ("runescarred-natures-warrior",5,"Nature's Warrior"),
+        ("runescarred-natures-warrior",10,"Runescarred Berserker"),
+        ("bone-knight-templar",6,"Pious Templar"),
+        ("bone-knight-templar",10,"Bone Knight"),
+        ("geometer-elemental-savant",5,"Elemental Savant"),
+        ("geometer-elemental-savant",15,"Geometer"),
+        ("invisible-scarlet-corsair",5,"Invisible Blade"),
+        ("invisible-scarlet-corsair",10,"Scarlet Corsair"),
+    ] {
+        let d = MinMaxBuildCase::load(id).unwrap().character(before);
+        let prior = d.build_at(before, d.build_history.as_ref().unwrap().events.len()).unwrap();
+        let report = e.class_entry(&prior, class, None).unwrap_or_else(|err| panic!("{id} -> {class}: {err}"));
+        assert!(report.qualified && report.requirements_met && !report.conditional, "{id} -> {class}: {report:?}");
+        assert!(report.checks.iter().all(|c| c.satisfied == Some(true)), "{id} -> {class}: {report:?}");
+        if e.pack.classes[class].is_prestige { assert!(!report.checks.is_empty()); }
+    }
+}
+
+#[test]
+fn wave9_feature_thresholds_and_advancement_tracks() {
+    let e = engine();
+    for (class, variable, milestones) in [
+        ("Enlightened Fist", "EnlightenedFistMonkProgressionLevel", vec![(1,1),(10,10)]),
+        ("Enlightened Fist", "EnlightenedFistArcaneFistActive", vec![(2,0),(3,1)]),
+        ("Enlightened Fist", "EnlightenedFistArcaneRejuvenationActive", vec![(4,0),(5,1)]),
+        ("Enlightened Fist", "EnlightenedFistHoldRayActive", vec![(6,0),(7,1)]),
+        ("Fist of Zuoken", "FistOfZuokenMonkProgressionLevel", vec![(1,1),(10,10)]),
+        ("Fist of Zuoken", "FistOfZuokenExtraBonusFeats", vec![(4,0),(5,1)]),
+        ("Fist of Zuoken", "FistOfZuokenPowersKnown", vec![(1,2),(5,10),(10,20)]),
+        ("Runescarred Berserker", "RunescarredBerserkerMaxRunescars", vec![(1,7),(10,7)]),
+        ("Runescarred Berserker", "RunescarredBerserkerMaxSpellLevel", vec![(1,1),(2,1),(3,2),(5,3),(7,4),(9,5),(10,5)]),
+        ("Runescarred Berserker", "RunescarredBerserkerExtraRageUses", vec![(1,0),(2,1),(5,2),(8,3),(10,3)]),
+        ("Runescarred Berserker", "RunescarredBerserkerDRCold", vec![(2,0),(3,1),(5,1),(6,2),(8,2),(9,3)]),
+        ("Runescarred Berserker", "RunescarredBerserkerRitualScarBonus", vec![(1,0),(2,1),(6,2),(10,3)]),
+        ("Nature's Warrior", "NaturesWarriorWildShapeAdvance", vec![(1,1),(5,5)]),
+        ("Nature's Warrior", "NaturesWarriorNaturesArmamentCount", vec![(1,1),(2,1),(3,2),(4,2),(5,3)]),
+        ("Bone Knight", "BoneKnightBonecraftArmorReduction", vec![(1,1),(3,1),(4,2),(6,2),(7,3)]),
+        ("Bone Knight", "BoneKnightBoneCraftShieldActive", vec![(1,1),(10,1)]),
+        ("Bone Knight", "BoneKnightMasterOfTheWhiteBannerBonus", vec![(2,0),(3,2)]),
+        ("Bone Knight", "BoneKnightFillTheRanksActive", vec![(4,0),(5,1)]),
+        ("Bone Knight", "BoneKnightExoskeletonUndeadImmunities", vec![(7,0),(8,1)]),
+        ("Bone Knight", "BoneKnightDeathStrikeSaveOrDie", vec![(9,0),(10,1)]),
+        ("Pious Templar", "PiousTemplarMettleActive", vec![(1,1),(10,1)]),
+        ("Pious Templar", "PiousTemplarSmiteUses", vec![(1,0),(2,1),(6,2),(10,3)]),
+        ("Pious Templar", "PiousTemplarDR", vec![(2,0),(3,1),(6,2),(9,3)]),
+        ("Pious Templar", "PiousTemplarBonusFeats", vec![(3,0),(4,1),(7,1),(8,2)]),
+        ("Elemental Savant", "ElementalSavantResistanceAmount", vec![(1,5),(3,5),(4,10),(6,10),(7,20)]),
+        ("Elemental Savant", "ElementalSavantEnergyFocusBonus", vec![(2,0),(3,1),(7,1),(8,2)]),
+        ("Elemental Savant", "ElementalSavantEnergyPenetrationBonus", vec![(5,0),(6,2),(8,2),(9,4)]),
+        ("Elemental Savant", "ElementalSavantElementalPerfectionImmunity", vec![(9,0),(10,1)]),
+        ("Geometer", "GeometerSpellglyphSinglePage", vec![(1,1),(5,1)]),
+        ("Geometer", "GeometerBookOfGeometrySinglePagePerSpell", vec![(1,0),(2,1)]),
+        ("Geometer", "GeometerSightSigilRangeFeet", vec![(2,0),(3,30)]),
+        ("Geometer", "GeometerPassSigilActive", vec![(3,0),(4,1)]),
+        ("Geometer", "GeometerPowerfulSigilGreaterGlyph", vec![(4,0),(5,1)]),
+        ("Invisible Blade", "InvisibleBladeDaggerSneakAttackDice", vec![(1,1),(2,1),(3,2),(4,2),(5,3)]),
+        ("Invisible Blade", "InvisibleBladeUnfetteredDefenseMaxIntBonus", vec![(1,1),(5,5)]),
+        ("Invisible Blade", "InvisibleBladeBleedingWoundActive", vec![(1,0),(2,1)]),
+        ("Invisible Blade", "InvisibleBladeUncannyFeintFreeAction", vec![(4,0),(5,1)]),
+        ("Scarlet Corsair", "ScarletCorsairSneakAttackDice", vec![(2,0),(3,1),(6,1),(7,2),(9,2),(10,3)]),
+        ("Scarlet Corsair", "ScarletCorsairCorsairsFeintFreeEvery2d4", vec![(6,0),(7,1)]),
+        ("Scarlet Corsair", "ScarletCorsairScourgeOfTheSeasRadiusFeet", vec![(4,0),(5,30)]),
+        ("Scarlet Corsair", "ScarletCorsairSailorsStepDefenseBonus", vec![(3,0),(4,2),(7,2),(8,4)]),
+        ("Scarlet Corsair", "ScarletCorsairFrighteningLungeSavePenalty", vec![(9,0),(10,2)]),
+    ] {
+        for (level, expected) in milestones {
+            assert_eq!(e.evaluate(&character(class, level)).variables.get(variable), Some(&expected), "{class} L{level}: {variable}");
+        }
+    }
+    for (class, levels, scope) in [
+        ("Enlightened Fist", vec![2,3,4,5,7,8,9,10], "Arcane"),
+        ("Fist of Zuoken", (1..=10).collect(), "Psionic"),
+        ("Nature's Warrior", vec![2,4], "Divine"),
+        ("Bone Knight", (2..=10).collect(), "Divine"),
+        ("Elemental Savant", vec![1,2,3,4,6,7,8,9], "SPELLCASTER"),
+        ("Geometer", (1..=5).collect(), "Arcane"),
+    ] {
+        let advances = &e.pack.classes[class].level_spellcaster_advance;
+        assert_eq!(advances.keys().copied().collect::<Vec<_>>(), levels, "{class}");
+        assert!(advances.values().all(|ss| ss.len() == 1 && ss[0].eq_ignore_ascii_case(scope)), "{class}");
+    }
+    let entity = e.pack.entities.iter().find(|r| r.name == "Nature's Warrior" && r.metadata.class_magic.is_some()).unwrap();
+    assert_eq!(entity.id.as_string(), "35e:cw_w9:class:natures_warrior");
+    let draft = character("Nature's Warrior", 5);
+    let snap = e.evaluate(&draft);
+    assert_eq!(snap.variables["ClassLevel_nature_27s_20warrior"], 5);
+    assert_eq!(snap.variables["ClassLevel_natures_20warrior"], 5);
+}
+
+#[test]
+fn wave9_sources_feat_values_and_historical_boundaries() {
+    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    let e = engine();
+    let module: serde_json::Value = serde_json::from_str(include_str!("../../../data/rules/minmax-builds.rules.json")).unwrap();
+    let rules = module["rules"].as_array().unwrap();
+    let wave: Vec<_> = rules.iter().filter(|r| r["source"].as_str().is_some_and(|s| s.ends_with("_w9"))).collect();
+    assert_eq!(wave.len(), 22);
+    assert_eq!(wave.iter().filter(|r| r["mechanics"]["kind"] == "class").count(), 10);
+    let directory = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/rules");
+    for rule in wave {
+        let name = rule["name"].as_str().unwrap();
+        let source = rule["source"].as_str().unwrap();
+        assert_eq!(rule["replaces_base"], false, "{name}");
+        assert!(!module["sources"][source]["locator"].as_str().unwrap().trim().is_empty());
+        let mut count = 0;
+        for entry in std::fs::read_dir(&directory).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|s| s == "json") {
+                let doc: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+                count += doc["rules"].as_array().map(|rs| rs.iter().filter(|r| r["name"] == name && r["mechanics"]["kind"] == rule["mechanics"]["kind"]).count()).unwrap_or(0);
+                if rule["mechanics"]["kind"] == "class" { count += usize::from(doc["class_profiles"].get(name).is_some()); }
+            }
+        }
+        assert_eq!(count, 1, "{name} unique registration");
+        for entry in std::fs::read_dir(directory.join("../../../raw/pcgen-master/data/35e/wizards_of_the_coast/rsrd/basics")).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|s| s == "lst") {
+                for line in std::fs::read_to_string(path).unwrap().lines().filter(|l| !l.starts_with('#')) {
+                    assert!(!line.split('\t').next().unwrap_or("").trim_start_matches("CLASS:").eq_ignore_ascii_case(name), "{name} SRD collision");
+                }
+            }
+        }
+    }
+    // Monastic bonus selections are sourced by the actual Monk level, not ordinary slots.
+    let case = MinMaxBuildCase::load("tashalatora-zuoken-monk").unwrap();
+    let d = case.character(6);
+    let mut prior = d.build_at(6, d.build_history.as_ref().unwrap().events.len()).unwrap();
+    assert!(e.class_entry(&prior, "Fist of Zuoken", None).unwrap().qualified);
+    prior.monk_bonus_feats.clear();
+    assert!(!e.class_entry(&prior, "Fist of Zuoken", None).unwrap().qualified, "Stunning Fist must come from its actual Monk bonus slot");
+    let d = MinMaxBuildCase::load("enlightened-fist-carmendine").unwrap().character(16);
+    let mut prior = d.build_at(16, d.build_history.as_ref().unwrap().events.len()).unwrap();
+    prior.spells.retain(|spell| spell.name != "Shield");
+    assert!(!e.class_entry(&prior, "Abjurant Champion", None).unwrap().qualified, "An actual abjuration is required");
+    // Multiple Weapon Focus selections cannot replace a different mandatory feat.
+    let d = MinMaxBuildCase::load("invisible-scarlet-corsair").unwrap().character(5);
+    let mut missing = d.build_at(5, d.build_history.as_ref().unwrap().events.len()).unwrap();
+    missing.abilities.retain(|(_, name)| name != "Far Shot");
+    missing.abilities.push(("FEAT".into(), "Weapon Focus (Rapier)".into()));
+    assert!(!e.class_entry(&missing, "Invisible Blade", None).unwrap().qualified);
+    missing.abilities.retain(|(_, name)| name != "Point Blank Shot");
+    assert!(e.feat_acquisition(&missing,"Dead Eye",5,true).iter().any(|d| d.status == pcgen_core::build::DecisionStatus::Failed));
+    // Craven scales with character level, not Rogue or prestige class levels.
+    for level in [1,5,20] {
+        let mut d = character("Rogue", level);
+        d.abilities.push(("FEAT".into(), "Craven".into()));
+        assert_eq!(e.evaluate(&d).variables["CravenSneakAttackBonusDamage"], level as i32);
+    }
+}
+
+#[test]
+fn wave9_authorized_flaw_and_divine_philosophy_are_source_scoped() {
+    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    use pcgen_core::build::{Acquisition, DecisionStatus};
+    let e = engine();
+    let d = MinMaxBuildCase::load("runescarred-natures-warrior").unwrap().character(20);
+    let snap = e.evaluate(&d);
+    assert_eq!(snap.ability_pool_usage["feat"].pool, 9);
+    assert_eq!(snap.ability_pool_usage["feat"].spent, 9);
+    assert_eq!(snap.ability_pool_usage["flaw"].spent, 1);
+    let mut exposed = d.materialized().unwrap();
+    // Explicit zero-rank rows expose both untrained totals in the snapshot.
+    for skill in ["Listen", "Spot"] { exposed.skills.insert(skill.into(), 0.0); }
+    let penalized = e.evaluate(&exposed);
+    let mut without = exposed.clone();
+    without.abilities.retain(|(category,_)| !category.eq_ignore_ascii_case("Flaw"));
+    let plain = e.evaluate(&without);
+    for skill in ["Listen", "Spot"] {
+        assert_eq!(plain.skills[skill] - penalized.skills[skill], 4, "Inattentive has its actual skill penalty");
+    }
+    without.abilities.retain(|(_, name)| name != "Improved Bull Rush" && name != "Shock Trooper");
+    assert!(e.feat_acquisition(&without,"Shock Trooper",18,true).iter().any(|d| d.status == DecisionStatus::Failed), "The supporting feat cannot be omitted");
+    let mut late = d.clone();
+    for event in &mut late.build_history.as_mut().unwrap().events {
+        if matches!(&event.action, Acquisition::PoolFeat { pool, .. } if pool == "Flaw") { event.level = 2; }
+    }
+    late.build_history.as_mut().unwrap().events.sort_by_key(|event|event.level);
+    assert!(e.audit_build(&late).errors().iter().any(|s|s.contains("Restricted bonus pool Flaw")), "Flaws are creation-only");
+    let philosophy = MinMaxBuildCase::load("bone-knight-templar").unwrap().character(20);
+    assert_eq!(philosophy.deity.as_deref(), Some("None"));
+    assert!(e.evaluate(&philosophy).diagnostics.is_empty(), "SRD ANY is a wildcard, not a mandatory item or literal domain");
+    let mut unknown = philosophy.materialized().unwrap();
+    unknown.domains = vec!["Unregistered Domain".into()];
+    assert!(e.evaluate(&unknown).diagnostics.iter().any(|s|s.contains("unknown domain")), "Wildcard permissions still require registered domains");
 }

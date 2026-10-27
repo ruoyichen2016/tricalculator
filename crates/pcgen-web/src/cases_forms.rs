@@ -72,6 +72,12 @@ pub(super) async fn page(
         ("revenant-tempest-whirlwind", "The Valenar Revenant Blade / Tempest / Exotic Weapon Master Whirlwind"),
         ("anarchic-constructor-savant", "The Anarchic Initiate / Astral Constructor Savant"),
         ("warmind-sweeping-slayer", "The Sweeping Strike War Mind / Slayer"),
+        ("enlightened-fist-carmendine", "The Carmendine Monk / Enlightened Fist Arcane Striker"),
+        ("tashalatora-zuoken-monk", "The Tashalatora / Fist of Zuoken Psionic Monk"),
+        ("runescarred-natures-warrior", "The Runescarred Berserker / Nature's Warrior Shifter"),
+        ("bone-knight-templar", "The Pious Templar / Karrnathi Bone Knight Death Marshal"),
+        ("geometer-elemental-savant", "The Elemental Savant / Sigil Geometer Thunderer"),
+        ("invisible-scarlet-corsair", "The Invisible Blade / Scarlet Corsair Feint Terror"),
 
     ] {
         let _ = write!(

@@ -551,7 +551,8 @@ impl Engine {
                     let snapshot = self.evaluate(&after);
                     let category = self.pack.ability_categories.iter().find(|(id, c)| id.eq_ignore_ascii_case(pool) || c.name.eq_ignore_ascii_case(pool));
                     let valid = category.is_some_and(|(id, c)| {
-                        c.category.as_deref().is_some_and(|category| category.eq_ignore_ascii_case("FEAT"))
+                        c.category.as_deref().is_some_and(|category| category.eq_ignore_ascii_case("FEAT")
+                                || category.eq_ignore_ascii_case("Flaw") && event.level == 1)
                             && snapshot.ability_pool_usage.get(id).is_some_and(|usage| usage.spent <= usage.pool
                                 && usage.selection_counts.get(name).copied().unwrap_or(0) > 0)
                     }) && snapshot.diagnostics.is_empty();

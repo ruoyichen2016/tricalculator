@@ -5082,5 +5082,1442 @@
         }
       }
     ]
+  },
+  "enlightened-fist-carmendine": {
+    "id": "enlightened-fist-carmendine",
+    "name": "The Carmendine Monk / Enlightened Fist Arcane Striker",
+    "race_id": "Human",
+    "alignment": "LG",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Concentration": 4,
+      "Knowledge (Arcana)": 9,
+      "Knowledge (Religion)": 4,
+      "Tumble": 4,
+      "Spellcraft": 4
+    },
+    "spells": [
+      {
+        "name": "Shield",
+        "level": 1,
+        "class_id": "Wizard"
+      },
+      {
+        "name": "Web",
+        "level": 2,
+        "class_id": "Wizard"
+      }
+    ],
+    "levels": [
+      "Monk",
+      "Monk",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Enlightened Fist",
+      "Enlightened Fist",
+      "Enlightened Fist",
+      "Enlightened Fist",
+      "Enlightened Fist",
+      "Enlightened Fist",
+      "Enlightened Fist",
+      "Enlightened Fist",
+      "Enlightened Fist",
+      "Enlightened Fist",
+      "Abjurant Champion",
+      "Abjurant Champion",
+      "Abjurant Champion",
+      "Abjurant Champion"
+    ],
+    "feats": [
+      [
+        1,
+        "Combat Casting"
+      ],
+      [
+        1,
+        "Extend Spell"
+      ],
+      [
+        3,
+        "Carmendine Monk"
+      ],
+      [
+        6,
+        "Practiced Spellcaster (Wizard)"
+      ],
+      [
+        9,
+        "Superior Unarmed Strike"
+      ],
+      [
+        12,
+        "Snap Kick"
+      ],
+      [
+        15,
+        "Arcane Strike"
+      ],
+      [
+        18,
+        "Minor Shapeshift"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Tumble",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "spell",
+          "spell": {
+            "name": "Shield",
+            "level": 1,
+            "class_id": "Wizard",
+            "times_memorized": 0,
+            "book": null
+          }
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "spell",
+          "spell": {
+            "name": "Web",
+            "level": 2,
+            "class_id": "Wizard",
+            "times_memorized": 0,
+            "book": null
+          }
+        }
+      },
+      {
+        "level": 6,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 7,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 8,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      }
+    ],
+    "monk_bonus_feats": {
+      "1": "stunning_fist",
+      "2": "combat_reflexes"
+    }
+  },
+  "tashalatora-zuoken-monk": {
+    "id": "tashalatora-zuoken-monk",
+    "name": "The Tashalatora / Fist of Zuoken Psionic Monk",
+    "race_id": "Human",
+    "alignment": "LG",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Concentration": 9,
+      "Autohypnosis": 5,
+      "Psicraft": 4
+    },
+    "spells": [],
+    "levels": [
+      "Monk",
+      "Monk",
+      "Psychic Warrior",
+      "Psychic Warrior",
+      "Psychic Warrior",
+      "Psychic Warrior",
+      "Fist of Zuoken",
+      "Fist of Zuoken",
+      "Fist of Zuoken",
+      "Fist of Zuoken",
+      "Fist of Zuoken",
+      "Fist of Zuoken",
+      "Fist of Zuoken",
+      "Fist of Zuoken",
+      "Fist of Zuoken",
+      "Fist of Zuoken",
+      "Psychic Warrior",
+      "Psychic Warrior",
+      "Psychic Warrior",
+      "Psychic Warrior"
+    ],
+    "feats": [
+      [
+        1,
+        "Wild Talent"
+      ],
+      [
+        1,
+        "Monastic Training"
+      ],
+      [
+        3,
+        "Linked Power"
+      ],
+      [
+        6,
+        "Tashalatora"
+      ],
+      [
+        9,
+        "Superior Unarmed Strike"
+      ],
+      [
+        12,
+        "Snap Kick"
+      ],
+      [
+        15,
+        "Practiced Manifester (Psychic Warrior)"
+      ],
+      [
+        18,
+        "Psionic Meditation"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Psicraft",
+          "ranks": 2
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Psicraft",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Autohypnosis",
+          "ranks": 5
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Psicraft",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Psicraft",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Psicraft",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 6,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 1
+        }
+      }
+    ],
+    "monk_bonus_feats": {
+      "1": "stunning_fist",
+      "2": "combat_reflexes"
+    }
+  },
+  "runescarred-natures-warrior": {
+    "id": "runescarred-natures-warrior",
+    "name": "The Runescarred Berserker / Nature's Warrior Shifter",
+    "race_id": "Human",
+    "alignment": "TN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Knowledge (Nature)": 8,
+      "Survival": 8,
+      "Intimidate": 4,
+      "Jump": 8
+    },
+    "spells": [],
+    "levels": [
+      "Barbarian",
+      "Druid",
+      "Druid",
+      "Druid",
+      "Druid",
+      "Nature's Warrior",
+      "Nature's Warrior",
+      "Nature's Warrior",
+      "Nature's Warrior",
+      "Nature's Warrior",
+      "Runescarred Berserker",
+      "Runescarred Berserker",
+      "Runescarred Berserker",
+      "Runescarred Berserker",
+      "Runescarred Berserker",
+      "Runescarred Berserker",
+      "Runescarred Berserker",
+      "Runescarred Berserker",
+      "Runescarred Berserker",
+      "Runescarred Berserker"
+    ],
+    "feats": [
+      [
+        1,
+        "Track"
+      ],
+      [
+        1,
+        "Endurance"
+      ],
+      [
+        3,
+        "Iron Will"
+      ],
+      [
+        6,
+        "Power Attack"
+      ],
+      [
+        6,
+        "Improved Bull Rush"
+      ],
+      [
+        9,
+        "Extra Rage"
+      ],
+      [
+        12,
+        "Multiattack"
+      ],
+      [
+        15,
+        "Leap Attack"
+      ],
+      [
+        18,
+        "Shock Trooper"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Intimidate",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Survival",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Nature)",
+          "ranks": 2
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Jump",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "pool_feat",
+          "name": "Inattentive",
+          "pool": "Flaw"
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Nature)",
+          "ranks": 3
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Survival",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Jump",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Nature)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Survival",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Jump",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Nature)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Survival",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Jump",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Nature)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Survival",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Jump",
+          "ranks": 1
+        }
+      }
+    ]
+  },
+  "bone-knight-templar": {
+    "id": "bone-knight-templar",
+    "name": "The Pious Templar / Karrnathi Bone Knight Death Marshal",
+    "race_id": "Human",
+    "alignment": "LG",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Knowledge (Religion)": 8,
+      "Craft (Armorsmithing)": 6,
+      "Ride": 6,
+      "Spellcraft": 4
+    },
+    "spells": [
+      {
+        "name": "Aid",
+        "level": 2,
+        "class_id": "Cleric"
+      }
+    ],
+    "levels": [
+      "Paladin",
+      "Paladin",
+      "Cleric",
+      "Cleric",
+      "Cleric",
+      "Cleric",
+      "Pious Templar",
+      "Pious Templar",
+      "Pious Templar",
+      "Pious Templar",
+      "Bone Knight",
+      "Bone Knight",
+      "Bone Knight",
+      "Bone Knight",
+      "Bone Knight",
+      "Bone Knight",
+      "Bone Knight",
+      "Bone Knight",
+      "Bone Knight",
+      "Bone Knight"
+    ],
+    "feats": [
+      [
+        1,
+        "Iron Will"
+      ],
+      [
+        1,
+        "Weapon Focus"
+      ],
+      [
+        3,
+        "Power Attack"
+      ],
+      [
+        6,
+        "Practiced Spellcaster (Cleric)"
+      ],
+      [
+        9,
+        "Extend Spell"
+      ],
+      [
+        12,
+        "Persistent Spell"
+      ],
+      [
+        15,
+        "Divine Metamagic (Persistent Spell)"
+      ],
+      [
+        18,
+        "Extra Turning"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Craft (Armorsmithing)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Ride",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "choice",
+          "key": "Weapon Focus",
+          "value": "Longsword"
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Craft (Armorsmithing)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Ride",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Craft (Armorsmithing)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Ride",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "spell",
+          "spell": {
+            "name": "Aid",
+            "level": 2,
+            "class_id": "Cleric",
+            "times_memorized": 0,
+            "book": null
+          }
+        }
+      }
+    ],
+    "choices": {
+      "Weapon Focus": "Longsword"
+    },
+    "domains": [
+      "Good",
+      "Law"
+    ],
+    "deity": "None"
+  },
+  "geometer-elemental-savant": {
+    "id": "geometer-elemental-savant",
+    "name": "The Elemental Savant / Sigil Geometer Thunderer",
+    "race_id": "Human",
+    "alignment": "TN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Knowledge (Arcana)": 9,
+      "Knowledge (The Planes)": 4,
+      "Knowledge (Nature)": 4,
+      "Spellcraft": 12,
+      "Decipher Script": 9,
+      "Search": 4
+    },
+    "spells": [
+      {
+        "name": "Fireball",
+        "level": 3,
+        "class_id": "Wizard"
+      }
+    ],
+    "levels": [
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Elemental Savant",
+      "Elemental Savant",
+      "Elemental Savant",
+      "Elemental Savant",
+      "Elemental Savant",
+      "Elemental Savant",
+      "Elemental Savant",
+      "Elemental Savant",
+      "Elemental Savant",
+      "Elemental Savant",
+      "Geometer",
+      "Geometer",
+      "Geometer",
+      "Geometer",
+      "Geometer"
+    ],
+    "feats": [
+      [
+        1,
+        "Extend Spell"
+      ],
+      [
+        3,
+        "Practiced Spellcaster (Wizard)"
+      ],
+      [
+        6,
+        "Born of the Three Thunders"
+      ],
+      [
+        9,
+        "Twin Spell"
+      ],
+      [
+        12,
+        "Residual Magic"
+      ],
+      [
+        15,
+        "Arcane Thesis"
+      ],
+      [
+        18,
+        "Easy Metamagic"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (The Planes)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Nature)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Decipher Script",
+          "ranks": 2
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Search",
+          "ranks": 2
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "choice",
+          "key": "Energy Substitution",
+          "value": "Electricity"
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Decipher Script",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Search",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Decipher Script",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Search",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Decipher Script",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Search",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Decipher Script",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Search",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "spell",
+          "spell": {
+            "name": "Fireball",
+            "level": 3,
+            "class_id": "Wizard",
+            "times_memorized": 0,
+            "book": null
+          }
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "pool_feat",
+          "name": "Energy Substitution",
+          "pool": "Wizard Feat"
+        }
+      },
+      {
+        "level": 6,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 6,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 6,
+        "action": {
+          "kind": "skill",
+          "name": "Decipher Script",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 7,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 7,
+        "action": {
+          "kind": "skill",
+          "name": "Decipher Script",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 8,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 8,
+        "action": {
+          "kind": "skill",
+          "name": "Decipher Script",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 9,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 9,
+        "action": {
+          "kind": "skill",
+          "name": "Decipher Script",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 10,
+        "action": {
+          "kind": "skill",
+          "name": "Decipher Script",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 11,
+        "action": {
+          "kind": "skill",
+          "name": "Decipher Script",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 12,
+        "action": {
+          "kind": "skill",
+          "name": "Decipher Script",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 13,
+        "action": {
+          "kind": "skill",
+          "name": "Decipher Script",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 14,
+        "action": {
+          "kind": "skill",
+          "name": "Decipher Script",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 15,
+        "action": {
+          "kind": "skill",
+          "name": "Decipher Script",
+          "ranks": 0.5
+        }
+      }
+    ],
+    "choices": {
+      "Energy Substitution": "Electricity"
+    }
+  },
+  "invisible-scarlet-corsair": {
+    "id": "invisible-scarlet-corsair",
+    "name": "The Invisible Blade / Scarlet Corsair Feint Terror",
+    "race_id": "Human",
+    "alignment": "TN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Bluff": 8,
+      "Sense Motive": 6,
+      "Intimidate": 8,
+      "Tumble": 4
+    },
+    "spells": [],
+    "levels": [
+      "Rogue",
+      "Rogue",
+      "Rogue",
+      "Fighter",
+      "Fighter",
+      "Invisible Blade",
+      "Invisible Blade",
+      "Invisible Blade",
+      "Invisible Blade",
+      "Invisible Blade",
+      "Scarlet Corsair",
+      "Scarlet Corsair",
+      "Scarlet Corsair",
+      "Scarlet Corsair",
+      "Scarlet Corsair",
+      "Scarlet Corsair",
+      "Scarlet Corsair",
+      "Scarlet Corsair",
+      "Scarlet Corsair",
+      "Scarlet Corsair"
+    ],
+    "feats": [
+      [
+        1,
+        "Point Blank Shot"
+      ],
+      [
+        1,
+        "Combat Expertise"
+      ],
+      [
+        3,
+        "Far Shot"
+      ],
+      [
+        6,
+        "Craven"
+      ],
+      [
+        9,
+        "Staggering Strike"
+      ],
+      [
+        12,
+        "Imperious Command"
+      ],
+      [
+        15,
+        "Dead Eye"
+      ],
+      [
+        18,
+        "Two-Weapon Fighting"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Bluff",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Sense Motive",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Intimidate",
+          "ranks": 2
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Tumble",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "choice",
+          "key": "Weapon Focus",
+          "value": "Dagger"
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Bluff",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Sense Motive",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Intimidate",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Bluff",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Sense Motive",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Intimidate",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Bluff",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Intimidate",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "pool_feat",
+          "name": "Weapon Focus",
+          "pool": "Fighter Feat"
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Bluff",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Intimidate",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "pool_feat",
+          "name": "Improved Feint",
+          "pool": "Fighter Feat"
+        }
+      }
+    ],
+    "choices": {
+      "Weapon Focus": "Dagger"
+    }
   }
 }

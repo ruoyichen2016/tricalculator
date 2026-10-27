@@ -70,7 +70,7 @@ pub enum Acquisition {
     Skill { name: String, ranks: f64 },
     MagicMantleSkillRanks {record:crate::magic_mantle::MagicSkillReconciliation},
     Feat { name: String },
-    /// A feat selected from an existing restricted class bonus pool.
+    /// A feat or creation flaw selected from an existing restricted pool.
     PoolFeat { name: String, pool: String },
     RetrainFeat { old: String, new: String },
     Spell { spell: DraftSpell },

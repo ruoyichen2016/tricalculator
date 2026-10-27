@@ -2148,6 +2148,17 @@
             ],
             "count": 1
           }
+        },
+        {
+          "spell_school": {
+            "specs": [
+              {
+                "school": "Abjuration",
+                "min_level": 1
+              }
+            ],
+            "count": 1
+          }
         }
       ],
       "effects": [

@@ -1860,3 +1860,44 @@ async fn wave8_cases_and_full_class_tables_render() {
         assert!(html.contains(feature) && html.contains("Boundary:"), "{class}");
     }
 }
+
+#[tokio::test]
+async fn wave9_cases_and_full_class_tables_render() {
+    let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let router = app(WebConfig { data_root: workspace.clone(), cohort_root: workspace, characters_root: temp_characters_root("wave9") });
+    for (id, feature) in [
+        ("enlightened-fist-carmendine", "EnlightenedFistMonkProgressionLevel"),
+        ("tashalatora-zuoken-monk", "FistOfZuokenMonkProgressionLevel"),
+        ("runescarred-natures-warrior", "NaturesWarriorWildShapeAdvance"),
+        ("bone-knight-templar", "PiousTemplarMettleActive"),
+        ("geometer-elemental-savant", "ElementalSavantResistanceAmount"),
+        ("invisible-scarlet-corsair", "InvisibleBladeDaggerSneakAttackDice"),
+    ] {
+        let response = router.clone().oneshot(Request::builder().uri(format!("/cases?case={id}")).body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(html.contains("Original acquisition audit"), "{id}");
+        assert!(html.contains(feature) && html.contains("Boundary:"), "{id}");
+        assert!(!html.contains("<script"));
+    }
+    for (class, max, feature) in [
+        ("Enlightened%20Fist", 10, "EnlightenedFistMonkProgressionLevel"),
+        ("Fist%20of%20Zuoken", 10, "FistOfZuokenMonkProgressionLevel"),
+        ("Runescarred%20Berserker", 10, "RunescarredBerserkerMaxRunescars"),
+        ("Nature%27s%20Warrior", 5, "NaturesWarriorWildShapeAdvance"),
+        ("Bone%20Knight", 10, "BoneKnightBonecraftArmorReduction"),
+        ("Pious%20Templar", 10, "PiousTemplarMettleActive"),
+        ("Elemental%20Savant", 10, "ElementalSavantResistanceAmount"),
+        ("Geometer", 5, "GeometerSpellglyphSinglePage"),
+        ("Invisible%20Blade", 5, "InvisibleBladeDaggerSneakAttackDice"),
+        ("Scarlet%20Corsair", 10, "ScarletCorsairSneakAttackDice"),
+    ] {
+        let response = router.clone().oneshot(Request::builder().uri(format!("/classes?class={class}")).body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(html.contains(&format!("Max L{max}")) && html.contains(&format!("<tr><td>{max}</td>")), "{class}");
+        assert!(html.contains(feature) && html.contains("Boundary:"), "{class}");
+    }
+}
