@@ -98,7 +98,7 @@ pub fn casting_levels(
                     if target.id.eq_ignore_ascii_case("Spellthief") && draft.spellthief_substitutions.contains(&pcgen_core::spelltheft::SpellthiefSubstitution::Spellskill) {
                         return None;
                     }
-                    if target.spellcasting_ability.is_none()
+                    if (target.spellcasting_ability.is_none() && !target.id.eq_ignore_ascii_case("Warlock"))
                         || target.is_psionic
                         || !target.level_spellcaster_advance.is_empty()
                     {
@@ -110,12 +110,12 @@ pub fn casting_levels(
                         kind == "ANY"
                             || kind == "SPELLCASTER"
                             || (kind == "ARCANE"
-                                && target.spell_power == pcgen_core::SpellPowerType::Arcane)
+                                && (target.spell_power == pcgen_core::SpellPowerType::Arcane || target.id.eq_ignore_ascii_case("Warlock")))
                             || (kind == "ARCANEPREPARED"
-                                && target.spell_power == pcgen_core::SpellPowerType::Arcane
+                                && (target.spell_power == pcgen_core::SpellPowerType::Arcane || target.id.eq_ignore_ascii_case("Warlock"))
                                 && target.casting_type == pcgen_core::CastingType::Prepared)
                             || (kind == "ARCANESPONTANEOUS"
-                                && target.spell_power == pcgen_core::SpellPowerType::Arcane
+                                && (target.spell_power == pcgen_core::SpellPowerType::Arcane || target.id.eq_ignore_ascii_case("Warlock"))
                                 && target.casting_type == pcgen_core::CastingType::Spontaneous)
                             || (kind == "DIVINE"
                                 && target.spell_power == pcgen_core::SpellPowerType::Divine)
@@ -153,12 +153,12 @@ pub fn casting_levels(
                                 kind == "ANY"
                                     || kind == "SPELLCASTER"
                                     || (kind == "ARCANE"
-                                        && target.spell_power == pcgen_core::SpellPowerType::Arcane)
+                                        && (target.spell_power == pcgen_core::SpellPowerType::Arcane || target.id.eq_ignore_ascii_case("Warlock")))
                                     || (kind == "ARCANEPREPARED"
-                                        && target.spell_power == pcgen_core::SpellPowerType::Arcane
+                                        && (target.spell_power == pcgen_core::SpellPowerType::Arcane || target.id.eq_ignore_ascii_case("Warlock"))
                                         && target.casting_type == pcgen_core::CastingType::Prepared)
                                     || (kind == "ARCANESPONTANEOUS"
-                                        && target.spell_power == pcgen_core::SpellPowerType::Arcane
+                                        && (target.spell_power == pcgen_core::SpellPowerType::Arcane || target.id.eq_ignore_ascii_case("Warlock"))
                                         && target.casting_type == pcgen_core::CastingType::Spontaneous)
                                     || (kind == "DIVINE"
                                         && target.spell_power == pcgen_core::SpellPowerType::Divine)
@@ -246,7 +246,7 @@ pub fn casting_levels(
             if c.id.eq_ignore_ascii_case("Spellthief") && draft.spellthief_substitutions.contains(&pcgen_core::spelltheft::SpellthiefSubstitution::Spellskill) {
                 return None;
             }
-            if c.spellcasting_ability.is_none()
+            if (c.spellcasting_ability.is_none() && !c.id.eq_ignore_ascii_case("Warlock"))
                 || c.is_psionic
                 || (c.is_prestige && !c.level_spellcaster_advance.is_empty())
             {

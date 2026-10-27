@@ -19,7 +19,7 @@ Every base class or prestige class added to the native rules database (`data/rul
 
 ---
 
-## 2. Verified Base Classes Inventory (44 Base Classes)
+## 2. Verified Base Classes Inventory (46 Base Classes)
 
 | Sourcebook | Classes | Rule Module | Status |
 |---|---|---|---|
@@ -36,12 +36,14 @@ Every base class or prestige class added to the native rules database (`data/rul
 | **Dragon Magic (DM)** | Dragonfire Adept (1) | `data/rules/expanded-base-classes.rules.json` | Verified (`class_registry`) |
 | **Tome of Battle (ToB)** | Crusader, Swordsage, Warblade (3) | `data/rules/martial-classes.rules.json`, `data/rules/incarnum-classes.rules.json` | Verified (`martial_case`, `incarnum_case`) |
 | **Tome of Magic (ToM)** | Binder (1) | `data/rules/minmax-builds.rules.json` | Verified (`minmax_builds_and_full_classes_audit`) |
-| **Magic of Incarnum (MoI)** | Totemist (1) | `data/rules/incarnum-classes.rules.json` | Verified (`incarnum_case`) |
+| **Magic of Incarnum (MoI)** | Totemist, Incarnate (2) | `data/rules/incarnum-classes.rules.json`, `data/rules/minmax-builds.rules.json` | Verified (`incarnum_case`, `minmax_builds_and_full_classes_audit`) |
 | **Unearthed Arcana (UA)** | Sneak Attack Fighter (1) | `data/rules/incarnum-classes.rules.json` | Verified (`incarnum_case`) |
+
+| **Eberron Campaign Setting (ECS)** | Artificer (1) | `data/rules/minmax-builds.rules.json` | Verified (`minmax_builds_and_full_classes_audit`) |
 
 ---
 
-## 3. Verified Prestige Classes Inventory (56 Prestige Classes — Total 100 Full-Level Classes)
+## 3. Verified Prestige Classes Inventory (64 Prestige Classes — Total 110 Full-Level Classes)
 
 | Sourcebook | Prestige Classes | Rule Module | Status |
 |---|---|---|---|
@@ -52,22 +54,28 @@ Every base class or prestige class added to the native rules database (`data/rul
 | **Complete Divine (CD)** | Church Inquisitor, Contemplative, Divine Oracle, Radiant Servant of Pelor, Rainbow Servant, Sacred Exorcist, Ur-Priest (7) | `data/rules/rainbow-warweaver.rules.json`, `data/rules/joker-classes.rules.json`, `data/rules/dmg-and-complete-prestige.rules.json`, `data/rules/minmax-builds.rules.json` | Verified (`native_database`, `joker_case`, `class_registry`) |
 | **Complete Mage (CM)** | Abjurant Champion, Master Specialist, Ultimate Magus, Unseen Seer (4) | `data/rules/dmg-and-complete-prestige.rules.json`, `data/rules/minmax-builds.rules.json` | Verified (`class_registry`) |
 | **Complete Scoundrel (CS)** | Malconvoker (1) | `data/rules/minmax-builds.rules.json` | Verified (`minmax_builds_and_full_classes_audit`) |
-| **Complete Warrior (CW)** | Dervish, Frenzied Berserker, Kensai, Spellsword, Warshaper (5) | `data/rules/dmg-and-complete-prestige.rules.json`, `data/rules/minmax-builds.rules.json` | Verified (`class_registry`) |
+| **Complete Warrior (CW)** | Bear Warrior, Dervish, Frenzied Berserker, Kensai, Spellsword, Warshaper (6) | `data/rules/dmg-and-complete-prestige.rules.json`, `data/rules/minmax-builds.rules.json` | Verified (`class_registry`) |
 | **Races of Destiny (RoD)** | Chameleon (1) | `data/rules/minmax-builds.rules.json` | Verified (`minmax_builds_and_full_classes_audit`) |
 | **Races of Eberron (RoE)** | Recaster (1) | `data/rules/minmax-builds.rules.json` | Verified (`minmax_builds_and_full_classes_audit`) |
-| **Races of Stone (RoS)** | Shadowcraft Mage (1) | `data/rules/minmax-builds.rules.json` | Verified (`class_registry`) |
+| **Races of Stone (RoS)** | Deepwarden, Shadowcraft Mage (2) | `data/rules/minmax-builds.rules.json` | Verified (`class_registry`) |
 | **Player's Guide to Faerûn (PGtF)** | Incantatrix, Spellguard of Silverymoon (2) | `data/rules/rainbow-warweaver.rules.json`, `data/rules/joker-classes.rules.json` | Verified (`native_database`, `joker_case`) |
 | **Heroes of Battle (HoB)** | War Weaver (1) | `data/rules/rainbow-warweaver.rules.json` | Verified (`native_database`) |
 | **Book of Exalted Deeds (BoED)** | Exalted Arcanist (1) | `data/rules/joker-classes.rules.json` | Verified (`joker_case`) |
-| **Tome of Battle (ToB)** | Eternal Blade, Jade Phoenix Mage, Master of Nine, Ruby Knight Vindicator (4) | `data/rules/martial-classes.rules.json`, `data/rules/minmax-builds.rules.json` | Verified (`martial_case`, `minmax_builds_and_full_classes_audit`) |
+| **Tome of Battle (ToB)** | Bloodstorm Blade, Eternal Blade, Jade Phoenix Mage, Master of Nine, Ruby Knight Vindicator (5) | `data/rules/martial-classes.rules.json`, `data/rules/minmax-builds.rules.json` | Verified (`martial_case`, `minmax_builds_and_full_classes_audit`) |
 | **Tome of Magic (ToM)** | Anima Mage (1) | `data/rules/minmax-builds.rules.json` | Verified (`minmax_builds_and_full_classes_audit`) |
 | **WotC Web Enhancement (WE)** | Swiftblade (1) | `data/rules/minmax-builds.rules.json` | Verified (`minmax_builds_and_full_classes_audit`) |
 | **Shining South (ShS)** | Crinti Shadow Marauder (1) | `data/rules/martial-classes.rules.json` | Verified (`martial_case`) |
 | **Magic of Incarnum (MoI)** | Incandescent Champion, Umbral Disciple (2) | `data/rules/incarnum-classes.rules.json` | Verified (`incarnum_case`) |
 
+| **Faiths of Eberron** | Planar Shepherd (1) | `data/rules/minmax-builds.rules.json` | Verified (`minmax_builds_and_full_classes_audit`) |
+| **Complete Champion** | Fist of the Forest (1) | `data/rules/minmax-builds.rules.json` | Verified (`minmax_builds_and_full_classes_audit`) |
+| **Lords of Madness** | Beholder Mage (1) | `data/rules/minmax-builds.rules.json` | Verified (`minmax_builds_and_full_classes_audit`) |
+| **Complete Psionic** | Soulbow (1) | `data/rules/minmax-builds.rules.json` | Verified (`minmax_builds_and_full_classes_audit`) |
+| **Fiendish Codex II** | Hellfire Warlock (1) | `data/rules/minmax-builds.rules.json` | Verified (`minmax_builds_and_full_classes_audit`) |
+
 ---
 
-## 4. Verified MinMax Forum / CharOp 20-Level Builds & Feats (18 Canonical Builds + 3 Diagnostic Cases)
+## 4. Verified MinMax Forum / CharOp 20-Level Builds & Feats (24 Canonical Builds + 3 Diagnostic Cases)
 
 | Case ID | Build Name & 20-Level Progression | Key Mechanics & Feats Audited | Status |
 |---|---|---|---|
@@ -89,6 +97,14 @@ Every base class or prestige class added to the native rules database (`data/rul
 | `daring-outlaw-dervish` | **The Daring Outlaw Dervish**: `Rogue 4 / Swashbuckler 6 / Dervish 10` | BAB +19 (4 iteratives), `Daring Outlaw` stacking Rogue 4 + Swashbuckler 6 for +5d6 Sneak Attack, Dervish Dance +5 hit/damage (5/day), Dervish AC Bonus +3, A Thousand Cuts, full TWF line | Verified (`minmax_builds_and_full_classes_audit`) |
 | `cerebremancer-theurge` | **The Arcane-Psionic Cerebremancer**: `Wizard 3 / Psion 3 / Cerebremancer 10 / Archmage 4` | Dual 9th-level Arcane (`Wizard` 17, CL 20 with `Practiced Spellcaster`) & 7th-level Psionics (`Psion` 13, ML 17 with `Practiced Manifester`), `Overchannel`, `Talented`, `Linked Power` | Verified (`minmax_builds_and_full_classes_audit`) |
 | `swiftblade-gish` | **The Perpetual Swiftblade Gish**: `Wizard 6 / Swiftblade 10 / Abjurant Champion 4` | BAB +17 (4 iteratives), 16th-level Wizard casting (8th-level spells, CL 20 with `Practiced Spellcaster`), Blurred Alacrity 50% miss chance, Fortified Hustle (Ex Haste), Perpetual Options (extra standard action every round), Innervated Speed (Ex Time Stop), Abjurant Armor +4 | Verified (`minmax_builds_and_full_classes_audit`) |
+| `planar-shepherd` | **The Planar Shepherd**: `Druid 5 / Planar Shepherd 10 / Contemplative 5` | Druid casting 20, planar bubble 3/day, Ex/Sp/Su wild shape | Verified (`minmax_builds_and_full_classes_audit`) |
+| `hellfire-glaivelock` | **The Hellfire Glaivelock**: `Binder 1 / Warlock 8 / Mindbender 1 / Hellfire Warlock 3 / Warlock +7` | Hellfire +6d6, shield, telepathy 100 ft, Mindsight; Naberius recovery is boundary-scoped | Verified (`minmax_builds_and_full_classes_audit`) |
+| `blastificer` | **The Tier-1 Blastificer**: `Artificer 20` | Craft reserve 400, creation level 22, metamagic trigger/completion | Verified (`minmax_builds_and_full_classes_audit`) |
+| `bear-fist-brawler` | **The Fist of the Forest Bear Warrior**: `Barbarian 4 / Fighter 2 / Fist of the Forest 3 / Bear Warrior 10 / Warshaper 1` | BAB +19, CON-to-AC, bear STR +20/CON +8, morphic immunities | Verified (`minmax_builds_and_full_classes_audit`) |
+| `soulbow-zen-archer` | **The Zen Soulbow**: `Soulknife 2 / Psychic Warrior 3 / Soulbow 10 / Slayer 5` | BAB +15, mind arrow +4, WIS damage, phase arrow | Verified (`minmax_builds_and_full_classes_audit`) |
+| `malconvoker-summoner` | **The Master Malconvoker**: `Wizard 5 / Master Specialist 1 / Malconvoker 9 / Archmage 5` | Wizard casting 19, CL 20, Fiendish Legion +1 creature | Verified (`minmax_builds_and_full_classes_audit`) |
 | `joker` | **The Joker** (Diagnostic Counterexample) | Rejects arcane-only prestige advancements targeting divine Favored Soul | Verified (`joker_case`) |
 | `shadow-pounce` | **Shadow Pounce** (Crinti / Ruby Knight Vindicator) | Evaluates Shadow Pounce + Divine Impetus action economy | Verified (`martial_case`) |
 | `warforged-umbral` | **Warforged Umbral Disciple** | Evaluates Incarnum essentia pool & multiclass BAB | Verified (`incarnum_case`) |
+
+Wave 4 registers 69 MinMax feats and audits 32 module classes through every class level. Numerical resource formulas follow the Wave 4 bounded specification; planar traits, item economy, racial entry and encounter-dependent interactions are recorded as `Boundary:` notes in class coverage.

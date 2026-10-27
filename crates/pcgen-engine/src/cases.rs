@@ -55,7 +55,14 @@ impl Engine {
             | "chameleon-factotum"
             | "daring-outlaw-dervish"
             | "cerebremancer-theurge"
-            | "swiftblade-gish" => {
+            | "swiftblade-gish"
+            | "planar-shepherd"
+            | "hellfire-glaivelock"
+            | "blastificer"
+            | "bear-fist-brawler"
+            | "soulbow-zen-archer"
+            | "malconvoker-summoner"
+            => {
                 let r = self.audit_minmax_case(id)?;
                 (r.title, r.acquisition, r.claims, r.assumptions, "/build")
             }

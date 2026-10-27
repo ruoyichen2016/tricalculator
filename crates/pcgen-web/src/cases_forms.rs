@@ -42,6 +42,13 @@ pub(super) async fn page(
         ("daring-outlaw-dervish", "Daring Outlaw Dervish"),
         ("cerebremancer-theurge", "Arcane-Psionic Cerebremancer"),
         ("swiftblade-gish", "Perpetual Swiftblade Gish"),
+        ("planar-shepherd", "The Planar Shepherd"),
+        ("hellfire-glaivelock", "The Hellfire Glaivelock"),
+        ("blastificer", "The Tier-1 Blastificer"),
+        ("bear-fist-brawler", "The Fist of the Forest Bear Warrior"),
+        ("soulbow-zen-archer", "The Zen Soulbow"),
+        ("malconvoker-summoner", "The Master Malconvoker"),
+
     ] {
         let _ = write!(
             out,

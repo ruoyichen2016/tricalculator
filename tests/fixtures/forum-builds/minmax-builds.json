@@ -1567,5 +1567,457 @@
         "Elven Spell Lore"
       ]
     ]
+  },
+  "planar-shepherd": {
+    "id": "planar-shepherd",
+    "name": "The Planar Shepherd",
+    "race_id": "Human",
+    "alignment": "TN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 18
+    },
+    "skills": {
+      "Knowledge (Nature)": 18,
+      "Knowledge (The Planes)": 18,
+      "Knowledge (Religion)": 18,
+      "Concentration": 18,
+      "Spellcraft": 18,
+      "Knowledge (Arcana)": 5
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Druid",
+      "Druid",
+      "Druid",
+      "Druid",
+      "Druid",
+      "Planar Shepherd",
+      "Planar Shepherd",
+      "Planar Shepherd",
+      "Planar Shepherd",
+      "Planar Shepherd",
+      "Planar Shepherd",
+      "Planar Shepherd",
+      "Planar Shepherd",
+      "Planar Shepherd",
+      "Planar Shepherd",
+      "Contemplative",
+      "Contemplative",
+      "Contemplative",
+      "Contemplative",
+      "Contemplative"
+    ],
+    "feats": [
+      [
+        1,
+        "Spell Focus (Conjuration)"
+      ],
+      [
+        1,
+        "Augment Summoning"
+      ],
+      [
+        3,
+        "Greenbound Summoning"
+      ],
+      [
+        5,
+        "Natural Spell"
+      ],
+      [
+        6,
+        "Ashbound"
+      ],
+      [
+        9,
+        "Knowledge Devotion"
+      ]
+    ],
+    "choices": {
+      "knowledge_devotion_skill": "Knowledge (Religion)"
+    },
+    "acquisition_events": [
+      {
+        "level": 9,
+        "action": {
+          "kind": "choice",
+          "key": "knowledge_devotion_skill",
+          "value": "Knowledge (Religion)"
+        }
+      }
+    ]
+  },
+  "hellfire-glaivelock": {
+    "id": "hellfire-glaivelock",
+    "name": "The Hellfire Glaivelock",
+    "race_id": "Human",
+    "alignment": "NE",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 18
+    },
+    "skills": {
+      "Bluff": 18,
+      "Diplomacy": 8,
+      "Intimidate": 18,
+      "Sense Motive": 8,
+      "Knowledge (The Planes)": 18,
+      "Spellcraft": 18
+    },
+    "active_states": [
+      "Naberius Bound",
+      "Charm Invocation Known"
+    ],
+    "spells": [],
+    "levels": [
+      "Binder",
+      "Warlock",
+      "Warlock",
+      "Warlock",
+      "Warlock",
+      "Warlock",
+      "Warlock",
+      "Warlock",
+      "Warlock",
+      "Mindbender",
+      "Hellfire Warlock",
+      "Hellfire Warlock",
+      "Hellfire Warlock",
+      "Warlock",
+      "Warlock",
+      "Warlock",
+      "Warlock",
+      "Warlock",
+      "Warlock",
+      "Warlock"
+    ],
+    "feats": [
+      [
+        1,
+        "Eldritch Glaive"
+      ],
+      [
+        12,
+        "Mindsight"
+      ],
+      [
+        15,
+        "Quicken Spell-Like Ability"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "evidence",
+          "statement": "Naberius Bound"
+        }
+      },
+      {
+        "level": 8,
+        "action": {
+          "kind": "evidence",
+          "statement": "Charm Invocation Known"
+        }
+      }
+    ]
+  },
+  "blastificer": {
+    "id": "blastificer",
+    "name": "The Tier-1 Blastificer",
+    "race_id": "Human",
+    "alignment": "TN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 18
+    },
+    "skills": {
+      "Concentration": 18,
+      "Spellcraft": 18,
+      "Use Magic Device": 23,
+      "Craft (Alchemy)": 18
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Artificer",
+      "Artificer",
+      "Artificer",
+      "Artificer",
+      "Artificer",
+      "Artificer",
+      "Artificer",
+      "Artificer",
+      "Artificer",
+      "Artificer",
+      "Artificer",
+      "Artificer",
+      "Artificer",
+      "Artificer",
+      "Artificer",
+      "Artificer",
+      "Artificer",
+      "Artificer",
+      "Artificer",
+      "Artificer"
+    ],
+    "feats": [
+      [
+        1,
+        "Extraordinary Artisan"
+      ],
+      [
+        1,
+        "Legendary Artisan"
+      ],
+      [
+        3,
+        "Magical Artisan"
+      ],
+      [
+        6,
+        "Wand Surge"
+      ],
+      [
+        9,
+        "Twin Spell"
+      ],
+      [
+        12,
+        "Extend Spell"
+      ],
+      [
+        15,
+        "Persistent Spell"
+      ]
+    ]
+  },
+  "bear-fist-brawler": {
+    "id": "bear-fist-brawler",
+    "name": "The Fist of the Forest Bear Warrior",
+    "race_id": "Human",
+    "alignment": "CG",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 18
+    },
+    "skills": {
+      "Jump": 18,
+      "Survival": 18,
+      "Handle Animal": 8
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Barbarian",
+      "Barbarian",
+      "Barbarian",
+      "Barbarian",
+      "Fighter",
+      "Fighter",
+      "Fist of the Forest",
+      "Fist of the Forest",
+      "Fist of the Forest",
+      "Bear Warrior",
+      "Bear Warrior",
+      "Bear Warrior",
+      "Bear Warrior",
+      "Bear Warrior",
+      "Bear Warrior",
+      "Bear Warrior",
+      "Bear Warrior",
+      "Bear Warrior",
+      "Bear Warrior",
+      "Warshaper"
+    ],
+    "feats": [
+      [
+        1,
+        "Power Attack"
+      ],
+      [
+        1,
+        "Great Fortitude"
+      ],
+      [
+        3,
+        "Improved Unarmed Strike"
+      ],
+      [
+        6,
+        "Endurance"
+      ],
+      [
+        9,
+        "Steadfast Determination"
+      ]
+    ]
+  },
+  "soulbow-zen-archer": {
+    "id": "soulbow-zen-archer",
+    "name": "The Zen Soulbow",
+    "race_id": "Human",
+    "alignment": "TN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 18
+    },
+    "skills": {
+      "Autohypnosis": 18,
+      "Knowledge (Dungeoneering)": 8,
+      "Concentration": 18,
+      "Psicraft": 18
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Soulknife",
+      "Soulknife",
+      "Psychic Warrior",
+      "Psychic Warrior",
+      "Psychic Warrior",
+      "Soulbow",
+      "Soulbow",
+      "Soulbow",
+      "Soulbow",
+      "Soulbow",
+      "Soulbow",
+      "Soulbow",
+      "Soulbow",
+      "Soulbow",
+      "Soulbow",
+      "Slayer",
+      "Slayer",
+      "Slayer",
+      "Slayer",
+      "Slayer"
+    ],
+    "feats": [
+      [
+        1,
+        "Point Blank Shot"
+      ],
+      [
+        3,
+        "Zen Archery"
+      ],
+      [
+        6,
+        "Rapid Shot"
+      ],
+      [
+        9,
+        "Woodland Archer"
+      ],
+      [
+        12,
+        "Manyshot"
+      ],
+      [
+        15,
+        "Greater Manyshot"
+      ],
+      [
+        15,
+        "Track"
+      ]
+    ]
+  },
+  "malconvoker-summoner": {
+    "id": "malconvoker-summoner",
+    "name": "The Master Malconvoker",
+    "race_id": "Human",
+    "alignment": "TN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 18
+    },
+    "skills": {
+      "Bluff": 8,
+      "Knowledge (The Planes)": 18,
+      "Knowledge (Arcana)": 18,
+      "Spellcraft": 18,
+      "Concentration": 18
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Master Specialist",
+      "Malconvoker",
+      "Malconvoker",
+      "Malconvoker",
+      "Malconvoker",
+      "Malconvoker",
+      "Malconvoker",
+      "Malconvoker",
+      "Malconvoker",
+      "Malconvoker",
+      "Archmage",
+      "Archmage",
+      "Archmage",
+      "Archmage",
+      "Archmage"
+    ],
+    "feats": [
+      [
+        1,
+        "Spell Focus (Conjuration)"
+      ],
+      [
+        1,
+        "Augment Summoning"
+      ],
+      [
+        3,
+        "Beckon the Frozen"
+      ],
+      [
+        6,
+        "Cloudy Conjuration"
+      ],
+      [
+        9,
+        "Practiced Spellcaster (Wizard)"
+      ],
+      [
+        12,
+        "Skill Focus (Spellcraft)"
+      ],
+      [
+        15,
+        "Spell Focus (Transmutation)"
+      ]
+    ]
   }
 }

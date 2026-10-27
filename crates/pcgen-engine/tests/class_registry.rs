@@ -3233,14 +3233,14 @@ fn expanded_base_and_prestige_classes_audit() {
 fn minmax_builds_and_full_classes_audit() {
     let e = engine();
 
-    // Verify total registered PC classes reaches 100 (44 Base + 56 Prestige)
+    // Verify total registered PC classes reaches 110 (46 Base + 64 Prestige)
     assert!(
-        e.pack.classes.len() >= 100,
-        "Expected at least 100 full-level classes in rulepack, found {}",
+        e.pack.classes.len() >= 110,
+        "Expected at least 110 full-level classes in rulepack, found {}",
         e.pack.classes.len()
     );
 
-    // 1. Audit all 22 MinMax Classes across their full level range (1..=max_level)
+    // 1. Audit all 32 MinMax Classes across their full level range (1..=max_level)
     let minmax_classes = [
         ("Spellsword", 10u32, 8u32, true, 10i32, 7i32, 3i32, 7i32),
         ("Dervish", 10, 10, true, 10, 3, 7, 7),
@@ -3264,8 +3264,21 @@ fn minmax_builds_and_full_classes_audit() {
         ("Malconvoker", 9, 4, true, 4, 3, 3, 6),
         ("Recaster", 5, 4, true, 2, 1, 1, 4),
         ("Swiftblade", 10, 6, true, 10, 3, 7, 7),
+        ("Incarnate", 20, 6, false, 10, 12, 6, 12),
+        ("Artificer", 20, 6, false, 15, 6, 6, 12),
+        ("Planar Shepherd", 10, 8, true, 7, 7, 3, 7),
+        ("Bear Warrior", 10, 12, true, 10, 7, 3, 3),
+        ("Fist of the Forest", 3, 10, true, 3, 3, 3, 1),
+        ("Deepwarden", 10, 12, true, 10, 7, 3, 7),
+        ("Beholder Mage", 10, 4, true, 5, 3, 3, 7),
+        ("Soulbow", 10, 8, true, 7, 3, 7, 7),
+        ("Bloodstorm Blade", 10, 12, true, 10, 7, 3, 3),
+        ("Hellfire Warlock", 3, 6, true, 2, 1, 1, 3),
+
     ];
 
+    assert_eq!(minmax_classes.len(), 32);
+    assert_eq!(pcgen_engine::minmax_cases::MinMaxBuildCase::load_all().unwrap().len(), 24);
     for (name, max_lvl, hd, is_prestige, expected_bab, expected_fort, expected_ref, expected_will) in minmax_classes {
         let cls = e
             .pack
@@ -3276,6 +3289,13 @@ fn minmax_builds_and_full_classes_audit() {
         assert_eq!(cls.hit_die, format!("d{hd}"), "{name} hit_die");
         assert_eq!(cls.is_prestige, is_prestige, "{name} is_prestige");
 
+        let entity = e.pack.entities.iter().find(|entity| entity.name == name && entity.metadata.class_magic.is_some()).unwrap();
+        let magic = entity.metadata.class_magic.as_ref().unwrap();
+        assert_eq!(magic.progression.len(), max_lvl as usize, "{name} progression rows");
+        for (index, row) in magic.progression.iter().enumerate() {
+            assert_eq!(row.level, index as u32 + 1, "{name} progression order");
+            assert!(!row.name.is_empty() && !row.summary.is_empty(), "{name} sourced feature row");
+        }
         let mut d = CharacterDraft {
             race_id: "Human".into(),
             alignment: "LE".into(),
@@ -3290,6 +3310,20 @@ fn minmax_builds_and_full_classes_audit() {
                 .push(AdvancementFrame::single(lvl, name, lvl, ((hd / 2) + 1) as i32, 0));
             let s = e.evaluate(&d);
             assert_eq!(s.total_level, lvl);
+            let expected_level_bab = if expected_bab == max_lvl as i32 {
+                lvl as i32
+            } else if expected_bab == (max_lvl / 2) as i32 {
+                (lvl / 2) as i32
+            } else {
+                (lvl * 3 / 4) as i32
+            };
+            assert_eq!(s.base_attack_bonus, expected_level_bab, "{name} BAB L{lvl}");
+            for (save, final_value) in [("Fortitude", expected_fort), ("Reflex", expected_ref), ("Will", expected_will)] {
+                let expected = if final_value == (2 + max_lvl / 2) as i32 {
+                    (2 + lvl / 2) as i32
+                } else { (lvl / 3) as i32 };
+                assert_eq!(s.saves[save], expected + 5, "{name} {save} L{lvl}");
+            }
             if lvl == max_lvl {
                 assert_eq!(s.base_attack_bonus, expected_bab, "{name} BAB at L{max_lvl}");
                 assert_eq!(
@@ -3311,8 +3345,21 @@ fn minmax_builds_and_full_classes_audit() {
         }
     }
 
-    // 2. Verify all 57 MinMax Forum Feats are registered in the compiled rulepack
+    // 2. Verify all 69 MinMax Forum Feats are registered in the compiled rulepack
     let minmax_feats = [
+        "Extraordinary Artisan",
+        "Legendary Artisan",
+        "Magical Artisan",
+        "Wand Surge",
+        "Zen Archery",
+        "Woodland Archer",
+        "Greenbound Summoning",
+        "Ashbound",
+        "Eldritch Glaive",
+        "Quicken Spell-Like Ability",
+        "Shape Soulmeld",
+        "Open Least Chakra",
+
         "Practiced Spellcaster",
         "Arcane Strike",
         "Minor Shapeshift",
@@ -3371,6 +3418,7 @@ fn minmax_builds_and_full_classes_audit() {
         "Clarion Commander",
         "Elven Spell Lore",
     ];
+    assert_eq!(minmax_feats.len(), 69);
     for feat in minmax_feats {
         assert!(
             e.pack
@@ -3381,7 +3429,7 @@ fn minmax_builds_and_full_classes_audit() {
         );
     }
 
-    // 3. Audit all 18 canonical 20-level MinMax Forum Builds end-to-end
+    // 3. Audit all 24 canonical 20-level MinMax Forum Builds end-to-end
     for id in [
         "sorcadin",
         "ubercharger",
@@ -3401,6 +3449,13 @@ fn minmax_builds_and_full_classes_audit() {
         "daring-outlaw-dervish",
         "cerebremancer-theurge",
         "swiftblade-gish",
+        "planar-shepherd",
+        "hellfire-glaivelock",
+        "blastificer",
+        "bear-fist-brawler",
+        "soulbow-zen-archer",
+        "malconvoker-summoner",
+
     ] {
         let summary = e
             .case_summary(id)
@@ -3665,4 +3720,98 @@ fn minmax_builds_and_full_classes_audit() {
     assert_eq!(sb_snap.variables["SwiftbladePerpetualOptionsExtraStandardAction"], 1);
     assert_eq!(sb_snap.variables["SwiftbladeInnervatedSpeedTimeStop"], 1);
     assert_eq!(sb_snap.variables["AbjurantArmorBonus"], 4);
+    // Wave 4 numerical regression assertions.
+    {
+        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("planar-shepherd").unwrap().character(20);
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.variables.get("PlanarWildShapeExSpSuQualities").copied(), Some(1), "planar-shepherd: PlanarWildShapeExSpSuQualities");
+        assert_eq!(snap.variables.get("PlanarBubbleUses").copied(), Some(3), "planar-shepherd: PlanarBubbleUses");
+        let mut errors = Vec::new();
+        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(tracks.get("Druid").copied(), Some(20));
+        assert_eq!(snap.caster_levels.get("Druid").copied(), Some(20));
+    }
+    {
+        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("hellfire-glaivelock").unwrap().character(20);
+        let snap = e.evaluate(&d);
+        let mut errors = Vec::new();
+        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(tracks.get("Warlock"), Some(&19));
+        assert!(!snap.spell_slots.contains_key("Warlock"));
+        assert_eq!(snap.variables.get("HellfireBlastBonusDice").copied(), Some(6), "hellfire-glaivelock: HellfireBlastBonusDice");
+        assert_eq!(snap.variables.get("HellfireShieldActive").copied(), Some(1), "hellfire-glaivelock: HellfireShieldActive");
+        assert_eq!(snap.variables.get("TelepathyRangeFeet").copied(), Some(100), "hellfire-glaivelock: TelepathyRangeFeet");
+    }
+    {
+        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("blastificer").unwrap().character(20);
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.variables.get("ArtificerCraftReserve").copied(), Some(400), "blastificer: ArtificerCraftReserve");
+        assert_eq!(snap.variables.get("ArtificerItemCreationEffectiveLevel").copied(), Some(22), "blastificer: ArtificerItemCreationEffectiveLevel");
+        assert_eq!(snap.variables.get("MetamagicSpellTriggerActive").copied(), Some(1), "blastificer: MetamagicSpellTriggerActive");
+        assert_eq!(snap.variables.get("MetamagicSpellCompletionActive").copied(), Some(1), "blastificer: MetamagicSpellCompletionActive");
+    }
+    {
+        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("bear-fist-brawler").unwrap().character(20);
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.base_attack_bonus, 19, "bear-fist-brawler BAB");
+        assert_eq!(snap.variables.get("FistOfTheForestConToAC").copied(), Some(1), "bear-fist-brawler: FistOfTheForestConToAC");
+        assert_eq!(snap.variables.get("BearFormStrBonus").copied(), Some(20), "bear-fist-brawler: BearFormStrBonus");
+        assert_eq!(snap.variables.get("BearFormConBonus").copied(), Some(8), "bear-fist-brawler: BearFormConBonus");
+        assert_eq!(snap.variables.get("MorphicImmunities").copied(), Some(1), "bear-fist-brawler: MorphicImmunities");
+    }
+    {
+        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("soulbow-zen-archer").unwrap().character(20);
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.base_attack_bonus, 15, "soulbow-zen-archer BAB");
+        assert_eq!(snap.variables.get("MindArrowEnhancement").copied(), Some(4), "soulbow-zen-archer: MindArrowEnhancement");
+        assert_eq!(snap.variables.get("MindArrowWisToDamage").copied(), Some(1), "soulbow-zen-archer: MindArrowWisToDamage");
+        assert_eq!(snap.variables.get("PhaseArrowActive").copied(), Some(1), "soulbow-zen-archer: PhaseArrowActive");
+    }
+    {
+        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("malconvoker-summoner").unwrap().character(20);
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.variables.get("FiendishLegionExtraCreature").copied(), Some(1), "malconvoker-summoner: FiendishLegionExtraCreature");
+        let mut errors = Vec::new();
+        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(tracks.get("Wizard").copied(), Some(19));
+        assert_eq!(snap.caster_levels.get("Wizard").copied(), Some(20));
+    }
+
+}
+
+#[test]
+fn wave4_entry_choices_and_subsystem_tracks_are_bounded() {
+    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    let e = engine();
+    let c = MinMaxBuildCase::load("planar-shepherd").unwrap();
+    let d = c.character(20);
+    let history = d.build_history.as_ref().unwrap();
+    let before = d.build_at(8, history.events.len()).unwrap();
+    let after = d.build_at(9, history.events.len()).unwrap();
+    assert!(!pcgen_engine::effects::class_skill_names(&e.pack, &before).contains("knowledge (religion)"));
+    assert!(pcgen_engine::effects::class_skill_names(&e.pack, &after).contains("knowledge (religion)"));
+    let mut without_feat = after.clone();
+    without_feat.abilities.retain(|(_, name)| name != "Knowledge Devotion");
+    assert!(!pcgen_engine::effects::class_skill_names(&e.pack, &without_feat).contains("knowledge (religion)"));
+    let mut invalid = after.clone();
+    invalid.choices.insert("knowledge_devotion_skill".into(), "Use Magic Device".into());
+    assert!(!pcgen_engine::effects::class_skill_names(&e.pack, &invalid).contains("use magic device"));
+
+    let mut warlock = MinMaxBuildCase::load("hellfire-glaivelock").unwrap().character(20);
+    // A prestige advance cannot target a track that was never acquired.
+    warlock.advancement.iter_mut().find(|frame| frame.character_level == 11).unwrap()
+        .lanes[0].advances = vec!["Wizard".into()];
+    let mut errors = Vec::new();
+    pcgen_engine::magic::casting_levels(&e.pack, &warlock, &mut errors);
+    assert!(!errors.is_empty());
+    assert_eq!(e.pack.classes["Artificer"].spell_power, pcgen_core::SpellPowerType::Unknown);
+    assert_eq!(e.pack.classes["Artificer"].spell_slots[&5], vec![0, 3, 3, 1]);
+    assert_eq!(e.pack.classes["Beholder Mage"].spell_slots[&10], vec![6, 6, 6, 6, 6, 6, 6, 6, 6, 5]);
+    let incarnate = e.evaluate(&character("Incarnate", 20));
+    assert_eq!(incarnate.variables.get("IncarnateSoulmelds"), Some(&9));
+    assert_eq!(incarnate.variables.get("IncarnateEssentia"), Some(&28));
+    assert_eq!(incarnate.variables.get("IncarnateChakraBinds"), Some(&5));
 }

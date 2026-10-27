@@ -3600,6 +3600,16 @@ fn character_class_skills(
         }
         names.insert(lower);
     };
+    // Complete Champion p.60: choose one Knowledge skill as a permanent class skill.
+    if draft.abilities.iter().any(|(category, name)| {
+        category.eq_ignore_ascii_case("FEAT") && name.eq_ignore_ascii_case("Knowledge Devotion")
+    }) {
+        if let Some(skill) = draft.choices.get("knowledge_devotion_skill") {
+            if skill.starts_with("Knowledge (") && pack.skills.keys().any(|known| known.eq_ignore_ascii_case(skill)) {
+                add(skill, &mut names);
+            }
+        }
+    }
     if crate::divine_mind::magic_mantle_class_skill(draft) {add("Use Magic Device",&mut names);}
     for level in crate::engine::effective_class_levels(pack, draft) {
         if let Some(m) = crate::magic::class_magic(pack, &level.class_id) {

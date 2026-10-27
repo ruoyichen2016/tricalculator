@@ -22,6 +22,10 @@ pub struct MinMaxBuildCase {
     #[serde(default)]
     pub domains: Vec<String>,
     pub stats: BTreeMap<String, i32>,
+    #[serde(default)]
+    pub choices: BTreeMap<String, String>,
+    #[serde(default)]
+    pub acquisition_events: Vec<pcgen_core::build::BuildEvent>,
     pub skills: BTreeMap<String, f64>,
     #[serde(default)]
     pub active_states: Vec<String>,
@@ -53,6 +57,7 @@ impl MinMaxBuildCase {
             deity: self.deity.clone(),
             domains: self.domains.clone(),
             stats: self.stats.clone(),
+            choices: self.choices.clone(),
             skills: self.skills.clone(),
             active_states: self.active_states.clone(),
             spells: self
@@ -133,9 +138,30 @@ impl MinMaxBuildCase {
                 | ("rainbow-warsnake", "Abjurant Champion", _) => {
                     frame.lanes[0].advances.push("Warmage".into());
                 }
+                ("planar-shepherd", "Planar Shepherd" | "Contemplative", _) => {
+                    frame.lanes[0].advances.push("Druid".into());
+                }
+                ("hellfire-glaivelock", "Mindbender" | "Hellfire Warlock", _) => {
+                    frame.lanes[0].advances.push("Warlock".into());
+                }
+                ("malconvoker-summoner", "Master Specialist" | "Archmage", _)
+                | ("malconvoker-summoner", "Malconvoker", 2..=9) => {
+                    frame.lanes[0].advances.push("Wizard".into());
+                }
                 _ => {}
             }
             draft.advancement.push(frame);
+        }
+        if !self.acquisition_events.is_empty() {
+            use pcgen_core::build::{Acquisition, BuildEvent, BuildHistory};
+            let mut events: Vec<_> = self.feats.iter().filter(|(level, _)| *level <= through)
+                .map(|(level, name)| BuildEvent { level: *level, action: Acquisition::Feat { name: name.clone() } }).collect();
+            events.extend(self.acquisition_events.iter().filter(|event| event.level <= through).cloned());
+            events.sort_by_key(|event| event.level);
+            draft.build_history = Some(BuildHistory {
+                initial_stats: self.stats.clone(), initial_alignment: self.alignment.clone(),
+                recorded_through: 0, events,
+            });
         }
         draft
     }
@@ -154,7 +180,11 @@ impl Engine {
     pub fn audit_minmax_case(&self, id: &str) -> Result<MinMaxCaseReport, String> {
         let case = MinMaxBuildCase::load(id)?;
         let draft = case.character(case.levels.len() as u32);
-        let acquisition = self.audit_sequence(&draft, &case.feats);
+        let acquisition = if draft.build_history.is_some() {
+            self.audit_build(&draft)
+        } else {
+            self.audit_sequence(&draft, &case.feats)
+        };
         let snap = self.evaluate(&draft);
         let mut casting_errors = Vec::new();
         let tracks = crate::magic::casting_levels(&self.pack, &draft, &mut casting_errors);
@@ -816,6 +846,59 @@ impl Engine {
                     ],
                 )
             }
+            "planar-shepherd" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("PlanarWildShapeExSpSuQualities".into(), format!("Evaluated value: {}", snap.variables.get("PlanarWildShapeExSpSuQualities").copied().unwrap_or(0))),
+                    ("PlanarBubbleUses".into(), format!("Evaluated value: {}", snap.variables.get("PlanarBubbleUses").copied().unwrap_or(0))),
+                ],
+                vec!["Knowledge Devotion selects Knowledge (Religion) as a class skill before Contemplative entry. Boundary: Chosen plane traits, wild-shape forms and inherited abilities require DM adjudication.".into()],
+            ),
+            "hellfire-glaivelock" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("HellfireBlastBonusDice".into(), format!("Evaluated value: {}", snap.variables.get("HellfireBlastBonusDice").copied().unwrap_or(0))),
+                    ("HellfireShieldActive".into(), format!("Evaluated value: {}", snap.variables.get("HellfireShieldActive").copied().unwrap_or(0))),
+                    ("TelepathyRangeFeet".into(), format!("Evaluated value: {}", snap.variables.get("TelepathyRangeFeet").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Naberius must be bound; Constitution damage payment and recovery are table-adjudicated, not immunity to hellfire costs.".into()],
+            ),
+            "blastificer" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("ArtificerCraftReserve".into(), format!("Evaluated value: {}", snap.variables.get("ArtificerCraftReserve").copied().unwrap_or(0))),
+                    ("ArtificerItemCreationEffectiveLevel".into(), format!("Evaluated value: {}", snap.variables.get("ArtificerItemCreationEffectiveLevel").copied().unwrap_or(0))),
+                    ("MetamagicSpellTriggerActive".into(), format!("Evaluated value: {}", snap.variables.get("MetamagicSpellTriggerActive").copied().unwrap_or(0))),
+                    ("MetamagicSpellCompletionActive".into(), format!("Evaluated value: {}", snap.variables.get("MetamagicSpellCompletionActive").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Craft reserve uses the specified bounded formula; item prices, XP expenditure and wand charges require explicit inventory accounting.".into()],
+            ),
+            "bear-fist-brawler" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("FistOfTheForestConToAC".into(), format!("Evaluated value: {}", snap.variables.get("FistOfTheForestConToAC").copied().unwrap_or(0))),
+                    ("BearFormStrBonus".into(), format!("Evaluated value: {}", snap.variables.get("BearFormStrBonus").copied().unwrap_or(0))),
+                    ("BearFormConBonus".into(), format!("Evaluated value: {}", snap.variables.get("BearFormConBonus").copied().unwrap_or(0))),
+                    ("MorphicImmunities".into(), format!("Evaluated value: {}", snap.variables.get("MorphicImmunities").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Bear form, rage and unarmored CON-to-AC depend on explicitly adjudicated equipment and form state.".into()],
+            ),
+            "soulbow-zen-archer" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("MindArrowEnhancement".into(), format!("Evaluated value: {}", snap.variables.get("MindArrowEnhancement").copied().unwrap_or(0))),
+                    ("MindArrowWisToDamage".into(), format!("Evaluated value: {}", snap.variables.get("MindArrowWisToDamage").copied().unwrap_or(0))),
+                    ("PhaseArrowActive".into(), format!("Evaluated value: {}", snap.variables.get("PhaseArrowActive").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Mind-arrow attacks, phase targets and ammunition interactions require encounter context.".into()],
+            ),
+            "malconvoker-summoner" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("FiendishLegionExtraCreature".into(), format!("Evaluated value: {}", snap.variables.get("FiendishLegionExtraCreature").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Fiendish Legion adds one creature of the same kind; it doubles only a single-creature summon, and calling bargains require adjudication.".into()],
+            ),
             _ => return Err(format!("Unknown MinMax case `{id}`")),
         };
 
