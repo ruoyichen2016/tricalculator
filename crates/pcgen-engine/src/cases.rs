@@ -98,6 +98,12 @@ impl Engine {
             | "cragtop-bow-initiate"
             | "nightsong-exemplar-infiltrator"
             | "midnight-wyrm-savant"
+            | "sapphire-forgemaster-hierarch"
+            | "soulcaster-blood-magus"
+            | "sacred-fist-tattooed-monk"
+            | "knight-phantom-cavalier"
+            | "hospitaler-cavalier-champion"
+            | "blood-magus-skin-acolyte"
             => {
                 let r = self.audit_minmax_case(id)?;
                 (r.title, r.acquisition, r.claims, r.assumptions, "/build")

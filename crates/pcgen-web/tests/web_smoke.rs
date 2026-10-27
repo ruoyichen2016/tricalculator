@@ -1942,3 +1942,44 @@ async fn wave10_cases_and_full_class_tables_render() {
         assert!(html.contains(feature) && html.contains("Boundary:"), "{class}");
     }
 }
+
+#[tokio::test]
+async fn wave11_cases_and_full_class_tables_render() {
+    let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let router = app(WebConfig { data_root: workspace.clone(), cohort_root: workspace, characters_root: temp_characters_root("wave11") });
+    for (id, feature) in [
+        ("sapphire-forgemaster-hierarch", "SapphireHierarchSmiteChaosUses"),
+        ("soulcaster-blood-magus", "SoulcasterArcaneInvestmentBonusDC"),
+        ("sacred-fist-tattooed-monk", "SacredFistMonkProgressionLevel"),
+        ("knight-phantom-cavalier", "KnightPhantomPhantomSteedAspectTier"),
+        ("hospitaler-cavalier-champion", "HospitalerBonusFeats"),
+        ("blood-magus-skin-acolyte", "BloodMagusBloodComponentCasterLevelBonus"),
+    ] {
+        let response = router.clone().oneshot(Request::builder().uri(format!("/cases?case={id}")).body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(html.contains("Original acquisition audit"), "{id}");
+        assert!(html.contains(feature) && html.contains("Boundary:"), "{id}");
+        assert!(!html.contains("<script"));
+    }
+    for (class, max, feature) in [
+        ("Ironsoul%20Forgemaster", 10, "IronsoulForgemasterSecretsOfTheForgeBonus"),
+        ("Sapphire%20Hierarch", 10, "SapphireHierarchSmiteChaosUses"),
+        ("Soulcaster", 10, "SoulcasterArcaneInvestmentBonusDC"),
+        ("Sacred%20Fist", 10, "SacredFistMonkProgressionLevel"),
+        ("Tattooed%20Monk", 10, "TattooedMonkProgressionLevel"),
+        ("Knight%20Phantom", 10, "KnightPhantomPhantomSteedAspectTier"),
+        ("Hospitaler", 10, "HospitalerBonusFeats"),
+        ("Cavalier", 10, "CavalierDeadlyChargeUses"),
+        ("Blood%20Magus", 10, "BloodMagusBloodComponentCasterLevelBonus"),
+        ("Acolyte%20of%20the%20Skin", 10, "AcolyteOfTheSkinNaturalArmorBonus"),
+    ] {
+        let response = router.clone().oneshot(Request::builder().uri(format!("/classes?class={class}")).body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(html.contains(&format!("Max L{max}")) && html.contains(&format!("<tr><td>{max}</td>")), "{class}");
+        assert!(html.contains(feature) && html.contains("Boundary:"), "{class}");
+    }
+}

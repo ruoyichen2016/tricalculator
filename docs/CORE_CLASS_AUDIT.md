@@ -44,7 +44,7 @@ Every base class or prestige class added to the native rules database (`data/rul
 
 ---
 
-## 3. Verified Prestige Classes Inventory (120 Prestige Classes — Total 170 Full-Level Classes)
+## 3. Verified Prestige Classes Inventory (130 Prestige Classes — Total 180 Full-Level Classes)
 
 | Sourcebook | Prestige Classes | Rule Module | Status |
 |---|---|---|---|
@@ -161,7 +161,22 @@ Wave 10 brings the current verified inventory to **50 base + 120 prestige = 170 
 | Complete Adventurer p. 69 | Nightsong Enforcer | 1–10 | None |
 | Complete Adventurer p. 44 | Exemplar | 1–10 | None |
 
-## 4. Verified MinMax Forum / CharOp 20-Level Builds & Feats (60 Canonical Builds + 3 Diagnostic Cases)
+Wave 11 brings the current verified inventory to **50 base + 130 prestige = 180 full-level classes**, **102 MinMax module classes**, **153 unique MinMax feats**, and **66 canonical twenty-level builds + 3 diagnostic cases = 69 cases**. All ten new classes and twelve feats use `replaces_base: false` and registered source locators.
+
+| Source | New class | Levels | Advancement schedule |
+|---|---|---|---|
+| Magic of Incarnum p. 126 | Ironsoul Forgemaster | 1–10 | None |
+| Magic of Incarnum p. 136 | Sapphire Hierarch | 1–10 | divine: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 |
+| Magic of Incarnum p. 142 | Soulcaster | 1–10 | arcane: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 |
+| Complete Divine p. 59 | Sacred Fist | 1–10 | divine: 1, 2, 3, 5, 6, 7, 9, 10 |
+| Complete Warrior p. 82 | Tattooed Monk | 1–10 | None |
+| Five Nations p. 65 | Knight Phantom | 1–10 | arcane: 2, 3, 4, 5, 6, 7, 8, 9, 10 |
+| Complete Divine p. 48 | Hospitaler | 1–10 | divine: 1, 2, 4, 5, 7, 8, 10 |
+| Complete Warrior p. 19 | Cavalier | 1–10 | None |
+| Complete Arcane p. 26 | Blood Magus | 1–10 | arcane: 2, 3, 4, 6, 7, 8, 9, 10 |
+| Complete Arcane p. 19 | Acolyte of the Skin | 1–10 | arcane: 2, 4, 6, 8, 10 |
+
+## 4. Verified MinMax Forum / CharOp 20-Level Builds & Feats (66 Canonical Builds + 3 Diagnostic Cases)
 
 | Case ID | Build Name & 20-Level Progression | Key Mechanics & Feats Audited | Status |
 |---|---|---|---|
@@ -225,6 +240,12 @@ Wave 10 brings the current verified inventory to **50 base + 120 prestige = 170 
 | `cragtop-bow-initiate` | `Ranger 6 / Order of the Bow Initiate 9 / Cragtop Archer 5` | OrderOfTheBowRangedPrecisionDice = 5; OrderOfTheBowCloseCombatShotNoAoO = 1; OrderOfTheBowExtendedPrecisionFeet = 30 | Historical entries and numerical thresholds verified |
 | `nightsong-exemplar-infiltrator` | `Rogue 7 / Nightsong Enforcer 8 / Exemplar 5` | NightsongEnforcerSneakAttackDice = 3; NightsongEnforcerTeamworkBonus = 4; NightsongEnforcerOpportunistActive = 1 | Historical entries and numerical thresholds verified |
 | `midnight-wyrm-savant` | `Wizard 6 / Wyrm Wizard 10 / Shadow Adept 4` | WyrmWizardSpellResearchCount = 3; WyrmWizardKnowledgeOfTheWyrmBonus = 10; WyrmWizardDraconicSusurrusDCBonus = 2 | Historical entries and numerical thresholds verified |
+| `sapphire-forgemaster-hierarch` | `Cleric 3 / Incarnate 2 / Sapphire Hierarch 10 / Ironsoul Forgemaster 5` | SapphireHierarchSmiteChaosUses = 4; SapphireHierarchFavoredOfTheEidolonSR = 20; SapphireHierarchDamageReductionLaw = 6 | Historical entries and numerical thresholds verified |
+| `soulcaster-blood-magus` | `Wizard 5 / Soulcaster 10 / Blood Magus 5` | SoulcasterArcaneInvestmentBonusDC = 2; SoulcasterMagicalDistillationMaxEssentia = 3; SoulcasterChakraBindsUnlockedTier = 2 | Historical entries and numerical thresholds verified |
+| `sacred-fist-tattooed-monk` | `Monk 2 / Cleric 4 / Sacred Fist 10 / Tattooed Monk 4` | SacredFistMonkProgressionLevel = 10; SacredFistSacredFlameUses = 2; SacredFistInnerArmorBonus = 4 | Historical entries and numerical thresholds verified |
+| `knight-phantom-cavalier` | `Paladin 2 / Wizard 4 / Knight Phantom 10 / Cavalier 4` | KnightPhantomPhantomSteedAspectTier = 4; KnightPhantomBonusFeats = 2; KnightPhantomIncorporealGazeActive = 1 | Historical entries and numerical thresholds verified |
+| `hospitaler-cavalier-champion` | `Paladin 4 / Cleric 2 / Hospitaler 8 / Cavalier 6` | HospitalerBonusFeats = 2; HospitalerLayOnHandsStackLevel = 8; HospitalerRemoveDiseaseWeeklyUses = 2 | Historical entries and numerical thresholds verified |
+| `blood-magus-skin-acolyte` | `Wizard 5 / Blood Magus 10 / Acolyte of the Skin 5` | BloodMagusBloodComponentCasterLevelBonus = 1; BloodMagusScarificationSlotCount = 5; BloodMagusDurableCastingConcentrationBonus = 10 | Historical entries and numerical thresholds verified |
 | `joker` | **The Joker** (Diagnostic Counterexample) | Rejects arcane-only prestige advancements targeting divine Favored Soul | Verified (`joker_case`) |
 | `shadow-pounce` | **Shadow Pounce** (Crinti / Ruby Knight Vindicator) | Evaluates Shadow Pounce + Divine Impetus action economy | Verified (`martial_case`) |
 | `warforged-umbral` | **Warforged Umbral Disciple** | Evaluates Incarnum essentia pool & multiclass BAB | Verified (`incarnum_case`) |
@@ -311,3 +332,23 @@ Boundary: Totem Rager's requested feature counters do not advance the separate T
 Boundary: Off-list spell research, metamagic allocations, psionic focus and powers, Shadow Weave shields and doubles, religious ordination, javelin and hammer equipment, storm effects, terrain and range, pin grapples, precision attack actions, skill mastery selections and lent-talent targets require explicit character choices and encounter resolution.
 
 Verification covers all 92 module class tables, 141 feat registrations, 60 case summaries and case audits, recorded history frames at levels one through twenty, all new feature thresholds and casting schedules, unique sources against native rules and SRD basics, and native Web rendering. Historical entry proof is complete for the twelve new prestige entries; older approved Needs Ruling cases and missing legacy acquisition evidence retain their explicit limits. Replaying a legacy feat-only history does not invent missing skill, spell or choice evidence or certify every earlier entry. Full skill-point expenditure and spellbook costs retain existing bounded coverage limits.
+
+### Wave 11 qualification, shared essentia and boundaries
+
+All ten new prestige profiles preserve the exact requested chassis, class skills, listed requirements, advancement and thirty-nine feature formulas. Every level is sourced and has explicit bounded coverage. These are the requested campaign profiles, rather than a certification that every supplied number or abbreviated prerequisite matches the printed source. Unlisted racial, religious, regional, prior-death, ritual and special-training eligibility remains an explicit boundary.
+
+All six cases retain their requested twenty-level class proportions, feat inventory and numerical outcomes. Recorded skill increments and real spell acquisitions establish all twelve new initial prestige entries; tests reconstruct pre-entry history with `build_at` and require every modeled check to return `Some(true)`. The Sapphire Hierarch / Ironsoul case uses LN to satisfy Incarnate's actual alignment restriction, with the SRD `None` deity philosophy and Law/Knowledge domains. Cleric and Paladin retain separate casting tracks; Hospitaler advances only the recorded Cleric track.
+
+The user authorized exchanging the two Sacred Fist feat acquisition channels: Stunning Fist is the Monk-one bonus feat, Improved Grapple occupies an ordinary level-one feat slot, and Combat Reflexes remains the Monk-two bonus feat. Ordinary Stunning Fist requires BAB +8, so the originally requested channel could not satisfy Sacred Fist entry at character level seven with BAB +4. The exchange preserves all feats and levels without a prerequisite waiver or Needs Ruling. Improved Unarmed Strike remains a native Monk grant. Fiery Fist and Ki Blast are acquired only after their BAB thresholds. All six cases fit ordinary Human feat slots without another flaw.
+
+Cobalt Expertise, Sapphire Smite, Cobalt Charge and Incarnum Spellshaping each add one permanent point to the existing shared essentia pool. Pool tests cover each relevant case, the combined nine Wave 10/11 permanent grants, and Constitution failures. These points do not grant each feature its own copy of the pool. Knight Phantom and Hospitaler bonus feats have restricted Fighter feat pools at the requested counter thresholds; choosing them remains explicit.
+
+Boundary: Ironsoul equipment bonds, Sapphire smites and resistance, Soulcaster investment and distillation, chakra selections and capacity choices require explicit subsystem and encounter evidence; the requested feature counters do not infer an unspecified meldshaping advancement table or grant new soulmelds.
+
+Boundary: Sacred Fist and Tattooed Monk progression, Ascetic stacking and tattoos require actual contributing class levels and selected features; the flags do not create absent Paladin, Ranger or Ninja levels, spend Stunning Fist uses or execute fire fists and force orbs.
+
+Boundary: Phantom mounts, gaze targets, mounted full attacks and charge multipliers require actual mount movement, weapon identity and encounter geometry; Hospitaler healing and weekly disease removal require recorded resources and targets.
+
+Boundary: Blood-component caster-level bonuses remain conditional, so they do not alter the verified unconditional CL totals; scarification, bloodwalk, fiendish graft rituals, Acolyte ability changes and outsider symbiosis require explicit campaign choices and encounter resolution.
+
+Verification covers all 102 module class level tables, 153 feat registrations, 66 case summaries and case audits, recorded history frames through levels one to twenty, all new feature thresholds and casting schedules, unique registered rules and SRD-basics collision checks, feat prerequisite acceptance/rejection, and native Web rendering. The twelve Wave 11 prestige entries have complete modeled historical proof. Older approved Needs Ruling cases and missing legacy skill, spell or choice evidence retain their documented limits; replay does not invent missing evidence. Full skill-point expenditure, spellbook costs and open-world action execution retain existing bounded coverage.

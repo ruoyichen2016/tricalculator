@@ -7556,5 +7556,918 @@
         }
       }
     ]
+  },
+  "sapphire-forgemaster-hierarch": {
+    "id": "sapphire-forgemaster-hierarch",
+    "name": "The Sapphire Hierarch / Ironsoul Forgemaster",
+    "race_id": "Human",
+    "alignment": "LN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 18,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Knowledge (Arcana)": 4,
+      "Knowledge (Religion)": 4,
+      "Knowledge (The Planes)": 4,
+      "Craft (Armorsmithing)": 5,
+      "Craft (Weaponsmithing)": 5
+    },
+    "spells": [
+      {
+        "name": "Aid",
+        "level": 2,
+        "class_id": "Cleric"
+      }
+    ],
+    "levels": [
+      "Cleric",
+      "Cleric",
+      "Cleric",
+      "Incarnate",
+      "Incarnate",
+      "Sapphire Hierarch",
+      "Sapphire Hierarch",
+      "Sapphire Hierarch",
+      "Sapphire Hierarch",
+      "Sapphire Hierarch",
+      "Sapphire Hierarch",
+      "Sapphire Hierarch",
+      "Sapphire Hierarch",
+      "Sapphire Hierarch",
+      "Sapphire Hierarch",
+      "Ironsoul Forgemaster",
+      "Ironsoul Forgemaster",
+      "Ironsoul Forgemaster",
+      "Ironsoul Forgemaster",
+      "Ironsoul Forgemaster"
+    ],
+    "feats": [
+      [
+        1,
+        "Combat Expertise"
+      ],
+      [
+        1,
+        "Power Attack"
+      ],
+      [
+        3,
+        "Sapphire Smite"
+      ],
+      [
+        6,
+        "Cobalt Expertise"
+      ],
+      [
+        9,
+        "Cobalt Charge"
+      ],
+      [
+        12,
+        "Expanded Soulmeld Capacity"
+      ],
+      [
+        15,
+        "Open Lesser Chakra"
+      ],
+      [
+        18,
+        "Practiced Spellcaster (Cleric)"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (The Planes)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Craft (Armorsmithing)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Craft (Weaponsmithing)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Craft (Armorsmithing)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Craft (Weaponsmithing)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "spell",
+          "spell": {
+            "name": "Aid",
+            "level": 2,
+            "class_id": "Cleric",
+            "times_memorized": 0,
+            "book": null
+          }
+        }
+      }
+    ],
+    "deity": "None",
+    "domains": [
+      "Law",
+      "Knowledge"
+    ]
+  },
+  "soulcaster-blood-magus": {
+    "id": "soulcaster-blood-magus",
+    "name": "The Incarnum Soulcaster / Blood Magus",
+    "race_id": "Human",
+    "alignment": "LG",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 18,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Spellcraft": 4,
+      "Concentration": 4,
+      "Knowledge (Arcana)": 8
+    },
+    "spells": [
+      {
+        "name": "Scorching Ray",
+        "level": 2,
+        "class_id": "Wizard"
+      },
+      {
+        "name": "Dispel Magic",
+        "level": 3,
+        "class_id": "Wizard"
+      }
+    ],
+    "levels": [
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Soulcaster",
+      "Soulcaster",
+      "Soulcaster",
+      "Soulcaster",
+      "Soulcaster",
+      "Soulcaster",
+      "Soulcaster",
+      "Soulcaster",
+      "Soulcaster",
+      "Soulcaster",
+      "Blood Magus",
+      "Blood Magus",
+      "Blood Magus",
+      "Blood Magus",
+      "Blood Magus"
+    ],
+    "feats": [
+      [
+        1,
+        "Incarnum Spellshaping"
+      ],
+      [
+        1,
+        "Great Fortitude"
+      ],
+      [
+        3,
+        "Toughness"
+      ],
+      [
+        6,
+        "Expanded Soulmeld Capacity"
+      ],
+      [
+        9,
+        "Extend Spell"
+      ],
+      [
+        12,
+        "Open Lesser Chakra"
+      ],
+      [
+        15,
+        "Practiced Spellcaster (Wizard)"
+      ],
+      [
+        18,
+        "Open Greater Chakra"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "spell",
+          "spell": {
+            "name": "Scorching Ray",
+            "level": 2,
+            "class_id": "Wizard",
+            "times_memorized": 0,
+            "book": null
+          }
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "spell",
+          "spell": {
+            "name": "Dispel Magic",
+            "level": 3,
+            "class_id": "Wizard",
+            "times_memorized": 0,
+            "book": null
+          }
+        }
+      }
+    ]
+  },
+  "sacred-fist-tattooed-monk": {
+    "id": "sacred-fist-tattooed-monk",
+    "name": "The Sacred Fist / Tattooed Monk Ascetic",
+    "race_id": "Human",
+    "alignment": "LG",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 18,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Knowledge (Religion)": 8
+    },
+    "spells": [
+      {
+        "name": "Cure Light Wounds",
+        "level": 1,
+        "class_id": "Cleric"
+      }
+    ],
+    "levels": [
+      "Monk",
+      "Monk",
+      "Cleric",
+      "Cleric",
+      "Cleric",
+      "Cleric",
+      "Sacred Fist",
+      "Sacred Fist",
+      "Sacred Fist",
+      "Sacred Fist",
+      "Sacred Fist",
+      "Sacred Fist",
+      "Sacred Fist",
+      "Sacred Fist",
+      "Sacred Fist",
+      "Sacred Fist",
+      "Tattooed Monk",
+      "Tattooed Monk",
+      "Tattooed Monk",
+      "Tattooed Monk"
+    ],
+    "feats": [
+      [
+        1,
+        "Improved Grapple"
+      ],
+      [
+        1,
+        "Combat Casting"
+      ],
+      [
+        3,
+        "Endurance"
+      ],
+      [
+        6,
+        "Ascetic Knight"
+      ],
+      [
+        9,
+        "Ascetic Hunter"
+      ],
+      [
+        12,
+        "Fiery Fist"
+      ],
+      [
+        15,
+        "Ki Blast"
+      ],
+      [
+        18,
+        "Practiced Spellcaster (Cleric)"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "spell",
+          "spell": {
+            "name": "Cure Light Wounds",
+            "level": 1,
+            "class_id": "Cleric",
+            "times_memorized": 0,
+            "book": null
+          }
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 1
+        }
+      }
+    ],
+    "monk_bonus_feats": {
+      "1": "stunning_fist",
+      "2": "combat_reflexes"
+    },
+    "deity": "None",
+    "domains": [
+      "Law",
+      "Good"
+    ]
+  },
+  "knight-phantom-cavalier": {
+    "id": "knight-phantom-cavalier",
+    "name": "The Aundairian Knight Phantom / Cavalier Charger",
+    "race_id": "Human",
+    "alignment": "LG",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 18,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Ride": 6,
+      "Handle Animal": 4,
+      "Knowledge (Nobility and Royalty)": 4,
+      "Spellcraft": 4
+    },
+    "spells": [
+      {
+        "name": "Shield",
+        "level": 1,
+        "class_id": "Wizard"
+      }
+    ],
+    "levels": [
+      "Paladin",
+      "Paladin",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Knight Phantom",
+      "Knight Phantom",
+      "Knight Phantom",
+      "Knight Phantom",
+      "Knight Phantom",
+      "Knight Phantom",
+      "Knight Phantom",
+      "Knight Phantom",
+      "Knight Phantom",
+      "Knight Phantom",
+      "Cavalier",
+      "Cavalier",
+      "Cavalier",
+      "Cavalier"
+    ],
+    "feats": [
+      [
+        1,
+        "Mounted Combat"
+      ],
+      [
+        1,
+        "Ride-By Attack"
+      ],
+      [
+        3,
+        "Spirited Charge"
+      ],
+      [
+        6,
+        "Weapon Focus (Lance)"
+      ],
+      [
+        9,
+        "Power Attack"
+      ],
+      [
+        12,
+        "Cobalt Charge"
+      ],
+      [
+        15,
+        "Practiced Spellcaster (Wizard)"
+      ],
+      [
+        18,
+        "Extend Spell"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Ride",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Handle Animal",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Nobility and Royalty)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "choice",
+          "key": "Weapon Focus",
+          "value": "Lance"
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Ride",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "spell",
+          "spell": {
+            "name": "Shield",
+            "level": 1,
+            "class_id": "Wizard",
+            "times_memorized": 0,
+            "book": null
+          }
+        }
+      },
+      {
+        "level": 7,
+        "action": {
+          "kind": "skill",
+          "name": "Ride",
+          "ranks": 1
+        }
+      }
+    ],
+    "choices": {
+      "Weapon Focus": "Lance"
+    }
+  },
+  "hospitaler-cavalier-champion": {
+    "id": "hospitaler-cavalier-champion",
+    "name": "The Hospitaler / Cavalier Divine Lancer",
+    "race_id": "Human",
+    "alignment": "LG",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 18,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Ride": 6,
+      "Handle Animal": 5,
+      "Knowledge (Nobility and Royalty)": 4
+    },
+    "spells": [
+      {
+        "name": "Cure Light Wounds",
+        "level": 1,
+        "class_id": "Cleric"
+      }
+    ],
+    "levels": [
+      "Paladin",
+      "Paladin",
+      "Paladin",
+      "Paladin",
+      "Cleric",
+      "Cleric",
+      "Hospitaler",
+      "Hospitaler",
+      "Hospitaler",
+      "Hospitaler",
+      "Hospitaler",
+      "Hospitaler",
+      "Hospitaler",
+      "Hospitaler",
+      "Cavalier",
+      "Cavalier",
+      "Cavalier",
+      "Cavalier",
+      "Cavalier",
+      "Cavalier"
+    ],
+    "feats": [
+      [
+        1,
+        "Mounted Combat"
+      ],
+      [
+        1,
+        "Ride-By Attack"
+      ],
+      [
+        3,
+        "Spirited Charge"
+      ],
+      [
+        6,
+        "Weapon Focus (Lance)"
+      ],
+      [
+        9,
+        "Power Attack"
+      ],
+      [
+        12,
+        "Sapphire Smite"
+      ],
+      [
+        15,
+        "Cobalt Charge"
+      ],
+      [
+        18,
+        "Practiced Spellcaster (Cleric)"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Ride",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Handle Animal",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Nobility and Royalty)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "choice",
+          "key": "Weapon Focus",
+          "value": "Lance"
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Ride",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Handle Animal",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Ride",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "spell",
+          "spell": {
+            "name": "Cure Light Wounds",
+            "level": 1,
+            "class_id": "Cleric",
+            "times_memorized": 0,
+            "book": null
+          }
+        }
+      }
+    ],
+    "choices": {
+      "Weapon Focus": "Lance"
+    },
+    "deity": "None",
+    "domains": [
+      "Law",
+      "Good"
+    ]
+  },
+  "blood-magus-skin-acolyte": {
+    "id": "blood-magus-skin-acolyte",
+    "name": "The Blood Magus / Acolyte of the Skin Fiend-Binder",
+    "race_id": "Human",
+    "alignment": "TN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 18,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Concentration": 4,
+      "Knowledge (The Planes)": 5
+    },
+    "spells": [
+      {
+        "name": "Dispel Magic",
+        "level": 3,
+        "class_id": "Wizard"
+      }
+    ],
+    "levels": [
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Blood Magus",
+      "Blood Magus",
+      "Blood Magus",
+      "Blood Magus",
+      "Blood Magus",
+      "Blood Magus",
+      "Blood Magus",
+      "Blood Magus",
+      "Blood Magus",
+      "Blood Magus",
+      "Acolyte of the Skin",
+      "Acolyte of the Skin",
+      "Acolyte of the Skin",
+      "Acolyte of the Skin",
+      "Acolyte of the Skin"
+    ],
+    "feats": [
+      [
+        1,
+        "Great Fortitude"
+      ],
+      [
+        1,
+        "Toughness"
+      ],
+      [
+        3,
+        "Improved Unarmed Strike"
+      ],
+      [
+        6,
+        "Ascetic Stalker"
+      ],
+      [
+        9,
+        "Incarnum Spellshaping"
+      ],
+      [
+        12,
+        "Expanded Soulmeld Capacity"
+      ],
+      [
+        15,
+        "Open Lesser Chakra"
+      ],
+      [
+        18,
+        "Practiced Spellcaster (Wizard)"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (The Planes)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (The Planes)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "spell",
+          "spell": {
+            "name": "Dispel Magic",
+            "level": 3,
+            "class_id": "Wizard",
+            "times_memorized": 0,
+            "book": null
+          }
+        }
+      }
+    ]
   }
 }

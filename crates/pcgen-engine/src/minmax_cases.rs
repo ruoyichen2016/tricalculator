@@ -264,6 +264,18 @@ impl MinMaxBuildCase {
                 ("stormlord-hammer-moradin", "Stormlord", _) => {
                     frame.lanes[0].advances.push("Cleric".into());
                 }
+                ("sapphire-forgemaster-hierarch", "Sapphire Hierarch", _)
+                | ("sacred-fist-tattooed-monk", "Sacred Fist", 1..=3 | 5..=7 | 9..=10)
+                | ("hospitaler-cavalier-champion", "Hospitaler", 1 | 2 | 4 | 5 | 7 | 8 | 10) => {
+                    frame.lanes[0].advances.push("Cleric".into());
+                }
+                ("soulcaster-blood-magus", "Soulcaster", _)
+                | ("soulcaster-blood-magus", "Blood Magus", 2..=4 | 6..=10)
+                | ("knight-phantom-cavalier", "Knight Phantom", 2..=10)
+                | ("blood-magus-skin-acolyte", "Blood Magus", 2..=4 | 6..=10)
+                | ("blood-magus-skin-acolyte", "Acolyte of the Skin", 2 | 4 | 6 | 8 | 10) => {
+                    frame.lanes[0].advances.push("Wizard".into());
+                }
                 _ => {}
             }
             draft.advancement.push(frame);
@@ -1463,6 +1475,86 @@ impl Engine {
                     ("AzureToughnessBonusEssentia".into(), format!("Evaluated value: {}", snap.variables.get("AzureToughnessBonusEssentia").copied().unwrap_or(0))),
                 ],
                 vec!["Boundary: Permanent essentia grants are distinct from temporary infusion; actual psionic focus, powers, metamagic allocations, off-list spell selections and Shadow Weave effects require explicit subsystem and encounter evidence.".into()],
+            ),
+            "sapphire-forgemaster-hierarch" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("SapphireHierarchSmiteChaosUses".into(), format!("Evaluated value: {}", snap.variables.get("SapphireHierarchSmiteChaosUses").copied().unwrap_or(0))),
+                    ("SapphireHierarchFavoredOfTheEidolonSR".into(), format!("Evaluated value: {}", snap.variables.get("SapphireHierarchFavoredOfTheEidolonSR").copied().unwrap_or(0))),
+                    ("SapphireHierarchDamageReductionLaw".into(), format!("Evaluated value: {}", snap.variables.get("SapphireHierarchDamageReductionLaw").copied().unwrap_or(0))),
+                    ("SapphireHierarchTimelessBodyActive".into(), format!("Evaluated value: {}", snap.variables.get("SapphireHierarchTimelessBodyActive").copied().unwrap_or(0))),
+                    ("IronsoulForgemasterSecretsOfTheForgeBonus".into(), format!("Evaluated value: {}", snap.variables.get("IronsoulForgemasterSecretsOfTheForgeBonus").copied().unwrap_or(0))),
+                    ("IronsoulForgemasterShieldBondEnergyResistance".into(), format!("Evaluated value: {}", snap.variables.get("IronsoulForgemasterShieldBondEnergyResistance").copied().unwrap_or(0))),
+                    ("IronsoulForgemasterArmorBondDR".into(), format!("Evaluated value: {}", snap.variables.get("IronsoulForgemasterArmorBondDR").copied().unwrap_or(0))),
+                    ("IronsoulForgemasterForgeLoreMaxChakraTier".into(), format!("Evaluated value: {}", snap.variables.get("IronsoulForgemasterForgeLoreMaxChakraTier").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Bond equipment, essentia allocations, smite targets, law DR bypass and eidolon SR require explicit encounter evidence; no unspecified dual meldshaping progression is inferred.".into()],
+            ),
+            "soulcaster-blood-magus" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("SoulcasterArcaneInvestmentBonusDC".into(), format!("Evaluated value: {}", snap.variables.get("SoulcasterArcaneInvestmentBonusDC").copied().unwrap_or(0))),
+                    ("SoulcasterMagicalDistillationMaxEssentia".into(), format!("Evaluated value: {}", snap.variables.get("SoulcasterMagicalDistillationMaxEssentia").copied().unwrap_or(0))),
+                    ("SoulcasterChakraBindsUnlockedTier".into(), format!("Evaluated value: {}", snap.variables.get("SoulcasterChakraBindsUnlockedTier").copied().unwrap_or(0))),
+                    ("BloodMagusBloodComponentCasterLevelBonus".into(), format!("Evaluated value: {}", snap.variables.get("BloodMagusBloodComponentCasterLevelBonus").copied().unwrap_or(0))),
+                    ("BloodMagusScarificationSlotCount".into(), format!("Evaluated value: {}", snap.variables.get("BloodMagusScarificationSlotCount").copied().unwrap_or(0))),
+                    ("BloodMagusDurableCastingConcentrationBonus".into(), format!("Evaluated value: {}", snap.variables.get("BloodMagusDurableCastingConcentrationBonus").copied().unwrap_or(0))),
+                    ("BloodMagusDamageReduction".into(), format!("Evaluated value: {}", snap.variables.get("BloodMagusDamageReduction").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Soulcaster chakra and distillation counters require actual allocation and soulmeld choices; blood components do not add an unconditional caster-level bonus and scarification or bloodwalk requires explicit targets.".into()],
+            ),
+            "sacred-fist-tattooed-monk" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("SacredFistMonkProgressionLevel".into(), format!("Evaluated value: {}", snap.variables.get("SacredFistMonkProgressionLevel").copied().unwrap_or(0))),
+                    ("SacredFistSacredFlameUses".into(), format!("Evaluated value: {}", snap.variables.get("SacredFistSacredFlameUses").copied().unwrap_or(0))),
+                    ("SacredFistInnerArmorBonus".into(), format!("Evaluated value: {}", snap.variables.get("SacredFistInnerArmorBonus").copied().unwrap_or(0))),
+                    ("TattooedMonkProgressionLevel".into(), format!("Evaluated value: {}", snap.variables.get("TattooedMonkProgressionLevel").copied().unwrap_or(0))),
+                    ("TattooedMonkTattooCount".into(), format!("Evaluated value: {}", snap.variables.get("TattooedMonkTattooCount").copied().unwrap_or(0))),
+                    ("FieryFistFireDamageDice".into(), format!("Evaluated value: {}", snap.variables.get("FieryFistFireDamageDice").copied().unwrap_or(0))),
+                    ("KiBlastForceOrbDice".into(), format!("Evaluated value: {}", snap.variables.get("KiBlastForceOrbDice").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: User-authorized swap takes Stunning Fist from Monk one and Improved Grapple as a general feat; stacking feats and tattoos expose counters and do not invent absent Paladin or Ranger class levels.".into()],
+            ),
+            "knight-phantom-cavalier" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("KnightPhantomPhantomSteedAspectTier".into(), format!("Evaluated value: {}", snap.variables.get("KnightPhantomPhantomSteedAspectTier").copied().unwrap_or(0))),
+                    ("KnightPhantomBonusFeats".into(), format!("Evaluated value: {}", snap.variables.get("KnightPhantomBonusFeats").copied().unwrap_or(0))),
+                    ("KnightPhantomIncorporealGazeActive".into(), format!("Evaluated value: {}", snap.variables.get("KnightPhantomIncorporealGazeActive").copied().unwrap_or(0))),
+                    ("CavalierDeadlyChargeUses".into(), format!("Evaluated value: {}", snap.variables.get("CavalierDeadlyChargeUses").copied().unwrap_or(0))),
+                    ("CavalierMountedWeaponBonus".into(), format!("Evaluated value: {}", snap.variables.get("CavalierMountedWeaponBonus").copied().unwrap_or(0))),
+                    ("CavalierUnstoppableChargeMultiplier".into(), format!("Evaluated value: {}", snap.variables.get("CavalierUnstoppableChargeMultiplier").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Phantom mount aspects and gaze targets require encounter resolution; bonus feat choices and mounted-charge multipliers require selected mounts, weapons and actual movement.".into()],
+            ),
+            "hospitaler-cavalier-champion" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("HospitalerBonusFeats".into(), format!("Evaluated value: {}", snap.variables.get("HospitalerBonusFeats").copied().unwrap_or(0))),
+                    ("HospitalerLayOnHandsStackLevel".into(), format!("Evaluated value: {}", snap.variables.get("HospitalerLayOnHandsStackLevel").copied().unwrap_or(0))),
+                    ("HospitalerRemoveDiseaseWeeklyUses".into(), format!("Evaluated value: {}", snap.variables.get("HospitalerRemoveDiseaseWeeklyUses").copied().unwrap_or(0))),
+                    ("CavalierDeadlyChargeUses".into(), format!("Evaluated value: {}", snap.variables.get("CavalierDeadlyChargeUses").copied().unwrap_or(0))),
+                    ("CavalierMountedWeaponBonus".into(), format!("Evaluated value: {}", snap.variables.get("CavalierMountedWeaponBonus").copied().unwrap_or(0))),
+                    ("CavalierUnstoppableChargeMultiplier".into(), format!("Evaluated value: {}", snap.variables.get("CavalierUnstoppableChargeMultiplier").copied().unwrap_or(0))),
+                    ("CavalierFullMountedAttackActive".into(), format!("Evaluated value: {}", snap.variables.get("CavalierFullMountedAttackActive").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Hospitaler healing resources and mounted attacks require explicit targets and movement; Paladin and Cleric remain distinct casting tracks and only Cleric receives the recorded advancement.".into()],
+            ),
+            "blood-magus-skin-acolyte" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("BloodMagusBloodComponentCasterLevelBonus".into(), format!("Evaluated value: {}", snap.variables.get("BloodMagusBloodComponentCasterLevelBonus").copied().unwrap_or(0))),
+                    ("BloodMagusScarificationSlotCount".into(), format!("Evaluated value: {}", snap.variables.get("BloodMagusScarificationSlotCount").copied().unwrap_or(0))),
+                    ("BloodMagusDurableCastingConcentrationBonus".into(), format!("Evaluated value: {}", snap.variables.get("BloodMagusDurableCastingConcentrationBonus").copied().unwrap_or(0))),
+                    ("BloodMagusDamageReduction".into(), format!("Evaluated value: {}", snap.variables.get("BloodMagusDamageReduction").copied().unwrap_or(0))),
+                    ("BloodMagusBloodwalkActive".into(), format!("Evaluated value: {}", snap.variables.get("BloodMagusBloodwalkActive").copied().unwrap_or(0))),
+                    ("AcolyteOfTheSkinNaturalArmorBonus".into(), format!("Evaluated value: {}", snap.variables.get("AcolyteOfTheSkinNaturalArmorBonus").copied().unwrap_or(0))),
+                    ("AcolyteOfTheSkinDexBonus".into(), format!("Evaluated value: {}", snap.variables.get("AcolyteOfTheSkinDexBonus").copied().unwrap_or(0))),
+                    ("AcolyteOfTheSkinConBonus".into(), format!("Evaluated value: {}", snap.variables.get("AcolyteOfTheSkinConBonus").copied().unwrap_or(0))),
+                    ("AcolyteOfTheSkinIntBonus".into(), format!("Evaluated value: {}", snap.variables.get("AcolyteOfTheSkinIntBonus").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Fiendish skin and blood features expose the requested counters; actual ability changes, graft rituals, subtype effects, blood components and bloodwalk need explicit campaign and encounter evidence.".into()],
             ),
             _ => return Err(format!("Unknown MinMax case `{id}`")),
         };

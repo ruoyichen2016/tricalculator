@@ -125,7 +125,7 @@ impl Engine {
         // Permanent grants share the same pool. Temporary rage/infusion
         // counters deliberately do not become unconditional essentia.
         let state = crate::apply_effects(&self.pack, d);
-        let permanent = ["CobaltRageBonusEssentia", "AzureToughnessBonusEssentia", "CobaltPowerBonusEssentia", "MidnightAugmentationBonusEssentia", "MidnightMetamagicBonusEssentia"]
+        let permanent = ["CobaltRageBonusEssentia", "AzureToughnessBonusEssentia", "CobaltPowerBonusEssentia", "MidnightAugmentationBonusEssentia", "MidnightMetamagicBonusEssentia", "CobaltExpertiseBonusEssentia", "SapphireSmiteBonusEssentia", "CobaltChargeBonusEssentia", "IncarnumSpellshapingBonusEssentia"]
             .iter().map(|name| state.variables.get(*name).copied().unwrap_or(0).max(0) as u32).sum::<u32>();
         if permanent > 0 {
             if con < 13 { s.errors.push("Incarnum bonus-essentia feats require CON 13".into()); }

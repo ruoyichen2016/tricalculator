@@ -84,6 +84,12 @@ pub(super) async fn page(
         ("cragtop-bow-initiate", "The Cragtop Bow Initiate Sniper"),
         ("nightsong-exemplar-infiltrator", "The Nightsong Enforcer / Exemplar Infiltrator"),
         ("midnight-wyrm-savant", "The Midnight Incarnum Wyrm Savant"),
+        ("sapphire-forgemaster-hierarch", "The Sapphire Hierarch / Ironsoul Forgemaster"),
+        ("soulcaster-blood-magus", "The Incarnum Soulcaster / Blood Magus"),
+        ("sacred-fist-tattooed-monk", "The Sacred Fist / Tattooed Monk Ascetic"),
+        ("knight-phantom-cavalier", "The Aundairian Knight Phantom / Cavalier Charger"),
+        ("hospitaler-cavalier-champion", "The Hospitaler / Cavalier Divine Lancer"),
+        ("blood-magus-skin-acolyte", "The Blood Magus / Acolyte of the Skin Fiend-Binder"),
 
     ] {
         let _ = write!(
