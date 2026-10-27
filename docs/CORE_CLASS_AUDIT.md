@@ -44,7 +44,7 @@ Every base class or prestige class added to the native rules database (`data/rul
 
 ---
 
-## 3. Verified Prestige Classes Inventory (90 Prestige Classes — Total 140 Full-Level Classes)
+## 3. Verified Prestige Classes Inventory (100 Prestige Classes — Total 150 Full-Level Classes)
 
 | Sourcebook | Prestige Classes | Rule Module | Status |
 |---|---|---|---|
@@ -116,7 +116,22 @@ Wave 7 preserves unique class identities: Dweomerkeeper, Telflammar Shadowlord a
 
 The last four support classes reconcile duplicate names in the requested Wave 7 list and supply the supermount/music/throwing support referenced by its builds. Together the inventory contains **50 base + 90 prestige = 140 unique verified full-level classes**, with **62 MinMax module classes**; Seeker of the Song is audited separately through every level.
 
-## 4. Verified MinMax Forum / CharOp 20-Level Builds & Feats (42 Canonical Builds + 3 Diagnostic Cases)
+Wave 8 adds ten unique prestige classes, bringing the current inventory to **50 base + 100 prestige = 150 full-level classes**. The MinMax module now contains **72 classes and 117 feats**; the canonical fixture registry contains **48 twenty-level builds**, alongside the three diagnostic cases. All 22 new definitions use `replaces_base: false` and source keys with nonempty locators.
+
+| Source | New class | Levels | Casting/manifesting schedule |
+|---|---|---|---|
+| Races of the Wild p. 108 | Arcane Hierophant | 1–10 | arcane: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10; divine: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 |
+| Frostburn p. 58 | Frost Mage | 1–10 | any: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 |
+| Complete Arcane p. 37 | Fatespinner | 1–5 | arcane: 1, 2, 3, 4 |
+| Complete Arcane p. 68 | Wild Mage | 1–10 | arcane: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 |
+| Player's Guide to Eberron p. 142 | Revenant Blade | 1–5 | None |
+| Complete Warrior p. 30 | Exotic Weapon Master | 1–3 | None |
+| Complete Adventurer p. 81 | Tempest | 1–5 | None |
+| Complete Psionic p. 18 | Anarchic Initiate | 1–10 | psionic: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 |
+| Mind's Eye Web Enhancement Constructor prestige class | Constructor | 1–10 | psionic: 2, 3, 4, 5, 6, 7, 8, 9, 10 |
+| Expanded Psionics Handbook p. 155 | War Mind | 1–10 | psionic: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 |
+
+## 4. Verified MinMax Forum / CharOp 20-Level Builds & Feats (48 Canonical Builds + 3 Diagnostic Cases)
 
 | Case ID | Build Name & 20-Level Progression | Key Mechanics & Feats Audited | Status |
 |---|---|---|---|
@@ -162,6 +177,12 @@ The last four support classes reconcile duplicate names in the requested Wave 7 
 | `supermount-halfling-outrider` | `Paladin 5 / Beastmaster 1 / Wild Plains Outrider 3 / Halfling Outrider 10 / Ranger 1` | BAB +20; mount advancement +10, defensive riding +4, full mounted attack; Beastmaster effective druid level 4 | Bounded numerical audit; see Wave 7 boundaries |
 | `sand-shaper-dry-lich` | `Wizard 3 / Cleric 3 / Geomancer 2 / Sand Shaper 2 / Walker in the Waste 10` | Desert Insight 25, desiccating touch 5d6, sand golem and dry lich flags, searing resistance flag; Alternative Source Spell entry requires evidence | Bounded numerical audit; see Wave 7 boundaries |
 | `thrallherd-mind-controller` | `Psion 10 / Thrallherd 10` | Psion progression 18 / ML 20 with Practiced Manifester; 280 base PP plus 50 INT bonus; two thralls, superior dominate, Mindsight 100 ft | Bounded numerical audit; see Wave 7 boundaries |
+| `arcane-hierophant-theurge` | `Druid 3 / Wizard 3 / Mystic Theurge 4 / Arcane Hierophant 10` | BAB +12; Druid and Wizard progression 17 / CL 20, both ninth-level slots; companion-familiar 10, channel uses 5 | Recorded entry prerequisites verified; bounded feature execution |
+| `frost-mage-cryomancer` | `Wizard 5 / Frost Mage 10 / Archmage 5` | BAB +9; Wizard progression 20 / CL 20; armor +4, knowledge rank 4, cold immunity | Recorded entry prerequisites verified; bounded feature execution |
+| `wild-fatespinner-savant` | `Wizard 5 / Wild Mage 10 / Fatespinner 5` | BAB +9; Wizard progression 19 / CL 20; deflector 3, spin 5, seal penalty 10 | Recorded entry prerequisites verified; bounded feature execution |
+| `revenant-tempest-whirlwind` | `Ranger 6 / Exotic Weapon Master 3 / Revenant Blade 5 / Tempest 5 / Fighter 1` | BAB +20; stunts 3, ancestry 3, giant slayer +4, tempest defense +3 | Recorded entry prerequisites verified; bounded feature execution |
+| `anarchic-constructor-savant` | `Psion 5 / Anarchic Initiate 10 / Constructor 5` | BAB +12; Psion progression 19 / ML 20; 311 base PP, 361 with INT bonus; complete breach | Recorded entry prerequisites verified; bounded feature execution |
+| `warmind-sweeping-slayer` | `Ranger 2 / Psychic Warrior 4 / War Mind 10 / Slayer 4` | BAB +19; Psychic Warrior progression 17 / ML 20, sixth-level powers; chains +4, DR 3, sweep flag, force 10 dice | Recorded entry prerequisites verified; bounded feature execution |
 | `joker` | **The Joker** (Diagnostic Counterexample) | Rejects arcane-only prestige advancements targeting divine Favored Soul | Verified (`joker_case`) |
 | `shadow-pounce` | **Shadow Pounce** (Crinti / Ruby Knight Vindicator) | Evaluates Shadow Pounce + Divine Impetus action economy | Verified (`martial_case`) |
 | `warforged-umbral` | **Warforged Umbral Disciple** | Evaluates Incarnum essentia pool & multiclass BAB | Verified (`incarnum_case`) |
@@ -196,3 +217,19 @@ Virtuoso loses its first casting advance and then advances arcane casting at 2�
 The requested Shadow Pouncer has BAB **+15** (1 + 2 + 5 + 3 + 4), rather than +16, and cannot legally enter Master Thrower after only four base levels: BAB is +3 and Sleight of Hand's cross-class cap is 3.5 ranks. The **shared strict acquisition audit still rejects both requirements**. Its case report preserves those exact rejected decisions in the claims and labels only those named entry gates **Needs Ruling**, with an explicit pending annotation; it does not mark them satisfied or claim a DM has approved them. All other failed decisions remain errors. Thus zero errors in a conditional case report is not a certificate of legal entry. The supermount's actual BAB is **+20**, not +19. Mystic Theurge early entry, Sublime Chord Perform/training, Alternative Source Spell conversion, companion identity, teleport attacks, environmental effects and dry-lich costs retain their explicit evidence/ruling boundaries.
 
 The user confirmed retaining unique registrations while supplementing the duplicate names, and retaining the requested twenty-level sequences with explicit pending DM entry rulings. The Suel case now also displays a **Needs Ruling** decision for Sublime Chord entry at level 16: its pre-entry Perform cross-class cap is 9 ranks, while the required 13 ranks lack a recorded class-skill source. This is added evidence disclosure, not an approved ruling or an alteration to the strict validator.
+
+### Wave 8 qualification and mechanical boundaries
+
+The six new cases retain their exact twenty-level class proportions. Acquisition histories record skill rank increments before prestige entry and actual spell learning at castable levels. The imported Mystic Theurge and Archmage profile entities previously had no entry conditions; optional native profile requirements now attach their actual modeled gates. Archmage counts distinct schools, and parameterized Skill Focus/Spell Focus selections keep their base feat category while remaining distinct choices. Entry tests reconstruct these histories and require every modeled requirement to return `Some(true)` for all thirteen prestige entries, including Mystic Theurge at 7, Arcane Hierophant at 11, and Archmage at 16. The cryomancer records fifth-level spells from at least five schools plus Finger of Death at seventh level; no entry ruling is substituted for those spells.
+
+Wizard 5 bonus metamagic selections use the new `pool_feat` acquisition, which preserves the selected restricted pool during history replay and checks its capacity, feat prerequisites and eligibility. Piercing Cold and Persistent Spell use Wizard Feat; the Ranger 6 two-weapon build records its Ranger 2 combat style, which supplies Two-Weapon Fighting and Improved Two-Weapon Fighting. These are not charged against ordinary character-level feat slots. Parameterized selections such as Spell Focus (Evocation) now correctly spend one slot in their chosen pool. Other slot allocation, full skill point expenditure and spellbook acquisition costs remain within the existing acquisition-audit coverage limits.
+
+These are the explicitly requested Wave 8 campaign profiles, not a certification that every supplied number or prerequisite matches the printed class. Their chassis, listed prerequisites, advancement and formula thresholds follow the objective exactly. In particular, Frost Mage uses the requested d6/good Fortitude and requested feature timing, Wild Mage uses the requested good Will/four skill points, Revenant Blade uses the requested d10/good Fortitude and Reflex, Constructor uses the requested d6/three-quarter BAB/two skill points and 2–10 advancement, and War Mind uses an existing Psychic Warrior manifesting track rather than its printed independent power table. Unmodeled printed eligibility (such as regional identity, special training, and some feats) is not silently certified by passing the modeled predicates.
+
+Boundary: Druid 3 provides no wild shape, so the requested Arcane Hierophant case records Natural Spell without claiming that its complete feat qualification or use is legal unless a separate wild-shape source is acquired; this does not waive any modeled prestige-entry requirement.
+
+Boundary: Companion identity, construct menu selections, ancestral and exotic-weapon stunt choices, cold-environment conditions, random wild-magic rolls, fate rerolls, planar breaches, activated chains and sweeping target geometry require explicit choices and encounter resolution; class variables expose the requested numerical limits and flags rather than executing those open-world effects.
+
+The Fatespinner loses level-five casting and Constructor loses level-one manifesting. Practiced Spellcaster/Manifester increases CL/ML up to total Hit Dice but never effective progression, slots, power grade or base power points. Tests separately remove Practiced Manifester to verify Psion 19 and Psychic Warrior 17, verify maximum power grades 9 and 6, and check 311 base Psion PP plus the INT 20 bonus at ML 20.
+
+Wave 8 verification covers every class level for all 72 module classes, all 117 registered feats, all 48 canonical case summaries, signature-feature thresholds, advancement schedules, source uniqueness against native modules and SRD basics, historical entries, and native Web case/class rendering. `PowerAttackMax` now resolves the stable BAB used by prerequisites so the War Mind entry check can evaluate a real recorded Power Attack acquisition without an unknown-variable diagnostic.

@@ -394,7 +394,158 @@
             }
           }
         ]
-      }
+      },
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Arcana)",
+                "is_type": false,
+                "min_ranks": 15
+              },
+              {
+                "name": "Spellcraft",
+                "is_type": false,
+                "min_ranks": 15
+              }
+            ],
+            "min_count": 2
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Skill Focus (Spellcraft)"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Spell Focus"
+              }
+            ],
+            "excluded": [],
+            "min_count": 2
+          }
+        },
+        {
+          "spell_type": {
+            "specs": [
+              {
+                "spell_type": "Arcane",
+                "min_level": 7
+              }
+            ],
+            "count": 1
+          }
+        },
+        {
+          "at_least": {
+            "n": 5,
+            "items": [
+              {
+                "spell_school": {
+                  "specs": [
+                    {
+                      "school": "Abjuration",
+                      "min_level": 5
+                    }
+                  ],
+                  "count": 1
+                }
+              },
+              {
+                "spell_school": {
+                  "specs": [
+                    {
+                      "school": "Conjuration",
+                      "min_level": 5
+                    }
+                  ],
+                  "count": 1
+                }
+              },
+              {
+                "spell_school": {
+                  "specs": [
+                    {
+                      "school": "Divination",
+                      "min_level": 5
+                    }
+                  ],
+                  "count": 1
+                }
+              },
+              {
+                "spell_school": {
+                  "specs": [
+                    {
+                      "school": "Enchantment",
+                      "min_level": 5
+                    }
+                  ],
+                  "count": 1
+                }
+              },
+              {
+                "spell_school": {
+                  "specs": [
+                    {
+                      "school": "Evocation",
+                      "min_level": 5
+                    }
+                  ],
+                  "count": 1
+                }
+              },
+              {
+                "spell_school": {
+                  "specs": [
+                    {
+                      "school": "Illusion",
+                      "min_level": 5
+                    }
+                  ],
+                  "count": 1
+                }
+              },
+              {
+                "spell_school": {
+                  "specs": [
+                    {
+                      "school": "Necromancy",
+                      "min_level": 5
+                    }
+                  ],
+                  "count": 1
+                }
+              },
+              {
+                "spell_school": {
+                  "specs": [
+                    {
+                      "school": "Transmutation",
+                      "min_level": 5
+                    }
+                  ],
+                  "count": 1
+                }
+              }
+            ]
+          }
+        }
+      ]
     },
     "Assassin": {
       "source": "dmg_prestige",
@@ -1705,7 +1856,48 @@
             }
           }
         ]
-      }
+      },
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Arcana)",
+                "is_type": false,
+                "min_ranks": 6
+              },
+              {
+                "name": "Knowledge (Religion)",
+                "is_type": false,
+                "min_ranks": 6
+              }
+            ],
+            "min_count": 2
+          }
+        },
+        {
+          "spell_type": {
+            "specs": [
+              {
+                "spell_type": "Arcane",
+                "min_level": 2
+              }
+            ],
+            "count": 1
+          }
+        },
+        {
+          "spell_type": {
+            "specs": [
+              {
+                "spell_type": "Divine",
+                "min_level": 2
+              }
+            ],
+            "count": 1
+          }
+        }
+      ]
     },
     "Shadowdancer": {
       "source": "dmg_prestige",

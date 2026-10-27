@@ -3621,5 +3621,1466 @@
         "Expanded Knowledge"
       ]
     ]
+  },
+  "arcane-hierophant-theurge": {
+    "id": "arcane-hierophant-theurge",
+    "name": "The Dual-9s Arcane Hierophant Companion-Familiar",
+    "race_id": "Human",
+    "alignment": "TN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Knowledge (Nature)": 8,
+      "Knowledge (Arcana)": 8,
+      "Knowledge (Religion)": 6,
+      "Spellcraft": 8
+    },
+    "active_states": [],
+    "spells": [
+      {
+        "name": "Barkskin",
+        "level": 2,
+        "class_id": "Druid"
+      },
+      {
+        "name": "Web",
+        "level": 2,
+        "class_id": "Wizard"
+      }
+    ],
+    "levels": [
+      "Druid",
+      "Druid",
+      "Druid",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Mystic Theurge",
+      "Mystic Theurge",
+      "Mystic Theurge",
+      "Mystic Theurge",
+      "Arcane Hierophant",
+      "Arcane Hierophant",
+      "Arcane Hierophant",
+      "Arcane Hierophant",
+      "Arcane Hierophant",
+      "Arcane Hierophant",
+      "Arcane Hierophant",
+      "Arcane Hierophant",
+      "Arcane Hierophant",
+      "Arcane Hierophant"
+    ],
+    "feats": [
+      [
+        1,
+        "Spell Focus (Conjuration)"
+      ],
+      [
+        1,
+        "Augment Summoning"
+      ],
+      [
+        3,
+        "Companion Spellbond"
+      ],
+      [
+        6,
+        "Practiced Spellcaster (Druid)"
+      ],
+      [
+        9,
+        "Natural Spell"
+      ],
+      [
+        12,
+        "Practiced Spellcaster (Wizard)"
+      ],
+      [
+        15,
+        "Extend Spell"
+      ],
+      [
+        18,
+        "Persistent Spell"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Nature)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 2
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 2
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Nature)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "spell",
+          "spell": {
+            "name": "Barkskin",
+            "level": 2,
+            "class_id": "Druid",
+            "times_memorized": 0,
+            "book": null
+          }
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Nature)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 3
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Nature)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 6,
+        "action": {
+          "kind": "spell",
+          "spell": {
+            "name": "Web",
+            "level": 2,
+            "class_id": "Wizard",
+            "times_memorized": 0,
+            "book": null
+          }
+        }
+      },
+      {
+        "level": 6,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 2
+        }
+      },
+      {
+        "level": 6,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Nature)",
+          "ranks": 1
+        }
+      }
+    ]
+  },
+  "frost-mage-cryomancer": {
+    "id": "frost-mage-cryomancer",
+    "name": "The Piercing Cold Frost Mage Cryomancer",
+    "race_id": "Human",
+    "alignment": "TN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Knowledge (Arcana)": 15,
+      "Spellcraft": 15
+    },
+    "active_states": [],
+    "spells": [
+      {
+        "name": "Cone of Cold",
+        "level": 5,
+        "class_id": "Wizard"
+      },
+      {
+        "name": "Teleport",
+        "level": 5,
+        "class_id": "Wizard"
+      },
+      {
+        "name": "Contact Other Plane",
+        "level": 5,
+        "class_id": "Wizard"
+      },
+      {
+        "name": "Dominate Person",
+        "level": 5,
+        "class_id": "Wizard"
+      },
+      {
+        "name": "Wall of Force",
+        "level": 5,
+        "class_id": "Wizard"
+      },
+      {
+        "name": "Break Enchantment",
+        "level": 5,
+        "class_id": "Wizard"
+      },
+      {
+        "name": "Finger of Death",
+        "level": 7,
+        "class_id": "Wizard"
+      }
+    ],
+    "levels": [
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Frost Mage",
+      "Frost Mage",
+      "Frost Mage",
+      "Frost Mage",
+      "Frost Mage",
+      "Frost Mage",
+      "Frost Mage",
+      "Frost Mage",
+      "Frost Mage",
+      "Frost Mage",
+      "Archmage",
+      "Archmage",
+      "Archmage",
+      "Archmage",
+      "Archmage"
+    ],
+    "feats": [
+      [
+        1,
+        "Snowcasting"
+      ],
+      [
+        1,
+        "Frozen Magic"
+      ],
+      [
+        3,
+        "Cold Focus"
+      ],
+      [
+        6,
+        "Greater Cold Focus"
+      ],
+      [
+        9,
+        "Spell Focus (Evocation)"
+      ],
+      [
+        12,
+        "Skill Focus (Spellcraft)"
+      ],
+      [
+        15,
+        "Spell Focus (Conjuration)"
+      ],
+      [
+        18,
+        "Flash Frost Spell"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "pool_feat",
+          "pool": "Wizard Feat",
+          "name": "Piercing Cold"
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 6,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 6,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 7,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 7,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 8,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 8,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 9,
+        "action": {
+          "kind": "spell",
+          "spell": {
+            "name": "Cone of Cold",
+            "level": 5,
+            "class_id": "Wizard",
+            "times_memorized": 0,
+            "book": null
+          }
+        }
+      },
+      {
+        "level": 9,
+        "action": {
+          "kind": "spell",
+          "spell": {
+            "name": "Teleport",
+            "level": 5,
+            "class_id": "Wizard",
+            "times_memorized": 0,
+            "book": null
+          }
+        }
+      },
+      {
+        "level": 9,
+        "action": {
+          "kind": "spell",
+          "spell": {
+            "name": "Contact Other Plane",
+            "level": 5,
+            "class_id": "Wizard",
+            "times_memorized": 0,
+            "book": null
+          }
+        }
+      },
+      {
+        "level": 9,
+        "action": {
+          "kind": "spell",
+          "spell": {
+            "name": "Dominate Person",
+            "level": 5,
+            "class_id": "Wizard",
+            "times_memorized": 0,
+            "book": null
+          }
+        }
+      },
+      {
+        "level": 9,
+        "action": {
+          "kind": "spell",
+          "spell": {
+            "name": "Wall of Force",
+            "level": 5,
+            "class_id": "Wizard",
+            "times_memorized": 0,
+            "book": null
+          }
+        }
+      },
+      {
+        "level": 9,
+        "action": {
+          "kind": "spell",
+          "spell": {
+            "name": "Break Enchantment",
+            "level": 5,
+            "class_id": "Wizard",
+            "times_memorized": 0,
+            "book": null
+          }
+        }
+      },
+      {
+        "level": 9,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 9,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 10,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 10,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 11,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 11,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 12,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 12,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 13,
+        "action": {
+          "kind": "spell",
+          "spell": {
+            "name": "Finger of Death",
+            "level": 7,
+            "class_id": "Wizard",
+            "times_memorized": 0,
+            "book": null
+          }
+        }
+      }
+    ]
+  },
+  "wild-fatespinner-savant": {
+    "id": "wild-fatespinner-savant",
+    "name": "The Wild Mage / Fatespinner Chaos Savant",
+    "race_id": "Human",
+    "alignment": "CN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Knowledge (The Planes)": 4,
+      "Spellcraft": 8,
+      "Knowledge (Arcana)": 10
+    },
+    "active_states": [],
+    "spells": [
+      {
+        "name": "Magic Missile",
+        "level": 1,
+        "class_id": "Wizard"
+      }
+    ],
+    "levels": [
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wild Mage",
+      "Wild Mage",
+      "Wild Mage",
+      "Wild Mage",
+      "Wild Mage",
+      "Wild Mage",
+      "Wild Mage",
+      "Wild Mage",
+      "Wild Mage",
+      "Wild Mage",
+      "Fatespinner",
+      "Fatespinner",
+      "Fatespinner",
+      "Fatespinner",
+      "Fatespinner"
+    ],
+    "feats": [
+      [
+        1,
+        "Extend Spell"
+      ],
+      [
+        1,
+        "Improved Initiative"
+      ],
+      [
+        3,
+        "Practiced Spellcaster (Wizard)"
+      ],
+      [
+        6,
+        "Twin Spell"
+      ],
+      [
+        9,
+        "Arcane Thesis"
+      ],
+      [
+        12,
+        "Easy Metamagic"
+      ],
+      [
+        15,
+        "Quicken Spell"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "spell",
+          "spell": {
+            "name": "Magic Missile",
+            "level": 1,
+            "class_id": "Wizard",
+            "times_memorized": 0,
+            "book": null
+          }
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (The Planes)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "pool_feat",
+          "pool": "Wizard Feat",
+          "name": "Persistent Spell"
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 6,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 7,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      }
+    ]
+  },
+  "revenant-tempest-whirlwind": {
+    "id": "revenant-tempest-whirlwind",
+    "name": "The Valenar Revenant Blade / Tempest / Exotic Weapon Master Whirlwind",
+    "race_id": "Human",
+    "alignment": "TN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Craft (Weaponsmithing)": 3,
+      "Hide": 5,
+      "Listen": 5,
+      "Move Silently": 5,
+      "Spot": 5
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Ranger",
+      "Ranger",
+      "Ranger",
+      "Ranger",
+      "Ranger",
+      "Ranger",
+      "Exotic Weapon Master",
+      "Exotic Weapon Master",
+      "Exotic Weapon Master",
+      "Revenant Blade",
+      "Revenant Blade",
+      "Revenant Blade",
+      "Revenant Blade",
+      "Revenant Blade",
+      "Tempest",
+      "Tempest",
+      "Tempest",
+      "Tempest",
+      "Tempest",
+      "Fighter"
+    ],
+    "feats": [
+      [
+        1,
+        "Exotic Weapon Proficiency"
+      ],
+      [
+        1,
+        "Weapon Focus"
+      ],
+      [
+        3,
+        "Dodge"
+      ],
+      [
+        6,
+        "Mobility"
+      ],
+      [
+        9,
+        "Blade Meditation"
+      ],
+      [
+        12,
+        "Spring Attack"
+      ],
+      [
+        15,
+        "Oversized Two-Weapon Fighting"
+      ],
+      [
+        18,
+        "Two-Weapon Rend"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "choice",
+          "key": "Weapon Focus",
+          "value": "Two-Bladed Sword"
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "choice",
+          "key": "Exotic Weapon Proficiency",
+          "value": "Two-Bladed Sword"
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Craft (Weaponsmithing)",
+          "ranks": 3
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Hide",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Listen",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Move Silently",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Spot",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "ranger_combat_style",
+          "style": "two_weapon_fighting"
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Hide",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Listen",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Move Silently",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Spot",
+          "ranks": 1
+        }
+      }
+    ],
+    "choices": {
+      "Weapon Focus": "Two-Bladed Sword",
+      "Exotic Weapon Proficiency": "Two-Bladed Sword"
+    }
+  },
+  "anarchic-constructor-savant": {
+    "id": "anarchic-constructor-savant",
+    "name": "The Anarchic Initiate / Astral Constructor Savant",
+    "race_id": "Human",
+    "alignment": "TN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Knowledge (Psionics)": 8,
+      "Knowledge (The Planes)": 4,
+      "Psicraft": 8,
+      "Concentration": 7
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Psion",
+      "Psion",
+      "Psion",
+      "Psion",
+      "Psion",
+      "Anarchic Initiate",
+      "Anarchic Initiate",
+      "Anarchic Initiate",
+      "Anarchic Initiate",
+      "Anarchic Initiate",
+      "Anarchic Initiate",
+      "Anarchic Initiate",
+      "Anarchic Initiate",
+      "Anarchic Initiate",
+      "Anarchic Initiate",
+      "Constructor",
+      "Constructor",
+      "Constructor",
+      "Constructor",
+      "Constructor"
+    ],
+    "feats": [
+      [
+        1,
+        "Overchannel"
+      ],
+      [
+        1,
+        "Psicrystal Affinity"
+      ],
+      [
+        3,
+        "Talented"
+      ],
+      [
+        6,
+        "Psicrystal Containment"
+      ],
+      [
+        9,
+        "Boost Construct"
+      ],
+      [
+        12,
+        "Practiced Manifester (Psion)"
+      ],
+      [
+        15,
+        "Linked Power"
+      ],
+      [
+        18,
+        "Psionic Meditation"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (The Planes)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Psionics)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Psicraft",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Psionics)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Psicraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Psionics)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Psicraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Psionics)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Psicraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Psionics)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Psicraft",
+          "ranks": 1
+        }
+      }
+    ]
+  },
+  "warmind-sweeping-slayer": {
+    "id": "warmind-sweeping-slayer",
+    "name": "The Sweeping Strike War Mind / Slayer",
+    "race_id": "Human",
+    "alignment": "TN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Knowledge (Dungeoneering)": 4,
+      "Knowledge (Psionics)": 8,
+      "Knowledge (History)": 2,
+      "Psicraft": 4,
+      "Concentration": 7
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Ranger",
+      "Ranger",
+      "Psychic Warrior",
+      "Psychic Warrior",
+      "Psychic Warrior",
+      "Psychic Warrior",
+      "War Mind",
+      "War Mind",
+      "War Mind",
+      "War Mind",
+      "War Mind",
+      "War Mind",
+      "War Mind",
+      "War Mind",
+      "War Mind",
+      "War Mind",
+      "Slayer",
+      "Slayer",
+      "Slayer",
+      "Slayer"
+    ],
+    "feats": [
+      [
+        1,
+        "Track"
+      ],
+      [
+        1,
+        "Power Attack"
+      ],
+      [
+        3,
+        "Cleave"
+      ],
+      [
+        6,
+        "Great Cleave"
+      ],
+      [
+        9,
+        "Practiced Manifester (Psychic Warrior)"
+      ],
+      [
+        12,
+        "Psionic Meditation"
+      ],
+      [
+        15,
+        "Up The Walls"
+      ],
+      [
+        18,
+        "Linked Power"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Dungeoneering)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (History)",
+          "ranks": 2
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Psionics)",
+          "ranks": 2
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Psicraft",
+          "ranks": 2
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Psionics)",
+          "ranks": 3
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Psicraft",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Psionics)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Psicraft",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Psionics)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Psicraft",
+          "ranks": 0.5
+        }
+      },
+      {
+        "level": 6,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Psionics)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 6,
+        "action": {
+          "kind": "skill",
+          "name": "Psicraft",
+          "ranks": 0.5
+        }
+      }
+    ]
   }
 }

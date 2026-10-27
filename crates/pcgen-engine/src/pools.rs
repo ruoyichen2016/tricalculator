@@ -196,6 +196,9 @@ pub(crate) fn ability_pool_usage(
         let mut selection_counts: BTreeMap<String, u32> = BTreeMap::new();
         for (selected_pool, key) in &draft.abilities {
             let key_norm = normalized_name(key);
+            // A parameterized feat still spends one slot in its selected pool.
+            // Resolve its base definition, e.g. Spell Focus (Evocation).
+            let base_key_norm = normalized_name(key.split_once(" (").map_or(key.as_str(), |(base, _)| base));
             let explicit = category
                 .ability_list
                 .iter()
@@ -212,7 +215,8 @@ pub(crate) fn ability_pool_usage(
                     // general feats, but a selection spends only its chosen pool.
                     && (selected_here || category.type_tags.is_empty())
                     && pack.abilities.values().any(|ability| {
-                        (ability.id == key_norm || normalized_name(&ability.name) == key_norm)
+                        (ability.id == key_norm || normalized_name(&ability.name) == key_norm
+                                || ability.id == base_key_norm || normalized_name(&ability.name) == base_key_norm)
                             && (category.type_tags.is_empty() || category.type_tags.iter().any(|kind|
                                 ability.type_tags.iter().any(|tag| tag.eq_ignore_ascii_case(kind))))
                             && ability.category.as_deref().is_some_and(|ability_category| {

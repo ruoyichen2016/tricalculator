@@ -1109,6 +1109,10 @@ fn execute_effects(
     let mut queued: BTreeSet<usize> = BTreeSet::new();
     let mut processed_variant_effects: BTreeSet<(String, usize)> = BTreeSet::new();
 
+    // Formula consumers such as PowerAttackMax use the same stable BAB as
+    // prerequisite predicates. Each fixed-point round reads the prior result.
+    state.variables.insert("BAB".into(), condition_state.total_bab);
+
     let mut variables = crate::variables::VariableProgram::default();
 
     // The same reasoning applies to `PREFACT`: it counts objects in an
@@ -3075,7 +3079,7 @@ fn predicate_leaf_holds(
         } => {
             // The active abilities in the required category, with whatever the
             // pack knows about each.
-            let in_category: Vec<(&String, Option<&AbilityTraits>)> = state
+            let mut in_category: Vec<(&String, Option<&AbilityTraits>)> = state
                 .active_abilities
                 .iter()
                 .filter(|key| {
@@ -3087,6 +3091,16 @@ fn predicate_leaf_holds(
                 })
                 .map(|key| (key, state.ability_traits.get(&normalized(key))))
                 .collect();
+            // Parameterized repeatable feats retain distinct selections while
+            // using their base definition's category and type tags.
+            for (_, name) in &draft.abilities {
+                let Some((base, _)) = name.split_once(" (") else { continue; };
+                if in_category.iter().any(|(key, _)| key.eq_ignore_ascii_case(name)) { continue; }
+                let traits = state.ability_traits.get(&normalized(base));
+                if traits.is_some_and(|t| category.eq_ignore_ascii_case("Ability") || t.category.eq_ignore_ascii_case(category)) {
+                    in_category.push((name, traits));
+                }
+            }
             let named = |name: &str| {
                 in_category.iter().any(|(key, traits)| {
                     key.eq_ignore_ascii_case(name)

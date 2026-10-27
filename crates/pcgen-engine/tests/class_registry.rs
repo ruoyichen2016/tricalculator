@@ -3233,10 +3233,10 @@ fn expanded_base_and_prestige_classes_audit() {
 fn minmax_builds_and_full_classes_audit() {
     let e = engine();
 
-    // Verify total registered PC classes reaches 140 (50 Base + 90 Prestige)
+    // Verify total registered PC classes reaches 150 (50 Base + 100 Prestige)
     assert!(
-        e.pack.classes.len() >= 140,
-        "Expected at least 140 full-level classes in rulepack, found {}",
+        e.pack.classes.len() >= 150,
+        "Expected at least 150 full-level classes in rulepack, found {}",
         e.pack.classes.len()
     );
 
@@ -3246,9 +3246,9 @@ fn minmax_builds_and_full_classes_audit() {
         .filter_map(|entity| e.pack.classes.get(&entity.name))
         .collect();
     assert_eq!(full_classes.iter().filter(|c| !c.is_prestige).count(), 50);
-    assert_eq!(full_classes.iter().filter(|c| c.is_prestige).count(), 90);
+    assert_eq!(full_classes.iter().filter(|c| c.is_prestige).count(), 100);
 
-    // 1. Audit all 62 MinMax Classes across their full level range (1..=max_level)
+    // 1. Audit all 72 MinMax Classes across their full level range (1..=max_level)
     let minmax_classes = [
         ("Spellsword", 10u32, 8u32, true, 10i32, 7i32, 3i32, 7i32),
         ("Dervish", 10, 10, true, 10, 3, 7, 7),
@@ -3312,12 +3312,23 @@ fn minmax_builds_and_full_classes_audit() {
         ("Beastmaster", 10, 10, true, 10, 7, 7, 3),
         ("Wild Plains Outrider", 3, 8, true, 3, 3, 1, 1),
         ("Whisperknife", 10, 8, true, 10, 3, 7, 3),
+        ("Arcane Hierophant", 10, 6, true, 7, 3, 3, 7),
+        ("Frost Mage", 10, 6, true, 5, 7, 3, 7),
+        ("Fatespinner", 5, 4, true, 2, 1, 1, 4),
+        ("Wild Mage", 10, 4, true, 5, 3, 7, 7),
+        ("Revenant Blade", 5, 10, true, 5, 4, 4, 1),
+        ("Exotic Weapon Master", 3, 10, true, 3, 3, 1, 1),
+        ("Tempest", 5, 10, true, 5, 4, 1, 1),
+        ("Anarchic Initiate", 10, 8, true, 7, 3, 3, 7),
+        ("Constructor", 10, 6, true, 7, 3, 3, 7),
+        ("War Mind", 10, 10, true, 10, 7, 7, 3),
+
 
 
     ];
 
-    assert_eq!(minmax_classes.len(), 62);
-    assert_eq!(pcgen_engine::minmax_cases::MinMaxBuildCase::load_all().unwrap().len(), 42);
+    assert_eq!(minmax_classes.len(), 72);
+    assert_eq!(pcgen_engine::minmax_cases::MinMaxBuildCase::load_all().unwrap().len(), 48);
     for (name, max_lvl, hd, is_prestige, expected_bab, expected_fort, expected_ref, expected_will) in minmax_classes {
         let cls = e
             .pack
@@ -3384,7 +3395,7 @@ fn minmax_builds_and_full_classes_audit() {
         }
     }
 
-    // 2. Verify all 105 MinMax Forum Feats are registered in the compiled rulepack
+    // 2. Verify all 117 MinMax Forum Feats are registered in the compiled rulepack
     let minmax_feats = [
         "Devoted Tracker",
         "Sword of the Arcane Order",
@@ -3495,8 +3506,21 @@ fn minmax_builds_and_full_classes_audit() {
         "Stormguard Warrior",
         "Clarion Commander",
         "Elven Spell Lore",
+        "Snowcasting",
+        "Frozen Magic",
+        "Cold Focus",
+        "Greater Cold Focus",
+        "Piercing Cold",
+        "Flash Frost Spell",
+        "Companion Spellbond",
+        "Blade Meditation",
+        "Two-Weapon Rend",
+        "Oversized Two-Weapon Fighting",
+        "Boost Construct",
+        "Psicrystal Containment",
+
     ];
-    assert_eq!(minmax_feats.len(), 105);
+    assert_eq!(minmax_feats.len(), 117);
     for feat in minmax_feats {
         assert!(
             e.pack
@@ -3507,7 +3531,7 @@ fn minmax_builds_and_full_classes_audit() {
         );
     }
 
-    // 3. Audit all 42 canonical 20-level MinMax Forum Builds end-to-end
+    // 3. Audit all 48 canonical 20-level MinMax Forum Builds end-to-end
     for id in [
         "sorcadin",
         "ubercharger",
@@ -3551,6 +3575,13 @@ fn minmax_builds_and_full_classes_audit() {
         "supermount-halfling-outrider",
         "sand-shaper-dry-lich",
         "thrallherd-mind-controller",
+        "arcane-hierophant-theurge",
+        "frost-mage-cryomancer",
+        "wild-fatespinner-savant",
+        "revenant-tempest-whirlwind",
+        "anarchic-constructor-savant",
+        "warmind-sweeping-slayer",
+
 
 
 
@@ -3748,6 +3779,7 @@ fn minmax_builds_and_full_classes_audit() {
         assert!(errors.is_empty(), "{errors:?}");
         assert!(tracks.is_empty());
         let mut raw = d.clone();
+        raw.build_history = None;
         raw.abilities.retain(|(_, name)| name != "Practiced Manifester (Psion)");
         assert_eq!(e.evaluate(&raw).manifester_levels["Psion"], 18);
         assert_eq!(pcgen_core::base_power_points("Psion", 18), 280);
@@ -4359,8 +4391,8 @@ fn wave6_sources_prerequisites_and_boundaries() {
     let e = engine();
     let module: serde_json::Value = serde_json::from_str(include_str!("../../../data/rules/minmax-builds.rules.json")).unwrap();
     let rules = module["rules"].as_array().unwrap();
-    assert_eq!(rules.iter().filter(|r| r["mechanics"]["kind"] == "class").count(), 62);
-    assert_eq!(rules.iter().filter(|r| r["mechanics"]["kind"] == "feat").count(), 105);
+    assert_eq!(rules.iter().filter(|r| r["mechanics"]["kind"] == "class").count(), 72);
+    assert_eq!(rules.iter().filter(|r| r["mechanics"]["kind"] == "feat").count(), 117);
     let new: Vec<_> = rules.iter().filter(|r| r["source"].as_str().unwrap().ends_with("_w6")).collect();
     assert_eq!(new.len(), 22);
     for rule in new {
@@ -4550,5 +4582,337 @@ fn wave7_entry_boundaries_and_music_progression_are_explicit() {
     for count in 1..=3 {
         expanded.abilities.push(("FEAT".into(), "Expanded Knowledge".into()));
         assert_eq!(e.evaluate(&expanded).variables["ExpandedKnowledgePowersCount"], count);
+    }
+}
+
+#[test]
+fn wave8_build_values_and_entry_evidence() {
+    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    use pcgen_core::build::DecisionStatus;
+    let e = engine();
+    {
+        let case = MinMaxBuildCase::load("arcane-hierophant-theurge").unwrap();
+        assert_eq!(case.levels.len(), 20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d = case.character(20);
+        let report = e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(), "{:?}", report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d| d.status == DecisionStatus::NeedsRuling));
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.base_attack_bonus, 12, "arcane-hierophant-theurge");
+        assert_eq!(snap.variables.get("ArcaneHierophantCompanionFamiliarLevel"), Some(&10), "arcane-hierophant-theurge: ArcaneHierophantCompanionFamiliarLevel");
+        assert_eq!(snap.variables.get("ArcaneHierophantIgnoreArcaneSpellFailure"), Some(&1), "arcane-hierophant-theurge: ArcaneHierophantIgnoreArcaneSpellFailure");
+        assert_eq!(snap.variables.get("ArcaneHierophantChannelAnimalPlantUses"), Some(&5), "arcane-hierophant-theurge: ArcaneHierophantChannelAnimalPlantUses");
+        assert_eq!(snap.variables.get("CompanionSpellbondRangeFeet"), Some(&30), "arcane-hierophant-theurge: CompanionSpellbondRangeFeet");
+        let mut errors = Vec::new();
+        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        for track in ["Druid", "Wizard"] {
+            assert_eq!(tracks[track], 17);
+            assert_eq!(snap.caster_levels[track], 20);
+            assert!(snap.spell_slots[&format!("{track}|9")] > 0);
+        }
+    }
+    {
+        let case = MinMaxBuildCase::load("frost-mage-cryomancer").unwrap();
+        assert_eq!(case.levels.len(), 20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d = case.character(20);
+        let report = e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(), "{:?}", report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d| d.status == DecisionStatus::NeedsRuling));
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.base_attack_bonus, 9, "frost-mage-cryomancer");
+        for (variable, expected) in [("SnowcastingColdDescriptorAdded",1),("FrozenMagicColdCLBonus",2),("ColdFocusDCBonus",1),("GreaterColdFocusDCBonus",1)] {
+            assert_eq!(snap.variables.get(variable), Some(&expected));
+        }
+        assert_eq!(snap.variables.get("FrostMageNaturalArmorBonus"), Some(&4), "frost-mage-cryomancer: FrostMageNaturalArmorBonus");
+        assert_eq!(snap.variables.get("FrostMageGainKnowledgeRank"), Some(&4), "frost-mage-cryomancer: FrostMageGainKnowledgeRank");
+        assert_eq!(snap.variables.get("FrostMagePiercingColdGranted"), Some(&1), "frost-mage-cryomancer: FrostMagePiercingColdGranted");
+        assert_eq!(snap.variables.get("FrostMageColdImmunity"), Some(&1), "frost-mage-cryomancer: FrostMageColdImmunity");
+        assert_eq!(snap.variables.get("PiercingColdIgnoreColdResistance"), Some(&1), "frost-mage-cryomancer: PiercingColdIgnoreColdResistance");
+        assert_eq!(snap.variables.get("FlashFrostBonusDamagePerLevel"), Some(&2), "frost-mage-cryomancer: FlashFrostBonusDamagePerLevel");
+        let mut errors = Vec::new();
+        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(tracks["Wizard"], 20);
+        assert_eq!(snap.caster_levels["Wizard"], 20);
+        assert!(snap.spell_slots["Wizard|9"] > 0);
+    }
+    {
+        let case = MinMaxBuildCase::load("wild-fatespinner-savant").unwrap();
+        assert_eq!(case.levels.len(), 20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d = case.character(20);
+        let report = e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(), "{:?}", report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d| d.status == DecisionStatus::NeedsRuling));
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.base_attack_bonus, 9, "wild-fatespinner-savant");
+        assert_eq!(snap.variables.get("WildMageRandomDeflectorUses"), Some(&3), "wild-fatespinner-savant: WildMageRandomDeflectorUses");
+        assert_eq!(snap.variables.get("WildMageRecklessDweomerActive"), Some(&1), "wild-fatespinner-savant: WildMageRecklessDweomerActive");
+        assert_eq!(snap.variables.get("WildMageWildStrikeActive"), Some(&1), "wild-fatespinner-savant: WildMageWildStrikeActive");
+        assert_eq!(snap.variables.get("FatespinnerSpinPool"), Some(&5), "wild-fatespinner-savant: FatespinnerSpinPool");
+        assert_eq!(snap.variables.get("FatespinnerDenyFateActive"), Some(&1), "wild-fatespinner-savant: FatespinnerDenyFateActive");
+        assert_eq!(snap.variables.get("FatespinnerSealFateSavePenalty"), Some(&10), "wild-fatespinner-savant: FatespinnerSealFateSavePenalty");
+        let mut errors = Vec::new();
+        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(tracks["Wizard"], 19);
+        assert_eq!(snap.caster_levels["Wizard"], 20);
+        assert!(snap.spell_slots["Wizard|9"] > 0);
+    }
+    {
+        let case = MinMaxBuildCase::load("revenant-tempest-whirlwind").unwrap();
+        assert_eq!(case.levels.len(), 20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d = case.character(20);
+        let report = e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(), "{:?}", report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d| d.status == DecisionStatus::NeedsRuling));
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.base_attack_bonus, 20, "revenant-tempest-whirlwind");
+        for variable in ["BladeMeditationDamageBonus", "OversizedTwoWeaponFightingActive"] {
+            assert_eq!(snap.variables.get(variable), Some(&1));
+        }
+        assert_eq!(snap.variables.get("ExoticWeaponMasterStuntsKnown"), Some(&3), "revenant-tempest-whirlwind: ExoticWeaponMasterStuntsKnown");
+        assert_eq!(snap.variables.get("ExoticWeaponMasterUncannyBlowStrMultiplier"), Some(&2), "revenant-tempest-whirlwind: ExoticWeaponMasterUncannyBlowStrMultiplier");
+        assert_eq!(snap.variables.get("ExoticWeaponMasterFlurryOfStrikesActive"), Some(&1), "revenant-tempest-whirlwind: ExoticWeaponMasterFlurryOfStrikesActive");
+        assert_eq!(snap.variables.get("RevenantBladeAncestralGuidanceFeats"), Some(&3), "revenant-tempest-whirlwind: RevenantBladeAncestralGuidanceFeats");
+        assert_eq!(snap.variables.get("RevenantBladeGiantSlayerBonus"), Some(&4), "revenant-tempest-whirlwind: RevenantBladeGiantSlayerBonus");
+        assert_eq!(snap.variables.get("RevenantBladeLegendaryForceTwoHandedBothEnds"), Some(&1), "revenant-tempest-whirlwind: RevenantBladeLegendaryForceTwoHandedBothEnds");
+        assert_eq!(snap.variables.get("TempestDefenseACBonus"), Some(&3), "revenant-tempest-whirlwind: TempestDefenseACBonus");
+        assert_eq!(snap.variables.get("TempestAmbidexterityAttackBonus"), Some(&2), "revenant-tempest-whirlwind: TempestAmbidexterityAttackBonus");
+        assert_eq!(snap.variables.get("TempestTwoWeaponSpringAttack"), Some(&1), "revenant-tempest-whirlwind: TempestTwoWeaponSpringAttack");
+        assert_eq!(snap.variables.get("TwoWeaponRendActive"), Some(&1), "revenant-tempest-whirlwind: TwoWeaponRendActive");
+    }
+    {
+        let case = MinMaxBuildCase::load("anarchic-constructor-savant").unwrap();
+        assert_eq!(case.levels.len(), 20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d = case.character(20);
+        let report = e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(), "{:?}", report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d| d.status == DecisionStatus::NeedsRuling));
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.base_attack_bonus, 12, "anarchic-constructor-savant");
+        assert_eq!(snap.variables.get("AnarchicInitiateWildSurgeBonus"), Some(&2), "anarchic-constructor-savant: AnarchicInitiateWildSurgeBonus");
+        assert_eq!(snap.variables.get("AnarchicInitiateChaoticBreachComplete"), Some(&1), "anarchic-constructor-savant: AnarchicInitiateChaoticBreachComplete");
+        assert_eq!(snap.variables.get("ConstructorAdvancedConstructionMenuBChoices"), Some(&2), "anarchic-constructor-savant: ConstructorAdvancedConstructionMenuBChoices");
+        assert_eq!(snap.variables.get("ConstructorEctoplasmicProtectionBonus"), Some(&2), "anarchic-constructor-savant: ConstructorEctoplasmicProtectionBonus");
+        assert_eq!(snap.variables.get("ConstructorEnhancedConstructionExtraConstructs"), Some(&1), "anarchic-constructor-savant: ConstructorEnhancedConstructionExtraConstructs");
+        assert_eq!(snap.variables.get("BoostConstructExtraMenuAbilities"), Some(&1), "anarchic-constructor-savant: BoostConstructExtraMenuAbilities");
+        assert_eq!(snap.variables.get("PsicrystalContainmentSecondFocus"), Some(&1), "anarchic-constructor-savant: PsicrystalContainmentSecondFocus");
+        assert_eq!(snap.manifester_levels["Psion"], 20);
+        let mut raw = d.clone();
+        raw.build_history = None;
+        raw.abilities.retain(|(_, name)| !name.starts_with("Practiced Manifester"));
+        assert_eq!(e.evaluate(&raw).manifester_levels["Psion"], 19);
+        assert_eq!(snap.power_points["Psion"], 361, "311 base PP + 50 INT bonus at ML 20");
+    }
+    {
+        let case = MinMaxBuildCase::load("warmind-sweeping-slayer").unwrap();
+        assert_eq!(case.levels.len(), 20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d = case.character(20);
+        let report = e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(), "{:?}", report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d| d.status == DecisionStatus::NeedsRuling));
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.base_attack_bonus, 19, "warmind-sweeping-slayer");
+        assert_eq!(snap.variables.get("WarMindChainOfPersonalSuperiorityBonus"), Some(&4), "warmind-sweeping-slayer: WarMindChainOfPersonalSuperiorityBonus");
+        assert_eq!(snap.variables.get("WarMindChainOfDefensivePostureACBonus"), Some(&4), "warmind-sweeping-slayer: WarMindChainOfDefensivePostureACBonus");
+        assert_eq!(snap.variables.get("WarMindEnduringBodyDR"), Some(&3), "warmind-sweeping-slayer: WarMindEnduringBodyDR");
+        assert_eq!(snap.variables.get("WarMindSweepingStrikeAdjacent"), Some(&1), "warmind-sweeping-slayer: WarMindSweepingStrikeAdjacent");
+        assert_eq!(snap.variables.get("WarMindChainOfOverwhelmingForceDice"), Some(&10), "warmind-sweeping-slayer: WarMindChainOfOverwhelmingForceDice");
+        assert_eq!(snap.variables.get("SlayerFavoredEnemyBonus"), Some(&4), "warmind-sweeping-slayer: SlayerFavoredEnemyBonus");
+        assert_eq!(snap.manifester_levels["Psychic Warrior"], 20);
+        let mut raw = d.clone();
+        raw.build_history = None;
+        raw.abilities.retain(|(_, name)| !name.starts_with("Practiced Manifester"));
+        assert_eq!(e.evaluate(&raw).manifester_levels["Psychic Warrior"], 17);
+    }
+    // Reconstruct entry state from recorded acquisitions, not final-state ranks/spells.
+    for (id, before, class) in [
+        ("arcane-hierophant-theurge", 6, "Mystic Theurge"),
+        ("arcane-hierophant-theurge", 10, "Arcane Hierophant"),
+        ("frost-mage-cryomancer", 5, "Frost Mage"),
+        ("frost-mage-cryomancer", 15, "Archmage"),
+        ("wild-fatespinner-savant", 5, "Wild Mage"),
+        ("wild-fatespinner-savant", 15, "Fatespinner"),
+        ("revenant-tempest-whirlwind", 6, "Exotic Weapon Master"),
+        ("revenant-tempest-whirlwind", 9, "Revenant Blade"),
+        ("revenant-tempest-whirlwind", 14, "Tempest"),
+        ("anarchic-constructor-savant", 5, "Anarchic Initiate"),
+        ("anarchic-constructor-savant", 15, "Constructor"),
+        ("warmind-sweeping-slayer", 6, "War Mind"),
+        ("warmind-sweeping-slayer", 16, "Slayer"),
+    ] {
+        let case = MinMaxBuildCase::load(id).unwrap();
+        let draft = case.character(before);
+        let history = draft.build_history.as_ref().unwrap();
+        let prior = draft.build_at(before, history.events.len()).unwrap();
+        let report = e.class_entry(&prior, class, None).unwrap_or_else(|err| panic!("{id} -> {class}: {err}"));
+        assert!(report.qualified && report.requirements_met && !report.conditional, "{id} -> {class}: {report:?}");
+        assert!(!report.checks.is_empty(), "{id} -> {class} must have real entry conditions");
+        assert!(report.checks.iter().all(|c| c.satisfied == Some(true)), "{id} -> {class}: {report:?}");
+    }
+}
+
+#[test]
+fn wave8_feature_thresholds_and_advancement_tracks() {
+    let e = engine();
+    for (class, variable, milestones) in [
+        ("Arcane Hierophant", "ArcaneHierophantCompanionFamiliarLevel", vec![(1,1),(10,10)]),
+        ("Arcane Hierophant", "ArcaneHierophantIgnoreArcaneSpellFailure", vec![(1,1),(10,1)]),
+        ("Arcane Hierophant", "ArcaneHierophantChannelAnimalPlantUses", vec![(2,0),(3,1),(6,2),(8,2),(9,4),(10,5)]),
+        ("Frost Mage", "FrostMageNaturalArmorBonus", vec![(1,1),(3,1),(4,2),(6,2),(7,3),(9,3),(10,4)]),
+        ("Frost Mage", "FrostMageGainKnowledgeRank", vec![(1,0),(2,1),(4,2),(6,3),(8,4),(10,4)]),
+        ("Frost Mage", "FrostMagePiercingColdGranted", vec![(2,0),(3,1)]),
+        ("Frost Mage", "FrostMageColdImmunity", vec![(9,0),(10,1)]),
+        ("Fatespinner", "FatespinnerSpinPool", vec![(1,1),(5,5)]),
+        ("Fatespinner", "FatespinnerFickleFingerRerollUses", vec![(1,0),(2,1)]),
+        ("Fatespinner", "FatespinnerDenyFateActive", vec![(3,0),(4,1)]),
+        ("Fatespinner", "FatespinnerSealFateSavePenalty", vec![(4,0),(5,10)]),
+        ("Wild Mage", "WildMageMagicPenalty", vec![(1,-3),(10,-3)]),
+        ("Wild Mage", "WildMageMagicDice", vec![(1,1),(10,1)]),
+        ("Wild Mage", "WildMageRandomDeflectorUses", vec![(1,0),(2,1),(4,1),(5,2),(7,2),(8,3)]),
+        ("Wild Mage", "WildMageRecklessDweomerActive", vec![(8,0),(9,1)]),
+        ("Wild Mage", "WildMageWildStrikeActive", vec![(9,0),(10,1)]),
+        ("Revenant Blade", "RevenantBladeAncestralGuidanceFeats", vec![(1,1),(2,1),(3,2),(4,2),(5,3)]),
+        ("Revenant Blade", "RevenantBladeGiantSlayerBonus", vec![(1,0),(2,2),(3,2),(4,4)]),
+        ("Revenant Blade", "RevenantBladeLegendaryForceTwoHandedBothEnds", vec![(4,0),(5,1)]),
+        ("Exotic Weapon Master", "ExoticWeaponMasterStuntsKnown", vec![(1,1),(2,2),(3,3)]),
+        ("Exotic Weapon Master", "ExoticWeaponMasterUncannyBlowStrMultiplier", vec![(1,2),(3,2)]),
+        ("Exotic Weapon Master", "ExoticWeaponMasterFlurryOfStrikesActive", vec![(1,0),(2,1)]),
+        ("Exotic Weapon Master", "ExoticWeaponMasterShowOffIntimidateBonus", vec![(2,0),(3,4)]),
+        ("Tempest", "TempestDefenseACBonus", vec![(1,1),(2,1),(3,2),(4,2),(5,3)]),
+        ("Tempest", "TempestAmbidexterityAttackBonus", vec![(1,0),(2,1),(3,1),(4,2)]),
+        ("Tempest", "TempestTwoWeaponVersatility", vec![(2,0),(3,1)]),
+        ("Tempest", "TempestTwoWeaponSpringAttack", vec![(4,0),(5,1)]),
+        ("Anarchic Initiate", "AnarchicInitiateWildSurgeBonus", vec![(2,0),(3,1),(6,1),(7,2)]),
+        ("Anarchic Initiate", "AnarchicInitiateChaoticSurgeActive", vec![(1,1),(10,1)]),
+        ("Anarchic Initiate", "AnarchicInitiateChaoticBreachMinor", vec![(3,0),(4,1)]),
+        ("Anarchic Initiate", "AnarchicInitiatePostponeEnervation", vec![(5,0),(6,1)]),
+        ("Anarchic Initiate", "AnarchicInitiateChaoticBreachComplete", vec![(9,0),(10,1)]),
+        ("Constructor", "ConstructorAdvancedConstructionMenuBChoices", vec![(1,1),(2,1),(3,2),(6,2),(7,3)]),
+        ("Constructor", "ConstructorExtendedConstructionRoundsPerLevel", vec![(1,1),(2,10)]),
+        ("Constructor", "ConstructorEctoplasmicProtectionBonus", vec![(3,0),(4,2),(7,2),(8,4)]),
+        ("Constructor", "ConstructorEnhancedConstructionExtraConstructs", vec![(4,0),(5,1),(8,1),(9,3)]),
+        ("Constructor", "ConstructorQuickenedConstructionSwift", vec![(9,0),(10,1)]),
+        ("War Mind", "WarMindChainOfPersonalSuperiorityBonus", vec![(1,2),(6,2),(7,4)]),
+        ("War Mind", "WarMindChainOfDefensivePostureACBonus", vec![(1,0),(2,2),(7,2),(8,4)]),
+        ("War Mind", "WarMindEnduringBodyDR", vec![(2,0),(3,1),(5,1),(6,2),(8,2),(9,3)]),
+        ("War Mind", "WarMindSweepingStrikeAdjacent", vec![(4,0),(5,1)]),
+        ("War Mind", "WarMindChainOfOverwhelmingForceDice", vec![(9,0),(10,10)]),
+    ] {
+        for (level, expected) in milestones {
+            assert_eq!(e.evaluate(&character(class, level)).variables.get(variable), Some(&expected), "{class} L{level}: {variable}");
+        }
+    }
+    for (class, start, max, scopes) in [
+        ("Arcane Hierophant", 1, 10, vec!["Arcane", "Divine"]),
+        ("Frost Mage", 1, 10, vec!["SPELLCASTER"]),
+        ("Fatespinner", 1, 4, vec!["Arcane"]),
+        ("Wild Mage", 1, 10, vec!["Arcane"]),
+        ("Anarchic Initiate", 1, 10, vec!["Psionic"]),
+        ("Constructor", 2, 10, vec!["Psionic"]),
+        ("War Mind", 1, 10, vec!["Psionic"]),
+    ] {
+        let advances = &e.pack.classes[class].level_spellcaster_advance;
+        assert_eq!(advances.keys().copied().collect::<Vec<_>>(), (start..=max).collect::<Vec<_>>(), "{class}");
+        for actual in advances.values() {
+            assert_eq!(actual.len(), scopes.len(), "{class}");
+            assert!(scopes.iter().all(|expected| actual.iter().any(|s| s.eq_ignore_ascii_case(expected))), "{class}");
+        }
+    }
+}
+
+#[test]
+fn wave8_native_sources_uniqueness_and_grade_boundaries() {
+    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    let e = engine();
+    let module: serde_json::Value = serde_json::from_str(include_str!("../../../data/rules/minmax-builds.rules.json")).unwrap();
+    let rules = module["rules"].as_array().unwrap();
+    let wave: Vec<_> = rules.iter().filter(|r| r["source"].as_str().is_some_and(|s| s.ends_with("_w8"))).collect();
+    assert_eq!(wave.len(), 22);
+    assert_eq!(wave.iter().filter(|r| r["mechanics"]["kind"] == "class").count(), 10);
+    let directory = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/rules");
+    for rule in wave {
+        let name = rule["name"].as_str().unwrap();
+        let source = rule["source"].as_str().unwrap();
+        assert_eq!(rule["replaces_base"], false, "{name}");
+        assert!(!module["sources"][source]["locator"].as_str().unwrap().trim().is_empty());
+        let mut registrations = 0;
+        for entry in std::fs::read_dir(&directory).unwrap() {
+            let entry = entry.unwrap();
+            if entry.path().extension().is_some_and(|s| s == "json") {
+                let doc: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(entry.path()).unwrap()).unwrap();
+                registrations += doc["rules"].as_array().map(|rs| rs.iter().filter(|r| r["name"] == name && r["mechanics"]["kind"] == rule["mechanics"]["kind"]).count()).unwrap_or(0);
+                if rule["mechanics"]["kind"] == "class" {
+                    registrations += usize::from(doc["class_profiles"].get(name).is_some());
+                }
+            }
+        }
+        assert_eq!(registrations, 1, "{name} unique across native modules");
+        let basics = directory.join("../../../raw/pcgen-master/data/35e/wizards_of_the_coast/rsrd/basics");
+        for entry in std::fs::read_dir(basics).unwrap() {
+            let entry = entry.unwrap();
+            if entry.path().extension().is_some_and(|s| s == "lst") {
+                for line in std::fs::read_to_string(entry.path()).unwrap().lines().filter(|l| !l.starts_with('#')) {
+                    let key = line.split('\t').next().unwrap_or("").trim_start_matches("CLASS:");
+                    assert!(!key.eq_ignore_ascii_case(name), "{name} collides with {}", entry.path().display());
+                }
+            }
+        }
+    }
+    // Archmage entry needs recorded spell evidence as well as high-level slots.
+    let draft = MinMaxBuildCase::load("frost-mage-cryomancer").unwrap().character(15);
+    let history = draft.build_history.as_ref().unwrap();
+    let prior = draft.build_at(15, history.events.len()).unwrap();
+    for omitted_level in [5] {
+        let mut missing = prior.clone();
+        missing.spells.retain(|spell| spell.level != omitted_level);
+        let report = e.class_entry(&missing, "Archmage", None).unwrap();
+        assert!(!report.qualified, "Level-{omitted_level} recorded spells cannot be inferred from final casting slots: {report:?}");
+    }
+    // A manifester-level bonus does not raise maximum power grade.
+    for (id, track, grade) in [("anarchic-constructor-savant", "Psion", 9), ("warmind-sweeping-slayer", "Psychic Warrior", 6)] {
+        let mut d = MinMaxBuildCase::load(id).unwrap().character(20);
+        d.build_history = None;
+        let state = pcgen_engine::apply_effects(&e.pack, &d);
+        assert_eq!(state.max_spell_level.get(&pcgen_core::SpellPowerType::Psionic), Some(&grade), "{track}");
+    }
+}
+
+#[test]
+fn wave8_bonus_feat_pool_records_reject_unavailable_or_ineligible_rewards() {
+    use pcgen_core::build::Acquisition;
+    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    let e = engine();
+    let d = MinMaxBuildCase::load("frost-mage-cryomancer").unwrap().character(20);
+    let snap = e.evaluate(&d);
+    assert_eq!(snap.ability_pool_usage["feat"].spent, 8);
+    assert_eq!(snap.ability_pool_usage["wizard_feat"].spent, 1);
+    for invalid in ["too_early", "ineligible", "overspent", "unknown"] {
+        let mut changed = d.clone();
+        let h = changed.build_history.as_mut().unwrap();
+        let index = h.events.iter().position(|e| matches!(e.action, Acquisition::PoolFeat { .. })).unwrap();
+        match invalid {
+            "too_early" => h.events[index].level = 4,
+            "ineligible" => h.events[index].action = Acquisition::PoolFeat { name: "Cold Focus".into(), pool: "Wizard Feat".into() },
+            "unknown" => h.events[index].action = Acquisition::PoolFeat { name: "Unknown bonus feat".into(), pool: "Wizard Feat".into() },
+            _ => h.events.push(pcgen_core::build::BuildEvent { level: 5, action: Acquisition::PoolFeat { name: "Flash Frost Spell".into(), pool: "Wizard Feat".into() } }),
+        }
+        h.events.sort_by_key(|event| event.level);
+        let audit = e.audit_build(&changed);
+        assert!(audit.errors().iter().any(|error| error.contains("Restricted bonus pool Wizard Feat")), "{invalid}: {:?}", audit.errors());
+    }
+    let case = MinMaxBuildCase::load("warmind-sweeping-slayer").unwrap();
+    for level in [6, 20] {
+        let d = case.character(level);
+        let snapshot = e.evaluate(&d);
+        assert!(!snapshot.diagnostics.iter().any(|s| s.contains("unknown variable 'BAB'")));
+        assert_eq!(snapshot.variables["PowerAttackMax"], snapshot.base_attack_bonus);
     }
 }

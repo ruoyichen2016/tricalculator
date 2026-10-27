@@ -70,6 +70,8 @@ pub enum Acquisition {
     Skill { name: String, ranks: f64 },
     MagicMantleSkillRanks {record:crate::magic_mantle::MagicSkillReconciliation},
     Feat { name: String },
+    /// A feat selected from an existing restricted class bonus pool.
+    PoolFeat { name: String, pool: String },
     RetrainFeat { old: String, new: String },
     Spell { spell: DraftSpell },
     CoreSpontaneousSpell {index:u32,record:crate::class_play::CoreSpontaneousAcquisition},
@@ -97,6 +99,7 @@ impl Acquisition {
             Self::Skill { name, ranks } => format!("{name}: +{ranks} ranks"),
             Self::MagicMantleSkillRanks {record}=>format!("Magic mantle {}: +{} ranks from original purchases",record.skill,record.additional_ranks),
             Self::Feat { name } => format!("Feat: {name}"),
+            Self::PoolFeat { name, pool } => format!("{pool}: {name}"),
             Self::RetrainFeat { old, new } => format!("Retrain {old} → {new}"),
             Self::Spell { spell } => format!(
                 "Learn {} ({})",
@@ -224,6 +227,10 @@ impl CharacterDraft {
                     if !total.is_finite() {
                         return Err("Skill rank total overflow".into());
                     }
+                }
+                Acquisition::PoolFeat { name, pool } => {
+                    d.abilities.push((pool.clone(), name.clone()));
+                    d.feat_acquired_at.insert(name.clone(), e.level);
                 }
                 Acquisition::Feat { name } => {
                     d.abilities.push(("FEAT".into(), name.clone()));

@@ -221,6 +221,22 @@ impl MinMaxBuildCase {
                 ("thrallherd-mind-controller", "Thrallherd", 2..=9) => {
                     frame.lanes[0].advances.push("Psion".into());
                 }
+                ("arcane-hierophant-theurge", "Mystic Theurge" | "Arcane Hierophant", _) => {
+                    frame.lanes[0].advances.extend(["Wizard".into(), "Druid".into()]);
+                }
+                ("frost-mage-cryomancer", "Frost Mage" | "Archmage", _)
+                | ("wild-fatespinner-savant", "Wild Mage", _)
+                | ("wild-fatespinner-savant", "Fatespinner", 1..=4) => {
+                    frame.lanes[0].advances.push("Wizard".into());
+                }
+                ("anarchic-constructor-savant", "Anarchic Initiate", _)
+                | ("anarchic-constructor-savant", "Constructor", 2..=10) => {
+                    frame.lanes[0].advances.push("Psion".into());
+                }
+                ("warmind-sweeping-slayer", "War Mind", _)
+                | ("warmind-sweeping-slayer", "Slayer", 2..=10) => {
+                    frame.lanes[0].advances.push("Psychic Warrior".into());
+                }
                 _ => {}
             }
             draft.advancement.push(frame);
@@ -1161,6 +1177,82 @@ impl Engine {
                     ("ThrallherdLeadershipScore".into(), format!("Evaluated value: {}", snap.variables.get("ThrallherdLeadershipScore").copied().unwrap_or(0))),
                 ],
                 vec!["Boundary: Psion progression is 18 with 280 base power points; Practiced Manifester raises ML to 20 without raising power grade, while followers, telepathy for Mindsight and learned powers require explicit records.".into()],
+            ),
+            "arcane-hierophant-theurge" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}; effective manifesting {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, crate::magic::psionic_levels(&self.pack, &draft), snap.manifester_levels, snap.power_points)),
+                    ("ArcaneHierophantCompanionFamiliarLevel".into(), format!("Evaluated value: {}", snap.variables.get("ArcaneHierophantCompanionFamiliarLevel").copied().unwrap_or(0))),
+                    ("ArcaneHierophantIgnoreArcaneSpellFailure".into(), format!("Evaluated value: {}", snap.variables.get("ArcaneHierophantIgnoreArcaneSpellFailure").copied().unwrap_or(0))),
+                    ("ArcaneHierophantChannelAnimalPlantUses".into(), format!("Evaluated value: {}", snap.variables.get("ArcaneHierophantChannelAnimalPlantUses").copied().unwrap_or(0))),
+                    ("CompanionSpellbondRangeFeet".into(), format!("Evaluated value: {}", snap.variables.get("CompanionSpellbondRangeFeet").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Companion-familiar identity and channeled spell targets require explicit selections; Natural Spell is recorded but its use and full feat qualification require a separately acquired wild-shape source, which Druid 3 does not supply.".into()],
+            ),
+            "frost-mage-cryomancer" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}; effective manifesting {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, crate::magic::psionic_levels(&self.pack, &draft), snap.manifester_levels, snap.power_points)),
+                    ("FrostMageNaturalArmorBonus".into(), format!("Evaluated value: {}", snap.variables.get("FrostMageNaturalArmorBonus").copied().unwrap_or(0))),
+                    ("FrostMageGainKnowledgeRank".into(), format!("Evaluated value: {}", snap.variables.get("FrostMageGainKnowledgeRank").copied().unwrap_or(0))),
+                    ("FrostMagePiercingColdGranted".into(), format!("Evaluated value: {}", snap.variables.get("FrostMagePiercingColdGranted").copied().unwrap_or(0))),
+                    ("FrostMageColdImmunity".into(), format!("Evaluated value: {}", snap.variables.get("FrostMageColdImmunity").copied().unwrap_or(0))),
+                    ("PiercingColdIgnoreColdResistance".into(), format!("Evaluated value: {}", snap.variables.get("PiercingColdIgnoreColdResistance").copied().unwrap_or(0))),
+                    ("FlashFrostBonusDamagePerLevel".into(), format!("Evaluated value: {}", snap.variables.get("FlashFrostBonusDamagePerLevel").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Cold descriptors, environmental caster bonuses and High Arcana spell-slot sacrifices require explicit spell and encounter selections.".into()],
+            ),
+            "wild-fatespinner-savant" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}; effective manifesting {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, crate::magic::psionic_levels(&self.pack, &draft), snap.manifester_levels, snap.power_points)),
+                    ("WildMageRandomDeflectorUses".into(), format!("Evaluated value: {}", snap.variables.get("WildMageRandomDeflectorUses").copied().unwrap_or(0))),
+                    ("WildMageRecklessDweomerActive".into(), format!("Evaluated value: {}", snap.variables.get("WildMageRecklessDweomerActive").copied().unwrap_or(0))),
+                    ("WildMageWildStrikeActive".into(), format!("Evaluated value: {}", snap.variables.get("WildMageWildStrikeActive").copied().unwrap_or(0))),
+                    ("FatespinnerSpinPool".into(), format!("Evaluated value: {}", snap.variables.get("FatespinnerSpinPool").copied().unwrap_or(0))),
+                    ("FatespinnerDenyFateActive".into(), format!("Evaluated value: {}", snap.variables.get("FatespinnerDenyFateActive").copied().unwrap_or(0))),
+                    ("FatespinnerSealFateSavePenalty".into(), format!("Evaluated value: {}", snap.variables.get("FatespinnerSealFateSavePenalty").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Wild magic exposes its minus-three adjustment and one-die surge separately; actual rolls, spin spending and reroll timing require encounter resolution.".into()],
+            ),
+            "revenant-tempest-whirlwind" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}; effective manifesting {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, crate::magic::psionic_levels(&self.pack, &draft), snap.manifester_levels, snap.power_points)),
+                    ("ExoticWeaponMasterStuntsKnown".into(), format!("Evaluated value: {}", snap.variables.get("ExoticWeaponMasterStuntsKnown").copied().unwrap_or(0))),
+                    ("ExoticWeaponMasterUncannyBlowStrMultiplier".into(), format!("Evaluated value: {}", snap.variables.get("ExoticWeaponMasterUncannyBlowStrMultiplier").copied().unwrap_or(0))),
+                    ("ExoticWeaponMasterFlurryOfStrikesActive".into(), format!("Evaluated value: {}", snap.variables.get("ExoticWeaponMasterFlurryOfStrikesActive").copied().unwrap_or(0))),
+                    ("RevenantBladeAncestralGuidanceFeats".into(), format!("Evaluated value: {}", snap.variables.get("RevenantBladeAncestralGuidanceFeats").copied().unwrap_or(0))),
+                    ("RevenantBladeGiantSlayerBonus".into(), format!("Evaluated value: {}", snap.variables.get("RevenantBladeGiantSlayerBonus").copied().unwrap_or(0))),
+                    ("RevenantBladeLegendaryForceTwoHandedBothEnds".into(), format!("Evaluated value: {}", snap.variables.get("RevenantBladeLegendaryForceTwoHandedBothEnds").copied().unwrap_or(0))),
+                    ("TempestDefenseACBonus".into(), format!("Evaluated value: {}", snap.variables.get("TempestDefenseACBonus").copied().unwrap_or(0))),
+                    ("TempestAmbidexterityAttackBonus".into(), format!("Evaluated value: {}", snap.variables.get("TempestAmbidexterityAttackBonus").copied().unwrap_or(0))),
+                    ("TempestTwoWeaponSpringAttack".into(), format!("Evaluated value: {}", snap.variables.get("TempestTwoWeaponSpringAttack").copied().unwrap_or(0))),
+                    ("TwoWeaponRendActive".into(), format!("Evaluated value: {}", snap.variables.get("TwoWeaponRendActive").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: The stunt flags describe selected sample stunts; Valenar identity, ancestral feat choices, double-weapon grip and attack routines require recorded weapon and campaign context.".into()],
+            ),
+            "anarchic-constructor-savant" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}; effective manifesting {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, crate::magic::psionic_levels(&self.pack, &draft), snap.manifester_levels, snap.power_points)),
+                    ("Psion base power points".into(), format!("Base PP: {} (effective progression only; ability bonus PP are shown separately in the total)", pcgen_core::total_power_points("Psion", crate::magic::psionic_levels(&self.pack, &draft).get("Psion").copied().unwrap_or(0), 0, 0))),
+                    ("AnarchicInitiateWildSurgeBonus".into(), format!("Evaluated value: {}", snap.variables.get("AnarchicInitiateWildSurgeBonus").copied().unwrap_or(0))),
+                    ("AnarchicInitiateChaoticBreachComplete".into(), format!("Evaluated value: {}", snap.variables.get("AnarchicInitiateChaoticBreachComplete").copied().unwrap_or(0))),
+                    ("ConstructorAdvancedConstructionMenuBChoices".into(), format!("Evaluated value: {}", snap.variables.get("ConstructorAdvancedConstructionMenuBChoices").copied().unwrap_or(0))),
+                    ("ConstructorEctoplasmicProtectionBonus".into(), format!("Evaluated value: {}", snap.variables.get("ConstructorEctoplasmicProtectionBonus").copied().unwrap_or(0))),
+                    ("ConstructorEnhancedConstructionExtraConstructs".into(), format!("Evaluated value: {}", snap.variables.get("ConstructorEnhancedConstructionExtraConstructs").copied().unwrap_or(0))),
+                    ("BoostConstructExtraMenuAbilities".into(), format!("Evaluated value: {}", snap.variables.get("BoostConstructExtraMenuAbilities").copied().unwrap_or(0))),
+                    ("PsicrystalContainmentSecondFocus".into(), format!("Evaluated value: {}", snap.variables.get("PsicrystalContainmentSecondFocus").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Psion effective progression is 19 with 311 base PP; Practiced Manifester raises ML to 20 without raising progression, while construct menu choices and chaotic surge resolution require encounter context.".into()],
+            ),
+            "warmind-sweeping-slayer" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}; effective manifesting {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, crate::magic::psionic_levels(&self.pack, &draft), snap.manifester_levels, snap.power_points)),
+                    ("WarMindChainOfPersonalSuperiorityBonus".into(), format!("Evaluated value: {}", snap.variables.get("WarMindChainOfPersonalSuperiorityBonus").copied().unwrap_or(0))),
+                    ("WarMindChainOfDefensivePostureACBonus".into(), format!("Evaluated value: {}", snap.variables.get("WarMindChainOfDefensivePostureACBonus").copied().unwrap_or(0))),
+                    ("WarMindEnduringBodyDR".into(), format!("Evaluated value: {}", snap.variables.get("WarMindEnduringBodyDR").copied().unwrap_or(0))),
+                    ("WarMindSweepingStrikeAdjacent".into(), format!("Evaluated value: {}", snap.variables.get("WarMindSweepingStrikeAdjacent").copied().unwrap_or(0))),
+                    ("WarMindChainOfOverwhelmingForceDice".into(), format!("Evaluated value: {}", snap.variables.get("WarMindChainOfOverwhelmingForceDice").copied().unwrap_or(0))),
+                    ("SlayerFavoredEnemyBonus".into(), format!("Evaluated value: {}", snap.variables.get("SlayerFavoredEnemyBonus").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: The requested War Mind campaign profile advances Psychic Warrior at all ten levels rather than using the printed independent power track; chains and adjacent sweeping attacks require encounter context.".into()],
             ),
             _ => return Err(format!("Unknown MinMax case `{id}`")),
         };

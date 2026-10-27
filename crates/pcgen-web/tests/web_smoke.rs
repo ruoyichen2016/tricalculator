@@ -1819,3 +1819,44 @@ async fn wave7_cases_classes_and_pending_rulings_render() {
         assert!(html.contains(feature), "{class}");
     }
 }
+
+#[tokio::test]
+async fn wave8_cases_and_full_class_tables_render() {
+    let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let router = app(WebConfig { data_root: workspace.clone(), cohort_root: workspace, characters_root: temp_characters_root("wave8") });
+    for (id, feature) in [
+        ("arcane-hierophant-theurge", "ArcaneHierophantCompanionFamiliarLevel"),
+        ("frost-mage-cryomancer", "FrostMageNaturalArmorBonus"),
+        ("wild-fatespinner-savant", "WildMageRandomDeflectorUses"),
+        ("revenant-tempest-whirlwind", "ExoticWeaponMasterStuntsKnown"),
+        ("anarchic-constructor-savant", "AnarchicInitiateWildSurgeBonus"),
+        ("warmind-sweeping-slayer", "WarMindChainOfPersonalSuperiorityBonus"),
+    ] {
+        let response = router.clone().oneshot(Request::builder().uri(format!("/cases?case={id}")).body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(html.contains("Original acquisition audit"), "{id}");
+        assert!(html.contains(feature) && html.contains("Boundary:"), "{id}");
+        assert!(!html.contains("<script"));
+    }
+    for (class, max, feature) in [
+        ("Arcane%20Hierophant", 10, "ArcaneHierophantCompanionFamiliarLevel"),
+        ("Frost%20Mage", 10, "FrostMageNaturalArmorBonus"),
+        ("Fatespinner", 5, "FatespinnerSpinPool"),
+        ("Wild%20Mage", 10, "WildMageMagicPenalty"),
+        ("Revenant%20Blade", 5, "RevenantBladeAncestralGuidanceFeats"),
+        ("Exotic%20Weapon%20Master", 3, "ExoticWeaponMasterStuntsKnown"),
+        ("Tempest", 5, "TempestDefenseACBonus"),
+        ("Anarchic%20Initiate", 10, "AnarchicInitiateWildSurgeBonus"),
+        ("Constructor", 10, "ConstructorAdvancedConstructionMenuBChoices"),
+        ("War%20Mind", 10, "WarMindChainOfPersonalSuperiorityBonus"),
+    ] {
+        let response = router.clone().oneshot(Request::builder().uri(format!("/classes?class={class}")).body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(html.contains(&format!("Max L{max}")) && html.contains(&format!("<tr><td>{max}</td>")), "{class}");
+        assert!(html.contains(feature) && html.contains("Boundary:"), "{class}");
+    }
+}

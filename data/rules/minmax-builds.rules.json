@@ -475,6 +475,61 @@
       "title": "Savage Species (3.5e)",
       "reference": "https://dnd.arkalseif.info/feats/savage-species--47/assume-supernatural-ability--143/index.html",
       "locator": "Savage Species p. 30: Assume Supernatural Ability."
+    },
+    "rot_w8": {
+      "title": "Races of the Wild",
+      "reference": "data/packs/custom/original/pcgen-BahamutDragon-master/data/35e/wizards_of_the_coast/supplement/races_of_the_wild/rw_classes.lst",
+      "locator": "Arcane Hierophant p. 108; "
+    },
+    "fb_w8": {
+      "title": "Frostburn",
+      "reference": "https://dtdnd.neocities.org/books/player/Frostburn.pdf",
+      "locator": "Frost Mage p. 58; Snowcasting p. 50; Frozen Magic p. 48; Cold Focus p. 47; Greater Cold Focus p. 48; Piercing Cold p. 49; "
+    },
+    "ca_w8": {
+      "title": "Complete Arcane",
+      "reference": "Complete Arcane",
+      "locator": "Fatespinner p. 37; Wild Mage p. 68; "
+    },
+    "pgte_w8": {
+      "title": "Player's Guide to Eberron",
+      "reference": "https://manuals.plus/m/496a6a511d6ffe11f869138bfb65feb6e19c2763c376e5f38a7ae9a2ef17a117.pdf",
+      "locator": "Revenant Blade p. 142; "
+    },
+    "cw_w8": {
+      "title": "Complete Warrior",
+      "reference": "data/packs/custom/original/pcgen-BahamutDragon-master/data/35e/wizards_of_the_coast/supplement/complete_warrior/cw_classes.lst",
+      "locator": "Exotic Weapon Master p. 30; "
+    },
+    "cad_w8": {
+      "title": "Complete Adventurer",
+      "reference": "data/packs/custom/original/pcgen-BahamutDragon-master/data/35e/wizards_of_the_coast/supplement/complete_adventurer/cad_classes.lst",
+      "locator": "Tempest p. 81; Oversized Two-Weapon Fighting p. 111; "
+    },
+    "cp_w8": {
+      "title": "Complete Psionic",
+      "reference": "data/packs/custom/original/pcgen-BahamutDragon-master/data/35e/wizards_of_the_coast/supplement/complete_psionic/cp_classes.lst",
+      "locator": "Anarchic Initiate p. 18; "
+    },
+    "me_w8": {
+      "title": "Mind's Eye Web Enhancement",
+      "reference": "Wizards of the Coast, The Mind's Eye: Constructor (3.5 revision); Wave 8 campaign profile",
+      "locator": "Constructor Constructor prestige class; "
+    },
+    "eph_w8": {
+      "title": "Expanded Psionics Handbook",
+      "reference": "data/packs/custom/original/pcgen-BahamutDragon-master/data/35e/wizards_of_the_coast/supplement/expanded_psionics_handbook/xph_classes.lst",
+      "locator": "War Mind p. 155; Boost Construct p. 42; Psicrystal Containment p. 49; "
+    },
+    "phb2_w8": {
+      "title": "Player's Handbook II",
+      "reference": "Print sourcebook: Player's Handbook II",
+      "locator": "Flash Frost Spell p. 79; Companion Spellbond p. 77; Two-Weapon Rend p. 84; "
+    },
+    "roe_w8": {
+      "title": "Races of Eberron",
+      "reference": "Print sourcebook: Races of Eberron",
+      "locator": "Blade Meditation p. 107; "
     }
   },
   "rules": [
@@ -21544,6 +21599,3342 @@
             "line": null,
             "rule_id": "35e:tob_minmax:feat:song_of_the_white_raven:songofthewhiteravencouragestacking",
             "reason": "Tome of Battle p. 32"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:rot_w8:class:arcane_hierophant",
+      "source": "rot_w8",
+      "key": "Arcane Hierophant",
+      "name": "Arcane Hierophant",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 4
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Arcana)",
+                "is_type": false,
+                "min_ranks": 8
+              },
+              {
+                "name": "Knowledge (Nature)",
+                "is_type": false,
+                "min_ranks": 8
+              }
+            ],
+            "min_count": 2
+          }
+        },
+        {
+          "spellcasting_level": {
+            "level": 2,
+            "scope": "arcane"
+          }
+        },
+        {
+          "spellcasting_level": {
+            "level": 2,
+            "scope": "divine"
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ArcaneHierophantCompanionFamiliarLevel",
+            "expression": "ClassLevel_arcane_20hierophant"
+          },
+          "source": {
+            "source": "rot_w8",
+            "line": null,
+            "rule_id": "35e:rot_w8:class:arcane_hierophant:arcanehierophantcompanionfamiliarlevel",
+            "reason": "Races of the Wild p. 108"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ArcaneHierophantIgnoreArcaneSpellFailure",
+            "expression": "1"
+          },
+          "source": {
+            "source": "rot_w8",
+            "line": null,
+            "rule_id": "35e:rot_w8:class:arcane_hierophant:arcanehierophantignorearcanespellfailure",
+            "reason": "Races of the Wild p. 108"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ArcaneHierophantChannelAnimalPlantUses",
+            "expression": "if(ClassLevel_arcane_20hierophant>=9,floor(ClassLevel_arcane_20hierophant/2),if(ClassLevel_arcane_20hierophant>=3,floor(ClassLevel_arcane_20hierophant/3),0))"
+          },
+          "source": {
+            "source": "rot_w8",
+            "line": null,
+            "rule_id": "35e:rot_w8:class:arcane_hierophant:arcanehierophantchannelanimalplantuses",
+            "reason": "Races of the Wild p. 108"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 6,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 4,
+        "class_skills": [
+          "Concentration",
+          "TYPE.Craft",
+          "Diplomacy",
+          "Handle Animal",
+          "Knowledge (arcana)",
+          "Knowledge (nature)",
+          "Listen",
+          "TYPE.Profession",
+          "Ride",
+          "Spellcraft",
+          "Spot",
+          "Survival",
+          "Swim"
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "arcane"
+          },
+          {
+            "level": 1,
+            "scope": "divine"
+          },
+          {
+            "level": 2,
+            "scope": "arcane"
+          },
+          {
+            "level": 2,
+            "scope": "divine"
+          },
+          {
+            "level": 3,
+            "scope": "arcane"
+          },
+          {
+            "level": 3,
+            "scope": "divine"
+          },
+          {
+            "level": 4,
+            "scope": "arcane"
+          },
+          {
+            "level": 4,
+            "scope": "divine"
+          },
+          {
+            "level": 5,
+            "scope": "arcane"
+          },
+          {
+            "level": 5,
+            "scope": "divine"
+          },
+          {
+            "level": 6,
+            "scope": "arcane"
+          },
+          {
+            "level": 6,
+            "scope": "divine"
+          },
+          {
+            "level": 7,
+            "scope": "arcane"
+          },
+          {
+            "level": 7,
+            "scope": "divine"
+          },
+          {
+            "level": 8,
+            "scope": "arcane"
+          },
+          {
+            "level": 8,
+            "scope": "divine"
+          },
+          {
+            "level": 9,
+            "scope": "arcane"
+          },
+          {
+            "level": 9,
+            "scope": "divine"
+          },
+          {
+            "level": 10,
+            "scope": "arcane"
+          },
+          {
+            "level": 10,
+            "scope": "divine"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "ArcaneHierophantCompanionFamiliarLevel",
+              "values": {
+                "value": "CLASSLEVEL"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ArcaneHierophantIgnoreArcaneSpellFailure",
+              "values": {
+                "value": "1"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ArcaneHierophantChannelAnimalPlantUses",
+              "values": {
+                "value": "if(CLASSLEVEL>=9,floor(CLASSLEVEL/2),if(CLASSLEVEL>=3,floor(CLASSLEVEL/3),0))"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Arcane Hierophant 1: Arcane Hierophant Companion Familiar Level, Arcane Hierophant Ignore Arcane Spell Failure, Arcane Hierophant Channel Animal Plant Uses / +1 arcane, divine",
+              "summary": "Races of the Wild p. 108, level 1: ArcaneHierophantCompanionFamiliarLevel = 1; ArcaneHierophantIgnoreArcaneSpellFailure = 1; ArcaneHierophantChannelAnimalPlantUses = if(1>=9,floor(1/2),if(1>=3,floor(1/3),0)).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Companion identity, inherited companion or familiar benefits, channeled spell targets and armor eligibility require explicit selections and encounter context."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Arcane Hierophant 2: Arcane Hierophant Companion Familiar Level, Arcane Hierophant Ignore Arcane Spell Failure, Arcane Hierophant Channel Animal Plant Uses / +1 arcane, divine",
+              "summary": "Races of the Wild p. 108, level 2: ArcaneHierophantCompanionFamiliarLevel = 2; ArcaneHierophantIgnoreArcaneSpellFailure = 1; ArcaneHierophantChannelAnimalPlantUses = if(2>=9,floor(2/2),if(2>=3,floor(2/3),0)).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Companion identity, inherited companion or familiar benefits, channeled spell targets and armor eligibility require explicit selections and encounter context."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Arcane Hierophant 3: Arcane Hierophant Companion Familiar Level, Arcane Hierophant Ignore Arcane Spell Failure, Arcane Hierophant Channel Animal Plant Uses / +1 arcane, divine",
+              "summary": "Races of the Wild p. 108, level 3: ArcaneHierophantCompanionFamiliarLevel = 3; ArcaneHierophantIgnoreArcaneSpellFailure = 1; ArcaneHierophantChannelAnimalPlantUses = if(3>=9,floor(3/2),if(3>=3,floor(3/3),0)).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Companion identity, inherited companion or familiar benefits, channeled spell targets and armor eligibility require explicit selections and encounter context."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Arcane Hierophant 4: Arcane Hierophant Companion Familiar Level, Arcane Hierophant Ignore Arcane Spell Failure, Arcane Hierophant Channel Animal Plant Uses / +1 arcane, divine",
+              "summary": "Races of the Wild p. 108, level 4: ArcaneHierophantCompanionFamiliarLevel = 4; ArcaneHierophantIgnoreArcaneSpellFailure = 1; ArcaneHierophantChannelAnimalPlantUses = if(4>=9,floor(4/2),if(4>=3,floor(4/3),0)).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Companion identity, inherited companion or familiar benefits, channeled spell targets and armor eligibility require explicit selections and encounter context."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Arcane Hierophant 5: Arcane Hierophant Companion Familiar Level, Arcane Hierophant Ignore Arcane Spell Failure, Arcane Hierophant Channel Animal Plant Uses / +1 arcane, divine",
+              "summary": "Races of the Wild p. 108, level 5: ArcaneHierophantCompanionFamiliarLevel = 5; ArcaneHierophantIgnoreArcaneSpellFailure = 1; ArcaneHierophantChannelAnimalPlantUses = if(5>=9,floor(5/2),if(5>=3,floor(5/3),0)).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Companion identity, inherited companion or familiar benefits, channeled spell targets and armor eligibility require explicit selections and encounter context."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Arcane Hierophant 6: Arcane Hierophant Companion Familiar Level, Arcane Hierophant Ignore Arcane Spell Failure, Arcane Hierophant Channel Animal Plant Uses / +1 arcane, divine",
+              "summary": "Races of the Wild p. 108, level 6: ArcaneHierophantCompanionFamiliarLevel = 6; ArcaneHierophantIgnoreArcaneSpellFailure = 1; ArcaneHierophantChannelAnimalPlantUses = if(6>=9,floor(6/2),if(6>=3,floor(6/3),0)).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Companion identity, inherited companion or familiar benefits, channeled spell targets and armor eligibility require explicit selections and encounter context."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Arcane Hierophant 7: Arcane Hierophant Companion Familiar Level, Arcane Hierophant Ignore Arcane Spell Failure, Arcane Hierophant Channel Animal Plant Uses / +1 arcane, divine",
+              "summary": "Races of the Wild p. 108, level 7: ArcaneHierophantCompanionFamiliarLevel = 7; ArcaneHierophantIgnoreArcaneSpellFailure = 1; ArcaneHierophantChannelAnimalPlantUses = if(7>=9,floor(7/2),if(7>=3,floor(7/3),0)).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Companion identity, inherited companion or familiar benefits, channeled spell targets and armor eligibility require explicit selections and encounter context."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Arcane Hierophant 8: Arcane Hierophant Companion Familiar Level, Arcane Hierophant Ignore Arcane Spell Failure, Arcane Hierophant Channel Animal Plant Uses / +1 arcane, divine",
+              "summary": "Races of the Wild p. 108, level 8: ArcaneHierophantCompanionFamiliarLevel = 8; ArcaneHierophantIgnoreArcaneSpellFailure = 1; ArcaneHierophantChannelAnimalPlantUses = if(8>=9,floor(8/2),if(8>=3,floor(8/3),0)).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Companion identity, inherited companion or familiar benefits, channeled spell targets and armor eligibility require explicit selections and encounter context."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Arcane Hierophant 9: Arcane Hierophant Companion Familiar Level, Arcane Hierophant Ignore Arcane Spell Failure, Arcane Hierophant Channel Animal Plant Uses / +1 arcane, divine",
+              "summary": "Races of the Wild p. 108, level 9: ArcaneHierophantCompanionFamiliarLevel = 9; ArcaneHierophantIgnoreArcaneSpellFailure = 1; ArcaneHierophantChannelAnimalPlantUses = if(9>=9,floor(9/2),if(9>=3,floor(9/3),0)).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Companion identity, inherited companion or familiar benefits, channeled spell targets and armor eligibility require explicit selections and encounter context."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Arcane Hierophant 10: Arcane Hierophant Companion Familiar Level, Arcane Hierophant Ignore Arcane Spell Failure, Arcane Hierophant Channel Animal Plant Uses / +1 arcane, divine",
+              "summary": "Races of the Wild p. 108, level 10: ArcaneHierophantCompanionFamiliarLevel = 10; ArcaneHierophantIgnoreArcaneSpellFailure = 1; ArcaneHierophantChannelAnimalPlantUses = if(10>=9,floor(10/2),if(10>=3,floor(10/3),0)).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Companion identity, inherited companion or familiar benefits, channeled spell targets and armor eligibility require explicit selections and encounter context."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:fb_w8:class:frost_mage",
+      "source": "fb_w8",
+      "key": "Frost Mage",
+      "name": "Frost Mage",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Arcana)",
+                "is_type": false,
+                "min_ranks": 8
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Snowcasting"
+              },
+              {
+                "kind": "name",
+                "value": "Frozen Magic"
+              }
+            ],
+            "excluded": [],
+            "min_count": 2
+          }
+        },
+        {
+          "spellcasting_level": {
+            "level": 2,
+            "scope": "any"
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "FrostMageNaturalArmorBonus",
+            "expression": "if(ClassLevel_frost_20mage>=10,4,if(ClassLevel_frost_20mage>=7,3,if(ClassLevel_frost_20mage>=4,2,1)))"
+          },
+          "source": {
+            "source": "fb_w8",
+            "line": null,
+            "rule_id": "35e:fb_w8:class:frost_mage:frostmagenaturalarmorbonus",
+            "reason": "Frostburn p. 58"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "FrostMageGainKnowledgeRank",
+            "expression": "if(ClassLevel_frost_20mage>=8,4,if(ClassLevel_frost_20mage>=6,3,if(ClassLevel_frost_20mage>=4,2,if(ClassLevel_frost_20mage>=2,1,0))))"
+          },
+          "source": {
+            "source": "fb_w8",
+            "line": null,
+            "rule_id": "35e:fb_w8:class:frost_mage:frostmagegainknowledgerank",
+            "reason": "Frostburn p. 58"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "FrostMagePiercingColdGranted",
+            "expression": "if(ClassLevel_frost_20mage>=3,1,0)"
+          },
+          "source": {
+            "source": "fb_w8",
+            "line": null,
+            "rule_id": "35e:fb_w8:class:frost_mage:frostmagepiercingcoldgranted",
+            "reason": "Frostburn p. 58"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "FrostMageColdImmunity",
+            "expression": "if(ClassLevel_frost_20mage>=10,1,0)"
+          },
+          "source": {
+            "source": "fb_w8",
+            "line": null,
+            "rule_id": "35e:fb_w8:class:frost_mage:frostmagecoldimmunity",
+            "reason": "Frostburn p. 58"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 6,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "half",
+        "fortitude": "good",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Concentration",
+          "Craft (Alchemy)",
+          "TYPE.Knowledge",
+          "TYPE.Profession",
+          "Search",
+          "Spellcraft"
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "any"
+          },
+          {
+            "level": 2,
+            "scope": "any"
+          },
+          {
+            "level": 3,
+            "scope": "any"
+          },
+          {
+            "level": 4,
+            "scope": "any"
+          },
+          {
+            "level": 5,
+            "scope": "any"
+          },
+          {
+            "level": 6,
+            "scope": "any"
+          },
+          {
+            "level": 7,
+            "scope": "any"
+          },
+          {
+            "level": 8,
+            "scope": "any"
+          },
+          {
+            "level": 9,
+            "scope": "any"
+          },
+          {
+            "level": 10,
+            "scope": "any"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "FrostMageNaturalArmorBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,4,if(CLASSLEVEL>=7,3,if(CLASSLEVEL>=4,2,1)))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "FrostMageGainKnowledgeRank",
+              "values": {
+                "value": "if(CLASSLEVEL>=8,4,if(CLASSLEVEL>=6,3,if(CLASSLEVEL>=4,2,if(CLASSLEVEL>=2,1,0))))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "FrostMagePiercingColdGranted",
+              "values": {
+                "value": "if(CLASSLEVEL>=3,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "FrostMageColdImmunity",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Frost Mage 1: Frost Mage Natural Armor Bonus, Frost Mage Gain Knowledge Rank, Frost Mage Piercing Cold Granted, Frost Mage Cold Immunity / +1 any",
+              "summary": "Frostburn p. 58, level 1: FrostMageNaturalArmorBonus = if(1>=10,4,if(1>=7,3,if(1>=4,2,1))); FrostMageGainKnowledgeRank = if(1>=8,4,if(1>=6,3,if(1>=4,2,if(1>=2,1,0)))); FrostMagePiercingColdGranted = if(1>=3,1,0); FrostMageColdImmunity = if(1>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Cold spell selections, frozen environmental conditions, natural armor stacking and immunity exceptions require explicit spell and encounter context."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Frost Mage 2: Frost Mage Natural Armor Bonus, Frost Mage Gain Knowledge Rank, Frost Mage Piercing Cold Granted, Frost Mage Cold Immunity / +1 any",
+              "summary": "Frostburn p. 58, level 2: FrostMageNaturalArmorBonus = if(2>=10,4,if(2>=7,3,if(2>=4,2,1))); FrostMageGainKnowledgeRank = if(2>=8,4,if(2>=6,3,if(2>=4,2,if(2>=2,1,0)))); FrostMagePiercingColdGranted = if(2>=3,1,0); FrostMageColdImmunity = if(2>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Cold spell selections, frozen environmental conditions, natural armor stacking and immunity exceptions require explicit spell and encounter context."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Frost Mage 3: Frost Mage Natural Armor Bonus, Frost Mage Gain Knowledge Rank, Frost Mage Piercing Cold Granted, Frost Mage Cold Immunity / +1 any",
+              "summary": "Frostburn p. 58, level 3: FrostMageNaturalArmorBonus = if(3>=10,4,if(3>=7,3,if(3>=4,2,1))); FrostMageGainKnowledgeRank = if(3>=8,4,if(3>=6,3,if(3>=4,2,if(3>=2,1,0)))); FrostMagePiercingColdGranted = if(3>=3,1,0); FrostMageColdImmunity = if(3>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Cold spell selections, frozen environmental conditions, natural armor stacking and immunity exceptions require explicit spell and encounter context."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Frost Mage 4: Frost Mage Natural Armor Bonus, Frost Mage Gain Knowledge Rank, Frost Mage Piercing Cold Granted, Frost Mage Cold Immunity / +1 any",
+              "summary": "Frostburn p. 58, level 4: FrostMageNaturalArmorBonus = if(4>=10,4,if(4>=7,3,if(4>=4,2,1))); FrostMageGainKnowledgeRank = if(4>=8,4,if(4>=6,3,if(4>=4,2,if(4>=2,1,0)))); FrostMagePiercingColdGranted = if(4>=3,1,0); FrostMageColdImmunity = if(4>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Cold spell selections, frozen environmental conditions, natural armor stacking and immunity exceptions require explicit spell and encounter context."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Frost Mage 5: Frost Mage Natural Armor Bonus, Frost Mage Gain Knowledge Rank, Frost Mage Piercing Cold Granted, Frost Mage Cold Immunity / +1 any",
+              "summary": "Frostburn p. 58, level 5: FrostMageNaturalArmorBonus = if(5>=10,4,if(5>=7,3,if(5>=4,2,1))); FrostMageGainKnowledgeRank = if(5>=8,4,if(5>=6,3,if(5>=4,2,if(5>=2,1,0)))); FrostMagePiercingColdGranted = if(5>=3,1,0); FrostMageColdImmunity = if(5>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Cold spell selections, frozen environmental conditions, natural armor stacking and immunity exceptions require explicit spell and encounter context."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Frost Mage 6: Frost Mage Natural Armor Bonus, Frost Mage Gain Knowledge Rank, Frost Mage Piercing Cold Granted, Frost Mage Cold Immunity / +1 any",
+              "summary": "Frostburn p. 58, level 6: FrostMageNaturalArmorBonus = if(6>=10,4,if(6>=7,3,if(6>=4,2,1))); FrostMageGainKnowledgeRank = if(6>=8,4,if(6>=6,3,if(6>=4,2,if(6>=2,1,0)))); FrostMagePiercingColdGranted = if(6>=3,1,0); FrostMageColdImmunity = if(6>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Cold spell selections, frozen environmental conditions, natural armor stacking and immunity exceptions require explicit spell and encounter context."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Frost Mage 7: Frost Mage Natural Armor Bonus, Frost Mage Gain Knowledge Rank, Frost Mage Piercing Cold Granted, Frost Mage Cold Immunity / +1 any",
+              "summary": "Frostburn p. 58, level 7: FrostMageNaturalArmorBonus = if(7>=10,4,if(7>=7,3,if(7>=4,2,1))); FrostMageGainKnowledgeRank = if(7>=8,4,if(7>=6,3,if(7>=4,2,if(7>=2,1,0)))); FrostMagePiercingColdGranted = if(7>=3,1,0); FrostMageColdImmunity = if(7>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Cold spell selections, frozen environmental conditions, natural armor stacking and immunity exceptions require explicit spell and encounter context."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Frost Mage 8: Frost Mage Natural Armor Bonus, Frost Mage Gain Knowledge Rank, Frost Mage Piercing Cold Granted, Frost Mage Cold Immunity / +1 any",
+              "summary": "Frostburn p. 58, level 8: FrostMageNaturalArmorBonus = if(8>=10,4,if(8>=7,3,if(8>=4,2,1))); FrostMageGainKnowledgeRank = if(8>=8,4,if(8>=6,3,if(8>=4,2,if(8>=2,1,0)))); FrostMagePiercingColdGranted = if(8>=3,1,0); FrostMageColdImmunity = if(8>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Cold spell selections, frozen environmental conditions, natural armor stacking and immunity exceptions require explicit spell and encounter context."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Frost Mage 9: Frost Mage Natural Armor Bonus, Frost Mage Gain Knowledge Rank, Frost Mage Piercing Cold Granted, Frost Mage Cold Immunity / +1 any",
+              "summary": "Frostburn p. 58, level 9: FrostMageNaturalArmorBonus = if(9>=10,4,if(9>=7,3,if(9>=4,2,1))); FrostMageGainKnowledgeRank = if(9>=8,4,if(9>=6,3,if(9>=4,2,if(9>=2,1,0)))); FrostMagePiercingColdGranted = if(9>=3,1,0); FrostMageColdImmunity = if(9>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Cold spell selections, frozen environmental conditions, natural armor stacking and immunity exceptions require explicit spell and encounter context."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Frost Mage 10: Frost Mage Natural Armor Bonus, Frost Mage Gain Knowledge Rank, Frost Mage Piercing Cold Granted, Frost Mage Cold Immunity / +1 any",
+              "summary": "Frostburn p. 58, level 10: FrostMageNaturalArmorBonus = if(10>=10,4,if(10>=7,3,if(10>=4,2,1))); FrostMageGainKnowledgeRank = if(10>=8,4,if(10>=6,3,if(10>=4,2,if(10>=2,1,0)))); FrostMagePiercingColdGranted = if(10>=3,1,0); FrostMageColdImmunity = if(10>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Cold spell selections, frozen environmental conditions, natural armor stacking and immunity exceptions require explicit spell and encounter context."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:ca_w8:class:fatespinner",
+      "source": "ca_w8",
+      "key": "Fatespinner",
+      "name": "Fatespinner",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Arcana)",
+                "is_type": false,
+                "min_ranks": 10
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "spellcasting_level": {
+            "level": 4,
+            "scope": "arcane"
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "FatespinnerSpinPool",
+            "expression": "ClassLevel_fatespinner"
+          },
+          "source": {
+            "source": "ca_w8",
+            "line": null,
+            "rule_id": "35e:ca_w8:class:fatespinner:fatespinnerspinpool",
+            "reason": "Complete Arcane p. 37"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "FatespinnerFickleFingerRerollUses",
+            "expression": "if(ClassLevel_fatespinner>=2,1,0)"
+          },
+          "source": {
+            "source": "ca_w8",
+            "line": null,
+            "rule_id": "35e:ca_w8:class:fatespinner:fatespinnerficklefingerrerolluses",
+            "reason": "Complete Arcane p. 37"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "FatespinnerDenyFateActive",
+            "expression": "if(ClassLevel_fatespinner>=4,1,0)"
+          },
+          "source": {
+            "source": "ca_w8",
+            "line": null,
+            "rule_id": "35e:ca_w8:class:fatespinner:fatespinnerdenyfateactive",
+            "reason": "Complete Arcane p. 37"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "FatespinnerSealFateSavePenalty",
+            "expression": "if(ClassLevel_fatespinner>=5,10,0)"
+          },
+          "source": {
+            "source": "ca_w8",
+            "line": null,
+            "rule_id": "35e:ca_w8:class:fatespinner:fatespinnersealfatesavepenalty",
+            "reason": "Complete Arcane p. 37"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 4,
+        "max_level": 5,
+        "prestige": true,
+        "attack": "half",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Appraise",
+          "Concentration",
+          "TYPE.Craft",
+          "Knowledge (Arcana)",
+          "TYPE.Profession",
+          "Sleight of Hand",
+          "Spellcraft"
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "arcane"
+          },
+          {
+            "level": 2,
+            "scope": "arcane"
+          },
+          {
+            "level": 3,
+            "scope": "arcane"
+          },
+          {
+            "level": 4,
+            "scope": "arcane"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "FatespinnerSpinPool",
+              "values": {
+                "value": "CLASSLEVEL"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "FatespinnerFickleFingerRerollUses",
+              "values": {
+                "value": "if(CLASSLEVEL>=2,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "FatespinnerDenyFateActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=4,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "FatespinnerSealFateSavePenalty",
+              "values": {
+                "value": "if(CLASSLEVEL>=5,10,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Fatespinner 1: Fatespinner Spin Pool, Fatespinner Fickle Finger Reroll Uses, Fatespinner Deny Fate Active, Fatespinner Seal Fate Save Penalty / +1 arcane",
+              "summary": "Complete Arcane p. 37, level 1: FatespinnerSpinPool = 1; FatespinnerFickleFingerRerollUses = if(1>=2,1,0); FatespinnerDenyFateActive = if(1>=4,1,0); FatespinnerSealFateSavePenalty = if(1>=5,10,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Spin spending, reroll timing, deny-fate resolution and seal-fate eligible targets require explicit encounter adjudication."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Fatespinner 2: Fatespinner Spin Pool, Fatespinner Fickle Finger Reroll Uses, Fatespinner Deny Fate Active, Fatespinner Seal Fate Save Penalty / +1 arcane",
+              "summary": "Complete Arcane p. 37, level 2: FatespinnerSpinPool = 2; FatespinnerFickleFingerRerollUses = if(2>=2,1,0); FatespinnerDenyFateActive = if(2>=4,1,0); FatespinnerSealFateSavePenalty = if(2>=5,10,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Spin spending, reroll timing, deny-fate resolution and seal-fate eligible targets require explicit encounter adjudication."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Fatespinner 3: Fatespinner Spin Pool, Fatespinner Fickle Finger Reroll Uses, Fatespinner Deny Fate Active, Fatespinner Seal Fate Save Penalty / +1 arcane",
+              "summary": "Complete Arcane p. 37, level 3: FatespinnerSpinPool = 3; FatespinnerFickleFingerRerollUses = if(3>=2,1,0); FatespinnerDenyFateActive = if(3>=4,1,0); FatespinnerSealFateSavePenalty = if(3>=5,10,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Spin spending, reroll timing, deny-fate resolution and seal-fate eligible targets require explicit encounter adjudication."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Fatespinner 4: Fatespinner Spin Pool, Fatespinner Fickle Finger Reroll Uses, Fatespinner Deny Fate Active, Fatespinner Seal Fate Save Penalty / +1 arcane",
+              "summary": "Complete Arcane p. 37, level 4: FatespinnerSpinPool = 4; FatespinnerFickleFingerRerollUses = if(4>=2,1,0); FatespinnerDenyFateActive = if(4>=4,1,0); FatespinnerSealFateSavePenalty = if(4>=5,10,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Spin spending, reroll timing, deny-fate resolution and seal-fate eligible targets require explicit encounter adjudication."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Fatespinner 5: Fatespinner Spin Pool, Fatespinner Fickle Finger Reroll Uses, Fatespinner Deny Fate Active, Fatespinner Seal Fate Save Penalty",
+              "summary": "Complete Arcane p. 37, level 5: FatespinnerSpinPool = 5; FatespinnerFickleFingerRerollUses = if(5>=2,1,0); FatespinnerDenyFateActive = if(5>=4,1,0); FatespinnerSealFateSavePenalty = if(5>=5,10,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Spin spending, reroll timing, deny-fate resolution and seal-fate eligible targets require explicit encounter adjudication."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:ca_w8:class:wild_mage",
+      "source": "ca_w8",
+      "key": "Wild Mage",
+      "name": "Wild Mage",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (The Planes)",
+                "is_type": false,
+                "min_ranks": 4
+              },
+              {
+                "name": "Spellcraft",
+                "is_type": false,
+                "min_ranks": 8
+              }
+            ],
+            "min_count": 2
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "type",
+                "value": "Metamagic"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "spellcasting_level": {
+            "level": 1,
+            "scope": "arcane"
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "WildMageMagicPenalty",
+            "expression": "-3"
+          },
+          "source": {
+            "source": "ca_w8",
+            "line": null,
+            "rule_id": "35e:ca_w8:class:wild_mage:wildmagemagicpenalty",
+            "reason": "Complete Arcane p. 68"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "WildMageMagicDice",
+            "expression": "1"
+          },
+          "source": {
+            "source": "ca_w8",
+            "line": null,
+            "rule_id": "35e:ca_w8:class:wild_mage:wildmagemagicdice",
+            "reason": "Complete Arcane p. 68"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "WildMageRandomDeflectorUses",
+            "expression": "if(ClassLevel_wild_20mage>=8,3,if(ClassLevel_wild_20mage>=5,2,if(ClassLevel_wild_20mage>=2,1,0)))"
+          },
+          "source": {
+            "source": "ca_w8",
+            "line": null,
+            "rule_id": "35e:ca_w8:class:wild_mage:wildmagerandomdeflectoruses",
+            "reason": "Complete Arcane p. 68"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "WildMageRecklessDweomerActive",
+            "expression": "if(ClassLevel_wild_20mage>=9,1,0)"
+          },
+          "source": {
+            "source": "ca_w8",
+            "line": null,
+            "rule_id": "35e:ca_w8:class:wild_mage:wildmagerecklessdweomeractive",
+            "reason": "Complete Arcane p. 68"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "WildMageWildStrikeActive",
+            "expression": "if(ClassLevel_wild_20mage>=10,1,0)"
+          },
+          "source": {
+            "source": "ca_w8",
+            "line": null,
+            "rule_id": "35e:ca_w8:class:wild_mage:wildmagewildstrikeactive",
+            "reason": "Complete Arcane p. 68"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 4,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "half",
+        "fortitude": "poor",
+        "reflex": "good",
+        "will": "good",
+        "skill_points": 4,
+        "class_skills": [
+          "Bluff",
+          "Concentration",
+          "TYPE.Craft",
+          "Intimidate",
+          "TYPE.Knowledge",
+          "TYPE.Profession",
+          "Spellcraft",
+          "Use Magic Device"
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "arcane"
+          },
+          {
+            "level": 2,
+            "scope": "arcane"
+          },
+          {
+            "level": 3,
+            "scope": "arcane"
+          },
+          {
+            "level": 4,
+            "scope": "arcane"
+          },
+          {
+            "level": 5,
+            "scope": "arcane"
+          },
+          {
+            "level": 6,
+            "scope": "arcane"
+          },
+          {
+            "level": 7,
+            "scope": "arcane"
+          },
+          {
+            "level": 8,
+            "scope": "arcane"
+          },
+          {
+            "level": 9,
+            "scope": "arcane"
+          },
+          {
+            "level": 10,
+            "scope": "arcane"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "WildMageMagicPenalty",
+              "values": {
+                "value": "-3"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "WildMageMagicDice",
+              "values": {
+                "value": "1"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "WildMageRandomDeflectorUses",
+              "values": {
+                "value": "if(CLASSLEVEL>=8,3,if(CLASSLEVEL>=5,2,if(CLASSLEVEL>=2,1,0)))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "WildMageRecklessDweomerActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=9,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "WildMageWildStrikeActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Wild Mage 1: Wild Mage Magic Penalty, Wild Mage Magic Dice, Wild Mage Random Deflector Uses, Wild Mage Reckless Dweomer Active, Wild Mage Wild Strike Active / +1 arcane",
+              "summary": "Complete Arcane p. 68, level 1: WildMageMagicPenalty = -3; WildMageMagicDice = 1; WildMageRandomDeflectorUses = if(1>=8,3,if(1>=5,2,if(1>=2,1,0))); WildMageRecklessDweomerActive = if(1>=9,1,0); WildMageWildStrikeActive = if(1>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The minus-three caster adjustment and one-die surge are exposed separately; random outcomes, deflection targets and reckless dweomer require explicit rolls and adjudication."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Wild Mage 2: Wild Mage Magic Penalty, Wild Mage Magic Dice, Wild Mage Random Deflector Uses, Wild Mage Reckless Dweomer Active, Wild Mage Wild Strike Active / +1 arcane",
+              "summary": "Complete Arcane p. 68, level 2: WildMageMagicPenalty = -3; WildMageMagicDice = 1; WildMageRandomDeflectorUses = if(2>=8,3,if(2>=5,2,if(2>=2,1,0))); WildMageRecklessDweomerActive = if(2>=9,1,0); WildMageWildStrikeActive = if(2>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The minus-three caster adjustment and one-die surge are exposed separately; random outcomes, deflection targets and reckless dweomer require explicit rolls and adjudication."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Wild Mage 3: Wild Mage Magic Penalty, Wild Mage Magic Dice, Wild Mage Random Deflector Uses, Wild Mage Reckless Dweomer Active, Wild Mage Wild Strike Active / +1 arcane",
+              "summary": "Complete Arcane p. 68, level 3: WildMageMagicPenalty = -3; WildMageMagicDice = 1; WildMageRandomDeflectorUses = if(3>=8,3,if(3>=5,2,if(3>=2,1,0))); WildMageRecklessDweomerActive = if(3>=9,1,0); WildMageWildStrikeActive = if(3>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The minus-three caster adjustment and one-die surge are exposed separately; random outcomes, deflection targets and reckless dweomer require explicit rolls and adjudication."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Wild Mage 4: Wild Mage Magic Penalty, Wild Mage Magic Dice, Wild Mage Random Deflector Uses, Wild Mage Reckless Dweomer Active, Wild Mage Wild Strike Active / +1 arcane",
+              "summary": "Complete Arcane p. 68, level 4: WildMageMagicPenalty = -3; WildMageMagicDice = 1; WildMageRandomDeflectorUses = if(4>=8,3,if(4>=5,2,if(4>=2,1,0))); WildMageRecklessDweomerActive = if(4>=9,1,0); WildMageWildStrikeActive = if(4>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The minus-three caster adjustment and one-die surge are exposed separately; random outcomes, deflection targets and reckless dweomer require explicit rolls and adjudication."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Wild Mage 5: Wild Mage Magic Penalty, Wild Mage Magic Dice, Wild Mage Random Deflector Uses, Wild Mage Reckless Dweomer Active, Wild Mage Wild Strike Active / +1 arcane",
+              "summary": "Complete Arcane p. 68, level 5: WildMageMagicPenalty = -3; WildMageMagicDice = 1; WildMageRandomDeflectorUses = if(5>=8,3,if(5>=5,2,if(5>=2,1,0))); WildMageRecklessDweomerActive = if(5>=9,1,0); WildMageWildStrikeActive = if(5>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The minus-three caster adjustment and one-die surge are exposed separately; random outcomes, deflection targets and reckless dweomer require explicit rolls and adjudication."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Wild Mage 6: Wild Mage Magic Penalty, Wild Mage Magic Dice, Wild Mage Random Deflector Uses, Wild Mage Reckless Dweomer Active, Wild Mage Wild Strike Active / +1 arcane",
+              "summary": "Complete Arcane p. 68, level 6: WildMageMagicPenalty = -3; WildMageMagicDice = 1; WildMageRandomDeflectorUses = if(6>=8,3,if(6>=5,2,if(6>=2,1,0))); WildMageRecklessDweomerActive = if(6>=9,1,0); WildMageWildStrikeActive = if(6>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The minus-three caster adjustment and one-die surge are exposed separately; random outcomes, deflection targets and reckless dweomer require explicit rolls and adjudication."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Wild Mage 7: Wild Mage Magic Penalty, Wild Mage Magic Dice, Wild Mage Random Deflector Uses, Wild Mage Reckless Dweomer Active, Wild Mage Wild Strike Active / +1 arcane",
+              "summary": "Complete Arcane p. 68, level 7: WildMageMagicPenalty = -3; WildMageMagicDice = 1; WildMageRandomDeflectorUses = if(7>=8,3,if(7>=5,2,if(7>=2,1,0))); WildMageRecklessDweomerActive = if(7>=9,1,0); WildMageWildStrikeActive = if(7>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The minus-three caster adjustment and one-die surge are exposed separately; random outcomes, deflection targets and reckless dweomer require explicit rolls and adjudication."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Wild Mage 8: Wild Mage Magic Penalty, Wild Mage Magic Dice, Wild Mage Random Deflector Uses, Wild Mage Reckless Dweomer Active, Wild Mage Wild Strike Active / +1 arcane",
+              "summary": "Complete Arcane p. 68, level 8: WildMageMagicPenalty = -3; WildMageMagicDice = 1; WildMageRandomDeflectorUses = if(8>=8,3,if(8>=5,2,if(8>=2,1,0))); WildMageRecklessDweomerActive = if(8>=9,1,0); WildMageWildStrikeActive = if(8>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The minus-three caster adjustment and one-die surge are exposed separately; random outcomes, deflection targets and reckless dweomer require explicit rolls and adjudication."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Wild Mage 9: Wild Mage Magic Penalty, Wild Mage Magic Dice, Wild Mage Random Deflector Uses, Wild Mage Reckless Dweomer Active, Wild Mage Wild Strike Active / +1 arcane",
+              "summary": "Complete Arcane p. 68, level 9: WildMageMagicPenalty = -3; WildMageMagicDice = 1; WildMageRandomDeflectorUses = if(9>=8,3,if(9>=5,2,if(9>=2,1,0))); WildMageRecklessDweomerActive = if(9>=9,1,0); WildMageWildStrikeActive = if(9>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The minus-three caster adjustment and one-die surge are exposed separately; random outcomes, deflection targets and reckless dweomer require explicit rolls and adjudication."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Wild Mage 10: Wild Mage Magic Penalty, Wild Mage Magic Dice, Wild Mage Random Deflector Uses, Wild Mage Reckless Dweomer Active, Wild Mage Wild Strike Active / +1 arcane",
+              "summary": "Complete Arcane p. 68, level 10: WildMageMagicPenalty = -3; WildMageMagicDice = 1; WildMageRandomDeflectorUses = if(10>=8,3,if(10>=5,2,if(10>=2,1,0))); WildMageRecklessDweomerActive = if(10>=9,1,0); WildMageWildStrikeActive = if(10>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The minus-three caster adjustment and one-die surge are exposed separately; random outcomes, deflection targets and reckless dweomer require explicit rolls and adjudication."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:pgte_w8:class:revenant_blade",
+      "source": "pgte_w8",
+      "key": "Revenant Blade",
+      "name": "Revenant Blade",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 5
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Hide",
+                "is_type": false,
+                "min_ranks": 5
+              },
+              {
+                "name": "Listen",
+                "is_type": false,
+                "min_ranks": 5
+              },
+              {
+                "name": "Move Silently",
+                "is_type": false,
+                "min_ranks": 5
+              },
+              {
+                "name": "Spot",
+                "is_type": false,
+                "min_ranks": 5
+              }
+            ],
+            "min_count": 4
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Blade Meditation"
+              },
+              {
+                "kind": "name",
+                "value": "Weapon Focus"
+              }
+            ],
+            "excluded": [],
+            "min_count": 2
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "RevenantBladeAncestralGuidanceFeats",
+            "expression": "if(ClassLevel_revenant_20blade>=5,3,if(ClassLevel_revenant_20blade>=3,2,1))"
+          },
+          "source": {
+            "source": "pgte_w8",
+            "line": null,
+            "rule_id": "35e:pgte_w8:class:revenant_blade:revenantbladeancestralguidancefeats",
+            "reason": "Player's Guide to Eberron p. 142"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "RevenantBladeGiantSlayerBonus",
+            "expression": "if(ClassLevel_revenant_20blade>=4,4,if(ClassLevel_revenant_20blade>=2,2,0))"
+          },
+          "source": {
+            "source": "pgte_w8",
+            "line": null,
+            "rule_id": "35e:pgte_w8:class:revenant_blade:revenantbladegiantslayerbonus",
+            "reason": "Player's Guide to Eberron p. 142"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "RevenantBladeLegendaryForceTwoHandedBothEnds",
+            "expression": "if(ClassLevel_revenant_20blade>=5,1,0)"
+          },
+          "source": {
+            "source": "pgte_w8",
+            "line": null,
+            "rule_id": "35e:pgte_w8:class:revenant_blade:revenantbladelegendaryforcetwohandedbothends",
+            "reason": "Player's Guide to Eberron p. 142"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 10,
+        "max_level": 5,
+        "prestige": true,
+        "attack": "full",
+        "fortitude": "good",
+        "reflex": "good",
+        "will": "poor",
+        "skill_points": 4,
+        "class_skills": [
+          "Climb",
+          "TYPE.Craft",
+          "Handle Animal",
+          "Heal",
+          "Hide",
+          "Intimidate",
+          "Jump",
+          "Knowledge (Geography)",
+          "Knowledge (History)",
+          "Knowledge (Nature)",
+          "Listen",
+          "Move Silently",
+          "TYPE.Profession",
+          "Ride",
+          "Search",
+          "Spot",
+          "Survival",
+          "Swim",
+          "Use Rope"
+        ],
+        "advancement": [],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "RevenantBladeAncestralGuidanceFeats",
+              "values": {
+                "value": "if(CLASSLEVEL>=5,3,if(CLASSLEVEL>=3,2,1))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "RevenantBladeGiantSlayerBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=4,4,if(CLASSLEVEL>=2,2,0))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "RevenantBladeLegendaryForceTwoHandedBothEnds",
+              "values": {
+                "value": "if(CLASSLEVEL>=5,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Revenant Blade 1: Revenant Blade Ancestral Guidance Feats, Revenant Blade Giant Slayer Bonus, Revenant Blade Legendary Force Two Handed Both Ends",
+              "summary": "Player's Guide to Eberron p. 142, level 1: RevenantBladeAncestralGuidanceFeats = if(1>=5,3,if(1>=3,2,1)); RevenantBladeGiantSlayerBonus = if(1>=4,4,if(1>=2,2,0)); RevenantBladeLegendaryForceTwoHandedBothEnds = if(1>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ancestral feat choices, Valenar identity, selected double weapon and two-handed damage on each end require explicit weapon and campaign evidence."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Revenant Blade 2: Revenant Blade Ancestral Guidance Feats, Revenant Blade Giant Slayer Bonus, Revenant Blade Legendary Force Two Handed Both Ends",
+              "summary": "Player's Guide to Eberron p. 142, level 2: RevenantBladeAncestralGuidanceFeats = if(2>=5,3,if(2>=3,2,1)); RevenantBladeGiantSlayerBonus = if(2>=4,4,if(2>=2,2,0)); RevenantBladeLegendaryForceTwoHandedBothEnds = if(2>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ancestral feat choices, Valenar identity, selected double weapon and two-handed damage on each end require explicit weapon and campaign evidence."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Revenant Blade 3: Revenant Blade Ancestral Guidance Feats, Revenant Blade Giant Slayer Bonus, Revenant Blade Legendary Force Two Handed Both Ends",
+              "summary": "Player's Guide to Eberron p. 142, level 3: RevenantBladeAncestralGuidanceFeats = if(3>=5,3,if(3>=3,2,1)); RevenantBladeGiantSlayerBonus = if(3>=4,4,if(3>=2,2,0)); RevenantBladeLegendaryForceTwoHandedBothEnds = if(3>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ancestral feat choices, Valenar identity, selected double weapon and two-handed damage on each end require explicit weapon and campaign evidence."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Revenant Blade 4: Revenant Blade Ancestral Guidance Feats, Revenant Blade Giant Slayer Bonus, Revenant Blade Legendary Force Two Handed Both Ends",
+              "summary": "Player's Guide to Eberron p. 142, level 4: RevenantBladeAncestralGuidanceFeats = if(4>=5,3,if(4>=3,2,1)); RevenantBladeGiantSlayerBonus = if(4>=4,4,if(4>=2,2,0)); RevenantBladeLegendaryForceTwoHandedBothEnds = if(4>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ancestral feat choices, Valenar identity, selected double weapon and two-handed damage on each end require explicit weapon and campaign evidence."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Revenant Blade 5: Revenant Blade Ancestral Guidance Feats, Revenant Blade Giant Slayer Bonus, Revenant Blade Legendary Force Two Handed Both Ends",
+              "summary": "Player's Guide to Eberron p. 142, level 5: RevenantBladeAncestralGuidanceFeats = if(5>=5,3,if(5>=3,2,1)); RevenantBladeGiantSlayerBonus = if(5>=4,4,if(5>=2,2,0)); RevenantBladeLegendaryForceTwoHandedBothEnds = if(5>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ancestral feat choices, Valenar identity, selected double weapon and two-handed damage on each end require explicit weapon and campaign evidence."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:cw_w8:class:exotic_weapon_master",
+      "source": "cw_w8",
+      "key": "Exotic Weapon Master",
+      "name": "Exotic Weapon Master",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 6
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Craft (Weaponsmithing)",
+                "is_type": false,
+                "min_ranks": 3
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Exotic Weapon Proficiency"
+              },
+              {
+                "kind": "name",
+                "value": "Weapon Focus"
+              }
+            ],
+            "excluded": [],
+            "min_count": 2
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ExoticWeaponMasterStuntsKnown",
+            "expression": "ClassLevel_exotic_20weapon_20master"
+          },
+          "source": {
+            "source": "cw_w8",
+            "line": null,
+            "rule_id": "35e:cw_w8:class:exotic_weapon_master:exoticweaponmasterstuntsknown",
+            "reason": "Complete Warrior p. 30"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ExoticWeaponMasterUncannyBlowStrMultiplier",
+            "expression": "if(ClassLevel_exotic_20weapon_20master>=1,2,0)"
+          },
+          "source": {
+            "source": "cw_w8",
+            "line": null,
+            "rule_id": "35e:cw_w8:class:exotic_weapon_master:exoticweaponmasteruncannyblowstrmultiplier",
+            "reason": "Complete Warrior p. 30"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ExoticWeaponMasterFlurryOfStrikesActive",
+            "expression": "if(ClassLevel_exotic_20weapon_20master>=2,1,0)"
+          },
+          "source": {
+            "source": "cw_w8",
+            "line": null,
+            "rule_id": "35e:cw_w8:class:exotic_weapon_master:exoticweaponmasterflurryofstrikesactive",
+            "reason": "Complete Warrior p. 30"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ExoticWeaponMasterShowOffIntimidateBonus",
+            "expression": "if(ClassLevel_exotic_20weapon_20master>=3,4,0)"
+          },
+          "source": {
+            "source": "cw_w8",
+            "line": null,
+            "rule_id": "35e:cw_w8:class:exotic_weapon_master:exoticweaponmastershowoffintimidatebonus",
+            "reason": "Complete Warrior p. 30"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 10,
+        "max_level": 3,
+        "prestige": true,
+        "attack": "full",
+        "fortitude": "good",
+        "reflex": "poor",
+        "will": "poor",
+        "skill_points": 2,
+        "class_skills": [
+          "TYPE.Craft",
+          "Intimidate",
+          "TYPE.Profession"
+        ],
+        "advancement": [],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "ExoticWeaponMasterStuntsKnown",
+              "values": {
+                "value": "CLASSLEVEL"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ExoticWeaponMasterUncannyBlowStrMultiplier",
+              "values": {
+                "value": "if(CLASSLEVEL>=1,2,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ExoticWeaponMasterFlurryOfStrikesActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=2,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ExoticWeaponMasterShowOffIntimidateBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=3,4,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Exotic Weapon Master 1: Exotic Weapon Master Stunts Known, Exotic Weapon Master Uncanny Blow Str Multiplier, Exotic Weapon Master Flurry Of Strikes Active, Exotic Weapon Master Show Off Intimidate Bonus",
+              "summary": "Complete Warrior p. 30, level 1: ExoticWeaponMasterStuntsKnown = 1; ExoticWeaponMasterUncannyBlowStrMultiplier = if(1>=1,2,0); ExoticWeaponMasterFlurryOfStrikesActive = if(1>=2,1,0); ExoticWeaponMasterShowOffIntimidateBonus = if(1>=3,4,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Stunt flags represent the sample uncanny blow, flurry and show-off selections; eligible exotic weapons, grip and attack routines require recorded choices."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Exotic Weapon Master 2: Exotic Weapon Master Stunts Known, Exotic Weapon Master Uncanny Blow Str Multiplier, Exotic Weapon Master Flurry Of Strikes Active, Exotic Weapon Master Show Off Intimidate Bonus",
+              "summary": "Complete Warrior p. 30, level 2: ExoticWeaponMasterStuntsKnown = 2; ExoticWeaponMasterUncannyBlowStrMultiplier = if(2>=1,2,0); ExoticWeaponMasterFlurryOfStrikesActive = if(2>=2,1,0); ExoticWeaponMasterShowOffIntimidateBonus = if(2>=3,4,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Stunt flags represent the sample uncanny blow, flurry and show-off selections; eligible exotic weapons, grip and attack routines require recorded choices."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Exotic Weapon Master 3: Exotic Weapon Master Stunts Known, Exotic Weapon Master Uncanny Blow Str Multiplier, Exotic Weapon Master Flurry Of Strikes Active, Exotic Weapon Master Show Off Intimidate Bonus",
+              "summary": "Complete Warrior p. 30, level 3: ExoticWeaponMasterStuntsKnown = 3; ExoticWeaponMasterUncannyBlowStrMultiplier = if(3>=1,2,0); ExoticWeaponMasterFlurryOfStrikesActive = if(3>=2,1,0); ExoticWeaponMasterShowOffIntimidateBonus = if(3>=3,4,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Stunt flags represent the sample uncanny blow, flurry and show-off selections; eligible exotic weapons, grip and attack routines require recorded choices."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:cad_w8:class:tempest",
+      "source": "cad_w8",
+      "key": "Tempest",
+      "name": "Tempest",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 6
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Dodge"
+              },
+              {
+                "kind": "name",
+                "value": "Mobility"
+              },
+              {
+                "kind": "name",
+                "value": "Spring Attack"
+              },
+              {
+                "kind": "name",
+                "value": "Two-Weapon Fighting"
+              },
+              {
+                "kind": "name",
+                "value": "Improved Two-Weapon Fighting"
+              }
+            ],
+            "excluded": [],
+            "min_count": 5
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "TempestDefenseACBonus",
+            "expression": "floor((ClassLevel_tempest+1)/2)"
+          },
+          "source": {
+            "source": "cad_w8",
+            "line": null,
+            "rule_id": "35e:cad_w8:class:tempest:tempestdefenseacbonus",
+            "reason": "Complete Adventurer p. 81"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "TempestAmbidexterityAttackBonus",
+            "expression": "if(ClassLevel_tempest>=4,2,if(ClassLevel_tempest>=2,1,0))"
+          },
+          "source": {
+            "source": "cad_w8",
+            "line": null,
+            "rule_id": "35e:cad_w8:class:tempest:tempestambidexterityattackbonus",
+            "reason": "Complete Adventurer p. 81"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "TempestTwoWeaponVersatility",
+            "expression": "if(ClassLevel_tempest>=3,1,0)"
+          },
+          "source": {
+            "source": "cad_w8",
+            "line": null,
+            "rule_id": "35e:cad_w8:class:tempest:tempesttwoweaponversatility",
+            "reason": "Complete Adventurer p. 81"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "TempestTwoWeaponSpringAttack",
+            "expression": "if(ClassLevel_tempest>=5,1,0)"
+          },
+          "source": {
+            "source": "cad_w8",
+            "line": null,
+            "rule_id": "35e:cad_w8:class:tempest:tempesttwoweaponspringattack",
+            "reason": "Complete Adventurer p. 81"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 10,
+        "max_level": 5,
+        "prestige": true,
+        "attack": "full",
+        "fortitude": "good",
+        "reflex": "poor",
+        "will": "poor",
+        "skill_points": 2,
+        "class_skills": [
+          "Balance",
+          "Climb",
+          "TYPE.Craft",
+          "Jump",
+          "Sleight of Hand",
+          "Tumble"
+        ],
+        "advancement": [],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "TempestDefenseACBonus",
+              "values": {
+                "value": "floor((CLASSLEVEL+1)/2)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "TempestAmbidexterityAttackBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=4,2,if(CLASSLEVEL>=2,1,0))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "TempestTwoWeaponVersatility",
+              "values": {
+                "value": "if(CLASSLEVEL>=3,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "TempestTwoWeaponSpringAttack",
+              "values": {
+                "value": "if(CLASSLEVEL>=5,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Tempest 1: Tempest Defense ACBonus, Tempest Ambidexterity Attack Bonus, Tempest Two Weapon Versatility, Tempest Two Weapon Spring Attack",
+              "summary": "Complete Adventurer p. 81, level 1: TempestDefenseACBonus = floor((1+1)/2); TempestAmbidexterityAttackBonus = if(1>=4,2,if(1>=2,1,0)); TempestTwoWeaponVersatility = if(1>=3,1,0); TempestTwoWeaponSpringAttack = if(1>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Defense, ambidexterity, versatility and spring-attack flags require two eligible weapons and explicit attack and movement context."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Tempest 2: Tempest Defense ACBonus, Tempest Ambidexterity Attack Bonus, Tempest Two Weapon Versatility, Tempest Two Weapon Spring Attack",
+              "summary": "Complete Adventurer p. 81, level 2: TempestDefenseACBonus = floor((2+1)/2); TempestAmbidexterityAttackBonus = if(2>=4,2,if(2>=2,1,0)); TempestTwoWeaponVersatility = if(2>=3,1,0); TempestTwoWeaponSpringAttack = if(2>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Defense, ambidexterity, versatility and spring-attack flags require two eligible weapons and explicit attack and movement context."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Tempest 3: Tempest Defense ACBonus, Tempest Ambidexterity Attack Bonus, Tempest Two Weapon Versatility, Tempest Two Weapon Spring Attack",
+              "summary": "Complete Adventurer p. 81, level 3: TempestDefenseACBonus = floor((3+1)/2); TempestAmbidexterityAttackBonus = if(3>=4,2,if(3>=2,1,0)); TempestTwoWeaponVersatility = if(3>=3,1,0); TempestTwoWeaponSpringAttack = if(3>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Defense, ambidexterity, versatility and spring-attack flags require two eligible weapons and explicit attack and movement context."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Tempest 4: Tempest Defense ACBonus, Tempest Ambidexterity Attack Bonus, Tempest Two Weapon Versatility, Tempest Two Weapon Spring Attack",
+              "summary": "Complete Adventurer p. 81, level 4: TempestDefenseACBonus = floor((4+1)/2); TempestAmbidexterityAttackBonus = if(4>=4,2,if(4>=2,1,0)); TempestTwoWeaponVersatility = if(4>=3,1,0); TempestTwoWeaponSpringAttack = if(4>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Defense, ambidexterity, versatility and spring-attack flags require two eligible weapons and explicit attack and movement context."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Tempest 5: Tempest Defense ACBonus, Tempest Ambidexterity Attack Bonus, Tempest Two Weapon Versatility, Tempest Two Weapon Spring Attack",
+              "summary": "Complete Adventurer p. 81, level 5: TempestDefenseACBonus = floor((5+1)/2); TempestAmbidexterityAttackBonus = if(5>=4,2,if(5>=2,1,0)); TempestTwoWeaponVersatility = if(5>=3,1,0); TempestTwoWeaponSpringAttack = if(5>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Defense, ambidexterity, versatility and spring-attack flags require two eligible weapons and explicit attack and movement context."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:cp_w8:class:anarchic_initiate",
+      "source": "cp_w8",
+      "key": "Anarchic Initiate",
+      "name": "Anarchic Initiate",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Psionics)",
+                "is_type": false,
+                "min_ranks": 8
+              },
+              {
+                "name": "Knowledge (The Planes)",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 2
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Overchannel"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "spellcasting_level": {
+            "level": 2,
+            "scope": "psionic"
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "AnarchicInitiateWildSurgeBonus",
+            "expression": "if(ClassLevel_anarchic_20initiate>=7,2,if(ClassLevel_anarchic_20initiate>=3,1,0))"
+          },
+          "source": {
+            "source": "cp_w8",
+            "line": null,
+            "rule_id": "35e:cp_w8:class:anarchic_initiate:anarchicinitiatewildsurgebonus",
+            "reason": "Complete Psionic p. 18"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "AnarchicInitiateChaoticSurgeActive",
+            "expression": "if(ClassLevel_anarchic_20initiate>=1,1,0)"
+          },
+          "source": {
+            "source": "cp_w8",
+            "line": null,
+            "rule_id": "35e:cp_w8:class:anarchic_initiate:anarchicinitiatechaoticsurgeactive",
+            "reason": "Complete Psionic p. 18"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "AnarchicInitiateChaoticBreachMinor",
+            "expression": "if(ClassLevel_anarchic_20initiate>=4,1,0)"
+          },
+          "source": {
+            "source": "cp_w8",
+            "line": null,
+            "rule_id": "35e:cp_w8:class:anarchic_initiate:anarchicinitiatechaoticbreachminor",
+            "reason": "Complete Psionic p. 18"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "AnarchicInitiatePostponeEnervation",
+            "expression": "if(ClassLevel_anarchic_20initiate>=6,1,0)"
+          },
+          "source": {
+            "source": "cp_w8",
+            "line": null,
+            "rule_id": "35e:cp_w8:class:anarchic_initiate:anarchicinitiatepostponeenervation",
+            "reason": "Complete Psionic p. 18"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "AnarchicInitiateChaoticBreachComplete",
+            "expression": "if(ClassLevel_anarchic_20initiate>=10,1,0)"
+          },
+          "source": {
+            "source": "cp_w8",
+            "line": null,
+            "rule_id": "35e:cp_w8:class:anarchic_initiate:anarchicinitiatechaoticbreachcomplete",
+            "reason": "Complete Psionic p. 18"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 4,
+        "class_skills": [
+          "Autohypnosis",
+          "Bluff",
+          "Concentration",
+          "Diplomacy",
+          "Intimidate",
+          "Knowledge (the planes)",
+          "Knowledge (psionics)",
+          "Listen",
+          "Psicraft",
+          "Sense Motive",
+          "Spot"
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "psionic"
+          },
+          {
+            "level": 2,
+            "scope": "psionic"
+          },
+          {
+            "level": 3,
+            "scope": "psionic"
+          },
+          {
+            "level": 4,
+            "scope": "psionic"
+          },
+          {
+            "level": 5,
+            "scope": "psionic"
+          },
+          {
+            "level": 6,
+            "scope": "psionic"
+          },
+          {
+            "level": 7,
+            "scope": "psionic"
+          },
+          {
+            "level": 8,
+            "scope": "psionic"
+          },
+          {
+            "level": 9,
+            "scope": "psionic"
+          },
+          {
+            "level": 10,
+            "scope": "psionic"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "AnarchicInitiateWildSurgeBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=7,2,if(CLASSLEVEL>=3,1,0))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "AnarchicInitiateChaoticSurgeActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=1,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "AnarchicInitiateChaoticBreachMinor",
+              "values": {
+                "value": "if(CLASSLEVEL>=4,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "AnarchicInitiatePostponeEnervation",
+              "values": {
+                "value": "if(CLASSLEVEL>=6,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "AnarchicInitiateChaoticBreachComplete",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Anarchic Initiate 1: Anarchic Initiate Wild Surge Bonus, Anarchic Initiate Chaotic Surge Active, Anarchic Initiate Chaotic Breach Minor, Anarchic Initiate Postpone Enervation, Anarchic Initiate Chaotic Breach Complete / +1 psionic",
+              "summary": "Complete Psionic p. 18, level 1: AnarchicInitiateWildSurgeBonus = if(1>=7,2,if(1>=3,1,0)); AnarchicInitiateChaoticSurgeActive = if(1>=1,1,0); AnarchicInitiateChaoticBreachMinor = if(1>=4,1,0); AnarchicInitiatePostponeEnervation = if(1>=6,1,0); AnarchicInitiateChaoticBreachComplete = if(1>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Surge results, psychic enervation timing, breach placement and planar effects require explicit rolls and encounter context."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Anarchic Initiate 2: Anarchic Initiate Wild Surge Bonus, Anarchic Initiate Chaotic Surge Active, Anarchic Initiate Chaotic Breach Minor, Anarchic Initiate Postpone Enervation, Anarchic Initiate Chaotic Breach Complete / +1 psionic",
+              "summary": "Complete Psionic p. 18, level 2: AnarchicInitiateWildSurgeBonus = if(2>=7,2,if(2>=3,1,0)); AnarchicInitiateChaoticSurgeActive = if(2>=1,1,0); AnarchicInitiateChaoticBreachMinor = if(2>=4,1,0); AnarchicInitiatePostponeEnervation = if(2>=6,1,0); AnarchicInitiateChaoticBreachComplete = if(2>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Surge results, psychic enervation timing, breach placement and planar effects require explicit rolls and encounter context."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Anarchic Initiate 3: Anarchic Initiate Wild Surge Bonus, Anarchic Initiate Chaotic Surge Active, Anarchic Initiate Chaotic Breach Minor, Anarchic Initiate Postpone Enervation, Anarchic Initiate Chaotic Breach Complete / +1 psionic",
+              "summary": "Complete Psionic p. 18, level 3: AnarchicInitiateWildSurgeBonus = if(3>=7,2,if(3>=3,1,0)); AnarchicInitiateChaoticSurgeActive = if(3>=1,1,0); AnarchicInitiateChaoticBreachMinor = if(3>=4,1,0); AnarchicInitiatePostponeEnervation = if(3>=6,1,0); AnarchicInitiateChaoticBreachComplete = if(3>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Surge results, psychic enervation timing, breach placement and planar effects require explicit rolls and encounter context."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Anarchic Initiate 4: Anarchic Initiate Wild Surge Bonus, Anarchic Initiate Chaotic Surge Active, Anarchic Initiate Chaotic Breach Minor, Anarchic Initiate Postpone Enervation, Anarchic Initiate Chaotic Breach Complete / +1 psionic",
+              "summary": "Complete Psionic p. 18, level 4: AnarchicInitiateWildSurgeBonus = if(4>=7,2,if(4>=3,1,0)); AnarchicInitiateChaoticSurgeActive = if(4>=1,1,0); AnarchicInitiateChaoticBreachMinor = if(4>=4,1,0); AnarchicInitiatePostponeEnervation = if(4>=6,1,0); AnarchicInitiateChaoticBreachComplete = if(4>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Surge results, psychic enervation timing, breach placement and planar effects require explicit rolls and encounter context."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Anarchic Initiate 5: Anarchic Initiate Wild Surge Bonus, Anarchic Initiate Chaotic Surge Active, Anarchic Initiate Chaotic Breach Minor, Anarchic Initiate Postpone Enervation, Anarchic Initiate Chaotic Breach Complete / +1 psionic",
+              "summary": "Complete Psionic p. 18, level 5: AnarchicInitiateWildSurgeBonus = if(5>=7,2,if(5>=3,1,0)); AnarchicInitiateChaoticSurgeActive = if(5>=1,1,0); AnarchicInitiateChaoticBreachMinor = if(5>=4,1,0); AnarchicInitiatePostponeEnervation = if(5>=6,1,0); AnarchicInitiateChaoticBreachComplete = if(5>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Surge results, psychic enervation timing, breach placement and planar effects require explicit rolls and encounter context."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Anarchic Initiate 6: Anarchic Initiate Wild Surge Bonus, Anarchic Initiate Chaotic Surge Active, Anarchic Initiate Chaotic Breach Minor, Anarchic Initiate Postpone Enervation, Anarchic Initiate Chaotic Breach Complete / +1 psionic",
+              "summary": "Complete Psionic p. 18, level 6: AnarchicInitiateWildSurgeBonus = if(6>=7,2,if(6>=3,1,0)); AnarchicInitiateChaoticSurgeActive = if(6>=1,1,0); AnarchicInitiateChaoticBreachMinor = if(6>=4,1,0); AnarchicInitiatePostponeEnervation = if(6>=6,1,0); AnarchicInitiateChaoticBreachComplete = if(6>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Surge results, psychic enervation timing, breach placement and planar effects require explicit rolls and encounter context."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Anarchic Initiate 7: Anarchic Initiate Wild Surge Bonus, Anarchic Initiate Chaotic Surge Active, Anarchic Initiate Chaotic Breach Minor, Anarchic Initiate Postpone Enervation, Anarchic Initiate Chaotic Breach Complete / +1 psionic",
+              "summary": "Complete Psionic p. 18, level 7: AnarchicInitiateWildSurgeBonus = if(7>=7,2,if(7>=3,1,0)); AnarchicInitiateChaoticSurgeActive = if(7>=1,1,0); AnarchicInitiateChaoticBreachMinor = if(7>=4,1,0); AnarchicInitiatePostponeEnervation = if(7>=6,1,0); AnarchicInitiateChaoticBreachComplete = if(7>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Surge results, psychic enervation timing, breach placement and planar effects require explicit rolls and encounter context."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Anarchic Initiate 8: Anarchic Initiate Wild Surge Bonus, Anarchic Initiate Chaotic Surge Active, Anarchic Initiate Chaotic Breach Minor, Anarchic Initiate Postpone Enervation, Anarchic Initiate Chaotic Breach Complete / +1 psionic",
+              "summary": "Complete Psionic p. 18, level 8: AnarchicInitiateWildSurgeBonus = if(8>=7,2,if(8>=3,1,0)); AnarchicInitiateChaoticSurgeActive = if(8>=1,1,0); AnarchicInitiateChaoticBreachMinor = if(8>=4,1,0); AnarchicInitiatePostponeEnervation = if(8>=6,1,0); AnarchicInitiateChaoticBreachComplete = if(8>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Surge results, psychic enervation timing, breach placement and planar effects require explicit rolls and encounter context."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Anarchic Initiate 9: Anarchic Initiate Wild Surge Bonus, Anarchic Initiate Chaotic Surge Active, Anarchic Initiate Chaotic Breach Minor, Anarchic Initiate Postpone Enervation, Anarchic Initiate Chaotic Breach Complete / +1 psionic",
+              "summary": "Complete Psionic p. 18, level 9: AnarchicInitiateWildSurgeBonus = if(9>=7,2,if(9>=3,1,0)); AnarchicInitiateChaoticSurgeActive = if(9>=1,1,0); AnarchicInitiateChaoticBreachMinor = if(9>=4,1,0); AnarchicInitiatePostponeEnervation = if(9>=6,1,0); AnarchicInitiateChaoticBreachComplete = if(9>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Surge results, psychic enervation timing, breach placement and planar effects require explicit rolls and encounter context."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Anarchic Initiate 10: Anarchic Initiate Wild Surge Bonus, Anarchic Initiate Chaotic Surge Active, Anarchic Initiate Chaotic Breach Minor, Anarchic Initiate Postpone Enervation, Anarchic Initiate Chaotic Breach Complete / +1 psionic",
+              "summary": "Complete Psionic p. 18, level 10: AnarchicInitiateWildSurgeBonus = if(10>=7,2,if(10>=3,1,0)); AnarchicInitiateChaoticSurgeActive = if(10>=1,1,0); AnarchicInitiateChaoticBreachMinor = if(10>=4,1,0); AnarchicInitiatePostponeEnervation = if(10>=6,1,0); AnarchicInitiateChaoticBreachComplete = if(10>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Surge results, psychic enervation timing, breach placement and planar effects require explicit rolls and encounter context."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:me_w8:class:constructor",
+      "source": "me_w8",
+      "key": "Constructor",
+      "name": "Constructor",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Psionics)",
+                "is_type": false,
+                "min_ranks": 8
+              },
+              {
+                "name": "Psicraft",
+                "is_type": false,
+                "min_ranks": 8
+              }
+            ],
+            "min_count": 2
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Boost Construct"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "spellcasting_level": {
+            "level": 2,
+            "scope": "psionic"
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ConstructorAdvancedConstructionMenuBChoices",
+            "expression": "if(ClassLevel_constructor>=7,3,if(ClassLevel_constructor>=3,2,1))"
+          },
+          "source": {
+            "source": "me_w8",
+            "line": null,
+            "rule_id": "35e:me_w8:class:constructor:constructoradvancedconstructionmenubchoices",
+            "reason": "Mind's Eye Web Enhancement Constructor prestige class"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ConstructorExtendedConstructionRoundsPerLevel",
+            "expression": "if(ClassLevel_constructor>=2,10,1)"
+          },
+          "source": {
+            "source": "me_w8",
+            "line": null,
+            "rule_id": "35e:me_w8:class:constructor:constructorextendedconstructionroundsperlevel",
+            "reason": "Mind's Eye Web Enhancement Constructor prestige class"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ConstructorEctoplasmicProtectionBonus",
+            "expression": "if(ClassLevel_constructor>=8,4,if(ClassLevel_constructor>=4,2,0))"
+          },
+          "source": {
+            "source": "me_w8",
+            "line": null,
+            "rule_id": "35e:me_w8:class:constructor:constructorectoplasmicprotectionbonus",
+            "reason": "Mind's Eye Web Enhancement Constructor prestige class"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ConstructorEnhancedConstructionExtraConstructs",
+            "expression": "if(ClassLevel_constructor>=9,3,if(ClassLevel_constructor>=5,1,0))"
+          },
+          "source": {
+            "source": "me_w8",
+            "line": null,
+            "rule_id": "35e:me_w8:class:constructor:constructorenhancedconstructionextraconstructs",
+            "reason": "Mind's Eye Web Enhancement Constructor prestige class"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ConstructorQuickenedConstructionSwift",
+            "expression": "if(ClassLevel_constructor>=10,1,0)"
+          },
+          "source": {
+            "source": "me_w8",
+            "line": null,
+            "rule_id": "35e:me_w8:class:constructor:constructorquickenedconstructionswift",
+            "reason": "Mind's Eye Web Enhancement Constructor prestige class"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 6,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Appraise",
+          "Bluff",
+          "Concentration",
+          "TYPE.Craft",
+          "Disguise",
+          "TYPE.Knowledge",
+          "Psicraft",
+          "Spot"
+        ],
+        "advancement": [
+          {
+            "level": 2,
+            "scope": "psionic"
+          },
+          {
+            "level": 3,
+            "scope": "psionic"
+          },
+          {
+            "level": 4,
+            "scope": "psionic"
+          },
+          {
+            "level": 5,
+            "scope": "psionic"
+          },
+          {
+            "level": 6,
+            "scope": "psionic"
+          },
+          {
+            "level": 7,
+            "scope": "psionic"
+          },
+          {
+            "level": 8,
+            "scope": "psionic"
+          },
+          {
+            "level": 9,
+            "scope": "psionic"
+          },
+          {
+            "level": 10,
+            "scope": "psionic"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "ConstructorAdvancedConstructionMenuBChoices",
+              "values": {
+                "value": "if(CLASSLEVEL>=7,3,if(CLASSLEVEL>=3,2,1))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ConstructorExtendedConstructionRoundsPerLevel",
+              "values": {
+                "value": "if(CLASSLEVEL>=2,10,1)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ConstructorEctoplasmicProtectionBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=8,4,if(CLASSLEVEL>=4,2,0))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ConstructorEnhancedConstructionExtraConstructs",
+              "values": {
+                "value": "if(CLASSLEVEL>=9,3,if(CLASSLEVEL>=5,1,0))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ConstructorQuickenedConstructionSwift",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Constructor 1: Constructor Advanced Construction Menu BChoices, Constructor Extended Construction Rounds Per Level, Constructor Ectoplasmic Protection Bonus, Constructor Enhanced Construction Extra Constructs, Constructor Quickened Construction Swift",
+              "summary": "Mind's Eye Web Enhancement Constructor prestige class, level 1: ConstructorAdvancedConstructionMenuBChoices = if(1>=7,3,if(1>=3,2,1)); ConstructorExtendedConstructionRoundsPerLevel = if(1>=2,10,1); ConstructorEctoplasmicProtectionBonus = if(1>=8,4,if(1>=4,2,0)); ConstructorEnhancedConstructionExtraConstructs = if(1>=9,3,if(1>=5,1,0)); ConstructorQuickenedConstructionSwift = if(1>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Astral construct menu choices, protection, extra construct timing and swift construction require selected powers and encounter context."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Constructor 2: Constructor Advanced Construction Menu BChoices, Constructor Extended Construction Rounds Per Level, Constructor Ectoplasmic Protection Bonus, Constructor Enhanced Construction Extra Constructs, Constructor Quickened Construction Swift / +1 psionic",
+              "summary": "Mind's Eye Web Enhancement Constructor prestige class, level 2: ConstructorAdvancedConstructionMenuBChoices = if(2>=7,3,if(2>=3,2,1)); ConstructorExtendedConstructionRoundsPerLevel = if(2>=2,10,1); ConstructorEctoplasmicProtectionBonus = if(2>=8,4,if(2>=4,2,0)); ConstructorEnhancedConstructionExtraConstructs = if(2>=9,3,if(2>=5,1,0)); ConstructorQuickenedConstructionSwift = if(2>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Astral construct menu choices, protection, extra construct timing and swift construction require selected powers and encounter context."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Constructor 3: Constructor Advanced Construction Menu BChoices, Constructor Extended Construction Rounds Per Level, Constructor Ectoplasmic Protection Bonus, Constructor Enhanced Construction Extra Constructs, Constructor Quickened Construction Swift / +1 psionic",
+              "summary": "Mind's Eye Web Enhancement Constructor prestige class, level 3: ConstructorAdvancedConstructionMenuBChoices = if(3>=7,3,if(3>=3,2,1)); ConstructorExtendedConstructionRoundsPerLevel = if(3>=2,10,1); ConstructorEctoplasmicProtectionBonus = if(3>=8,4,if(3>=4,2,0)); ConstructorEnhancedConstructionExtraConstructs = if(3>=9,3,if(3>=5,1,0)); ConstructorQuickenedConstructionSwift = if(3>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Astral construct menu choices, protection, extra construct timing and swift construction require selected powers and encounter context."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Constructor 4: Constructor Advanced Construction Menu BChoices, Constructor Extended Construction Rounds Per Level, Constructor Ectoplasmic Protection Bonus, Constructor Enhanced Construction Extra Constructs, Constructor Quickened Construction Swift / +1 psionic",
+              "summary": "Mind's Eye Web Enhancement Constructor prestige class, level 4: ConstructorAdvancedConstructionMenuBChoices = if(4>=7,3,if(4>=3,2,1)); ConstructorExtendedConstructionRoundsPerLevel = if(4>=2,10,1); ConstructorEctoplasmicProtectionBonus = if(4>=8,4,if(4>=4,2,0)); ConstructorEnhancedConstructionExtraConstructs = if(4>=9,3,if(4>=5,1,0)); ConstructorQuickenedConstructionSwift = if(4>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Astral construct menu choices, protection, extra construct timing and swift construction require selected powers and encounter context."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Constructor 5: Constructor Advanced Construction Menu BChoices, Constructor Extended Construction Rounds Per Level, Constructor Ectoplasmic Protection Bonus, Constructor Enhanced Construction Extra Constructs, Constructor Quickened Construction Swift / +1 psionic",
+              "summary": "Mind's Eye Web Enhancement Constructor prestige class, level 5: ConstructorAdvancedConstructionMenuBChoices = if(5>=7,3,if(5>=3,2,1)); ConstructorExtendedConstructionRoundsPerLevel = if(5>=2,10,1); ConstructorEctoplasmicProtectionBonus = if(5>=8,4,if(5>=4,2,0)); ConstructorEnhancedConstructionExtraConstructs = if(5>=9,3,if(5>=5,1,0)); ConstructorQuickenedConstructionSwift = if(5>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Astral construct menu choices, protection, extra construct timing and swift construction require selected powers and encounter context."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Constructor 6: Constructor Advanced Construction Menu BChoices, Constructor Extended Construction Rounds Per Level, Constructor Ectoplasmic Protection Bonus, Constructor Enhanced Construction Extra Constructs, Constructor Quickened Construction Swift / +1 psionic",
+              "summary": "Mind's Eye Web Enhancement Constructor prestige class, level 6: ConstructorAdvancedConstructionMenuBChoices = if(6>=7,3,if(6>=3,2,1)); ConstructorExtendedConstructionRoundsPerLevel = if(6>=2,10,1); ConstructorEctoplasmicProtectionBonus = if(6>=8,4,if(6>=4,2,0)); ConstructorEnhancedConstructionExtraConstructs = if(6>=9,3,if(6>=5,1,0)); ConstructorQuickenedConstructionSwift = if(6>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Astral construct menu choices, protection, extra construct timing and swift construction require selected powers and encounter context."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Constructor 7: Constructor Advanced Construction Menu BChoices, Constructor Extended Construction Rounds Per Level, Constructor Ectoplasmic Protection Bonus, Constructor Enhanced Construction Extra Constructs, Constructor Quickened Construction Swift / +1 psionic",
+              "summary": "Mind's Eye Web Enhancement Constructor prestige class, level 7: ConstructorAdvancedConstructionMenuBChoices = if(7>=7,3,if(7>=3,2,1)); ConstructorExtendedConstructionRoundsPerLevel = if(7>=2,10,1); ConstructorEctoplasmicProtectionBonus = if(7>=8,4,if(7>=4,2,0)); ConstructorEnhancedConstructionExtraConstructs = if(7>=9,3,if(7>=5,1,0)); ConstructorQuickenedConstructionSwift = if(7>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Astral construct menu choices, protection, extra construct timing and swift construction require selected powers and encounter context."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Constructor 8: Constructor Advanced Construction Menu BChoices, Constructor Extended Construction Rounds Per Level, Constructor Ectoplasmic Protection Bonus, Constructor Enhanced Construction Extra Constructs, Constructor Quickened Construction Swift / +1 psionic",
+              "summary": "Mind's Eye Web Enhancement Constructor prestige class, level 8: ConstructorAdvancedConstructionMenuBChoices = if(8>=7,3,if(8>=3,2,1)); ConstructorExtendedConstructionRoundsPerLevel = if(8>=2,10,1); ConstructorEctoplasmicProtectionBonus = if(8>=8,4,if(8>=4,2,0)); ConstructorEnhancedConstructionExtraConstructs = if(8>=9,3,if(8>=5,1,0)); ConstructorQuickenedConstructionSwift = if(8>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Astral construct menu choices, protection, extra construct timing and swift construction require selected powers and encounter context."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Constructor 9: Constructor Advanced Construction Menu BChoices, Constructor Extended Construction Rounds Per Level, Constructor Ectoplasmic Protection Bonus, Constructor Enhanced Construction Extra Constructs, Constructor Quickened Construction Swift / +1 psionic",
+              "summary": "Mind's Eye Web Enhancement Constructor prestige class, level 9: ConstructorAdvancedConstructionMenuBChoices = if(9>=7,3,if(9>=3,2,1)); ConstructorExtendedConstructionRoundsPerLevel = if(9>=2,10,1); ConstructorEctoplasmicProtectionBonus = if(9>=8,4,if(9>=4,2,0)); ConstructorEnhancedConstructionExtraConstructs = if(9>=9,3,if(9>=5,1,0)); ConstructorQuickenedConstructionSwift = if(9>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Astral construct menu choices, protection, extra construct timing and swift construction require selected powers and encounter context."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Constructor 10: Constructor Advanced Construction Menu BChoices, Constructor Extended Construction Rounds Per Level, Constructor Ectoplasmic Protection Bonus, Constructor Enhanced Construction Extra Constructs, Constructor Quickened Construction Swift / +1 psionic",
+              "summary": "Mind's Eye Web Enhancement Constructor prestige class, level 10: ConstructorAdvancedConstructionMenuBChoices = if(10>=7,3,if(10>=3,2,1)); ConstructorExtendedConstructionRoundsPerLevel = if(10>=2,10,1); ConstructorEctoplasmicProtectionBonus = if(10>=8,4,if(10>=4,2,0)); ConstructorEnhancedConstructionExtraConstructs = if(10>=9,3,if(10>=5,1,0)); ConstructorQuickenedConstructionSwift = if(10>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Astral construct menu choices, protection, extra construct timing and swift construction require selected powers and encounter context."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:eph_w8:class:war_mind",
+      "source": "eph_w8",
+      "key": "War Mind",
+      "name": "War Mind",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 3
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (History)",
+                "is_type": false,
+                "min_ranks": 2
+              },
+              {
+                "name": "Knowledge (Psionics)",
+                "is_type": false,
+                "min_ranks": 8
+              }
+            ],
+            "min_count": 2
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "WarMindChainOfPersonalSuperiorityBonus",
+            "expression": "if(ClassLevel_war_20mind>=7,4,2)"
+          },
+          "source": {
+            "source": "eph_w8",
+            "line": null,
+            "rule_id": "35e:eph_w8:class:war_mind:warmindchainofpersonalsuperioritybonus",
+            "reason": "Expanded Psionics Handbook p. 155"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "WarMindChainOfDefensivePostureACBonus",
+            "expression": "if(ClassLevel_war_20mind>=8,4,if(ClassLevel_war_20mind>=2,2,0))"
+          },
+          "source": {
+            "source": "eph_w8",
+            "line": null,
+            "rule_id": "35e:eph_w8:class:war_mind:warmindchainofdefensivepostureacbonus",
+            "reason": "Expanded Psionics Handbook p. 155"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "WarMindEnduringBodyDR",
+            "expression": "floor(ClassLevel_war_20mind/3)"
+          },
+          "source": {
+            "source": "eph_w8",
+            "line": null,
+            "rule_id": "35e:eph_w8:class:war_mind:warmindenduringbodydr",
+            "reason": "Expanded Psionics Handbook p. 155"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "WarMindSweepingStrikeAdjacent",
+            "expression": "if(ClassLevel_war_20mind>=5,1,0)"
+          },
+          "source": {
+            "source": "eph_w8",
+            "line": null,
+            "rule_id": "35e:eph_w8:class:war_mind:warmindsweepingstrikeadjacent",
+            "reason": "Expanded Psionics Handbook p. 155"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "WarMindChainOfOverwhelmingForceDice",
+            "expression": "if(ClassLevel_war_20mind>=10,10,0)"
+          },
+          "source": {
+            "source": "eph_w8",
+            "line": null,
+            "rule_id": "35e:eph_w8:class:war_mind:warmindchainofoverwhelmingforcedice",
+            "reason": "Expanded Psionics Handbook p. 155"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 10,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "full",
+        "fortitude": "good",
+        "reflex": "good",
+        "will": "poor",
+        "skill_points": 2,
+        "class_skills": [
+          "Autohypnosis",
+          "Concentration",
+          "Intimidate",
+          "Knowledge (History)",
+          "Knowledge (psionics)",
+          "Psicraft"
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "psionic"
+          },
+          {
+            "level": 2,
+            "scope": "psionic"
+          },
+          {
+            "level": 3,
+            "scope": "psionic"
+          },
+          {
+            "level": 4,
+            "scope": "psionic"
+          },
+          {
+            "level": 5,
+            "scope": "psionic"
+          },
+          {
+            "level": 6,
+            "scope": "psionic"
+          },
+          {
+            "level": 7,
+            "scope": "psionic"
+          },
+          {
+            "level": 8,
+            "scope": "psionic"
+          },
+          {
+            "level": 9,
+            "scope": "psionic"
+          },
+          {
+            "level": 10,
+            "scope": "psionic"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "WarMindChainOfPersonalSuperiorityBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=7,4,2)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "WarMindChainOfDefensivePostureACBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=8,4,if(CLASSLEVEL>=2,2,0))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "WarMindEnduringBodyDR",
+              "values": {
+                "value": "floor(CLASSLEVEL/3)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "WarMindSweepingStrikeAdjacent",
+              "values": {
+                "value": "if(CLASSLEVEL>=5,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "WarMindChainOfOverwhelmingForceDice",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,10,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "War Mind 1: War Mind Chain Of Personal Superiority Bonus, War Mind Chain Of Defensive Posture ACBonus, War Mind Enduring Body DR, War Mind Sweeping Strike Adjacent, War Mind Chain Of Overwhelming Force Dice / +1 psionic",
+              "summary": "Expanded Psionics Handbook p. 155, level 1: WarMindChainOfPersonalSuperiorityBonus = if(1>=7,4,2); WarMindChainOfDefensivePostureACBonus = if(1>=8,4,if(1>=2,2,0)); WarMindEnduringBodyDR = floor(1/3); WarMindSweepingStrikeAdjacent = if(1>=5,1,0); WarMindChainOfOverwhelmingForceDice = if(1>=10,10,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent War Mind power track; chain activation and sweeping targets require encounter context."
+              }
+            },
+            {
+              "level": 2,
+              "name": "War Mind 2: War Mind Chain Of Personal Superiority Bonus, War Mind Chain Of Defensive Posture ACBonus, War Mind Enduring Body DR, War Mind Sweeping Strike Adjacent, War Mind Chain Of Overwhelming Force Dice / +1 psionic",
+              "summary": "Expanded Psionics Handbook p. 155, level 2: WarMindChainOfPersonalSuperiorityBonus = if(2>=7,4,2); WarMindChainOfDefensivePostureACBonus = if(2>=8,4,if(2>=2,2,0)); WarMindEnduringBodyDR = floor(2/3); WarMindSweepingStrikeAdjacent = if(2>=5,1,0); WarMindChainOfOverwhelmingForceDice = if(2>=10,10,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent War Mind power track; chain activation and sweeping targets require encounter context."
+              }
+            },
+            {
+              "level": 3,
+              "name": "War Mind 3: War Mind Chain Of Personal Superiority Bonus, War Mind Chain Of Defensive Posture ACBonus, War Mind Enduring Body DR, War Mind Sweeping Strike Adjacent, War Mind Chain Of Overwhelming Force Dice / +1 psionic",
+              "summary": "Expanded Psionics Handbook p. 155, level 3: WarMindChainOfPersonalSuperiorityBonus = if(3>=7,4,2); WarMindChainOfDefensivePostureACBonus = if(3>=8,4,if(3>=2,2,0)); WarMindEnduringBodyDR = floor(3/3); WarMindSweepingStrikeAdjacent = if(3>=5,1,0); WarMindChainOfOverwhelmingForceDice = if(3>=10,10,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent War Mind power track; chain activation and sweeping targets require encounter context."
+              }
+            },
+            {
+              "level": 4,
+              "name": "War Mind 4: War Mind Chain Of Personal Superiority Bonus, War Mind Chain Of Defensive Posture ACBonus, War Mind Enduring Body DR, War Mind Sweeping Strike Adjacent, War Mind Chain Of Overwhelming Force Dice / +1 psionic",
+              "summary": "Expanded Psionics Handbook p. 155, level 4: WarMindChainOfPersonalSuperiorityBonus = if(4>=7,4,2); WarMindChainOfDefensivePostureACBonus = if(4>=8,4,if(4>=2,2,0)); WarMindEnduringBodyDR = floor(4/3); WarMindSweepingStrikeAdjacent = if(4>=5,1,0); WarMindChainOfOverwhelmingForceDice = if(4>=10,10,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent War Mind power track; chain activation and sweeping targets require encounter context."
+              }
+            },
+            {
+              "level": 5,
+              "name": "War Mind 5: War Mind Chain Of Personal Superiority Bonus, War Mind Chain Of Defensive Posture ACBonus, War Mind Enduring Body DR, War Mind Sweeping Strike Adjacent, War Mind Chain Of Overwhelming Force Dice / +1 psionic",
+              "summary": "Expanded Psionics Handbook p. 155, level 5: WarMindChainOfPersonalSuperiorityBonus = if(5>=7,4,2); WarMindChainOfDefensivePostureACBonus = if(5>=8,4,if(5>=2,2,0)); WarMindEnduringBodyDR = floor(5/3); WarMindSweepingStrikeAdjacent = if(5>=5,1,0); WarMindChainOfOverwhelmingForceDice = if(5>=10,10,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent War Mind power track; chain activation and sweeping targets require encounter context."
+              }
+            },
+            {
+              "level": 6,
+              "name": "War Mind 6: War Mind Chain Of Personal Superiority Bonus, War Mind Chain Of Defensive Posture ACBonus, War Mind Enduring Body DR, War Mind Sweeping Strike Adjacent, War Mind Chain Of Overwhelming Force Dice / +1 psionic",
+              "summary": "Expanded Psionics Handbook p. 155, level 6: WarMindChainOfPersonalSuperiorityBonus = if(6>=7,4,2); WarMindChainOfDefensivePostureACBonus = if(6>=8,4,if(6>=2,2,0)); WarMindEnduringBodyDR = floor(6/3); WarMindSweepingStrikeAdjacent = if(6>=5,1,0); WarMindChainOfOverwhelmingForceDice = if(6>=10,10,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent War Mind power track; chain activation and sweeping targets require encounter context."
+              }
+            },
+            {
+              "level": 7,
+              "name": "War Mind 7: War Mind Chain Of Personal Superiority Bonus, War Mind Chain Of Defensive Posture ACBonus, War Mind Enduring Body DR, War Mind Sweeping Strike Adjacent, War Mind Chain Of Overwhelming Force Dice / +1 psionic",
+              "summary": "Expanded Psionics Handbook p. 155, level 7: WarMindChainOfPersonalSuperiorityBonus = if(7>=7,4,2); WarMindChainOfDefensivePostureACBonus = if(7>=8,4,if(7>=2,2,0)); WarMindEnduringBodyDR = floor(7/3); WarMindSweepingStrikeAdjacent = if(7>=5,1,0); WarMindChainOfOverwhelmingForceDice = if(7>=10,10,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent War Mind power track; chain activation and sweeping targets require encounter context."
+              }
+            },
+            {
+              "level": 8,
+              "name": "War Mind 8: War Mind Chain Of Personal Superiority Bonus, War Mind Chain Of Defensive Posture ACBonus, War Mind Enduring Body DR, War Mind Sweeping Strike Adjacent, War Mind Chain Of Overwhelming Force Dice / +1 psionic",
+              "summary": "Expanded Psionics Handbook p. 155, level 8: WarMindChainOfPersonalSuperiorityBonus = if(8>=7,4,2); WarMindChainOfDefensivePostureACBonus = if(8>=8,4,if(8>=2,2,0)); WarMindEnduringBodyDR = floor(8/3); WarMindSweepingStrikeAdjacent = if(8>=5,1,0); WarMindChainOfOverwhelmingForceDice = if(8>=10,10,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent War Mind power track; chain activation and sweeping targets require encounter context."
+              }
+            },
+            {
+              "level": 9,
+              "name": "War Mind 9: War Mind Chain Of Personal Superiority Bonus, War Mind Chain Of Defensive Posture ACBonus, War Mind Enduring Body DR, War Mind Sweeping Strike Adjacent, War Mind Chain Of Overwhelming Force Dice / +1 psionic",
+              "summary": "Expanded Psionics Handbook p. 155, level 9: WarMindChainOfPersonalSuperiorityBonus = if(9>=7,4,2); WarMindChainOfDefensivePostureACBonus = if(9>=8,4,if(9>=2,2,0)); WarMindEnduringBodyDR = floor(9/3); WarMindSweepingStrikeAdjacent = if(9>=5,1,0); WarMindChainOfOverwhelmingForceDice = if(9>=10,10,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent War Mind power track; chain activation and sweeping targets require encounter context."
+              }
+            },
+            {
+              "level": 10,
+              "name": "War Mind 10: War Mind Chain Of Personal Superiority Bonus, War Mind Chain Of Defensive Posture ACBonus, War Mind Enduring Body DR, War Mind Sweeping Strike Adjacent, War Mind Chain Of Overwhelming Force Dice / +1 psionic",
+              "summary": "Expanded Psionics Handbook p. 155, level 10: WarMindChainOfPersonalSuperiorityBonus = if(10>=7,4,2); WarMindChainOfDefensivePostureACBonus = if(10>=8,4,if(10>=2,2,0)); WarMindEnduringBodyDR = floor(10/3); WarMindSweepingStrikeAdjacent = if(10>=5,1,0); WarMindChainOfOverwhelmingForceDice = if(10>=10,10,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent War Mind power track; chain activation and sweeping targets require encounter context."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:fb_w8:feat:snowcasting",
+      "source": "fb_w8",
+      "key": "Snowcasting",
+      "name": "Snowcasting",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "stat": {
+            "stat": "CON",
+            "min": 13,
+            "max": null
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "SnowcastingColdDescriptorAdded",
+            "expression": "1"
+          },
+          "source": {
+            "source": "fb_w8",
+            "line": null,
+            "rule_id": "35e:fb_w8:feat:snowcasting:snowcastingcolddescriptoradded",
+            "reason": "Frostburn p. 50"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:fb_w8:feat:frozen_magic",
+      "source": "fb_w8",
+      "key": "Frozen Magic",
+      "name": "Frozen Magic",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "stat": {
+            "stat": "CON",
+            "min": 13,
+            "max": null
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "FrozenMagicColdCLBonus",
+            "expression": "2"
+          },
+          "source": {
+            "source": "fb_w8",
+            "line": null,
+            "rule_id": "35e:fb_w8:feat:frozen_magic:frozenmagiccoldclbonus",
+            "reason": "Frostburn p. 48"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:fb_w8:feat:cold_focus",
+      "source": "fb_w8",
+      "key": "Cold Focus",
+      "name": "Cold Focus",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ColdFocusDCBonus",
+            "expression": "1"
+          },
+          "source": {
+            "source": "fb_w8",
+            "line": null,
+            "rule_id": "35e:fb_w8:feat:cold_focus:coldfocusdcbonus",
+            "reason": "Frostburn p. 47"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:fb_w8:feat:greater_cold_focus",
+      "source": "fb_w8",
+      "key": "Greater Cold Focus",
+      "name": "Greater Cold Focus",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Cold Focus"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "GreaterColdFocusDCBonus",
+            "expression": "1"
+          },
+          "source": {
+            "source": "fb_w8",
+            "line": null,
+            "rule_id": "35e:fb_w8:feat:greater_cold_focus:greatercoldfocusdcbonus",
+            "reason": "Frostburn p. 48"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:fb_w8:feat:piercing_cold",
+      "source": "fb_w8",
+      "key": "Piercing Cold",
+      "name": "Piercing Cold",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "PiercingColdIgnoreColdResistance",
+            "expression": "1"
+          },
+          "source": {
+            "source": "fb_w8",
+            "line": null,
+            "rule_id": "35e:fb_w8:feat:piercing_cold:piercingcoldignorecoldresistance",
+            "reason": "Frostburn p. 49"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General",
+          "Metamagic"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:phb2_w8:feat:flash_frost_spell",
+      "source": "phb2_w8",
+      "key": "Flash Frost Spell",
+      "name": "Flash Frost Spell",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "FlashFrostBonusDamagePerLevel",
+            "expression": "2"
+          },
+          "source": {
+            "source": "phb2_w8",
+            "line": null,
+            "rule_id": "35e:phb2_w8:feat:flash_frost_spell:flashfrostbonusdamageperlevel",
+            "reason": "Player's Handbook II p. 79"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General",
+          "Metamagic"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:phb2_w8:feat:companion_spellbond",
+      "source": "phb2_w8",
+      "key": "Companion Spellbond",
+      "name": "Companion Spellbond",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "CompanionSpellbondRangeFeet",
+            "expression": "30"
+          },
+          "source": {
+            "source": "phb2_w8",
+            "line": null,
+            "rule_id": "35e:phb2_w8:feat:companion_spellbond:companionspellbondrangefeet",
+            "reason": "Player's Handbook II p. 77"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:roe_w8:feat:blade_meditation",
+      "source": "roe_w8",
+      "key": "Blade Meditation",
+      "name": "Blade Meditation",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Weapon Focus"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "BladeMeditationDamageBonus",
+            "expression": "1"
+          },
+          "source": {
+            "source": "roe_w8",
+            "line": null,
+            "rule_id": "35e:roe_w8:feat:blade_meditation:blademeditationdamagebonus",
+            "reason": "Races of Eberron p. 107"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:phb2_w8:feat:two-weapon_rend",
+      "source": "phb2_w8",
+      "key": "Two-Weapon Rend",
+      "name": "Two-Weapon Rend",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "stat": {
+            "stat": "DEX",
+            "min": 15,
+            "max": null
+          }
+        },
+        {
+          "total_bab": {
+            "min": 11
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Two-Weapon Fighting"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "TwoWeaponRendActive",
+            "expression": "1"
+          },
+          "source": {
+            "source": "phb2_w8",
+            "line": null,
+            "rule_id": "35e:phb2_w8:feat:two-weapon_rend:twoweaponrendactive",
+            "reason": "Player's Handbook II p. 84"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cad_w8:feat:oversized_two-weapon_fighting",
+      "source": "cad_w8",
+      "key": "Oversized Two-Weapon Fighting",
+      "name": "Oversized Two-Weapon Fighting",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "stat": {
+            "stat": "STR",
+            "min": 13,
+            "max": null
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Two-Weapon Fighting"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "OversizedTwoWeaponFightingActive",
+            "expression": "1"
+          },
+          "source": {
+            "source": "cad_w8",
+            "line": null,
+            "rule_id": "35e:cad_w8:feat:oversized_two-weapon_fighting:oversizedtwoweaponfightingactive",
+            "reason": "Complete Adventurer p. 111"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:eph_w8:feat:boost_construct",
+      "source": "eph_w8",
+      "key": "Boost Construct",
+      "name": "Boost Construct",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "BoostConstructExtraMenuAbilities",
+            "expression": "1"
+          },
+          "source": {
+            "source": "eph_w8",
+            "line": null,
+            "rule_id": "35e:eph_w8:feat:boost_construct:boostconstructextramenuabilities",
+            "reason": "Expanded Psionics Handbook p. 42"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:eph_w8:feat:psicrystal_containment",
+      "source": "eph_w8",
+      "key": "Psicrystal Containment",
+      "name": "Psicrystal Containment",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "spellcasting_level": {
+            "level": 2,
+            "scope": "psionic"
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Psicrystal Affinity"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "PsicrystalContainmentSecondFocus",
+            "expression": "1"
+          },
+          "source": {
+            "source": "eph_w8",
+            "line": null,
+            "rule_id": "35e:eph_w8:feat:psicrystal_containment:psicrystalcontainmentsecondfocus",
+            "reason": "Expanded Psionics Handbook p. 49"
           }
         }
       ],

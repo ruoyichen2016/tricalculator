@@ -80,6 +80,12 @@ impl Engine {
             | "supermount-halfling-outrider"
             | "sand-shaper-dry-lich"
             | "thrallherd-mind-controller"
+            | "arcane-hierophant-theurge"
+            | "frost-mage-cryomancer"
+            | "wild-fatespinner-savant"
+            | "revenant-tempest-whirlwind"
+            | "anarchic-constructor-savant"
+            | "warmind-sweeping-slayer"
             => {
                 let r = self.audit_minmax_case(id)?;
                 (r.title, r.acquisition, r.claims, r.assumptions, "/build")

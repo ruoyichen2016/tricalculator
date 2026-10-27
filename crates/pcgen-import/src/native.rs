@@ -39,6 +39,9 @@ pub struct RuleDatabase {
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ClassProfile {
+    /// Additional native entry conditions for a sourced imported class profile.
+    #[serde(default)]
+    pub requirements: Vec<Predicate>,
     #[serde(default)]
     pub effects: Vec<Effect>,
     pub source: String,
@@ -636,6 +639,7 @@ pub fn compile_database(path: &Path) -> Result<CompiledRulePack, String> {
         if entity.metadata.class_magic.is_some() {
             return Err(format!("Duplicate mechanics for {id}"));
         }
+        entity.requirements.extend(profile.requirements.clone());
         entity.metadata.class_magic = Some(profile.magic.clone());
         entity.effects.extend(profile.effects.clone());
         entity.source = format!("{}; {} ({})", entity.source, source.title, source.reference);

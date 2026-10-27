@@ -66,6 +66,12 @@ pub(super) async fn page(
         ("supermount-halfling-outrider", "The Devoted Tracker Supermount Outrider"),
         ("sand-shaper-dry-lich", "The Desert Insight Sand Shaper / Dry Lich"),
         ("thrallherd-mind-controller", "The Thrallherd Mind-Controller"),
+        ("arcane-hierophant-theurge", "The Dual-9s Arcane Hierophant Companion-Familiar"),
+        ("frost-mage-cryomancer", "The Piercing Cold Frost Mage Cryomancer"),
+        ("wild-fatespinner-savant", "The Wild Mage / Fatespinner Chaos Savant"),
+        ("revenant-tempest-whirlwind", "The Valenar Revenant Blade / Tempest / Exotic Weapon Master Whirlwind"),
+        ("anarchic-constructor-savant", "The Anarchic Initiate / Astral Constructor Savant"),
+        ("warmind-sweeping-slayer", "The Sweeping Strike War Mind / Slayer"),
 
     ] {
         let _ = write!(
