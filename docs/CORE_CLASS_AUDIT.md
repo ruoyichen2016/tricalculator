@@ -19,7 +19,7 @@ Every base class or prestige class added to the native rules database (`data/rul
 
 ---
 
-## 2. Verified Base Classes Inventory (48 Base Classes)
+## 2. Verified Base Classes Inventory (50 Base Classes)
 
 | Sourcebook | Classes | Rule Module | Status |
 |---|---|---|---|
@@ -29,14 +29,14 @@ Every base class or prestige class added to the native rules database (`data/rul
 | **Complete Adventurer (CAd)** | Ninja, Scout, Spellthief (3) | `data/rules/complete-adventurer.rules.json` | Verified (`class_registry`) |
 | **Complete Arcane (CAr)** | Warmage, Warlock, Wu Jen (3) | `data/rules/complete-arcane.rules.json`, `data/rules/rainbow-warweaver.rules.json` | Verified (`class_registry`) |
 | **Complete Divine (CD)** | Favored Soul, Shugenja, Spirit Shaman (3) | `data/rules/complete-divine-classes.rules.json`, `data/rules/joker-classes.rules.json`, `data/rules/expanded-base-classes.rules.json` | Verified (`class_registry`) |
-| **Complete Psionic (CPsi)** | Ardent, Divine Mind, Lurk (3) | `data/rules/ardent.rules.json`, `data/rules/complete-psionic.rules.json`, `data/rules/lurk.rules.json` | Verified (`class_registry`) |
+| **Complete Psionic (CPsi)** | Ardent, Divine Mind, Lurk, Erudite (4) | `data/rules/ardent.rules.json`, `data/rules/complete-psionic.rules.json`, `data/rules/lurk.rules.json`, `data/rules/minmax-builds.rules.json` | Verified (`class_registry`) |
 | **Complete Warrior (CW)** | Hexblade, Samurai, Swashbuckler (3) | `data/rules/complete-warrior-classes.rules.json`, `data/rules/martial-classes.rules.json` | Verified (`class_registry`) |
 | **Heroes of Horror (HoH)** | Archivist, Dread Necromancer (2) | `data/rules/fixed-list-casters.rules.json`, `data/rules/expanded-base-classes.rules.json` | Verified (`class_registry`) |
 | **Dungeonscape (DS)** | Factotum (1) | `data/rules/expanded-base-classes.rules.json` | Verified (`class_registry`) |
 | **Dragon Magic (DM)** | Dragonfire Adept (1) | `data/rules/expanded-base-classes.rules.json` | Verified (`class_registry`) |
 | **Tome of Battle (ToB)** | Crusader, Swordsage, Warblade (3) | `data/rules/martial-classes.rules.json`, `data/rules/incarnum-classes.rules.json` | Verified (`martial_case`, `incarnum_case`) |
 | **Miniatures Handbook** | Marshal (1) | `data/rules/minmax-builds.rules.json` | Verified (`minmax_builds_and_full_classes_audit`) |
-| **Tome of Magic (ToM)** | Binder, Truenamer (2) | `data/rules/minmax-builds.rules.json` | Verified (`minmax_builds_and_full_classes_audit`) |
+| **Tome of Magic (ToM)** | Binder, Truenamer, Shadowcaster (3) | `data/rules/minmax-builds.rules.json` | Verified (`minmax_builds_and_full_classes_audit`) |
 | **Magic of Incarnum (MoI)** | Totemist, Incarnate (2) | `data/rules/incarnum-classes.rules.json`, `data/rules/minmax-builds.rules.json` | Verified (`incarnum_case`, `minmax_builds_and_full_classes_audit`) |
 | **Unearthed Arcana (UA)** | Sneak Attack Fighter (1) | `data/rules/incarnum-classes.rules.json` | Verified (`incarnum_case`) |
 
@@ -44,7 +44,7 @@ Every base class or prestige class added to the native rules database (`data/rul
 
 ---
 
-## 3. Verified Prestige Classes Inventory (72 Prestige Classes — Total 120 Full-Level Classes)
+## 3. Verified Prestige Classes Inventory (80 Prestige Classes — Total 130 Full-Level Classes)
 
 | Sourcebook | Prestige Classes | Rule Module | Status |
 |---|---|---|---|
@@ -89,7 +89,20 @@ Wave 5 adds the following eight prestige classes (the rows above describe the pr
 | Lords of Madness | Sanctified Mind (6 levels) | `minmax-builds.rules.json` | Full-range chassis and feature audit |
 | Complete Champion | Ordained Champion (5 levels) | `minmax-builds.rules.json` | Full-range chassis and feature audit |
 
-## 4. Verified MinMax Forum / CharOp 20-Level Builds & Feats (30 Canonical Builds + 3 Diagnostic Cases)
+Wave 6 adds eight further prestige classes, bringing the complete inventory to 80 prestige classes:
+
+| Sourcebook | Prestige Classes | Rule Module | Status |
+|---|---|---|---|
+| Tome of Magic p. 139 | Noctumancer (10 levels) | `minmax-builds.rules.json` | Full-range chassis, arcane advancement and mystery-level modifier |
+| Complete Scoundrel p. 52 | Master of Masks (10 levels) | `minmax-builds.rules.json` | Full-range chassis, masks and 4/10 casting |
+| Complete Divine p. 41 | Geomancer (10 levels) | `minmax-builds.rules.json` | Full-range chassis, versatility, drift, ley lines and 10/10 casting |
+| Complete Mage p. 70 | Lyric Thaumaturge (10 levels) | `minmax-builds.rules.json` | Full-range chassis, secrets, sonic might and 10/10 arcane casting |
+| Complete Adventurer p. 47 | Fochlucan Lyrist (10 levels) | `minmax-builds.rules.json` | Full-range chassis, unbound, music and dual arcane/divine advancement |
+| Weapons of Legacy p. 19 | Legacy Champion (10 levels) | `minmax-builds.rules.json` | Full-range chassis, effective stages and 8/10 casting |
+| Complete Scoundrel p. 67 | Uncanny Trickster (3 levels) | `minmax-builds.rules.json` | Full-range chassis, bonus tricks and 2/3 casting |
+| Complete Warrior p. 40 | Hulking Hurler (3 levels) | `minmax-builds.rules.json` | Full-range chassis, throwing tricks and heave flag |
+
+## 4. Verified MinMax Forum / CharOp 20-Level Builds & Feats (36 Canonical Builds + 3 Diagnostic Cases)
 
 | Case ID | Build Name & 20-Level Progression | Key Mechanics & Feats Audited | Status |
 |---|---|---|---|
@@ -123,6 +136,12 @@ Wave 5 adds the following eight prestige classes (the rows above describe the pr
 | `halruaan-circle-archmage` | `Wizard 5 / Halruaan Elder 10 / Archmage 5` | Wizard casting 20; Adroit Casting 4; circle leader; early-entry evidence missing | Bounded numerical audit; see entry limits below |
 | `thrallherd-overlord` | `Psion 10 / Thrallherd 10` | Psion progression 18 / ML 20; score bonus 10; two thralls | Bounded numerical audit; see entry limits below |
 | `diplomancer-aura-king` | `Marshal 4 / Dragon Shaman 4 / Paladin 2 / Crusader 10` | BAB +18; minor auras 2, major bonus 1, grant move 1/day | Bounded numerical audit; see entry limits below |
+| `sublime-fochlucan-lyrist` | **The Dual-9s Fochlucan Lyrist**: `Rogue 2 / Bard 2 / Druid 6 / Sublime Chord 1 / Fochlucan Lyrist 9` | Sublime Chord casting 10 (9th-level slots), Druid casting 15 (8th-level slots), music advancement 9; actual BAB +15 | Bounded numerical audit; acquisition limits below |
+| `dragonfire-snowflake-bard` | **The Dragonfire Snowflake Bardblade**: `Bard 8 / Lyric Thaumaturge 6 / Warblade 6` | Permitted alternative; Bard casting 14, spell secrets 2, sonic might 1; 22 music uses with two Extra Music selections | Bounded numerical audit; acquisition limits below |
+| `noctumancer-shadow-lord` | **The Dual-9s Noctumancer**: `Wizard 3 / Shadowcaster 3 / Noctumancer 10 / Archmage 4` | Permitted alternative; Wizard casting 17 / CL 20 (9th-level slots), mystery level 13, counterspell 3/day, vortex active | Bounded numerical audit; acquisition limits below |
+| `spell-to-power-erudite` | **The Spell-to-Power Erudite**: `Erudite 20` | Permitted alternative; ML 20, base PP 343, unique powers/day 11, max power level 9, bonus feat slots 5; spell conversion requires explicit acquisition | Bounded numerical audit; acquisition limits below |
+| `hulking-bloodstorm-hurler` | **The Hulking Bloodstorm Hurler**: `Barbarian 2 / Fighter 2 / Warblade 3 / Hulking Hurler 3 / Bloodstorm Blade 10` | BAB +20, really throw anything, overburdened heave, thunderous throw, lightning ricochet and blade storm | Bounded numerical audit; acquisition limits below |
+| `uncanny-legacy-hellfire` | **The Uncanny Legacy Hellfire Warlock**: `Binder 1 / Warlock 6 / Uncanny Trickster 2 / Hellfire Warlock 3 / Uncanny Trickster +1 / Legacy Champion 7` | Native hellfire +6d6, Trickster stages 2, Legacy stages 5; optional ruling adds 14d6 for total 20d6 | Bounded numerical audit; acquisition limits below |
 | `joker` | **The Joker** (Diagnostic Counterexample) | Rejects arcane-only prestige advancements targeting divine Favored Soul | Verified (`joker_case`) |
 | `shadow-pounce` | **Shadow Pounce** (Crinti / Ruby Knight Vindicator) | Evaluates Shadow Pounce + Divine Impetus action economy | Verified (`martial_case`) |
 | `warforged-umbral` | **Warforged Umbral Disciple** | Evaluates Incarnum essentia pool & multiclass BAB | Verified (`incarnum_case`) |
@@ -130,8 +149,19 @@ Wave 5 adds the following eight prestige classes (the rows above describe the pr
 Wave 4 registers 69 MinMax feats and audits 32 module classes through every class level. Numerical resource formulas follow the Wave 4 bounded specification; planar traits, item economy, racial entry and encounter-dependent interactions are recorded as `Boundary:` notes in class coverage.
 
 
-Wave 5 registers **81 MinMax module feats**, audits **42 module classes** through all levels, and brings the database to **48 base + 72 prestige = 120 classes**, with **30 forum builds + 3 diagnostic cases**. All ten new classes and twelve new feats use `replaces_base: false`.
+Historical Wave 5 baseline: **81 MinMax module feats**, audits **42 module classes** through all levels, and brings the database to **48 base + 72 prestige = 120 classes**, with **30 forum builds + 3 diagnostic cases**. All ten new classes and twelve new feats use `replaces_base: false`.
 
 The Wave 5 chassis and feature formulas intentionally implement the requested bounded specification, including Telflammar Shadowlord d8, Spelldancer medium BAB/strong Reflex, and Thrallherd advancement at 1, 2, 4–9. These are specification choices rather than a claim that every source printing agrees. Class rows carry source locators and a one-sentence `Boundary:` note.
 
 Acquisition errors and missing evidence are separate audit categories. Zero `acquisition.errors()` does **not** certify complete entry legality or feat-slot allocation. Dweomerkeeper and Spelldancer retain the requested class totals but reorder entry to respect skill-rank caps. The Halruaan case preserves Wizard 5 and explicitly reports missing fourth-level spell entry evidence; its CL 40 circle is a campaign assumption, not an unconditional caster-level bonus. Ordained Champion's proposed BAB +18 is corrected to the actual +19 (3 + 5 + 1 + 10); martial entry and War-domain/reserve conditions remain explicit boundaries. Thrallherd uses the permitted Psion 10 alternative. Supernatural spell costs, dance fatigue, follower control and aura recipients are not silently simulated.
+
+
+Wave 6 brings the native full-level inventory to **50 base + 80 prestige = 130 classes**, including **52 MinMax module classes**, **93 MinMax module feats**, and **36 twenty-level forum builds + 3 diagnostic cases**. The full-range class audit checks HD, BAB, all three saves and every progression row. Each new class includes `define_variable`, `magic.feature_values`, sourced level rows and a concise `Boundary:` coverage note. Noctumancer modifies the existing mystery variable without granting a second arcane progression; Fochlucan Lyrist explicitly selects both Sublime Chord and Druid tracks.
+
+The twelve new feats are Melodic Casting, Captivating Melody, Lyric Spell, Extra Music, Snowflake Wardance, Dragonfire Inspiration, Song of the Heart, Words of Creation, Shadow Weave Magic, Favored Mystery, Shadow Cast and Brutal Throw. **Only Extra Music replaces a base definition**; it and Favored Mystery are repeatable. The other eleven feats and all ten new classes use `replaces_base: false`. Attribute and skill prerequisites are audited, including the INT/CHA gates for Words of Creation and the WIS gate for Shadow Weave Magic.
+
+Erudite uses the complete Psion power-point table with an Intelligence bonus, an actual psionic manifester track and five bonus-feat slots. Recorded repertoire entries are checked against eligible Psion powers, power grade and Intelligence; spell-to-power conversion and daily unique selections remain explicit acquisition boundaries. Empty learning records do not grant the whole power catalog. Shadowcaster's mystery level, grade and fundamentals follow the requested formulas; mystery choices, paths and activation costs remain boundary-scoped.
+
+The Wave 6 chassis and milestone formulas follow the supplied specification, including Shadowcaster's medium BAB, six skill points for Master of Masks and Lyric Thaumaturge, and the specified Legacy/Trickster advancement schedules. Bundled LST files supply class-skill lists and source context; differences between printings or imported tables do not silently override the requested formulas.
+
+The Fochlucan case preserves all requested class totals: standard multiclass BAB is **+15** (1 Rogue + 1 Bard + 4 Druid + 0 Sublime Chord + 9 Lyrist), and Bard 2 does not prove third-level arcane casting for Sublime Chord entry. These are reported explicitly rather than granting an unsourced BAB point or certifying early entry. The Noctumancer title is historical: mystery level 13 does not prove ninth-level mysteries. The Hellfire case places Trickster 1–2 before Hellfire entry to respect the 12-rank cap; native Hellfire stays at level 3 and +6d6, while the optional beyond-cap interpretation is displayed separately as seven extra stages, +14d6 and total +20d6. Large-size entry, throwing-object damage, song/wardance conditions and converted powers require the recorded `Boundary:` adjudications. Zero acquisition errors retains its existing meaning and does not erase missing evidence.

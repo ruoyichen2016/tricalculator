@@ -1707,3 +1707,55 @@ async fn html_workbench_routes_render_zero_js_and_support_gui_workflows() {
 
     let _ = std::fs::remove_dir_all(characters_root);
 }
+
+#[tokio::test]
+async fn wave6_classes_and_case_reports_render_from_native_rules() {
+    let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let router = app(WebConfig {
+        data_root: workspace.clone(),
+        cohort_root: workspace,
+        characters_root: temp_characters_root("wave6"),
+    });
+    for (id, feature) in [
+        ("sublime-fochlucan-lyrist", "FochlucanLyristBardicMusicAdvance"),
+        ("dragonfire-snowflake-bard", "LyricThaumaturgeSpellSecrets"),
+        ("noctumancer-shadow-lord", "ShadowcasterMysteryLevel"),
+        ("spell-to-power-erudite", "EruditeUniquePowersPerDay"),
+        ("hulking-bloodstorm-hurler", "BladeStormHitAll"),
+        ("uncanny-legacy-hellfire", "20d6 only under the stated DM ruling"),
+    ] {
+        let response = router.clone().oneshot(Request::builder()
+            .uri(format!("/cases?case={id}"))
+            .body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK, "{id}");
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(html.contains("Original acquisition audit"), "{id} must produce a report");
+        assert!(html.contains(feature), "{id} feature claim");
+        assert!(html.contains("Boundary:"), "{id} adjudication remains visible");
+        assert!(!html.contains("<script"));
+    }
+    for (class, maximum, feature) in [
+        ("Shadowcaster", 20, "ShadowcasterMysteryLevel"),
+        ("Erudite", 20, "EruditeUniquePowersPerDay"),
+        ("Noctumancer", 10, "NoctumancerEldritchVortexActive"),
+        ("Master%20of%20Masks", 10, "PersonaMasksKnown"),
+        ("Geomancer", 10, "GeomancerDriftStage"),
+        ("Lyric%20Thaumaturge", 10, "LyricThaumaturgeSpellSecrets"),
+        ("Fochlucan%20Lyrist", 10, "FochlucanUnboundActive"),
+        ("Legacy%20Champion", 10, "LegacyChampionEffectiveClassAdvance"),
+        ("Uncanny%20Trickster", 3, "UncannyTricksterBonusTricks"),
+        ("Hulking%20Hurler", 3, "OverburdenedHeaveActive"),
+    ] {
+        let response = router.clone().oneshot(Request::builder()
+            .uri(format!("/classes?class={class}"))
+            .body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK, "{class}");
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(html.contains(&format!("Max L{maximum}")), "{class} maximum");
+        assert!(html.contains(&format!("<tr><td>{maximum}</td>")), "{class} last row");
+        assert!(html.contains(feature), "{class} feature formulas");
+        assert!(html.contains("Boundary:"), "{class} coverage limit");
+    }
+}

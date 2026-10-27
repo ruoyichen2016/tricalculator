@@ -54,6 +54,12 @@ pub(super) async fn page(
         ("halruaan-circle-archmage", "The Halruaan Circle Elder"),
         ("thrallherd-overlord", "The Twofold Thrallherd"),
         ("diplomancer-aura-king", "The Aura King Marshal"),
+        ("sublime-fochlucan-lyrist", "The Dual-9s Fochlucan Lyrist"),
+        ("dragonfire-snowflake-bard", "The Dragonfire Snowflake Bardblade"),
+        ("noctumancer-shadow-lord", "The Dual-9s Noctumancer"),
+        ("spell-to-power-erudite", "The Spell-to-Power Erudite"),
+        ("hulking-bloodstorm-hurler", "The Hulking Bloodstorm Hurler"),
+        ("uncanny-legacy-hellfire", "The Uncanny Legacy Hellfire Warlock"),
 
     ] {
         let _ = write!(

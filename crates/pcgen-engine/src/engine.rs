@@ -2022,6 +2022,27 @@ impl Engine {
                 .collect();
             known.sort();
             known.dedup();
+            if class_id.eq_ignore_ascii_case("Erudite") {
+                // CPsi's repertoire is learned individually. A Psion catalog
+                // entry is eligibility evidence, not an automatic acquisition
+                // and never authorization to convert an arcane spell.
+                let maximum_power_level = ((*level + 1) / 2).min(9);
+                known = draft.spells.iter()
+                    .filter(|entry| entry.class_id.as_deref().is_some_and(|id| id.eq_ignore_ascii_case(class_id)))
+                    .filter_map(|entry| self.pack.spells.values().find(|power| {
+                        power.is_psionic
+                            && (power.id.eq_ignore_ascii_case(&entry.name) || power.name.eq_ignore_ascii_case(&entry.name))
+                            && power.class_levels.iter().any(|(name, power_level)| {
+                                name.eq_ignore_ascii_case("Psion")
+                                    && *power_level == entry.level
+                                    && *power_level <= maximum_power_level
+                                    && draft.stats.get(stat).copied().unwrap_or(10) >= 10 + *power_level as i32
+                            })
+                    }).map(|power| power.name.clone()))
+                    .collect();
+                known.sort();
+                known.dedup();
+            }
             if divine_mind {known=draft.divine_mind_powers.values().filter(|record|record.acquisition_class_level<=*level).filter_map(|record|self.pack.spells.get(&record.power).filter(|power|power.is_psionic).map(|power|power.name.clone())).collect();known.sort();known.dedup();}
             if ardent {
                 known=draft.ardent_powers.values().filter(|record|record.acquisition_class_level<=*level && record.character_level<=draft.total_level())

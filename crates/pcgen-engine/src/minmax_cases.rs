@@ -162,6 +162,20 @@ impl MinMaxBuildCase {
                 ("thrallherd-overlord", "Thrallherd", 1 | 2 | 4 | 5 | 6 | 7 | 8 | 9) => {
                     frame.lanes[0].advances.push("Psion".into());
                 }
+                ("sublime-fochlucan-lyrist", "Fochlucan Lyrist", _) => {
+                    frame.lanes[0].advances.extend(["Sublime Chord".into(), "Druid".into()]);
+                }
+                ("dragonfire-snowflake-bard", "Lyric Thaumaturge", _) => {
+                    frame.lanes[0].advances.push("Bard".into());
+                }
+                ("noctumancer-shadow-lord", "Noctumancer" | "Archmage", _) => {
+                    frame.lanes[0].advances.push("Wizard".into());
+                }
+                ("uncanny-legacy-hellfire", "Hellfire Warlock", _)
+                | ("uncanny-legacy-hellfire", "Uncanny Trickster", 2 | 3)
+                | ("uncanny-legacy-hellfire", "Legacy Champion", 2 | 3 | 4 | 5 | 6) => {
+                    frame.lanes[0].advances.push("Warlock".into());
+                }
                 _ => {}
             }
             draft.advancement.push(frame);
@@ -963,6 +977,65 @@ impl Engine {
                     ("MarshalGrantMoveActionUses".into(), format!("Evaluated value: {}", snap.variables.get("MarshalGrantMoveActionUses").copied().unwrap_or(0))),
                 ],
                 vec!["Boundary: Aura choices and recipients require encounter context; White Raven maneuvers are selected separately.".into(), "Zero acquisition errors does not establish legality when the audit reports missing evidence.".into()],
+            ),
+            "sublime-fochlucan-lyrist" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels)),
+                    ("FochlucanLyristBardicMusicAdvance".into(), format!("Evaluated value: {}", snap.variables.get("FochlucanLyristBardicMusicAdvance").copied().unwrap_or(0))),
+                    ("FochlucanUnboundActive".into(), format!("Evaluated value: {}", snap.variables.get("FochlucanUnboundActive").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Standard multiclass BAB is +15 (1+1+4+0+9), rather than the proposed +16; Bard 2 supplies no third-level arcane spells for Sublime Chord entry, so early-entry evidence is missing.".into(), "Zero acquisition errors does not establish legality when the audit reports missing evidence.".into()],
+            ),
+            "dragonfire-snowflake-bard" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels)),
+                    ("LyricThaumaturgeSpellSecrets".into(), format!("Evaluated value: {}", snap.variables.get("LyricThaumaturgeSpellSecrets").copied().unwrap_or(0))),
+                    ("LyricThaumaturgeSonicMightActive".into(), format!("Evaluated value: {}", snap.variables.get("LyricThaumaturgeSonicMightActive").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Uses the permitted Bard 8 / Lyric Thaumaturge 6 / Warblade 6 alternative; dragonblood qualification, song choices, nonlethal costs and wardance conditions require table adjudication.".into(), "Zero acquisition errors does not establish legality when the audit reports missing evidence.".into()],
+            ),
+            "noctumancer-shadow-lord" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels)),
+                    ("ShadowcasterMysteryLevel".into(), format!("Evaluated value: {}", snap.variables.get("ShadowcasterMysteryLevel").copied().unwrap_or(0))),
+                    ("NoctumancerInnateCounterspellUses".into(), format!("Evaluated value: {}", snap.variables.get("NoctumancerInnateCounterspellUses").copied().unwrap_or(0))),
+                    ("NoctumancerEldritchVortexActive".into(), format!("Evaluated value: {}", snap.variables.get("NoctumancerEldritchVortexActive").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Uses the permitted Archmage 4 alternative; Wizard effective casting 17 and mystery level 13 are separate tracks, so the Dual-9s nickname does not itself prove ninth-level mysteries.".into(), "Zero acquisition errors does not establish legality when the audit reports missing evidence.".into()],
+            ),
+            "spell-to-power-erudite" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels)),
+                    ("EruditeUniquePowersPerDay".into(), format!("Evaluated value: {}", snap.variables.get("EruditeUniquePowersPerDay").copied().unwrap_or(0))),
+                    ("EruditeMaxPowerLevel".into(), format!("Evaluated value: {}", snap.variables.get("EruditeMaxPowerLevel").copied().unwrap_or(0))),
+                    ("EruditeBonusFeatsCount".into(), format!("Evaluated value: {}", snap.variables.get("EruditeBonusFeatsCount").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Uses the permitted Erudite 20 alternative; spell-to-power learning and unique daily power selections require explicit DM-approved acquisitions.".into(), "Zero acquisition errors does not establish legality when the audit reports missing evidence.".into()],
+            ),
+            "hulking-bloodstorm-hurler" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels)),
+                    ("ReallyThrowAnythingActive".into(), format!("Evaluated value: {}", snap.variables.get("ReallyThrowAnythingActive").copied().unwrap_or(0))),
+                    ("OverburdenedHeaveActive".into(), format!("Evaluated value: {}", snap.variables.get("OverburdenedHeaveActive").copied().unwrap_or(0))),
+                    ("ThunderousThrowMeleeRanged".into(), format!("Evaluated value: {}", snap.variables.get("ThunderousThrowMeleeRanged").copied().unwrap_or(0))),
+                    ("LightningRicochetFullAttack".into(), format!("Evaluated value: {}", snap.variables.get("LightningRicochetFullAttack").copied().unwrap_or(0))),
+                    ("BladeStormHitAll".into(), format!("Evaluated value: {}", snap.variables.get("BladeStormHitAll").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Large-size entry, weight-based damage and applying melee Power Attack to ranged heavy objects require explicit physical and encounter rulings.".into(), "Zero acquisition errors does not establish legality when the audit reports missing evidence.".into()],
+            ),
+            "uncanny-legacy-hellfire" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels)),
+                    ("HellfireBlastBonusDice".into(), format!("Evaluated value: {}", snap.variables.get("HellfireBlastBonusDice").copied().unwrap_or(0))),
+                    ("UncannyTricksterEffectiveClassAdvance".into(), format!("Evaluated value: {}", snap.variables.get("UncannyTricksterEffectiveClassAdvance").copied().unwrap_or(0))),
+                    ("LegacyChampionEffectiveClassAdvance".into(), format!("Evaluated value: {}", snap.variables.get("LegacyChampionEffectiveClassAdvance").copied().unwrap_or(0))),
+                    ("Optional beyond-cap hellfire interpretation".into(), format!("Native hellfire {}d6; {} additional effective stages would add {}d6 for {}d6 only under the stated DM ruling.",
+                        snap.variables.get("HellfireBlastBonusDice").copied().unwrap_or(0),
+                        snap.variables.get("UncannyTricksterEffectiveClassAdvance").copied().unwrap_or(0) + snap.variables.get("LegacyChampionEffectiveClassAdvance").copied().unwrap_or(0),
+                        2 * (snap.variables.get("UncannyTricksterEffectiveClassAdvance").copied().unwrap_or(0) + snap.variables.get("LegacyChampionEffectiveClassAdvance").copied().unwrap_or(0)),
+                        snap.variables.get("HellfireBlastBonusDice").copied().unwrap_or(0) + 2 * (snap.variables.get("UncannyTricksterEffectiveClassAdvance").copied().unwrap_or(0) + snap.variables.get("LegacyChampionEffectiveClassAdvance").copied().unwrap_or(0)))),
+                ],
+                vec!["Boundary: Trickster 1-2 precedes Hellfire Warlock to respect its 12-rank entry cap; advancing Hellfire past its printed level-three cap is an optional ruling, not an automatic native class-level increase.".into(), "Zero acquisition errors does not establish legality when the audit reports missing evidence.".into()],
             ),
             _ => return Err(format!("Unknown MinMax case `{id}`")),
         };

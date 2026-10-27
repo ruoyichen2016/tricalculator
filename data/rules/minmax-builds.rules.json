@@ -320,6 +320,116 @@
       "title": "Expanded Psionics Handbook",
       "reference": "Print sourcebook: Expanded Psionics Handbook",
       "locator": "p. 49"
+    },
+    "shadowcaster_w6": {
+      "title": "Tome of Magic",
+      "reference": "data/packs/custom/original/pcgen-BahamutDragon-master/data/35e/wizards_of_the_coast/supplement/tome_of_magic/tm_classes.lst",
+      "locator": "p. 111; Wave 6 bounded progression specification."
+    },
+    "erudite_w6": {
+      "title": "Complete Psionic",
+      "reference": "data/packs/custom/original/pcgen-BahamutDragon-master/data/35e/wizards_of_the_coast/supplement/complete_psionic/cp_classes.lst",
+      "locator": "p. 153; Wave 6 bounded progression specification."
+    },
+    "noctumancer_w6": {
+      "title": "Tome of Magic",
+      "reference": "data/packs/custom/original/pcgen-BahamutDragon-master/data/35e/wizards_of_the_coast/supplement/tome_of_magic/tm_classes.lst",
+      "locator": "p. 139; Wave 6 bounded progression specification."
+    },
+    "master_of_masks_w6": {
+      "title": "Complete Scoundrel",
+      "reference": "data/packs/custom/original/pcgen-BahamutDragon-master/data/35e/wizards_of_the_coast/supplement/complete_scoundrel/cs_classes.lst",
+      "locator": "p. 52; Wave 6 bounded progression specification."
+    },
+    "geomancer_w6": {
+      "title": "Complete Divine",
+      "reference": "data/packs/custom/original/pcgen-BahamutDragon-master/data/35e/wizards_of_the_coast/supplement/complete_divine/cd_classes.lst",
+      "locator": "p. 41; Wave 6 bounded progression specification."
+    },
+    "lyric_thaumaturge_w6": {
+      "title": "Complete Mage",
+      "reference": "data/packs/custom/original/pcgen-BahamutDragon-master/data/35e/wizards_of_the_coast/supplement/complete_mage/cm_classes.lst",
+      "locator": "p. 70; Wave 6 bounded progression specification."
+    },
+    "fochlucan_lyrist_w6": {
+      "title": "Complete Adventurer",
+      "reference": "data/packs/custom/original/pcgen-BahamutDragon-master/data/35e/wizards_of_the_coast/supplement/complete_adventurer/cad_classes.lst",
+      "locator": "p. 47; Wave 6 bounded progression specification."
+    },
+    "legacy_champion_w6": {
+      "title": "Weapons of Legacy",
+      "reference": "data/packs/custom/original/pcgen-BahamutDragon-master/data/35e/wizards_of_the_coast/supplement/weapons_of_legacy/wl_classes.lst",
+      "locator": "p. 19; Wave 6 bounded progression specification."
+    },
+    "uncanny_trickster_w6": {
+      "title": "Complete Scoundrel",
+      "reference": "data/packs/custom/original/pcgen-BahamutDragon-master/data/35e/wizards_of_the_coast/supplement/complete_scoundrel/cs_classes.lst",
+      "locator": "p. 67; Wave 6 bounded progression specification."
+    },
+    "hulking_hurler_w6": {
+      "title": "Complete Warrior",
+      "reference": "data/packs/custom/original/pcgen-BahamutDragon-master/data/35e/wizards_of_the_coast/supplement/complete_warrior/cw_classes.lst",
+      "locator": "p. 40; Wave 6 bounded progression specification."
+    },
+    "melodic_casting_w6": {
+      "title": "Complete Mage",
+      "reference": "Print sourcebook: Complete Mage",
+      "locator": "p. 44"
+    },
+    "captivating_melody_w6": {
+      "title": "Complete Mage",
+      "reference": "Print sourcebook: Complete Mage",
+      "locator": "p. 40"
+    },
+    "lyric_spell_w6": {
+      "title": "Complete Adventurer",
+      "reference": "Print sourcebook: Complete Adventurer",
+      "locator": "p. 110"
+    },
+    "extra_music_w6": {
+      "title": "Complete Adventurer",
+      "reference": "Print sourcebook: Complete Adventurer",
+      "locator": "p. 109"
+    },
+    "snowflake_wardance_w6": {
+      "title": "Frostburn",
+      "reference": "Print sourcebook: Frostburn",
+      "locator": "p. 50"
+    },
+    "dragonfire_inspiration_w6": {
+      "title": "Dragon Magic",
+      "reference": "Print sourcebook: Dragon Magic",
+      "locator": "p. 17"
+    },
+    "song_of_the_heart_w6": {
+      "title": "Eberron Campaign Setting",
+      "reference": "Print sourcebook: Eberron Campaign Setting",
+      "locator": "p. 60"
+    },
+    "words_of_creation_w6": {
+      "title": "Book of Exalted Deeds",
+      "reference": "Print sourcebook: Book of Exalted Deeds",
+      "locator": "p. 48"
+    },
+    "shadow_weave_magic_w6": {
+      "title": "Player's Guide to Faerûn",
+      "reference": "Print sourcebook: Player's Guide to Faerûn",
+      "locator": "p. 44"
+    },
+    "favored_mystery_w6": {
+      "title": "Tome of Magic",
+      "reference": "Print sourcebook: Tome of Magic",
+      "locator": "p. 137"
+    },
+    "shadow_cast_w6": {
+      "title": "Tome of Magic",
+      "reference": "Print sourcebook: Tome of Magic",
+      "locator": "p. 138"
+    },
+    "brutal_throw_w6": {
+      "title": "Complete Adventurer",
+      "reference": "Print sourcebook: Complete Adventurer",
+      "locator": "p. 106"
     }
   },
   "rules": [
@@ -14386,6 +14496,3293 @@
         "kind": "feat",
         "types": [
           "Psionic"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:shadowcaster_w6:class:shadowcaster",
+      "source": "shadowcaster_w6",
+      "key": "Shadowcaster",
+      "name": "Shadowcaster",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ShadowcasterMysteryLevel",
+            "expression": "ClassLevel_shadowcaster"
+          },
+          "source": {
+            "source": "shadowcaster_w6",
+            "line": null,
+            "rule_id": "35e:shadowcaster_w6:class:shadowcaster:shadowcastermysterylevel",
+            "reason": "Shadowcaster p. 111: ShadowcasterMysteryLevel"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ShadowcasterMaxMysteryGrade",
+            "expression": "if(ClassLevel_shadowcaster>=13,3,if(ClassLevel_shadowcaster>=7,2,1))"
+          },
+          "source": {
+            "source": "shadowcaster_w6",
+            "line": null,
+            "rule_id": "35e:shadowcaster_w6:class:shadowcaster:shadowcastermaxmysterygrade",
+            "reason": "Shadowcaster p. 111: ShadowcasterMaxMysteryGrade"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ShadowcasterFundamentalsKnown",
+            "expression": "3+floor(ClassLevel_shadowcaster/4)"
+          },
+          "source": {
+            "source": "shadowcaster_w6",
+            "line": null,
+            "rule_id": "35e:shadowcaster_w6:class:shadowcaster:shadowcasterfundamentalsknown",
+            "reason": "Shadowcaster p. 111: ShadowcasterFundamentalsKnown"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 6,
+        "max_level": 20,
+        "prestige": false,
+        "attack": "three_quarter",
+        "fortitude": "good",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Concentration",
+          "TYPE.Craft",
+          "Hide",
+          "Intimidate",
+          "Knowledge (arcana)",
+          "Knowledge (The Planes)",
+          "Move Silently",
+          "TYPE.Profession",
+          "Spellcraft",
+          "Spot"
+        ],
+        "advancement": [],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "ShadowcasterMysteryLevel",
+              "values": {
+                "value": "CLASSLEVEL"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ShadowcasterMaxMysteryGrade",
+              "values": {
+                "value": "if(CLASSLEVEL>=13,3,if(CLASSLEVEL>=7,2,1))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ShadowcasterFundamentalsKnown",
+              "values": {
+                "value": "3+floor(CLASSLEVEL/4)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Fundamentals; apprentice mysteries and paths",
+              "summary": "Tome of Magic p. 111, class level 1: Fundamentals; apprentice mysteries and paths; ShadowcasterMysteryLevel = 1; ShadowcasterMaxMysteryGrade = if(1>=13,3,if(1>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(1/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Bonus feats",
+              "summary": "Tome of Magic p. 111, class level 2: Bonus feats; ShadowcasterMysteryLevel = 2; ShadowcasterMaxMysteryGrade = if(2>=13,3,if(2>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(2/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Umbral sight",
+              "summary": "Tome of Magic p. 111, class level 3: Umbral sight; ShadowcasterMysteryLevel = 3; ShadowcasterMaxMysteryGrade = if(3>=13,3,if(3>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(3/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Continuing Shadowcaster features",
+              "summary": "Tome of Magic p. 111, class level 4: Continuing Shadowcaster features; ShadowcasterMysteryLevel = 4; ShadowcasterMaxMysteryGrade = if(4>=13,3,if(4>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(4/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Sustaining shadow",
+              "summary": "Tome of Magic p. 111, class level 5: Sustaining shadow; ShadowcasterMysteryLevel = 5; ShadowcasterMaxMysteryGrade = if(5>=13,3,if(5>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(5/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Continuing Shadowcaster features",
+              "summary": "Tome of Magic p. 111, class level 6: Continuing Shadowcaster features; ShadowcasterMysteryLevel = 6; ShadowcasterMaxMysteryGrade = if(6>=13,3,if(6>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(6/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Initiate mysteries",
+              "summary": "Tome of Magic p. 111, class level 7: Initiate mysteries; ShadowcasterMysteryLevel = 7; ShadowcasterMaxMysteryGrade = if(7>=13,3,if(7>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(7/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Continuing Shadowcaster features",
+              "summary": "Tome of Magic p. 111, class level 8: Continuing Shadowcaster features; ShadowcasterMysteryLevel = 8; ShadowcasterMaxMysteryGrade = if(8>=13,3,if(8>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(8/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Continuing Shadowcaster features",
+              "summary": "Tome of Magic p. 111, class level 9: Continuing Shadowcaster features; ShadowcasterMysteryLevel = 9; ShadowcasterMaxMysteryGrade = if(9>=13,3,if(9>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(9/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Continuing Shadowcaster features",
+              "summary": "Tome of Magic p. 111, class level 10: Continuing Shadowcaster features; ShadowcasterMysteryLevel = 10; ShadowcasterMaxMysteryGrade = if(10>=13,3,if(10>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(10/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices."
+              }
+            },
+            {
+              "level": 11,
+              "name": "Continuing Shadowcaster features",
+              "summary": "Tome of Magic p. 111, class level 11: Continuing Shadowcaster features; ShadowcasterMysteryLevel = 11; ShadowcasterMaxMysteryGrade = if(11>=13,3,if(11>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(11/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices."
+              }
+            },
+            {
+              "level": 12,
+              "name": "Continuing Shadowcaster features",
+              "summary": "Tome of Magic p. 111, class level 12: Continuing Shadowcaster features; ShadowcasterMysteryLevel = 12; ShadowcasterMaxMysteryGrade = if(12>=13,3,if(12>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(12/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices."
+              }
+            },
+            {
+              "level": 13,
+              "name": "Master mysteries",
+              "summary": "Tome of Magic p. 111, class level 13: Master mysteries; ShadowcasterMysteryLevel = 13; ShadowcasterMaxMysteryGrade = if(13>=13,3,if(13>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(13/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices."
+              }
+            },
+            {
+              "level": 14,
+              "name": "Continuing Shadowcaster features",
+              "summary": "Tome of Magic p. 111, class level 14: Continuing Shadowcaster features; ShadowcasterMysteryLevel = 14; ShadowcasterMaxMysteryGrade = if(14>=13,3,if(14>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(14/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices."
+              }
+            },
+            {
+              "level": 15,
+              "name": "Continuing Shadowcaster features",
+              "summary": "Tome of Magic p. 111, class level 15: Continuing Shadowcaster features; ShadowcasterMysteryLevel = 15; ShadowcasterMaxMysteryGrade = if(15>=13,3,if(15>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(15/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices."
+              }
+            },
+            {
+              "level": 16,
+              "name": "Continuing Shadowcaster features",
+              "summary": "Tome of Magic p. 111, class level 16: Continuing Shadowcaster features; ShadowcasterMysteryLevel = 16; ShadowcasterMaxMysteryGrade = if(16>=13,3,if(16>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(16/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices."
+              }
+            },
+            {
+              "level": 17,
+              "name": "Continuing Shadowcaster features",
+              "summary": "Tome of Magic p. 111, class level 17: Continuing Shadowcaster features; ShadowcasterMysteryLevel = 17; ShadowcasterMaxMysteryGrade = if(17>=13,3,if(17>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(17/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices."
+              }
+            },
+            {
+              "level": 18,
+              "name": "Continuing Shadowcaster features",
+              "summary": "Tome of Magic p. 111, class level 18: Continuing Shadowcaster features; ShadowcasterMysteryLevel = 18; ShadowcasterMaxMysteryGrade = if(18>=13,3,if(18>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(18/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices."
+              }
+            },
+            {
+              "level": 19,
+              "name": "Continuing Shadowcaster features",
+              "summary": "Tome of Magic p. 111, class level 19: Continuing Shadowcaster features; ShadowcasterMysteryLevel = 19; ShadowcasterMaxMysteryGrade = if(19>=13,3,if(19>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(19/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices."
+              }
+            },
+            {
+              "level": 20,
+              "name": "Continuing Shadowcaster features",
+              "summary": "Tome of Magic p. 111, class level 20: Continuing Shadowcaster features; ShadowcasterMysteryLevel = 20; ShadowcasterMaxMysteryGrade = if(20>=13,3,if(20>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(20/4).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:erudite_w6:class:erudite",
+      "source": "erudite_w6",
+      "key": "Erudite",
+      "name": "Erudite",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "EruditeUniquePowersPerDay",
+            "expression": "1+floor(ClassLevel_erudite/2)"
+          },
+          "source": {
+            "source": "erudite_w6",
+            "line": null,
+            "rule_id": "35e:erudite_w6:class:erudite:eruditeuniquepowersperday",
+            "reason": "Erudite p. 153: EruditeUniquePowersPerDay"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "EruditeMaxPowerLevel",
+            "expression": "min(9,floor((ClassLevel_erudite+1)/2))"
+          },
+          "source": {
+            "source": "erudite_w6",
+            "line": null,
+            "rule_id": "35e:erudite_w6:class:erudite:eruditemaxpowerlevel",
+            "reason": "Erudite p. 153: EruditeMaxPowerLevel"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "EruditeBonusFeatsCount",
+            "expression": "1+floor(ClassLevel_erudite/5)"
+          },
+          "source": {
+            "source": "erudite_w6",
+            "line": null,
+            "rule_id": "35e:erudite_w6:class:erudite:eruditebonusfeatscount",
+            "reason": "Erudite p. 153: EruditeBonusFeatsCount"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 4,
+        "max_level": 20,
+        "prestige": false,
+        "attack": "half",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Concentration",
+          "TYPE.Craft",
+          "Decipher Script",
+          "Gather Information",
+          "TYPE.Knowledge",
+          "TYPE.Profession",
+          "Psicraft"
+        ],
+        "advancement": [],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "EruditeUniquePowersPerDay",
+              "values": {
+                "value": "1+floor(CLASSLEVEL/2)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "EruditeMaxPowerLevel",
+              "values": {
+                "value": "min(9,floor((CLASSLEVEL+1)/2))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "EruditeBonusFeatsCount",
+              "values": {
+                "value": "1+floor(CLASSLEVEL/5)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Power points; repertoire; unique powers per day; bonus feat",
+              "summary": "Complete Psionic p. 153, class level 1: Power points; repertoire; unique powers per day; bonus feat; EruditeUniquePowersPerDay = 1+floor(1/2); EruditeMaxPowerLevel = min(9,floor((1+1)/2)); EruditeBonusFeatsCount = 1+floor(1/5).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Repertoire learning, daily unique-power selection, discipline restrictions and spell-to-power conversion require explicitly adjudicated acquisitions."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Continuing Erudite features",
+              "summary": "Complete Psionic p. 153, class level 2: Continuing Erudite features; EruditeUniquePowersPerDay = 1+floor(2/2); EruditeMaxPowerLevel = min(9,floor((2+1)/2)); EruditeBonusFeatsCount = 1+floor(2/5).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Repertoire learning, daily unique-power selection, discipline restrictions and spell-to-power conversion require explicitly adjudicated acquisitions."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Continuing Erudite features",
+              "summary": "Complete Psionic p. 153, class level 3: Continuing Erudite features; EruditeUniquePowersPerDay = 1+floor(3/2); EruditeMaxPowerLevel = min(9,floor((3+1)/2)); EruditeBonusFeatsCount = 1+floor(3/5).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Repertoire learning, daily unique-power selection, discipline restrictions and spell-to-power conversion require explicitly adjudicated acquisitions."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Continuing Erudite features",
+              "summary": "Complete Psionic p. 153, class level 4: Continuing Erudite features; EruditeUniquePowersPerDay = 1+floor(4/2); EruditeMaxPowerLevel = min(9,floor((4+1)/2)); EruditeBonusFeatsCount = 1+floor(4/5).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Repertoire learning, daily unique-power selection, discipline restrictions and spell-to-power conversion require explicitly adjudicated acquisitions."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Bonus feat",
+              "summary": "Complete Psionic p. 153, class level 5: Bonus feat; EruditeUniquePowersPerDay = 1+floor(5/2); EruditeMaxPowerLevel = min(9,floor((5+1)/2)); EruditeBonusFeatsCount = 1+floor(5/5).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Repertoire learning, daily unique-power selection, discipline restrictions and spell-to-power conversion require explicitly adjudicated acquisitions."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Continuing Erudite features",
+              "summary": "Complete Psionic p. 153, class level 6: Continuing Erudite features; EruditeUniquePowersPerDay = 1+floor(6/2); EruditeMaxPowerLevel = min(9,floor((6+1)/2)); EruditeBonusFeatsCount = 1+floor(6/5).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Repertoire learning, daily unique-power selection, discipline restrictions and spell-to-power conversion require explicitly adjudicated acquisitions."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Continuing Erudite features",
+              "summary": "Complete Psionic p. 153, class level 7: Continuing Erudite features; EruditeUniquePowersPerDay = 1+floor(7/2); EruditeMaxPowerLevel = min(9,floor((7+1)/2)); EruditeBonusFeatsCount = 1+floor(7/5).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Repertoire learning, daily unique-power selection, discipline restrictions and spell-to-power conversion require explicitly adjudicated acquisitions."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Continuing Erudite features",
+              "summary": "Complete Psionic p. 153, class level 8: Continuing Erudite features; EruditeUniquePowersPerDay = 1+floor(8/2); EruditeMaxPowerLevel = min(9,floor((8+1)/2)); EruditeBonusFeatsCount = 1+floor(8/5).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Repertoire learning, daily unique-power selection, discipline restrictions and spell-to-power conversion require explicitly adjudicated acquisitions."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Continuing Erudite features",
+              "summary": "Complete Psionic p. 153, class level 9: Continuing Erudite features; EruditeUniquePowersPerDay = 1+floor(9/2); EruditeMaxPowerLevel = min(9,floor((9+1)/2)); EruditeBonusFeatsCount = 1+floor(9/5).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Repertoire learning, daily unique-power selection, discipline restrictions and spell-to-power conversion require explicitly adjudicated acquisitions."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Bonus feat",
+              "summary": "Complete Psionic p. 153, class level 10: Bonus feat; EruditeUniquePowersPerDay = 1+floor(10/2); EruditeMaxPowerLevel = min(9,floor((10+1)/2)); EruditeBonusFeatsCount = 1+floor(10/5).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Repertoire learning, daily unique-power selection, discipline restrictions and spell-to-power conversion require explicitly adjudicated acquisitions."
+              }
+            },
+            {
+              "level": 11,
+              "name": "Continuing Erudite features",
+              "summary": "Complete Psionic p. 153, class level 11: Continuing Erudite features; EruditeUniquePowersPerDay = 1+floor(11/2); EruditeMaxPowerLevel = min(9,floor((11+1)/2)); EruditeBonusFeatsCount = 1+floor(11/5).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Repertoire learning, daily unique-power selection, discipline restrictions and spell-to-power conversion require explicitly adjudicated acquisitions."
+              }
+            },
+            {
+              "level": 12,
+              "name": "Continuing Erudite features",
+              "summary": "Complete Psionic p. 153, class level 12: Continuing Erudite features; EruditeUniquePowersPerDay = 1+floor(12/2); EruditeMaxPowerLevel = min(9,floor((12+1)/2)); EruditeBonusFeatsCount = 1+floor(12/5).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Repertoire learning, daily unique-power selection, discipline restrictions and spell-to-power conversion require explicitly adjudicated acquisitions."
+              }
+            },
+            {
+              "level": 13,
+              "name": "Continuing Erudite features",
+              "summary": "Complete Psionic p. 153, class level 13: Continuing Erudite features; EruditeUniquePowersPerDay = 1+floor(13/2); EruditeMaxPowerLevel = min(9,floor((13+1)/2)); EruditeBonusFeatsCount = 1+floor(13/5).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Repertoire learning, daily unique-power selection, discipline restrictions and spell-to-power conversion require explicitly adjudicated acquisitions."
+              }
+            },
+            {
+              "level": 14,
+              "name": "Continuing Erudite features",
+              "summary": "Complete Psionic p. 153, class level 14: Continuing Erudite features; EruditeUniquePowersPerDay = 1+floor(14/2); EruditeMaxPowerLevel = min(9,floor((14+1)/2)); EruditeBonusFeatsCount = 1+floor(14/5).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Repertoire learning, daily unique-power selection, discipline restrictions and spell-to-power conversion require explicitly adjudicated acquisitions."
+              }
+            },
+            {
+              "level": 15,
+              "name": "Bonus feat",
+              "summary": "Complete Psionic p. 153, class level 15: Bonus feat; EruditeUniquePowersPerDay = 1+floor(15/2); EruditeMaxPowerLevel = min(9,floor((15+1)/2)); EruditeBonusFeatsCount = 1+floor(15/5).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Repertoire learning, daily unique-power selection, discipline restrictions and spell-to-power conversion require explicitly adjudicated acquisitions."
+              }
+            },
+            {
+              "level": 16,
+              "name": "Continuing Erudite features",
+              "summary": "Complete Psionic p. 153, class level 16: Continuing Erudite features; EruditeUniquePowersPerDay = 1+floor(16/2); EruditeMaxPowerLevel = min(9,floor((16+1)/2)); EruditeBonusFeatsCount = 1+floor(16/5).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Repertoire learning, daily unique-power selection, discipline restrictions and spell-to-power conversion require explicitly adjudicated acquisitions."
+              }
+            },
+            {
+              "level": 17,
+              "name": "Continuing Erudite features",
+              "summary": "Complete Psionic p. 153, class level 17: Continuing Erudite features; EruditeUniquePowersPerDay = 1+floor(17/2); EruditeMaxPowerLevel = min(9,floor((17+1)/2)); EruditeBonusFeatsCount = 1+floor(17/5).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Repertoire learning, daily unique-power selection, discipline restrictions and spell-to-power conversion require explicitly adjudicated acquisitions."
+              }
+            },
+            {
+              "level": 18,
+              "name": "Continuing Erudite features",
+              "summary": "Complete Psionic p. 153, class level 18: Continuing Erudite features; EruditeUniquePowersPerDay = 1+floor(18/2); EruditeMaxPowerLevel = min(9,floor((18+1)/2)); EruditeBonusFeatsCount = 1+floor(18/5).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Repertoire learning, daily unique-power selection, discipline restrictions and spell-to-power conversion require explicitly adjudicated acquisitions."
+              }
+            },
+            {
+              "level": 19,
+              "name": "Continuing Erudite features",
+              "summary": "Complete Psionic p. 153, class level 19: Continuing Erudite features; EruditeUniquePowersPerDay = 1+floor(19/2); EruditeMaxPowerLevel = min(9,floor((19+1)/2)); EruditeBonusFeatsCount = 1+floor(19/5).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Repertoire learning, daily unique-power selection, discipline restrictions and spell-to-power conversion require explicitly adjudicated acquisitions."
+              }
+            },
+            {
+              "level": 20,
+              "name": "Bonus feat",
+              "summary": "Complete Psionic p. 153, class level 20: Bonus feat; EruditeUniquePowersPerDay = 1+floor(20/2); EruditeMaxPowerLevel = min(9,floor((20+1)/2)); EruditeBonusFeatsCount = 1+floor(20/5).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Repertoire learning, daily unique-power selection, discipline restrictions and spell-to-power conversion require explicitly adjudicated acquisitions."
+              }
+            }
+          ]
+        },
+        "psionic": true,
+        "casting": {
+          "ability": "INT",
+          "mode": "prepared",
+          "power": "psionic",
+          "slots": []
+        },
+        "feat_pools": [
+          {
+            "id": "erudite_bonus_feat",
+            "name": "Erudite Bonus Feat",
+            "levels": [
+              1,
+              5,
+              10,
+              15,
+              20
+            ],
+            "allowed_types": [
+              "Psionic",
+              "Metapsionic"
+            ],
+            "allowed_feats": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "35e:noctumancer_w6:class:noctumancer",
+      "source": "noctumancer_w6",
+      "key": "Noctumancer",
+      "name": "Noctumancer",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Arcana)",
+                "is_type": false,
+                "min_ranks": 6
+              },
+              {
+                "name": "Spellcraft",
+                "is_type": false,
+                "min_ranks": 6
+              }
+            ],
+            "min_count": 2
+          }
+        },
+        {
+          "spell_type": {
+            "specs": [
+              {
+                "spell_type": "Arcane",
+                "min_level": 2
+              }
+            ],
+            "count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "NoctumancerInnateCounterspellUses",
+            "expression": "if(ClassLevel_noctumancer>=8,3,if(ClassLevel_noctumancer>=5,2,if(ClassLevel_noctumancer>=2,1,0)))"
+          },
+          "source": {
+            "source": "noctumancer_w6",
+            "line": null,
+            "rule_id": "35e:noctumancer_w6:class:noctumancer:noctumancerinnatecounterspelluses",
+            "reason": "Noctumancer p. 139: NoctumancerInnateCounterspellUses"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "NoctumancerEldritchVortexActive",
+            "expression": "if(ClassLevel_noctumancer>=10,1,0)"
+          },
+          "source": {
+            "source": "noctumancer_w6",
+            "line": null,
+            "rule_id": "35e:noctumancer_w6:class:noctumancer:noctumancereldritchvortexactive",
+            "reason": "Noctumancer p. 139: NoctumancerEldritchVortexActive"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "modify_variable",
+            "names": [
+              "ShadowcasterMysteryLevel"
+            ],
+            "expression": "ClassLevel_noctumancer",
+            "bonus_type": null,
+            "stack_key": null,
+            "condition": null,
+            "source": {
+              "source": "noctumancer_w6",
+              "line": null,
+              "rule_id": "35e:noctumancer_w6:class:noctumancer:mystery_advance",
+              "reason": "Noctumancer advances the acquired Shadowcaster mystery track"
+            }
+          },
+          "source": {
+            "source": "noctumancer_w6",
+            "line": null,
+            "rule_id": "35e:noctumancer_w6:class:noctumancer:mystery_advance",
+            "reason": "Noctumancer advances the acquired Shadowcaster mystery track"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 4,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "half",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Concentration",
+          "TYPE.Craft",
+          "Knowledge (arcana)",
+          "Knowledge (The Planes)",
+          "TYPE.Profession",
+          "Spellcraft"
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "arcane"
+          },
+          {
+            "level": 2,
+            "scope": "arcane"
+          },
+          {
+            "level": 3,
+            "scope": "arcane"
+          },
+          {
+            "level": 4,
+            "scope": "arcane"
+          },
+          {
+            "level": 5,
+            "scope": "arcane"
+          },
+          {
+            "level": 6,
+            "scope": "arcane"
+          },
+          {
+            "level": 7,
+            "scope": "arcane"
+          },
+          {
+            "level": 8,
+            "scope": "arcane"
+          },
+          {
+            "level": 9,
+            "scope": "arcane"
+          },
+          {
+            "level": 10,
+            "scope": "arcane"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "NoctumancerInnateCounterspellUses",
+              "values": {
+                "value": "if(CLASSLEVEL>=8,3,if(CLASSLEVEL>=5,2,if(CLASSLEVEL>=2,1,0)))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "NoctumancerEldritchVortexActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "Mystery advancement",
+              "values": {
+                "additional_mystery_levels": "CLASSLEVEL"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Arcane and mystery progression / +1 arcane",
+              "summary": "Tome of Magic p. 139, class level 1: Arcane and mystery progression; NoctumancerInnateCounterspellUses = if(1>=8,3,if(1>=5,2,if(1>=2,1,0))); NoctumancerEldritchVortexActive = if(1>=10,1,0) ; advances the selected arcane track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery prerequisites, counterspell targets and the vortex require explicit encounter context; mystery-level advancement does not automatically grant mystery choices."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Innate counterspell / +1 arcane",
+              "summary": "Tome of Magic p. 139, class level 2: Innate counterspell; NoctumancerInnateCounterspellUses = if(2>=8,3,if(2>=5,2,if(2>=2,1,0))); NoctumancerEldritchVortexActive = if(2>=10,1,0) ; advances the selected arcane track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery prerequisites, counterspell targets and the vortex require explicit encounter context; mystery-level advancement does not automatically grant mystery choices."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Continuing Noctumancer features / +1 arcane",
+              "summary": "Tome of Magic p. 139, class level 3: Continuing Noctumancer features; NoctumancerInnateCounterspellUses = if(3>=8,3,if(3>=5,2,if(3>=2,1,0))); NoctumancerEldritchVortexActive = if(3>=10,1,0) ; advances the selected arcane track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery prerequisites, counterspell targets and the vortex require explicit encounter context; mystery-level advancement does not automatically grant mystery choices."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Continuing Noctumancer features / +1 arcane",
+              "summary": "Tome of Magic p. 139, class level 4: Continuing Noctumancer features; NoctumancerInnateCounterspellUses = if(4>=8,3,if(4>=5,2,if(4>=2,1,0))); NoctumancerEldritchVortexActive = if(4>=10,1,0) ; advances the selected arcane track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery prerequisites, counterspell targets and the vortex require explicit encounter context; mystery-level advancement does not automatically grant mystery choices."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Innate counterspell 2/day / +1 arcane",
+              "summary": "Tome of Magic p. 139, class level 5: Innate counterspell 2/day; NoctumancerInnateCounterspellUses = if(5>=8,3,if(5>=5,2,if(5>=2,1,0))); NoctumancerEldritchVortexActive = if(5>=10,1,0) ; advances the selected arcane track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery prerequisites, counterspell targets and the vortex require explicit encounter context; mystery-level advancement does not automatically grant mystery choices."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Continuing Noctumancer features / +1 arcane",
+              "summary": "Tome of Magic p. 139, class level 6: Continuing Noctumancer features; NoctumancerInnateCounterspellUses = if(6>=8,3,if(6>=5,2,if(6>=2,1,0))); NoctumancerEldritchVortexActive = if(6>=10,1,0) ; advances the selected arcane track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery prerequisites, counterspell targets and the vortex require explicit encounter context; mystery-level advancement does not automatically grant mystery choices."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Continuing Noctumancer features / +1 arcane",
+              "summary": "Tome of Magic p. 139, class level 7: Continuing Noctumancer features; NoctumancerInnateCounterspellUses = if(7>=8,3,if(7>=5,2,if(7>=2,1,0))); NoctumancerEldritchVortexActive = if(7>=10,1,0) ; advances the selected arcane track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery prerequisites, counterspell targets and the vortex require explicit encounter context; mystery-level advancement does not automatically grant mystery choices."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Innate counterspell 3/day / +1 arcane",
+              "summary": "Tome of Magic p. 139, class level 8: Innate counterspell 3/day; NoctumancerInnateCounterspellUses = if(8>=8,3,if(8>=5,2,if(8>=2,1,0))); NoctumancerEldritchVortexActive = if(8>=10,1,0) ; advances the selected arcane track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery prerequisites, counterspell targets and the vortex require explicit encounter context; mystery-level advancement does not automatically grant mystery choices."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Continuing Noctumancer features / +1 arcane",
+              "summary": "Tome of Magic p. 139, class level 9: Continuing Noctumancer features; NoctumancerInnateCounterspellUses = if(9>=8,3,if(9>=5,2,if(9>=2,1,0))); NoctumancerEldritchVortexActive = if(9>=10,1,0) ; advances the selected arcane track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery prerequisites, counterspell targets and the vortex require explicit encounter context; mystery-level advancement does not automatically grant mystery choices."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Eldritch vortex / +1 arcane",
+              "summary": "Tome of Magic p. 139, class level 10: Eldritch vortex; NoctumancerInnateCounterspellUses = if(10>=8,3,if(10>=5,2,if(10>=2,1,0))); NoctumancerEldritchVortexActive = if(10>=10,1,0) ; advances the selected arcane track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mystery prerequisites, counterspell targets and the vortex require explicit encounter context; mystery-level advancement does not automatically grant mystery choices."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:master_of_masks_w6:class:master_of_masks",
+      "source": "master_of_masks_w6",
+      "key": "Master of Masks",
+      "name": "Master of Masks",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Bluff",
+                "is_type": false,
+                "min_ranks": 8
+              },
+              {
+                "name": "Disguise",
+                "is_type": false,
+                "min_ranks": 8
+              },
+              {
+                "name": "Perform (Act)",
+                "is_type": false,
+                "min_ranks": 8
+              }
+            ],
+            "min_count": 3
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "PersonaMasksKnown",
+            "expression": "1+ClassLevel_master_20of_20masks"
+          },
+          "source": {
+            "source": "master_of_masks_w6",
+            "line": null,
+            "rule_id": "35e:master_of_masks_w6:class:master_of_masks:personamasksknown",
+            "reason": "Master of Masks p. 52: PersonaMasksKnown"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "MasterOfMasksManyFacesCount",
+            "expression": "if(ClassLevel_master_20of_20masks>=10,4,if(ClassLevel_master_20of_20masks>=7,3,if(ClassLevel_master_20of_20masks>=4,2,1)))"
+          },
+          "source": {
+            "source": "master_of_masks_w6",
+            "line": null,
+            "rule_id": "35e:master_of_masks_w6:class:master_of_masks:masterofmasksmanyfacescount",
+            "reason": "Master of Masks p. 52: MasterOfMasksManyFacesCount"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 6,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "poor",
+        "reflex": "good",
+        "will": "good",
+        "skill_points": 6,
+        "class_skills": [
+          "Appraise",
+          "Bluff",
+          "TYPE.Craft",
+          "Disguise",
+          "Forgery",
+          "TYPE.Perform",
+          "Sleight of Hand",
+          "Speak Language"
+        ],
+        "advancement": [
+          {
+            "level": 2,
+            "scope": "any"
+          },
+          {
+            "level": 4,
+            "scope": "any"
+          },
+          {
+            "level": 7,
+            "scope": "any"
+          },
+          {
+            "level": 9,
+            "scope": "any"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "PersonaMasksKnown",
+              "values": {
+                "value": "1+CLASSLEVEL"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "MasterOfMasksManyFacesCount",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,4,if(CLASSLEVEL>=7,3,if(CLASSLEVEL>=4,2,1)))"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Persona masks",
+              "summary": "Complete Scoundrel p. 52, class level 1: Persona masks; PersonaMasksKnown = 1+1; MasterOfMasksManyFacesCount = if(1>=10,4,if(1>=7,3,if(1>=4,2,1))).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Persona mask choices, worn masks and alignment-dependent benefits require equipment and encounter adjudication."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Continuing Master of Masks features / +1 any",
+              "summary": "Complete Scoundrel p. 52, class level 2: Continuing Master of Masks features; PersonaMasksKnown = 1+2; MasterOfMasksManyFacesCount = if(2>=10,4,if(2>=7,3,if(2>=4,2,1))) ; advances the selected any track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Persona mask choices, worn masks and alignment-dependent benefits require equipment and encounter adjudication."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Continuing Master of Masks features",
+              "summary": "Complete Scoundrel p. 52, class level 3: Continuing Master of Masks features; PersonaMasksKnown = 1+3; MasterOfMasksManyFacesCount = if(3>=10,4,if(3>=7,3,if(3>=4,2,1))).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Persona mask choices, worn masks and alignment-dependent benefits require equipment and encounter adjudication."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Many faces (two masks) / +1 any",
+              "summary": "Complete Scoundrel p. 52, class level 4: Many faces (two masks); PersonaMasksKnown = 1+4; MasterOfMasksManyFacesCount = if(4>=10,4,if(4>=7,3,if(4>=4,2,1))) ; advances the selected any track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Persona mask choices, worn masks and alignment-dependent benefits require equipment and encounter adjudication."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Continuing Master of Masks features",
+              "summary": "Complete Scoundrel p. 52, class level 5: Continuing Master of Masks features; PersonaMasksKnown = 1+5; MasterOfMasksManyFacesCount = if(5>=10,4,if(5>=7,3,if(5>=4,2,1))).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Persona mask choices, worn masks and alignment-dependent benefits require equipment and encounter adjudication."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Continuing Master of Masks features",
+              "summary": "Complete Scoundrel p. 52, class level 6: Continuing Master of Masks features; PersonaMasksKnown = 1+6; MasterOfMasksManyFacesCount = if(6>=10,4,if(6>=7,3,if(6>=4,2,1))).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Persona mask choices, worn masks and alignment-dependent benefits require equipment and encounter adjudication."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Many faces (three masks) / +1 any",
+              "summary": "Complete Scoundrel p. 52, class level 7: Many faces (three masks); PersonaMasksKnown = 1+7; MasterOfMasksManyFacesCount = if(7>=10,4,if(7>=7,3,if(7>=4,2,1))) ; advances the selected any track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Persona mask choices, worn masks and alignment-dependent benefits require equipment and encounter adjudication."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Continuing Master of Masks features",
+              "summary": "Complete Scoundrel p. 52, class level 8: Continuing Master of Masks features; PersonaMasksKnown = 1+8; MasterOfMasksManyFacesCount = if(8>=10,4,if(8>=7,3,if(8>=4,2,1))).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Persona mask choices, worn masks and alignment-dependent benefits require equipment and encounter adjudication."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Continuing Master of Masks features / +1 any",
+              "summary": "Complete Scoundrel p. 52, class level 9: Continuing Master of Masks features; PersonaMasksKnown = 1+9; MasterOfMasksManyFacesCount = if(9>=10,4,if(9>=7,3,if(9>=4,2,1))) ; advances the selected any track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Persona mask choices, worn masks and alignment-dependent benefits require equipment and encounter adjudication."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Many faces (four masks)",
+              "summary": "Complete Scoundrel p. 52, class level 10: Many faces (four masks); PersonaMasksKnown = 1+10; MasterOfMasksManyFacesCount = if(10>=10,4,if(10>=7,3,if(10>=4,2,1))).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Persona mask choices, worn masks and alignment-dependent benefits require equipment and encounter adjudication."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:geomancer_w6:class:geomancer",
+      "source": "geomancer_w6",
+      "key": "Geomancer",
+      "name": "Geomancer",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Arcana)",
+                "is_type": false,
+                "min_ranks": 6
+              },
+              {
+                "name": "Knowledge (Nature)",
+                "is_type": false,
+                "min_ranks": 6
+              }
+            ],
+            "min_count": 2
+          }
+        },
+        {
+          "spell_type": {
+            "specs": [
+              {
+                "spell_type": "Arcane",
+                "min_level": 2
+              }
+            ],
+            "count": 1
+          }
+        },
+        {
+          "spell_type": {
+            "specs": [
+              {
+                "spell_type": "Divine",
+                "min_level": 2
+              }
+            ],
+            "count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "GeomancerSpellVersatilityLevel",
+            "expression": "ClassLevel_geomancer-1"
+          },
+          "source": {
+            "source": "geomancer_w6",
+            "line": null,
+            "rule_id": "35e:geomancer_w6:class:geomancer:geomancerspellversatilitylevel",
+            "reason": "Geomancer p. 41: GeomancerSpellVersatilityLevel"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "GeomancerDriftStage",
+            "expression": "floor((ClassLevel_geomancer+1)/2)"
+          },
+          "source": {
+            "source": "geomancer_w6",
+            "line": null,
+            "rule_id": "35e:geomancer_w6:class:geomancer:geomancerdriftstage",
+            "reason": "Geomancer p. 41: GeomancerDriftStage"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "GeomancerLeyLinesBonus",
+            "expression": "if(ClassLevel_geomancer>=10,3,if(ClassLevel_geomancer>=6,2,if(ClassLevel_geomancer>=2,1,0)))"
+          },
+          "source": {
+            "source": "geomancer_w6",
+            "line": null,
+            "rule_id": "35e:geomancer_w6:class:geomancer:geomancerleylinesbonus",
+            "reason": "Geomancer p. 41: GeomancerLeyLinesBonus"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 6,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "good",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 4,
+        "class_skills": [
+          "Climb",
+          "Concentration",
+          "TYPE.Craft",
+          "Diplomacy",
+          "Handle Animal",
+          "Heal",
+          "Knowledge (arcana)",
+          "Knowledge (Geography)",
+          "Knowledge (Nature)",
+          "Spellcraft",
+          "Survival",
+          "Swim"
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "any"
+          },
+          {
+            "level": 2,
+            "scope": "any"
+          },
+          {
+            "level": 3,
+            "scope": "any"
+          },
+          {
+            "level": 4,
+            "scope": "any"
+          },
+          {
+            "level": 5,
+            "scope": "any"
+          },
+          {
+            "level": 6,
+            "scope": "any"
+          },
+          {
+            "level": 7,
+            "scope": "any"
+          },
+          {
+            "level": 8,
+            "scope": "any"
+          },
+          {
+            "level": 9,
+            "scope": "any"
+          },
+          {
+            "level": 10,
+            "scope": "any"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "GeomancerSpellVersatilityLevel",
+              "values": {
+                "value": "CLASSLEVEL-1"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "GeomancerDriftStage",
+              "values": {
+                "value": "floor((CLASSLEVEL+1)/2)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "GeomancerLeyLinesBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,3,if(CLASSLEVEL>=6,2,if(CLASSLEVEL>=2,1,0)))"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Spell versatility; drift / +1 any",
+              "summary": "Complete Divine p. 41, class level 1: Spell versatility; drift; GeomancerSpellVersatilityLevel = 1-1; GeomancerDriftStage = floor((1+1)/2); GeomancerLeyLinesBonus = if(1>=10,3,if(1>=6,2,if(1>=2,1,0))) ; advances the selected any track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Spell versatility applies only to eligible spells and selected casting tracks; drift choices and ley-line terrain require table context."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Ley lines +1 / +1 any",
+              "summary": "Complete Divine p. 41, class level 2: Ley lines +1; GeomancerSpellVersatilityLevel = 2-1; GeomancerDriftStage = floor((2+1)/2); GeomancerLeyLinesBonus = if(2>=10,3,if(2>=6,2,if(2>=2,1,0))) ; advances the selected any track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Spell versatility applies only to eligible spells and selected casting tracks; drift choices and ley-line terrain require table context."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Continuing Geomancer features / +1 any",
+              "summary": "Complete Divine p. 41, class level 3: Continuing Geomancer features; GeomancerSpellVersatilityLevel = 3-1; GeomancerDriftStage = floor((3+1)/2); GeomancerLeyLinesBonus = if(3>=10,3,if(3>=6,2,if(3>=2,1,0))) ; advances the selected any track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Spell versatility applies only to eligible spells and selected casting tracks; drift choices and ley-line terrain require table context."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Continuing Geomancer features / +1 any",
+              "summary": "Complete Divine p. 41, class level 4: Continuing Geomancer features; GeomancerSpellVersatilityLevel = 4-1; GeomancerDriftStage = floor((4+1)/2); GeomancerLeyLinesBonus = if(4>=10,3,if(4>=6,2,if(4>=2,1,0))) ; advances the selected any track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Spell versatility applies only to eligible spells and selected casting tracks; drift choices and ley-line terrain require table context."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Continuing Geomancer features / +1 any",
+              "summary": "Complete Divine p. 41, class level 5: Continuing Geomancer features; GeomancerSpellVersatilityLevel = 5-1; GeomancerDriftStage = floor((5+1)/2); GeomancerLeyLinesBonus = if(5>=10,3,if(5>=6,2,if(5>=2,1,0))) ; advances the selected any track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Spell versatility applies only to eligible spells and selected casting tracks; drift choices and ley-line terrain require table context."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Ley lines +2 / +1 any",
+              "summary": "Complete Divine p. 41, class level 6: Ley lines +2; GeomancerSpellVersatilityLevel = 6-1; GeomancerDriftStage = floor((6+1)/2); GeomancerLeyLinesBonus = if(6>=10,3,if(6>=6,2,if(6>=2,1,0))) ; advances the selected any track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Spell versatility applies only to eligible spells and selected casting tracks; drift choices and ley-line terrain require table context."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Continuing Geomancer features / +1 any",
+              "summary": "Complete Divine p. 41, class level 7: Continuing Geomancer features; GeomancerSpellVersatilityLevel = 7-1; GeomancerDriftStage = floor((7+1)/2); GeomancerLeyLinesBonus = if(7>=10,3,if(7>=6,2,if(7>=2,1,0))) ; advances the selected any track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Spell versatility applies only to eligible spells and selected casting tracks; drift choices and ley-line terrain require table context."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Continuing Geomancer features / +1 any",
+              "summary": "Complete Divine p. 41, class level 8: Continuing Geomancer features; GeomancerSpellVersatilityLevel = 8-1; GeomancerDriftStage = floor((8+1)/2); GeomancerLeyLinesBonus = if(8>=10,3,if(8>=6,2,if(8>=2,1,0))) ; advances the selected any track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Spell versatility applies only to eligible spells and selected casting tracks; drift choices and ley-line terrain require table context."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Continuing Geomancer features / +1 any",
+              "summary": "Complete Divine p. 41, class level 9: Continuing Geomancer features; GeomancerSpellVersatilityLevel = 9-1; GeomancerDriftStage = floor((9+1)/2); GeomancerLeyLinesBonus = if(9>=10,3,if(9>=6,2,if(9>=2,1,0))) ; advances the selected any track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Spell versatility applies only to eligible spells and selected casting tracks; drift choices and ley-line terrain require table context."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Ley lines +3 / +1 any",
+              "summary": "Complete Divine p. 41, class level 10: Ley lines +3; GeomancerSpellVersatilityLevel = 10-1; GeomancerDriftStage = floor((10+1)/2); GeomancerLeyLinesBonus = if(10>=10,3,if(10>=6,2,if(10>=2,1,0))) ; advances the selected any track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Spell versatility applies only to eligible spells and selected casting tracks; drift choices and ley-line terrain require table context."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:lyric_thaumaturge_w6:class:lyric_thaumaturge",
+      "source": "lyric_thaumaturge_w6",
+      "key": "Lyric Thaumaturge",
+      "name": "Lyric Thaumaturge",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Arcana)",
+                "is_type": false,
+                "min_ranks": 6
+              },
+              {
+                "name": "Spellcraft",
+                "is_type": false,
+                "min_ranks": 6
+              }
+            ],
+            "min_count": 2
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Perform (Sing)",
+                "is_type": false,
+                "min_ranks": 9
+              },
+              {
+                "name": "Perform (Dance)",
+                "is_type": false,
+                "min_ranks": 9
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "spell_type": {
+            "specs": [
+              {
+                "spell_type": "Arcane",
+                "min_level": 2
+              }
+            ],
+            "count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "LyricThaumaturgeSpellSecrets",
+            "expression": "floor((ClassLevel_lyric_20thaumaturge+1)/3)"
+          },
+          "source": {
+            "source": "lyric_thaumaturge_w6",
+            "line": null,
+            "rule_id": "35e:lyric_thaumaturge_w6:class:lyric_thaumaturge:lyricthaumaturgespellsecrets",
+            "reason": "Lyric Thaumaturge p. 70: LyricThaumaturgeSpellSecrets"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "LyricThaumaturgeSonicMightActive",
+            "expression": "if(ClassLevel_lyric_20thaumaturge>=3,1,0)"
+          },
+          "source": {
+            "source": "lyric_thaumaturge_w6",
+            "line": null,
+            "rule_id": "35e:lyric_thaumaturge_w6:class:lyric_thaumaturge:lyricthaumaturgesonicmightactive",
+            "reason": "Lyric Thaumaturge p. 70: LyricThaumaturgeSonicMightActive"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 6,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "poor",
+        "reflex": "good",
+        "will": "good",
+        "skill_points": 6,
+        "class_skills": [
+          "Bluff",
+          "Concentration",
+          "TYPE.Craft",
+          "Decipher Script",
+          "Diplomacy",
+          "TYPE.Knowledge",
+          "TYPE.Perform",
+          "TYPE.Profession",
+          "Sense Motive",
+          "Spellcraft",
+          "Use Magic Device"
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "arcane"
+          },
+          {
+            "level": 2,
+            "scope": "arcane"
+          },
+          {
+            "level": 3,
+            "scope": "arcane"
+          },
+          {
+            "level": 4,
+            "scope": "arcane"
+          },
+          {
+            "level": 5,
+            "scope": "arcane"
+          },
+          {
+            "level": 6,
+            "scope": "arcane"
+          },
+          {
+            "level": 7,
+            "scope": "arcane"
+          },
+          {
+            "level": 8,
+            "scope": "arcane"
+          },
+          {
+            "level": 9,
+            "scope": "arcane"
+          },
+          {
+            "level": 10,
+            "scope": "arcane"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "LyricThaumaturgeSpellSecrets",
+              "values": {
+                "value": "floor((CLASSLEVEL+1)/3)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "LyricThaumaturgeSonicMightActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=3,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Bardic music; bonus spells / +1 arcane",
+              "summary": "Complete Mage p. 70, class level 1: Bardic music; bonus spells; LyricThaumaturgeSpellSecrets = floor((1+1)/3); LyricThaumaturgeSonicMightActive = if(1>=3,1,0) ; advances the selected arcane track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bardic-music qualification, spell-secret selections and sonic-might resource expenditure require recorded choices and performance context."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Spell secret / +1 arcane",
+              "summary": "Complete Mage p. 70, class level 2: Spell secret; LyricThaumaturgeSpellSecrets = floor((2+1)/3); LyricThaumaturgeSonicMightActive = if(2>=3,1,0) ; advances the selected arcane track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bardic-music qualification, spell-secret selections and sonic-might resource expenditure require recorded choices and performance context."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Sonic might / +1 arcane",
+              "summary": "Complete Mage p. 70, class level 3: Sonic might; LyricThaumaturgeSpellSecrets = floor((3+1)/3); LyricThaumaturgeSonicMightActive = if(3>=3,1,0) ; advances the selected arcane track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bardic-music qualification, spell-secret selections and sonic-might resource expenditure require recorded choices and performance context."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Continuing Lyric Thaumaturge features / +1 arcane",
+              "summary": "Complete Mage p. 70, class level 4: Continuing Lyric Thaumaturge features; LyricThaumaturgeSpellSecrets = floor((4+1)/3); LyricThaumaturgeSonicMightActive = if(4>=3,1,0) ; advances the selected arcane track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bardic-music qualification, spell-secret selections and sonic-might resource expenditure require recorded choices and performance context."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Spell secret / +1 arcane",
+              "summary": "Complete Mage p. 70, class level 5: Spell secret; LyricThaumaturgeSpellSecrets = floor((5+1)/3); LyricThaumaturgeSonicMightActive = if(5>=3,1,0) ; advances the selected arcane track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bardic-music qualification, spell-secret selections and sonic-might resource expenditure require recorded choices and performance context."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Continuing Lyric Thaumaturge features / +1 arcane",
+              "summary": "Complete Mage p. 70, class level 6: Continuing Lyric Thaumaturge features; LyricThaumaturgeSpellSecrets = floor((6+1)/3); LyricThaumaturgeSonicMightActive = if(6>=3,1,0) ; advances the selected arcane track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bardic-music qualification, spell-secret selections and sonic-might resource expenditure require recorded choices and performance context."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Continuing Lyric Thaumaturge features / +1 arcane",
+              "summary": "Complete Mage p. 70, class level 7: Continuing Lyric Thaumaturge features; LyricThaumaturgeSpellSecrets = floor((7+1)/3); LyricThaumaturgeSonicMightActive = if(7>=3,1,0) ; advances the selected arcane track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bardic-music qualification, spell-secret selections and sonic-might resource expenditure require recorded choices and performance context."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Spell secret / +1 arcane",
+              "summary": "Complete Mage p. 70, class level 8: Spell secret; LyricThaumaturgeSpellSecrets = floor((8+1)/3); LyricThaumaturgeSonicMightActive = if(8>=3,1,0) ; advances the selected arcane track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bardic-music qualification, spell-secret selections and sonic-might resource expenditure require recorded choices and performance context."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Continuing Lyric Thaumaturge features / +1 arcane",
+              "summary": "Complete Mage p. 70, class level 9: Continuing Lyric Thaumaturge features; LyricThaumaturgeSpellSecrets = floor((9+1)/3); LyricThaumaturgeSonicMightActive = if(9>=3,1,0) ; advances the selected arcane track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bardic-music qualification, spell-secret selections and sonic-might resource expenditure require recorded choices and performance context."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Continuing Lyric Thaumaturge features / +1 arcane",
+              "summary": "Complete Mage p. 70, class level 10: Continuing Lyric Thaumaturge features; LyricThaumaturgeSpellSecrets = floor((10+1)/3); LyricThaumaturgeSonicMightActive = if(10>=3,1,0) ; advances the selected arcane track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bardic-music qualification, spell-secret selections and sonic-might resource expenditure require recorded choices and performance context."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:fochlucan_lyrist_w6:class:fochlucan_lyrist",
+      "source": "fochlucan_lyrist_w6",
+      "key": "Fochlucan Lyrist",
+      "name": "Fochlucan Lyrist",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Decipher Script",
+                "is_type": false,
+                "min_ranks": 7
+              },
+              {
+                "name": "Diplomacy",
+                "is_type": false,
+                "min_ranks": 7
+              },
+              {
+                "name": "Gather Information",
+                "is_type": false,
+                "min_ranks": 7
+              },
+              {
+                "name": "Knowledge (Nature)",
+                "is_type": false,
+                "min_ranks": 7
+              },
+              {
+                "name": "Sleight of Hand",
+                "is_type": false,
+                "min_ranks": 7
+              }
+            ],
+            "min_count": 5
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Perform (String Instruments)",
+                "is_type": false,
+                "min_ranks": 13
+              },
+              {
+                "name": "Perform (Sing)",
+                "is_type": false,
+                "min_ranks": 13
+              }
+            ],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "FochlucanLyristBardicMusicAdvance",
+            "expression": "ClassLevel_fochlucan_20lyrist"
+          },
+          "source": {
+            "source": "fochlucan_lyrist_w6",
+            "line": null,
+            "rule_id": "35e:fochlucan_lyrist_w6:class:fochlucan_lyrist:fochlucanlyristbardicmusicadvance",
+            "reason": "Fochlucan Lyrist p. 47: FochlucanLyristBardicMusicAdvance"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "FochlucanUnboundActive",
+            "expression": "1"
+          },
+          "source": {
+            "source": "fochlucan_lyrist_w6",
+            "line": null,
+            "rule_id": "35e:fochlucan_lyrist_w6:class:fochlucan_lyrist:fochlucanunboundactive",
+            "reason": "Fochlucan Lyrist p. 47: FochlucanUnboundActive"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 6,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "full",
+        "fortitude": "poor",
+        "reflex": "good",
+        "will": "good",
+        "skill_points": 6,
+        "class_skills": [
+          "Appraise",
+          "Bluff",
+          "Concentration",
+          "TYPE.Craft",
+          "Decipher Script",
+          "Diplomacy",
+          "Disguise",
+          "Gather Information",
+          "Handle Animal",
+          "Heal",
+          "Hide",
+          "TYPE.Knowledge",
+          "Listen",
+          "Move Silently",
+          "TYPE.Perform",
+          "TYPE.Profession",
+          "Ride",
+          "Sense Motive",
+          "Sleight of Hand",
+          "Speak Language",
+          "Spellcraft",
+          "Survival",
+          "Swim",
+          "Use Magic Device"
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "arcane"
+          },
+          {
+            "level": 1,
+            "scope": "divine"
+          },
+          {
+            "level": 2,
+            "scope": "arcane"
+          },
+          {
+            "level": 2,
+            "scope": "divine"
+          },
+          {
+            "level": 3,
+            "scope": "arcane"
+          },
+          {
+            "level": 3,
+            "scope": "divine"
+          },
+          {
+            "level": 4,
+            "scope": "arcane"
+          },
+          {
+            "level": 4,
+            "scope": "divine"
+          },
+          {
+            "level": 5,
+            "scope": "arcane"
+          },
+          {
+            "level": 5,
+            "scope": "divine"
+          },
+          {
+            "level": 6,
+            "scope": "arcane"
+          },
+          {
+            "level": 6,
+            "scope": "divine"
+          },
+          {
+            "level": 7,
+            "scope": "arcane"
+          },
+          {
+            "level": 7,
+            "scope": "divine"
+          },
+          {
+            "level": 8,
+            "scope": "arcane"
+          },
+          {
+            "level": 8,
+            "scope": "divine"
+          },
+          {
+            "level": 9,
+            "scope": "arcane"
+          },
+          {
+            "level": 9,
+            "scope": "divine"
+          },
+          {
+            "level": 10,
+            "scope": "arcane"
+          },
+          {
+            "level": 10,
+            "scope": "divine"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "FochlucanLyristBardicMusicAdvance",
+              "values": {
+                "value": "CLASSLEVEL"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "FochlucanUnboundActive",
+              "values": {
+                "value": "1"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Unbound; bardic-music advancement / +1 arcane and divine",
+              "summary": "Complete Adventurer p. 47, class level 1: Unbound; bardic-music advancement; FochlucanLyristBardicMusicAdvance = 1; FochlucanUnboundActive = 1 ; advances the selected arcane and divine track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Evasion, Druidic language and bardic-music entry require explicit evidence, and simultaneous casting progression must name both acquired tracks."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Continuing Fochlucan Lyrist features / +1 arcane and divine",
+              "summary": "Complete Adventurer p. 47, class level 2: Continuing Fochlucan Lyrist features; FochlucanLyristBardicMusicAdvance = 2; FochlucanUnboundActive = 1 ; advances the selected arcane and divine track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Evasion, Druidic language and bardic-music entry require explicit evidence, and simultaneous casting progression must name both acquired tracks."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Continuing Fochlucan Lyrist features / +1 arcane and divine",
+              "summary": "Complete Adventurer p. 47, class level 3: Continuing Fochlucan Lyrist features; FochlucanLyristBardicMusicAdvance = 3; FochlucanUnboundActive = 1 ; advances the selected arcane and divine track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Evasion, Druidic language and bardic-music entry require explicit evidence, and simultaneous casting progression must name both acquired tracks."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Continuing Fochlucan Lyrist features / +1 arcane and divine",
+              "summary": "Complete Adventurer p. 47, class level 4: Continuing Fochlucan Lyrist features; FochlucanLyristBardicMusicAdvance = 4; FochlucanUnboundActive = 1 ; advances the selected arcane and divine track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Evasion, Druidic language and bardic-music entry require explicit evidence, and simultaneous casting progression must name both acquired tracks."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Continuing Fochlucan Lyrist features / +1 arcane and divine",
+              "summary": "Complete Adventurer p. 47, class level 5: Continuing Fochlucan Lyrist features; FochlucanLyristBardicMusicAdvance = 5; FochlucanUnboundActive = 1 ; advances the selected arcane and divine track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Evasion, Druidic language and bardic-music entry require explicit evidence, and simultaneous casting progression must name both acquired tracks."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Continuing Fochlucan Lyrist features / +1 arcane and divine",
+              "summary": "Complete Adventurer p. 47, class level 6: Continuing Fochlucan Lyrist features; FochlucanLyristBardicMusicAdvance = 6; FochlucanUnboundActive = 1 ; advances the selected arcane and divine track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Evasion, Druidic language and bardic-music entry require explicit evidence, and simultaneous casting progression must name both acquired tracks."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Continuing Fochlucan Lyrist features / +1 arcane and divine",
+              "summary": "Complete Adventurer p. 47, class level 7: Continuing Fochlucan Lyrist features; FochlucanLyristBardicMusicAdvance = 7; FochlucanUnboundActive = 1 ; advances the selected arcane and divine track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Evasion, Druidic language and bardic-music entry require explicit evidence, and simultaneous casting progression must name both acquired tracks."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Continuing Fochlucan Lyrist features / +1 arcane and divine",
+              "summary": "Complete Adventurer p. 47, class level 8: Continuing Fochlucan Lyrist features; FochlucanLyristBardicMusicAdvance = 8; FochlucanUnboundActive = 1 ; advances the selected arcane and divine track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Evasion, Druidic language and bardic-music entry require explicit evidence, and simultaneous casting progression must name both acquired tracks."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Continuing Fochlucan Lyrist features / +1 arcane and divine",
+              "summary": "Complete Adventurer p. 47, class level 9: Continuing Fochlucan Lyrist features; FochlucanLyristBardicMusicAdvance = 9; FochlucanUnboundActive = 1 ; advances the selected arcane and divine track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Evasion, Druidic language and bardic-music entry require explicit evidence, and simultaneous casting progression must name both acquired tracks."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Continuing Fochlucan Lyrist features / +1 arcane and divine",
+              "summary": "Complete Adventurer p. 47, class level 10: Continuing Fochlucan Lyrist features; FochlucanLyristBardicMusicAdvance = 10; FochlucanUnboundActive = 1 ; advances the selected arcane and divine track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Evasion, Druidic language and bardic-music entry require explicit evidence, and simultaneous casting progression must name both acquired tracks."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:legacy_champion_w6:class:legacy_champion",
+      "source": "legacy_champion_w6",
+      "key": "Legacy Champion",
+      "name": "Legacy Champion",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (History)",
+                "is_type": false,
+                "min_ranks": 5
+              }
+            ],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "LegacyChampionEffectiveClassAdvance",
+            "expression": "floor(ClassLevel_legacy_20champion*4/5)"
+          },
+          "source": {
+            "source": "legacy_champion_w6",
+            "line": null,
+            "rule_id": "35e:legacy_champion_w6:class:legacy_champion:legacychampioneffectiveclassadvance",
+            "reason": "Legacy Champion p. 19: LegacyChampionEffectiveClassAdvance"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "LegacyChampionBonusLegacyUses",
+            "expression": "1+floor(ClassLevel_legacy_20champion/3)"
+          },
+          "source": {
+            "source": "legacy_champion_w6",
+            "line": null,
+            "rule_id": "35e:legacy_champion_w6:class:legacy_champion:legacychampionbonuslegacyuses",
+            "reason": "Legacy Champion p. 19: LegacyChampionBonusLegacyUses"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 4,
+        "class_skills": [
+          "Concentration",
+          "Decipher Script",
+          "Gather Information",
+          "Knowledge (History)",
+          "Use Magic Device",
+          "TYPE.Standard"
+        ],
+        "advancement": [
+          {
+            "level": 2,
+            "scope": "any"
+          },
+          {
+            "level": 3,
+            "scope": "any"
+          },
+          {
+            "level": 4,
+            "scope": "any"
+          },
+          {
+            "level": 5,
+            "scope": "any"
+          },
+          {
+            "level": 6,
+            "scope": "any"
+          },
+          {
+            "level": 8,
+            "scope": "any"
+          },
+          {
+            "level": 9,
+            "scope": "any"
+          },
+          {
+            "level": 10,
+            "scope": "any"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "LegacyChampionEffectiveClassAdvance",
+              "values": {
+                "value": "floor(CLASSLEVEL*4/5)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "LegacyChampionBonusLegacyUses",
+              "values": {
+                "value": "1+floor(CLASSLEVEL/3)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Legacy abilities; bonus legacy use",
+              "summary": "Weapons of Legacy p. 19, class level 1: Legacy abilities; bonus legacy use; LegacyChampionEffectiveClassAdvance = floor(1*4/5); LegacyChampionBonusLegacyUses = 1+floor(1/3).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Legacy-item ownership and advancement of noncasting class features beyond their printed maximum require an explicit DM ruling."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Effective class advancement / +1 any",
+              "summary": "Weapons of Legacy p. 19, class level 2: Effective class advancement; LegacyChampionEffectiveClassAdvance = floor(2*4/5); LegacyChampionBonusLegacyUses = 1+floor(2/3) ; advances the selected any track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Legacy-item ownership and advancement of noncasting class features beyond their printed maximum require an explicit DM ruling."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Continuing Legacy Champion features / +1 any",
+              "summary": "Weapons of Legacy p. 19, class level 3: Continuing Legacy Champion features; LegacyChampionEffectiveClassAdvance = floor(3*4/5); LegacyChampionBonusLegacyUses = 1+floor(3/3) ; advances the selected any track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Legacy-item ownership and advancement of noncasting class features beyond their printed maximum require an explicit DM ruling."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Continuing Legacy Champion features / +1 any",
+              "summary": "Weapons of Legacy p. 19, class level 4: Continuing Legacy Champion features; LegacyChampionEffectiveClassAdvance = floor(4*4/5); LegacyChampionBonusLegacyUses = 1+floor(4/3) ; advances the selected any track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Legacy-item ownership and advancement of noncasting class features beyond their printed maximum require an explicit DM ruling."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Continuing Legacy Champion features / +1 any",
+              "summary": "Weapons of Legacy p. 19, class level 5: Continuing Legacy Champion features; LegacyChampionEffectiveClassAdvance = floor(5*4/5); LegacyChampionBonusLegacyUses = 1+floor(5/3) ; advances the selected any track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Legacy-item ownership and advancement of noncasting class features beyond their printed maximum require an explicit DM ruling."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Continuing Legacy Champion features / +1 any",
+              "summary": "Weapons of Legacy p. 19, class level 6: Continuing Legacy Champion features; LegacyChampionEffectiveClassAdvance = floor(6*4/5); LegacyChampionBonusLegacyUses = 1+floor(6/3) ; advances the selected any track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Legacy-item ownership and advancement of noncasting class features beyond their printed maximum require an explicit DM ruling."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Bonus legacy use",
+              "summary": "Weapons of Legacy p. 19, class level 7: Bonus legacy use; LegacyChampionEffectiveClassAdvance = floor(7*4/5); LegacyChampionBonusLegacyUses = 1+floor(7/3).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Legacy-item ownership and advancement of noncasting class features beyond their printed maximum require an explicit DM ruling."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Continuing Legacy Champion features / +1 any",
+              "summary": "Weapons of Legacy p. 19, class level 8: Continuing Legacy Champion features; LegacyChampionEffectiveClassAdvance = floor(8*4/5); LegacyChampionBonusLegacyUses = 1+floor(8/3) ; advances the selected any track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Legacy-item ownership and advancement of noncasting class features beyond their printed maximum require an explicit DM ruling."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Continuing Legacy Champion features / +1 any",
+              "summary": "Weapons of Legacy p. 19, class level 9: Continuing Legacy Champion features; LegacyChampionEffectiveClassAdvance = floor(9*4/5); LegacyChampionBonusLegacyUses = 1+floor(9/3) ; advances the selected any track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Legacy-item ownership and advancement of noncasting class features beyond their printed maximum require an explicit DM ruling."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Continuing Legacy Champion features / +1 any",
+              "summary": "Weapons of Legacy p. 19, class level 10: Continuing Legacy Champion features; LegacyChampionEffectiveClassAdvance = floor(10*4/5); LegacyChampionBonusLegacyUses = 1+floor(10/3) ; advances the selected any track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Legacy-item ownership and advancement of noncasting class features beyond their printed maximum require an explicit DM ruling."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:uncanny_trickster_w6:class:uncanny_trickster",
+      "source": "uncanny_trickster_w6",
+      "key": "Uncanny Trickster",
+      "name": "Uncanny Trickster",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "any": [
+            {
+              "skill_ranks": {
+                "specs": [
+                  {
+                    "name": "Appraise",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Autohypnosis",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Balance",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Bluff",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Climb",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Concentration",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Craft",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Decipher Script",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Diplomacy",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Disable Device",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Disguise",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Escape Artist",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Forgery",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Gather Information",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Handle Animal",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Heal",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Hide",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Intimidate",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Jump",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Listen",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Move Silently",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Open Lock",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Psicraft",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Ride",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Search",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Sense Motive",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Sleight of Hand",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Spellcraft",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Spot",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Survival",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Swim",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Tumble",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Use Magic Device",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Use Psionic Device",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Use Rope",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Knowledge (Arcana)",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Knowledge (Architecture and Engineering)",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Knowledge (Dungeoneering)",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Knowledge (Geography)",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Knowledge (History)",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Knowledge (Local)",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Knowledge (Nature)",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Knowledge (Nobility and Royalty)",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Knowledge (Psionics)",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Knowledge (Religion)",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Knowledge (The Planes)",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Perform (Act)",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Perform (Comedy)",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Perform (Dance)",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Perform (Keyboard Instruments)",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Perform (Oratory)",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Perform (Percussion Instruments)",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Perform (Sing)",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Perform (String Instruments)",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Perform (Wind Instruments)",
+                    "is_type": false,
+                    "min_ranks": 8
+                  }
+                ],
+                "min_count": 4
+              }
+            },
+            {
+              "skill_ranks": {
+                "specs": [
+                  {
+                    "name": "Bluff",
+                    "is_type": false,
+                    "min_ranks": 8
+                  },
+                  {
+                    "name": "Tumble",
+                    "is_type": false,
+                    "min_ranks": 8
+                  }
+                ],
+                "min_count": 2
+              }
+            }
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "UncannyTricksterEffectiveClassAdvance",
+            "expression": "max(0,ClassLevel_uncanny_20trickster-1)"
+          },
+          "source": {
+            "source": "uncanny_trickster_w6",
+            "line": null,
+            "rule_id": "35e:uncanny_trickster_w6:class:uncanny_trickster:uncannytrickstereffectiveclassadvance",
+            "reason": "Uncanny Trickster p. 67: UncannyTricksterEffectiveClassAdvance"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "UncannyTricksterBonusTricks",
+            "expression": "ClassLevel_uncanny_20trickster"
+          },
+          "source": {
+            "source": "uncanny_trickster_w6",
+            "line": null,
+            "rule_id": "35e:uncanny_trickster_w6:class:uncanny_trickster:uncannytricksterbonustricks",
+            "reason": "Uncanny Trickster p. 67: UncannyTricksterBonusTricks"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 6,
+        "max_level": 3,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "poor",
+        "reflex": "good",
+        "will": "poor",
+        "skill_points": 8,
+        "class_skills": [
+          "Appraise",
+          "Balance",
+          "Bluff",
+          "Climb",
+          "TYPE.Craft",
+          "Decipher Script",
+          "Diplomacy",
+          "Disable Device",
+          "Disguise",
+          "Escape Artist",
+          "Forgery",
+          "Gather Information",
+          "Hide",
+          "Intimidate",
+          "Jump",
+          "Listen",
+          "Move Silently",
+          "Open Lock",
+          "TYPE.Perform",
+          "TYPE.Profession",
+          "Search",
+          "Sense Motive",
+          "Sleight of Hand",
+          "Spot",
+          "Swim",
+          "Tumble",
+          "Use Magic Device",
+          "Use Rope"
+        ],
+        "advancement": [
+          {
+            "level": 2,
+            "scope": "any"
+          },
+          {
+            "level": 3,
+            "scope": "any"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "UncannyTricksterEffectiveClassAdvance",
+              "values": {
+                "value": "max(0,CLASSLEVEL-1)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "UncannyTricksterBonusTricks",
+              "values": {
+                "value": "CLASSLEVEL"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Bonus tricks",
+              "summary": "Complete Scoundrel p. 67, class level 1: Bonus tricks; UncannyTricksterEffectiveClassAdvance = max(0,1-1); UncannyTricksterBonusTricks = 1.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Skill-trick acquisitions, nonstandard skill names and advancement of capped prestige features require explicitly recorded choices and table adjudication."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Effective class advancement / +1 any",
+              "summary": "Complete Scoundrel p. 67, class level 2: Effective class advancement; UncannyTricksterEffectiveClassAdvance = max(0,2-1); UncannyTricksterBonusTricks = 2 ; advances the selected any track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Skill-trick acquisitions, nonstandard skill names and advancement of capped prestige features require explicitly recorded choices and table adjudication."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Effective class advancement / +1 any",
+              "summary": "Complete Scoundrel p. 67, class level 3: Effective class advancement; UncannyTricksterEffectiveClassAdvance = max(0,3-1); UncannyTricksterBonusTricks = 3 ; advances the selected any track(s).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Skill-trick acquisitions, nonstandard skill names and advancement of capped prestige features require explicitly recorded choices and table adjudication."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:hulking_hurler_w6:class:hulking_hurler",
+      "source": "hulking_hurler_w6",
+      "key": "Hulking Hurler",
+      "name": "Hulking Hurler",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 5
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Point Blank Shot"
+              },
+              {
+                "kind": "name",
+                "value": "Power Attack"
+              },
+              {
+                "kind": "name",
+                "value": "Weapon Focus"
+              }
+            ],
+            "excluded": [],
+            "min_count": 3
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ReallyThrowAnythingActive",
+            "expression": "1"
+          },
+          "source": {
+            "source": "hulking_hurler_w6",
+            "line": null,
+            "rule_id": "35e:hulking_hurler_w6:class:hulking_hurler:reallythrowanythingactive",
+            "reason": "Hulking Hurler p. 40: ReallyThrowAnythingActive"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "HulkingHurlerTricksKnown",
+            "expression": "ClassLevel_hulking_20hurler"
+          },
+          "source": {
+            "source": "hulking_hurler_w6",
+            "line": null,
+            "rule_id": "35e:hulking_hurler_w6:class:hulking_hurler:hulkinghurlertricksknown",
+            "reason": "Hulking Hurler p. 40: HulkingHurlerTricksKnown"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "OverburdenedHeaveActive",
+            "expression": "if(ClassLevel_hulking_20hurler>=2,1,0)"
+          },
+          "source": {
+            "source": "hulking_hurler_w6",
+            "line": null,
+            "rule_id": "35e:hulking_hurler_w6:class:hulking_hurler:overburdenedheaveactive",
+            "reason": "Hulking Hurler p. 40: OverburdenedHeaveActive"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 10,
+        "max_level": 3,
+        "prestige": true,
+        "attack": "full",
+        "fortitude": "good",
+        "reflex": "poor",
+        "will": "poor",
+        "skill_points": 2,
+        "class_skills": [
+          "Climb",
+          "Intimidate",
+          "Jump",
+          "Swim"
+        ],
+        "advancement": [],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "ReallyThrowAnythingActive",
+              "values": {
+                "value": "1"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "HulkingHurlerTricksKnown",
+              "values": {
+                "value": "CLASSLEVEL"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "OverburdenedHeaveActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=2,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Really throw anything; throwing tricks",
+              "summary": "Complete Warrior p. 40, class level 1: Really throw anything; throwing tricks; ReallyThrowAnythingActive = 1; HulkingHurlerTricksKnown = 1; OverburdenedHeaveActive = if(1>=2,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Large-size qualification, selected throwing tricks, object weight, lifting capacity and ranged full attacks require physical and encounter adjudication."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Overburdened heave",
+              "summary": "Complete Warrior p. 40, class level 2: Overburdened heave; ReallyThrowAnythingActive = 1; HulkingHurlerTricksKnown = 2; OverburdenedHeaveActive = if(2>=2,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Large-size qualification, selected throwing tricks, object weight, lifting capacity and ranged full attacks require physical and encounter adjudication."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Throwing trick",
+              "summary": "Complete Warrior p. 40, class level 3: Throwing trick; ReallyThrowAnythingActive = 1; HulkingHurlerTricksKnown = 3; OverburdenedHeaveActive = if(3>=2,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Large-size qualification, selected throwing tricks, object weight, lifting capacity and ranged full attacks require physical and encounter adjudication."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:melodic_casting_w6:feat:melodic_casting",
+      "source": "melodic_casting_w6",
+      "key": "Melodic Casting",
+      "name": "Melodic Casting",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:captivating_melody_w6:feat:captivating_melody",
+      "source": "captivating_melody_w6",
+      "key": "Captivating Melody",
+      "name": "Captivating Melody",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:lyric_spell_w6:feat:lyric_spell",
+      "source": "lyric_spell_w6",
+      "key": "Lyric Spell",
+      "name": "Lyric Spell",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:extra_music_w6:feat:extra_music",
+      "source": "extra_music_w6",
+      "key": "Extra Music",
+      "name": "Extra Music",
+      "replaces_base": true,
+      "requirements": [],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": true
+      }
+    },
+    {
+      "id": "35e:snowflake_wardance_w6:feat:snowflake_wardance",
+      "source": "snowflake_wardance_w6",
+      "key": "Snowflake Wardance",
+      "name": "Snowflake Wardance",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Perform (Dance)",
+                "is_type": false,
+                "min_ranks": 6
+              }
+            ],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:dragonfire_inspiration_w6:feat:dragonfire_inspiration",
+      "source": "dragonfire_inspiration_w6",
+      "key": "Dragonfire Inspiration",
+      "name": "Dragonfire Inspiration",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "stat": {
+            "stat": "CHA",
+            "min": 11,
+            "max": null
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:song_of_the_heart_w6:feat:song_of_the_heart",
+      "source": "song_of_the_heart_w6",
+      "key": "Song of the Heart",
+      "name": "Song of the Heart",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Perform (Act)",
+                "is_type": false,
+                "min_ranks": 6
+              },
+              {
+                "name": "Perform (Comedy)",
+                "is_type": false,
+                "min_ranks": 6
+              },
+              {
+                "name": "Perform (Dance)",
+                "is_type": false,
+                "min_ranks": 6
+              },
+              {
+                "name": "Perform (Keyboard Instruments)",
+                "is_type": false,
+                "min_ranks": 6
+              },
+              {
+                "name": "Perform (Oratory)",
+                "is_type": false,
+                "min_ranks": 6
+              },
+              {
+                "name": "Perform (Percussion Instruments)",
+                "is_type": false,
+                "min_ranks": 6
+              },
+              {
+                "name": "Perform (Sing)",
+                "is_type": false,
+                "min_ranks": 6
+              },
+              {
+                "name": "Perform (String Instruments)",
+                "is_type": false,
+                "min_ranks": 6
+              },
+              {
+                "name": "Perform (Wind Instruments)",
+                "is_type": false,
+                "min_ranks": 6
+              }
+            ],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:words_of_creation_w6:feat:words_of_creation",
+      "source": "words_of_creation_w6",
+      "key": "Words of Creation",
+      "name": "Words of Creation",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "stat": {
+            "stat": "INT",
+            "min": 15,
+            "max": null
+          }
+        },
+        {
+          "stat": {
+            "stat": "CHA",
+            "min": 15,
+            "max": null
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "Exalted"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:shadow_weave_magic_w6:feat:shadow_weave_magic",
+      "source": "shadow_weave_magic_w6",
+      "key": "Shadow Weave Magic",
+      "name": "Shadow Weave Magic",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "stat": {
+            "stat": "WIS",
+            "min": 13,
+            "max": null
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:favored_mystery_w6:feat:favored_mystery",
+      "source": "favored_mystery_w6",
+      "key": "Favored Mystery",
+      "name": "Favored Mystery",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": true
+      }
+    },
+    {
+      "id": "35e:shadow_cast_w6:feat:shadow_cast",
+      "source": "shadow_cast_w6",
+      "key": "Shadow Cast",
+      "name": "Shadow Cast",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Concentration",
+                "is_type": false,
+                "min_ranks": 5
+              }
+            ],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:brutal_throw_w6:feat:brutal_throw",
+      "source": "brutal_throw_w6",
+      "key": "Brutal Throw",
+      "name": "Brutal Throw",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
         ],
         "repeatable": false
       }

@@ -68,6 +68,12 @@ impl Engine {
             | "halruaan-circle-archmage"
             | "thrallherd-overlord"
             | "diplomancer-aura-king"
+            | "sublime-fochlucan-lyrist"
+            | "dragonfire-snowflake-bard"
+            | "noctumancer-shadow-lord"
+            | "spell-to-power-erudite"
+            | "hulking-bloodstorm-hurler"
+            | "uncanny-legacy-hellfire"
             => {
                 let r = self.audit_minmax_case(id)?;
                 (r.title, r.acquisition, r.claims, r.assumptions, "/build")

@@ -25,8 +25,9 @@ pub fn base_power_points(class_id: &str, class_level: u32) -> i32 {
     let level = class_level as usize;
     let key = class_id.trim().to_ascii_lowercase();
     let table: &[i32] = match key.as_str() {
-        // Complete Psionic Table 1-2 prints the same base allotments.
-        "psion" | "wilder" | "ardent" => &PSION_WILDER,
+        // Complete Psionic Table 1-2 and the Erudite variant (pp.153-154)
+        // use the Psion's base power-point allotments.
+        "psion" | "wilder" | "ardent" | "erudite" => &PSION_WILDER,
         "psychic warrior" => &PSYCHIC_WARRIOR,
         "lurk" => &LURK,
         "psionic fist" => &PSIONIC_FIST,

@@ -3233,10 +3233,10 @@ fn expanded_base_and_prestige_classes_audit() {
 fn minmax_builds_and_full_classes_audit() {
     let e = engine();
 
-    // Verify total registered PC classes reaches 120 (48 Base + 72 Prestige)
+    // Verify total registered PC classes reaches 130 (50 Base + 80 Prestige)
     assert!(
-        e.pack.classes.len() >= 120,
-        "Expected at least 120 full-level classes in rulepack, found {}",
+        e.pack.classes.len() >= 130,
+        "Expected at least 130 full-level classes in rulepack, found {}",
         e.pack.classes.len()
     );
 
@@ -3245,10 +3245,10 @@ fn minmax_builds_and_full_classes_audit() {
         .filter(|entity| entity.metadata.class_magic.is_some())
         .filter_map(|entity| e.pack.classes.get(&entity.name))
         .collect();
-    assert_eq!(full_classes.iter().filter(|c| !c.is_prestige).count(), 48);
-    assert_eq!(full_classes.iter().filter(|c| c.is_prestige).count(), 72);
+    assert_eq!(full_classes.iter().filter(|c| !c.is_prestige).count(), 50);
+    assert_eq!(full_classes.iter().filter(|c| c.is_prestige).count(), 80);
 
-    // 1. Audit all 42 MinMax Classes across their full level range (1..=max_level)
+    // 1. Audit all 52 MinMax Classes across their full level range (1..=max_level)
     let minmax_classes = [
         ("Spellsword", 10u32, 8u32, true, 10i32, 7i32, 3i32, 7i32),
         ("Dervish", 10, 10, true, 10, 3, 7, 7),
@@ -3292,12 +3292,22 @@ fn minmax_builds_and_full_classes_audit() {
         ("Thrallherd", 10, 4, true, 5, 3, 3, 7),
         ("Sanctified Mind", 6, 10, true, 6, 5, 2, 5),
         ("Ordained Champion", 5, 8, true, 5, 4, 1, 4),
+        ("Shadowcaster", 20, 6, false, 15, 12, 6, 12),
+        ("Erudite", 20, 4, false, 10, 6, 6, 12),
+        ("Noctumancer", 10, 4, true, 5, 3, 3, 7),
+        ("Master of Masks", 10, 6, true, 7, 3, 7, 7),
+        ("Geomancer", 10, 6, true, 7, 7, 3, 7),
+        ("Lyric Thaumaturge", 10, 6, true, 7, 3, 7, 7),
+        ("Fochlucan Lyrist", 10, 6, true, 10, 3, 7, 7),
+        ("Legacy Champion", 10, 8, true, 7, 3, 3, 7),
+        ("Uncanny Trickster", 3, 6, true, 2, 1, 3, 1),
+        ("Hulking Hurler", 3, 10, true, 3, 3, 1, 1),
 
 
     ];
 
-    assert_eq!(minmax_classes.len(), 42);
-    assert_eq!(pcgen_engine::minmax_cases::MinMaxBuildCase::load_all().unwrap().len(), 30);
+    assert_eq!(minmax_classes.len(), 52);
+    assert_eq!(pcgen_engine::minmax_cases::MinMaxBuildCase::load_all().unwrap().len(), 36);
     for (name, max_lvl, hd, is_prestige, expected_bab, expected_fort, expected_ref, expected_will) in minmax_classes {
         let cls = e
             .pack
@@ -3364,8 +3374,21 @@ fn minmax_builds_and_full_classes_audit() {
         }
     }
 
-    // 2. Verify all 81 MinMax Forum Feats are registered in the compiled rulepack
+    // 2. Verify all 93 MinMax Forum Feats are registered in the compiled rulepack
     let minmax_feats = [
+        "Melodic Casting",
+        "Captivating Melody",
+        "Lyric Spell",
+        "Extra Music",
+        "Snowflake Wardance",
+        "Dragonfire Inspiration",
+        "Song of the Heart",
+        "Words of Creation",
+        "Shadow Weave Magic",
+        "Favored Mystery",
+        "Shadow Cast",
+        "Brutal Throw",
+
         "Draconic Aura",
         "Double Draconic Aura",
         "Ethran",
@@ -3450,7 +3473,7 @@ fn minmax_builds_and_full_classes_audit() {
         "Clarion Commander",
         "Elven Spell Lore",
     ];
-    assert_eq!(minmax_feats.len(), 81);
+    assert_eq!(minmax_feats.len(), 93);
     for feat in minmax_feats {
         assert!(
             e.pack
@@ -3461,7 +3484,7 @@ fn minmax_builds_and_full_classes_audit() {
         );
     }
 
-    // 3. Audit all 30 canonical 20-level MinMax Forum Builds end-to-end
+    // 3. Audit all 36 canonical 20-level MinMax Forum Builds end-to-end
     for id in [
         "sorcadin",
         "ubercharger",
@@ -3493,6 +3516,13 @@ fn minmax_builds_and_full_classes_audit() {
         "halruaan-circle-archmage",
         "thrallherd-overlord",
         "diplomancer-aura-king",
+        "sublime-fochlucan-lyrist",
+        "dragonfire-snowflake-bard",
+        "noctumancer-shadow-lord",
+        "spell-to-power-erudite",
+        "hulking-bloodstorm-hurler",
+        "uncanny-legacy-hellfire",
+
 
 
     ] {
@@ -3508,6 +3538,97 @@ fn minmax_builds_and_full_classes_audit() {
             !summary.claims.is_empty(),
             "MinMax build `{id}` should report verified claims"
         );
+    }
+
+    // Wave 6: actual numerical values; acquisition evidence is audited above.
+    {
+        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("sublime-fochlucan-lyrist").unwrap().character(20);
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.base_attack_bonus, 15, "sublime-fochlucan-lyrist BAB");
+        assert_eq!(snap.variables.get("FochlucanLyristBardicMusicAdvance").copied(), Some(9), "sublime-fochlucan-lyrist: FochlucanLyristBardicMusicAdvance");
+        assert_eq!(snap.variables.get("FochlucanUnboundActive").copied(), Some(1), "sublime-fochlucan-lyrist: FochlucanUnboundActive");
+        let mut errors = Vec::new();
+        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(tracks.get("Sublime Chord"), Some(&10));
+        assert_eq!(tracks.get("Druid"), Some(&15));
+        assert!(snap.spell_slots["Sublime Chord|9"] > 0);
+        assert!(snap.spell_slots["Druid|8"] > 0);
+        assert_eq!(e.bardic_music_daily_limit(&d), 11);
+    }
+    {
+        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("dragonfire-snowflake-bard").unwrap().character(20);
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.base_attack_bonus, 16, "dragonfire-snowflake-bard BAB");
+        assert_eq!(snap.variables.get("LyricThaumaturgeSpellSecrets").copied(), Some(2), "dragonfire-snowflake-bard: LyricThaumaturgeSpellSecrets");
+        assert_eq!(snap.variables.get("LyricThaumaturgeSonicMightActive").copied(), Some(1), "dragonfire-snowflake-bard: LyricThaumaturgeSonicMightActive");
+        let mut errors = Vec::new();
+        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(tracks.get("Bard"), Some(&14));
+        assert_eq!(e.bardic_music_daily_limit(&d), 22, "Bard 8 + Lyric 6 + two Extra Music feats");
+    }
+    {
+        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("noctumancer-shadow-lord").unwrap().character(20);
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.variables.get("ShadowcasterMysteryLevel").copied(), Some(13), "noctumancer-shadow-lord: ShadowcasterMysteryLevel");
+        assert_eq!(snap.variables.get("NoctumancerInnateCounterspellUses").copied(), Some(3), "noctumancer-shadow-lord: NoctumancerInnateCounterspellUses");
+        assert_eq!(snap.variables.get("NoctumancerEldritchVortexActive").copied(), Some(1), "noctumancer-shadow-lord: NoctumancerEldritchVortexActive");
+        let mut errors = Vec::new();
+        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(tracks.get("Wizard"), Some(&17));
+        assert_eq!(snap.caster_levels.get("Wizard"), Some(&20));
+        assert!(snap.spell_slots["Wizard|9"] > 0);
+    }
+    {
+        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("spell-to-power-erudite").unwrap().character(20);
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.base_attack_bonus, 10, "spell-to-power-erudite BAB");
+        assert_eq!(snap.variables.get("EruditeUniquePowersPerDay").copied(), Some(11), "spell-to-power-erudite: EruditeUniquePowersPerDay");
+        assert_eq!(snap.variables.get("EruditeMaxPowerLevel").copied(), Some(9), "spell-to-power-erudite: EruditeMaxPowerLevel");
+        assert_eq!(snap.variables.get("EruditeBonusFeatsCount").copied(), Some(5), "spell-to-power-erudite: EruditeBonusFeatsCount");
+        let mut errors = Vec::new();
+        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert!(tracks.is_empty());
+        assert_eq!(snap.manifester_levels["Erudite"], 20);
+        assert_eq!(snap.power_points["Erudite"], 393, "343 base plus INT 20 bonus points");
+        assert!(!snap.caster_levels.contains_key("Erudite"));
+        assert!(snap.powers_known["Erudite"].is_empty(), "No powers were recorded as learned");
+    }
+    {
+        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("hulking-bloodstorm-hurler").unwrap().character(20);
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.base_attack_bonus, 20, "hulking-bloodstorm-hurler BAB");
+        assert_eq!(snap.variables.get("ReallyThrowAnythingActive").copied(), Some(1), "hulking-bloodstorm-hurler: ReallyThrowAnythingActive");
+        assert_eq!(snap.variables.get("HulkingHurlerTricksKnown").copied(), Some(3), "hulking-bloodstorm-hurler: HulkingHurlerTricksKnown");
+        assert_eq!(snap.variables.get("OverburdenedHeaveActive").copied(), Some(1), "hulking-bloodstorm-hurler: OverburdenedHeaveActive");
+        assert_eq!(snap.variables.get("ThunderousThrowMeleeRanged").copied(), Some(1), "hulking-bloodstorm-hurler: ThunderousThrowMeleeRanged");
+        assert_eq!(snap.variables.get("LightningRicochetFullAttack").copied(), Some(1), "hulking-bloodstorm-hurler: LightningRicochetFullAttack");
+        assert_eq!(snap.variables.get("BladeStormHitAll").copied(), Some(1), "hulking-bloodstorm-hurler: BladeStormHitAll");
+        let mut errors = Vec::new();
+        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert!(tracks.is_empty());
+        assert_eq!(d.level_in_class("Hulking Hurler"), 3);
+    }
+    {
+        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("uncanny-legacy-hellfire").unwrap().character(20);
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.variables.get("HellfireBlastBonusDice").copied(), Some(6), "uncanny-legacy-hellfire: HellfireBlastBonusDice");
+        assert_eq!(snap.variables.get("UncannyTricksterEffectiveClassAdvance").copied(), Some(2), "uncanny-legacy-hellfire: UncannyTricksterEffectiveClassAdvance");
+        assert_eq!(snap.variables.get("LegacyChampionEffectiveClassAdvance").copied(), Some(5), "uncanny-legacy-hellfire: LegacyChampionEffectiveClassAdvance");
+        let mut errors = Vec::new();
+        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(tracks.get("Warlock"), Some(&16));
+        let extra_dice = 2 * (snap.variables["UncannyTricksterEffectiveClassAdvance"] + snap.variables["LegacyChampionEffectiveClassAdvance"]);
+        assert_eq!(extra_dice, 14);
+        assert_eq!(snap.variables["HellfireBlastBonusDice"] + extra_dice, 20);
+        assert_eq!(d.level_in_class("Hellfire Warlock"), 3, "The optional probe must not change the native cap");
+        let report = e.case_summary("uncanny-legacy-hellfire").unwrap();
+        assert!(report.claims.iter().any(|(_, text)| text.contains("20d6 only under the stated DM ruling")));
     }
 
     // 4. Verify specific mechanical assertions on the 12 MinMax Forum Builds
@@ -4001,4 +4122,175 @@ fn wave5_advancement_and_entry_boundaries() {
         let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load(id).unwrap().character(20);
         assert!(e.evaluate(&d).spell_slots[&format!("{class}|{spell_level}")] > 0, "{id}");
     }
+}
+
+#[test]
+fn wave6_feature_thresholds_and_advancement_tracks() {
+    let e = engine();
+    for (class, variable, milestones) in [
+        ("Shadowcaster", "ShadowcasterMysteryLevel", vec![(1,1),(20,20)]),
+        ("Shadowcaster", "ShadowcasterMaxMysteryGrade", vec![(6,1),(7,2),(12,2),(13,3),(20,3)]),
+        ("Shadowcaster", "ShadowcasterFundamentalsKnown", vec![(1,3),(4,4),(20,8)]),
+        ("Erudite", "EruditeUniquePowersPerDay", vec![(1,1),(2,2),(19,10),(20,11)]),
+        ("Erudite", "EruditeMaxPowerLevel", vec![(1,1),(3,2),(17,9),(20,9)]),
+        ("Erudite", "EruditeBonusFeatsCount", vec![(4,1),(5,2),(20,5)]),
+        ("Noctumancer", "NoctumancerInnateCounterspellUses", vec![(1,0),(2,1),(5,2),(8,3),(10,3)]),
+        ("Noctumancer", "NoctumancerEldritchVortexActive", vec![(9,0),(10,1)]),
+        ("Master of Masks", "PersonaMasksKnown", vec![(1,2),(10,11)]),
+        ("Master of Masks", "MasterOfMasksManyFacesCount", vec![(3,1),(4,2),(7,3),(10,4)]),
+        ("Geomancer", "GeomancerSpellVersatilityLevel", vec![(1,0),(10,9)]),
+        ("Geomancer", "GeomancerDriftStage", vec![(1,1),(2,1),(3,2),(10,5)]),
+        ("Geomancer", "GeomancerLeyLinesBonus", vec![(1,0),(2,1),(6,2),(10,3)]),
+        ("Lyric Thaumaturge", "LyricThaumaturgeSpellSecrets", vec![(1,0),(2,1),(5,2),(8,3),(10,3)]),
+        ("Lyric Thaumaturge", "LyricThaumaturgeSonicMightActive", vec![(2,0),(3,1)]),
+        ("Fochlucan Lyrist", "FochlucanLyristBardicMusicAdvance", vec![(1,1),(10,10)]),
+        ("Fochlucan Lyrist", "FochlucanUnboundActive", vec![(1,1),(10,1)]),
+        ("Legacy Champion", "LegacyChampionEffectiveClassAdvance", vec![(1,0),(2,1),(6,4),(7,5),(10,8)]),
+        ("Legacy Champion", "LegacyChampionBonusLegacyUses", vec![(2,1),(3,2),(10,4)]),
+        ("Uncanny Trickster", "UncannyTricksterEffectiveClassAdvance", vec![(1,0),(2,1),(3,2)]),
+        ("Uncanny Trickster", "UncannyTricksterBonusTricks", vec![(1,1),(3,3)]),
+        ("Hulking Hurler", "ReallyThrowAnythingActive", vec![(1,1),(3,1)]),
+        ("Hulking Hurler", "HulkingHurlerTricksKnown", vec![(1,1),(3,3)]),
+        ("Hulking Hurler", "OverburdenedHeaveActive", vec![(1,0),(2,1),(3,1)]),
+    ] {
+        for (level, expected) in milestones {
+            assert_eq!(e.evaluate(&character(class, level)).variables.get(variable), Some(&expected), "{class}: {variable} L{level}");
+        }
+    }
+    for (name, levels, scopes) in [
+        ("Noctumancer", (1..=10).collect(), vec!["Arcane"]),
+        ("Master of Masks", vec![2,4,7,9], vec!["SPELLCASTER"]),
+        ("Geomancer", (1..=10).collect(), vec!["SPELLCASTER"]),
+        ("Lyric Thaumaturge", (1..=10).collect(), vec!["Arcane"]),
+        ("Fochlucan Lyrist", (1..=10).collect(), vec!["Arcane", "Divine"]),
+        ("Legacy Champion", vec![2,3,4,5,6,8,9,10], vec!["SPELLCASTER"]),
+        ("Uncanny Trickster", vec![2,3], vec!["SPELLCASTER"]),
+    ] {
+        let class = &e.pack.classes[name];
+        assert_eq!(class.level_spellcaster_advance.keys().copied().collect::<Vec<_>>(), levels, "{name}");
+        for actual in class.level_spellcaster_advance.values() {
+            assert_eq!(actual.len(), scopes.len(), "{name} scope count");
+            for scope in &scopes {
+                assert!(actual.iter().any(|s| s.eq_ignore_ascii_case(scope)), "{name} {actual:?} lacks {scope}");
+            }
+        }
+    }
+    // The mystery modifier follows the acquired Shadowcaster, without changing its actual class level.
+    for noctumancer in 0..=10 {
+        let mut d = character("Shadowcaster", 3);
+        for level in 1..=noctumancer {
+            d.advancement.push(AdvancementFrame::single(3 + level, "Noctumancer", level, 0, 0));
+        }
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.variables["ShadowcasterMysteryLevel"], (3 + noctumancer) as i32);
+        assert_eq!(d.level_in_class("Shadowcaster"), 3);
+    }
+}
+
+#[test]
+fn wave6_erudite_manifesting_and_recorded_repertoire() {
+    let e = engine();
+    let expected = [2,6,11,17,25,35,46,58,72,88,106,126,147,170,195,221,250,280,311,343];
+    for (index, points) in expected.into_iter().enumerate() {
+        let mut d = character("Erudite", index as u32 + 1);
+        d.stats.insert("INT".into(), 10);
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.power_points["Erudite"], points);
+        assert_eq!(snap.manifester_levels["Erudite"], index as i32 + 1);
+        assert!(snap.powers_known["Erudite"].is_empty());
+        assert!(!snap.caster_levels.contains_key("Erudite"));
+    }
+    // The native core campaign does not load the optional SRD power catalog.
+    // Exercise repertoire eligibility with actual imported powers rather than
+    // manufacturing synthetic records or silently treating spells as powers.
+    let power_source = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../raw/pcgen-master/data/35e/wizards_of_the_coast/rsrd/psionics/_rsrd_psionics.pcc");
+    let (powers, _) = pcgen_import::compile_pcc(&power_source).unwrap();
+    let mut pack = e.pack.clone();
+    pack.spells.extend(powers.spells.into_iter().filter(|(_, spell)| spell.is_psionic));
+    let e = Engine::new(pack);
+    let first = e.pack.spells.values().find(|spell| spell.is_psionic && spell.class_levels.get("Psion") == Some(&1)).unwrap();
+    let second = e.pack.spells.values().find(|spell| spell.is_psionic && spell.class_levels.get("Psion") == Some(&2)).unwrap();
+    let record = |name: &str, level| DraftSpell {
+        name: name.into(), level, class_id: Some("Erudite".into()), times_memorized: 0, book: None,
+    };
+    let mut d = character("Erudite", 1);
+    d.spells = vec![record(&first.name, 1), record(&first.name, 1), record(&second.name, 2), record("Magic Missile", 1)];
+    assert_eq!(e.evaluate(&d).powers_known["Erudite"], vec![first.name.clone()], "Only explicitly recorded, eligible powers; no spell-to-power conversion");
+    d.stats.insert("INT".into(), 10);
+    assert!(e.evaluate(&d).powers_known["Erudite"].is_empty(), "INT must support the recorded power grade");
+    d.stats.insert("INT".into(), 20);
+    d.spells[0].level = 2;
+    d.spells.remove(1);
+    assert!(e.evaluate(&d).powers_known["Erudite"].is_empty(), "A mismatched recorded grade cannot establish a learned power");
+    let erudite = &e.pack.classes["Erudite"];
+    assert!(erudite.is_psionic);
+    assert_eq!(erudite.spellcasting_ability.as_deref(), Some("INT"));
+    assert_eq!(e.evaluate(&character("Erudite", 20)).variables["NativePool_erudite_bonus_feat"], 5);
+}
+
+#[test]
+fn wave6_sources_prerequisites_and_boundaries() {
+    use pcgen_core::build::DecisionStatus;
+    let e = engine();
+    let module: serde_json::Value = serde_json::from_str(include_str!("../../../data/rules/minmax-builds.rules.json")).unwrap();
+    let rules = module["rules"].as_array().unwrap();
+    assert_eq!(rules.iter().filter(|r| r["mechanics"]["kind"] == "class").count(), 52);
+    assert_eq!(rules.iter().filter(|r| r["mechanics"]["kind"] == "feat").count(), 93);
+    let new: Vec<_> = rules.iter().filter(|r| r["source"].as_str().unwrap().ends_with("_w6")).collect();
+    assert_eq!(new.len(), 22);
+    for rule in new {
+        let name = rule["name"].as_str().unwrap();
+        assert_eq!(rule["replaces_base"], name == "Extra Music", "{name} collision policy");
+        assert!(!module["sources"][rule["source"].as_str().unwrap()]["locator"].as_str().unwrap().is_empty());
+        if rule["mechanics"]["kind"] == "class" {
+            let magic = &rule["mechanics"]["magic"];
+            assert!(!magic["feature_values"].as_array().unwrap().is_empty(), "{name}");
+            for row in magic["progression"].as_array().unwrap() {
+                assert!(row["coverage"]["note"].as_str().unwrap().starts_with("Boundary:"));
+                assert!(row["summary"].as_str().unwrap().contains("p. "), "{name} source locator");
+            }
+        }
+        for effect in rule["effects"].as_array().unwrap() {
+            if effect["action"]["action"] == "modify_variable" {
+                let action = &effect["action"];
+                for field in ["names", "expression", "bonus_type", "stack_key", "condition", "source"] {
+                    assert!(action.get(field).is_some(), "{name}: missing {field}");
+                }
+            }
+        }
+    }
+    for (name, points) in [("Shadowcaster",2),("Erudite",2),("Noctumancer",2),("Master of Masks",6),("Geomancer",4),("Lyric Thaumaturge",6),("Fochlucan Lyrist",6),("Legacy Champion",4),("Uncanny Trickster",8),("Hulking Hurler",2)] {
+        assert_eq!(e.pack.classes[name].skill_points_per_level, points, "{name}");
+        assert!(!e.pack.classes[name].class_skills.is_empty());
+    }
+    for (feat, stat, minimum) in [("Dragonfire Inspiration", "CHA", 11),("Words of Creation", "INT", 15),("Words of Creation", "CHA", 15),("Shadow Weave Magic", "WIS", 13)] {
+        let mut d = character("Bard", 10);
+        d.stats.insert(stat.into(), minimum - 1);
+        assert!(e.feat_acquisition(&d, feat, 10, true).iter().any(|r| r.status == DecisionStatus::Failed), "{feat} rejects low {stat}");
+        d.stats.insert(stat.into(), minimum);
+        assert!(e.feat_acquisition(&d, feat, 10, true).iter().all(|r| r.status != DecisionStatus::Failed), "{feat} accepts threshold {stat}");
+    }
+    for (feat, skill, ranks) in [("Snowflake Wardance", "Perform (Dance)", 6.0),("Song of the Heart", "Perform (Sing)", 6.0),("Shadow Cast", "Concentration", 5.0)] {
+        let mut d = character("Bard", 10);
+        d.skills.insert(skill.into(), ranks - 1.0);
+        assert!(e.feat_acquisition(&d, feat, 10, true).iter().any(|r| r.status == DecisionStatus::Failed), "{feat}");
+        d.skills.insert(skill.into(), ranks);
+        assert!(e.feat_acquisition(&d, feat, 10, true).iter().all(|r| r.status != DecisionStatus::Failed), "{feat}");
+    }
+    for feat in ["Extra Music", "Favored Mystery"] {
+        let mut d = character("Bard", 10);
+        d.abilities.push(("FEAT".into(), feat.into()));
+        assert!(e.feat_acquisition(&d, feat, 10, true).iter().all(|r| r.status != DecisionStatus::Failed), "{feat} repeats");
+    }
+    let case = pcgen_engine::minmax_cases::MinMaxBuildCase::load("uncanny-legacy-hellfire").unwrap();
+    let d = case.character(20);
+    let history = d.build_history.as_ref().unwrap();
+    let before = d.build_at(7, history.events.len()).unwrap();
+    assert!(e.class_entry(&before, "Uncanny Trickster", None).unwrap().requirements_met);
+    let mut insufficient = before.clone();
+    insufficient.skills.retain(|name, _| ["Bluff", "Concentration", "Spellcraft"].contains(&name.as_str()));
+    assert!(!e.class_entry(&insufficient, "Uncanny Trickster", None).unwrap().requirements_met);
+    let foch = e.case_summary("sublime-fochlucan-lyrist").unwrap();
+    assert!(foch.assumptions.iter().any(|s| s.contains("early-entry evidence is missing")));
 }

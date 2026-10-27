@@ -57,6 +57,8 @@ impl Engine {
                     && (key.eq_ignore_ascii_case(&entity.id.key) || key.eq_ignore_ascii_case(&entity.name))).count()).unwrap_or(u32::MAX))
         } else {0};
         bard.saturating_add(if self.selected_class_pair_feat(d,"Devoted Performer") {d.level_in_class("Paladin")} else {0})
+            .saturating_add(d.level_in_class("Fochlucan Lyrist"))
+            .saturating_add(d.level_in_class("Lyric Thaumaturge"))
             .saturating_add(extra_music.saturating_mul(4))
     }
     pub(crate) fn ascetic_unarmed_level(&self,d:&CharacterDraft)->u32 {
