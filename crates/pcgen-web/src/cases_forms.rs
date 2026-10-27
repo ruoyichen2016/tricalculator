@@ -90,6 +90,12 @@ pub(super) async fn page(
         ("knight-phantom-cavalier", "The Aundairian Knight Phantom / Cavalier Charger"),
         ("hospitaler-cavalier-champion", "The Hospitaler / Cavalier Divine Lancer"),
         ("blood-magus-skin-acolyte", "The Blood Magus / Acolyte of the Skin Fiend-Binder"),
+        ("green-star-silver-pyromancer", "The Emerald Star Silver Pyromancer"),
+        ("stormcaster-wavekeeper-tempest", "The Pelagic Stormcaster / Wavekeeper Druid"),
+        ("dread-pirate-legendary-captain", "The Dread Pirate / Legendary Captain Fleet Admiral"),
+        ("bloodhound-dark-hunter", "The Underdark Bloodhound / Dark Hunter Tracker"),
+        ("brimstone-fiendbinder-truenamer", "The Brimstone Speaker / Fiendbinder Lexicon Master"),
+        ("fiendbinder-brimstone-overlord", "The Arch-Fiendbinder / Brimstone Theurge"),
 
     ] {
         let _ = write!(

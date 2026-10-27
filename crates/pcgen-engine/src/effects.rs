@@ -3545,6 +3545,14 @@ fn structural_effect_skipped(
     target: &str,
 ) -> bool {
     let target = target.to_ascii_uppercase();
+    // Native Weapon Finesse resolves the chosen attack's Dexterity substitution
+    // and sourced shield penalty in weapon_finesse::attack_delta. The imported
+    // unconditional formula has no such context and must not apply it twice.
+    if source_entity.is_some_and(|id| normalized(&id.key) == "weapon_finesse")
+        && target == "COMBAT.TOHIT.FINESSEABLE"
+    {
+        return true;
+    }
     match category {
         EntityCategory::Race => target.starts_with("STAT."),
         EntityCategory::Class | EntityCategory::ClassLevel => {

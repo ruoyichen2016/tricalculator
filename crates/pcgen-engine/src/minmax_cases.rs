@@ -276,6 +276,14 @@ impl MinMaxBuildCase {
                 | ("blood-magus-skin-acolyte", "Acolyte of the Skin", 2 | 4 | 6 | 8 | 10) => {
                     frame.lanes[0].advances.push("Wizard".into());
                 }
+                ("green-star-silver-pyromancer", "Silver Pyromancer", 2..=5)
+                | ("green-star-silver-pyromancer", "Green Star Adept", 2 | 4 | 6 | 8 | 10) => {
+                    frame.lanes[0].advances.push("Wizard".into());
+                }
+                ("stormcaster-wavekeeper-tempest", "Stormcaster", 1..=4 | 6..=10)
+                | ("stormcaster-wavekeeper-tempest", "Wavekeeper", _) => {
+                    frame.lanes[0].advances.push("Druid".into());
+                }
                 _ => {}
             }
             draft.advancement.push(frame);
@@ -1555,6 +1563,100 @@ impl Engine {
                     ("AcolyteOfTheSkinIntBonus".into(), format!("Evaluated value: {}", snap.variables.get("AcolyteOfTheSkinIntBonus").copied().unwrap_or(0))),
                 ],
                 vec!["Boundary: Fiendish skin and blood features expose the requested counters; actual ability changes, graft rituals, subtype effects, blood components and bloodwalk need explicit campaign and encounter evidence.".into()],
+            ),
+            "green-star-silver-pyromancer" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("GreenStarAdeptSavvyCasterLevelBonus".into(), format!("Evaluated value: {}", snap.variables.get("GreenStarAdeptSavvyCasterLevelBonus").copied().unwrap_or(0))),
+                    ("GreenStarAdeptDamageReductionAdamantine".into(), format!("Evaluated value: {}", snap.variables.get("GreenStarAdeptDamageReductionAdamantine").copied().unwrap_or(0))),
+                    ("GreenStarAdeptNaturalArmorBonus".into(), format!("Evaluated value: {}", snap.variables.get("GreenStarAdeptNaturalArmorBonus").copied().unwrap_or(0))),
+                    ("GreenStarAdeptStrBonus".into(), format!("Evaluated value: {}", snap.variables.get("GreenStarAdeptStrBonus").copied().unwrap_or(0))),
+                    ("GreenStarAdeptEmeraldPerfectionConstruct".into(), format!("Evaluated value: {}", snap.variables.get("GreenStarAdeptEmeraldPerfectionConstruct").copied().unwrap_or(0))),
+                    ("SilverPyromancerSacredFlameCasterLevelBonus".into(), format!("Evaluated value: {}", snap.variables.get("SilverPyromancerSacredFlameCasterLevelBonus").copied().unwrap_or(0))),
+                    ("SilverPyromancerTurnUndeadStackLevel".into(), format!("Evaluated value: {}", snap.variables.get("SilverPyromancerTurnUndeadStackLevel").copied().unwrap_or(0))),
+                    ("SilverPyromancerSmiteEvilUses".into(), format!("Evaluated value: {}", snap.variables.get("SilverPyromancerSmiteEvilUses").copied().unwrap_or(0))),
+                    ("SilverPyromancerHolyFireSacredRatio".into(), format!("Evaluated value: {}", snap.variables.get("SilverPyromancerHolyFireSacredRatio").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Conditional savvy and sacred flame caster-level counters do not change unconditional CL; starmetal, construct traits, religious membership, fire conversion and actual spell selections need explicit campaign and encounter evidence.".into()],
+            ),
+            "stormcaster-wavekeeper-tempest" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("StormcasterThunderclapStunActive".into(), format!("Evaluated value: {}", snap.variables.get("StormcasterThunderclapStunActive").copied().unwrap_or(0))),
+                    ("StormcasterStormSpellCasterLevelBonus".into(), format!("Evaluated value: {}", snap.variables.get("StormcasterStormSpellCasterLevelBonus").copied().unwrap_or(0))),
+                    ("StormcasterElectricityResistance".into(), format!("Evaluated value: {}", snap.variables.get("StormcasterElectricityResistance").copied().unwrap_or(0))),
+                    ("StormcasterLordOfTheStormImmunity".into(), format!("Evaluated value: {}", snap.variables.get("StormcasterLordOfTheStormImmunity").copied().unwrap_or(0))),
+                    ("WavekeeperChosenWatersBonus".into(), format!("Evaluated value: {}", snap.variables.get("WavekeeperChosenWatersBonus").copied().unwrap_or(0))),
+                    ("WavekeeperSwimSpeedFeet".into(), format!("Evaluated value: {}", snap.variables.get("WavekeeperSwimSpeedFeet").copied().unwrap_or(0))),
+                    ("StormMagicWeatherCasterLevelBonus".into(), format!("Evaluated value: {}", snap.variables.get("StormMagicWeatherCasterLevelBonus").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Storm and weather caster-level counters are conditional; chosen waters, lightning spells, thunderclap saves, movement, companion sharing and form choices require encounter resolution.".into()],
+            ),
+            "dread-pirate-legendary-captain" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("DreadPirateSeamanshipBonus".into(), format!("Evaluated value: {}", snap.variables.get("DreadPirateSeamanshipBonus").copied().unwrap_or(0))),
+                    ("DreadPirateFearsomeReputationBonus".into(), format!("Evaluated value: {}", snap.variables.get("DreadPirateFearsomeReputationBonus").copied().unwrap_or(0))),
+                    ("DreadPirateAcrobaticChargeActive".into(), format!("Evaluated value: {}", snap.variables.get("DreadPirateAcrobaticChargeActive").copied().unwrap_or(0))),
+                    ("DreadPirateScourgeOfTheSeasActive".into(), format!("Evaluated value: {}", snap.variables.get("DreadPirateScourgeOfTheSeasActive").copied().unwrap_or(0))),
+                    ("DreadPiratePirateKingLeadershipActive".into(), format!("Evaluated value: {}", snap.variables.get("DreadPiratePirateKingLeadershipActive").copied().unwrap_or(0))),
+                    ("LegendaryCaptainLeadershipScoreBonus".into(), format!("Evaluated value: {}", snap.variables.get("LegendaryCaptainLeadershipScoreBonus").copied().unwrap_or(0))),
+                    ("LegendaryCaptainSteadyStanceBonus".into(), format!("Evaluated value: {}", snap.variables.get("LegendaryCaptainSteadyStanceBonus").copied().unwrap_or(0))),
+                    ("LegendaryCaptainLuckyRerollDailyUses".into(), format!("Evaluated value: {}", snap.variables.get("LegendaryCaptainLuckyRerollDailyUses").copied().unwrap_or(0))),
+                    ("LegendaryCaptainAlbatrossCharmSaveBonus".into(), format!("Evaluated value: {}", snap.variables.get("LegendaryCaptainAlbatrossCharmSaveBonus").copied().unwrap_or(0))),
+                    ("UnderfootCombatSoftCoverACBonus".into(), format!("Evaluated value: {}", snap.variables.get("UnderfootCombatSoftCoverACBonus").copied().unwrap_or(0))),
+                    ("ConfoundTheBigFolkKneeStrikerActive".into(), format!("Evaluated value: {}", snap.variables.get("ConfoundTheBigFolkKneeStrikerActive").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Weapon Finesse comes from the actual Fighter one bonus pool; ships, crews, leadership, fear, acrobatic charges and relative-size tactics require campaign assets, target identity and encounter context.".into()],
+            ),
+            "bloodhound-dark-hunter" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("BloodhoundMaxMarksCount".into(), format!("Evaluated value: {}", snap.variables.get("BloodhoundMaxMarksCount").copied().unwrap_or(0))),
+                    ("BloodhoundMarkBonus".into(), format!("Evaluated value: {}", snap.variables.get("BloodhoundMarkBonus").copied().unwrap_or(0))),
+                    ("BloodhoundSwiftTrackerActive".into(), format!("Evaluated value: {}", snap.variables.get("BloodhoundSwiftTrackerActive").copied().unwrap_or(0))),
+                    ("BloodhoundBringEmBackAliveNonlethalNoPenalty".into(), format!("Evaluated value: {}", snap.variables.get("BloodhoundBringEmBackAliveNonlethalNoPenalty").copied().unwrap_or(0))),
+                    ("BloodhoundCripplingStrikeActive".into(), format!("Evaluated value: {}", snap.variables.get("BloodhoundCripplingStrikeActive").copied().unwrap_or(0))),
+                    ("DarkHunterStonecraftBonus".into(), format!("Evaluated value: {}", snap.variables.get("DarkHunterStonecraftBonus").copied().unwrap_or(0))),
+                    ("DarkHunterSneakAttackDice".into(), format!("Evaluated value: {}", snap.variables.get("DarkHunterSneakAttackDice").copied().unwrap_or(0))),
+                    ("DarkHunterDarkvisionRangeBonusFeet".into(), format!("Evaluated value: {}", snap.variables.get("DarkHunterDarkvisionRangeBonusFeet").copied().unwrap_or(0))),
+                    ("DarkHunterDeathAttackActive".into(), format!("Evaluated value: {}", snap.variables.get("DarkHunterDeathAttackActive").copied().unwrap_or(0))),
+                    ("StonePowerMaxTempHP".into(), format!("Evaluated value: {}", snap.variables.get("StonePowerMaxTempHP").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Track comes from the native Ranger one grant; marks, pursuits, stonecraft, temp-HP expenditure, sneak attacks and death attacks require explicit target and encounter evidence.".into()],
+            ),
+            "brimstone-fiendbinder-truenamer" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("TruenamerEvolvingMindKnown".into(), format!("Evaluated value: {}", snap.variables.get("TruenamerEvolvingMindKnown").copied().unwrap_or(0))),
+                    ("BrimstoneSpeakerDelightOfBrimstoneFireDice".into(), format!("Evaluated value: {}", snap.variables.get("BrimstoneSpeakerDelightOfBrimstoneFireDice").copied().unwrap_or(0))),
+                    ("BrimstoneSpeakerTongueOfFireUses".into(), format!("Evaluated value: {}", snap.variables.get("BrimstoneSpeakerTongueOfFireUses").copied().unwrap_or(0))),
+                    ("BrimstoneSpeakerHeavenlyFireFlightActive".into(), format!("Evaluated value: {}", snap.variables.get("BrimstoneSpeakerHeavenlyFireFlightActive").copied().unwrap_or(0))),
+                    ("BrimstoneSpeakerSummonCriosphinxActive".into(), format!("Evaluated value: {}", snap.variables.get("BrimstoneSpeakerSummonCriosphinxActive").copied().unwrap_or(0))),
+                    ("FiendbinderBindFiendMaxCR".into(), format!("Evaluated value: {}", snap.variables.get("FiendbinderBindFiendMaxCR").copied().unwrap_or(0))),
+                    ("FiendbinderGiftOfTheFiendCount".into(), format!("Evaluated value: {}", snap.variables.get("FiendbinderGiftOfTheFiendCount").copied().unwrap_or(0))),
+                    ("FiendbinderCallForthFiendActive".into(), format!("Evaluated value: {}", snap.variables.get("FiendbinderCallForthFiendActive").copied().unwrap_or(0))),
+                    ("FiendbinderSummonTormentedSoulUses".into(), format!("Evaluated value: {}", snap.variables.get("FiendbinderSummonTormentedSoulUses").copied().unwrap_or(0))),
+                    ("UtteranceFocusDCBonus".into(), format!("Evaluated value: {}", snap.variables.get("UtteranceFocusDCBonus").copied().unwrap_or(0))),
+                    ("EmpowerUtteranceActive".into(), format!("Evaluated value: {}", snap.variables.get("EmpowerUtteranceActive").copied().unwrap_or(0))),
+                    ("ExtendUtteranceActive".into(), format!("Evaluated value: {}", snap.variables.get("ExtendUtteranceActive").copied().unwrap_or(0))),
+                    ("QuickenUtteranceActive".into(), format!("Evaluated value: {}", snap.variables.get("QuickenUtteranceActive").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Brimstone and Fiendbinder each add their own floored four-fifths contribution to the base Truenamer known count; actual utterance selection, checks, fire uses, fiend contracts, summons and flight need explicit choices and encounter resolution.".into()],
+            ),
+            "fiendbinder-brimstone-overlord" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("TruenamerEvolvingMindKnown".into(), format!("Evaluated value: {}", snap.variables.get("TruenamerEvolvingMindKnown").copied().unwrap_or(0))),
+                    ("FiendbinderBindFiendMaxCR".into(), format!("Evaluated value: {}", snap.variables.get("FiendbinderBindFiendMaxCR").copied().unwrap_or(0))),
+                    ("FiendbinderGiftOfTheFiendCount".into(), format!("Evaluated value: {}", snap.variables.get("FiendbinderGiftOfTheFiendCount").copied().unwrap_or(0))),
+                    ("FiendbinderCallForthFiendActive".into(), format!("Evaluated value: {}", snap.variables.get("FiendbinderCallForthFiendActive").copied().unwrap_or(0))),
+                    ("FiendbinderSummonTormentedSoulUses".into(), format!("Evaluated value: {}", snap.variables.get("FiendbinderSummonTormentedSoulUses").copied().unwrap_or(0))),
+                    ("FiendbinderDoubleFiendBindActive".into(), format!("Evaluated value: {}", snap.variables.get("FiendbinderDoubleFiendBindActive").copied().unwrap_or(0))),
+                    ("BrimstoneSpeakerDelightOfBrimstoneFireDice".into(), format!("Evaluated value: {}", snap.variables.get("BrimstoneSpeakerDelightOfBrimstoneFireDice").copied().unwrap_or(0))),
+                    ("BrimstoneSpeakerTongueOfFireUses".into(), format!("Evaluated value: {}", snap.variables.get("BrimstoneSpeakerTongueOfFireUses").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Fiendbinder and Brimstone known-count contributions are additive without advancing base class level; fiend identities, gifts, contracts, tormented-soul uses, fire targets and utterance choices need explicit choices and encounter context.".into()],
             ),
             _ => return Err(format!("Unknown MinMax case `{id}`")),
         };

@@ -3233,10 +3233,10 @@ fn expanded_base_and_prestige_classes_audit() {
 fn minmax_builds_and_full_classes_audit() {
     let e = engine();
 
-    // Verify total registered PC classes reaches 180 (50 Base + 130 Prestige)
+    // Verify total registered PC classes reaches 190 (50 Base + 140 Prestige)
     assert!(
-        e.pack.classes.len() >= 180,
-        "Expected at least 180 full-level classes in rulepack, found {}",
+        e.pack.classes.len() >= 190,
+        "Expected at least 190 full-level classes in rulepack, found {}",
         e.pack.classes.len()
     );
 
@@ -3246,9 +3246,9 @@ fn minmax_builds_and_full_classes_audit() {
         .filter_map(|entity| e.pack.classes.get(&entity.name))
         .collect();
     assert_eq!(full_classes.iter().filter(|c| !c.is_prestige).count(), 50);
-    assert_eq!(full_classes.iter().filter(|c| c.is_prestige).count(), 130);
+    assert_eq!(full_classes.iter().filter(|c| c.is_prestige).count(), 140);
 
-    // 1. Audit all 102 MinMax Classes across their full level range (1..=max_level)
+    // 1. Audit all 112 MinMax Classes across their full level range (1..=max_level)
     let minmax_classes = [
         ("Spellsword", 10u32, 8u32, true, 10i32, 7i32, 3i32, 7i32),
         ("Dervish", 10, 10, true, 10, 3, 7, 7),
@@ -3352,6 +3352,17 @@ fn minmax_builds_and_full_classes_audit() {
         ("Cavalier", 10, 10, true, 10, 7, 3, 7),
         ("Blood Magus", 10, 6, true, 5, 7, 3, 7),
         ("Acolyte of the Skin", 10, 4, true, 5, 7, 3, 7),
+        ("Green Star Adept", 10, 8, true, 7, 7, 3, 7),
+        ("Silver Pyromancer", 5, 6, true, 2, 1, 1, 4),
+        ("Stormcaster", 10, 6, true, 7, 7, 3, 7),
+        ("Wavekeeper", 10, 8, true, 7, 7, 3, 7),
+        ("Dread Pirate", 10, 8, true, 10, 3, 7, 3),
+        ("Legendary Captain", 10, 8, true, 7, 7, 3, 7),
+        ("Bloodhound", 10, 10, true, 10, 7, 7, 3),
+        ("Dark Hunter", 5, 8, true, 5, 4, 1, 1),
+        ("Brimstone Speaker", 10, 8, true, 7, 7, 3, 7),
+        ("Fiendbinder", 10, 6, true, 5, 3, 3, 7),
+
 
 
 
@@ -3360,8 +3371,8 @@ fn minmax_builds_and_full_classes_audit() {
 
     ];
 
-    assert_eq!(minmax_classes.len(), 102);
-    assert_eq!(pcgen_engine::minmax_cases::MinMaxBuildCase::load_all().unwrap().len(), 66);
+    assert_eq!(minmax_classes.len(), 112);
+    assert_eq!(pcgen_engine::minmax_cases::MinMaxBuildCase::load_all().unwrap().len(), 72);
     for (name, max_lvl, hd, is_prestige, expected_bab, expected_fort, expected_ref, expected_will) in minmax_classes {
         let cls = e
             .pack
@@ -3428,7 +3439,7 @@ fn minmax_builds_and_full_classes_audit() {
         }
     }
 
-    // 2. Verify all 153 MinMax Forum Feats are registered in the compiled rulepack
+    // 2. Verify all 165 MinMax Forum Feats are registered in the compiled rulepack
     let minmax_feats = [
         "Devoted Tracker",
         "Sword of the Arcane Order",
@@ -3587,12 +3598,25 @@ fn minmax_builds_and_full_classes_audit() {
         "Ascetic Stalker",
         "Fiery Fist",
         "Ki Blast",
+        "Storm Magic",
+        "Purify Spell",
+        "Consecrate Spell",
+        "Stone Power",
+        "Share Soulmeld",
+        "Skill Knowledge",
+        "Underfoot Combat",
+        "Confound the Big Folk",
+        "Utterance Focus",
+        "Empower Utterance",
+        "Extend Utterance",
+        "Quicken Utterance",
+
 
 
 
 
     ];
-    assert_eq!(minmax_feats.len(), 153);
+    assert_eq!(minmax_feats.len(), 165);
     for feat in minmax_feats {
         assert!(
             e.pack
@@ -3603,7 +3627,7 @@ fn minmax_builds_and_full_classes_audit() {
         );
     }
 
-    // 3. Audit all 66 canonical 20-level MinMax Forum Builds end-to-end
+    // 3. Audit all 72 canonical 20-level MinMax Forum Builds end-to-end
     for id in [
         "sorcadin",
         "ubercharger",
@@ -3671,6 +3695,13 @@ fn minmax_builds_and_full_classes_audit() {
         "knight-phantom-cavalier",
         "hospitaler-cavalier-champion",
         "blood-magus-skin-acolyte",
+        "green-star-silver-pyromancer",
+        "stormcaster-wavekeeper-tempest",
+        "dread-pirate-legendary-captain",
+        "bloodhound-dark-hunter",
+        "brimstone-fiendbinder-truenamer",
+        "fiendbinder-brimstone-overlord",
+
 
 
 
@@ -4484,8 +4515,8 @@ fn wave6_sources_prerequisites_and_boundaries() {
     let e = engine();
     let module: serde_json::Value = serde_json::from_str(include_str!("../../../data/rules/minmax-builds.rules.json")).unwrap();
     let rules = module["rules"].as_array().unwrap();
-    assert_eq!(rules.iter().filter(|r| r["mechanics"]["kind"] == "class").count(), 102);
-    assert_eq!(rules.iter().filter(|r| r["mechanics"]["kind"] == "feat").count(), 153);
+    assert_eq!(rules.iter().filter(|r| r["mechanics"]["kind"] == "class").count(), 112);
+    assert_eq!(rules.iter().filter(|r| r["mechanics"]["kind"] == "feat").count(), 165);
     let new: Vec<_> = rules.iter().filter(|r| r["source"].as_str().unwrap().ends_with("_w6")).collect();
     assert_eq!(new.len(), 22);
     for rule in new {
@@ -5673,12 +5704,12 @@ fn wave10_sources_grants_essentia_and_entry_boundaries() {
 }
 
 #[test]
-fn all_sixty_six_minmax_reports_and_recorded_history_frames_remain_auditable() {
+fn all_seventy_two_minmax_reports_and_recorded_history_frames_remain_auditable() {
     use pcgen_core::build::{Acquisition, BuildEvent, BuildHistory};
     use pcgen_engine::minmax_cases::MinMaxBuildCase;
     let e = engine();
     let cases = MinMaxBuildCase::load_all().unwrap();
-    assert_eq!(cases.len(),66);
+    assert_eq!(cases.len(),72);
     for (id, case) in cases {
         let report = e.audit_minmax_case(&id).unwrap();
         assert!(report.acquisition.errors().is_empty(),"{id}: {:?}",report.acquisition.errors());
@@ -6023,4 +6054,349 @@ fn wave11_sources_essentia_and_prerequisite_boundaries() {
     let invalid=e.incarnum_snapshot(&d,&Default::default());
     assert_eq!(invalid.pool,0);
     assert!(invalid.errors.iter().any(|s|s.contains("CON 13")));
+}
+
+#[test]
+fn wave12_build_values_and_historical_entries() {
+    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    use pcgen_core::build::DecisionStatus;
+    let e = engine();
+    {
+        let case = MinMaxBuildCase::load("green-star-silver-pyromancer").unwrap();
+        assert_eq!(case.levels.len(),20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d=case.character(20);
+        let report=e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(),"green-star-silver-pyromancer: {:?}",report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d|d.status==DecisionStatus::NeedsRuling));
+        let snap=e.evaluate(&d);
+        assert!(snap.diagnostics.is_empty(),"green-star-silver-pyromancer: {:?}",snap.diagnostics);
+        assert_eq!(snap.base_attack_bonus,11,"green-star-silver-pyromancer");
+        assert_eq!(snap.variables.get("GreenStarAdeptSavvyCasterLevelBonus"),Some(&5),"green-star-silver-pyromancer: GreenStarAdeptSavvyCasterLevelBonus");
+        assert_eq!(snap.variables.get("GreenStarAdeptDamageReductionAdamantine"),Some(&10),"green-star-silver-pyromancer: GreenStarAdeptDamageReductionAdamantine");
+        assert_eq!(snap.variables.get("GreenStarAdeptNaturalArmorBonus"),Some(&8),"green-star-silver-pyromancer: GreenStarAdeptNaturalArmorBonus");
+        assert_eq!(snap.variables.get("GreenStarAdeptStrBonus"),Some(&8),"green-star-silver-pyromancer: GreenStarAdeptStrBonus");
+        assert_eq!(snap.variables.get("GreenStarAdeptEmeraldPerfectionConstruct"),Some(&1),"green-star-silver-pyromancer: GreenStarAdeptEmeraldPerfectionConstruct");
+        assert_eq!(snap.variables.get("SilverPyromancerSacredFlameCasterLevelBonus"),Some(&1),"green-star-silver-pyromancer: SilverPyromancerSacredFlameCasterLevelBonus");
+        assert_eq!(snap.variables.get("SilverPyromancerTurnUndeadStackLevel"),Some(&5),"green-star-silver-pyromancer: SilverPyromancerTurnUndeadStackLevel");
+        assert_eq!(snap.variables.get("SilverPyromancerSmiteEvilUses"),Some(&1),"green-star-silver-pyromancer: SilverPyromancerSmiteEvilUses");
+        assert_eq!(snap.variables.get("SilverPyromancerHolyFireSacredRatio"),Some(&100),"green-star-silver-pyromancer: SilverPyromancerHolyFireSacredRatio");
+        let mut errors=Vec::new();
+        let tracks=pcgen_engine::magic::casting_levels(&e.pack,&d,&mut errors);
+        assert!(errors.is_empty(),"{errors:?}");
+        assert_eq!(tracks["Wizard"],14);
+        assert_eq!(snap.caster_levels["Wizard"],18);
+        assert!(snap.spell_slots["Wizard|7"]>0);
+    }
+    {
+        let case = MinMaxBuildCase::load("stormcaster-wavekeeper-tempest").unwrap();
+        assert_eq!(case.levels.len(),20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d=case.character(20);
+        let report=e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(),"stormcaster-wavekeeper-tempest: {:?}",report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d|d.status==DecisionStatus::NeedsRuling));
+        let snap=e.evaluate(&d);
+        assert!(snap.diagnostics.is_empty(),"stormcaster-wavekeeper-tempest: {:?}",snap.diagnostics);
+        assert_eq!(snap.base_attack_bonus,13,"stormcaster-wavekeeper-tempest");
+        assert_eq!(snap.variables.get("StormcasterThunderclapStunActive"),Some(&1),"stormcaster-wavekeeper-tempest: StormcasterThunderclapStunActive");
+        assert_eq!(snap.variables.get("StormcasterStormSpellCasterLevelBonus"),Some(&2),"stormcaster-wavekeeper-tempest: StormcasterStormSpellCasterLevelBonus");
+        assert_eq!(snap.variables.get("StormcasterElectricityResistance"),Some(&30),"stormcaster-wavekeeper-tempest: StormcasterElectricityResistance");
+        assert_eq!(snap.variables.get("StormcasterLordOfTheStormImmunity"),Some(&1),"stormcaster-wavekeeper-tempest: StormcasterLordOfTheStormImmunity");
+        assert_eq!(snap.variables.get("WavekeeperChosenWatersBonus"),Some(&4),"stormcaster-wavekeeper-tempest: WavekeeperChosenWatersBonus");
+        assert_eq!(snap.variables.get("WavekeeperSwimSpeedFeet"),Some(&30),"stormcaster-wavekeeper-tempest: WavekeeperSwimSpeedFeet");
+        assert_eq!(snap.variables.get("StormMagicWeatherCasterLevelBonus"),Some(&1),"stormcaster-wavekeeper-tempest: StormMagicWeatherCasterLevelBonus");
+        let mut errors=Vec::new();
+        let tracks=pcgen_engine::magic::casting_levels(&e.pack,&d,&mut errors);
+        assert!(errors.is_empty(),"{errors:?}");
+        assert_eq!(tracks["Druid"],19);
+        assert_eq!(snap.caster_levels["Druid"],20);
+        assert!(snap.spell_slots["Druid|9"]>0);
+    }
+    {
+        let case = MinMaxBuildCase::load("dread-pirate-legendary-captain").unwrap();
+        assert_eq!(case.levels.len(),20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d=case.character(20);
+        let report=e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(),"dread-pirate-legendary-captain: {:?}",report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d|d.status==DecisionStatus::NeedsRuling));
+        let snap=e.evaluate(&d);
+        assert!(snap.diagnostics.is_empty(),"dread-pirate-legendary-captain: {:?}",snap.diagnostics);
+        assert_eq!(snap.base_attack_bonus,17,"dread-pirate-legendary-captain");
+        assert_eq!(snap.variables.get("DreadPirateSeamanshipBonus"),Some(&6),"dread-pirate-legendary-captain: DreadPirateSeamanshipBonus");
+        assert_eq!(snap.variables.get("DreadPirateFearsomeReputationBonus"),Some(&6),"dread-pirate-legendary-captain: DreadPirateFearsomeReputationBonus");
+        assert_eq!(snap.variables.get("DreadPirateAcrobaticChargeActive"),Some(&1),"dread-pirate-legendary-captain: DreadPirateAcrobaticChargeActive");
+        assert_eq!(snap.variables.get("DreadPirateScourgeOfTheSeasActive"),Some(&1),"dread-pirate-legendary-captain: DreadPirateScourgeOfTheSeasActive");
+        assert_eq!(snap.variables.get("DreadPiratePirateKingLeadershipActive"),Some(&1),"dread-pirate-legendary-captain: DreadPiratePirateKingLeadershipActive");
+        assert_eq!(snap.variables.get("LegendaryCaptainLeadershipScoreBonus"),Some(&3),"dread-pirate-legendary-captain: LegendaryCaptainLeadershipScoreBonus");
+        assert_eq!(snap.variables.get("LegendaryCaptainSteadyStanceBonus"),Some(&2),"dread-pirate-legendary-captain: LegendaryCaptainSteadyStanceBonus");
+        assert_eq!(snap.variables.get("LegendaryCaptainLuckyRerollDailyUses"),Some(&1),"dread-pirate-legendary-captain: LegendaryCaptainLuckyRerollDailyUses");
+        assert_eq!(snap.variables.get("LegendaryCaptainAlbatrossCharmSaveBonus"),Some(&1),"dread-pirate-legendary-captain: LegendaryCaptainAlbatrossCharmSaveBonus");
+        assert_eq!(snap.variables.get("UnderfootCombatSoftCoverACBonus"),Some(&4),"dread-pirate-legendary-captain: UnderfootCombatSoftCoverACBonus");
+        assert_eq!(snap.variables.get("ConfoundTheBigFolkKneeStrikerActive"),Some(&1),"dread-pirate-legendary-captain: ConfoundTheBigFolkKneeStrikerActive");
+    }
+    {
+        let case = MinMaxBuildCase::load("bloodhound-dark-hunter").unwrap();
+        assert_eq!(case.levels.len(),20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d=case.character(20);
+        let report=e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(),"bloodhound-dark-hunter: {:?}",report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d|d.status==DecisionStatus::NeedsRuling));
+        let snap=e.evaluate(&d);
+        assert!(snap.diagnostics.is_empty(),"bloodhound-dark-hunter: {:?}",snap.diagnostics);
+        assert_eq!(snap.base_attack_bonus,20,"bloodhound-dark-hunter");
+        assert_eq!(snap.variables.get("BloodhoundMaxMarksCount"),Some(&3),"bloodhound-dark-hunter: BloodhoundMaxMarksCount");
+        assert_eq!(snap.variables.get("BloodhoundMarkBonus"),Some(&5),"bloodhound-dark-hunter: BloodhoundMarkBonus");
+        assert_eq!(snap.variables.get("BloodhoundSwiftTrackerActive"),Some(&1),"bloodhound-dark-hunter: BloodhoundSwiftTrackerActive");
+        assert_eq!(snap.variables.get("BloodhoundBringEmBackAliveNonlethalNoPenalty"),Some(&1),"bloodhound-dark-hunter: BloodhoundBringEmBackAliveNonlethalNoPenalty");
+        assert_eq!(snap.variables.get("BloodhoundCripplingStrikeActive"),Some(&1),"bloodhound-dark-hunter: BloodhoundCripplingStrikeActive");
+        assert_eq!(snap.variables.get("DarkHunterStonecraftBonus"),Some(&2),"bloodhound-dark-hunter: DarkHunterStonecraftBonus");
+        assert_eq!(snap.variables.get("DarkHunterSneakAttackDice"),Some(&2),"bloodhound-dark-hunter: DarkHunterSneakAttackDice");
+        assert_eq!(snap.variables.get("DarkHunterDarkvisionRangeBonusFeet"),Some(&30),"bloodhound-dark-hunter: DarkHunterDarkvisionRangeBonusFeet");
+        assert_eq!(snap.variables.get("DarkHunterDeathAttackActive"),Some(&1),"bloodhound-dark-hunter: DarkHunterDeathAttackActive");
+        assert_eq!(snap.variables.get("StonePowerMaxTempHP"),Some(&10),"bloodhound-dark-hunter: StonePowerMaxTempHP");
+    }
+    {
+        let case = MinMaxBuildCase::load("brimstone-fiendbinder-truenamer").unwrap();
+        assert_eq!(case.levels.len(),20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d=case.character(20);
+        let report=e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(),"brimstone-fiendbinder-truenamer: {:?}",report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d|d.status==DecisionStatus::NeedsRuling));
+        let snap=e.evaluate(&d);
+        assert!(snap.diagnostics.is_empty(),"brimstone-fiendbinder-truenamer: {:?}",snap.diagnostics);
+        assert_eq!(snap.base_attack_bonus,12,"brimstone-fiendbinder-truenamer");
+        assert_eq!(snap.variables.get("TruenamerEvolvingMindKnown"),Some(&17),"brimstone-fiendbinder-truenamer: TruenamerEvolvingMindKnown");
+        assert_eq!(snap.variables.get("BrimstoneSpeakerDelightOfBrimstoneFireDice"),Some(&4),"brimstone-fiendbinder-truenamer: BrimstoneSpeakerDelightOfBrimstoneFireDice");
+        assert_eq!(snap.variables.get("BrimstoneSpeakerTongueOfFireUses"),Some(&3),"brimstone-fiendbinder-truenamer: BrimstoneSpeakerTongueOfFireUses");
+        assert_eq!(snap.variables.get("BrimstoneSpeakerHeavenlyFireFlightActive"),Some(&1),"brimstone-fiendbinder-truenamer: BrimstoneSpeakerHeavenlyFireFlightActive");
+        assert_eq!(snap.variables.get("BrimstoneSpeakerSummonCriosphinxActive"),Some(&1),"brimstone-fiendbinder-truenamer: BrimstoneSpeakerSummonCriosphinxActive");
+        assert_eq!(snap.variables.get("FiendbinderBindFiendMaxCR"),Some(&9),"brimstone-fiendbinder-truenamer: FiendbinderBindFiendMaxCR");
+        assert_eq!(snap.variables.get("FiendbinderGiftOfTheFiendCount"),Some(&2),"brimstone-fiendbinder-truenamer: FiendbinderGiftOfTheFiendCount");
+        assert_eq!(snap.variables.get("FiendbinderCallForthFiendActive"),Some(&1),"brimstone-fiendbinder-truenamer: FiendbinderCallForthFiendActive");
+        assert_eq!(snap.variables.get("FiendbinderSummonTormentedSoulUses"),Some(&1),"brimstone-fiendbinder-truenamer: FiendbinderSummonTormentedSoulUses");
+        assert_eq!(snap.variables.get("UtteranceFocusDCBonus"),Some(&1),"brimstone-fiendbinder-truenamer: UtteranceFocusDCBonus");
+        assert_eq!(snap.variables.get("EmpowerUtteranceActive"),Some(&1),"brimstone-fiendbinder-truenamer: EmpowerUtteranceActive");
+        assert_eq!(snap.variables.get("ExtendUtteranceActive"),Some(&1),"brimstone-fiendbinder-truenamer: ExtendUtteranceActive");
+        assert_eq!(snap.variables.get("QuickenUtteranceActive"),Some(&1),"brimstone-fiendbinder-truenamer: QuickenUtteranceActive");
+    }
+    {
+        let case = MinMaxBuildCase::load("fiendbinder-brimstone-overlord").unwrap();
+        assert_eq!(case.levels.len(),20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d=case.character(20);
+        let report=e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(),"fiendbinder-brimstone-overlord: {:?}",report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d|d.status==DecisionStatus::NeedsRuling));
+        let snap=e.evaluate(&d);
+        assert!(snap.diagnostics.is_empty(),"fiendbinder-brimstone-overlord: {:?}",snap.diagnostics);
+        assert_eq!(snap.base_attack_bonus,11,"fiendbinder-brimstone-overlord");
+        assert_eq!(snap.variables.get("TruenamerEvolvingMindKnown"),Some(&17),"fiendbinder-brimstone-overlord: TruenamerEvolvingMindKnown");
+        assert_eq!(snap.variables.get("FiendbinderBindFiendMaxCR"),Some(&14),"fiendbinder-brimstone-overlord: FiendbinderBindFiendMaxCR");
+        assert_eq!(snap.variables.get("FiendbinderGiftOfTheFiendCount"),Some(&3),"fiendbinder-brimstone-overlord: FiendbinderGiftOfTheFiendCount");
+        assert_eq!(snap.variables.get("FiendbinderCallForthFiendActive"),Some(&1),"fiendbinder-brimstone-overlord: FiendbinderCallForthFiendActive");
+        assert_eq!(snap.variables.get("FiendbinderSummonTormentedSoulUses"),Some(&2),"fiendbinder-brimstone-overlord: FiendbinderSummonTormentedSoulUses");
+        assert_eq!(snap.variables.get("FiendbinderDoubleFiendBindActive"),Some(&1),"fiendbinder-brimstone-overlord: FiendbinderDoubleFiendBindActive");
+        assert_eq!(snap.variables.get("BrimstoneSpeakerDelightOfBrimstoneFireDice"),Some(&2),"fiendbinder-brimstone-overlord: BrimstoneSpeakerDelightOfBrimstoneFireDice");
+        assert_eq!(snap.variables.get("BrimstoneSpeakerTongueOfFireUses"),Some(&2),"fiendbinder-brimstone-overlord: BrimstoneSpeakerTongueOfFireUses");
+    }
+    for (id,before,class) in [
+        ("green-star-silver-pyromancer",5,"Silver Pyromancer"),
+        ("green-star-silver-pyromancer",10,"Green Star Adept"),
+        ("stormcaster-wavekeeper-tempest",5,"Stormcaster"),
+        ("stormcaster-wavekeeper-tempest",15,"Wavekeeper"),
+        ("dread-pirate-legendary-captain",5,"Dread Pirate"),
+        ("dread-pirate-legendary-captain",15,"Legendary Captain"),
+        ("bloodhound-dark-hunter",5,"Bloodhound"),
+        ("bloodhound-dark-hunter",15,"Dark Hunter"),
+        ("brimstone-fiendbinder-truenamer",5,"Brimstone Speaker"),
+        ("brimstone-fiendbinder-truenamer",15,"Fiendbinder"),
+        ("fiendbinder-brimstone-overlord",5,"Fiendbinder"),
+        ("fiendbinder-brimstone-overlord",15,"Brimstone Speaker"),
+    ] {
+        let d=MinMaxBuildCase::load(id).unwrap().character(before);
+        let prior=d.build_at(before,d.build_history.as_ref().unwrap().events.len()).unwrap();
+        let report=e.class_entry(&prior,class,None).unwrap_or_else(|err|panic!("{id} -> {class}: {err}"));
+        assert!(report.qualified && report.requirements_met && !report.conditional,"{id} -> {class}: {report:?}");
+        assert!(!report.checks.is_empty());
+        assert!(report.checks.iter().all(|c|c.satisfied==Some(true)),"{id} -> {class}: {report:?}");
+    }
+}
+
+#[test]
+fn wave12_feature_thresholds_and_advancement_schedules() {
+    let e=engine();
+    for (class,variable,milestones) in [
+        ("Green Star Adept","GreenStarAdeptSavvyCasterLevelBonus",vec![(1,1),(2,1),(3,2),(5,3),(7,4),(9,5),(10,5)]),
+        ("Green Star Adept","GreenStarAdeptDamageReductionAdamantine",vec![(1,1),(10,10)]),
+        ("Green Star Adept","GreenStarAdeptNaturalArmorBonus",vec![(1,2),(3,2),(4,4),(6,4),(7,6),(9,6),(10,8)]),
+        ("Green Star Adept","GreenStarAdeptStrBonus",vec![(1,2),(3,2),(4,4),(6,4),(7,6),(9,6),(10,8)]),
+        ("Green Star Adept","GreenStarAdeptEmeraldPerfectionConstruct",vec![(9,0),(10,1)]),
+        ("Silver Pyromancer","SilverPyromancerSacredFlameCasterLevelBonus",vec![(1,1),(5,1)]),
+        ("Silver Pyromancer","SilverPyromancerTurnUndeadStackLevel",vec![(1,0),(2,2),(5,5)]),
+        ("Silver Pyromancer","SilverPyromancerSmiteEvilUses",vec![(2,0),(3,1)]),
+        ("Silver Pyromancer","SilverPyromancerHolyFireSacredRatio",vec![(3,0),(4,50),(5,100)]),
+        ("Stormcaster","StormcasterThunderclapStunActive",vec![(1,1),(10,1)]),
+        ("Stormcaster","StormcasterStormSpellCasterLevelBonus",vec![(1,0),(2,1),(7,1),(8,2)]),
+        ("Stormcaster","StormcasterElectricityResistance",vec![(3,0),(4,10),(8,10),(9,30)]),
+        ("Stormcaster","StormcasterLordOfTheStormImmunity",vec![(9,0),(10,1)]),
+        ("Wavekeeper","WavekeeperChosenWatersBonus",vec![(1,2),(4,2),(5,4),(8,4),(9,6)]),
+        ("Wavekeeper","WavekeeperSwimSpeedFeet",vec![(1,0),(2,30)]),
+        ("Wavekeeper","WavekeeperMasterOfTheShoalsSpeedBonus",vec![(5,0),(6,10)]),
+        ("Wavekeeper","WavekeeperSeaChangeElementalActive",vec![(9,0),(10,1)]),
+        ("Dread Pirate","DreadPirateSeamanshipBonus",vec![(1,0),(2,2),(5,2),(6,4),(9,4),(10,6)]),
+        ("Dread Pirate","DreadPirateFearsomeReputationBonus",vec![(1,0),(2,2),(4,2),(5,4),(7,4),(8,6)]),
+        ("Dread Pirate","DreadPirateAcrobaticChargeActive",vec![(3,0),(4,1)]),
+        ("Dread Pirate","DreadPirateScourgeOfTheSeasActive",vec![(8,0),(9,1)]),
+        ("Dread Pirate","DreadPiratePirateKingLeadershipActive",vec![(9,0),(10,1)]),
+        ("Legendary Captain","LegendaryCaptainLeadershipScoreBonus",vec![(1,1),(2,1),(3,2),(5,3),(7,4),(9,5)]),
+        ("Legendary Captain","LegendaryCaptainSteadyStanceBonus",vec![(1,0),(2,2),(5,2),(6,4)]),
+        ("Legendary Captain","LegendaryCaptainLuckyRerollDailyUses",vec![(1,0),(2,1),(5,1),(6,2),(9,2),(10,3)]),
+        ("Legendary Captain","LegendaryCaptainAlbatrossCharmSaveBonus",vec![(3,0),(4,1)]),
+        ("Legendary Captain","LegendaryCaptainWindAtYourBackSpeedBonus",vec![(7,0),(8,10)]),
+        ("Bloodhound","BloodhoundMaxMarksCount",vec![(1,1),(3,1),(4,2),(7,2),(8,3)]),
+        ("Bloodhound","BloodhoundMarkBonus",vec![(1,1),(2,1),(3,2),(5,3),(7,4),(9,5)]),
+        ("Bloodhound","BloodhoundSwiftTrackerActive",vec![(1,0),(2,1)]),
+        ("Bloodhound","BloodhoundBringEmBackAliveNonlethalNoPenalty",vec![(2,0),(3,1)]),
+        ("Bloodhound","BloodhoundCripplingStrikeActive",vec![(9,0),(10,1)]),
+        ("Dark Hunter","DarkHunterStonecraftBonus",vec![(1,2),(5,2)]),
+        ("Dark Hunter","DarkHunterSneakAttackDice",vec![(1,0),(2,1),(4,1),(5,2)]),
+        ("Dark Hunter","DarkHunterDarkvisionRangeBonusFeet",vec![(2,0),(3,30)]),
+        ("Dark Hunter","DarkHunterDeathAttackActive",vec![(4,0),(5,1)]),
+        ("Brimstone Speaker","BrimstoneSpeakerDelightOfBrimstoneFireDice",vec![(1,1),(3,1),(4,2),(6,2),(7,3),(9,3),(10,4)]),
+        ("Brimstone Speaker","BrimstoneSpeakerTongueOfFireUses",vec![(1,0),(2,1),(4,1),(5,2),(7,2),(8,3)]),
+        ("Brimstone Speaker","BrimstoneSpeakerHeavenlyFireFlightActive",vec![(5,0),(6,1)]),
+        ("Brimstone Speaker","BrimstoneSpeakerSummonCriosphinxActive",vec![(9,0),(10,1)]),
+        ("Fiendbinder","FiendbinderBindFiendMaxCR",vec![(1,5),(10,14)]),
+        ("Fiendbinder","FiendbinderGiftOfTheFiendCount",vec![(1,0),(2,1),(4,1),(5,2),(7,2),(8,3)]),
+        ("Fiendbinder","FiendbinderCallForthFiendActive",vec![(3,0),(4,1)]),
+        ("Fiendbinder","FiendbinderSummonTormentedSoulUses",vec![(2,0),(3,1),(8,1),(9,2)]),
+        ("Fiendbinder","FiendbinderDoubleFiendBindActive",vec![(9,0),(10,1)]),
+    ] {
+        for (level,expected) in milestones {
+            assert_eq!(e.evaluate(&character(class,level)).variables.get(variable),Some(&expected),"{class} L{level}: {variable}");
+        }
+    }
+    for (class,levels,scope) in [
+        ("Green Star Adept",vec![2,4,6,8,10],"Arcane"),
+        ("Silver Pyromancer",(2..=5).collect(),"Arcane"),
+        ("Stormcaster",vec![1,2,3,4,6,7,8,9,10],"SPELLCASTER"),
+        ("Wavekeeper",(1..=10).collect(),"Divine"),
+    ] {
+        let advances=&e.pack.classes[class].level_spellcaster_advance;
+        assert_eq!(advances.keys().copied().collect::<Vec<_>>(),levels,"{class}");
+        assert!(advances.values().all(|ss|ss.len()==1 && ss[0].eq_ignore_ascii_case(scope)),"{class}");
+    }
+    for class in ["Dread Pirate","Legendary Captain","Bloodhound","Dark Hunter","Brimstone Speaker","Fiendbinder"] {
+        assert!(e.pack.classes[class].level_spellcaster_advance.is_empty(),"{class}");
+    }
+}
+
+#[test]
+fn wave12_additive_utterances_sources_and_feat_boundaries() {
+    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    let e=engine();
+    let module: serde_json::Value = serde_json::from_str(include_str!("../../../data/rules/minmax-builds.rules.json")).unwrap();
+    let wave: Vec<_> = module["rules"].as_array().unwrap().iter().filter(|r| r["source"].as_str().is_some_and(|s| s.ends_with("_w12"))).collect();
+    assert_eq!(wave.len(), 22);
+    assert_eq!(wave.iter().filter(|r| r["mechanics"]["kind"] == "class").count(), 10);
+    for source in ["car_w12","fn_w12","sw_w12","cad_w12","cw_w12","tom_w12","boed_w12","tob_w12","moi_w12","ua_w12","rotw_w12"] {
+        assert!(!module["sources"][source]["locator"].as_str().unwrap().is_empty());
+    }
+    let directory = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/rules");
+    for rule in wave {
+        let name = rule["name"].as_str().unwrap();
+        assert_eq!(rule["replaces_base"], false, "{name}");
+        let mut count = 0;
+        for entry in std::fs::read_dir(&directory).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|s| s == "json") {
+                let doc: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+                count += doc["rules"].as_array().map(|rs| rs.iter().filter(|r| r["name"] == name && r["mechanics"]["kind"] == rule["mechanics"]["kind"]).count()).unwrap_or(0);
+                if rule["mechanics"]["kind"] == "class" { count += usize::from(doc["class_profiles"].get(name).is_some()); }
+            }
+        }
+        assert_eq!(count,1,"{name} unique registration");
+        for entry in std::fs::read_dir(directory.join("../../../raw/pcgen-master/data/35e/wizards_of_the_coast/rsrd/basics")).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|s| s == "lst") {
+                for line in std::fs::read_to_string(path).unwrap().lines().filter(|l| !l.starts_with('#')) {
+                    assert!(!line.split('\t').next().unwrap_or("").trim_start_matches("CLASS:").eq_ignore_ascii_case(name),"{name} SRD collision");
+                }
+            }
+        }
+    }
+    for class in ["Brimstone Speaker","Fiendbinder"] {
+        let rule=module["rules"].as_array().unwrap().iter().find(|r|r["name"]==class).unwrap();
+        let modifier=rule["effects"].as_array().unwrap().iter().find(|e|e["action"]["action"]=="modify_variable").unwrap();
+        let action=&modifier["action"];
+        assert_eq!(action["names"],serde_json::json!(["TruenamerEvolvingMindKnown"]));
+        for key in ["bonus_type","stack_key","condition","source"] {assert!(action.get(key).is_some(),"{class}: {key}");}
+        for (level,added) in [(1,0),(2,1),(3,2),(4,3),(5,4),(6,4),(7,5),(8,6),(9,7),(10,8)] {
+            let mut d=character("Truenamer",5);
+            for n in 1..=level {d.advancement.push(AdvancementFrame::single(5+n,class,n,0,0));}
+            let snap=e.evaluate(&d);
+            assert!(snap.diagnostics.is_empty(),"{class} L{level}: {:?}",snap.diagnostics);
+            assert_eq!(snap.variables.get("TruenamerEvolvingMindKnown"),Some(&(5+added)),"{class} L{level}: adds instead of replaces");
+            assert_eq!(snap.variables.get("TruenamerCraftedToolKnown"),Some(&1));
+            assert_eq!(snap.variables.get("TruenamerPerfectedMapKnown"),Some(&0));
+            assert_eq!(snap.variables.get("TruenamerKnowledgeFocusBonus"),Some(&6));
+        }
+    }
+    let mut d=character("Truenamer",5);
+    d.advancement.push(AdvancementFrame::single(6,"Brimstone Speaker",1,0,0));
+    d.advancement.push(AdvancementFrame::single(7,"Fiendbinder",1,0,0));
+    assert_eq!(e.evaluate(&d).variables.get("TruenamerEvolvingMindKnown"),Some(&5),"Floor each class contribution independently");
+    for id in ["brimstone-fiendbinder-truenamer","fiendbinder-brimstone-overlord"] {
+        let case=MinMaxBuildCase::load(id).unwrap();
+        let d=case.character(20);
+        assert_eq!(e.evaluate(&d).variables.get("TruenamerEvolvingMindKnown"),Some(&17));
+        let mut baseline=d.materialized().unwrap();
+        baseline.advancement.retain(|f|f.character_level<=5);
+        assert_eq!(e.evaluate(&baseline).variables.get("TruenamerEvolvingMindKnown"),Some(&5));
+    }
+    let case=MinMaxBuildCase::load("dread-pirate-legendary-captain").unwrap();
+    let mut d=case.character(5).materialized().unwrap();
+    assert!(d.abilities.iter().any(|(_,name)|name=="Weapon Finesse"));
+    assert!(!case.feats.iter().any(|(_,name)|name=="Weapon Finesse"));
+    d.stats.insert("STR".into(),10);
+    d.stats.insert("DEX".into(),18);
+    d.equipment.push("Rapier".into());
+    let snapshot=e.evaluate(&d);
+    assert!(snapshot.diagnostics.is_empty(),"Actual Fighter bonus feat must not evaluate the obsolete unconditional SHIELDACCHECK formula: {:?}",snapshot.diagnostics);
+    let rapier=snapshot.equipment.iter().find(|item|item.name=="Rapier").unwrap().id.clone();
+    let queued=e.queue_weapon_finesse(&d,&rapier,true,2,"Wave 12 actual shield check penalty",true).unwrap();
+    assert_eq!(queued.state.tactics.next_weapon_finesse[&rapier].shield_check_penalty,2);
+    let case=MinMaxBuildCase::load("bloodhound-dark-hunter").unwrap();
+    let d=case.character(1);
+    assert!(pcgen_engine::apply_effects(&e.pack,&d).active_abilities.contains("track"));
+    assert!(!case.feats.iter().any(|(_,name)|name=="Track"));
+    for rule in module["rules"].as_array().unwrap().iter().filter(|r|r["source"].as_str().is_some_and(|s|s.ends_with("_w12")) && r["mechanics"]["kind"]=="feat") {
+        let name=rule["name"].as_str().unwrap();
+        let mut d=character("Rogue",20);
+        d.stats.insert("STR".into(),18);
+        d.skills.insert("Tumble".into(),10.0);
+        d.abilities=["Dodge","Underfoot Combat"].into_iter().filter(|n|*n!=name).map(|n|("FEAT".into(),n.into())).collect();
+        let positive=e.feat_acquisition(&d,name,20,true);
+        assert!(positive.iter().all(|p|p.status==pcgen_core::build::DecisionStatus::Satisfied),"{name}: {positive:?}");
+        d.abilities.push(("FEAT".into(),name.into()));
+        let snap=e.evaluate(&d);
+        for effect in rule["effects"].as_array().unwrap() {
+            let variable=effect["action"]["name"].as_str().unwrap();
+            let expected=effect["action"]["expression"].as_str().unwrap().parse::<i32>().unwrap();
+            assert_eq!(snap.variables.get(variable),Some(&expected),"{name}: {variable}");
+        }
+        d.abilities.retain(|(_,n)|n!=name);
+        if name=="Stone Power" {d.stats.insert("STR".into(),12);}
+        else if ["Underfoot Combat","Confound the Big Folk"].contains(&name) {d.skills.insert("Tumble".into(),9.0);}
+        else {continue;}
+        assert!(e.feat_acquisition(&d,name,20,true).iter().any(|p|p.status==pcgen_core::build::DecisionStatus::Failed),"{name}: insufficient stat/ranks");
+    }
+    for name in ["Purify Spell","Consecrate Spell"] {
+        let rule=module["rules"].as_array().unwrap().iter().find(|r|r["name"]==name).unwrap();
+        assert_eq!(rule["mechanics"]["types"],serde_json::json!(["Metamagic"]));
+    }
 }

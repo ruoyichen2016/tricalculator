@@ -705,6 +705,61 @@
       "title": "Player's Handbook II",
       "reference": "Print sourcebook: Player's Handbook II",
       "locator": "Fiery Fist p. 79; Ki Blast p. 80; "
+    },
+    "car_w12": {
+      "title": "Complete Arcane",
+      "reference": "Print sourcebook: Complete Arcane",
+      "locator": "Green Star Adept p. 41; "
+    },
+    "fn_w12": {
+      "title": "Five Nations",
+      "reference": "Print sourcebook: Five Nations",
+      "locator": "Silver Pyromancer p. 122; "
+    },
+    "sw_w12": {
+      "title": "Stormwrack",
+      "reference": "Print sourcebook: Stormwrack",
+      "locator": "Stormcaster p. 72; Wavekeeper p. 74; Legendary Captain p. 56; Storm Magic p. 93; "
+    },
+    "cad_w12": {
+      "title": "Complete Adventurer",
+      "reference": "Print sourcebook: Complete Adventurer",
+      "locator": "Dread Pirate p. 39; Bloodhound p. 28; "
+    },
+    "cw_w12": {
+      "title": "Complete Warrior",
+      "reference": "Print sourcebook: Complete Warrior",
+      "locator": "Dark Hunter p. 24; "
+    },
+    "tom_w12": {
+      "title": "Tome of Magic",
+      "reference": "Print sourcebook: Tome of Magic",
+      "locator": "Brimstone Speaker p. 221; Fiendbinder p. 226; Utterance Focus p. 216; Empower Utterance p. 214; Extend Utterance p. 214; Quicken Utterance p. 215; "
+    },
+    "boed_w12": {
+      "title": "Book of Exalted Deeds",
+      "reference": "Print sourcebook: Book of Exalted Deeds",
+      "locator": "Purify Spell p. 45; Consecrate Spell p. 42; "
+    },
+    "tob_w12": {
+      "title": "Tome of Battle",
+      "reference": "Print sourcebook: Tome of Battle",
+      "locator": "Stone Power p. 32; "
+    },
+    "moi_w12": {
+      "title": "Magic of Incarnum",
+      "reference": "Print sourcebook: Magic of Incarnum",
+      "locator": "Share Soulmeld p. 41; "
+    },
+    "ua_w12": {
+      "title": "Unearthed Arcana",
+      "reference": "Print sourcebook: Unearthed Arcana",
+      "locator": "Skill Knowledge p. 81; "
+    },
+    "rotw_w12": {
+      "title": "Races of the Wild",
+      "reference": "Print sourcebook: Races of the Wild",
+      "locator": "Underfoot Combat p. 152; Confound the Big Folk p. 153; "
     }
   },
   "rules": [
@@ -35908,6 +35963,3553 @@
             "line": null,
             "rule_id": "35e:ph2_w11:feat:ki_blast:kiblastforceorbdice",
             "reason": "Player's Handbook II p. 80"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:car_w12:class:green_star_adept",
+      "source": "car_w12",
+      "key": "Green Star Adept",
+      "name": "Green Star Adept",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Decipher Script",
+                "is_type": false,
+                "min_ranks": 2
+              },
+              {
+                "name": "Knowledge (Arcana)",
+                "is_type": false,
+                "min_ranks": 8
+              },
+              {
+                "name": "Knowledge (Architecture and Engineering)",
+                "is_type": false,
+                "min_ranks": 2
+              },
+              {
+                "name": "Spellcraft",
+                "is_type": false,
+                "min_ranks": 8
+              }
+            ],
+            "min_count": 4
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Combat Casting"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "spellcasting_level": {
+            "level": 1,
+            "scope": "arcane"
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "GreenStarAdeptSavvyCasterLevelBonus",
+            "expression": "floor((ClassLevel_green_20star_20adept+1)/2)"
+          },
+          "source": {
+            "source": "car_w12",
+            "line": null,
+            "rule_id": "35e:car_w12:class:green_star_adept:greenstaradeptsavvycasterlevelbonus",
+            "reason": "Complete Arcane p. 41"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "GreenStarAdeptDamageReductionAdamantine",
+            "expression": "ClassLevel_green_20star_20adept"
+          },
+          "source": {
+            "source": "car_w12",
+            "line": null,
+            "rule_id": "35e:car_w12:class:green_star_adept:greenstaradeptdamagereductionadamantine",
+            "reason": "Complete Arcane p. 41"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "GreenStarAdeptNaturalArmorBonus",
+            "expression": "floor((ClassLevel_green_20star_20adept+2)/3)*2"
+          },
+          "source": {
+            "source": "car_w12",
+            "line": null,
+            "rule_id": "35e:car_w12:class:green_star_adept:greenstaradeptnaturalarmorbonus",
+            "reason": "Complete Arcane p. 41"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "GreenStarAdeptStrBonus",
+            "expression": "floor((ClassLevel_green_20star_20adept+2)/3)*2"
+          },
+          "source": {
+            "source": "car_w12",
+            "line": null,
+            "rule_id": "35e:car_w12:class:green_star_adept:greenstaradeptstrbonus",
+            "reason": "Complete Arcane p. 41"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "GreenStarAdeptEmeraldPerfectionConstruct",
+            "expression": "if(ClassLevel_green_20star_20adept>=10,1,0)"
+          },
+          "source": {
+            "source": "car_w12",
+            "line": null,
+            "rule_id": "35e:car_w12:class:green_star_adept:greenstaradeptemeraldperfectionconstruct",
+            "reason": "Complete Arcane p. 41"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "good",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Climb",
+          "Concentration",
+          "TYPE.Craft",
+          "Decipher Script",
+          "Jump",
+          "Knowledge (Arcana)",
+          "Knowledge (Architecture and Engineering)",
+          "Knowledge (Geography)",
+          "Knowledge (History)",
+          "Knowledge (The Planes)",
+          "TYPE.Profession",
+          "Spellcraft"
+        ],
+        "advancement": [
+          {
+            "level": 2,
+            "scope": "arcane"
+          },
+          {
+            "level": 4,
+            "scope": "arcane"
+          },
+          {
+            "level": 6,
+            "scope": "arcane"
+          },
+          {
+            "level": 8,
+            "scope": "arcane"
+          },
+          {
+            "level": 10,
+            "scope": "arcane"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "GreenStarAdeptSavvyCasterLevelBonus",
+              "values": {
+                "value": "floor((CLASSLEVEL+1)/2)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "GreenStarAdeptDamageReductionAdamantine",
+              "values": {
+                "value": "CLASSLEVEL"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "GreenStarAdeptNaturalArmorBonus",
+              "values": {
+                "value": "floor((CLASSLEVEL+2)/3)*2"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "GreenStarAdeptStrBonus",
+              "values": {
+                "value": "floor((CLASSLEVEL+2)/3)*2"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "GreenStarAdeptEmeraldPerfectionConstruct",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Green Star Adept 1: Green Star Adept Savvy Caster Level Bonus, Green Star Adept Damage Reduction Adamantine, Green Star Adept Natural Armor Bonus, Green Star Adept Str Bonus, Green Star Adept Emerald Perfection Construct",
+              "summary": "Complete Arcane p. 41, level 1: GreenStarAdeptSavvyCasterLevelBonus = floor((1+1)/2); GreenStarAdeptDamageReductionAdamantine = 1; GreenStarAdeptNaturalArmorBonus = floor((1+2)/3)*2; GreenStarAdeptStrBonus = floor((1+2)/3)*2; GreenStarAdeptEmeraldPerfectionConstruct = if(1>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Starmetal consumption and construct transformation, natural armor and strength changes, adamantine DR and conditional savvy casting require explicit campaign, equipment and encounter evidence."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Green Star Adept 2: Green Star Adept Savvy Caster Level Bonus, Green Star Adept Damage Reduction Adamantine, Green Star Adept Natural Armor Bonus, Green Star Adept Str Bonus, Green Star Adept Emerald Perfection Construct / +1 arcane",
+              "summary": "Complete Arcane p. 41, level 2: GreenStarAdeptSavvyCasterLevelBonus = floor((2+1)/2); GreenStarAdeptDamageReductionAdamantine = 2; GreenStarAdeptNaturalArmorBonus = floor((2+2)/3)*2; GreenStarAdeptStrBonus = floor((2+2)/3)*2; GreenStarAdeptEmeraldPerfectionConstruct = if(2>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Starmetal consumption and construct transformation, natural armor and strength changes, adamantine DR and conditional savvy casting require explicit campaign, equipment and encounter evidence."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Green Star Adept 3: Green Star Adept Savvy Caster Level Bonus, Green Star Adept Damage Reduction Adamantine, Green Star Adept Natural Armor Bonus, Green Star Adept Str Bonus, Green Star Adept Emerald Perfection Construct",
+              "summary": "Complete Arcane p. 41, level 3: GreenStarAdeptSavvyCasterLevelBonus = floor((3+1)/2); GreenStarAdeptDamageReductionAdamantine = 3; GreenStarAdeptNaturalArmorBonus = floor((3+2)/3)*2; GreenStarAdeptStrBonus = floor((3+2)/3)*2; GreenStarAdeptEmeraldPerfectionConstruct = if(3>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Starmetal consumption and construct transformation, natural armor and strength changes, adamantine DR and conditional savvy casting require explicit campaign, equipment and encounter evidence."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Green Star Adept 4: Green Star Adept Savvy Caster Level Bonus, Green Star Adept Damage Reduction Adamantine, Green Star Adept Natural Armor Bonus, Green Star Adept Str Bonus, Green Star Adept Emerald Perfection Construct / +1 arcane",
+              "summary": "Complete Arcane p. 41, level 4: GreenStarAdeptSavvyCasterLevelBonus = floor((4+1)/2); GreenStarAdeptDamageReductionAdamantine = 4; GreenStarAdeptNaturalArmorBonus = floor((4+2)/3)*2; GreenStarAdeptStrBonus = floor((4+2)/3)*2; GreenStarAdeptEmeraldPerfectionConstruct = if(4>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Starmetal consumption and construct transformation, natural armor and strength changes, adamantine DR and conditional savvy casting require explicit campaign, equipment and encounter evidence."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Green Star Adept 5: Green Star Adept Savvy Caster Level Bonus, Green Star Adept Damage Reduction Adamantine, Green Star Adept Natural Armor Bonus, Green Star Adept Str Bonus, Green Star Adept Emerald Perfection Construct",
+              "summary": "Complete Arcane p. 41, level 5: GreenStarAdeptSavvyCasterLevelBonus = floor((5+1)/2); GreenStarAdeptDamageReductionAdamantine = 5; GreenStarAdeptNaturalArmorBonus = floor((5+2)/3)*2; GreenStarAdeptStrBonus = floor((5+2)/3)*2; GreenStarAdeptEmeraldPerfectionConstruct = if(5>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Starmetal consumption and construct transformation, natural armor and strength changes, adamantine DR and conditional savvy casting require explicit campaign, equipment and encounter evidence."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Green Star Adept 6: Green Star Adept Savvy Caster Level Bonus, Green Star Adept Damage Reduction Adamantine, Green Star Adept Natural Armor Bonus, Green Star Adept Str Bonus, Green Star Adept Emerald Perfection Construct / +1 arcane",
+              "summary": "Complete Arcane p. 41, level 6: GreenStarAdeptSavvyCasterLevelBonus = floor((6+1)/2); GreenStarAdeptDamageReductionAdamantine = 6; GreenStarAdeptNaturalArmorBonus = floor((6+2)/3)*2; GreenStarAdeptStrBonus = floor((6+2)/3)*2; GreenStarAdeptEmeraldPerfectionConstruct = if(6>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Starmetal consumption and construct transformation, natural armor and strength changes, adamantine DR and conditional savvy casting require explicit campaign, equipment and encounter evidence."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Green Star Adept 7: Green Star Adept Savvy Caster Level Bonus, Green Star Adept Damage Reduction Adamantine, Green Star Adept Natural Armor Bonus, Green Star Adept Str Bonus, Green Star Adept Emerald Perfection Construct",
+              "summary": "Complete Arcane p. 41, level 7: GreenStarAdeptSavvyCasterLevelBonus = floor((7+1)/2); GreenStarAdeptDamageReductionAdamantine = 7; GreenStarAdeptNaturalArmorBonus = floor((7+2)/3)*2; GreenStarAdeptStrBonus = floor((7+2)/3)*2; GreenStarAdeptEmeraldPerfectionConstruct = if(7>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Starmetal consumption and construct transformation, natural armor and strength changes, adamantine DR and conditional savvy casting require explicit campaign, equipment and encounter evidence."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Green Star Adept 8: Green Star Adept Savvy Caster Level Bonus, Green Star Adept Damage Reduction Adamantine, Green Star Adept Natural Armor Bonus, Green Star Adept Str Bonus, Green Star Adept Emerald Perfection Construct / +1 arcane",
+              "summary": "Complete Arcane p. 41, level 8: GreenStarAdeptSavvyCasterLevelBonus = floor((8+1)/2); GreenStarAdeptDamageReductionAdamantine = 8; GreenStarAdeptNaturalArmorBonus = floor((8+2)/3)*2; GreenStarAdeptStrBonus = floor((8+2)/3)*2; GreenStarAdeptEmeraldPerfectionConstruct = if(8>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Starmetal consumption and construct transformation, natural armor and strength changes, adamantine DR and conditional savvy casting require explicit campaign, equipment and encounter evidence."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Green Star Adept 9: Green Star Adept Savvy Caster Level Bonus, Green Star Adept Damage Reduction Adamantine, Green Star Adept Natural Armor Bonus, Green Star Adept Str Bonus, Green Star Adept Emerald Perfection Construct",
+              "summary": "Complete Arcane p. 41, level 9: GreenStarAdeptSavvyCasterLevelBonus = floor((9+1)/2); GreenStarAdeptDamageReductionAdamantine = 9; GreenStarAdeptNaturalArmorBonus = floor((9+2)/3)*2; GreenStarAdeptStrBonus = floor((9+2)/3)*2; GreenStarAdeptEmeraldPerfectionConstruct = if(9>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Starmetal consumption and construct transformation, natural armor and strength changes, adamantine DR and conditional savvy casting require explicit campaign, equipment and encounter evidence."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Green Star Adept 10: Green Star Adept Savvy Caster Level Bonus, Green Star Adept Damage Reduction Adamantine, Green Star Adept Natural Armor Bonus, Green Star Adept Str Bonus, Green Star Adept Emerald Perfection Construct / +1 arcane",
+              "summary": "Complete Arcane p. 41, level 10: GreenStarAdeptSavvyCasterLevelBonus = floor((10+1)/2); GreenStarAdeptDamageReductionAdamantine = 10; GreenStarAdeptNaturalArmorBonus = floor((10+2)/3)*2; GreenStarAdeptStrBonus = floor((10+2)/3)*2; GreenStarAdeptEmeraldPerfectionConstruct = if(10>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Starmetal consumption and construct transformation, natural armor and strength changes, adamantine DR and conditional savvy casting require explicit campaign, equipment and encounter evidence."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:fn_w12:class:silver_pyromancer",
+      "source": "fn_w12",
+      "key": "Silver Pyromancer",
+      "name": "Silver Pyromancer",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Religion)",
+                "is_type": false,
+                "min_ranks": 4
+              },
+              {
+                "name": "Knowledge (The Planes)",
+                "is_type": false,
+                "min_ranks": 2
+              },
+              {
+                "name": "Spellcraft",
+                "is_type": false,
+                "min_ranks": 8
+              }
+            ],
+            "min_count": 3
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Purify Spell"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "spellcasting_level": {
+            "level": 3,
+            "scope": "arcane"
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "SilverPyromancerSacredFlameCasterLevelBonus",
+            "expression": "if(ClassLevel_silver_20pyromancer>=1,1,0)"
+          },
+          "source": {
+            "source": "fn_w12",
+            "line": null,
+            "rule_id": "35e:fn_w12:class:silver_pyromancer:silverpyromancersacredflamecasterlevelbonus",
+            "reason": "Five Nations p. 122"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "SilverPyromancerTurnUndeadStackLevel",
+            "expression": "if(ClassLevel_silver_20pyromancer>=2,ClassLevel_silver_20pyromancer,0)"
+          },
+          "source": {
+            "source": "fn_w12",
+            "line": null,
+            "rule_id": "35e:fn_w12:class:silver_pyromancer:silverpyromancerturnundeadstacklevel",
+            "reason": "Five Nations p. 122"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "SilverPyromancerSmiteEvilUses",
+            "expression": "if(ClassLevel_silver_20pyromancer>=3,1,0)"
+          },
+          "source": {
+            "source": "fn_w12",
+            "line": null,
+            "rule_id": "35e:fn_w12:class:silver_pyromancer:silverpyromancersmiteeviluses",
+            "reason": "Five Nations p. 122"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "SilverPyromancerHolyFireSacredRatio",
+            "expression": "if(ClassLevel_silver_20pyromancer>=5,100,if(ClassLevel_silver_20pyromancer>=4,50,0))"
+          },
+          "source": {
+            "source": "fn_w12",
+            "line": null,
+            "rule_id": "35e:fn_w12:class:silver_pyromancer:silverpyromancerholyfiresacredratio",
+            "reason": "Five Nations p. 122"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 6,
+        "max_level": 5,
+        "prestige": true,
+        "attack": "half",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Concentration",
+          "TYPE.Craft",
+          "Diplomacy",
+          "Heal",
+          "Knowledge (Arcana)",
+          "Knowledge (Religion)",
+          "Knowledge (The Planes)",
+          "TYPE.Profession",
+          "Sense Motive",
+          "Spellcraft"
+        ],
+        "advancement": [
+          {
+            "level": 2,
+            "scope": "arcane"
+          },
+          {
+            "level": 3,
+            "scope": "arcane"
+          },
+          {
+            "level": 4,
+            "scope": "arcane"
+          },
+          {
+            "level": 5,
+            "scope": "arcane"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "SilverPyromancerSacredFlameCasterLevelBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=1,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "SilverPyromancerTurnUndeadStackLevel",
+              "values": {
+                "value": "if(CLASSLEVEL>=2,CLASSLEVEL,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "SilverPyromancerSmiteEvilUses",
+              "values": {
+                "value": "if(CLASSLEVEL>=3,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "SilverPyromancerHolyFireSacredRatio",
+              "values": {
+                "value": "if(CLASSLEVEL>=5,100,if(CLASSLEVEL>=4,50,0))"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Silver Pyromancer 1: Silver Pyromancer Sacred Flame Caster Level Bonus, Silver Pyromancer Turn Undead Stack Level, Silver Pyromancer Smite Evil Uses, Silver Pyromancer Holy Fire Sacred Ratio",
+              "summary": "Five Nations p. 122, level 1: SilverPyromancerSacredFlameCasterLevelBonus = if(1>=1,1,0); SilverPyromancerTurnUndeadStackLevel = if(1>=2,1,0); SilverPyromancerSmiteEvilUses = if(1>=3,1,0); SilverPyromancerHolyFireSacredRatio = if(1>=5,100,if(1>=4,50,0)).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Silver Flame membership, qualifying fire spells, sacred flame caster level, turning, smites and sacred damage conversion require explicit religious and encounter evidence."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Silver Pyromancer 2: Silver Pyromancer Sacred Flame Caster Level Bonus, Silver Pyromancer Turn Undead Stack Level, Silver Pyromancer Smite Evil Uses, Silver Pyromancer Holy Fire Sacred Ratio / +1 arcane",
+              "summary": "Five Nations p. 122, level 2: SilverPyromancerSacredFlameCasterLevelBonus = if(2>=1,1,0); SilverPyromancerTurnUndeadStackLevel = if(2>=2,2,0); SilverPyromancerSmiteEvilUses = if(2>=3,1,0); SilverPyromancerHolyFireSacredRatio = if(2>=5,100,if(2>=4,50,0)).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Silver Flame membership, qualifying fire spells, sacred flame caster level, turning, smites and sacred damage conversion require explicit religious and encounter evidence."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Silver Pyromancer 3: Silver Pyromancer Sacred Flame Caster Level Bonus, Silver Pyromancer Turn Undead Stack Level, Silver Pyromancer Smite Evil Uses, Silver Pyromancer Holy Fire Sacred Ratio / +1 arcane",
+              "summary": "Five Nations p. 122, level 3: SilverPyromancerSacredFlameCasterLevelBonus = if(3>=1,1,0); SilverPyromancerTurnUndeadStackLevel = if(3>=2,3,0); SilverPyromancerSmiteEvilUses = if(3>=3,1,0); SilverPyromancerHolyFireSacredRatio = if(3>=5,100,if(3>=4,50,0)).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Silver Flame membership, qualifying fire spells, sacred flame caster level, turning, smites and sacred damage conversion require explicit religious and encounter evidence."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Silver Pyromancer 4: Silver Pyromancer Sacred Flame Caster Level Bonus, Silver Pyromancer Turn Undead Stack Level, Silver Pyromancer Smite Evil Uses, Silver Pyromancer Holy Fire Sacred Ratio / +1 arcane",
+              "summary": "Five Nations p. 122, level 4: SilverPyromancerSacredFlameCasterLevelBonus = if(4>=1,1,0); SilverPyromancerTurnUndeadStackLevel = if(4>=2,4,0); SilverPyromancerSmiteEvilUses = if(4>=3,1,0); SilverPyromancerHolyFireSacredRatio = if(4>=5,100,if(4>=4,50,0)).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Silver Flame membership, qualifying fire spells, sacred flame caster level, turning, smites and sacred damage conversion require explicit religious and encounter evidence."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Silver Pyromancer 5: Silver Pyromancer Sacred Flame Caster Level Bonus, Silver Pyromancer Turn Undead Stack Level, Silver Pyromancer Smite Evil Uses, Silver Pyromancer Holy Fire Sacred Ratio / +1 arcane",
+              "summary": "Five Nations p. 122, level 5: SilverPyromancerSacredFlameCasterLevelBonus = if(5>=1,1,0); SilverPyromancerTurnUndeadStackLevel = if(5>=2,5,0); SilverPyromancerSmiteEvilUses = if(5>=3,1,0); SilverPyromancerHolyFireSacredRatio = if(5>=5,100,if(5>=4,50,0)).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Silver Flame membership, qualifying fire spells, sacred flame caster level, turning, smites and sacred damage conversion require explicit religious and encounter evidence."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:sw_w12:class:stormcaster",
+      "source": "sw_w12",
+      "key": "Stormcaster",
+      "name": "Stormcaster",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Concentration",
+                "is_type": false,
+                "min_ranks": 4
+              },
+              {
+                "name": "Knowledge (Nature)",
+                "is_type": false,
+                "min_ranks": 4
+              },
+              {
+                "name": "Spellcraft",
+                "is_type": false,
+                "min_ranks": 8
+              }
+            ],
+            "min_count": 3
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Storm Magic"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "spellcasting_level": {
+            "level": 3,
+            "scope": "any"
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "StormcasterThunderclapStunActive",
+            "expression": "if(ClassLevel_stormcaster>=1,1,0)"
+          },
+          "source": {
+            "source": "sw_w12",
+            "line": null,
+            "rule_id": "35e:sw_w12:class:stormcaster:stormcasterthunderclapstunactive",
+            "reason": "Stormwrack p. 72"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "StormcasterStormSpellCasterLevelBonus",
+            "expression": "if(ClassLevel_stormcaster>=8,2,if(ClassLevel_stormcaster>=2,1,0))"
+          },
+          "source": {
+            "source": "sw_w12",
+            "line": null,
+            "rule_id": "35e:sw_w12:class:stormcaster:stormcasterstormspellcasterlevelbonus",
+            "reason": "Stormwrack p. 72"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "StormcasterElectricityResistance",
+            "expression": "if(ClassLevel_stormcaster>=9,30,if(ClassLevel_stormcaster>=4,10,0))"
+          },
+          "source": {
+            "source": "sw_w12",
+            "line": null,
+            "rule_id": "35e:sw_w12:class:stormcaster:stormcasterelectricityresistance",
+            "reason": "Stormwrack p. 72"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "StormcasterLordOfTheStormImmunity",
+            "expression": "if(ClassLevel_stormcaster>=10,1,0)"
+          },
+          "source": {
+            "source": "sw_w12",
+            "line": null,
+            "rule_id": "35e:sw_w12:class:stormcaster:stormcasterlordofthestormimmunity",
+            "reason": "Stormwrack p. 72"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 6,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "good",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 4,
+        "class_skills": [
+          "Concentration",
+          "TYPE.Craft",
+          "Handle Animal",
+          "Knowledge (Arcana)",
+          "Knowledge (Geography)",
+          "Knowledge (Nature)",
+          "Knowledge (The Planes)",
+          "Listen",
+          "TYPE.Profession",
+          "Spellcraft",
+          "Spot",
+          "Survival",
+          "Swim"
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "any"
+          },
+          {
+            "level": 2,
+            "scope": "any"
+          },
+          {
+            "level": 3,
+            "scope": "any"
+          },
+          {
+            "level": 4,
+            "scope": "any"
+          },
+          {
+            "level": 6,
+            "scope": "any"
+          },
+          {
+            "level": 7,
+            "scope": "any"
+          },
+          {
+            "level": 8,
+            "scope": "any"
+          },
+          {
+            "level": 9,
+            "scope": "any"
+          },
+          {
+            "level": 10,
+            "scope": "any"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "StormcasterThunderclapStunActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=1,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "StormcasterStormSpellCasterLevelBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=8,2,if(CLASSLEVEL>=2,1,0))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "StormcasterElectricityResistance",
+              "values": {
+                "value": "if(CLASSLEVEL>=9,30,if(CLASSLEVEL>=4,10,0))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "StormcasterLordOfTheStormImmunity",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Stormcaster 1: Stormcaster Thunderclap Stun Active, Stormcaster Storm Spell Caster Level Bonus, Stormcaster Electricity Resistance, Stormcaster Lord Of The Storm Immunity / +1 any",
+              "summary": "Stormwrack p. 72, level 1: StormcasterThunderclapStunActive = if(1>=1,1,0); StormcasterStormSpellCasterLevelBonus = if(1>=8,2,if(1>=2,1,0)); StormcasterElectricityResistance = if(1>=9,30,if(1>=4,10,0)); StormcasterLordOfTheStormImmunity = if(1>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Thunderclap targets and saves, storm spell eligibility, weather caster level, resistance and storm immunity require actual spell and environmental context."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Stormcaster 2: Stormcaster Thunderclap Stun Active, Stormcaster Storm Spell Caster Level Bonus, Stormcaster Electricity Resistance, Stormcaster Lord Of The Storm Immunity / +1 any",
+              "summary": "Stormwrack p. 72, level 2: StormcasterThunderclapStunActive = if(2>=1,1,0); StormcasterStormSpellCasterLevelBonus = if(2>=8,2,if(2>=2,1,0)); StormcasterElectricityResistance = if(2>=9,30,if(2>=4,10,0)); StormcasterLordOfTheStormImmunity = if(2>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Thunderclap targets and saves, storm spell eligibility, weather caster level, resistance and storm immunity require actual spell and environmental context."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Stormcaster 3: Stormcaster Thunderclap Stun Active, Stormcaster Storm Spell Caster Level Bonus, Stormcaster Electricity Resistance, Stormcaster Lord Of The Storm Immunity / +1 any",
+              "summary": "Stormwrack p. 72, level 3: StormcasterThunderclapStunActive = if(3>=1,1,0); StormcasterStormSpellCasterLevelBonus = if(3>=8,2,if(3>=2,1,0)); StormcasterElectricityResistance = if(3>=9,30,if(3>=4,10,0)); StormcasterLordOfTheStormImmunity = if(3>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Thunderclap targets and saves, storm spell eligibility, weather caster level, resistance and storm immunity require actual spell and environmental context."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Stormcaster 4: Stormcaster Thunderclap Stun Active, Stormcaster Storm Spell Caster Level Bonus, Stormcaster Electricity Resistance, Stormcaster Lord Of The Storm Immunity / +1 any",
+              "summary": "Stormwrack p. 72, level 4: StormcasterThunderclapStunActive = if(4>=1,1,0); StormcasterStormSpellCasterLevelBonus = if(4>=8,2,if(4>=2,1,0)); StormcasterElectricityResistance = if(4>=9,30,if(4>=4,10,0)); StormcasterLordOfTheStormImmunity = if(4>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Thunderclap targets and saves, storm spell eligibility, weather caster level, resistance and storm immunity require actual spell and environmental context."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Stormcaster 5: Stormcaster Thunderclap Stun Active, Stormcaster Storm Spell Caster Level Bonus, Stormcaster Electricity Resistance, Stormcaster Lord Of The Storm Immunity",
+              "summary": "Stormwrack p. 72, level 5: StormcasterThunderclapStunActive = if(5>=1,1,0); StormcasterStormSpellCasterLevelBonus = if(5>=8,2,if(5>=2,1,0)); StormcasterElectricityResistance = if(5>=9,30,if(5>=4,10,0)); StormcasterLordOfTheStormImmunity = if(5>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Thunderclap targets and saves, storm spell eligibility, weather caster level, resistance and storm immunity require actual spell and environmental context."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Stormcaster 6: Stormcaster Thunderclap Stun Active, Stormcaster Storm Spell Caster Level Bonus, Stormcaster Electricity Resistance, Stormcaster Lord Of The Storm Immunity / +1 any",
+              "summary": "Stormwrack p. 72, level 6: StormcasterThunderclapStunActive = if(6>=1,1,0); StormcasterStormSpellCasterLevelBonus = if(6>=8,2,if(6>=2,1,0)); StormcasterElectricityResistance = if(6>=9,30,if(6>=4,10,0)); StormcasterLordOfTheStormImmunity = if(6>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Thunderclap targets and saves, storm spell eligibility, weather caster level, resistance and storm immunity require actual spell and environmental context."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Stormcaster 7: Stormcaster Thunderclap Stun Active, Stormcaster Storm Spell Caster Level Bonus, Stormcaster Electricity Resistance, Stormcaster Lord Of The Storm Immunity / +1 any",
+              "summary": "Stormwrack p. 72, level 7: StormcasterThunderclapStunActive = if(7>=1,1,0); StormcasterStormSpellCasterLevelBonus = if(7>=8,2,if(7>=2,1,0)); StormcasterElectricityResistance = if(7>=9,30,if(7>=4,10,0)); StormcasterLordOfTheStormImmunity = if(7>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Thunderclap targets and saves, storm spell eligibility, weather caster level, resistance and storm immunity require actual spell and environmental context."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Stormcaster 8: Stormcaster Thunderclap Stun Active, Stormcaster Storm Spell Caster Level Bonus, Stormcaster Electricity Resistance, Stormcaster Lord Of The Storm Immunity / +1 any",
+              "summary": "Stormwrack p. 72, level 8: StormcasterThunderclapStunActive = if(8>=1,1,0); StormcasterStormSpellCasterLevelBonus = if(8>=8,2,if(8>=2,1,0)); StormcasterElectricityResistance = if(8>=9,30,if(8>=4,10,0)); StormcasterLordOfTheStormImmunity = if(8>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Thunderclap targets and saves, storm spell eligibility, weather caster level, resistance and storm immunity require actual spell and environmental context."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Stormcaster 9: Stormcaster Thunderclap Stun Active, Stormcaster Storm Spell Caster Level Bonus, Stormcaster Electricity Resistance, Stormcaster Lord Of The Storm Immunity / +1 any",
+              "summary": "Stormwrack p. 72, level 9: StormcasterThunderclapStunActive = if(9>=1,1,0); StormcasterStormSpellCasterLevelBonus = if(9>=8,2,if(9>=2,1,0)); StormcasterElectricityResistance = if(9>=9,30,if(9>=4,10,0)); StormcasterLordOfTheStormImmunity = if(9>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Thunderclap targets and saves, storm spell eligibility, weather caster level, resistance and storm immunity require actual spell and environmental context."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Stormcaster 10: Stormcaster Thunderclap Stun Active, Stormcaster Storm Spell Caster Level Bonus, Stormcaster Electricity Resistance, Stormcaster Lord Of The Storm Immunity / +1 any",
+              "summary": "Stormwrack p. 72, level 10: StormcasterThunderclapStunActive = if(10>=1,1,0); StormcasterStormSpellCasterLevelBonus = if(10>=8,2,if(10>=2,1,0)); StormcasterElectricityResistance = if(10>=9,30,if(10>=4,10,0)); StormcasterLordOfTheStormImmunity = if(10>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Thunderclap targets and saves, storm spell eligibility, weather caster level, resistance and storm immunity require actual spell and environmental context."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:sw_w12:class:wavekeeper",
+      "source": "sw_w12",
+      "key": "Wavekeeper",
+      "name": "Wavekeeper",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Geography)",
+                "is_type": false,
+                "min_ranks": 4
+              },
+              {
+                "name": "Knowledge (Nature)",
+                "is_type": false,
+                "min_ranks": 8
+              },
+              {
+                "name": "Survival",
+                "is_type": false,
+                "min_ranks": 4
+              },
+              {
+                "name": "Swim",
+                "is_type": false,
+                "min_ranks": 8
+              }
+            ],
+            "min_count": 4
+          }
+        },
+        {
+          "spellcasting_level": {
+            "level": 2,
+            "scope": "divine"
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "WavekeeperChosenWatersBonus",
+            "expression": "floor((ClassLevel_wavekeeper+3)/4)*2"
+          },
+          "source": {
+            "source": "sw_w12",
+            "line": null,
+            "rule_id": "35e:sw_w12:class:wavekeeper:wavekeeperchosenwatersbonus",
+            "reason": "Stormwrack p. 74"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "WavekeeperSwimSpeedFeet",
+            "expression": "if(ClassLevel_wavekeeper>=2,30,0)"
+          },
+          "source": {
+            "source": "sw_w12",
+            "line": null,
+            "rule_id": "35e:sw_w12:class:wavekeeper:wavekeeperswimspeedfeet",
+            "reason": "Stormwrack p. 74"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "WavekeeperMasterOfTheShoalsSpeedBonus",
+            "expression": "if(ClassLevel_wavekeeper>=6,10,0)"
+          },
+          "source": {
+            "source": "sw_w12",
+            "line": null,
+            "rule_id": "35e:sw_w12:class:wavekeeper:wavekeepermasteroftheshoalsspeedbonus",
+            "reason": "Stormwrack p. 74"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "WavekeeperSeaChangeElementalActive",
+            "expression": "if(ClassLevel_wavekeeper>=10,1,0)"
+          },
+          "source": {
+            "source": "sw_w12",
+            "line": null,
+            "rule_id": "35e:sw_w12:class:wavekeeper:wavekeeperseachangeelementalactive",
+            "reason": "Stormwrack p. 74"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "good",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 4,
+        "class_skills": [
+          "Concentration",
+          "TYPE.Craft",
+          "Diplomacy",
+          "Handle Animal",
+          "Heal",
+          "Knowledge (Geography)",
+          "Knowledge (Nature)",
+          "Listen",
+          "TYPE.Profession",
+          "Spellcraft",
+          "Spot",
+          "Survival",
+          "Swim"
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "divine"
+          },
+          {
+            "level": 2,
+            "scope": "divine"
+          },
+          {
+            "level": 3,
+            "scope": "divine"
+          },
+          {
+            "level": 4,
+            "scope": "divine"
+          },
+          {
+            "level": 5,
+            "scope": "divine"
+          },
+          {
+            "level": 6,
+            "scope": "divine"
+          },
+          {
+            "level": 7,
+            "scope": "divine"
+          },
+          {
+            "level": 8,
+            "scope": "divine"
+          },
+          {
+            "level": 9,
+            "scope": "divine"
+          },
+          {
+            "level": 10,
+            "scope": "divine"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "WavekeeperChosenWatersBonus",
+              "values": {
+                "value": "floor((CLASSLEVEL+3)/4)*2"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "WavekeeperSwimSpeedFeet",
+              "values": {
+                "value": "if(CLASSLEVEL>=2,30,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "WavekeeperMasterOfTheShoalsSpeedBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=6,10,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "WavekeeperSeaChangeElementalActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Wavekeeper 1: Wavekeeper Chosen Waters Bonus, Wavekeeper Swim Speed Feet, Wavekeeper Master Of The Shoals Speed Bonus, Wavekeeper Sea Change Elemental Active / +1 divine",
+              "summary": "Stormwrack p. 74, level 1: WavekeeperChosenWatersBonus = floor((1+3)/4)*2; WavekeeperSwimSpeedFeet = if(1>=2,30,0); WavekeeperMasterOfTheShoalsSpeedBonus = if(1>=6,10,0); WavekeeperSeaChangeElementalActive = if(1>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen waters, swim and shoal movement, sea-change form and aquatic environmental effects require explicit terrain, form and encounter evidence."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Wavekeeper 2: Wavekeeper Chosen Waters Bonus, Wavekeeper Swim Speed Feet, Wavekeeper Master Of The Shoals Speed Bonus, Wavekeeper Sea Change Elemental Active / +1 divine",
+              "summary": "Stormwrack p. 74, level 2: WavekeeperChosenWatersBonus = floor((2+3)/4)*2; WavekeeperSwimSpeedFeet = if(2>=2,30,0); WavekeeperMasterOfTheShoalsSpeedBonus = if(2>=6,10,0); WavekeeperSeaChangeElementalActive = if(2>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen waters, swim and shoal movement, sea-change form and aquatic environmental effects require explicit terrain, form and encounter evidence."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Wavekeeper 3: Wavekeeper Chosen Waters Bonus, Wavekeeper Swim Speed Feet, Wavekeeper Master Of The Shoals Speed Bonus, Wavekeeper Sea Change Elemental Active / +1 divine",
+              "summary": "Stormwrack p. 74, level 3: WavekeeperChosenWatersBonus = floor((3+3)/4)*2; WavekeeperSwimSpeedFeet = if(3>=2,30,0); WavekeeperMasterOfTheShoalsSpeedBonus = if(3>=6,10,0); WavekeeperSeaChangeElementalActive = if(3>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen waters, swim and shoal movement, sea-change form and aquatic environmental effects require explicit terrain, form and encounter evidence."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Wavekeeper 4: Wavekeeper Chosen Waters Bonus, Wavekeeper Swim Speed Feet, Wavekeeper Master Of The Shoals Speed Bonus, Wavekeeper Sea Change Elemental Active / +1 divine",
+              "summary": "Stormwrack p. 74, level 4: WavekeeperChosenWatersBonus = floor((4+3)/4)*2; WavekeeperSwimSpeedFeet = if(4>=2,30,0); WavekeeperMasterOfTheShoalsSpeedBonus = if(4>=6,10,0); WavekeeperSeaChangeElementalActive = if(4>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen waters, swim and shoal movement, sea-change form and aquatic environmental effects require explicit terrain, form and encounter evidence."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Wavekeeper 5: Wavekeeper Chosen Waters Bonus, Wavekeeper Swim Speed Feet, Wavekeeper Master Of The Shoals Speed Bonus, Wavekeeper Sea Change Elemental Active / +1 divine",
+              "summary": "Stormwrack p. 74, level 5: WavekeeperChosenWatersBonus = floor((5+3)/4)*2; WavekeeperSwimSpeedFeet = if(5>=2,30,0); WavekeeperMasterOfTheShoalsSpeedBonus = if(5>=6,10,0); WavekeeperSeaChangeElementalActive = if(5>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen waters, swim and shoal movement, sea-change form and aquatic environmental effects require explicit terrain, form and encounter evidence."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Wavekeeper 6: Wavekeeper Chosen Waters Bonus, Wavekeeper Swim Speed Feet, Wavekeeper Master Of The Shoals Speed Bonus, Wavekeeper Sea Change Elemental Active / +1 divine",
+              "summary": "Stormwrack p. 74, level 6: WavekeeperChosenWatersBonus = floor((6+3)/4)*2; WavekeeperSwimSpeedFeet = if(6>=2,30,0); WavekeeperMasterOfTheShoalsSpeedBonus = if(6>=6,10,0); WavekeeperSeaChangeElementalActive = if(6>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen waters, swim and shoal movement, sea-change form and aquatic environmental effects require explicit terrain, form and encounter evidence."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Wavekeeper 7: Wavekeeper Chosen Waters Bonus, Wavekeeper Swim Speed Feet, Wavekeeper Master Of The Shoals Speed Bonus, Wavekeeper Sea Change Elemental Active / +1 divine",
+              "summary": "Stormwrack p. 74, level 7: WavekeeperChosenWatersBonus = floor((7+3)/4)*2; WavekeeperSwimSpeedFeet = if(7>=2,30,0); WavekeeperMasterOfTheShoalsSpeedBonus = if(7>=6,10,0); WavekeeperSeaChangeElementalActive = if(7>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen waters, swim and shoal movement, sea-change form and aquatic environmental effects require explicit terrain, form and encounter evidence."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Wavekeeper 8: Wavekeeper Chosen Waters Bonus, Wavekeeper Swim Speed Feet, Wavekeeper Master Of The Shoals Speed Bonus, Wavekeeper Sea Change Elemental Active / +1 divine",
+              "summary": "Stormwrack p. 74, level 8: WavekeeperChosenWatersBonus = floor((8+3)/4)*2; WavekeeperSwimSpeedFeet = if(8>=2,30,0); WavekeeperMasterOfTheShoalsSpeedBonus = if(8>=6,10,0); WavekeeperSeaChangeElementalActive = if(8>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen waters, swim and shoal movement, sea-change form and aquatic environmental effects require explicit terrain, form and encounter evidence."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Wavekeeper 9: Wavekeeper Chosen Waters Bonus, Wavekeeper Swim Speed Feet, Wavekeeper Master Of The Shoals Speed Bonus, Wavekeeper Sea Change Elemental Active / +1 divine",
+              "summary": "Stormwrack p. 74, level 9: WavekeeperChosenWatersBonus = floor((9+3)/4)*2; WavekeeperSwimSpeedFeet = if(9>=2,30,0); WavekeeperMasterOfTheShoalsSpeedBonus = if(9>=6,10,0); WavekeeperSeaChangeElementalActive = if(9>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen waters, swim and shoal movement, sea-change form and aquatic environmental effects require explicit terrain, form and encounter evidence."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Wavekeeper 10: Wavekeeper Chosen Waters Bonus, Wavekeeper Swim Speed Feet, Wavekeeper Master Of The Shoals Speed Bonus, Wavekeeper Sea Change Elemental Active / +1 divine",
+              "summary": "Stormwrack p. 74, level 10: WavekeeperChosenWatersBonus = floor((10+3)/4)*2; WavekeeperSwimSpeedFeet = if(10>=2,30,0); WavekeeperMasterOfTheShoalsSpeedBonus = if(10>=6,10,0); WavekeeperSeaChangeElementalActive = if(10>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen waters, swim and shoal movement, sea-change form and aquatic environmental effects require explicit terrain, form and encounter evidence."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:cad_w12:class:dread_pirate",
+      "source": "cad_w12",
+      "key": "Dread Pirate",
+      "name": "Dread Pirate",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 4
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Appraise",
+                "is_type": false,
+                "min_ranks": 8
+              },
+              {
+                "name": "Balance",
+                "is_type": false,
+                "min_ranks": 4
+              },
+              {
+                "name": "Climb",
+                "is_type": false,
+                "min_ranks": 4
+              },
+              {
+                "name": "Swim",
+                "is_type": false,
+                "min_ranks": 4
+              },
+              {
+                "name": "Use Rope",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 5
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Quick Draw"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Two-Weapon Fighting"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "DreadPirateSeamanshipBonus",
+            "expression": "floor((ClassLevel_dread_20pirate+2)/4)*2"
+          },
+          "source": {
+            "source": "cad_w12",
+            "line": null,
+            "rule_id": "35e:cad_w12:class:dread_pirate:dreadpirateseamanshipbonus",
+            "reason": "Complete Adventurer p. 39"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "DreadPirateFearsomeReputationBonus",
+            "expression": "floor((ClassLevel_dread_20pirate+1)/3)*2"
+          },
+          "source": {
+            "source": "cad_w12",
+            "line": null,
+            "rule_id": "35e:cad_w12:class:dread_pirate:dreadpiratefearsomereputationbonus",
+            "reason": "Complete Adventurer p. 39"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "DreadPirateAcrobaticChargeActive",
+            "expression": "if(ClassLevel_dread_20pirate>=4,1,0)"
+          },
+          "source": {
+            "source": "cad_w12",
+            "line": null,
+            "rule_id": "35e:cad_w12:class:dread_pirate:dreadpirateacrobaticchargeactive",
+            "reason": "Complete Adventurer p. 39"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "DreadPirateScourgeOfTheSeasActive",
+            "expression": "if(ClassLevel_dread_20pirate>=9,1,0)"
+          },
+          "source": {
+            "source": "cad_w12",
+            "line": null,
+            "rule_id": "35e:cad_w12:class:dread_pirate:dreadpiratescourgeoftheseasactive",
+            "reason": "Complete Adventurer p. 39"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "DreadPiratePirateKingLeadershipActive",
+            "expression": "if(ClassLevel_dread_20pirate>=10,1,0)"
+          },
+          "source": {
+            "source": "cad_w12",
+            "line": null,
+            "rule_id": "35e:cad_w12:class:dread_pirate:dreadpiratepiratekingleadershipactive",
+            "reason": "Complete Adventurer p. 39"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "full",
+        "fortitude": "poor",
+        "reflex": "good",
+        "will": "poor",
+        "skill_points": 6,
+        "class_skills": [
+          "Appraise",
+          "Balance",
+          "Bluff",
+          "Climb",
+          "TYPE.Craft",
+          "Decipher Script",
+          "Diplomacy",
+          "Disguise",
+          "Escape Artist",
+          "Gather Information",
+          "Hide",
+          "Intimidate",
+          "Jump",
+          "Knowledge (Geography)",
+          "Knowledge (Local)",
+          "Listen",
+          "Move Silently",
+          "Open Lock",
+          "TYPE.Perform",
+          "TYPE.Profession",
+          "Search",
+          "Sense Motive",
+          "Sleight of Hand",
+          "Spot",
+          "Survival",
+          "Swim",
+          "Tumble",
+          "Use Rope"
+        ],
+        "advancement": [],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "DreadPirateSeamanshipBonus",
+              "values": {
+                "value": "floor((CLASSLEVEL+2)/4)*2"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "DreadPirateFearsomeReputationBonus",
+              "values": {
+                "value": "floor((CLASSLEVEL+1)/3)*2"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "DreadPirateAcrobaticChargeActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=4,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "DreadPirateScourgeOfTheSeasActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=9,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "DreadPiratePirateKingLeadershipActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Dread Pirate 1: Dread Pirate Seamanship Bonus, Dread Pirate Fearsome Reputation Bonus, Dread Pirate Acrobatic Charge Active, Dread Pirate Scourge Of The Seas Active, Dread Pirate Pirate King Leadership Active",
+              "summary": "Complete Adventurer p. 39, level 1: DreadPirateSeamanshipBonus = floor((1+2)/4)*2; DreadPirateFearsomeReputationBonus = floor((1+1)/3)*2; DreadPirateAcrobaticChargeActive = if(1>=4,1,0); DreadPirateScourgeOfTheSeasActive = if(1>=9,1,0); DreadPiratePirateKingLeadershipActive = if(1>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ship ownership and crew reputation, acrobatic charges, fear targets and pirate leadership require actual campaign assets and encounter resolution."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Dread Pirate 2: Dread Pirate Seamanship Bonus, Dread Pirate Fearsome Reputation Bonus, Dread Pirate Acrobatic Charge Active, Dread Pirate Scourge Of The Seas Active, Dread Pirate Pirate King Leadership Active",
+              "summary": "Complete Adventurer p. 39, level 2: DreadPirateSeamanshipBonus = floor((2+2)/4)*2; DreadPirateFearsomeReputationBonus = floor((2+1)/3)*2; DreadPirateAcrobaticChargeActive = if(2>=4,1,0); DreadPirateScourgeOfTheSeasActive = if(2>=9,1,0); DreadPiratePirateKingLeadershipActive = if(2>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ship ownership and crew reputation, acrobatic charges, fear targets and pirate leadership require actual campaign assets and encounter resolution."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Dread Pirate 3: Dread Pirate Seamanship Bonus, Dread Pirate Fearsome Reputation Bonus, Dread Pirate Acrobatic Charge Active, Dread Pirate Scourge Of The Seas Active, Dread Pirate Pirate King Leadership Active",
+              "summary": "Complete Adventurer p. 39, level 3: DreadPirateSeamanshipBonus = floor((3+2)/4)*2; DreadPirateFearsomeReputationBonus = floor((3+1)/3)*2; DreadPirateAcrobaticChargeActive = if(3>=4,1,0); DreadPirateScourgeOfTheSeasActive = if(3>=9,1,0); DreadPiratePirateKingLeadershipActive = if(3>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ship ownership and crew reputation, acrobatic charges, fear targets and pirate leadership require actual campaign assets and encounter resolution."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Dread Pirate 4: Dread Pirate Seamanship Bonus, Dread Pirate Fearsome Reputation Bonus, Dread Pirate Acrobatic Charge Active, Dread Pirate Scourge Of The Seas Active, Dread Pirate Pirate King Leadership Active",
+              "summary": "Complete Adventurer p. 39, level 4: DreadPirateSeamanshipBonus = floor((4+2)/4)*2; DreadPirateFearsomeReputationBonus = floor((4+1)/3)*2; DreadPirateAcrobaticChargeActive = if(4>=4,1,0); DreadPirateScourgeOfTheSeasActive = if(4>=9,1,0); DreadPiratePirateKingLeadershipActive = if(4>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ship ownership and crew reputation, acrobatic charges, fear targets and pirate leadership require actual campaign assets and encounter resolution."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Dread Pirate 5: Dread Pirate Seamanship Bonus, Dread Pirate Fearsome Reputation Bonus, Dread Pirate Acrobatic Charge Active, Dread Pirate Scourge Of The Seas Active, Dread Pirate Pirate King Leadership Active",
+              "summary": "Complete Adventurer p. 39, level 5: DreadPirateSeamanshipBonus = floor((5+2)/4)*2; DreadPirateFearsomeReputationBonus = floor((5+1)/3)*2; DreadPirateAcrobaticChargeActive = if(5>=4,1,0); DreadPirateScourgeOfTheSeasActive = if(5>=9,1,0); DreadPiratePirateKingLeadershipActive = if(5>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ship ownership and crew reputation, acrobatic charges, fear targets and pirate leadership require actual campaign assets and encounter resolution."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Dread Pirate 6: Dread Pirate Seamanship Bonus, Dread Pirate Fearsome Reputation Bonus, Dread Pirate Acrobatic Charge Active, Dread Pirate Scourge Of The Seas Active, Dread Pirate Pirate King Leadership Active",
+              "summary": "Complete Adventurer p. 39, level 6: DreadPirateSeamanshipBonus = floor((6+2)/4)*2; DreadPirateFearsomeReputationBonus = floor((6+1)/3)*2; DreadPirateAcrobaticChargeActive = if(6>=4,1,0); DreadPirateScourgeOfTheSeasActive = if(6>=9,1,0); DreadPiratePirateKingLeadershipActive = if(6>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ship ownership and crew reputation, acrobatic charges, fear targets and pirate leadership require actual campaign assets and encounter resolution."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Dread Pirate 7: Dread Pirate Seamanship Bonus, Dread Pirate Fearsome Reputation Bonus, Dread Pirate Acrobatic Charge Active, Dread Pirate Scourge Of The Seas Active, Dread Pirate Pirate King Leadership Active",
+              "summary": "Complete Adventurer p. 39, level 7: DreadPirateSeamanshipBonus = floor((7+2)/4)*2; DreadPirateFearsomeReputationBonus = floor((7+1)/3)*2; DreadPirateAcrobaticChargeActive = if(7>=4,1,0); DreadPirateScourgeOfTheSeasActive = if(7>=9,1,0); DreadPiratePirateKingLeadershipActive = if(7>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ship ownership and crew reputation, acrobatic charges, fear targets and pirate leadership require actual campaign assets and encounter resolution."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Dread Pirate 8: Dread Pirate Seamanship Bonus, Dread Pirate Fearsome Reputation Bonus, Dread Pirate Acrobatic Charge Active, Dread Pirate Scourge Of The Seas Active, Dread Pirate Pirate King Leadership Active",
+              "summary": "Complete Adventurer p. 39, level 8: DreadPirateSeamanshipBonus = floor((8+2)/4)*2; DreadPirateFearsomeReputationBonus = floor((8+1)/3)*2; DreadPirateAcrobaticChargeActive = if(8>=4,1,0); DreadPirateScourgeOfTheSeasActive = if(8>=9,1,0); DreadPiratePirateKingLeadershipActive = if(8>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ship ownership and crew reputation, acrobatic charges, fear targets and pirate leadership require actual campaign assets and encounter resolution."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Dread Pirate 9: Dread Pirate Seamanship Bonus, Dread Pirate Fearsome Reputation Bonus, Dread Pirate Acrobatic Charge Active, Dread Pirate Scourge Of The Seas Active, Dread Pirate Pirate King Leadership Active",
+              "summary": "Complete Adventurer p. 39, level 9: DreadPirateSeamanshipBonus = floor((9+2)/4)*2; DreadPirateFearsomeReputationBonus = floor((9+1)/3)*2; DreadPirateAcrobaticChargeActive = if(9>=4,1,0); DreadPirateScourgeOfTheSeasActive = if(9>=9,1,0); DreadPiratePirateKingLeadershipActive = if(9>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ship ownership and crew reputation, acrobatic charges, fear targets and pirate leadership require actual campaign assets and encounter resolution."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Dread Pirate 10: Dread Pirate Seamanship Bonus, Dread Pirate Fearsome Reputation Bonus, Dread Pirate Acrobatic Charge Active, Dread Pirate Scourge Of The Seas Active, Dread Pirate Pirate King Leadership Active",
+              "summary": "Complete Adventurer p. 39, level 10: DreadPirateSeamanshipBonus = floor((10+2)/4)*2; DreadPirateFearsomeReputationBonus = floor((10+1)/3)*2; DreadPirateAcrobaticChargeActive = if(10>=4,1,0); DreadPirateScourgeOfTheSeasActive = if(10>=9,1,0); DreadPiratePirateKingLeadershipActive = if(10>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ship ownership and crew reputation, acrobatic charges, fear targets and pirate leadership require actual campaign assets and encounter resolution."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:sw_w12:class:legendary_captain",
+      "source": "sw_w12",
+      "key": "Legendary Captain",
+      "name": "Legendary Captain",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 4
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Diplomacy",
+                "is_type": false,
+                "min_ranks": 4
+              },
+              {
+                "name": "Knowledge (Geography)",
+                "is_type": false,
+                "min_ranks": 4
+              },
+              {
+                "name": "Swim",
+                "is_type": false,
+                "min_ranks": 4
+              },
+              {
+                "name": "Use Rope",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 4
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Leadership"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "LegendaryCaptainLeadershipScoreBonus",
+            "expression": "floor((ClassLevel_legendary_20captain+1)/2)"
+          },
+          "source": {
+            "source": "sw_w12",
+            "line": null,
+            "rule_id": "35e:sw_w12:class:legendary_captain:legendarycaptainleadershipscorebonus",
+            "reason": "Stormwrack p. 56"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "LegendaryCaptainSteadyStanceBonus",
+            "expression": "if(ClassLevel_legendary_20captain>=6,4,if(ClassLevel_legendary_20captain>=2,2,0))"
+          },
+          "source": {
+            "source": "sw_w12",
+            "line": null,
+            "rule_id": "35e:sw_w12:class:legendary_captain:legendarycaptainsteadystancebonus",
+            "reason": "Stormwrack p. 56"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "LegendaryCaptainLuckyRerollDailyUses",
+            "expression": "floor((ClassLevel_legendary_20captain+2)/4)"
+          },
+          "source": {
+            "source": "sw_w12",
+            "line": null,
+            "rule_id": "35e:sw_w12:class:legendary_captain:legendarycaptainluckyrerolldailyuses",
+            "reason": "Stormwrack p. 56"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "LegendaryCaptainAlbatrossCharmSaveBonus",
+            "expression": "if(ClassLevel_legendary_20captain>=4,1,0)"
+          },
+          "source": {
+            "source": "sw_w12",
+            "line": null,
+            "rule_id": "35e:sw_w12:class:legendary_captain:legendarycaptainalbatrosscharmsavebonus",
+            "reason": "Stormwrack p. 56"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "LegendaryCaptainWindAtYourBackSpeedBonus",
+            "expression": "if(ClassLevel_legendary_20captain>=8,10,0)"
+          },
+          "source": {
+            "source": "sw_w12",
+            "line": null,
+            "rule_id": "35e:sw_w12:class:legendary_captain:legendarycaptainwindatyourbackspeedbonus",
+            "reason": "Stormwrack p. 56"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "good",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 4,
+        "class_skills": [
+          "Appraise",
+          "Balance",
+          "Bluff",
+          "Climb",
+          "TYPE.Craft",
+          "Diplomacy",
+          "Gather Information",
+          "Intimidate",
+          "Jump",
+          "Knowledge (Geography)",
+          "Knowledge (History)",
+          "Knowledge (Local)",
+          "Knowledge (Nature)",
+          "Knowledge (Nobility and Royalty)",
+          "TYPE.Profession",
+          "Sense Motive",
+          "Spot",
+          "Survival",
+          "Swim",
+          "Use Rope"
+        ],
+        "advancement": [],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "LegendaryCaptainLeadershipScoreBonus",
+              "values": {
+                "value": "floor((CLASSLEVEL+1)/2)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "LegendaryCaptainSteadyStanceBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=6,4,if(CLASSLEVEL>=2,2,0))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "LegendaryCaptainLuckyRerollDailyUses",
+              "values": {
+                "value": "floor((CLASSLEVEL+2)/4)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "LegendaryCaptainAlbatrossCharmSaveBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=4,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "LegendaryCaptainWindAtYourBackSpeedBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=8,10,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Legendary Captain 1: Legendary Captain Leadership Score Bonus, Legendary Captain Steady Stance Bonus, Legendary Captain Lucky Reroll Daily Uses, Legendary Captain Albatross Charm Save Bonus, Legendary Captain Wind At Your Back Speed Bonus",
+              "summary": "Stormwrack p. 56, level 1: LegendaryCaptainLeadershipScoreBonus = floor((1+1)/2); LegendaryCaptainSteadyStanceBonus = if(1>=6,4,if(1>=2,2,0)); LegendaryCaptainLuckyRerollDailyUses = floor((1+2)/4); LegendaryCaptainAlbatrossCharmSaveBonus = if(1>=4,1,0); LegendaryCaptainWindAtYourBackSpeedBonus = if(1>=8,10,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Crew and ship identity, leadership cohorts, reroll expenditure, balance, charm saves and favorable winds require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Legendary Captain 2: Legendary Captain Leadership Score Bonus, Legendary Captain Steady Stance Bonus, Legendary Captain Lucky Reroll Daily Uses, Legendary Captain Albatross Charm Save Bonus, Legendary Captain Wind At Your Back Speed Bonus",
+              "summary": "Stormwrack p. 56, level 2: LegendaryCaptainLeadershipScoreBonus = floor((2+1)/2); LegendaryCaptainSteadyStanceBonus = if(2>=6,4,if(2>=2,2,0)); LegendaryCaptainLuckyRerollDailyUses = floor((2+2)/4); LegendaryCaptainAlbatrossCharmSaveBonus = if(2>=4,1,0); LegendaryCaptainWindAtYourBackSpeedBonus = if(2>=8,10,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Crew and ship identity, leadership cohorts, reroll expenditure, balance, charm saves and favorable winds require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Legendary Captain 3: Legendary Captain Leadership Score Bonus, Legendary Captain Steady Stance Bonus, Legendary Captain Lucky Reroll Daily Uses, Legendary Captain Albatross Charm Save Bonus, Legendary Captain Wind At Your Back Speed Bonus",
+              "summary": "Stormwrack p. 56, level 3: LegendaryCaptainLeadershipScoreBonus = floor((3+1)/2); LegendaryCaptainSteadyStanceBonus = if(3>=6,4,if(3>=2,2,0)); LegendaryCaptainLuckyRerollDailyUses = floor((3+2)/4); LegendaryCaptainAlbatrossCharmSaveBonus = if(3>=4,1,0); LegendaryCaptainWindAtYourBackSpeedBonus = if(3>=8,10,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Crew and ship identity, leadership cohorts, reroll expenditure, balance, charm saves and favorable winds require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Legendary Captain 4: Legendary Captain Leadership Score Bonus, Legendary Captain Steady Stance Bonus, Legendary Captain Lucky Reroll Daily Uses, Legendary Captain Albatross Charm Save Bonus, Legendary Captain Wind At Your Back Speed Bonus",
+              "summary": "Stormwrack p. 56, level 4: LegendaryCaptainLeadershipScoreBonus = floor((4+1)/2); LegendaryCaptainSteadyStanceBonus = if(4>=6,4,if(4>=2,2,0)); LegendaryCaptainLuckyRerollDailyUses = floor((4+2)/4); LegendaryCaptainAlbatrossCharmSaveBonus = if(4>=4,1,0); LegendaryCaptainWindAtYourBackSpeedBonus = if(4>=8,10,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Crew and ship identity, leadership cohorts, reroll expenditure, balance, charm saves and favorable winds require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Legendary Captain 5: Legendary Captain Leadership Score Bonus, Legendary Captain Steady Stance Bonus, Legendary Captain Lucky Reroll Daily Uses, Legendary Captain Albatross Charm Save Bonus, Legendary Captain Wind At Your Back Speed Bonus",
+              "summary": "Stormwrack p. 56, level 5: LegendaryCaptainLeadershipScoreBonus = floor((5+1)/2); LegendaryCaptainSteadyStanceBonus = if(5>=6,4,if(5>=2,2,0)); LegendaryCaptainLuckyRerollDailyUses = floor((5+2)/4); LegendaryCaptainAlbatrossCharmSaveBonus = if(5>=4,1,0); LegendaryCaptainWindAtYourBackSpeedBonus = if(5>=8,10,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Crew and ship identity, leadership cohorts, reroll expenditure, balance, charm saves and favorable winds require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Legendary Captain 6: Legendary Captain Leadership Score Bonus, Legendary Captain Steady Stance Bonus, Legendary Captain Lucky Reroll Daily Uses, Legendary Captain Albatross Charm Save Bonus, Legendary Captain Wind At Your Back Speed Bonus",
+              "summary": "Stormwrack p. 56, level 6: LegendaryCaptainLeadershipScoreBonus = floor((6+1)/2); LegendaryCaptainSteadyStanceBonus = if(6>=6,4,if(6>=2,2,0)); LegendaryCaptainLuckyRerollDailyUses = floor((6+2)/4); LegendaryCaptainAlbatrossCharmSaveBonus = if(6>=4,1,0); LegendaryCaptainWindAtYourBackSpeedBonus = if(6>=8,10,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Crew and ship identity, leadership cohorts, reroll expenditure, balance, charm saves and favorable winds require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Legendary Captain 7: Legendary Captain Leadership Score Bonus, Legendary Captain Steady Stance Bonus, Legendary Captain Lucky Reroll Daily Uses, Legendary Captain Albatross Charm Save Bonus, Legendary Captain Wind At Your Back Speed Bonus",
+              "summary": "Stormwrack p. 56, level 7: LegendaryCaptainLeadershipScoreBonus = floor((7+1)/2); LegendaryCaptainSteadyStanceBonus = if(7>=6,4,if(7>=2,2,0)); LegendaryCaptainLuckyRerollDailyUses = floor((7+2)/4); LegendaryCaptainAlbatrossCharmSaveBonus = if(7>=4,1,0); LegendaryCaptainWindAtYourBackSpeedBonus = if(7>=8,10,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Crew and ship identity, leadership cohorts, reroll expenditure, balance, charm saves and favorable winds require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Legendary Captain 8: Legendary Captain Leadership Score Bonus, Legendary Captain Steady Stance Bonus, Legendary Captain Lucky Reroll Daily Uses, Legendary Captain Albatross Charm Save Bonus, Legendary Captain Wind At Your Back Speed Bonus",
+              "summary": "Stormwrack p. 56, level 8: LegendaryCaptainLeadershipScoreBonus = floor((8+1)/2); LegendaryCaptainSteadyStanceBonus = if(8>=6,4,if(8>=2,2,0)); LegendaryCaptainLuckyRerollDailyUses = floor((8+2)/4); LegendaryCaptainAlbatrossCharmSaveBonus = if(8>=4,1,0); LegendaryCaptainWindAtYourBackSpeedBonus = if(8>=8,10,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Crew and ship identity, leadership cohorts, reroll expenditure, balance, charm saves and favorable winds require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Legendary Captain 9: Legendary Captain Leadership Score Bonus, Legendary Captain Steady Stance Bonus, Legendary Captain Lucky Reroll Daily Uses, Legendary Captain Albatross Charm Save Bonus, Legendary Captain Wind At Your Back Speed Bonus",
+              "summary": "Stormwrack p. 56, level 9: LegendaryCaptainLeadershipScoreBonus = floor((9+1)/2); LegendaryCaptainSteadyStanceBonus = if(9>=6,4,if(9>=2,2,0)); LegendaryCaptainLuckyRerollDailyUses = floor((9+2)/4); LegendaryCaptainAlbatrossCharmSaveBonus = if(9>=4,1,0); LegendaryCaptainWindAtYourBackSpeedBonus = if(9>=8,10,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Crew and ship identity, leadership cohorts, reroll expenditure, balance, charm saves and favorable winds require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Legendary Captain 10: Legendary Captain Leadership Score Bonus, Legendary Captain Steady Stance Bonus, Legendary Captain Lucky Reroll Daily Uses, Legendary Captain Albatross Charm Save Bonus, Legendary Captain Wind At Your Back Speed Bonus",
+              "summary": "Stormwrack p. 56, level 10: LegendaryCaptainLeadershipScoreBonus = floor((10+1)/2); LegendaryCaptainSteadyStanceBonus = if(10>=6,4,if(10>=2,2,0)); LegendaryCaptainLuckyRerollDailyUses = floor((10+2)/4); LegendaryCaptainAlbatrossCharmSaveBonus = if(10>=4,1,0); LegendaryCaptainWindAtYourBackSpeedBonus = if(10>=8,10,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Crew and ship identity, leadership cohorts, reroll expenditure, balance, charm saves and favorable winds require explicit choices and encounter context."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:cad_w12:class:bloodhound",
+      "source": "cad_w12",
+      "key": "Bloodhound",
+      "name": "Bloodhound",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 4
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Move Silently",
+                "is_type": false,
+                "min_ranks": 4
+              },
+              {
+                "name": "Search",
+                "is_type": false,
+                "min_ranks": 4
+              },
+              {
+                "name": "Survival",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 3
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Run"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Track"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "BloodhoundMaxMarksCount",
+            "expression": "if(ClassLevel_bloodhound>=8,3,if(ClassLevel_bloodhound>=4,2,if(ClassLevel_bloodhound>=1,1,0)))"
+          },
+          "source": {
+            "source": "cad_w12",
+            "line": null,
+            "rule_id": "35e:cad_w12:class:bloodhound:bloodhoundmaxmarkscount",
+            "reason": "Complete Adventurer p. 28"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "BloodhoundMarkBonus",
+            "expression": "floor((ClassLevel_bloodhound+1)/2)"
+          },
+          "source": {
+            "source": "cad_w12",
+            "line": null,
+            "rule_id": "35e:cad_w12:class:bloodhound:bloodhoundmarkbonus",
+            "reason": "Complete Adventurer p. 28"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "BloodhoundSwiftTrackerActive",
+            "expression": "if(ClassLevel_bloodhound>=2,1,0)"
+          },
+          "source": {
+            "source": "cad_w12",
+            "line": null,
+            "rule_id": "35e:cad_w12:class:bloodhound:bloodhoundswifttrackeractive",
+            "reason": "Complete Adventurer p. 28"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "BloodhoundBringEmBackAliveNonlethalNoPenalty",
+            "expression": "if(ClassLevel_bloodhound>=3,1,0)"
+          },
+          "source": {
+            "source": "cad_w12",
+            "line": null,
+            "rule_id": "35e:cad_w12:class:bloodhound:bloodhoundbringembackalivenonlethalnopenalty",
+            "reason": "Complete Adventurer p. 28"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "BloodhoundCripplingStrikeActive",
+            "expression": "if(ClassLevel_bloodhound>=10,1,0)"
+          },
+          "source": {
+            "source": "cad_w12",
+            "line": null,
+            "rule_id": "35e:cad_w12:class:bloodhound:bloodhoundcripplingstrikeactive",
+            "reason": "Complete Adventurer p. 28"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 10,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "full",
+        "fortitude": "good",
+        "reflex": "good",
+        "will": "poor",
+        "skill_points": 6,
+        "class_skills": [
+          "Appraise",
+          "Bluff",
+          "Climb",
+          "Disguise",
+          "Forgery",
+          "Gather Information",
+          "Heal",
+          "Hide",
+          "Intimidate",
+          "Jump",
+          "Knowledge (Local)",
+          "Listen",
+          "Move Silently",
+          "Open Lock",
+          "Ride",
+          "Search",
+          "Sense Motive",
+          "Spot",
+          "Survival",
+          "Swim",
+          "Use Rope"
+        ],
+        "advancement": [],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "BloodhoundMaxMarksCount",
+              "values": {
+                "value": "if(CLASSLEVEL>=8,3,if(CLASSLEVEL>=4,2,if(CLASSLEVEL>=1,1,0)))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "BloodhoundMarkBonus",
+              "values": {
+                "value": "floor((CLASSLEVEL+1)/2)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "BloodhoundSwiftTrackerActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=2,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "BloodhoundBringEmBackAliveNonlethalNoPenalty",
+              "values": {
+                "value": "if(CLASSLEVEL>=3,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "BloodhoundCripplingStrikeActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Bloodhound 1: Bloodhound Max Marks Count, Bloodhound Mark Bonus, Bloodhound Swift Tracker Active, Bloodhound Bring Em Back Alive Nonlethal No Penalty, Bloodhound Crippling Strike Active",
+              "summary": "Complete Adventurer p. 28, level 1: BloodhoundMaxMarksCount = if(1>=8,3,if(1>=4,2,if(1>=1,1,0))); BloodhoundMarkBonus = floor((1+1)/2); BloodhoundSwiftTrackerActive = if(1>=2,1,0); BloodhoundBringEmBackAliveNonlethalNoPenalty = if(1>=3,1,0); BloodhoundCripplingStrikeActive = if(1>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mark identity, tracking evidence, nonlethal weapon applicability and crippling-strike targets require actual target and pursuit context."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Bloodhound 2: Bloodhound Max Marks Count, Bloodhound Mark Bonus, Bloodhound Swift Tracker Active, Bloodhound Bring Em Back Alive Nonlethal No Penalty, Bloodhound Crippling Strike Active",
+              "summary": "Complete Adventurer p. 28, level 2: BloodhoundMaxMarksCount = if(2>=8,3,if(2>=4,2,if(2>=1,1,0))); BloodhoundMarkBonus = floor((2+1)/2); BloodhoundSwiftTrackerActive = if(2>=2,1,0); BloodhoundBringEmBackAliveNonlethalNoPenalty = if(2>=3,1,0); BloodhoundCripplingStrikeActive = if(2>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mark identity, tracking evidence, nonlethal weapon applicability and crippling-strike targets require actual target and pursuit context."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Bloodhound 3: Bloodhound Max Marks Count, Bloodhound Mark Bonus, Bloodhound Swift Tracker Active, Bloodhound Bring Em Back Alive Nonlethal No Penalty, Bloodhound Crippling Strike Active",
+              "summary": "Complete Adventurer p. 28, level 3: BloodhoundMaxMarksCount = if(3>=8,3,if(3>=4,2,if(3>=1,1,0))); BloodhoundMarkBonus = floor((3+1)/2); BloodhoundSwiftTrackerActive = if(3>=2,1,0); BloodhoundBringEmBackAliveNonlethalNoPenalty = if(3>=3,1,0); BloodhoundCripplingStrikeActive = if(3>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mark identity, tracking evidence, nonlethal weapon applicability and crippling-strike targets require actual target and pursuit context."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Bloodhound 4: Bloodhound Max Marks Count, Bloodhound Mark Bonus, Bloodhound Swift Tracker Active, Bloodhound Bring Em Back Alive Nonlethal No Penalty, Bloodhound Crippling Strike Active",
+              "summary": "Complete Adventurer p. 28, level 4: BloodhoundMaxMarksCount = if(4>=8,3,if(4>=4,2,if(4>=1,1,0))); BloodhoundMarkBonus = floor((4+1)/2); BloodhoundSwiftTrackerActive = if(4>=2,1,0); BloodhoundBringEmBackAliveNonlethalNoPenalty = if(4>=3,1,0); BloodhoundCripplingStrikeActive = if(4>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mark identity, tracking evidence, nonlethal weapon applicability and crippling-strike targets require actual target and pursuit context."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Bloodhound 5: Bloodhound Max Marks Count, Bloodhound Mark Bonus, Bloodhound Swift Tracker Active, Bloodhound Bring Em Back Alive Nonlethal No Penalty, Bloodhound Crippling Strike Active",
+              "summary": "Complete Adventurer p. 28, level 5: BloodhoundMaxMarksCount = if(5>=8,3,if(5>=4,2,if(5>=1,1,0))); BloodhoundMarkBonus = floor((5+1)/2); BloodhoundSwiftTrackerActive = if(5>=2,1,0); BloodhoundBringEmBackAliveNonlethalNoPenalty = if(5>=3,1,0); BloodhoundCripplingStrikeActive = if(5>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mark identity, tracking evidence, nonlethal weapon applicability and crippling-strike targets require actual target and pursuit context."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Bloodhound 6: Bloodhound Max Marks Count, Bloodhound Mark Bonus, Bloodhound Swift Tracker Active, Bloodhound Bring Em Back Alive Nonlethal No Penalty, Bloodhound Crippling Strike Active",
+              "summary": "Complete Adventurer p. 28, level 6: BloodhoundMaxMarksCount = if(6>=8,3,if(6>=4,2,if(6>=1,1,0))); BloodhoundMarkBonus = floor((6+1)/2); BloodhoundSwiftTrackerActive = if(6>=2,1,0); BloodhoundBringEmBackAliveNonlethalNoPenalty = if(6>=3,1,0); BloodhoundCripplingStrikeActive = if(6>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mark identity, tracking evidence, nonlethal weapon applicability and crippling-strike targets require actual target and pursuit context."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Bloodhound 7: Bloodhound Max Marks Count, Bloodhound Mark Bonus, Bloodhound Swift Tracker Active, Bloodhound Bring Em Back Alive Nonlethal No Penalty, Bloodhound Crippling Strike Active",
+              "summary": "Complete Adventurer p. 28, level 7: BloodhoundMaxMarksCount = if(7>=8,3,if(7>=4,2,if(7>=1,1,0))); BloodhoundMarkBonus = floor((7+1)/2); BloodhoundSwiftTrackerActive = if(7>=2,1,0); BloodhoundBringEmBackAliveNonlethalNoPenalty = if(7>=3,1,0); BloodhoundCripplingStrikeActive = if(7>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mark identity, tracking evidence, nonlethal weapon applicability and crippling-strike targets require actual target and pursuit context."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Bloodhound 8: Bloodhound Max Marks Count, Bloodhound Mark Bonus, Bloodhound Swift Tracker Active, Bloodhound Bring Em Back Alive Nonlethal No Penalty, Bloodhound Crippling Strike Active",
+              "summary": "Complete Adventurer p. 28, level 8: BloodhoundMaxMarksCount = if(8>=8,3,if(8>=4,2,if(8>=1,1,0))); BloodhoundMarkBonus = floor((8+1)/2); BloodhoundSwiftTrackerActive = if(8>=2,1,0); BloodhoundBringEmBackAliveNonlethalNoPenalty = if(8>=3,1,0); BloodhoundCripplingStrikeActive = if(8>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mark identity, tracking evidence, nonlethal weapon applicability and crippling-strike targets require actual target and pursuit context."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Bloodhound 9: Bloodhound Max Marks Count, Bloodhound Mark Bonus, Bloodhound Swift Tracker Active, Bloodhound Bring Em Back Alive Nonlethal No Penalty, Bloodhound Crippling Strike Active",
+              "summary": "Complete Adventurer p. 28, level 9: BloodhoundMaxMarksCount = if(9>=8,3,if(9>=4,2,if(9>=1,1,0))); BloodhoundMarkBonus = floor((9+1)/2); BloodhoundSwiftTrackerActive = if(9>=2,1,0); BloodhoundBringEmBackAliveNonlethalNoPenalty = if(9>=3,1,0); BloodhoundCripplingStrikeActive = if(9>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mark identity, tracking evidence, nonlethal weapon applicability and crippling-strike targets require actual target and pursuit context."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Bloodhound 10: Bloodhound Max Marks Count, Bloodhound Mark Bonus, Bloodhound Swift Tracker Active, Bloodhound Bring Em Back Alive Nonlethal No Penalty, Bloodhound Crippling Strike Active",
+              "summary": "Complete Adventurer p. 28, level 10: BloodhoundMaxMarksCount = if(10>=8,3,if(10>=4,2,if(10>=1,1,0))); BloodhoundMarkBonus = floor((10+1)/2); BloodhoundSwiftTrackerActive = if(10>=2,1,0); BloodhoundBringEmBackAliveNonlethalNoPenalty = if(10>=3,1,0); BloodhoundCripplingStrikeActive = if(10>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mark identity, tracking evidence, nonlethal weapon applicability and crippling-strike targets require actual target and pursuit context."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:cw_w12:class:dark_hunter",
+      "source": "cw_w12",
+      "key": "Dark Hunter",
+      "name": "Dark Hunter",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 5
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Dungeoneering)",
+                "is_type": false,
+                "min_ranks": 5
+              },
+              {
+                "name": "Survival",
+                "is_type": false,
+                "min_ranks": 5
+              }
+            ],
+            "min_count": 2
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Blind-Fight"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Track"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "DarkHunterStonecraftBonus",
+            "expression": "if(ClassLevel_dark_20hunter>=1,2,0)"
+          },
+          "source": {
+            "source": "cw_w12",
+            "line": null,
+            "rule_id": "35e:cw_w12:class:dark_hunter:darkhunterstonecraftbonus",
+            "reason": "Complete Warrior p. 24"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "DarkHunterSneakAttackDice",
+            "expression": "if(ClassLevel_dark_20hunter>=5,2,if(ClassLevel_dark_20hunter>=2,1,0))"
+          },
+          "source": {
+            "source": "cw_w12",
+            "line": null,
+            "rule_id": "35e:cw_w12:class:dark_hunter:darkhuntersneakattackdice",
+            "reason": "Complete Warrior p. 24"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "DarkHunterDarkvisionRangeBonusFeet",
+            "expression": "if(ClassLevel_dark_20hunter>=3,30,0)"
+          },
+          "source": {
+            "source": "cw_w12",
+            "line": null,
+            "rule_id": "35e:cw_w12:class:dark_hunter:darkhunterdarkvisionrangebonusfeet",
+            "reason": "Complete Warrior p. 24"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "DarkHunterDeathAttackActive",
+            "expression": "if(ClassLevel_dark_20hunter>=5,1,0)"
+          },
+          "source": {
+            "source": "cw_w12",
+            "line": null,
+            "rule_id": "35e:cw_w12:class:dark_hunter:darkhunterdeathattackactive",
+            "reason": "Complete Warrior p. 24"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 5,
+        "prestige": true,
+        "attack": "full",
+        "fortitude": "good",
+        "reflex": "poor",
+        "will": "poor",
+        "skill_points": 4,
+        "class_skills": [
+          "Climb",
+          "TYPE.Craft",
+          "Handle Animal",
+          "Hide",
+          "Jump",
+          "Knowledge (Dungeoneering)",
+          "Listen",
+          "Move Silently",
+          "Search",
+          "Spot",
+          "Survival",
+          "Swim",
+          "Use Rope"
+        ],
+        "advancement": [],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "DarkHunterStonecraftBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=1,2,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "DarkHunterSneakAttackDice",
+              "values": {
+                "value": "if(CLASSLEVEL>=5,2,if(CLASSLEVEL>=2,1,0))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "DarkHunterDarkvisionRangeBonusFeet",
+              "values": {
+                "value": "if(CLASSLEVEL>=3,30,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "DarkHunterDeathAttackActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=5,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Dark Hunter 1: Dark Hunter Stonecraft Bonus, Dark Hunter Sneak Attack Dice, Dark Hunter Darkvision Range Bonus Feet, Dark Hunter Death Attack Active",
+              "summary": "Complete Warrior p. 24, level 1: DarkHunterStonecraftBonus = if(1>=1,2,0); DarkHunterSneakAttackDice = if(1>=5,2,if(1>=2,1,0)); DarkHunterDarkvisionRangeBonusFeet = if(1>=3,30,0); DarkHunterDeathAttackActive = if(1>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Stonecraft circumstances, existing darkvision, sneak-attack eligibility and death-attack study or saves require explicit target and encounter evidence."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Dark Hunter 2: Dark Hunter Stonecraft Bonus, Dark Hunter Sneak Attack Dice, Dark Hunter Darkvision Range Bonus Feet, Dark Hunter Death Attack Active",
+              "summary": "Complete Warrior p. 24, level 2: DarkHunterStonecraftBonus = if(2>=1,2,0); DarkHunterSneakAttackDice = if(2>=5,2,if(2>=2,1,0)); DarkHunterDarkvisionRangeBonusFeet = if(2>=3,30,0); DarkHunterDeathAttackActive = if(2>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Stonecraft circumstances, existing darkvision, sneak-attack eligibility and death-attack study or saves require explicit target and encounter evidence."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Dark Hunter 3: Dark Hunter Stonecraft Bonus, Dark Hunter Sneak Attack Dice, Dark Hunter Darkvision Range Bonus Feet, Dark Hunter Death Attack Active",
+              "summary": "Complete Warrior p. 24, level 3: DarkHunterStonecraftBonus = if(3>=1,2,0); DarkHunterSneakAttackDice = if(3>=5,2,if(3>=2,1,0)); DarkHunterDarkvisionRangeBonusFeet = if(3>=3,30,0); DarkHunterDeathAttackActive = if(3>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Stonecraft circumstances, existing darkvision, sneak-attack eligibility and death-attack study or saves require explicit target and encounter evidence."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Dark Hunter 4: Dark Hunter Stonecraft Bonus, Dark Hunter Sneak Attack Dice, Dark Hunter Darkvision Range Bonus Feet, Dark Hunter Death Attack Active",
+              "summary": "Complete Warrior p. 24, level 4: DarkHunterStonecraftBonus = if(4>=1,2,0); DarkHunterSneakAttackDice = if(4>=5,2,if(4>=2,1,0)); DarkHunterDarkvisionRangeBonusFeet = if(4>=3,30,0); DarkHunterDeathAttackActive = if(4>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Stonecraft circumstances, existing darkvision, sneak-attack eligibility and death-attack study or saves require explicit target and encounter evidence."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Dark Hunter 5: Dark Hunter Stonecraft Bonus, Dark Hunter Sneak Attack Dice, Dark Hunter Darkvision Range Bonus Feet, Dark Hunter Death Attack Active",
+              "summary": "Complete Warrior p. 24, level 5: DarkHunterStonecraftBonus = if(5>=1,2,0); DarkHunterSneakAttackDice = if(5>=5,2,if(5>=2,1,0)); DarkHunterDarkvisionRangeBonusFeet = if(5>=3,30,0); DarkHunterDeathAttackActive = if(5>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Stonecraft circumstances, existing darkvision, sneak-attack eligibility and death-attack study or saves require explicit target and encounter evidence."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:tom_w12:class:brimstone_speaker",
+      "source": "tom_w12",
+      "key": "Brimstone Speaker",
+      "name": "Brimstone Speaker",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 3
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Religion)",
+                "is_type": false,
+                "min_ranks": 8
+              },
+              {
+                "name": "Knowledge (The Planes)",
+                "is_type": false,
+                "min_ranks": 8
+              }
+            ],
+            "min_count": 2
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Skill Focus (Knowledge (Religion))"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "BrimstoneSpeakerDelightOfBrimstoneFireDice",
+            "expression": "floor((ClassLevel_brimstone_20speaker+2)/3)"
+          },
+          "source": {
+            "source": "tom_w12",
+            "line": null,
+            "rule_id": "35e:tom_w12:class:brimstone_speaker:brimstonespeakerdelightofbrimstonefiredice",
+            "reason": "Tome of Magic p. 221"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "BrimstoneSpeakerTongueOfFireUses",
+            "expression": "floor((ClassLevel_brimstone_20speaker+1)/3)"
+          },
+          "source": {
+            "source": "tom_w12",
+            "line": null,
+            "rule_id": "35e:tom_w12:class:brimstone_speaker:brimstonespeakertongueoffireuses",
+            "reason": "Tome of Magic p. 221"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "BrimstoneSpeakerHeavenlyFireFlightActive",
+            "expression": "if(ClassLevel_brimstone_20speaker>=6,1,0)"
+          },
+          "source": {
+            "source": "tom_w12",
+            "line": null,
+            "rule_id": "35e:tom_w12:class:brimstone_speaker:brimstonespeakerheavenlyfireflightactive",
+            "reason": "Tome of Magic p. 221"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "BrimstoneSpeakerSummonCriosphinxActive",
+            "expression": "if(ClassLevel_brimstone_20speaker>=10,1,0)"
+          },
+          "source": {
+            "source": "tom_w12",
+            "line": null,
+            "rule_id": "35e:tom_w12:class:brimstone_speaker:brimstonespeakersummoncriosphinxactive",
+            "reason": "Tome of Magic p. 221"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "modify_variable",
+            "names": [
+              "TruenamerEvolvingMindKnown"
+            ],
+            "expression": "floor((ClassLevel_brimstone_20speaker*4)/5)",
+            "bonus_type": null,
+            "stack_key": null,
+            "condition": null,
+            "source": {
+              "source": "tom_w12",
+              "line": null,
+              "rule_id": "35e:tom_w12:class:brimstone_speaker:utterance_advancement",
+              "reason": "Tome of Magic p. 221: additive 8/10 evolving-mind known contribution"
+            }
+          },
+          "source": {
+            "source": "tom_w12",
+            "line": null,
+            "rule_id": "35e:tom_w12:class:brimstone_speaker:utterance_advancement",
+            "reason": "Tome of Magic p. 221: additive 8/10 evolving-mind known contribution"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "good",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 4,
+        "class_skills": [
+          "Concentration",
+          "TYPE.Craft",
+          "Diplomacy",
+          "Heal",
+          "Jump",
+          "Knowledge (Arcana)",
+          "Knowledge (Religion)",
+          "Knowledge (The Planes)",
+          "TYPE.Perform",
+          "Ride",
+          "Sense Motive",
+          "Speak Language",
+          "Spellcraft"
+        ],
+        "advancement": [],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "BrimstoneSpeakerDelightOfBrimstoneFireDice",
+              "values": {
+                "value": "floor((CLASSLEVEL+2)/3)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "BrimstoneSpeakerTongueOfFireUses",
+              "values": {
+                "value": "floor((CLASSLEVEL+1)/3)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "BrimstoneSpeakerHeavenlyFireFlightActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=6,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "BrimstoneSpeakerSummonCriosphinxActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "TruenamerEvolvingMindKnown",
+              "values": {
+                "added": "floor((CLASSLEVEL*4)/5)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Brimstone Speaker 1: Brimstone Speaker Delight Of Brimstone Fire Dice, Brimstone Speaker Tongue Of Fire Uses, Brimstone Speaker Heavenly Fire Flight Active, Brimstone Speaker Summon Criosphinx Active",
+              "summary": "Tome of Magic p. 221, level 1: BrimstoneSpeakerDelightOfBrimstoneFireDice = floor((1+2)/3); BrimstoneSpeakerTongueOfFireUses = floor((1+1)/3); BrimstoneSpeakerHeavenlyFireFlightActive = if(1>=6,1,0); BrimstoneSpeakerSummonCriosphinxActive = if(1>=10,1,0). Add floor((1*4)/5) to TruenamerEvolvingMindKnown.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The requested additive utterance count does not choose utterances; fire use expenditure, flight, summon identity and religious training require explicit choices and encounter resolution."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Brimstone Speaker 2: Brimstone Speaker Delight Of Brimstone Fire Dice, Brimstone Speaker Tongue Of Fire Uses, Brimstone Speaker Heavenly Fire Flight Active, Brimstone Speaker Summon Criosphinx Active",
+              "summary": "Tome of Magic p. 221, level 2: BrimstoneSpeakerDelightOfBrimstoneFireDice = floor((2+2)/3); BrimstoneSpeakerTongueOfFireUses = floor((2+1)/3); BrimstoneSpeakerHeavenlyFireFlightActive = if(2>=6,1,0); BrimstoneSpeakerSummonCriosphinxActive = if(2>=10,1,0). Add floor((2*4)/5) to TruenamerEvolvingMindKnown.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The requested additive utterance count does not choose utterances; fire use expenditure, flight, summon identity and religious training require explicit choices and encounter resolution."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Brimstone Speaker 3: Brimstone Speaker Delight Of Brimstone Fire Dice, Brimstone Speaker Tongue Of Fire Uses, Brimstone Speaker Heavenly Fire Flight Active, Brimstone Speaker Summon Criosphinx Active",
+              "summary": "Tome of Magic p. 221, level 3: BrimstoneSpeakerDelightOfBrimstoneFireDice = floor((3+2)/3); BrimstoneSpeakerTongueOfFireUses = floor((3+1)/3); BrimstoneSpeakerHeavenlyFireFlightActive = if(3>=6,1,0); BrimstoneSpeakerSummonCriosphinxActive = if(3>=10,1,0). Add floor((3*4)/5) to TruenamerEvolvingMindKnown.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The requested additive utterance count does not choose utterances; fire use expenditure, flight, summon identity and religious training require explicit choices and encounter resolution."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Brimstone Speaker 4: Brimstone Speaker Delight Of Brimstone Fire Dice, Brimstone Speaker Tongue Of Fire Uses, Brimstone Speaker Heavenly Fire Flight Active, Brimstone Speaker Summon Criosphinx Active",
+              "summary": "Tome of Magic p. 221, level 4: BrimstoneSpeakerDelightOfBrimstoneFireDice = floor((4+2)/3); BrimstoneSpeakerTongueOfFireUses = floor((4+1)/3); BrimstoneSpeakerHeavenlyFireFlightActive = if(4>=6,1,0); BrimstoneSpeakerSummonCriosphinxActive = if(4>=10,1,0). Add floor((4*4)/5) to TruenamerEvolvingMindKnown.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The requested additive utterance count does not choose utterances; fire use expenditure, flight, summon identity and religious training require explicit choices and encounter resolution."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Brimstone Speaker 5: Brimstone Speaker Delight Of Brimstone Fire Dice, Brimstone Speaker Tongue Of Fire Uses, Brimstone Speaker Heavenly Fire Flight Active, Brimstone Speaker Summon Criosphinx Active",
+              "summary": "Tome of Magic p. 221, level 5: BrimstoneSpeakerDelightOfBrimstoneFireDice = floor((5+2)/3); BrimstoneSpeakerTongueOfFireUses = floor((5+1)/3); BrimstoneSpeakerHeavenlyFireFlightActive = if(5>=6,1,0); BrimstoneSpeakerSummonCriosphinxActive = if(5>=10,1,0). Add floor((5*4)/5) to TruenamerEvolvingMindKnown.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The requested additive utterance count does not choose utterances; fire use expenditure, flight, summon identity and religious training require explicit choices and encounter resolution."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Brimstone Speaker 6: Brimstone Speaker Delight Of Brimstone Fire Dice, Brimstone Speaker Tongue Of Fire Uses, Brimstone Speaker Heavenly Fire Flight Active, Brimstone Speaker Summon Criosphinx Active",
+              "summary": "Tome of Magic p. 221, level 6: BrimstoneSpeakerDelightOfBrimstoneFireDice = floor((6+2)/3); BrimstoneSpeakerTongueOfFireUses = floor((6+1)/3); BrimstoneSpeakerHeavenlyFireFlightActive = if(6>=6,1,0); BrimstoneSpeakerSummonCriosphinxActive = if(6>=10,1,0). Add floor((6*4)/5) to TruenamerEvolvingMindKnown.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The requested additive utterance count does not choose utterances; fire use expenditure, flight, summon identity and religious training require explicit choices and encounter resolution."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Brimstone Speaker 7: Brimstone Speaker Delight Of Brimstone Fire Dice, Brimstone Speaker Tongue Of Fire Uses, Brimstone Speaker Heavenly Fire Flight Active, Brimstone Speaker Summon Criosphinx Active",
+              "summary": "Tome of Magic p. 221, level 7: BrimstoneSpeakerDelightOfBrimstoneFireDice = floor((7+2)/3); BrimstoneSpeakerTongueOfFireUses = floor((7+1)/3); BrimstoneSpeakerHeavenlyFireFlightActive = if(7>=6,1,0); BrimstoneSpeakerSummonCriosphinxActive = if(7>=10,1,0). Add floor((7*4)/5) to TruenamerEvolvingMindKnown.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The requested additive utterance count does not choose utterances; fire use expenditure, flight, summon identity and religious training require explicit choices and encounter resolution."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Brimstone Speaker 8: Brimstone Speaker Delight Of Brimstone Fire Dice, Brimstone Speaker Tongue Of Fire Uses, Brimstone Speaker Heavenly Fire Flight Active, Brimstone Speaker Summon Criosphinx Active",
+              "summary": "Tome of Magic p. 221, level 8: BrimstoneSpeakerDelightOfBrimstoneFireDice = floor((8+2)/3); BrimstoneSpeakerTongueOfFireUses = floor((8+1)/3); BrimstoneSpeakerHeavenlyFireFlightActive = if(8>=6,1,0); BrimstoneSpeakerSummonCriosphinxActive = if(8>=10,1,0). Add floor((8*4)/5) to TruenamerEvolvingMindKnown.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The requested additive utterance count does not choose utterances; fire use expenditure, flight, summon identity and religious training require explicit choices and encounter resolution."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Brimstone Speaker 9: Brimstone Speaker Delight Of Brimstone Fire Dice, Brimstone Speaker Tongue Of Fire Uses, Brimstone Speaker Heavenly Fire Flight Active, Brimstone Speaker Summon Criosphinx Active",
+              "summary": "Tome of Magic p. 221, level 9: BrimstoneSpeakerDelightOfBrimstoneFireDice = floor((9+2)/3); BrimstoneSpeakerTongueOfFireUses = floor((9+1)/3); BrimstoneSpeakerHeavenlyFireFlightActive = if(9>=6,1,0); BrimstoneSpeakerSummonCriosphinxActive = if(9>=10,1,0). Add floor((9*4)/5) to TruenamerEvolvingMindKnown.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The requested additive utterance count does not choose utterances; fire use expenditure, flight, summon identity and religious training require explicit choices and encounter resolution."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Brimstone Speaker 10: Brimstone Speaker Delight Of Brimstone Fire Dice, Brimstone Speaker Tongue Of Fire Uses, Brimstone Speaker Heavenly Fire Flight Active, Brimstone Speaker Summon Criosphinx Active",
+              "summary": "Tome of Magic p. 221, level 10: BrimstoneSpeakerDelightOfBrimstoneFireDice = floor((10+2)/3); BrimstoneSpeakerTongueOfFireUses = floor((10+1)/3); BrimstoneSpeakerHeavenlyFireFlightActive = if(10>=6,1,0); BrimstoneSpeakerSummonCriosphinxActive = if(10>=10,1,0). Add floor((10*4)/5) to TruenamerEvolvingMindKnown.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The requested additive utterance count does not choose utterances; fire use expenditure, flight, summon identity and religious training require explicit choices and encounter resolution."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:tom_w12:class:fiendbinder",
+      "source": "tom_w12",
+      "key": "Fiendbinder",
+      "name": "Fiendbinder",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Concentration",
+                "is_type": false,
+                "min_ranks": 4
+              },
+              {
+                "name": "Knowledge (Arcana)",
+                "is_type": false,
+                "min_ranks": 8
+              },
+              {
+                "name": "Knowledge (The Planes)",
+                "is_type": false,
+                "min_ranks": 8
+              }
+            ],
+            "min_count": 3
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Utterance Focus"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "FiendbinderBindFiendMaxCR",
+            "expression": "4+ClassLevel_fiendbinder"
+          },
+          "source": {
+            "source": "tom_w12",
+            "line": null,
+            "rule_id": "35e:tom_w12:class:fiendbinder:fiendbinderbindfiendmaxcr",
+            "reason": "Tome of Magic p. 226"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "FiendbinderGiftOfTheFiendCount",
+            "expression": "floor((ClassLevel_fiendbinder+1)/3)"
+          },
+          "source": {
+            "source": "tom_w12",
+            "line": null,
+            "rule_id": "35e:tom_w12:class:fiendbinder:fiendbindergiftofthefiendcount",
+            "reason": "Tome of Magic p. 226"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "FiendbinderCallForthFiendActive",
+            "expression": "if(ClassLevel_fiendbinder>=4,1,0)"
+          },
+          "source": {
+            "source": "tom_w12",
+            "line": null,
+            "rule_id": "35e:tom_w12:class:fiendbinder:fiendbindercallforthfiendactive",
+            "reason": "Tome of Magic p. 226"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "FiendbinderSummonTormentedSoulUses",
+            "expression": "if(ClassLevel_fiendbinder>=9,2,if(ClassLevel_fiendbinder>=3,1,0))"
+          },
+          "source": {
+            "source": "tom_w12",
+            "line": null,
+            "rule_id": "35e:tom_w12:class:fiendbinder:fiendbindersummontormentedsouluses",
+            "reason": "Tome of Magic p. 226"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "FiendbinderDoubleFiendBindActive",
+            "expression": "if(ClassLevel_fiendbinder>=10,1,0)"
+          },
+          "source": {
+            "source": "tom_w12",
+            "line": null,
+            "rule_id": "35e:tom_w12:class:fiendbinder:fiendbinderdoublefiendbindactive",
+            "reason": "Tome of Magic p. 226"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "modify_variable",
+            "names": [
+              "TruenamerEvolvingMindKnown"
+            ],
+            "expression": "floor((ClassLevel_fiendbinder*4)/5)",
+            "bonus_type": null,
+            "stack_key": null,
+            "condition": null,
+            "source": {
+              "source": "tom_w12",
+              "line": null,
+              "rule_id": "35e:tom_w12:class:fiendbinder:utterance_advancement",
+              "reason": "Tome of Magic p. 226: additive 8/10 evolving-mind known contribution"
+            }
+          },
+          "source": {
+            "source": "tom_w12",
+            "line": null,
+            "rule_id": "35e:tom_w12:class:fiendbinder:utterance_advancement",
+            "reason": "Tome of Magic p. 226: additive 8/10 evolving-mind known contribution"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 6,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "half",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 4,
+        "class_skills": [
+          "Bluff",
+          "Concentration",
+          "TYPE.Craft",
+          "Diplomacy",
+          "Intimidate",
+          "Knowledge (Arcana)",
+          "Knowledge (History)",
+          "Knowledge (Religion)",
+          "Knowledge (The Planes)",
+          "Sense Motive",
+          "Speak Language",
+          "Spellcraft",
+          "Use Magic Device"
+        ],
+        "advancement": [],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "FiendbinderBindFiendMaxCR",
+              "values": {
+                "value": "4+CLASSLEVEL"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "FiendbinderGiftOfTheFiendCount",
+              "values": {
+                "value": "floor((CLASSLEVEL+1)/3)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "FiendbinderCallForthFiendActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=4,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "FiendbinderSummonTormentedSoulUses",
+              "values": {
+                "value": "if(CLASSLEVEL>=9,2,if(CLASSLEVEL>=3,1,0))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "FiendbinderDoubleFiendBindActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "TruenamerEvolvingMindKnown",
+              "values": {
+                "added": "floor((CLASSLEVEL*4)/5)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Fiendbinder 1: Fiendbinder Bind Fiend Max CR, Fiendbinder Gift Of The Fiend Count, Fiendbinder Call Forth Fiend Active, Fiendbinder Summon Tormented Soul Uses, Fiendbinder Double Fiend Bind Active",
+              "summary": "Tome of Magic p. 226, level 1: FiendbinderBindFiendMaxCR = 4+1; FiendbinderGiftOfTheFiendCount = floor((1+1)/3); FiendbinderCallForthFiendActive = if(1>=4,1,0); FiendbinderSummonTormentedSoulUses = if(1>=9,2,if(1>=3,1,0)); FiendbinderDoubleFiendBindActive = if(1>=10,1,0). Add floor((1*4)/5) to TruenamerEvolvingMindKnown.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The requested additive utterance count does not select utterances; fiend identity and CR, binding contracts, gifts, calls and tormented-soul uses require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Fiendbinder 2: Fiendbinder Bind Fiend Max CR, Fiendbinder Gift Of The Fiend Count, Fiendbinder Call Forth Fiend Active, Fiendbinder Summon Tormented Soul Uses, Fiendbinder Double Fiend Bind Active",
+              "summary": "Tome of Magic p. 226, level 2: FiendbinderBindFiendMaxCR = 4+2; FiendbinderGiftOfTheFiendCount = floor((2+1)/3); FiendbinderCallForthFiendActive = if(2>=4,1,0); FiendbinderSummonTormentedSoulUses = if(2>=9,2,if(2>=3,1,0)); FiendbinderDoubleFiendBindActive = if(2>=10,1,0). Add floor((2*4)/5) to TruenamerEvolvingMindKnown.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The requested additive utterance count does not select utterances; fiend identity and CR, binding contracts, gifts, calls and tormented-soul uses require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Fiendbinder 3: Fiendbinder Bind Fiend Max CR, Fiendbinder Gift Of The Fiend Count, Fiendbinder Call Forth Fiend Active, Fiendbinder Summon Tormented Soul Uses, Fiendbinder Double Fiend Bind Active",
+              "summary": "Tome of Magic p. 226, level 3: FiendbinderBindFiendMaxCR = 4+3; FiendbinderGiftOfTheFiendCount = floor((3+1)/3); FiendbinderCallForthFiendActive = if(3>=4,1,0); FiendbinderSummonTormentedSoulUses = if(3>=9,2,if(3>=3,1,0)); FiendbinderDoubleFiendBindActive = if(3>=10,1,0). Add floor((3*4)/5) to TruenamerEvolvingMindKnown.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The requested additive utterance count does not select utterances; fiend identity and CR, binding contracts, gifts, calls and tormented-soul uses require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Fiendbinder 4: Fiendbinder Bind Fiend Max CR, Fiendbinder Gift Of The Fiend Count, Fiendbinder Call Forth Fiend Active, Fiendbinder Summon Tormented Soul Uses, Fiendbinder Double Fiend Bind Active",
+              "summary": "Tome of Magic p. 226, level 4: FiendbinderBindFiendMaxCR = 4+4; FiendbinderGiftOfTheFiendCount = floor((4+1)/3); FiendbinderCallForthFiendActive = if(4>=4,1,0); FiendbinderSummonTormentedSoulUses = if(4>=9,2,if(4>=3,1,0)); FiendbinderDoubleFiendBindActive = if(4>=10,1,0). Add floor((4*4)/5) to TruenamerEvolvingMindKnown.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The requested additive utterance count does not select utterances; fiend identity and CR, binding contracts, gifts, calls and tormented-soul uses require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Fiendbinder 5: Fiendbinder Bind Fiend Max CR, Fiendbinder Gift Of The Fiend Count, Fiendbinder Call Forth Fiend Active, Fiendbinder Summon Tormented Soul Uses, Fiendbinder Double Fiend Bind Active",
+              "summary": "Tome of Magic p. 226, level 5: FiendbinderBindFiendMaxCR = 4+5; FiendbinderGiftOfTheFiendCount = floor((5+1)/3); FiendbinderCallForthFiendActive = if(5>=4,1,0); FiendbinderSummonTormentedSoulUses = if(5>=9,2,if(5>=3,1,0)); FiendbinderDoubleFiendBindActive = if(5>=10,1,0). Add floor((5*4)/5) to TruenamerEvolvingMindKnown.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The requested additive utterance count does not select utterances; fiend identity and CR, binding contracts, gifts, calls and tormented-soul uses require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Fiendbinder 6: Fiendbinder Bind Fiend Max CR, Fiendbinder Gift Of The Fiend Count, Fiendbinder Call Forth Fiend Active, Fiendbinder Summon Tormented Soul Uses, Fiendbinder Double Fiend Bind Active",
+              "summary": "Tome of Magic p. 226, level 6: FiendbinderBindFiendMaxCR = 4+6; FiendbinderGiftOfTheFiendCount = floor((6+1)/3); FiendbinderCallForthFiendActive = if(6>=4,1,0); FiendbinderSummonTormentedSoulUses = if(6>=9,2,if(6>=3,1,0)); FiendbinderDoubleFiendBindActive = if(6>=10,1,0). Add floor((6*4)/5) to TruenamerEvolvingMindKnown.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The requested additive utterance count does not select utterances; fiend identity and CR, binding contracts, gifts, calls and tormented-soul uses require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Fiendbinder 7: Fiendbinder Bind Fiend Max CR, Fiendbinder Gift Of The Fiend Count, Fiendbinder Call Forth Fiend Active, Fiendbinder Summon Tormented Soul Uses, Fiendbinder Double Fiend Bind Active",
+              "summary": "Tome of Magic p. 226, level 7: FiendbinderBindFiendMaxCR = 4+7; FiendbinderGiftOfTheFiendCount = floor((7+1)/3); FiendbinderCallForthFiendActive = if(7>=4,1,0); FiendbinderSummonTormentedSoulUses = if(7>=9,2,if(7>=3,1,0)); FiendbinderDoubleFiendBindActive = if(7>=10,1,0). Add floor((7*4)/5) to TruenamerEvolvingMindKnown.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The requested additive utterance count does not select utterances; fiend identity and CR, binding contracts, gifts, calls and tormented-soul uses require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Fiendbinder 8: Fiendbinder Bind Fiend Max CR, Fiendbinder Gift Of The Fiend Count, Fiendbinder Call Forth Fiend Active, Fiendbinder Summon Tormented Soul Uses, Fiendbinder Double Fiend Bind Active",
+              "summary": "Tome of Magic p. 226, level 8: FiendbinderBindFiendMaxCR = 4+8; FiendbinderGiftOfTheFiendCount = floor((8+1)/3); FiendbinderCallForthFiendActive = if(8>=4,1,0); FiendbinderSummonTormentedSoulUses = if(8>=9,2,if(8>=3,1,0)); FiendbinderDoubleFiendBindActive = if(8>=10,1,0). Add floor((8*4)/5) to TruenamerEvolvingMindKnown.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The requested additive utterance count does not select utterances; fiend identity and CR, binding contracts, gifts, calls and tormented-soul uses require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Fiendbinder 9: Fiendbinder Bind Fiend Max CR, Fiendbinder Gift Of The Fiend Count, Fiendbinder Call Forth Fiend Active, Fiendbinder Summon Tormented Soul Uses, Fiendbinder Double Fiend Bind Active",
+              "summary": "Tome of Magic p. 226, level 9: FiendbinderBindFiendMaxCR = 4+9; FiendbinderGiftOfTheFiendCount = floor((9+1)/3); FiendbinderCallForthFiendActive = if(9>=4,1,0); FiendbinderSummonTormentedSoulUses = if(9>=9,2,if(9>=3,1,0)); FiendbinderDoubleFiendBindActive = if(9>=10,1,0). Add floor((9*4)/5) to TruenamerEvolvingMindKnown.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The requested additive utterance count does not select utterances; fiend identity and CR, binding contracts, gifts, calls and tormented-soul uses require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Fiendbinder 10: Fiendbinder Bind Fiend Max CR, Fiendbinder Gift Of The Fiend Count, Fiendbinder Call Forth Fiend Active, Fiendbinder Summon Tormented Soul Uses, Fiendbinder Double Fiend Bind Active",
+              "summary": "Tome of Magic p. 226, level 10: FiendbinderBindFiendMaxCR = 4+10; FiendbinderGiftOfTheFiendCount = floor((10+1)/3); FiendbinderCallForthFiendActive = if(10>=4,1,0); FiendbinderSummonTormentedSoulUses = if(10>=9,2,if(10>=3,1,0)); FiendbinderDoubleFiendBindActive = if(10>=10,1,0). Add floor((10*4)/5) to TruenamerEvolvingMindKnown.",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: The requested additive utterance count does not select utterances; fiend identity and CR, binding contracts, gifts, calls and tormented-soul uses require explicit choices and encounter context."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:sw_w12:feat:storm_magic",
+      "source": "sw_w12",
+      "key": "Storm Magic",
+      "name": "Storm Magic",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "StormMagicWeatherCasterLevelBonus",
+            "expression": "1"
+          },
+          "source": {
+            "source": "sw_w12",
+            "line": null,
+            "rule_id": "35e:sw_w12:feat:storm_magic:stormmagicweathercasterlevelbonus",
+            "reason": "Stormwrack p. 93"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:boed_w12:feat:purify_spell",
+      "source": "boed_w12",
+      "key": "Purify Spell",
+      "name": "Purify Spell",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "PurifySpellGoodDescriptorBonus",
+            "expression": "1"
+          },
+          "source": {
+            "source": "boed_w12",
+            "line": null,
+            "rule_id": "35e:boed_w12:feat:purify_spell:purifyspellgooddescriptorbonus",
+            "reason": "Book of Exalted Deeds p. 45"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "Metamagic"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:boed_w12:feat:consecrate_spell",
+      "source": "boed_w12",
+      "key": "Consecrate Spell",
+      "name": "Consecrate Spell",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ConsecrateSpellGoodDescriptorActive",
+            "expression": "1"
+          },
+          "source": {
+            "source": "boed_w12",
+            "line": null,
+            "rule_id": "35e:boed_w12:feat:consecrate_spell:consecratespellgooddescriptoractive",
+            "reason": "Book of Exalted Deeds p. 42"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "Metamagic"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:tob_w12:feat:stone_power",
+      "source": "tob_w12",
+      "key": "Stone Power",
+      "name": "Stone Power",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "stat": {
+            "stat": "STR",
+            "min": 13,
+            "max": null
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "StonePowerMaxTempHP",
+            "expression": "10"
+          },
+          "source": {
+            "source": "tob_w12",
+            "line": null,
+            "rule_id": "35e:tob_w12:feat:stone_power:stonepowermaxtemphp",
+            "reason": "Tome of Battle p. 32"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:moi_w12:feat:share_soulmeld",
+      "source": "moi_w12",
+      "key": "Share Soulmeld",
+      "name": "Share Soulmeld",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ShareSoulmeldCompanionActive",
+            "expression": "1"
+          },
+          "source": {
+            "source": "moi_w12",
+            "line": null,
+            "rule_id": "35e:moi_w12:feat:share_soulmeld:sharesoulmeldcompanionactive",
+            "reason": "Magic of Incarnum p. 41"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:ua_w12:feat:skill_knowledge",
+      "source": "ua_w12",
+      "key": "Skill Knowledge",
+      "name": "Skill Knowledge",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "SkillKnowledgeExtraClassSkills",
+            "expression": "2"
+          },
+          "source": {
+            "source": "ua_w12",
+            "line": null,
+            "rule_id": "35e:ua_w12:feat:skill_knowledge:skillknowledgeextraclassskills",
+            "reason": "Unearthed Arcana p. 81"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:rotw_w12:feat:underfoot_combat",
+      "source": "rotw_w12",
+      "key": "Underfoot Combat",
+      "name": "Underfoot Combat",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Tumble",
+                "is_type": false,
+                "min_ranks": 10
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Dodge"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "UnderfootCombatSoftCoverACBonus",
+            "expression": "4"
+          },
+          "source": {
+            "source": "rotw_w12",
+            "line": null,
+            "rule_id": "35e:rotw_w12:feat:underfoot_combat:underfootcombatsoftcoveracbonus",
+            "reason": "Races of the Wild p. 152"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:rotw_w12:feat:confound_the_big_folk",
+      "source": "rotw_w12",
+      "key": "Confound the Big Folk",
+      "name": "Confound the Big Folk",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Tumble",
+                "is_type": false,
+                "min_ranks": 10
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Dodge"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Underfoot Combat"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ConfoundTheBigFolkKneeStrikerActive",
+            "expression": "1"
+          },
+          "source": {
+            "source": "rotw_w12",
+            "line": null,
+            "rule_id": "35e:rotw_w12:feat:confound_the_big_folk:confoundthebigfolkkneestrikeractive",
+            "reason": "Races of the Wild p. 153"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:tom_w12:feat:utterance_focus",
+      "source": "tom_w12",
+      "key": "Utterance Focus",
+      "name": "Utterance Focus",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "UtteranceFocusDCBonus",
+            "expression": "1"
+          },
+          "source": {
+            "source": "tom_w12",
+            "line": null,
+            "rule_id": "35e:tom_w12:feat:utterance_focus:utterancefocusdcbonus",
+            "reason": "Tome of Magic p. 216"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:tom_w12:feat:empower_utterance",
+      "source": "tom_w12",
+      "key": "Empower Utterance",
+      "name": "Empower Utterance",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "EmpowerUtteranceActive",
+            "expression": "1"
+          },
+          "source": {
+            "source": "tom_w12",
+            "line": null,
+            "rule_id": "35e:tom_w12:feat:empower_utterance:empowerutteranceactive",
+            "reason": "Tome of Magic p. 214"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:tom_w12:feat:extend_utterance",
+      "source": "tom_w12",
+      "key": "Extend Utterance",
+      "name": "Extend Utterance",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ExtendUtteranceActive",
+            "expression": "1"
+          },
+          "source": {
+            "source": "tom_w12",
+            "line": null,
+            "rule_id": "35e:tom_w12:feat:extend_utterance:extendutteranceactive",
+            "reason": "Tome of Magic p. 214"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:tom_w12:feat:quicken_utterance",
+      "source": "tom_w12",
+      "key": "Quicken Utterance",
+      "name": "Quicken Utterance",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "QuickenUtteranceActive",
+            "expression": "1"
+          },
+          "source": {
+            "source": "tom_w12",
+            "line": null,
+            "rule_id": "35e:tom_w12:feat:quicken_utterance:quickenutteranceactive",
+            "reason": "Tome of Magic p. 215"
           }
         }
       ],

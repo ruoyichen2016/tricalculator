@@ -104,6 +104,12 @@ impl Engine {
             | "knight-phantom-cavalier"
             | "hospitaler-cavalier-champion"
             | "blood-magus-skin-acolyte"
+            | "green-star-silver-pyromancer"
+            | "stormcaster-wavekeeper-tempest"
+            | "dread-pirate-legendary-captain"
+            | "bloodhound-dark-hunter"
+            | "brimstone-fiendbinder-truenamer"
+            | "fiendbinder-brimstone-overlord"
             => {
                 let r = self.audit_minmax_case(id)?;
                 (r.title, r.acquisition, r.claims, r.assumptions, "/build")

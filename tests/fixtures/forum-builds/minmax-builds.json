@@ -8469,5 +8469,1265 @@
         }
       }
     ]
+  },
+  "green-star-silver-pyromancer": {
+    "id": "green-star-silver-pyromancer",
+    "name": "The Emerald Star Silver Pyromancer",
+    "race_id": "Human",
+    "alignment": "NG",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 18,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Knowledge (The Planes)": 2,
+      "Decipher Script": 2,
+      "Knowledge (Architecture and Engineering)": 2,
+      "Knowledge (Arcana)": 8,
+      "Spellcraft": 8,
+      "Knowledge (Religion)": 4
+    },
+    "spells": [
+      {
+        "name": "Dispel Magic",
+        "level": 3,
+        "class_id": "Wizard"
+      }
+    ],
+    "levels": [
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Silver Pyromancer",
+      "Silver Pyromancer",
+      "Silver Pyromancer",
+      "Silver Pyromancer",
+      "Silver Pyromancer",
+      "Green Star Adept",
+      "Green Star Adept",
+      "Green Star Adept",
+      "Green Star Adept",
+      "Green Star Adept",
+      "Green Star Adept",
+      "Green Star Adept",
+      "Green Star Adept",
+      "Green Star Adept",
+      "Green Star Adept"
+    ],
+    "feats": [
+      [
+        1,
+        "Purify Spell"
+      ],
+      [
+        1,
+        "Combat Casting"
+      ],
+      [
+        3,
+        "Consecrate Spell"
+      ],
+      [
+        6,
+        "Extend Spell"
+      ],
+      [
+        9,
+        "Share Soulmeld"
+      ],
+      [
+        12,
+        "Skill Knowledge"
+      ],
+      [
+        15,
+        "Practiced Spellcaster (Wizard)"
+      ],
+      [
+        18,
+        "Improved Initiative"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (The Planes)",
+          "ranks": 2
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Decipher Script",
+          "ranks": 2
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Architecture and Engineering)",
+          "ranks": 2
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 2
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "spell",
+          "spell": {
+            "name": "Dispel Magic",
+            "level": 3,
+            "class_id": "Wizard",
+            "times_memorized": 0,
+            "book": null
+          }
+        }
+      }
+    ]
+  },
+  "stormcaster-wavekeeper-tempest": {
+    "id": "stormcaster-wavekeeper-tempest",
+    "name": "The Pelagic Stormcaster / Wavekeeper Druid",
+    "race_id": "Human",
+    "alignment": "TN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 18,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Concentration": 4,
+      "Survival": 4,
+      "Knowledge (Nature)": 8,
+      "Spellcraft": 8,
+      "Swim": 8,
+      "Knowledge (Geography)": 4
+    },
+    "spells": [
+      {
+        "name": "Call Lightning",
+        "level": 3,
+        "class_id": "Druid"
+      }
+    ],
+    "levels": [
+      "Druid",
+      "Druid",
+      "Druid",
+      "Druid",
+      "Druid",
+      "Stormcaster",
+      "Stormcaster",
+      "Stormcaster",
+      "Stormcaster",
+      "Stormcaster",
+      "Stormcaster",
+      "Stormcaster",
+      "Stormcaster",
+      "Stormcaster",
+      "Stormcaster",
+      "Wavekeeper",
+      "Wavekeeper",
+      "Wavekeeper",
+      "Wavekeeper",
+      "Wavekeeper"
+    ],
+    "feats": [
+      [
+        1,
+        "Storm Magic"
+      ],
+      [
+        1,
+        "Skill Knowledge"
+      ],
+      [
+        3,
+        "Extend Spell"
+      ],
+      [
+        6,
+        "Natural Spell"
+      ],
+      [
+        9,
+        "Share Soulmeld"
+      ],
+      [
+        12,
+        "Purify Spell"
+      ],
+      [
+        15,
+        "Consecrate Spell"
+      ],
+      [
+        18,
+        "Practiced Spellcaster (Druid)"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Survival",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Nature)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Swim",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Geography)",
+          "ranks": 2
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Nature)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Swim",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Nature)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Swim",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Geography)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Nature)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Swim",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Nature)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Swim",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Geography)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "spell",
+          "spell": {
+            "name": "Call Lightning",
+            "level": 3,
+            "class_id": "Druid",
+            "times_memorized": 0,
+            "book": null
+          }
+        }
+      }
+    ]
+  },
+  "dread-pirate-legendary-captain": {
+    "id": "dread-pirate-legendary-captain",
+    "name": "The Dread Pirate / Legendary Captain Fleet Admiral",
+    "race_id": "Human",
+    "alignment": "TN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 18,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Balance": 4,
+      "Climb": 4,
+      "Swim": 4,
+      "Use Rope": 4,
+      "Diplomacy": 4,
+      "Knowledge (Geography)": 4,
+      "Appraise": 8,
+      "Tumble": 10
+    },
+    "spells": [],
+    "levels": [
+      "Rogue",
+      "Rogue",
+      "Rogue",
+      "Rogue",
+      "Fighter",
+      "Dread Pirate",
+      "Dread Pirate",
+      "Dread Pirate",
+      "Dread Pirate",
+      "Dread Pirate",
+      "Dread Pirate",
+      "Dread Pirate",
+      "Dread Pirate",
+      "Dread Pirate",
+      "Dread Pirate",
+      "Legendary Captain",
+      "Legendary Captain",
+      "Legendary Captain",
+      "Legendary Captain",
+      "Legendary Captain"
+    ],
+    "feats": [
+      [
+        1,
+        "Two-Weapon Fighting"
+      ],
+      [
+        1,
+        "Dodge"
+      ],
+      [
+        3,
+        "Quick Draw"
+      ],
+      [
+        6,
+        "Leadership"
+      ],
+      [
+        9,
+        "Underfoot Combat"
+      ],
+      [
+        12,
+        "Confound the Big Folk"
+      ],
+      [
+        15,
+        "Mobility"
+      ],
+      [
+        18,
+        "Spring Attack"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Balance",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Climb",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Swim",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Use Rope",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Diplomacy",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Appraise",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Tumble",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Appraise",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Tumble",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Appraise",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Tumble",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Appraise",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Tumble",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Appraise",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Tumble",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "pool_feat",
+          "name": "Weapon Finesse",
+          "pool": "Fighter Feat"
+        }
+      },
+      {
+        "level": 6,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Geography)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 6,
+        "action": {
+          "kind": "skill",
+          "name": "Tumble",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 7,
+        "action": {
+          "kind": "skill",
+          "name": "Tumble",
+          "ranks": 1
+        }
+      }
+    ]
+  },
+  "bloodhound-dark-hunter": {
+    "id": "bloodhound-dark-hunter",
+    "name": "The Underdark Bloodhound / Dark Hunter Tracker",
+    "race_id": "Human",
+    "alignment": "TN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 18,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Move Silently": 4,
+      "Search": 4,
+      "Survival": 5,
+      "Knowledge (Dungeoneering)": 5
+    },
+    "spells": [],
+    "levels": [
+      "Ranger",
+      "Ranger",
+      "Ranger",
+      "Ranger",
+      "Ranger",
+      "Bloodhound",
+      "Bloodhound",
+      "Bloodhound",
+      "Bloodhound",
+      "Bloodhound",
+      "Bloodhound",
+      "Bloodhound",
+      "Bloodhound",
+      "Bloodhound",
+      "Bloodhound",
+      "Dark Hunter",
+      "Dark Hunter",
+      "Dark Hunter",
+      "Dark Hunter",
+      "Dark Hunter"
+    ],
+    "feats": [
+      [
+        1,
+        "Run"
+      ],
+      [
+        1,
+        "Blind-Fight"
+      ],
+      [
+        3,
+        "Power Attack"
+      ],
+      [
+        6,
+        "Stone Power"
+      ],
+      [
+        9,
+        "Dodge"
+      ],
+      [
+        12,
+        "Skill Knowledge"
+      ],
+      [
+        15,
+        "Improved Initiative"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Move Silently",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Search",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Survival",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Dungeoneering)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Survival",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Dungeoneering)",
+          "ranks": 1
+        }
+      }
+    ]
+  },
+  "brimstone-fiendbinder-truenamer": {
+    "id": "brimstone-fiendbinder-truenamer",
+    "name": "The Brimstone Speaker / Fiendbinder Lexicon Master",
+    "race_id": "Human",
+    "alignment": "TN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 18,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Knowledge (Religion)": 8,
+      "Knowledge (The Planes)": 8,
+      "Knowledge (Arcana)": 8,
+      "Concentration": 4
+    },
+    "spells": [],
+    "levels": [
+      "Truenamer",
+      "Truenamer",
+      "Truenamer",
+      "Truenamer",
+      "Truenamer",
+      "Brimstone Speaker",
+      "Brimstone Speaker",
+      "Brimstone Speaker",
+      "Brimstone Speaker",
+      "Brimstone Speaker",
+      "Brimstone Speaker",
+      "Brimstone Speaker",
+      "Brimstone Speaker",
+      "Brimstone Speaker",
+      "Brimstone Speaker",
+      "Fiendbinder",
+      "Fiendbinder",
+      "Fiendbinder",
+      "Fiendbinder",
+      "Fiendbinder"
+    ],
+    "feats": [
+      [
+        1,
+        "Skill Focus (Knowledge (Religion))"
+      ],
+      [
+        1,
+        "Utterance Focus"
+      ],
+      [
+        3,
+        "Empower Utterance"
+      ],
+      [
+        6,
+        "Extend Utterance"
+      ],
+      [
+        9,
+        "Quicken Utterance"
+      ],
+      [
+        12,
+        "Stone Power"
+      ],
+      [
+        15,
+        "Skill Knowledge"
+      ],
+      [
+        18,
+        "Improved Initiative"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (The Planes)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (The Planes)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (The Planes)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (The Planes)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (The Planes)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      }
+    ]
+  },
+  "fiendbinder-brimstone-overlord": {
+    "id": "fiendbinder-brimstone-overlord",
+    "name": "The Arch-Fiendbinder / Brimstone Theurge",
+    "race_id": "Human",
+    "alignment": "TN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 18,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Knowledge (Religion)": 8,
+      "Knowledge (The Planes)": 8,
+      "Knowledge (Arcana)": 8,
+      "Concentration": 4
+    },
+    "spells": [],
+    "levels": [
+      "Truenamer",
+      "Truenamer",
+      "Truenamer",
+      "Truenamer",
+      "Truenamer",
+      "Fiendbinder",
+      "Fiendbinder",
+      "Fiendbinder",
+      "Fiendbinder",
+      "Fiendbinder",
+      "Fiendbinder",
+      "Fiendbinder",
+      "Fiendbinder",
+      "Fiendbinder",
+      "Fiendbinder",
+      "Brimstone Speaker",
+      "Brimstone Speaker",
+      "Brimstone Speaker",
+      "Brimstone Speaker",
+      "Brimstone Speaker"
+    ],
+    "feats": [
+      [
+        1,
+        "Utterance Focus"
+      ],
+      [
+        1,
+        "Skill Focus (Knowledge (Religion))"
+      ],
+      [
+        3,
+        "Empower Utterance"
+      ],
+      [
+        6,
+        "Extend Utterance"
+      ],
+      [
+        9,
+        "Quicken Utterance"
+      ],
+      [
+        12,
+        "Share Soulmeld"
+      ],
+      [
+        15,
+        "Skill Knowledge"
+      ],
+      [
+        18,
+        "Purify Spell"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (The Planes)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (The Planes)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (The Planes)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (The Planes)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (The Planes)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      }
+    ]
   }
 }

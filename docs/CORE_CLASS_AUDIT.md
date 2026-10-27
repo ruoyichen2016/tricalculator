@@ -44,7 +44,7 @@ Every base class or prestige class added to the native rules database (`data/rul
 
 ---
 
-## 3. Verified Prestige Classes Inventory (130 Prestige Classes — Total 180 Full-Level Classes)
+## 3. Verified Prestige Classes Inventory (140 Prestige Classes — Total 190 Full-Level Classes)
 
 | Sourcebook | Prestige Classes | Rule Module | Status |
 |---|---|---|---|
@@ -176,7 +176,22 @@ Wave 11 brings the current verified inventory to **50 base + 130 prestige = 180 
 | Complete Arcane p. 26 | Blood Magus | 1–10 | arcane: 2, 3, 4, 6, 7, 8, 9, 10 |
 | Complete Arcane p. 19 | Acolyte of the Skin | 1–10 | arcane: 2, 4, 6, 8, 10 |
 
-## 4. Verified MinMax Forum / CharOp 20-Level Builds & Feats (66 Canonical Builds + 3 Diagnostic Cases)
+Wave 12 brings the current verified inventory to **50 base + 140 prestige = 190 full-level classes**, **112 MinMax module classes**, **165 unique MinMax feats**, and **72 canonical twenty-level builds + 3 diagnostic cases = 75 cases**. All ten new classes and twelve feats use `replaces_base: false` and registered source locators.
+
+| Source | New class | Levels | Advancement schedule |
+|---|---|---|---|
+| Complete Arcane p. 41 | Green Star Adept | 1–10 | arcane: 2, 4, 6, 8, 10 |
+| Five Nations p. 122 | Silver Pyromancer | 1–5 | arcane: 2, 3, 4, 5 |
+| Stormwrack p. 72 | Stormcaster | 1–10 | any: 1, 2, 3, 4, 6, 7, 8, 9, 10 |
+| Stormwrack p. 74 | Wavekeeper | 1–10 | divine: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 |
+| Complete Adventurer p. 39 | Dread Pirate | 1–10 | None |
+| Stormwrack p. 56 | Legendary Captain | 1–10 | None |
+| Complete Adventurer p. 28 | Bloodhound | 1–10 | None |
+| Complete Warrior p. 24 | Dark Hunter | 1–5 | None |
+| Tome of Magic p. 221 | Brimstone Speaker | 1–10 | +floor(4 × class level / 5) evolving-mind known |
+| Tome of Magic p. 226 | Fiendbinder | 1–10 | +floor(4 × class level / 5) evolving-mind known |
+
+## 4. Verified MinMax Forum / CharOp 20-Level Builds & Feats (72 Canonical Builds + 3 Diagnostic Cases)
 
 | Case ID | Build Name & 20-Level Progression | Key Mechanics & Feats Audited | Status |
 |---|---|---|---|
@@ -246,6 +261,12 @@ Wave 11 brings the current verified inventory to **50 base + 130 prestige = 180 
 | `knight-phantom-cavalier` | `Paladin 2 / Wizard 4 / Knight Phantom 10 / Cavalier 4` | KnightPhantomPhantomSteedAspectTier = 4; KnightPhantomBonusFeats = 2; KnightPhantomIncorporealGazeActive = 1 | Historical entries and numerical thresholds verified |
 | `hospitaler-cavalier-champion` | `Paladin 4 / Cleric 2 / Hospitaler 8 / Cavalier 6` | HospitalerBonusFeats = 2; HospitalerLayOnHandsStackLevel = 8; HospitalerRemoveDiseaseWeeklyUses = 2 | Historical entries and numerical thresholds verified |
 | `blood-magus-skin-acolyte` | `Wizard 5 / Blood Magus 10 / Acolyte of the Skin 5` | BloodMagusBloodComponentCasterLevelBonus = 1; BloodMagusScarificationSlotCount = 5; BloodMagusDurableCastingConcentrationBonus = 10 | Historical entries and numerical thresholds verified |
+| `green-star-silver-pyromancer` | `Wizard 5 / Silver Pyromancer 5 / Green Star Adept 10` | GreenStarAdeptSavvyCasterLevelBonus = 5; GreenStarAdeptDamageReductionAdamantine = 10; GreenStarAdeptNaturalArmorBonus = 8 | Historical entries and numerical thresholds verified |
+| `stormcaster-wavekeeper-tempest` | `Druid 5 / Stormcaster 10 / Wavekeeper 5` | StormcasterThunderclapStunActive = 1; StormcasterStormSpellCasterLevelBonus = 2; StormcasterElectricityResistance = 30 | Historical entries and numerical thresholds verified |
+| `dread-pirate-legendary-captain` | `Rogue 4 / Fighter 1 / Dread Pirate 10 / Legendary Captain 5` | DreadPirateSeamanshipBonus = 6; DreadPirateFearsomeReputationBonus = 6; DreadPirateAcrobaticChargeActive = 1 | Historical entries and numerical thresholds verified |
+| `bloodhound-dark-hunter` | `Ranger 5 / Bloodhound 10 / Dark Hunter 5` | BloodhoundMaxMarksCount = 3; BloodhoundMarkBonus = 5; BloodhoundSwiftTrackerActive = 1 | Historical entries and numerical thresholds verified |
+| `brimstone-fiendbinder-truenamer` | `Truenamer 5 / Brimstone Speaker 10 / Fiendbinder 5` | TruenamerEvolvingMindKnown = 17; BrimstoneSpeakerDelightOfBrimstoneFireDice = 4; BrimstoneSpeakerTongueOfFireUses = 3 | Historical entries and numerical thresholds verified |
+| `fiendbinder-brimstone-overlord` | `Truenamer 5 / Fiendbinder 10 / Brimstone Speaker 5` | TruenamerEvolvingMindKnown = 17; FiendbinderBindFiendMaxCR = 14; FiendbinderGiftOfTheFiendCount = 3 | Historical entries and numerical thresholds verified |
 | `joker` | **The Joker** (Diagnostic Counterexample) | Rejects arcane-only prestige advancements targeting divine Favored Soul | Verified (`joker_case`) |
 | `shadow-pounce` | **Shadow Pounce** (Crinti / Ruby Knight Vindicator) | Evaluates Shadow Pounce + Divine Impetus action economy | Verified (`martial_case`) |
 | `warforged-umbral` | **Warforged Umbral Disciple** | Evaluates Incarnum essentia pool & multiclass BAB | Verified (`incarnum_case`) |
@@ -352,3 +373,27 @@ Boundary: Phantom mounts, gaze targets, mounted full attacks and charge multipli
 Boundary: Blood-component caster-level bonuses remain conditional, so they do not alter the verified unconditional CL totals; scarification, bloodwalk, fiendish graft rituals, Acolyte ability changes and outsider symbiosis require explicit campaign choices and encounter resolution.
 
 Verification covers all 102 module class level tables, 153 feat registrations, 66 case summaries and case audits, recorded history frames through levels one to twenty, all new feature thresholds and casting schedules, unique registered rules and SRD-basics collision checks, feat prerequisite acceptance/rejection, and native Web rendering. The twelve Wave 11 prestige entries have complete modeled historical proof. Older approved Needs Ruling cases and missing legacy skill, spell or choice evidence retain their documented limits; replay does not invent missing evidence. Full skill-point expenditure, spellbook costs and open-world action execution retain existing bounded coverage.
+
+### Wave 12 qualification, additive utterances and boundaries
+
+All ten new prestige profiles preserve the objective's exact chassis, class skills, listed entry requirements, advancement schedules and forty-five class feature formulas. Every level is sourced and has a `Boundary:` note. These are the requested campaign profiles, rather than certification that every supplied number or abbreviated prerequisite matches its printed source. Special training, religious membership, starmetal consumption, ship ownership, alignment and other unlisted printed conditions remain explicit boundaries.
+
+All six cases preserve their requested twenty-level class proportions and feat inventory. Recorded ranks and spell acquisitions establish all twelve initial prestige entries. Entry tests reconstruct the pre-entry state with `build_at` and require every modeled check to return `Some(true)`. Silver Pyromancer's cross-class Religion four and the Druid's Geography four are acquired incrementally within their actual caps. Quick Draw is selected at character level three, after Rogue has BAB +1, with Dodge at level one. Underfoot Combat and Confound the Big Folk follow recorded Tumble ten. Natural Spell is selected after Druid five actually grants wild shape. All six cases use ordinary Human feat slots without another flaw.
+
+Weapon Finesse is acquired from the actual Fighter-one restricted pool; Ranger one's Track is an automatic native grant. Neither spends an ordinary feat slot. The imported Weapon Finesse formula used an undefined `SHIELDACCHECK` variable and duplicated the existing native attack-choice implementation. That exact source/target formula is now skipped; the existing native API still requires the actual chosen weapon and sourced shield penalty. A regression verifies that a Fighter bonus acquisition remains evaluable and can queue a rapier attack with a real shield penalty.
+
+Brimstone Speaker and Fiendbinder each use an additive `modify_variable` contribution of `floor(class level × 4 / 5)` to `TruenamerEvolvingMindKnown`, with complete null stacking/condition fields and provenance. They neither redefine nor replace the base Truenamer count. Tests cover every level of each contribution, both twenty-level orders (5 + 8 + 4 = 17), and independent rounding (5 + floor(4/5) + floor(4/5) = 5). Base Crafted Tool, Perfected Map and Knowledge Focus values remain those of Truenamer five; no caster or additional base-class progression is inferred.
+
+Green Star Adept, Silver Pyromancer, Stormcaster and Storm Magic expose conditional caster-level counters separately. They do not inflate unconditional effective casting, spell grades or the specified CL totals. Purify Spell and Consecrate Spell are registered as Metamagic; their descriptor counters do not cast spells or resolve sacred damage conversion.
+
+Boundary: Starmetal transformation, construct traits, ability and natural-armor changes, adamantine DR, Silver Flame membership, turning, smites and holy-fire damage require explicit choices and encounter evidence.
+
+Boundary: Weather-dependent magic, qualifying storm spells, thunderclap saves, storm immunity, chosen waters, shoal movement, aquatic forms and companion soulmeld sharing require actual environmental, form and target context.
+
+Boundary: Ship ownership and crews, leadership cohorts, reputation and fear, acrobatic charges, relative-size tactics, tracking marks, nonlethal applicability and studied death attacks require explicit campaign assets and encounter resolution.
+
+Boundary: Skill Knowledge's two-class-skill counter requires actual selected skills and the campaign's variant rules; it does not silently make every skill a class skill or waive historical rank caps.
+
+Boundary: Actual utterances and checks, metautterance use, fire and flight activation, fiend identity and CR, contracts, gifts, summons and tormented-soul expenditure require explicit character choices and encounter resolution.
+
+Verification covers all 112 module class tables, 165 feat registrations, 72 case summaries and case audits, recorded history frames at levels one through twenty, all new feature thresholds and advancement schedules, unique rules and SRD-basics collision checks, feat acceptance/rejection and native Web case/class rendering. All twelve new prestige entries have complete modeled historical proof. Older approved Needs Ruling cases and missing legacy skill, spell or choice evidence retain their documented limits; replay does not invent missing evidence. Full skill-point expenditure, spellbook costs and open-world action execution retain existing bounded coverage.
