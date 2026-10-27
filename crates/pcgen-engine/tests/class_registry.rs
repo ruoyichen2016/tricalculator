@@ -3233,14 +3233,22 @@ fn expanded_base_and_prestige_classes_audit() {
 fn minmax_builds_and_full_classes_audit() {
     let e = engine();
 
-    // Verify total registered PC classes reaches 110 (46 Base + 64 Prestige)
+    // Verify total registered PC classes reaches 120 (48 Base + 72 Prestige)
     assert!(
-        e.pack.classes.len() >= 110,
-        "Expected at least 110 full-level classes in rulepack, found {}",
+        e.pack.classes.len() >= 120,
+        "Expected at least 120 full-level classes in rulepack, found {}",
         e.pack.classes.len()
     );
 
-    // 1. Audit all 32 MinMax Classes across their full level range (1..=max_level)
+    // Imported monster/NPC class entries are outside the native full-level inventory.
+    let full_classes: Vec<_> = e.pack.entities.iter()
+        .filter(|entity| entity.metadata.class_magic.is_some())
+        .filter_map(|entity| e.pack.classes.get(&entity.name))
+        .collect();
+    assert_eq!(full_classes.iter().filter(|c| !c.is_prestige).count(), 48);
+    assert_eq!(full_classes.iter().filter(|c| c.is_prestige).count(), 72);
+
+    // 1. Audit all 42 MinMax Classes across their full level range (1..=max_level)
     let minmax_classes = [
         ("Spellsword", 10u32, 8u32, true, 10i32, 7i32, 3i32, 7i32),
         ("Dervish", 10, 10, true, 10, 3, 7, 7),
@@ -3274,11 +3282,22 @@ fn minmax_builds_and_full_classes_audit() {
         ("Soulbow", 10, 8, true, 7, 3, 7, 7),
         ("Bloodstorm Blade", 10, 12, true, 10, 7, 3, 3),
         ("Hellfire Warlock", 3, 6, true, 2, 1, 1, 3),
+        ("Marshal", 20, 8, false, 15, 12, 6, 12),
+        ("Truenamer", 20, 6, false, 15, 6, 6, 12),
+        ("Telflammar Shadowlord", 6, 8, true, 4, 2, 5, 2),
+        ("Spelldancer", 5, 6, true, 3, 1, 4, 1),
+        ("Dweomerkeeper", 10, 6, true, 5, 3, 3, 7),
+        ("Hathran", 10, 4, true, 5, 7, 3, 7),
+        ("Halruaan Elder", 10, 4, true, 5, 3, 3, 7),
+        ("Thrallherd", 10, 4, true, 5, 3, 3, 7),
+        ("Sanctified Mind", 6, 10, true, 6, 5, 2, 5),
+        ("Ordained Champion", 5, 8, true, 5, 4, 1, 4),
+
 
     ];
 
-    assert_eq!(minmax_classes.len(), 32);
-    assert_eq!(pcgen_engine::minmax_cases::MinMaxBuildCase::load_all().unwrap().len(), 24);
+    assert_eq!(minmax_classes.len(), 42);
+    assert_eq!(pcgen_engine::minmax_cases::MinMaxBuildCase::load_all().unwrap().len(), 30);
     for (name, max_lvl, hd, is_prestige, expected_bab, expected_fort, expected_ref, expected_will) in minmax_classes {
         let cls = e
             .pack
@@ -3345,8 +3364,21 @@ fn minmax_builds_and_full_classes_audit() {
         }
     }
 
-    // 2. Verify all 69 MinMax Forum Feats are registered in the compiled rulepack
+    // 2. Verify all 81 MinMax Forum Feats are registered in the compiled rulepack
     let minmax_feats = [
+        "Draconic Aura",
+        "Double Draconic Aura",
+        "Ethran",
+        "Magical Training",
+        "Southern Magician",
+        "Alternative Source Spell",
+        "Insidious Magic",
+        "Tenacious Magic",
+        "Pernicious Magic",
+        "Supernatural Transformation",
+        "Inquisitor",
+        "Psicrystal Affinity",
+
         "Extraordinary Artisan",
         "Legendary Artisan",
         "Magical Artisan",
@@ -3418,7 +3450,7 @@ fn minmax_builds_and_full_classes_audit() {
         "Clarion Commander",
         "Elven Spell Lore",
     ];
-    assert_eq!(minmax_feats.len(), 69);
+    assert_eq!(minmax_feats.len(), 81);
     for feat in minmax_feats {
         assert!(
             e.pack
@@ -3429,7 +3461,7 @@ fn minmax_builds_and_full_classes_audit() {
         );
     }
 
-    // 3. Audit all 24 canonical 20-level MinMax Forum Builds end-to-end
+    // 3. Audit all 30 canonical 20-level MinMax Forum Builds end-to-end
     for id in [
         "sorcadin",
         "ubercharger",
@@ -3455,6 +3487,13 @@ fn minmax_builds_and_full_classes_audit() {
         "bear-fist-brawler",
         "soulbow-zen-archer",
         "malconvoker-summoner",
+        "dweomerkeeper-cheater",
+        "spelldancer-persister",
+        "ordained-holy-warrior",
+        "halruaan-circle-archmage",
+        "thrallherd-overlord",
+        "diplomancer-aura-king",
+
 
     ] {
         let summary = e
@@ -3814,4 +3853,152 @@ fn wave4_entry_choices_and_subsystem_tracks_are_bounded() {
     assert_eq!(incarnate.variables.get("IncarnateSoulmelds"), Some(&9));
     assert_eq!(incarnate.variables.get("IncarnateEssentia"), Some(&28));
     assert_eq!(incarnate.variables.get("IncarnateChakraBinds"), Some(&5));
+}
+
+#[test]
+fn wave5_build_values_and_casting_tracks() {
+    let e = engine();
+    {
+        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("dweomerkeeper-cheater").unwrap().character(20);
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.variables.get("SupernaturalSpellDailyUses").copied(), Some(4), "dweomerkeeper-cheater: SupernaturalSpellDailyUses");
+        assert_eq!(snap.variables.get("DweomerkeeperMantleOfSpellsCount").copied(), Some(5), "dweomerkeeper-cheater: DweomerkeeperMantleOfSpellsCount");
+        assert_eq!(snap.variables.get("CloakOfMysteriesMetamagicReduction").copied(), Some(1), "dweomerkeeper-cheater: CloakOfMysteriesMetamagicReduction");
+        let mut errors = Vec::new();
+        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(tracks.get("Cleric").copied(), Some(20));
+        assert_eq!(snap.caster_levels.get("Cleric").copied(), Some(20));
+    }
+    {
+        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("spelldancer-persister").unwrap().character(20);
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.variables.get("SpelldanceFreeMetamagicActive").copied(), Some(1), "spelldancer-persister: SpelldanceFreeMetamagicActive");
+        assert_eq!(snap.variables.get("ImprovedMetamagicReduction").copied(), Some(1), "spelldancer-persister: ImprovedMetamagicReduction");
+        let mut errors = Vec::new();
+        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(tracks.get("Wizard").copied(), Some(20));
+        assert_eq!(snap.caster_levels.get("Wizard").copied(), Some(20));
+    }
+    {
+        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("ordained-holy-warrior").unwrap().character(20);
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.base_attack_bonus, 19, "ordained-holy-warrior BAB");
+        assert_eq!(snap.variables.get("OrdainedChampionChannelSpellActive").copied(), Some(1), "ordained-holy-warrior: OrdainedChampionChannelSpellActive");
+        assert_eq!(snap.variables.get("OrdainedChampionFistOfTheGodsActive").copied(), Some(1), "ordained-holy-warrior: OrdainedChampionFistOfTheGodsActive");
+        assert_eq!(snap.variables.get("OrdainedChampionWarCasterSwift").copied(), Some(1), "ordained-holy-warrior: OrdainedChampionWarCasterSwift");
+        let mut errors = Vec::new();
+        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(tracks.get("Cleric").copied(), Some(15));
+        assert_eq!(snap.caster_levels.get("Cleric").copied(), Some(19));
+    }
+    {
+        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("halruaan-circle-archmage").unwrap().character(20);
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.variables.get("AdroitCastingMetamagicReductionCount").copied(), Some(4), "halruaan-circle-archmage: AdroitCastingMetamagicReductionCount");
+        assert_eq!(snap.variables.get("HalruaanCircleLeaderActive").copied(), Some(1), "halruaan-circle-archmage: HalruaanCircleLeaderActive");
+        let mut errors = Vec::new();
+        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(tracks.get("Wizard").copied(), Some(20));
+        assert_eq!(snap.caster_levels.get("Wizard").copied(), Some(20));
+    }
+    {
+        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("thrallherd-overlord").unwrap().character(20);
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.variables.get("ThrallherdScoreBonus").copied(), Some(10), "thrallherd-overlord: ThrallherdScoreBonus");
+        assert_eq!(snap.variables.get("ThrallherdTwofoldMaster").copied(), Some(2), "thrallherd-overlord: ThrallherdTwofoldMaster");
+        let mut errors = Vec::new();
+        let _tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        let mut unpracticed = d.clone();
+        unpracticed.abilities.retain(|(_, name)| name != "Practiced Manifester (Psion)");
+        assert_eq!(e.evaluate(&unpracticed).manifester_levels["Psion"], 18);
+        assert_eq!(snap.manifester_levels.get("Psion").copied(), Some(20));
+    }
+    {
+        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("diplomancer-aura-king").unwrap().character(20);
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.base_attack_bonus, 18, "diplomancer-aura-king BAB");
+        assert_eq!(snap.variables.get("MarshalMinorAuraKnown").copied(), Some(2), "diplomancer-aura-king: MarshalMinorAuraKnown");
+        assert_eq!(snap.variables.get("MarshalMajorAuraBonus").copied(), Some(1), "diplomancer-aura-king: MarshalMajorAuraBonus");
+        assert_eq!(snap.variables.get("MarshalGrantMoveActionUses").copied(), Some(1), "diplomancer-aura-king: MarshalGrantMoveActionUses");
+    }
+}
+
+#[test]
+fn wave5_marshal_grant_and_feature_thresholds() {
+    let e = engine();
+    let mut d = character("Marshal", 1);
+    d.skills.insert("Diplomacy".into(), 0.0);
+    let snapshot = e.evaluate(&d);
+    let mut fighter = character("Fighter", 1);
+    fighter.skills.insert("Diplomacy".into(), 0.0);
+    let baseline = e.evaluate(&fighter);
+    assert_eq!(snapshot.skills["Diplomacy"] - baseline.skills["Diplomacy"], 3);
+    for (class, variable, levels) in [
+        ("Marshal", "MarshalMajorAuraBonus", vec![(1,0),(2,1),(7,2),(14,3),(20,4)]),
+        ("Marshal", "MarshalGrantMoveActionUses", vec![(3,0),(4,1),(8,2),(20,5)]),
+        ("Truenamer", "TruenamerCraftedToolKnown", vec![(3,0),(4,1),(7,2),(20,6)]),
+        ("Truenamer", "TruenamerPerfectedMapKnown", vec![(7,0),(8,1),(11,2),(20,5)]),
+        ("Truenamer", "TruenamerEvolvingMindKnown", vec![(1,1),(20,20)]),
+        ("Truenamer", "TruenamerKnowledgeFocusBonus", vec![(1,0),(2,3),(20,21)]),
+        ("Telflammar Shadowlord", "ShadowlordShadowPounceActive", vec![(3,0),(4,1),(6,1)]),
+        ("Telflammar Shadowlord", "ShadowlordShadowJumpFeet", vec![(1,20),(6,120)]),
+        ("Telflammar Shadowlord", "ShadowlordShadowBlurPercent", vec![(2,0),(3,20)]),
+        ("Spelldancer", "SpelldancerCooperativeModifier", vec![(1,0),(2,2),(5,4)]),
+        ("Dweomerkeeper", "SupernaturalSpellDailyUses", vec![(3,0),(4,1),(6,2),(10,4)]),
+        ("Hathran", "HathranCircleLeaderActive", vec![(4,0),(5,1),(10,1)]),
+        ("Hathran", "RashemiSpiritMagicSpontaneousKnown", vec![(1,1),(10,1)]),
+        ("Halruaan Elder", "AdroitCastingMetamagicReductionCount", vec![(1,1),(4,2),(7,3),(10,4)]),
+        ("Thrallherd", "ThrallherdTwofoldMaster", vec![(9,1),(10,2)]),
+        ("Sanctified Mind", "SanctifiedMindShieldOfThoughtBonus", vec![(1,1),(6,6)]),
+        ("Sanctified Mind", "PartitionedMindActive", vec![(5,0),(6,1)]),
+        ("Ordained Champion", "OrdainedChampionWarCasterSwift", vec![(4,0),(5,1)]),
+    ] {
+        for (level, value) in levels {
+            assert_eq!(e.evaluate(&character(class, level)).variables.get(variable).copied(), Some(value), "{class} {variable} L{level}");
+        }
+    }
+}
+
+#[test]
+fn wave5_advancement_and_entry_boundaries() {
+    let e = engine();
+    for (name, levels, scopes) in [
+        ("Spelldancer", vec![1,2,3,4,5], vec!["SPELLCASTER"]),
+        ("Dweomerkeeper", (1..=10).collect(), vec!["SPELLCASTER"]),
+        ("Hathran", (1..=10).collect(), vec!["SPELLCASTER"]),
+        ("Halruaan Elder", (1..=10).collect(), vec!["Arcane"]),
+        ("Thrallherd", vec![1,2,4,5,6,7,8,9], vec!["Psionic"]),
+        ("Sanctified Mind", vec![2,3,4,5,6], vec!["SPELLCASTER", "Psionic"]),
+        ("Ordained Champion", vec![2,3,5], vec!["Divine"]),
+    ] {
+        let class = &e.pack.classes[name];
+        assert_eq!(class.level_spellcaster_advance.keys().copied().collect::<Vec<_>>(), levels, "{name}");
+        for actual in class.level_spellcaster_advance.values() {
+            for scope in &scopes {
+                assert!(actual.iter().any(|s| s.eq_ignore_ascii_case(scope)), "{name}: {actual:?} lacks {scope}");
+            }
+            assert_eq!(actual.len(), scopes.len(), "{name} advances once per recorded scope");
+        }
+    }
+    let c = pcgen_engine::minmax_cases::MinMaxBuildCase::load("halruaan-circle-archmage").unwrap();
+    let early = c.character(5);
+    let snap = e.evaluate(&early);
+    assert!(!snap.spell_slots.contains_key("Wizard|4"), "Wizard 5 is not a fourth-level caster");
+    let report = e.case_summary(&c.id).unwrap();
+    assert!(report.acquisition.errors().is_empty());
+    assert!(report.assumptions.iter().any(|s| s.contains("early-entry evidence is missing")));
+    for (id, class, spell_level) in [
+        ("dweomerkeeper-cheater", "Cleric", 9),
+        ("spelldancer-persister", "Wizard", 9),
+        ("ordained-holy-warrior", "Cleric", 8),
+        ("halruaan-circle-archmage", "Wizard", 9),
+    ] {
+        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load(id).unwrap().character(20);
+        assert!(e.evaluate(&d).spell_slots[&format!("{class}|{spell_level}")] > 0, "{id}");
+    }
 }

@@ -62,6 +62,12 @@ impl Engine {
             | "bear-fist-brawler"
             | "soulbow-zen-archer"
             | "malconvoker-summoner"
+            | "dweomerkeeper-cheater"
+            | "spelldancer-persister"
+            | "ordained-holy-warrior"
+            | "halruaan-circle-archmage"
+            | "thrallherd-overlord"
+            | "diplomancer-aura-king"
             => {
                 let r = self.audit_minmax_case(id)?;
                 (r.title, r.acquisition, r.claims, r.assumptions, "/build")

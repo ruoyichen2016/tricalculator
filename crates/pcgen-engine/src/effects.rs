@@ -1043,6 +1043,9 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
             }
         }
     }
+    if draft.level_in_class("Marshal") > 0 {
+        state.choice_bindings.entry("skill_focus".into()).or_default().push("Diplomacy".into());
+    }
     let seed = state;
     let mut previous = seed.clone();
     let mut seen = BTreeSet::new();

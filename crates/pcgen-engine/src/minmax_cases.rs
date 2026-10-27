@@ -148,6 +148,20 @@ impl MinMaxBuildCase {
                 | ("malconvoker-summoner", "Malconvoker", 2..=9) => {
                     frame.lanes[0].advances.push("Wizard".into());
                 }
+                ("dweomerkeeper-cheater", "Divine Oracle" | "Sacred Exorcist" | "Dweomerkeeper", _) => {
+                    frame.lanes[0].advances.push("Cleric".into());
+                }
+                ("spelldancer-persister", "Spelldancer" | "Incantatrix", _)
+                | ("halruaan-circle-archmage", "Halruaan Elder" | "Archmage", _) => {
+                    frame.lanes[0].advances.push("Wizard".into());
+                }
+                ("ordained-holy-warrior", "Ordained Champion", 2 | 3 | 5)
+                | ("ordained-holy-warrior", "Ruby Knight Vindicator", 2 | 3 | 4 | 5 | 7 | 8 | 9 | 10) => {
+                    frame.lanes[0].advances.push("Cleric".into());
+                }
+                ("thrallherd-overlord", "Thrallherd", 1 | 2 | 4 | 5 | 6 | 7 | 8 | 9) => {
+                    frame.lanes[0].advances.push("Psion".into());
+                }
                 _ => {}
             }
             draft.advancement.push(frame);
@@ -898,6 +912,57 @@ impl Engine {
                     ("FiendishLegionExtraCreature".into(), format!("Evaluated value: {}", snap.variables.get("FiendishLegionExtraCreature").copied().unwrap_or(0))),
                 ],
                 vec!["Boundary: Fiendish Legion adds one creature of the same kind; it doubles only a single-creature summon, and calling bargains require adjudication.".into()],
+            ),
+            "dweomerkeeper-cheater" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels)),
+                    ("SupernaturalSpellDailyUses".into(), format!("Evaluated value: {}", snap.variables.get("SupernaturalSpellDailyUses").copied().unwrap_or(0))),
+                    ("DweomerkeeperMantleOfSpellsCount".into(), format!("Evaluated value: {}", snap.variables.get("DweomerkeeperMantleOfSpellsCount").copied().unwrap_or(0))),
+                    ("CloakOfMysteriesMetamagicReduction".into(), format!("Evaluated value: {}", snap.variables.get("CloakOfMysteriesMetamagicReduction").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Divine Oracle precedes Sacred Exorcist to satisfy rank caps; supernatural spell components and SR exemptions require spell-level adjudication.".into(), "Zero acquisition errors does not establish legality when the audit reports missing evidence.".into()],
+            ),
+            "spelldancer-persister" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels)),
+                    ("SpelldanceFreeMetamagicActive".into(), format!("Evaluated value: {}", snap.variables.get("SpelldanceFreeMetamagicActive").copied().unwrap_or(0))),
+                    ("ImprovedMetamagicReduction".into(), format!("Evaluated value: {}", snap.variables.get("ImprovedMetamagicReduction").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Incantatrix 4 precedes Spelldancer so cross-class Perform (Dance) can reach 6 ranks; free metamagic still requires dancing, checks and fatigue resolution.".into(), "Zero acquisition errors does not establish legality when the audit reports missing evidence.".into()],
+            ),
+            "ordained-holy-warrior" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels)),
+                    ("OrdainedChampionChannelSpellActive".into(), format!("Evaluated value: {}", snap.variables.get("OrdainedChampionChannelSpellActive").copied().unwrap_or(0))),
+                    ("OrdainedChampionFistOfTheGodsActive".into(), format!("Evaluated value: {}", snap.variables.get("OrdainedChampionFistOfTheGodsActive").copied().unwrap_or(0))),
+                    ("OrdainedChampionWarCasterSwift".into(), format!("Evaluated value: {}", snap.variables.get("OrdainedChampionWarCasterSwift").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Standard multiclass BAB is +19, not the proposed +18; martial entry evidence, War-domain access and Holy Warrior reserve conditions remain table-dependent.".into(), "Zero acquisition errors does not establish legality when the audit reports missing evidence.".into()],
+            ),
+            "halruaan-circle-archmage" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels)),
+                    ("AdroitCastingMetamagicReductionCount".into(), format!("Evaluated value: {}", snap.variables.get("AdroitCastingMetamagicReductionCount").copied().unwrap_or(0))),
+                    ("HalruaanCircleLeaderActive".into(), format!("Evaluated value: {}", snap.variables.get("HalruaanCircleLeaderActive").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Wizard 5 cannot independently meet the four-level arcane spell prerequisite; early-entry evidence is missing, and CL 40 requires a separately adjudicated circle.".into(), "Zero acquisition errors does not establish legality when the audit reports missing evidence.".into()],
+            ),
+            "thrallherd-overlord" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels)),
+                    ("ThrallherdScoreBonus".into(), format!("Evaluated value: {}", snap.variables.get("ThrallherdScoreBonus").copied().unwrap_or(0))),
+                    ("ThrallherdTwofoldMaster".into(), format!("Evaluated value: {}", snap.variables.get("ThrallherdTwofoldMaster").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Uses the permitted Psion 10 / Thrallherd 10 alternative and the requested 8/10 advancement schedule; followers require campaign adjudication.".into(), "Zero acquisition errors does not establish legality when the audit reports missing evidence.".into()],
+            ),
+            "diplomancer-aura-king" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels)),
+                    ("MarshalMinorAuraKnown".into(), format!("Evaluated value: {}", snap.variables.get("MarshalMinorAuraKnown").copied().unwrap_or(0))),
+                    ("MarshalMajorAuraBonus".into(), format!("Evaluated value: {}", snap.variables.get("MarshalMajorAuraBonus").copied().unwrap_or(0))),
+                    ("MarshalGrantMoveActionUses".into(), format!("Evaluated value: {}", snap.variables.get("MarshalGrantMoveActionUses").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Aura choices and recipients require encounter context; White Raven maneuvers are selected separately.".into(), "Zero acquisition errors does not establish legality when the audit reports missing evidence.".into()],
             ),
             _ => return Err(format!("Unknown MinMax case `{id}`")),
         };

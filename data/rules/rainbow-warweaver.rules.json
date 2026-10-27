@@ -1315,7 +1315,24 @@
           "seize_from_level": 6,
           "snatch_from_level": 8
         }
-      }
+      },
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ImprovedMetamagicReduction",
+            "expression": "if(ClassLevel_incantatrix>=10,1,0)"
+          },
+          "source": {
+            "source": "pgf",
+            "line": null,
+            "rule_id": "35e:pgf:incantatrix:improved_metamagic_reduction",
+            "reason": "Improved Metamagic reduction at Incantatrix 10"
+          }
+        }
+      ]
     },
     {
       "id": "35e:rsrd:feat:heighten_spell",

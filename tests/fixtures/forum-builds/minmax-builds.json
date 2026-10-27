@@ -2019,5 +2019,421 @@
         "Spell Focus (Transmutation)"
       ]
     ]
+  },
+  "dweomerkeeper-cheater": {
+    "id": "dweomerkeeper-cheater",
+    "name": "The Supernatural Dweomerkeeper",
+    "race_id": "Human",
+    "alignment": "LG",
+    "stats": {
+      "STR": 18,
+      "DEX": 16,
+      "CON": 16,
+      "INT": 22,
+      "WIS": 22,
+      "CHA": 20
+    },
+    "skills": {
+      "Knowledge (Religion)": 18,
+      "Knowledge (The Planes)": 18,
+      "Knowledge (Arcana)": 18,
+      "Spellcraft": 18
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Cleric",
+      "Cleric",
+      "Cleric",
+      "Cleric",
+      "Cleric",
+      "Divine Oracle",
+      "Divine Oracle",
+      "Sacred Exorcist",
+      "Divine Oracle",
+      "Divine Oracle",
+      "Dweomerkeeper",
+      "Dweomerkeeper",
+      "Dweomerkeeper",
+      "Dweomerkeeper",
+      "Dweomerkeeper",
+      "Dweomerkeeper",
+      "Dweomerkeeper",
+      "Dweomerkeeper",
+      "Dweomerkeeper",
+      "Dweomerkeeper"
+    ],
+    "feats": [
+      [
+        1,
+        "Extend Spell"
+      ],
+      [
+        1,
+        "Persistent Spell"
+      ],
+      [
+        3,
+        "Skill Focus (Knowledge (Religion))"
+      ],
+      [
+        6,
+        "Southern Magician"
+      ],
+      [
+        9,
+        "Divine Metamagic (Persistent Spell)"
+      ]
+    ],
+    "deity": "Mystra",
+    "domains": [
+      "Magic",
+      "Spell"
+    ]
+  },
+  "spelldancer-persister": {
+    "id": "spelldancer-persister",
+    "name": "The Spelldancer Metamagic Dancer",
+    "race_id": "Human",
+    "alignment": "LG",
+    "stats": {
+      "STR": 18,
+      "DEX": 16,
+      "CON": 16,
+      "INT": 22,
+      "WIS": 22,
+      "CHA": 20
+    },
+    "skills": {
+      "Knowledge (Arcana)": 18,
+      "Spellcraft": 18,
+      "Concentration": 18,
+      "Perform (Dance)": 18,
+      "Tumble": 18
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Incantatrix",
+      "Incantatrix",
+      "Incantatrix",
+      "Incantatrix",
+      "Spelldancer",
+      "Spelldancer",
+      "Spelldancer",
+      "Spelldancer",
+      "Spelldancer",
+      "Incantatrix",
+      "Incantatrix",
+      "Incantatrix",
+      "Incantatrix",
+      "Incantatrix",
+      "Incantatrix"
+    ],
+    "feats": [
+      [
+        1,
+        "Dodge"
+      ],
+      [
+        1,
+        "Mobility"
+      ],
+      [
+        3,
+        "Iron Will"
+      ],
+      [
+        5,
+        "Extend Spell"
+      ],
+      [
+        6,
+        "Combat Casting"
+      ],
+      [
+        9,
+        "Endurance"
+      ],
+      [
+        12,
+        "Persistent Spell"
+      ]
+    ]
+  },
+  "ordained-holy-warrior": {
+    "id": "ordained-holy-warrior",
+    "name": "The Ordained Champion Smasher",
+    "race_id": "Human",
+    "alignment": "LG",
+    "stats": {
+      "STR": 18,
+      "DEX": 16,
+      "CON": 16,
+      "INT": 22,
+      "WIS": 22,
+      "CHA": 20
+    },
+    "skills": {
+      "Knowledge (Religion)": 18,
+      "Concentration": 18,
+      "Hide": 18,
+      "Intimidate": 18
+    },
+    "active_states": [
+      "rkv_devoted_spirit_maneuver",
+      "rkv_devoted_spirit_stance",
+      "rkv_turn_or_rebuke"
+    ],
+    "spells": [],
+    "levels": [
+      "Cleric",
+      "Cleric",
+      "Cleric",
+      "Cleric",
+      "Ordained Champion",
+      "Ordained Champion",
+      "Ordained Champion",
+      "Ordained Champion",
+      "Ordained Champion",
+      "Fighter",
+      "Ruby Knight Vindicator",
+      "Ruby Knight Vindicator",
+      "Ruby Knight Vindicator",
+      "Ruby Knight Vindicator",
+      "Ruby Knight Vindicator",
+      "Ruby Knight Vindicator",
+      "Ruby Knight Vindicator",
+      "Ruby Knight Vindicator",
+      "Ruby Knight Vindicator",
+      "Ruby Knight Vindicator"
+    ],
+    "feats": [
+      [
+        1,
+        "Power Attack"
+      ],
+      [
+        3,
+        "Weapon Focus (Longsword)"
+      ],
+      [
+        6,
+        "Divine Might"
+      ],
+      [
+        12,
+        "Holy Warrior"
+      ],
+      [
+        18,
+        "Practiced Spellcaster (Cleric)"
+      ]
+    ],
+    "deity": "Wee Jas",
+    "domains": [
+      "War",
+      "Law"
+    ]
+  },
+  "halruaan-circle-archmage": {
+    "id": "halruaan-circle-archmage",
+    "name": "The Halruaan Circle Elder",
+    "race_id": "Human",
+    "alignment": "LG",
+    "stats": {
+      "STR": 18,
+      "DEX": 16,
+      "CON": 16,
+      "INT": 22,
+      "WIS": 22,
+      "CHA": 20
+    },
+    "skills": {
+      "Knowledge (Arcana)": 18,
+      "Spellcraft": 18
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Halruaan Elder",
+      "Halruaan Elder",
+      "Halruaan Elder",
+      "Halruaan Elder",
+      "Halruaan Elder",
+      "Halruaan Elder",
+      "Halruaan Elder",
+      "Halruaan Elder",
+      "Halruaan Elder",
+      "Halruaan Elder",
+      "Archmage",
+      "Archmage",
+      "Archmage",
+      "Archmage",
+      "Archmage"
+    ],
+    "feats": [
+      [
+        1,
+        "Magical Training"
+      ],
+      [
+        1,
+        "Spell Focus (Evocation)"
+      ],
+      [
+        3,
+        "Spell Focus (Conjuration)"
+      ],
+      [
+        5,
+        "Spell Mastery"
+      ],
+      [
+        6,
+        "Arcane Thesis"
+      ],
+      [
+        9,
+        "Twin Spell"
+      ],
+      [
+        12,
+        "Signature Spell"
+      ],
+      [
+        15,
+        "Skill Focus (Spellcraft)"
+      ]
+    ]
+  },
+  "thrallherd-overlord": {
+    "id": "thrallherd-overlord",
+    "name": "The Twofold Thrallherd",
+    "race_id": "Human",
+    "alignment": "LG",
+    "stats": {
+      "STR": 18,
+      "DEX": 16,
+      "CON": 16,
+      "INT": 22,
+      "WIS": 22,
+      "CHA": 20
+    },
+    "skills": {
+      "Knowledge (Psionics)": 18,
+      "Diplomacy": 18,
+      "Concentration": 18,
+      "Psicraft": 18
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Psion",
+      "Psion",
+      "Psion",
+      "Psion",
+      "Psion",
+      "Psion",
+      "Psion",
+      "Psion",
+      "Psion",
+      "Psion",
+      "Thrallherd",
+      "Thrallherd",
+      "Thrallherd",
+      "Thrallherd",
+      "Thrallherd",
+      "Thrallherd",
+      "Thrallherd",
+      "Thrallherd",
+      "Thrallherd",
+      "Thrallherd"
+    ],
+    "feats": [
+      [
+        1,
+        "Inquisitor"
+      ],
+      [
+        1,
+        "Psicrystal Affinity"
+      ],
+      [
+        3,
+        "Overchannel"
+      ],
+      [
+        6,
+        "Talented"
+      ],
+      [
+        12,
+        "Practiced Manifester (Psion)"
+      ]
+    ]
+  },
+  "diplomancer-aura-king": {
+    "id": "diplomancer-aura-king",
+    "name": "The Aura King Marshal",
+    "race_id": "Human",
+    "alignment": "LG",
+    "stats": {
+      "STR": 18,
+      "DEX": 16,
+      "CON": 16,
+      "INT": 22,
+      "WIS": 22,
+      "CHA": 20
+    },
+    "skills": {
+      "Diplomacy": 18,
+      "Sense Motive": 18,
+      "Intimidate": 18
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Marshal",
+      "Marshal",
+      "Marshal",
+      "Marshal",
+      "Dragon Shaman",
+      "Dragon Shaman",
+      "Dragon Shaman",
+      "Dragon Shaman",
+      "Paladin",
+      "Paladin",
+      "Crusader",
+      "Crusader",
+      "Crusader",
+      "Crusader",
+      "Crusader",
+      "Crusader",
+      "Crusader",
+      "Crusader",
+      "Crusader",
+      "Crusader"
+    ],
+    "feats": [
+      [
+        3,
+        "Draconic Aura"
+      ],
+      [
+        12,
+        "Double Draconic Aura"
+      ]
+    ]
   }
 }

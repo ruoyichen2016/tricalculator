@@ -48,6 +48,12 @@ pub(super) async fn page(
         ("bear-fist-brawler", "The Fist of the Forest Bear Warrior"),
         ("soulbow-zen-archer", "The Zen Soulbow"),
         ("malconvoker-summoner", "The Master Malconvoker"),
+        ("dweomerkeeper-cheater", "The Supernatural Dweomerkeeper"),
+        ("spelldancer-persister", "The Spelldancer Metamagic Dancer"),
+        ("ordained-holy-warrior", "The Ordained Champion Smasher"),
+        ("halruaan-circle-archmage", "The Halruaan Circle Elder"),
+        ("thrallherd-overlord", "The Twofold Thrallherd"),
+        ("diplomancer-aura-king", "The Aura King Marshal"),
 
     ] {
         let _ = write!(

@@ -19,7 +19,7 @@ Every base class or prestige class added to the native rules database (`data/rul
 
 ---
 
-## 2. Verified Base Classes Inventory (46 Base Classes)
+## 2. Verified Base Classes Inventory (48 Base Classes)
 
 | Sourcebook | Classes | Rule Module | Status |
 |---|---|---|---|
@@ -35,7 +35,8 @@ Every base class or prestige class added to the native rules database (`data/rul
 | **Dungeonscape (DS)** | Factotum (1) | `data/rules/expanded-base-classes.rules.json` | Verified (`class_registry`) |
 | **Dragon Magic (DM)** | Dragonfire Adept (1) | `data/rules/expanded-base-classes.rules.json` | Verified (`class_registry`) |
 | **Tome of Battle (ToB)** | Crusader, Swordsage, Warblade (3) | `data/rules/martial-classes.rules.json`, `data/rules/incarnum-classes.rules.json` | Verified (`martial_case`, `incarnum_case`) |
-| **Tome of Magic (ToM)** | Binder (1) | `data/rules/minmax-builds.rules.json` | Verified (`minmax_builds_and_full_classes_audit`) |
+| **Miniatures Handbook** | Marshal (1) | `data/rules/minmax-builds.rules.json` | Verified (`minmax_builds_and_full_classes_audit`) |
+| **Tome of Magic (ToM)** | Binder, Truenamer (2) | `data/rules/minmax-builds.rules.json` | Verified (`minmax_builds_and_full_classes_audit`) |
 | **Magic of Incarnum (MoI)** | Totemist, Incarnate (2) | `data/rules/incarnum-classes.rules.json`, `data/rules/minmax-builds.rules.json` | Verified (`incarnum_case`, `minmax_builds_and_full_classes_audit`) |
 | **Unearthed Arcana (UA)** | Sneak Attack Fighter (1) | `data/rules/incarnum-classes.rules.json` | Verified (`incarnum_case`) |
 
@@ -43,7 +44,7 @@ Every base class or prestige class added to the native rules database (`data/rul
 
 ---
 
-## 3. Verified Prestige Classes Inventory (64 Prestige Classes — Total 110 Full-Level Classes)
+## 3. Verified Prestige Classes Inventory (72 Prestige Classes — Total 120 Full-Level Classes)
 
 | Sourcebook | Prestige Classes | Rule Module | Status |
 |---|---|---|---|
@@ -75,7 +76,20 @@ Every base class or prestige class added to the native rules database (`data/rul
 
 ---
 
-## 4. Verified MinMax Forum / CharOp 20-Level Builds & Feats (24 Canonical Builds + 3 Diagnostic Cases)
+Wave 5 adds the following eight prestige classes (the rows above describe the preceding 64):
+
+| Sourcebook | Prestige Classes | Rule Module | Status |
+|---|---|---|---|
+| Unapproachable East | Telflammar Shadowlord (6 levels) | `minmax-builds.rules.json` | Full-range chassis and feature audit |
+| Magic of Faerûn | Spelldancer (5 levels) | `minmax-builds.rules.json` | Full-range chassis and feature audit |
+| Complete Divine Web Enhancement | Dweomerkeeper (10 levels) | `minmax-builds.rules.json` | Full-range chassis and feature audit |
+| Player's Guide to Faerûn | Hathran (10 levels) | `minmax-builds.rules.json` | Full-range chassis and feature audit |
+| Shining South | Halruaan Elder (10 levels) | `minmax-builds.rules.json` | Full-range chassis and feature audit |
+| Expanded Psionics Handbook | Thrallherd (10 levels) | `minmax-builds.rules.json` | Full-range chassis and feature audit |
+| Lords of Madness | Sanctified Mind (6 levels) | `minmax-builds.rules.json` | Full-range chassis and feature audit |
+| Complete Champion | Ordained Champion (5 levels) | `minmax-builds.rules.json` | Full-range chassis and feature audit |
+
+## 4. Verified MinMax Forum / CharOp 20-Level Builds & Feats (30 Canonical Builds + 3 Diagnostic Cases)
 
 | Case ID | Build Name & 20-Level Progression | Key Mechanics & Feats Audited | Status |
 |---|---|---|---|
@@ -103,8 +117,21 @@ Every base class or prestige class added to the native rules database (`data/rul
 | `bear-fist-brawler` | **The Fist of the Forest Bear Warrior**: `Barbarian 4 / Fighter 2 / Fist of the Forest 3 / Bear Warrior 10 / Warshaper 1` | BAB +19, CON-to-AC, bear STR +20/CON +8, morphic immunities | Verified (`minmax_builds_and_full_classes_audit`) |
 | `soulbow-zen-archer` | **The Zen Soulbow**: `Soulknife 2 / Psychic Warrior 3 / Soulbow 10 / Slayer 5` | BAB +15, mind arrow +4, WIS damage, phase arrow | Verified (`minmax_builds_and_full_classes_audit`) |
 | `malconvoker-summoner` | **The Master Malconvoker**: `Wizard 5 / Master Specialist 1 / Malconvoker 9 / Archmage 5` | Wizard casting 19, CL 20, Fiendish Legion +1 creature | Verified (`minmax_builds_and_full_classes_audit`) |
+| `dweomerkeeper-cheater` | `Cleric 5 / Divine Oracle 2 / Sacred Exorcist 1 / Divine Oracle +2 / Dweomerkeeper 10` | Cleric casting 20, supernatural uses 4, mantles 5, metamagic reduction 1 | Bounded numerical audit; see entry limits below |
+| `spelldancer-persister` | `Wizard 5 / Incantatrix 4 / Spelldancer 5 / Incantatrix +6` | Wizard casting 20, spelldance active, improved metamagic reduction 1 | Bounded numerical audit; see entry limits below |
+| `ordained-holy-warrior` | `Cleric 4 / Ordained Champion 5 / Fighter 1 / Ruby Knight Vindicator 10` | BAB +19, Cleric casting 15 / CL 19, channel spell and swift war casting | Bounded numerical audit; see entry limits below |
+| `halruaan-circle-archmage` | `Wizard 5 / Halruaan Elder 10 / Archmage 5` | Wizard casting 20; Adroit Casting 4; circle leader; early-entry evidence missing | Bounded numerical audit; see entry limits below |
+| `thrallherd-overlord` | `Psion 10 / Thrallherd 10` | Psion progression 18 / ML 20; score bonus 10; two thralls | Bounded numerical audit; see entry limits below |
+| `diplomancer-aura-king` | `Marshal 4 / Dragon Shaman 4 / Paladin 2 / Crusader 10` | BAB +18; minor auras 2, major bonus 1, grant move 1/day | Bounded numerical audit; see entry limits below |
 | `joker` | **The Joker** (Diagnostic Counterexample) | Rejects arcane-only prestige advancements targeting divine Favored Soul | Verified (`joker_case`) |
 | `shadow-pounce` | **Shadow Pounce** (Crinti / Ruby Knight Vindicator) | Evaluates Shadow Pounce + Divine Impetus action economy | Verified (`martial_case`) |
 | `warforged-umbral` | **Warforged Umbral Disciple** | Evaluates Incarnum essentia pool & multiclass BAB | Verified (`incarnum_case`) |
 
 Wave 4 registers 69 MinMax feats and audits 32 module classes through every class level. Numerical resource formulas follow the Wave 4 bounded specification; planar traits, item economy, racial entry and encounter-dependent interactions are recorded as `Boundary:` notes in class coverage.
+
+
+Wave 5 registers **81 MinMax module feats**, audits **42 module classes** through all levels, and brings the database to **48 base + 72 prestige = 120 classes**, with **30 forum builds + 3 diagnostic cases**. All ten new classes and twelve new feats use `replaces_base: false`.
+
+The Wave 5 chassis and feature formulas intentionally implement the requested bounded specification, including Telflammar Shadowlord d8, Spelldancer medium BAB/strong Reflex, and Thrallherd advancement at 1, 2, 4–9. These are specification choices rather than a claim that every source printing agrees. Class rows carry source locators and a one-sentence `Boundary:` note.
+
+Acquisition errors and missing evidence are separate audit categories. Zero `acquisition.errors()` does **not** certify complete entry legality or feat-slot allocation. Dweomerkeeper and Spelldancer retain the requested class totals but reorder entry to respect skill-rank caps. The Halruaan case preserves Wizard 5 and explicitly reports missing fourth-level spell entry evidence; its CL 40 circle is a campaign assumption, not an unconditional caster-level bonus. Ordained Champion's proposed BAB +18 is corrected to the actual +19 (3 + 5 + 1 + 10); martial entry and War-domain/reserve conditions remain explicit boundaries. Thrallherd uses the permitted Psion 10 alternative. Supernatural spell costs, dance fatigue, follower control and aura recipients are not silently simulated.
