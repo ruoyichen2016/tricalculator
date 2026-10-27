@@ -11,9 +11,32 @@ pub struct MinMaxSpellEntry {
     pub class_id: String,
 }
 
+/// Pending annotations are confined to the named case report; the shared
+/// acquisition validator still returns the original failed decisions.
+#[derive(Debug, Clone, Deserialize)]
+pub struct PendingEntryRuling {
+    pub level: u32,
+    pub class_id: String,
+    pub requirement_contains: String,
+    pub note: String,
+}
+
+/// An entry condition whose historical evidence is not represented by a
+/// decision in the shared acquisition model. This never grants qualification.
+#[derive(Debug, Clone, Deserialize)]
+pub struct PendingEntryEvidence {
+    pub level: u32,
+    pub class_id: String,
+    pub note: String,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct MinMaxBuildCase {
     pub id: String,
+    #[serde(default)]
+    pub entry_rulings: Vec<PendingEntryRuling>,
+    #[serde(default)]
+    pub pending_entry_evidence: Vec<PendingEntryEvidence>,
     pub name: String,
     pub race_id: String,
     pub alignment: String,
@@ -159,7 +182,7 @@ impl MinMaxBuildCase {
                 | ("ordained-holy-warrior", "Ruby Knight Vindicator", 2 | 3 | 4 | 5 | 7 | 8 | 9 | 10) => {
                     frame.lanes[0].advances.push("Cleric".into());
                 }
-                ("thrallherd-overlord", "Thrallherd", 1 | 2 | 4 | 5 | 6 | 7 | 8 | 9) => {
+                ("thrallherd-overlord", "Thrallherd", 2..=9) => {
                     frame.lanes[0].advances.push("Psion".into());
                 }
                 ("sublime-fochlucan-lyrist", "Fochlucan Lyrist", _) => {
@@ -175,6 +198,28 @@ impl MinMaxBuildCase {
                 | ("uncanny-legacy-hellfire", "Uncanny Trickster", 2 | 3)
                 | ("uncanny-legacy-hellfire", "Legacy Champion", 2 | 3 | 4 | 5 | 6) => {
                     frame.lanes[0].advances.push("Warlock".into());
+                }
+                ("dweomerkeeper-supernatural-spell", "Mystic Theurge", _) => {
+                    frame.lanes[0].advances.extend(["Wizard".into(), "Cleric".into()]);
+                }
+                ("dweomerkeeper-supernatural-spell", "Dweomerkeeper", _) => {
+                    frame.lanes[0].advances.push("Cleric".into());
+                }
+                ("suel-arcanamach-virtuoso", "Abjurant Champion", _) => {
+                    frame.lanes[0].advances.push("Suel Arcanamach".into());
+                }
+                ("suel-arcanamach-virtuoso", "Virtuoso", 2..=4) => {
+                    frame.lanes[0].advances.push("Sublime Chord".into());
+                }
+                ("sand-shaper-dry-lich", "Geomancer", _)
+                | ("sand-shaper-dry-lich", "Sand Shaper", 2) => {
+                    frame.lanes[0].advances.push("Wizard".into());
+                }
+                ("sand-shaper-dry-lich", "Walker in the Waste", 1..=4 | 6..=9) => {
+                    frame.lanes[0].advances.push("Cleric".into());
+                }
+                ("thrallherd-mind-controller", "Thrallherd", 2..=9) => {
+                    frame.lanes[0].advances.push("Psion".into());
                 }
                 _ => {}
             }
@@ -208,16 +253,28 @@ impl Engine {
     pub fn audit_minmax_case(&self, id: &str) -> Result<MinMaxCaseReport, String> {
         let case = MinMaxBuildCase::load(id)?;
         let draft = case.character(case.levels.len() as u32);
-        let acquisition = if draft.build_history.is_some() {
+        let mut acquisition = if draft.build_history.is_some() {
             self.audit_build(&draft)
         } else {
             self.audit_sequence(&draft, &case.feats)
         };
+        let mut strict_entry_failures = Vec::new();
+        for decision in &mut acquisition.decisions {
+            if decision.status != pcgen_core::build::DecisionStatus::Failed { continue; }
+            if let Some(ruling) = case.entry_rulings.iter().find(|ruling| {
+                ruling.level == decision.level && ruling.class_id == decision.subject
+                    && decision.explanation == ruling.requirement_contains
+            }) {
+                strict_entry_failures.push((format!("Strict entry rejected: {} level {}", decision.subject, decision.level), decision.explanation.clone()));
+                decision.status = pcgen_core::build::DecisionStatus::NeedsRuling;
+                decision.explanation = format!("{}; pending ruling (not satisfied): {}", decision.explanation, ruling.note);
+            }
+        }
         let snap = self.evaluate(&draft);
         let mut casting_errors = Vec::new();
         let tracks = crate::magic::casting_levels(&self.pack, &draft, &mut casting_errors);
 
-        let (claims, assumptions) = match id {
+        let (mut claims, mut assumptions) = match id {
             "sorcadin" => {
                 let sorc_eff = tracks.get("Sorcerer").copied().unwrap_or(0);
                 let sorc_cl = snap.caster_levels.get("Sorcerer").copied().unwrap_or(0);
@@ -1037,9 +1094,93 @@ impl Engine {
                 ],
                 vec!["Boundary: Trickster 1-2 precedes Hellfire Warlock to respect its 12-rank entry cap; advancing Hellfire past its printed level-three cap is an optional ruling, not an automatic native class-level increase.".into(), "Zero acquisition errors does not establish legality when the audit reports missing evidence.".into()],
             ),
+            "dweomerkeeper-supernatural-spell" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels, snap.power_points)),
+                    ("DweomerkeeperMantleOfSpellsCount".into(), format!("Evaluated value: {}", snap.variables.get("DweomerkeeperMantleOfSpellsCount").copied().unwrap_or(0))),
+                    ("DweomerkeeperSupernaturalSpellUses".into(), format!("Evaluated value: {}", snap.variables.get("DweomerkeeperSupernaturalSpellUses").copied().unwrap_or(0))),
+                    ("DweomerkeeperCloakOfMysteriesReduction".into(), format!("Evaluated value: {}", snap.variables.get("DweomerkeeperCloakOfMysteriesReduction").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Wizard 1 does not independently meet Mystic Theurge arcane entry; Alternative Source Spell and full historical entry evidence require adjudication.".into()],
+            ),
+            "suel-arcanamach-virtuoso" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels, snap.power_points)),
+                    ("SuelArcanamachIgnoreSpellFailurePercent".into(), format!("Evaluated value: {}", snap.variables.get("SuelArcanamachIgnoreSpellFailurePercent").copied().unwrap_or(0))),
+                    ("SuelArcanamachTenaciousSpellsBonus".into(), format!("Evaluated value: {}", snap.variables.get("SuelArcanamachTenaciousSpellsBonus").copied().unwrap_or(0))),
+                    ("SuelArcanamachExtendedSpellstrength".into(), format!("Evaluated value: {}", snap.variables.get("SuelArcanamachExtendedSpellstrength").copied().unwrap_or(0))),
+                    ("VirtuosoPerformanceUses".into(), format!("Evaluated value: {}", snap.variables.get("VirtuosoPerformanceUses").copied().unwrap_or(0))),
+                    ("VirtuosoSustainingSong".into(), format!("Evaluated value: {}", snap.variables.get("VirtuosoSustainingSong").copied().unwrap_or(0))),
+                    ("AbjurantArmorBonus".into(), format!("Evaluated value: {}", snap.variables.get("AbjurantArmorBonus").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Sublime Chord Perform and training evidence, spell-school choices and exact performance effects require historical records; Virtuoso loses its first casting advance.".into()],
+            ),
+            "shadow-pouncer-shadowlord" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels, snap.power_points)),
+                    ("MasterThrowerThrownWeaponTricks".into(), format!("Evaluated value: {}", snap.variables.get("MasterThrowerThrownWeaponTricks").copied().unwrap_or(0))),
+                    ("MasterThrowerWeakSpotTouchAttack".into(), format!("Evaluated value: {}", snap.variables.get("MasterThrowerWeakSpotTouchAttack").copied().unwrap_or(0))),
+                    ("CrintiShadowPounce".into(), format!("Evaluated value: {}", snap.variables.get("CrintiShadowPounce").copied().unwrap_or(0))),
+                    ("CrintiSuddenStrikeDice".into(), format!("Evaluated value: {}", snap.variables.get("CrintiSuddenStrikeDice").copied().unwrap_or(0))),
+                    ("ShadowlordShadowJumpFeet".into(), format!("Evaluated value: {}", snap.variables.get("ShadowlordShadowJumpFeet").copied().unwrap_or(0))),
+                    ("ShadowlordShadowPounce".into(), format!("Evaluated value: {}", snap.variables.get("ShadowlordShadowPounce").copied().unwrap_or(0))),
+                    ("ShadowlordDeathAttackDice".into(), format!("Evaluated value: {}", snap.variables.get("ShadowlordDeathAttackDice").copied().unwrap_or(0))),
+                    ("ShadowbladeDexToDamageActive".into(), format!("Evaluated value: {}", snap.variables.get("ShadowbladeDexToDamageActive").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Standard BAB is +15 and the first Master Thrower entry is strictly rejected at BAB +3; the requested twenty-level composition is conditional on an ungranted early-entry ruling, and throwing tricks and double shadow pounce require encounter context.".into()],
+            ),
+            "supermount-halfling-outrider" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels, snap.power_points)),
+                    ("HalflingOutriderMountAndCompanionLevelBonus".into(), format!("Evaluated value: {}", snap.variables.get("HalflingOutriderMountAndCompanionLevelBonus").copied().unwrap_or(0))),
+                    ("HalflingOutriderDefensiveRidingBonus".into(), format!("Evaluated value: {}", snap.variables.get("HalflingOutriderDefensiveRidingBonus").copied().unwrap_or(0))),
+                    ("HalflingOutriderFullMountedAttack".into(), format!("Evaluated value: {}", snap.variables.get("HalflingOutriderFullMountedAttack").copied().unwrap_or(0))),
+                    ("DevotedTrackerSupermountActive".into(), format!("Evaluated value: {}", snap.variables.get("DevotedTrackerSupermountActive").copied().unwrap_or(0))),
+                    ("BeastmasterEffectiveDruidLevel".into(), format!("Evaluated value: {}", snap.variables.get("BeastmasterEffectiveDruidLevel").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Standard BAB is +20 rather than the proposed +19; companion ownership and Devoted Tracker stacking require one explicitly selected mount and companion.".into()],
+            ),
+            "sand-shaper-dry-lich" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels, snap.power_points)),
+                    ("SandShaperDesertInsightSpellsKnown".into(), format!("Evaluated value: {}", snap.variables.get("SandShaperDesertInsightSpellsKnown").copied().unwrap_or(0))),
+                    ("WalkerDesiccatingTouchDice".into(), format!("Evaluated value: {}", snap.variables.get("WalkerDesiccatingTouchDice").copied().unwrap_or(0))),
+                    ("WalkerCreateSandGolem".into(), format!("Evaluated value: {}", snap.variables.get("WalkerCreateSandGolem").copied().unwrap_or(0))),
+                    ("WalkerDryLichApotheosis".into(), format!("Evaluated value: {}", snap.variables.get("WalkerDryLichApotheosis").copied().unwrap_or(0))),
+                    ("SearingSpellIgnoreFireResistance".into(), format!("Evaluated value: {}", snap.variables.get("SearingSpellIgnoreFireResistance").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Both Sand Shaper and Walker are evaluated, but entry to Walker requires an adjudicated Alternative Source Spell conversion because native Cleric casting before entry is only level three.".into()],
+            ),
+            "thrallherd-mind-controller" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels, snap.power_points)),
+                    ("ThrallherdThrallCount".into(), format!("Evaluated value: {}", snap.variables.get("ThrallherdThrallCount").copied().unwrap_or(0))),
+                    ("ThrallherdSuperiorDominate".into(), format!("Evaluated value: {}", snap.variables.get("ThrallherdSuperiorDominate").copied().unwrap_or(0))),
+                    ("MindsightRangeFeet".into(), format!("Evaluated value: {}", snap.variables.get("MindsightRangeFeet").copied().unwrap_or(0))),
+                    ("ExpandedKnowledgePowersCount".into(), format!("Evaluated value: {}", snap.variables.get("ExpandedKnowledgePowersCount").copied().unwrap_or(0))),
+                    ("ThrallherdLeadershipScore".into(), format!("Evaluated value: {}", snap.variables.get("ThrallherdLeadershipScore").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Psion progression is 18 with 280 base power points; Practiced Manifester raises ML to 20 without raising power grade, while followers, telepathy for Mindsight and learned powers require explicit records.".into()],
+            ),
             _ => return Err(format!("Unknown MinMax case `{id}`")),
         };
 
+        for evidence in &case.pending_entry_evidence {
+            acquisition.decisions.push(pcgen_core::build::RuleDecision {
+                level: evidence.level,
+                subject: evidence.class_id.clone(),
+                status: pcgen_core::build::DecisionStatus::NeedsRuling,
+                tags: Vec::new(),
+                explanation: format!("Pending entry evidence (not satisfied): {}", evidence.note),
+                source: None,
+            });
+            claims.push((format!("Pending entry evidence: {} level {}", evidence.class_id, evidence.level), evidence.note.clone()));
+            assumptions.push(format!("Pending entry ruling: {}", evidence.note));
+        }
+        if !strict_entry_failures.is_empty() {
+            claims.extend(strict_entry_failures);
+            assumptions.extend(case.entry_rulings.iter().map(|ruling| format!("Pending entry ruling: {}", ruling.note)));
+        }
         Ok(MinMaxCaseReport {
             id: case.id,
             title: case.name,

@@ -185,7 +185,7 @@ impl Engine {
     pub fn start_inspire_courage(&self,d:&CharacterDraft,listeners:&[String],deaf_roll:Option<u32>)->Result<crate::class_play::PlayResult,String> {
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
-        let level=d.level_in_class("Bard");
+        let level=self.bardic_music_progression_level(d);
         if level==0 || !self.bard_perform_qualification(d,None,3.0)? {return Err("Inspire Courage requires Bard level 1 and three ranks in a Perform skill".into());}
         if music_performing(d) {return Err("Stop the current performance first".into());}
         let actor=d.class_play.actors.get("self").ok_or("Register self first")?;
@@ -389,7 +389,7 @@ impl Engine {
         crate::combat::require_patient_attention(d)?;
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
-        let level=d.level_in_class("Bard");
+        let level=self.bardic_music_progression_level(d);
         if level<3 || !self.bard_perform_qualification(d,None,6.0)? {return Err("Inspire Competence requires Bard 3 and six Perform ranks".into());}
         if target=="self" || !mutual_sight_and_hearing {return Err("Choose another ally who sees and hears the bard and is visible to the bard".into());}
         let source=d.class_play.actors.get("self").ok_or("Register self first")?;
@@ -466,7 +466,7 @@ impl Engine {
     pub fn countersong_round_with_deafness(&self,d:&CharacterDraft,skill:&str,roll:u32,listeners:&[String],start:bool,deaf_roll:Option<u32>)->Result<crate::class_play::PlayResult,String> {
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
-        let level=d.level_in_class("Bard");
+        let level=self.bardic_music_progression_level(d);
         if level<1 || !self.bard_perform_qualification(d,Some(skill),3.0)? {return Err("Countersong requires Bard 1 and three ranks in the chosen Perform skill".into());}
         let source=d.class_play.actors.get("self").ok_or("Register self first")?;
         if source.dead || source.unconscious {return Err("Countersong requires a conscious performer".into());}
@@ -565,7 +565,7 @@ impl Engine {
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
         use pcgen_core::{class_play::BodyImmunity,magic::SaveKind};
-        let level=d.level_in_class("Bard");
+        let level=self.bardic_music_progression_level(d);
         if level<1 || !self.bard_perform_qualification(d,Some(&r.perform_skill),3.0)? {return Err("Fascinate requires Bard 1 and three Perform ranks".into());}
         if !r.peaceful_and_mutually_visible || r.will_rolls.is_empty() || r.will_rolls.len() as u32>1+(level-1)/3 {return Err("Choose eligible attentive targets in a peaceful scene, within the level-based limit".into());}
         if music_performing(d) {return Err("Stop the existing performance first".into());}
@@ -719,7 +719,7 @@ impl Engine {
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
         use pcgen_core::{magic::SaveKind,class_play::BodyImmunity};
-        let level=d.level_in_class("Bard");let required=if r.mass {18} else {6};let ranks=if r.mass {21.0} else {9.0};
+        let level=self.bardic_music_progression_level(d);let required=if r.mass {18} else {6};let ranks=if r.mass {21.0} else {9.0};
         if level<required || !self.bard_perform_qualification(d,None,ranks)? {return Err("Bard level and Perform ranks do not qualify for this suggestion ability".into());}
         if r.instruction.trim().is_empty() || r.instruction.len()>2000 || !r.reasonable_and_not_obviously_harmful {return Err("Supply a reasonable, non-harmful suggestion of one or two sentences".into());}
         if r.targets.is_empty() || (!r.mass && r.targets.len()!=1) {return Err("Choose one fascinated target, or use Mass Suggestion".into());}

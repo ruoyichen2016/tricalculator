@@ -127,7 +127,7 @@ impl Engine {
         ->Result<crate::class_play::PlayResult,String> {
         crate::combat::require_patient_attention(d)?;
         crate::monk_actions::require_action_available(d)?;
-        let level=d.level_in_class("Bard");
+        let level=self.bardic_music_progression_level(d);
         if level<12 || !self.bard_perform_qualification(d,None,15.0)? {
             return Err("Song of Freedom requires Bard 12 and fifteen Perform ranks".into());
         }

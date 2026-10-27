@@ -1432,3 +1432,38 @@ pub(crate) fn serde_rule_name(rule: SpellRule) -> &'static str {
 pub(crate) fn policy_dc_ability<'a>(pack: &'a CompiledRulePack, class: &str) -> Option<&'a String> {
     class_magic(pack, class)?.save_dc_ability.as_ref()
 }
+
+/// Preserve the shared manifesting progression independently of Practiced Manifester.
+pub(crate) fn psionic_levels(pack: &CompiledRulePack, draft: &CharacterDraft) -> BTreeMap<String, u32> {
+        let mut base_tracks: BTreeMap<String, u32> = BTreeMap::new();
+        let mut advanced_levels = 0u32;
+        for entry in crate::engine::effective_class_levels(pack, draft) {
+            let Some(class) = find_class(pack, &entry.class_id) else {
+                continue;
+            };
+            let psionic_advances = class
+                .level_spellcaster_advance
+                .iter()
+                .filter(|(&lvl, kinds)| {
+                    lvl <= entry.level
+                        && kinds
+                            .iter()
+                            .any(|value| value.to_ascii_uppercase().contains("PSIONIC"))
+                })
+                .count() as u32;
+            if class.is_psionic && !class.is_prestige {
+                base_tracks.insert(class.id.clone(), entry.level);
+            } else if psionic_advances > 0 {
+                advanced_levels += psionic_advances;
+            }
+        }
+        // Preserve the legacy first-track projection for other psionic classes.
+        // Ardent acquisition uses actual class levels until advancement has an
+        // explicit selected track and acquisition-time provenance.
+        if advanced_levels > 0 {
+            if let Some(first) = base_tracks.keys().find(|name|!name.eq_ignore_ascii_case("Ardent") && !name.eq_ignore_ascii_case("Lurk")).cloned() {
+                *base_tracks.entry(first).or_insert(0) += advanced_levels;
+            }
+        }
+    base_tracks
+}

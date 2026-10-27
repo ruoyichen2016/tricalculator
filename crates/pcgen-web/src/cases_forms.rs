@@ -60,6 +60,12 @@ pub(super) async fn page(
         ("spell-to-power-erudite", "The Spell-to-Power Erudite"),
         ("hulking-bloodstorm-hurler", "The Hulking Bloodstorm Hurler"),
         ("uncanny-legacy-hellfire", "The Uncanny Legacy Hellfire Warlock"),
+        ("dweomerkeeper-supernatural-spell", "The Dweomerkeeper Supernatural Spell Weaver"),
+        ("suel-arcanamach-virtuoso", "The Suel Arcanamach / Sublime Chord / Abjurant Gish"),
+        ("shadow-pouncer-shadowlord", "The Double Shadow Pouncer"),
+        ("supermount-halfling-outrider", "The Devoted Tracker Supermount Outrider"),
+        ("sand-shaper-dry-lich", "The Desert Insight Sand Shaper / Dry Lich"),
+        ("thrallherd-mind-controller", "The Thrallherd Mind-Controller"),
 
     ] {
         let _ = write!(

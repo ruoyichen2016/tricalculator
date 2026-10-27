@@ -1759,3 +1759,63 @@ async fn wave6_classes_and_case_reports_render_from_native_rules() {
         assert!(html.contains("Boundary:"), "{class} coverage limit");
     }
 }
+
+#[tokio::test]
+async fn wave7_cases_classes_and_pending_rulings_render() {
+    let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let router = app(WebConfig {
+        data_root: workspace.clone(), cohort_root: workspace,
+        characters_root: temp_characters_root("wave7"),
+    });
+    for (id, feature) in [
+        ("dweomerkeeper-supernatural-spell", "DweomerkeeperSupernaturalSpellUses"),
+        ("suel-arcanamach-virtuoso", "VirtuosoPerformanceUses"),
+        ("shadow-pouncer-shadowlord", "Strict entry rejected"),
+        ("supermount-halfling-outrider", "BeastmasterEffectiveDruidLevel"),
+        ("sand-shaper-dry-lich", "WalkerDryLichApotheosis"),
+        ("thrallherd-mind-controller", "ThrallherdSuperiorDominate"),
+    ] {
+        let response = router.clone().oneshot(Request::builder().uri(format!("/cases?case={id}")).body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(html.contains("Original acquisition audit"), "{id}");
+        assert!(html.contains(feature), "{id}");
+        assert!(html.contains("Boundary:"), "{id}");
+        if id == "suel-arcanamach-virtuoso" {
+            assert!(html.contains("Needs Ruling"));
+            assert!(html.contains("cross-class cap is 9 ranks"));
+            assert!(html.contains("has not been granted"));
+        }
+        if id == "shadow-pouncer-shadowlord" {
+            assert!(html.contains("Needs Ruling"));
+            assert!(html.contains("actual BAB 3"));
+            assert!(html.contains("has not been granted"));
+        }
+        assert!(!html.contains("<script"));
+    }
+    for (class, max, feature) in [
+        ("Dweomerkeeper",10,"DweomerkeeperSupernaturalSpellUses"),
+        ("Suel%20Arcanamach",10,"SuelArcanamachDispellingStrikeUses"),
+        ("Virtuoso",10,"VirtuosoRevealSecrets"),
+        ("Master%20Thrower",5,"MasterThrowerWeakSpotTouchAttack"),
+        ("Telflammar%20Shadowlord",6,"ShadowlordDeathAttackDice"),
+        ("Crinti%20Shadow%20Marauder",5,"CrintiSuddenStrikeDice"),
+        ("Halfling%20Outrider",10,"HalflingOutriderFullMountedAttack"),
+        ("Sand%20Shaper",10,"SandShaperDesertSlumber"),
+        ("Walker%20in%20the%20Waste",10,"WalkerDryLichApotheosis"),
+        ("Thrallherd",10,"ThrallherdSuperiorDominate"),
+        ("Beastmaster",10,"BeastmasterEffectiveDruidLevel"),
+        ("Wild%20Plains%20Outrider",3,"WildPlainsOutriderMountedFullAttack"),
+        ("Whisperknife",10,"WhisperknifeRangedFlank"),
+        ("Seeker%20of%20the%20Song",10,"SeekerOfTheSongMusicUses"),
+    ] {
+        let response = router.clone().oneshot(Request::builder().uri(format!("/classes?class={class}")).body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(html.contains(&format!("Max L{max}")), "{class}");
+        assert!(html.contains(&format!("<tr><td>{max}</td>")), "{class}");
+        assert!(html.contains(feature), "{class}");
+    }
+}

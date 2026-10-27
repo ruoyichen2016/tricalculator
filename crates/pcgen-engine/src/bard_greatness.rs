@@ -36,7 +36,7 @@ impl Engine {
     pub fn start_inspire_greatness(&self,d:&CharacterDraft,targets:&std::collections::BTreeMap<String,[u32;2]>,deaf_roll:Option<u32>)
         ->Result<crate::class_play::PlayResult,String> {
         crate::monk_actions::require_action_available(d)?;
-        let level=d.level_in_class("Bard");
+        let level=self.bardic_music_progression_level(d);
         if level<9 || !self.bard_perform_qualification(d,None,12.0)? {
             return Err("Inspire Greatness requires Bard 9 and twelve Perform ranks".into());
         }

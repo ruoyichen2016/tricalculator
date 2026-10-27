@@ -363,6 +363,11 @@ pub enum Predicate {
     },
     /// The character can cast at least `count` spells of `power` at spell
     /// level `>= min_level` (PCGen `PRESPELLTYPE:w,type=level`).
+    /// Native spell/power grade capability, independent of caster-level bonuses.
+    SpellcastingLevel {
+        level: u32,
+        scope: String,
+    },
     SpellType {
         /// One entry per `y=z` pair.  The reference:
         ///

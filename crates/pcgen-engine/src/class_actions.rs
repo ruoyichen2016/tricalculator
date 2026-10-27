@@ -48,8 +48,12 @@ impl Engine {
     pub(crate) fn bardic_music_linger_seconds(&self,d:&CharacterDraft)->u64 {
         if self.selected_class_pair_feat(d,"Lingering Song") {60} else {30}
     }
+    pub fn bardic_music_progression_level(&self, d: &CharacterDraft) -> u32 {
+        ["Bard", "Sublime Chord", "Seeker of the Song", "Lyric Thaumaturge", "Fochlucan Lyrist", "Virtuoso"]
+            .iter().map(|class| d.level_in_class(class)).sum()
+    }
     pub fn bardic_music_daily_limit(&self,d:&CharacterDraft)->u32 {
-        let bard=d.level_in_class("Bard");
+        let bard=self.bardic_music_progression_level(d);
         if bard==0 {return 0;}
         let extra_music=if self.selected_class_pair_feat(d,"Extra Music") {
             self.pack.entities.iter().find(|entity|entity.category==pcgen_core::EntityCategory::Feat && entity.name.eq_ignore_ascii_case("Extra Music"))
@@ -57,8 +61,6 @@ impl Engine {
                     && (key.eq_ignore_ascii_case(&entity.id.key) || key.eq_ignore_ascii_case(&entity.name))).count()).unwrap_or(u32::MAX))
         } else {0};
         bard.saturating_add(if self.selected_class_pair_feat(d,"Devoted Performer") {d.level_in_class("Paladin")} else {0})
-            .saturating_add(d.level_in_class("Fochlucan Lyrist"))
-            .saturating_add(d.level_in_class("Lyric Thaumaturge"))
             .saturating_add(extra_music.saturating_mul(4))
     }
     pub(crate) fn ascetic_unarmed_level(&self,d:&CharacterDraft)->u32 {

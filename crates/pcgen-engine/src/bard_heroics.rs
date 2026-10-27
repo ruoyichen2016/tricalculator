@@ -49,7 +49,7 @@ impl Engine {
     pub fn start_inspire_heroics(&self,d:&CharacterDraft,targets:&[String],deaf_roll:Option<u32>)
         ->Result<crate::class_play::PlayResult,String> {
         crate::monk_actions::require_action_available(d)?;
-        let level=d.level_in_class("Bard");
+        let level=self.bardic_music_progression_level(d);
         if level<15 || !self.bard_perform_qualification(d,None,18.0)? {
             return Err("Inspire Heroics requires Bard 15 and eighteen Perform ranks".into());
         }

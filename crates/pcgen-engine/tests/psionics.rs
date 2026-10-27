@@ -191,7 +191,7 @@ fn psionic_prestige_class_advances_base_manifester_level() {
             },
             DraftClassLevel {
                 class_id: "Elocator".to_string(),
-                level: 3,
+                level: 4,
                 hit_points_gained: 0,
                 hit_points_by_level: Vec::new(),
                 experience_gained: 0,
@@ -200,7 +200,7 @@ fn psionic_prestige_class_advances_base_manifester_level() {
         ..CharacterDraft::default()
     };
     let snapshot = Engine::new(pack).evaluate(&draft);
-    // Psion 5 + three Elocator levels that `ADD:SPELLCASTER|Psionic`.
+    // Psion 5 + Elocator 4 (levels 1, 3, 4 have `ADD:SPELLCASTER|Psionic`; level 2 does not).
     assert_eq!(snapshot.manifester_levels.get("Psion"), Some(&8));
     // Psion 8, INT 18: 58 base + 4 * 8 / 2 = 74.
     assert_eq!(snapshot.power_points.get("Psion"), Some(&74));

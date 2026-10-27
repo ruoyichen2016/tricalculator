@@ -74,6 +74,12 @@ impl Engine {
             | "spell-to-power-erudite"
             | "hulking-bloodstorm-hurler"
             | "uncanny-legacy-hellfire"
+            | "dweomerkeeper-supernatural-spell"
+            | "suel-arcanamach-virtuoso"
+            | "shadow-pouncer-shadowlord"
+            | "supermount-halfling-outrider"
+            | "sand-shaper-dry-lich"
+            | "thrallherd-mind-controller"
             => {
                 let r = self.audit_minmax_case(id)?;
                 (r.title, r.acquisition, r.claims, r.assumptions, "/build")

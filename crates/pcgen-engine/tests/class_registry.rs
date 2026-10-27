@@ -3233,10 +3233,10 @@ fn expanded_base_and_prestige_classes_audit() {
 fn minmax_builds_and_full_classes_audit() {
     let e = engine();
 
-    // Verify total registered PC classes reaches 130 (50 Base + 80 Prestige)
+    // Verify total registered PC classes reaches 140 (50 Base + 90 Prestige)
     assert!(
-        e.pack.classes.len() >= 130,
-        "Expected at least 130 full-level classes in rulepack, found {}",
+        e.pack.classes.len() >= 140,
+        "Expected at least 140 full-level classes in rulepack, found {}",
         e.pack.classes.len()
     );
 
@@ -3246,9 +3246,9 @@ fn minmax_builds_and_full_classes_audit() {
         .filter_map(|entity| e.pack.classes.get(&entity.name))
         .collect();
     assert_eq!(full_classes.iter().filter(|c| !c.is_prestige).count(), 50);
-    assert_eq!(full_classes.iter().filter(|c| c.is_prestige).count(), 80);
+    assert_eq!(full_classes.iter().filter(|c| c.is_prestige).count(), 90);
 
-    // 1. Audit all 52 MinMax Classes across their full level range (1..=max_level)
+    // 1. Audit all 62 MinMax Classes across their full level range (1..=max_level)
     let minmax_classes = [
         ("Spellsword", 10u32, 8u32, true, 10i32, 7i32, 3i32, 7i32),
         ("Dervish", 10, 10, true, 10, 3, 7, 7),
@@ -3302,12 +3302,22 @@ fn minmax_builds_and_full_classes_audit() {
         ("Legacy Champion", 10, 8, true, 7, 3, 3, 7),
         ("Uncanny Trickster", 3, 6, true, 2, 1, 3, 1),
         ("Hulking Hurler", 3, 10, true, 3, 3, 1, 1),
+        ("Suel Arcanamach", 10, 8, true, 7, 3, 7, 7),
+        ("Virtuoso", 10, 6, true, 5, 3, 3, 7),
+        ("Master Thrower", 5, 8, true, 5, 1, 4, 1),
+        ("Crinti Shadow Marauder", 5, 8, true, 3, 4, 4, 1),
+        ("Halfling Outrider", 10, 8, true, 10, 3, 7, 3),
+        ("Sand Shaper", 10, 6, true, 5, 7, 3, 7),
+        ("Walker in the Waste", 10, 8, true, 7, 7, 3, 7),
+        ("Beastmaster", 10, 10, true, 10, 7, 7, 3),
+        ("Wild Plains Outrider", 3, 8, true, 3, 3, 1, 1),
+        ("Whisperknife", 10, 8, true, 10, 3, 7, 3),
 
 
     ];
 
-    assert_eq!(minmax_classes.len(), 52);
-    assert_eq!(pcgen_engine::minmax_cases::MinMaxBuildCase::load_all().unwrap().len(), 36);
+    assert_eq!(minmax_classes.len(), 62);
+    assert_eq!(pcgen_engine::minmax_cases::MinMaxBuildCase::load_all().unwrap().len(), 42);
     for (name, max_lvl, hd, is_prestige, expected_bab, expected_fort, expected_ref, expected_will) in minmax_classes {
         let cls = e
             .pack
@@ -3374,8 +3384,21 @@ fn minmax_builds_and_full_classes_audit() {
         }
     }
 
-    // 2. Verify all 93 MinMax Forum Feats are registered in the compiled rulepack
+    // 2. Verify all 105 MinMax Forum Feats are registered in the compiled rulepack
     let minmax_feats = [
+        "Devoted Tracker",
+        "Sword of the Arcane Order",
+        "Battle Blessing",
+        "Touchstone",
+        "Heat Endurance",
+        "Searing Spell",
+        "Shadowblade",
+        "Gloom Razor",
+        "Flick of the Wrist",
+        "Darkstalker",
+        "Planar Touchstone",
+        "Song of the White Raven",
+
         "Melodic Casting",
         "Captivating Melody",
         "Lyric Spell",
@@ -3473,7 +3496,7 @@ fn minmax_builds_and_full_classes_audit() {
         "Clarion Commander",
         "Elven Spell Lore",
     ];
-    assert_eq!(minmax_feats.len(), 93);
+    assert_eq!(minmax_feats.len(), 105);
     for feat in minmax_feats {
         assert!(
             e.pack
@@ -3484,7 +3507,7 @@ fn minmax_builds_and_full_classes_audit() {
         );
     }
 
-    // 3. Audit all 36 canonical 20-level MinMax Forum Builds end-to-end
+    // 3. Audit all 42 canonical 20-level MinMax Forum Builds end-to-end
     for id in [
         "sorcadin",
         "ubercharger",
@@ -3522,6 +3545,13 @@ fn minmax_builds_and_full_classes_audit() {
         "spell-to-power-erudite",
         "hulking-bloodstorm-hurler",
         "uncanny-legacy-hellfire",
+        "dweomerkeeper-supernatural-spell",
+        "suel-arcanamach-virtuoso",
+        "shadow-pouncer-shadowlord",
+        "supermount-halfling-outrider",
+        "sand-shaper-dry-lich",
+        "thrallherd-mind-controller",
+
 
 
 
@@ -3554,7 +3584,7 @@ fn minmax_builds_and_full_classes_audit() {
         assert_eq!(tracks.get("Druid"), Some(&15));
         assert!(snap.spell_slots["Sublime Chord|9"] > 0);
         assert!(snap.spell_slots["Druid|8"] > 0);
-        assert_eq!(e.bardic_music_daily_limit(&d), 11);
+        assert_eq!(e.bardic_music_daily_limit(&d), 12, "Bard 2 + Sublime Chord 1 + Lyrist 9");
     }
     {
         let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("dragonfire-snowflake-bard").unwrap().character(20);
@@ -3629,6 +3659,100 @@ fn minmax_builds_and_full_classes_audit() {
         assert_eq!(d.level_in_class("Hellfire Warlock"), 3, "The optional probe must not change the native cap");
         let report = e.case_summary("uncanny-legacy-hellfire").unwrap();
         assert!(report.claims.iter().any(|(_, text)| text.contains("20d6 only under the stated DM ruling")));
+    }
+
+    // Wave 7 numerical acceptance; explicit pending entry rulings remain visible.
+    {
+        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("dweomerkeeper-supernatural-spell").unwrap().character(20);
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.variables.get("DweomerkeeperMantleOfSpellsCount"), Some(&5), "dweomerkeeper-supernatural-spell: DweomerkeeperMantleOfSpellsCount");
+        assert_eq!(snap.variables.get("DweomerkeeperSupernaturalSpellUses"), Some(&4), "dweomerkeeper-supernatural-spell: DweomerkeeperSupernaturalSpellUses");
+        assert_eq!(snap.variables.get("DweomerkeeperCloakOfMysteriesReduction"), Some(&1), "dweomerkeeper-supernatural-spell: DweomerkeeperCloakOfMysteriesReduction");
+        let mut errors = Vec::new();
+        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(tracks["Cleric"], 19);
+        assert!(snap.spell_slots["Cleric|9"] > 0);
+    }
+    {
+        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("suel-arcanamach-virtuoso").unwrap().character(20);
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.variables.get("SuelArcanamachIgnoreSpellFailurePercent"), Some(&10), "suel-arcanamach-virtuoso: SuelArcanamachIgnoreSpellFailurePercent");
+        assert_eq!(snap.variables.get("SuelArcanamachTenaciousSpellsBonus"), Some(&6), "suel-arcanamach-virtuoso: SuelArcanamachTenaciousSpellsBonus");
+        assert_eq!(snap.variables.get("SuelArcanamachExtendedSpellstrength"), Some(&1), "suel-arcanamach-virtuoso: SuelArcanamachExtendedSpellstrength");
+        assert_eq!(snap.variables.get("VirtuosoPerformanceUses"), Some(&4), "suel-arcanamach-virtuoso: VirtuosoPerformanceUses");
+        assert_eq!(snap.variables.get("VirtuosoSustainingSong"), Some(&1), "suel-arcanamach-virtuoso: VirtuosoSustainingSong");
+        assert_eq!(snap.variables.get("AbjurantArmorBonus"), Some(&5), "suel-arcanamach-virtuoso: AbjurantArmorBonus");
+        let mut errors = Vec::new();
+        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(tracks["Suel Arcanamach"], 9);
+        assert_eq!(tracks["Sublime Chord"], 4);
+        assert_eq!(e.bardic_music_daily_limit(&d), 5);
+    }
+    {
+        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("shadow-pouncer-shadowlord").unwrap().character(20);
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.base_attack_bonus, 15, "shadow-pouncer-shadowlord standard BAB");
+        assert_eq!(snap.variables.get("MasterThrowerThrownWeaponTricks"), Some(&3), "shadow-pouncer-shadowlord: MasterThrowerThrownWeaponTricks");
+        assert_eq!(snap.variables.get("MasterThrowerWeakSpotTouchAttack"), Some(&1), "shadow-pouncer-shadowlord: MasterThrowerWeakSpotTouchAttack");
+        assert_eq!(snap.variables.get("ShadowlordShadowJumpFeet"), Some(&120), "shadow-pouncer-shadowlord: ShadowlordShadowJumpFeet");
+        assert_eq!(snap.variables.get("ShadowlordShadowPounce"), Some(&1), "shadow-pouncer-shadowlord: ShadowlordShadowPounce");
+        assert_eq!(snap.variables.get("ShadowlordDeathAttackDice"), Some(&1), "shadow-pouncer-shadowlord: ShadowlordDeathAttackDice");
+        assert_eq!(snap.variables.get("CrintiShadowPounce"), Some(&1), "shadow-pouncer-shadowlord: CrintiShadowPounce");
+        assert_eq!(snap.variables.get("CrintiSuddenStrikeDice"), Some(&3), "shadow-pouncer-shadowlord: CrintiSuddenStrikeDice");
+        assert_eq!(snap.variables.get("ShadowbladeDexToDamageActive"), Some(&1), "shadow-pouncer-shadowlord: ShadowbladeDexToDamageActive");
+        let mut errors = Vec::new();
+        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert!(tracks.is_empty() || !tracks.contains_key("Cleric"));
+    }
+    {
+        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("supermount-halfling-outrider").unwrap().character(20);
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.base_attack_bonus, 20, "supermount-halfling-outrider standard BAB");
+        assert_eq!(snap.variables.get("HalflingOutriderMountAndCompanionLevelBonus"), Some(&10), "supermount-halfling-outrider: HalflingOutriderMountAndCompanionLevelBonus");
+        assert_eq!(snap.variables.get("HalflingOutriderDefensiveRidingBonus"), Some(&4), "supermount-halfling-outrider: HalflingOutriderDefensiveRidingBonus");
+        assert_eq!(snap.variables.get("HalflingOutriderFullMountedAttack"), Some(&1), "supermount-halfling-outrider: HalflingOutriderFullMountedAttack");
+        assert_eq!(snap.variables.get("DevotedTrackerSupermountActive"), Some(&1), "supermount-halfling-outrider: DevotedTrackerSupermountActive");
+        assert_eq!(snap.variables.get("BeastmasterEffectiveDruidLevel"), Some(&4), "supermount-halfling-outrider: BeastmasterEffectiveDruidLevel");
+        let mut errors = Vec::new();
+        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert!(tracks.is_empty() || !tracks.contains_key("Cleric"));
+    }
+    {
+        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("sand-shaper-dry-lich").unwrap().character(20);
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.variables.get("SandShaperDesertInsightSpellsKnown"), Some(&25), "sand-shaper-dry-lich: SandShaperDesertInsightSpellsKnown");
+        assert_eq!(snap.variables.get("WalkerDesiccatingTouchDice"), Some(&5), "sand-shaper-dry-lich: WalkerDesiccatingTouchDice");
+        assert_eq!(snap.variables.get("WalkerCreateSandGolem"), Some(&1), "sand-shaper-dry-lich: WalkerCreateSandGolem");
+        assert_eq!(snap.variables.get("WalkerDryLichApotheosis"), Some(&1), "sand-shaper-dry-lich: WalkerDryLichApotheosis");
+        assert_eq!(snap.variables.get("SearingSpellIgnoreFireResistance"), Some(&1), "sand-shaper-dry-lich: SearingSpellIgnoreFireResistance");
+        let mut errors = Vec::new();
+        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(tracks["Cleric"], 11);
+        assert_eq!(tracks["Wizard"], 6);
+    }
+    {
+        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("thrallherd-mind-controller").unwrap().character(20);
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.variables.get("ThrallherdThrallCount"), Some(&2), "thrallherd-mind-controller: ThrallherdThrallCount");
+        assert_eq!(snap.variables.get("ThrallherdSuperiorDominate"), Some(&1), "thrallherd-mind-controller: ThrallherdSuperiorDominate");
+        assert_eq!(snap.variables.get("MindsightRangeFeet"), Some(&100), "thrallherd-mind-controller: MindsightRangeFeet");
+        assert_eq!(snap.variables.get("ExpandedKnowledgePowersCount"), Some(&2), "thrallherd-mind-controller: ExpandedKnowledgePowersCount");
+        assert_eq!(snap.variables.get("ThrallherdLeadershipScore"), Some(&35), "thrallherd-mind-controller: ThrallherdLeadershipScore");
+        let mut errors = Vec::new();
+        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert!(tracks.is_empty());
+        let mut raw = d.clone();
+        raw.abilities.retain(|(_, name)| name != "Practiced Manifester (Psion)");
+        assert_eq!(e.evaluate(&raw).manifester_levels["Psion"], 18);
+        assert_eq!(pcgen_core::base_power_points("Psion", 18), 280);
+        assert_eq!(snap.manifester_levels["Psion"], 20);
+        assert_eq!(snap.power_points["Psion"], 330);
     }
 
     // 4. Verify specific mechanical assertions on the 12 MinMax Forum Builds
@@ -4093,7 +4217,7 @@ fn wave5_advancement_and_entry_boundaries() {
         ("Dweomerkeeper", (1..=10).collect(), vec!["SPELLCASTER"]),
         ("Hathran", (1..=10).collect(), vec!["SPELLCASTER"]),
         ("Halruaan Elder", (1..=10).collect(), vec!["Arcane"]),
-        ("Thrallherd", vec![1,2,4,5,6,7,8,9], vec!["Psionic"]),
+        ("Thrallherd", (2..=9).collect(), vec!["Psionic"]),
         ("Sanctified Mind", vec![2,3,4,5,6], vec!["SPELLCASTER", "Psionic"]),
         ("Ordained Champion", vec![2,3,5], vec!["Divine"]),
     ] {
@@ -4235,8 +4359,8 @@ fn wave6_sources_prerequisites_and_boundaries() {
     let e = engine();
     let module: serde_json::Value = serde_json::from_str(include_str!("../../../data/rules/minmax-builds.rules.json")).unwrap();
     let rules = module["rules"].as_array().unwrap();
-    assert_eq!(rules.iter().filter(|r| r["mechanics"]["kind"] == "class").count(), 52);
-    assert_eq!(rules.iter().filter(|r| r["mechanics"]["kind"] == "feat").count(), 93);
+    assert_eq!(rules.iter().filter(|r| r["mechanics"]["kind"] == "class").count(), 62);
+    assert_eq!(rules.iter().filter(|r| r["mechanics"]["kind"] == "feat").count(), 105);
     let new: Vec<_> = rules.iter().filter(|r| r["source"].as_str().unwrap().ends_with("_w6")).collect();
     assert_eq!(new.len(), 22);
     for rule in new {
@@ -4293,4 +4417,138 @@ fn wave6_sources_prerequisites_and_boundaries() {
     assert!(!e.class_entry(&insufficient, "Uncanny Trickster", None).unwrap().requirements_met);
     let foch = e.case_summary("sublime-fochlucan-lyrist").unwrap();
     assert!(foch.assumptions.iter().any(|s| s.contains("early-entry evidence is missing")));
+}
+
+#[test]
+fn wave7_feature_thresholds_and_casting_schedules() {
+    let e = engine();
+    for (class, variable, milestones) in [
+        ("Dweomerkeeper", "DweomerkeeperMantleOfSpellsCount", vec![(1,1),(3,2),(5,3),(7,4),(9,5)]),
+        ("Dweomerkeeper", "DweomerkeeperSupernaturalSpellUses", vec![(3,0),(4,1),(6,2),(8,3),(10,4)]),
+        ("Dweomerkeeper", "DweomerkeeperCloakOfMysteriesReduction", vec![(9,0),(10,1)]),
+        ("Suel Arcanamach", "SuelArcanamachIgnoreSpellFailurePercent", vec![(1,5),(4,10),(7,15),(10,20)]),
+        ("Suel Arcanamach", "SuelArcanamachTenaciousSpellsBonus", vec![(1,6),(10,6)]),
+        ("Suel Arcanamach", "SuelArcanamachExtendedSpellstrength", vec![(2,0),(3,1)]),
+        ("Suel Arcanamach", "SuelArcanamachDispellingStrikeUses", vec![(1,0),(2,1),(6,2),(10,3)]),
+        ("Virtuoso", "VirtuosoPerformanceUses", vec![(1,1),(10,10)]),
+        ("Virtuoso", "VirtuosoSustainingSong", vec![(1,0),(2,1)]),
+        ("Virtuoso", "VirtuosoJarringSong", vec![(6,0),(7,1)]),
+        ("Virtuoso", "VirtuosoRevealSecrets", vec![(9,0),(10,1)]),
+        ("Master Thrower", "MasterThrowerThrownWeaponTricks", vec![(1,1),(3,2),(5,3)]),
+        ("Master Thrower", "MasterThrowerPalmThrowActive", vec![(1,1),(5,1)]),
+        ("Master Thrower", "MasterThrowerCriticalMultiplierBonus", vec![(3,0),(4,1)]),
+        ("Master Thrower", "MasterThrowerWeakSpotTouchAttack", vec![(4,0),(5,1)]),
+        ("Telflammar Shadowlord", "ShadowlordShadowJumpFeet", vec![(1,20),(6,120)]),
+        ("Telflammar Shadowlord", "ShadowlordShadowBlurActive", vec![(1,0),(2,1)]),
+        ("Telflammar Shadowlord", "ShadowlordShadowWalkUses", vec![(2,0),(3,1)]),
+        ("Telflammar Shadowlord", "ShadowlordShadowPounce", vec![(3,0),(4,1)]),
+        ("Telflammar Shadowlord", "ShadowlordShadowDiscorporation", vec![(4,0),(5,1)]),
+        ("Telflammar Shadowlord", "ShadowlordDeathAttackDice", vec![(5,0),(6,1)]),
+        ("Crinti Shadow Marauder", "CrintiSuddenStrikeDice", vec![(1,1),(3,2),(5,3)]),
+        ("Crinti Shadow Marauder", "CrintiShadowMount", vec![(1,0),(2,1)]),
+        ("Crinti Shadow Marauder", "CrintiShadowWalkUses", vec![(3,0),(4,1),(5,2)]),
+        ("Crinti Shadow Marauder", "CrintiShadowPounce", vec![(4,0),(5,1)]),
+        ("Halfling Outrider", "HalflingOutriderMountAndCompanionLevelBonus", vec![(1,1),(10,10)]),
+        ("Halfling Outrider", "HalflingOutriderDefensiveRidingBonus", vec![(1,1),(4,2),(7,3),(10,4)]),
+        ("Halfling Outrider", "HalflingOutriderFullMountedAttack", vec![(7,0),(8,1)]),
+        ("Sand Shaper", "SandShaperDesertInsightSpellsKnown", vec![(1,25),(10,25)]),
+        ("Sand Shaper", "SandShaperDustMagicCLBonus", vec![(1,0),(2,1),(6,2),(9,3)]),
+        ("Sand Shaper", "SandShaperSandskinArmorBonus", vec![(2,0),(3,1),(5,2),(7,3)]),
+        ("Sand Shaper", "SandShaperDesertSlumber", vec![(9,0),(10,1)]),
+        ("Walker in the Waste", "WalkerDesiccatingTouchDice", vec![(1,1),(3,2),(5,3),(7,4),(9,5)]),
+        ("Walker in the Waste", "WalkerLocalDroughtRadiusFeet", vec![(1,0),(2,20),(8,100)]),
+        ("Walker in the Waste", "WalkerCreateSandGolem", vec![(5,0),(6,1)]),
+        ("Walker in the Waste", "WalkerDryLichApotheosis", vec![(9,0),(10,1)]),
+        ("Thrallherd", "ThrallherdThrallCount", vec![(1,1),(9,1),(10,2)]),
+        ("Thrallherd", "ThrallherdCharmCostReduction", vec![(2,0),(3,3),(10,10)]),
+        ("Thrallherd", "ThrallherdDominateCostReduction", vec![(4,0),(5,5),(10,10)]),
+        ("Thrallherd", "ThrallherdGreaterDominate", vec![(6,0),(7,1)]),
+        ("Thrallherd", "ThrallherdSuperiorDominate", vec![(8,0),(9,1)]),
+    ] {
+        for (level, expected) in milestones {
+            assert_eq!(e.evaluate(&character(class, level)).variables.get(variable), Some(&expected), "{class} {variable} L{level}");
+        }
+    }
+    for (class, levels, scope) in [
+        ("Dweomerkeeper", (1..=10).collect(), "SPELLCASTER"),
+        ("Virtuoso", (2..=10).collect(), "Arcane"),
+        ("Sand Shaper", vec![2,3,4,5,6,7,8,10], "Arcane"),
+        ("Walker in the Waste", vec![1,2,3,4,6,7,8,9], "Divine"),
+        ("Thrallherd", (2..=9).collect(), "Psionic"),
+    ] {
+        let advances = &e.pack.classes[class].level_spellcaster_advance;
+        assert_eq!(advances.keys().copied().collect::<Vec<_>>(), levels, "{class}");
+        assert!(advances.values().all(|scopes| scopes.len() == 1 && scopes[0].eq_ignore_ascii_case(scope)), "{class}");
+    }
+    let suel = &e.pack.classes["Suel Arcanamach"];
+    assert_eq!(suel.spellcasting_ability.as_deref(), Some("CHA"));
+    assert_eq!(suel.casting_type, pcgen_core::CastingType::Spontaneous);
+    assert_eq!(suel.spell_slots.len(), 10);
+    assert_eq!(suel.spells_known.len(), 10);
+    assert_eq!(suel.spell_slots[&10], vec![0,4,4,3,3,2]);
+    assert_eq!(suel.spells_known[&10], vec![0,4,4,3,3,2]);
+    for level in 1..=10 {
+        let d = character("Seeker of the Song", level);
+        let snap = e.evaluate(&d);
+        assert_eq!(snap.base_attack_bonus, (3 * level / 4) as i32);
+        assert_eq!(snap.saves["Fortitude"], 5 + (level / 3) as i32);
+        assert_eq!(snap.saves["Reflex"], 5 + (level / 3) as i32);
+        assert_eq!(snap.saves["Will"], 7 + (level / 2) as i32);
+        assert_eq!(e.bardic_music_daily_limit(&d), level);
+    }
+}
+
+#[test]
+fn wave7_entry_boundaries_and_music_progression_are_explicit() {
+    use pcgen_core::build::DecisionStatus;
+    let e = engine();
+    let case = pcgen_engine::minmax_cases::MinMaxBuildCase::load("shadow-pouncer-shadowlord").unwrap();
+    let d = case.character(20);
+    let strict = e.audit_sequence(&d, &case.feats);
+    assert!(strict.errors().iter().any(|s| s.contains("Requires BAB 5; actual BAB 3")));
+    assert!(strict.errors().iter().any(|s| s.contains("Sleight of Hand requires 4 ranks")));
+    let report = e.case_summary(&case.id).unwrap();
+    assert!(report.acquisition.errors().is_empty());
+    assert_eq!(report.acquisition.decisions.iter().filter(|r| r.status == DecisionStatus::NeedsRuling).count(), 2);
+    assert!(report.claims.iter().filter(|(label, _)| label.starts_with("Strict entry rejected")).count() == 2);
+    assert!(report.assumptions.iter().any(|s| s.contains("has not been granted")));
+    // A missing or inaccurate annotation must never hide a failed decision.
+    let mut wrong = case.clone();
+    wrong.entry_rulings[0].requirement_contains = "Not the actual failed requirement".into();
+    assert!(e.audit_sequence(&wrong.character(20), &wrong.feats).errors().len() >= 2);
+
+    let suel = e.case_summary("suel-arcanamach-virtuoso").unwrap();
+    assert!(suel.acquisition.errors().is_empty());
+    assert!(suel.acquisition.decisions.iter().any(|decision| {
+        decision.level == 16 && decision.subject == "Sublime Chord"
+            && decision.status == DecisionStatus::NeedsRuling
+            && decision.explanation.contains("cross-class cap is 9 ranks")
+    }));
+    assert!(suel.assumptions.iter().any(|note| note.contains("has not been granted")));
+
+    let mut psion = character("Psion", 4);
+    psion.abilities.extend([("FEAT".into(), "Practiced Manifester (Psion)".into()), ("FEAT".into(), "Inquisitor".into())]);
+    psion.advancement.push(AdvancementFrame::single(5,"Fighter",1,0,0));
+    psion.skills.extend([("Knowledge (Psionics)".into(),8.0),("Diplomacy".into(),4.0)]);
+    let entry = e.class_entry(&psion, "Thrallherd", None).unwrap();
+    assert_eq!(entry.checks.iter().find(|c| c.requirement.contains("SpellcastingLevel")).unwrap().satisfied, Some(false), "An ML bonus does not grant third-level powers");
+    let mut psion = character("Psion", 5);
+    psion.abilities.push(("FEAT".into(), "Inquisitor".into()));
+    psion.skills.extend([("Knowledge (Psionics)".into(),8.0),("Diplomacy".into(),4.0)]);
+    let entry = e.class_entry(&psion, "Thrallherd", None).unwrap();
+    assert_eq!(entry.checks.iter().find(|c| c.requirement.contains("SpellcastingLevel")).unwrap().satisfied, Some(true));
+
+    let mut music = character("Bard", 2);
+    for (index, class) in ["Sublime Chord", "Seeker of the Song", "Lyric Thaumaturge", "Fochlucan Lyrist", "Virtuoso"].into_iter().enumerate() {
+        music.advancement.push(AdvancementFrame::single(index as u32+3,class,1,0,0));
+    }
+    assert_eq!(e.bardic_music_progression_level(&music), 7);
+    assert_eq!(e.bardic_music_daily_limit(&music), 7);
+    music.abilities.push(("FEAT".into(), "Extra Music".into()));
+    assert_eq!(e.bardic_music_daily_limit(&music), 11);
+    let mut expanded = character("Psion", 10);
+    for count in 1..=3 {
+        expanded.abilities.push(("FEAT".into(), "Expanded Knowledge".into()));
+        assert_eq!(e.evaluate(&expanded).variables["ExpandedKnowledgePowersCount"], count);
+    }
 }

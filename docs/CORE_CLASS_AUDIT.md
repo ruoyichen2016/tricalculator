@@ -44,7 +44,7 @@ Every base class or prestige class added to the native rules database (`data/rul
 
 ---
 
-## 3. Verified Prestige Classes Inventory (80 Prestige Classes — Total 130 Full-Level Classes)
+## 3. Verified Prestige Classes Inventory (90 Prestige Classes — Total 140 Full-Level Classes)
 
 | Sourcebook | Prestige Classes | Rule Module | Status |
 |---|---|---|---|
@@ -65,7 +65,7 @@ Every base class or prestige class added to the native rules database (`data/rul
 | **Tome of Battle (ToB)** | Bloodstorm Blade, Eternal Blade, Jade Phoenix Mage, Master of Nine, Ruby Knight Vindicator (5) | `data/rules/martial-classes.rules.json`, `data/rules/minmax-builds.rules.json` | Verified (`martial_case`, `minmax_builds_and_full_classes_audit`) |
 | **Tome of Magic (ToM)** | Anima Mage (1) | `data/rules/minmax-builds.rules.json` | Verified (`minmax_builds_and_full_classes_audit`) |
 | **WotC Web Enhancement (WE)** | Swiftblade (1) | `data/rules/minmax-builds.rules.json` | Verified (`minmax_builds_and_full_classes_audit`) |
-| **Shining South (ShS)** | Crinti Shadow Marauder (1) | `data/rules/martial-classes.rules.json` | Verified (`martial_case`) |
+| **Shining South (ShS)** | Crinti Shadow Marauder (1) | `data/rules/minmax-builds.rules.json` | Verified (`martial_case`) |
 | **Magic of Incarnum (MoI)** | Incandescent Champion, Umbral Disciple (2) | `data/rules/incarnum-classes.rules.json` | Verified (`incarnum_case`) |
 
 | **Faiths of Eberron** | Planar Shepherd (1) | `data/rules/minmax-builds.rules.json` | Verified (`minmax_builds_and_full_classes_audit`) |
@@ -102,7 +102,21 @@ Wave 6 adds eight further prestige classes, bringing the complete inventory to 8
 | Complete Scoundrel p. 67 | Uncanny Trickster (3 levels) | `minmax-builds.rules.json` | Full-range chassis, bonus tricks and 2/3 casting |
 | Complete Warrior p. 40 | Hulking Hurler (3 levels) | `minmax-builds.rules.json` | Full-range chassis, throwing tricks and heave flag |
 
-## 4. Verified MinMax Forum / CharOp 20-Level Builds & Feats (36 Canonical Builds + 3 Diagnostic Cases)
+Wave 7 preserves unique class identities: Dweomerkeeper, Telflammar Shadowlord and Thrallherd are upgrades; Crinti Shadow Marauder moves from `martial-classes.rules.json` into the MinMax module. Their previous inventory rows describe the same classes, not additional registrations.
+
+| Sourcebook | Newly verified full-level prestige classes | Module |
+|---|---|---|
+| Complete Arcane p. 63 | Suel Arcanamach (10) | `minmax-builds.rules.json` |
+| Complete Adventurer p. 89 | Virtuoso (10) | `minmax-builds.rules.json` |
+| Complete Warrior pp. 38, 58 | Halfling Outrider (10), Master Thrower (5) | `minmax-builds.rules.json` |
+| Sandstorm pp. 76, 89 | Sand Shaper (10), Walker in the Waste (10) | `minmax-builds.rules.json` |
+| Complete Adventurer pp. 26, 92 | Beastmaster (10), Wild Plains Outrider (3) | `minmax-builds.rules.json` |
+| Races of the Wild p. 135 | Whisperknife (10) | `minmax-builds.rules.json` |
+| Complete Arcane p. 56 | Seeker of the Song (10) | `song-support.rules.json` |
+
+The last four support classes reconcile duplicate names in the requested Wave 7 list and supply the supermount/music/throwing support referenced by its builds. Together the inventory contains **50 base + 90 prestige = 140 unique verified full-level classes**, with **62 MinMax module classes**; Seeker of the Song is audited separately through every level.
+
+## 4. Verified MinMax Forum / CharOp 20-Level Builds & Feats (42 Canonical Builds + 3 Diagnostic Cases)
 
 | Case ID | Build Name & 20-Level Progression | Key Mechanics & Feats Audited | Status |
 |---|---|---|---|
@@ -142,6 +156,12 @@ Wave 6 adds eight further prestige classes, bringing the complete inventory to 8
 | `spell-to-power-erudite` | **The Spell-to-Power Erudite**: `Erudite 20` | Permitted alternative; ML 20, base PP 343, unique powers/day 11, max power level 9, bonus feat slots 5; spell conversion requires explicit acquisition | Bounded numerical audit; acquisition limits below |
 | `hulking-bloodstorm-hurler` | **The Hulking Bloodstorm Hurler**: `Barbarian 2 / Fighter 2 / Warblade 3 / Hulking Hurler 3 / Bloodstorm Blade 10` | BAB +20, really throw anything, overburdened heave, thunderous throw, lightning ricochet and blade storm | Bounded numerical audit; acquisition limits below |
 | `uncanny-legacy-hellfire` | **The Uncanny Legacy Hellfire Warlock**: `Binder 1 / Warlock 6 / Uncanny Trickster 2 / Hellfire Warlock 3 / Uncanny Trickster +1 / Legacy Champion 7` | Native hellfire +6d6, Trickster stages 2, Legacy stages 5; optional ruling adds 14d6 for total 20d6 | Bounded numerical audit; acquisition limits below |
+| `dweomerkeeper-supernatural-spell` | `Wizard 1 / Cleric 3 / Mystic Theurge 6 / Dweomerkeeper 10` | Cleric casting 19 (9th-level slots); mantles 5, supernatural uses 4, cloak reduction 1 | Bounded numerical audit; see Wave 7 boundaries |
+| `suel-arcanamach-virtuoso` | `Paladin 2 / Duskblade 4 / Suel Arcanamach 4 / Abjurant Champion 5 / Sublime Chord 1 / Virtuoso 4` | Suel failure reduction 10%, tenacious +6, extended spells; Virtuoso uses 4 and sustaining song; Abjurant Armor +5; loses Virtuoso L1 casting | Bounded numerical audit; see Wave 7 boundaries |
+| `shadow-pouncer-shadowlord` | `Swordsage 2 / Fighter 2 / Master Thrower 5 / Crinti Shadow Marauder 5 / Telflammar Shadowlord 6` | BAB +15; throw tricks 3, weak spot, both pounce flags, shadow jump 120 ft, death attack; first prestige entry remains Needs Ruling | Bounded numerical audit; see Wave 7 boundaries |
+| `supermount-halfling-outrider` | `Paladin 5 / Beastmaster 1 / Wild Plains Outrider 3 / Halfling Outrider 10 / Ranger 1` | BAB +20; mount advancement +10, defensive riding +4, full mounted attack; Beastmaster effective druid level 4 | Bounded numerical audit; see Wave 7 boundaries |
+| `sand-shaper-dry-lich` | `Wizard 3 / Cleric 3 / Geomancer 2 / Sand Shaper 2 / Walker in the Waste 10` | Desert Insight 25, desiccating touch 5d6, sand golem and dry lich flags, searing resistance flag; Alternative Source Spell entry requires evidence | Bounded numerical audit; see Wave 7 boundaries |
+| `thrallherd-mind-controller` | `Psion 10 / Thrallherd 10` | Psion progression 18 / ML 20 with Practiced Manifester; 280 base PP plus 50 INT bonus; two thralls, superior dominate, Mindsight 100 ft | Bounded numerical audit; see Wave 7 boundaries |
 | `joker` | **The Joker** (Diagnostic Counterexample) | Rejects arcane-only prestige advancements targeting divine Favored Soul | Verified (`joker_case`) |
 | `shadow-pounce` | **Shadow Pounce** (Crinti / Ruby Knight Vindicator) | Evaluates Shadow Pounce + Divine Impetus action economy | Verified (`martial_case`) |
 | `warforged-umbral` | **Warforged Umbral Disciple** | Evaluates Incarnum essentia pool & multiclass BAB | Verified (`incarnum_case`) |
@@ -165,3 +185,14 @@ Erudite uses the complete Psion power-point table with an Intelligence bonus, an
 The Wave 6 chassis and milestone formulas follow the supplied specification, including Shadowcaster's medium BAB, six skill points for Master of Masks and Lyric Thaumaturge, and the specified Legacy/Trickster advancement schedules. Bundled LST files supply class-skill lists and source context; differences between printings or imported tables do not silently override the requested formulas.
 
 The Fochlucan case preserves all requested class totals: standard multiclass BAB is **+15** (1 Rogue + 1 Bard + 4 Druid + 0 Sublime Chord + 9 Lyrist), and Bard 2 does not prove third-level arcane casting for Sublime Chord entry. These are reported explicitly rather than granting an unsourced BAB point or certifying early entry. The Noctumancer title is historical: mystery level 13 does not prove ninth-level mysteries. The Hellfire case places Trickster 1–2 before Hellfire entry to respect the 12-rank cap; native Hellfire stays at level 3 and +6d6, while the optional beyond-cap interpretation is displayed separately as seven extra stages, +14d6 and total +20d6. Large-size entry, throwing-object damage, song/wardance conditions and converted powers require the recorded `Boundary:` adjudications. Zero acquisition errors retains its existing meaning and does not erase missing evidence.
+
+
+Wave 7 has **105 unique MinMax feats and 42 twenty-level forum builds**, plus the three diagnostic cases. Inquisitor, Expanded Knowledge and Mindsight are upgraded in place. The nine genuinely new requested feats are supplemented by Darkstalker, Planar Touchstone and Song of the White Raven to meet the unique-feat target. All requested and supporting Wave 7 names were checked against all 30 SRD basics LST files before registration; none collided, and every Wave 7 definition uses `replaces_base: false`. All rule source keys are registered; `ss_minmax` now identifies Shining South, while the existing Savage Species feat uses `savage_species_minmax` with its matching source-qualified identity. Legacy Dweomerkeeper, Shadowlord and Thrallherd variable names remain available to the older cases.
+
+The Wave 7 specification supersedes the historical Thrallherd schedule: manifesting advances at **2–9**, not 1, 2, 4–9. Its third-level psionic prerequisite uses the new `spellcasting_level` predicate and actual manifesting progression; Practiced Manifester cannot qualify by increasing ML alone. At progression 18 the Psion table supplies **280 base power points**, not 299; the recorded INT 20 character has 330 total points at ML 20. Leadership uses total character level plus CHA modifier plus Thrallherd level. Expanded Knowledge counts each recorded repeatable acquisition.
+
+Virtuoso loses its first casting advance and then advances arcane casting at 2–10. Shared bardic-music uses and performance progression now stack Bard, Sublime Chord, Seeker of the Song, Lyric Thaumaturge, Fochlucan Lyrist and Virtuoso; Extra Music remains a separate +4 uses per acquisition. Suel Arcanamach has all ten CHA-based spontaneous slot and known-spell rows. Sand Shaper advances at 2–8 and 10; Walker advances at 1–4 and 6–9. Source-specific spell choices, conditions and encounter effects remain concise `Boundary:` notes.
+
+The requested Shadow Pouncer has BAB **+15** (1 + 2 + 5 + 3 + 4), rather than +16, and cannot legally enter Master Thrower after only four base levels: BAB is +3 and Sleight of Hand's cross-class cap is 3.5 ranks. The **shared strict acquisition audit still rejects both requirements**. Its case report preserves those exact rejected decisions in the claims and labels only those named entry gates **Needs Ruling**, with an explicit pending annotation; it does not mark them satisfied or claim a DM has approved them. All other failed decisions remain errors. Thus zero errors in a conditional case report is not a certificate of legal entry. The supermount's actual BAB is **+20**, not +19. Mystic Theurge early entry, Sublime Chord Perform/training, Alternative Source Spell conversion, companion identity, teleport attacks, environmental effects and dry-lich costs retain their explicit evidence/ruling boundaries.
+
+The user confirmed retaining unique registrations while supplementing the duplicate names, and retaining the requested twenty-level sequences with explicit pending DM entry rulings. The Suel case now also displays a **Needs Ruling** decision for Sublime Chord entry at level 16: its pre-entry Perform cross-class cap is 9 ranks, while the required 13 ranks lack a recorded class-skill source. This is added evidence disclosure, not an approved ruling or an alteration to the strict validator.

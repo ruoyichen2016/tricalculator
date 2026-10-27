@@ -118,6 +118,7 @@ fn requirement_label(pre: &Predicate) -> String {
                 excluded.join(", ")
             }
         ),
+        Predicate::SpellcastingLevel { level, scope } => format!("Requires {scope} spell/power grade {level}"),
         Predicate::SpellType { specs, count } => format!(
             "Cast {count} qualifying spell(s): {}",
             specs
@@ -213,6 +214,7 @@ impl Engine {
                             Predicate::SkillRanks { .. }
                                 | Predicate::AbilityRequirement { .. }
                                 | Predicate::SpellType { .. }
+                                | Predicate::SpellcastingLevel { .. }
                         )
                     {
                         DecisionStatus::MissingEvidence

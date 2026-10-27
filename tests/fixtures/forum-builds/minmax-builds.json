@@ -3117,5 +3117,509 @@
         }
       }
     ]
+  },
+  "dweomerkeeper-supernatural-spell": {
+    "id": "dweomerkeeper-supernatural-spell",
+    "name": "The Dweomerkeeper Supernatural Spell Weaver",
+    "race_id": "Human",
+    "alignment": "NG",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Knowledge (Arcana)": 12,
+      "Knowledge (Religion)": 12,
+      "Spellcraft": 12
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Wizard",
+      "Cleric",
+      "Cleric",
+      "Cleric",
+      "Mystic Theurge",
+      "Mystic Theurge",
+      "Mystic Theurge",
+      "Mystic Theurge",
+      "Mystic Theurge",
+      "Mystic Theurge",
+      "Dweomerkeeper",
+      "Dweomerkeeper",
+      "Dweomerkeeper",
+      "Dweomerkeeper",
+      "Dweomerkeeper",
+      "Dweomerkeeper",
+      "Dweomerkeeper",
+      "Dweomerkeeper",
+      "Dweomerkeeper",
+      "Dweomerkeeper"
+    ],
+    "feats": [
+      [
+        1,
+        "Scribe Scroll"
+      ],
+      [
+        1,
+        "Extend Spell"
+      ],
+      [
+        3,
+        "Persistent Spell"
+      ],
+      [
+        6,
+        "Divine Metamagic (Persistent Spell)"
+      ],
+      [
+        9,
+        "Alternative Source Spell"
+      ],
+      [
+        12,
+        "Extra Turning"
+      ],
+      [
+        15,
+        "Practiced Spellcaster (Cleric)"
+      ]
+    ],
+    "domains": [
+      "Magic",
+      "Knowledge"
+    ],
+    "deity": "Mystra"
+  },
+  "suel-arcanamach-virtuoso": {
+    "id": "suel-arcanamach-virtuoso",
+    "name": "The Suel Arcanamach / Sublime Chord / Abjurant Gish",
+    "race_id": "Human",
+    "alignment": "LG",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Concentration": 13,
+      "Jump": 4,
+      "Spellcraft": 13,
+      "Tumble": 4,
+      "Knowledge (Arcana)": 13,
+      "Listen": 13,
+      "Profession (Astrologer)": 6,
+      "Perform (Sing)": 13,
+      "Diplomacy": 6
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Paladin",
+      "Paladin",
+      "Duskblade",
+      "Duskblade",
+      "Duskblade",
+      "Duskblade",
+      "Suel Arcanamach",
+      "Suel Arcanamach",
+      "Suel Arcanamach",
+      "Suel Arcanamach",
+      "Abjurant Champion",
+      "Abjurant Champion",
+      "Abjurant Champion",
+      "Abjurant Champion",
+      "Abjurant Champion",
+      "Sublime Chord",
+      "Virtuoso",
+      "Virtuoso",
+      "Virtuoso",
+      "Virtuoso"
+    ],
+    "feats": [
+      [
+        1,
+        "Combat Casting"
+      ],
+      [
+        1,
+        "Iron Will"
+      ],
+      [
+        3,
+        "Power Attack"
+      ],
+      [
+        9,
+        "Arcane Strike"
+      ],
+      [
+        12,
+        "Battle Blessing"
+      ],
+      [
+        15,
+        "Minor Shapeshift"
+      ],
+      [
+        18,
+        "Practiced Spellcaster (Suel Arcanamach)"
+      ]
+    ],
+    "pending_entry_evidence": [
+      {
+        "level": 16,
+        "class_id": "Sublime Chord",
+        "note": "The supplied sequence has no recorded pre-entry Perform class-skill source: at character level 15 its cross-class cap is 9 ranks, below the 13 ranks required for Sublime Chord. An explicit class-skill or early-entry ruling is still required and has not been granted."
+      }
+    ]
+  },
+  "shadow-pouncer-shadowlord": {
+    "id": "shadow-pouncer-shadowlord",
+    "name": "The Double Shadow Pouncer",
+    "race_id": "Human",
+    "alignment": "CN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Hide": 10,
+      "Move Silently": 10,
+      "Ride": 6,
+      "Sleight of Hand": 4
+    },
+    "active_states": [
+      "dambrath_region",
+      "crinti_or_noble_sanction"
+    ],
+    "spells": [],
+    "levels": [
+      "Swordsage",
+      "Swordsage",
+      "Fighter",
+      "Fighter",
+      "Master Thrower",
+      "Master Thrower",
+      "Master Thrower",
+      "Master Thrower",
+      "Master Thrower",
+      "Crinti Shadow Marauder",
+      "Crinti Shadow Marauder",
+      "Crinti Shadow Marauder",
+      "Crinti Shadow Marauder",
+      "Crinti Shadow Marauder",
+      "Telflammar Shadowlord",
+      "Telflammar Shadowlord",
+      "Telflammar Shadowlord",
+      "Telflammar Shadowlord",
+      "Telflammar Shadowlord",
+      "Telflammar Shadowlord"
+    ],
+    "feats": [
+      [
+        1,
+        "Dodge"
+      ],
+      [
+        1,
+        "Mounted Combat"
+      ],
+      [
+        2,
+        "Mobility"
+      ],
+      [
+        3,
+        "Point Blank Shot"
+      ],
+      [
+        3,
+        "Precise Shot"
+      ],
+      [
+        4,
+        "Weapon Focus (Dagger)"
+      ],
+      [
+        6,
+        "Spring Attack"
+      ],
+      [
+        9,
+        "Blind-Fight"
+      ],
+      [
+        12,
+        "Stealthy"
+      ],
+      [
+        15,
+        "Shadowblade"
+      ],
+      [
+        18,
+        "Gloom Razor"
+      ],
+      [
+        18,
+        "Adaptive Style"
+      ]
+    ],
+    "entry_rulings": [
+      {
+        "level": 5,
+        "class_id": "Master Thrower",
+        "requirement_contains": "Requires BAB 5; actual BAB 3",
+        "note": "The requested twenty-level composition has only four base levels before its first prestige class; an explicit early-entry ruling is required and has not been granted."
+      },
+      {
+        "level": 5,
+        "class_id": "Master Thrower",
+        "requirement_contains": "Sleight of Hand requires 4 ranks before entry; the unmodified cap is 3.5. No class-skill override is recorded.",
+        "note": "Sleight of Hand has no pre-entry class-skill source in the specified four base levels; four ranks require an explicit class-skill or early-entry ruling."
+      }
+    ]
+  },
+  "supermount-halfling-outrider": {
+    "id": "supermount-halfling-outrider",
+    "name": "The Devoted Tracker Supermount Outrider",
+    "race_id": "Halfling",
+    "alignment": "LG",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Listen": 3,
+      "Ride": 9,
+      "Spot": 3,
+      "Handle Animal": 8,
+      "Survival": 4,
+      "Knowledge (Arcana)": 4
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Paladin",
+      "Paladin",
+      "Paladin",
+      "Paladin",
+      "Paladin",
+      "Beastmaster",
+      "Wild Plains Outrider",
+      "Wild Plains Outrider",
+      "Wild Plains Outrider",
+      "Halfling Outrider",
+      "Halfling Outrider",
+      "Halfling Outrider",
+      "Halfling Outrider",
+      "Halfling Outrider",
+      "Halfling Outrider",
+      "Halfling Outrider",
+      "Halfling Outrider",
+      "Halfling Outrider",
+      "Halfling Outrider",
+      "Ranger"
+    ],
+    "feats": [
+      [
+        1,
+        "Track"
+      ],
+      [
+        1,
+        "Mounted Combat"
+      ],
+      [
+        3,
+        "Skill Focus (Handle Animal)"
+      ],
+      [
+        6,
+        "Mounted Archery"
+      ],
+      [
+        9,
+        "Devoted Tracker"
+      ],
+      [
+        12,
+        "Sword of the Arcane Order"
+      ],
+      [
+        15,
+        "Ride-By Attack"
+      ],
+      [
+        18,
+        "Spirited Charge"
+      ]
+    ]
+  },
+  "sand-shaper-dry-lich": {
+    "id": "sand-shaper-dry-lich",
+    "name": "The Desert Insight Sand Shaper / Dry Lich",
+    "race_id": "Human",
+    "alignment": "NG",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Knowledge (Arcana)": 8,
+      "Knowledge (Nature)": 6,
+      "Knowledge (Local)": 4,
+      "Knowledge (Religion)": 8,
+      "Heal": 4,
+      "Survival": 4
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Cleric",
+      "Cleric",
+      "Cleric",
+      "Geomancer",
+      "Geomancer",
+      "Sand Shaper",
+      "Sand Shaper",
+      "Walker in the Waste",
+      "Walker in the Waste",
+      "Walker in the Waste",
+      "Walker in the Waste",
+      "Walker in the Waste",
+      "Walker in the Waste",
+      "Walker in the Waste",
+      "Walker in the Waste",
+      "Walker in the Waste",
+      "Walker in the Waste"
+    ],
+    "feats": [
+      [
+        1,
+        "Touchstone"
+      ],
+      [
+        1,
+        "Heat Endurance"
+      ],
+      [
+        3,
+        "Searing Spell"
+      ],
+      [
+        6,
+        "Alternative Source Spell"
+      ],
+      [
+        12,
+        "Practiced Spellcaster (Cleric)"
+      ]
+    ],
+    "domains": [
+      "Fire",
+      "Magic"
+    ]
+  },
+  "thrallherd-mind-controller": {
+    "id": "thrallherd-mind-controller",
+    "name": "The Thrallherd Mind-Controller",
+    "race_id": "Human",
+    "alignment": "NG",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Knowledge (Psionics)": 8,
+      "Diplomacy": 4,
+      "Concentration": 8
+    },
+    "active_states": [],
+    "spells": [],
+    "levels": [
+      "Psion",
+      "Psion",
+      "Psion",
+      "Psion",
+      "Psion",
+      "Psion",
+      "Psion",
+      "Psion",
+      "Psion",
+      "Psion",
+      "Thrallherd",
+      "Thrallherd",
+      "Thrallherd",
+      "Thrallherd",
+      "Thrallherd",
+      "Thrallherd",
+      "Thrallherd",
+      "Thrallherd",
+      "Thrallherd",
+      "Thrallherd"
+    ],
+    "feats": [
+      [
+        1,
+        "Inquisitor"
+      ],
+      [
+        1,
+        "Overchannel"
+      ],
+      [
+        3,
+        "Talented"
+      ],
+      [
+        6,
+        "Psionic Meditation"
+      ],
+      [
+        9,
+        "Expanded Knowledge"
+      ],
+      [
+        12,
+        "Mindsight"
+      ],
+      [
+        15,
+        "Practiced Manifester (Psion)"
+      ],
+      [
+        18,
+        "Expanded Knowledge"
+      ]
+    ]
   }
 }

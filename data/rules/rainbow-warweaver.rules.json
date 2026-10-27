@@ -4387,6 +4387,7 @@
     }
   ],
   "includes": [
+    "song-support.rules.json",
     "core-armor-casting.rules.json",
     "core-spell-components.rules.json",
     "core-spell-targeting.rules.json",

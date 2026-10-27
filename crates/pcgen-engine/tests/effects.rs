@@ -616,7 +616,7 @@ fn typed_bonus_stacking_applies_to_saves_skills_and_attack() {
         race_id: "Attack Stack".to_string(),
         ..CharacterDraft::default()
     });
-    assert_eq!(attack.attack_bonuses.get("COMBAT.TOHIT"), Some(&3));
+    assert_eq!(attack.attack_bonuses.get("TOHIT"), Some(&3));
 }
 
 #[test]
@@ -752,13 +752,13 @@ fn temp_bonus_from_spell_is_activated_by_state() {
     );
 
     let inactive = Engine::new(pack.clone()).evaluate(&CharacterDraft::default());
-    assert_eq!(inactive.attack_bonuses.get("COMBAT.TOHIT"), None);
+    assert_eq!(inactive.attack_bonuses.get("TOHIT"), None);
 
     let active = Engine::new(pack).evaluate(&CharacterDraft {
         active_states: vec!["Bless".to_string()],
         ..CharacterDraft::default()
     });
-    assert_eq!(active.attack_bonuses.get("COMBAT.TOHIT"), Some(&1));
+    assert_eq!(active.attack_bonuses.get("TOHIT"), Some(&1));
 }
 
 #[test]

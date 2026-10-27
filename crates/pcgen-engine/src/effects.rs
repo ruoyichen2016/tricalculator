@@ -656,12 +656,26 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
 
     let (
         spell_powers,
-        max_spell_level,
+        mut max_spell_level,
         spell_slots_by_type,
         has_spellbook,
         class_casting,
         casting_errors,
     ) = derive_spellcasting_prereq(pack, draft);
+    for (name, level) in crate::magic::psionic_levels(pack, draft) {
+        let class = &pack.classes[&name];
+        let key = name.to_ascii_lowercase();
+        let grade = match key.as_str() {
+            "psion" | "wilder" | "erudite" | "ardent" => ((level + 1) / 2).min(9),
+            "psychic warrior" | "lurk" => ((level + 2) / 3).min(6),
+            "divine mind" => pcgen_core::psionics::divine_mind_power_limits(level).2,
+            _ => 0,
+        };
+        let stat = class.spellcasting_ability.as_deref().unwrap_or("INT");
+        let grade = grade.min(draft.stats.get(stat).copied().unwrap_or(10).saturating_sub(10).max(0) as u32);
+        let maximum = max_spell_level.entry(SpellPowerType::Psionic).or_insert(0);
+        *maximum = (*maximum).max(grade);
+    }
     let race = pack.races.get(&draft.race_id);
     let mut templates: BTreeSet<String> = race
         .map(|race| race.templates.clone())
@@ -1004,6 +1018,11 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
         pcgen_core::formula_vocab::CHARACTER_LEVEL.to_string(),
         draft.total_level() as i32,
     );
+    state.variables.insert("TotalCharacterLevel".into(), draft.total_level() as i32);
+    state.variables.insert("CHA_MOD".into(), state.ability_modifiers.get("CHA").copied().unwrap_or(0));
+    state.variables.insert("ExpandedKnowledgeSelections".into(), draft.abilities.iter().filter(|(category, name)| {
+        category.eq_ignore_ascii_case("FEAT") && (name.split_once(" (").map_or(name.as_str(), |(base, _)| base).eq_ignore_ascii_case("Expanded Knowledge") || name.eq_ignore_ascii_case("expanded_knowledge"))
+    }).count() as i32);
     state.variables.insert(
         pcgen_core::formula_vocab::HIT_DICE.to_string(),
         state.hit_dice as i32,
@@ -3141,6 +3160,12 @@ fn predicate_leaf_holds(
         // compares them with the operand.  Each pair is therefore counted on its
         // own — two pairs naming the same type count its slots twice, which is
         // what the reference does.
+        Predicate::SpellcastingLevel { level, scope } => {
+            state.max_spell_level.iter().any(|(power, maximum)| {
+                *maximum >= *level && (scope.eq_ignore_ascii_case("any")
+                    || scope.eq_ignore_ascii_case(&format!("{power:?}")))
+            })
+        }
         Predicate::SpellType { specs, count } => {
             let available: u32 = specs
                 .iter()

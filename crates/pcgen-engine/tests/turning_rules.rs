@@ -61,6 +61,7 @@ fn draft(class_levels: &[(&str, u32)]) -> CharacterDraft {
     }
 
     CharacterDraft {
+        alignment: "LG".to_string(),
         advancement: frames,
         stats: BTreeMap::new(),
         ..Default::default()
@@ -70,9 +71,8 @@ fn draft(class_levels: &[(&str, u32)]) -> CharacterDraft {
 fn turning_level(engine: &Engine, class_levels: &[(&str, u32)]) -> Option<i32> {
     let snapshot = engine.evaluate(&draft(class_levels));
     snapshot
-        .variables
-        .get("TurnLevelBase")
-        .copied()
+        .turning
+        .map(|turning| turning.level as i32)
         .filter(|level| *level > 0)
 }
 
