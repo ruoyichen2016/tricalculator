@@ -255,6 +255,15 @@ impl MinMaxBuildCase {
                 ("bone-knight-templar", "Bone Knight", 2..=10) => {
                     frame.lanes[0].advances.push("Cleric".into());
                 }
+                ("shadow-adept-wyrm-wizard", "Shadow Adept", _)
+                | ("shadow-adept-wyrm-wizard", "Wyrm Wizard", 1 | 3..=5)
+                | ("midnight-wyrm-savant", "Wyrm Wizard", 1 | 3..=5 | 7..=10)
+                | ("midnight-wyrm-savant", "Shadow Adept", _) => {
+                    frame.lanes[0].advances.push("Wizard".into());
+                }
+                ("stormlord-hammer-moradin", "Stormlord", _) => {
+                    frame.lanes[0].advances.push("Cleric".into());
+                }
                 _ => {}
             }
             draft.advancement.push(frame);
@@ -1361,6 +1370,99 @@ impl Engine {
                     ("DeadEyeDexToRangedDamage30Ft".into(), format!("Evaluated value: {}", snap.variables.get("DeadEyeDexToRangedDamage30Ft").copied().unwrap_or(0))),
                 ],
                 vec!["Boundary: Dagger eligibility, sneak-attack conditions, free-action feint timing, fear immunity and the Dead Eye thirty-foot limit require explicit weapon, target and encounter context.".into()],
+            ),
+            "shadow-adept-wyrm-wizard" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("ShadowAdeptDefenseFeatCount".into(), format!("Evaluated value: {}", snap.variables.get("ShadowAdeptDefenseFeatCount").copied().unwrap_or(0))),
+                    ("ShadowAdeptShieldOfShadowsACBonus".into(), format!("Evaluated value: {}", snap.variables.get("ShadowAdeptShieldOfShadowsACBonus").copied().unwrap_or(0))),
+                    ("ShadowAdeptMetamagicFeatBonus".into(), format!("Evaluated value: {}", snap.variables.get("ShadowAdeptMetamagicFeatBonus").copied().unwrap_or(0))),
+                    ("ShadowAdeptShadowDoubleActive".into(), format!("Evaluated value: {}", snap.variables.get("ShadowAdeptShadowDoubleActive").copied().unwrap_or(0))),
+                    ("WyrmWizardSpellResearchCount".into(), format!("Evaluated value: {}", snap.variables.get("WyrmWizardSpellResearchCount").copied().unwrap_or(0))),
+                    ("WyrmWizardKnowledgeOfTheWyrmBonus".into(), format!("Evaluated value: {}", snap.variables.get("WyrmWizardKnowledgeOfTheWyrmBonus").copied().unwrap_or(0))),
+                    ("WyrmWizardDraconicSusurrusDCBonus".into(), format!("Evaluated value: {}", snap.variables.get("WyrmWizardDraconicSusurrusDCBonus").copied().unwrap_or(0))),
+                    ("MidnightMetamagicBonusEssentia".into(), format!("Evaluated value: {}", snap.variables.get("MidnightMetamagicBonusEssentia").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Insidious, Pernicious and Tenacious Magic come from Shadow Adept one; off-list spell research, shield and double activation and Shadow Weave interactions require explicit choices and encounter context.".into()],
+            ),
+            "stormlord-hammer-moradin" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("StormlordEnhancedJavelinsBonus".into(), format!("Evaluated value: {}", snap.variables.get("StormlordEnhancedJavelinsBonus").copied().unwrap_or(0))),
+                    ("StormlordElectricityResistance".into(), format!("Evaluated value: {}", snap.variables.get("StormlordElectricityResistance").copied().unwrap_or(0))),
+                    ("StormlordShockingBurstJavelinActive".into(), format!("Evaluated value: {}", snap.variables.get("StormlordShockingBurstJavelinActive").copied().unwrap_or(0))),
+                    ("StormlordStormOfElementalFuryActive".into(), format!("Evaluated value: {}", snap.variables.get("StormlordStormOfElementalFuryActive").copied().unwrap_or(0))),
+                    ("HammerOfMoradinHammerReturnActive".into(), format!("Evaluated value: {}", snap.variables.get("HammerOfMoradinHammerReturnActive").copied().unwrap_or(0))),
+                    ("HammerOfMoradinPowerfulGripBonus".into(), format!("Evaluated value: {}", snap.variables.get("HammerOfMoradinPowerfulGripBonus").copied().unwrap_or(0))),
+                    ("HammerOfMoradinDamageReduction".into(), format!("Evaluated value: {}", snap.variables.get("HammerOfMoradinDamageReduction").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: The requested Stormlord and Hammer profiles use the listed modeled prerequisites; Moradin or dwarf ordination, javelin and hammer equipment, resistance and storm effects require explicit campaign and encounter evidence.".into()],
+            ),
+            "frostrager-totem-rager" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("FrostragerOneTwoPunchExtraAttack".into(), format!("Evaluated value: {}", snap.variables.get("FrostragerOneTwoPunchExtraAttack").copied().unwrap_or(0))),
+                    ("FrostragerColdDamageDice".into(), format!("Evaluated value: {}", snap.variables.get("FrostragerColdDamageDice").copied().unwrap_or(0))),
+                    ("FrostragerNaturalArmorBonus".into(), format!("Evaluated value: {}", snap.variables.get("FrostragerNaturalArmorBonus").copied().unwrap_or(0))),
+                    ("FrostragerRendActive".into(), format!("Evaluated value: {}", snap.variables.get("FrostragerRendActive").copied().unwrap_or(0))),
+                    ("TotemRagerCobaltRageBonusEssentia".into(), format!("Evaluated value: {}", snap.variables.get("TotemRagerCobaltRageBonusEssentia").copied().unwrap_or(0))),
+                    ("TotemRagerExtraRageUses".into(), format!("Evaluated value: {}", snap.variables.get("TotemRagerExtraRageUses").copied().unwrap_or(0))),
+                    ("TotemRagerDamageReduction".into(), format!("Evaluated value: {}", snap.variables.get("TotemRagerDamageReduction").copied().unwrap_or(0))),
+                    ("TotemRagerTotemChakraBindTier".into(), format!("Evaluated value: {}", snap.variables.get("TotemRagerTotemChakraBindTier").copied().unwrap_or(0))),
+                    ("FrozenBerserkerColdSubtypeActive".into(), format!("Evaluated value: {}", snap.variables.get("FrozenBerserkerColdSubtypeActive").copied().unwrap_or(0))),
+                    ("BlazingBerserkerFireSubtypeActive".into(), format!("Evaluated value: {}", snap.variables.get("BlazingBerserkerFireSubtypeActive").copied().unwrap_or(0))),
+                    ("CobaltRageBonusEssentia".into(), format!("Evaluated value: {}", snap.variables.get("CobaltRageBonusEssentia").copied().unwrap_or(0))),
+                    ("AzureToughnessBonusEssentia".into(), format!("Evaluated value: {}", snap.variables.get("AzureToughnessBonusEssentia").copied().unwrap_or(0))),
+                    ("CobaltPowerBonusEssentia".into(), format!("Evaluated value: {}", snap.variables.get("CobaltPowerBonusEssentia").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: The requested rage counters and subtype flags do not execute rage, resolve opposing subtypes or advance the separate Totemist meldshaping table; temporary rage essentia, actual binds, unarmed hits and rend require subsystem choices and encounter context.".into()],
+            ),
+            "cragtop-bow-initiate" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("OrderOfTheBowRangedPrecisionDice".into(), format!("Evaluated value: {}", snap.variables.get("OrderOfTheBowRangedPrecisionDice").copied().unwrap_or(0))),
+                    ("OrderOfTheBowCloseCombatShotNoAoO".into(), format!("Evaluated value: {}", snap.variables.get("OrderOfTheBowCloseCombatShotNoAoO").copied().unwrap_or(0))),
+                    ("OrderOfTheBowExtendedPrecisionFeet".into(), format!("Evaluated value: {}", snap.variables.get("OrderOfTheBowExtendedPrecisionFeet").copied().unwrap_or(0))),
+                    ("CragtopArcherMountainSightPenaltyDivisor".into(), format!("Evaluated value: {}", snap.variables.get("CragtopArcherMountainSightPenaltyDivisor").copied().unwrap_or(0))),
+                    ("CragtopArcherArcingShotMaxRangeIncrements".into(), format!("Evaluated value: {}", snap.variables.get("CragtopArcherArcingShotMaxRangeIncrements").copied().unwrap_or(0))),
+                    ("CragtopArcherHorizonShotActive".into(), format!("Evaluated value: {}", snap.variables.get("CragtopArcherHorizonShotActive").copied().unwrap_or(0))),
+                    ("CragtopArcherStrikeFromTheSkyDice".into(), format!("Evaluated value: {}", snap.variables.get("CragtopArcherStrikeFromTheSkyDice").copied().unwrap_or(0))),
+                    ("MountainWarriorHighGroundBonus".into(), format!("Evaluated value: {}", snap.variables.get("MountainWarriorHighGroundBonus").copied().unwrap_or(0))),
+                    ("SharpShootingCoverBonusDivisor".into(), format!("Evaluated value: {}", snap.variables.get("SharpShootingCoverBonusDivisor").copied().unwrap_or(0))),
+                    ("RangedPinGrappleActive".into(), format!("Evaluated value: {}", snap.variables.get("RangedPinGrappleActive").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Rapid Shot comes from Ranger two archery style; ranged precision uses its own action rather than a full attack, while cover, grapple pins, terrain and long-range sky strikes require explicit target and encounter context.".into()],
+            ),
+            "nightsong-exemplar-infiltrator" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("NightsongEnforcerSneakAttackDice".into(), format!("Evaluated value: {}", snap.variables.get("NightsongEnforcerSneakAttackDice").copied().unwrap_or(0))),
+                    ("NightsongEnforcerTeamworkBonus".into(), format!("Evaluated value: {}", snap.variables.get("NightsongEnforcerTeamworkBonus").copied().unwrap_or(0))),
+                    ("NightsongEnforcerOpportunistActive".into(), format!("Evaluated value: {}", snap.variables.get("NightsongEnforcerOpportunistActive").copied().unwrap_or(0))),
+                    ("ExemplarSkillArtistryCount".into(), format!("Evaluated value: {}", snap.variables.get("ExemplarSkillArtistryCount").copied().unwrap_or(0))),
+                    ("ExemplarSkillMasteryCount".into(), format!("Evaluated value: {}", snap.variables.get("ExemplarSkillMasteryCount").copied().unwrap_or(0))),
+                    ("ExemplarLendTalentShareBonus".into(), format!("Evaluated value: {}", snap.variables.get("ExemplarLendTalentShareBonus").copied().unwrap_or(0))),
+                    ("ExemplarBonusFeats".into(), format!("Evaluated value: {}", snap.variables.get("ExemplarBonusFeats").copied().unwrap_or(0))),
+                    ("ExemplarIntellectualAgilityBonus".into(), format!("Evaluated value: {}", snap.variables.get("ExemplarIntellectualAgilityBonus").copied().unwrap_or(0))),
+                    ("AbleSniperHideAfterSnipingBonus".into(), format!("Evaluated value: {}", snap.variables.get("AbleSniperHideAfterSnipingBonus").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Exemplar may enter with any registered thirteen-rank skill and the requested Hide focus; mastery and artistry selections, lent talent targets, fear and opportunist triggers require explicit choices and encounter context.".into()],
+            ),
+            "midnight-wyrm-savant" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("WyrmWizardSpellResearchCount".into(), format!("Evaluated value: {}", snap.variables.get("WyrmWizardSpellResearchCount").copied().unwrap_or(0))),
+                    ("WyrmWizardKnowledgeOfTheWyrmBonus".into(), format!("Evaluated value: {}", snap.variables.get("WyrmWizardKnowledgeOfTheWyrmBonus").copied().unwrap_or(0))),
+                    ("WyrmWizardDraconicSusurrusDCBonus".into(), format!("Evaluated value: {}", snap.variables.get("WyrmWizardDraconicSusurrusDCBonus").copied().unwrap_or(0))),
+                    ("WyrmWizardSurgeOfSorceryNoMaterialCost".into(), format!("Evaluated value: {}", snap.variables.get("WyrmWizardSurgeOfSorceryNoMaterialCost").copied().unwrap_or(0))),
+                    ("ShadowAdeptDefenseFeatCount".into(), format!("Evaluated value: {}", snap.variables.get("ShadowAdeptDefenseFeatCount").copied().unwrap_or(0))),
+                    ("ShadowAdeptShieldOfShadowsACBonus".into(), format!("Evaluated value: {}", snap.variables.get("ShadowAdeptShieldOfShadowsACBonus").copied().unwrap_or(0))),
+                    ("MidnightMetamagicBonusEssentia".into(), format!("Evaluated value: {}", snap.variables.get("MidnightMetamagicBonusEssentia").copied().unwrap_or(0))),
+                    ("MidnightAugmentationBonusEssentia".into(), format!("Evaluated value: {}", snap.variables.get("MidnightAugmentationBonusEssentia").copied().unwrap_or(0))),
+                    ("PsycarnumInfusionMaxEssentiaActive".into(), format!("Evaluated value: {}", snap.variables.get("PsycarnumInfusionMaxEssentiaActive").copied().unwrap_or(0))),
+                    ("AzureToughnessBonusEssentia".into(), format!("Evaluated value: {}", snap.variables.get("AzureToughnessBonusEssentia").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Permanent essentia grants are distinct from temporary infusion; actual psionic focus, powers, metamagic allocations, off-list spell selections and Shadow Weave effects require explicit subsystem and encounter evidence.".into()],
             ),
             _ => return Err(format!("Unknown MinMax case `{id}`")),
         };

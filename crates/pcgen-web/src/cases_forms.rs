@@ -78,6 +78,12 @@ pub(super) async fn page(
         ("bone-knight-templar", "The Pious Templar / Karrnathi Bone Knight Death Marshal"),
         ("geometer-elemental-savant", "The Elemental Savant / Sigil Geometer Thunderer"),
         ("invisible-scarlet-corsair", "The Invisible Blade / Scarlet Corsair Feint Terror"),
+        ("shadow-adept-wyrm-wizard", "The Shadow Weave Wyrm Wizard"),
+        ("stormlord-hammer-moradin", "The Thunder-Hammer of Moradin"),
+        ("frostrager-totem-rager", "The Frozen Totem Rager"),
+        ("cragtop-bow-initiate", "The Cragtop Bow Initiate Sniper"),
+        ("nightsong-exemplar-infiltrator", "The Nightsong Enforcer / Exemplar Infiltrator"),
+        ("midnight-wyrm-savant", "The Midnight Incarnum Wyrm Savant"),
 
     ] {
         let _ = write!(

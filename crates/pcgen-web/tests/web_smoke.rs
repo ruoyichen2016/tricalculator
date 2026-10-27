@@ -1901,3 +1901,44 @@ async fn wave9_cases_and_full_class_tables_render() {
         assert!(html.contains(feature) && html.contains("Boundary:"), "{class}");
     }
 }
+
+#[tokio::test]
+async fn wave10_cases_and_full_class_tables_render() {
+    let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let router = app(WebConfig { data_root: workspace.clone(), cohort_root: workspace, characters_root: temp_characters_root("wave10") });
+    for (id, feature) in [
+        ("shadow-adept-wyrm-wizard", "ShadowAdeptDefenseFeatCount"),
+        ("stormlord-hammer-moradin", "StormlordEnhancedJavelinsBonus"),
+        ("frostrager-totem-rager", "FrostragerOneTwoPunchExtraAttack"),
+        ("cragtop-bow-initiate", "OrderOfTheBowRangedPrecisionDice"),
+        ("nightsong-exemplar-infiltrator", "NightsongEnforcerSneakAttackDice"),
+        ("midnight-wyrm-savant", "WyrmWizardSpellResearchCount"),
+    ] {
+        let response = router.clone().oneshot(Request::builder().uri(format!("/cases?case={id}")).body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(html.contains("Original acquisition audit"), "{id}");
+        assert!(html.contains(feature) && html.contains("Boundary:"), "{id}");
+        assert!(!html.contains("<script"));
+    }
+    for (class, max, feature) in [
+        ("Shadow%20Adept", 10, "ShadowAdeptDefenseFeatCount"),
+        ("Wyrm%20Wizard", 10, "WyrmWizardSpellResearchCount"),
+        ("Stormlord", 10, "StormlordEnhancedJavelinsBonus"),
+        ("Hammer%20of%20Moradin", 10, "HammerOfMoradinHammerReturnActive"),
+        ("Frostrager", 5, "FrostragerOneTwoPunchExtraAttack"),
+        ("Totem%20Rager", 10, "TotemRagerCobaltRageBonusEssentia"),
+        ("Order%20of%20the%20Bow%20Initiate", 10, "OrderOfTheBowRangedPrecisionDice"),
+        ("Cragtop%20Archer", 5, "CragtopArcherMountainSightPenaltyDivisor"),
+        ("Nightsong%20Enforcer", 10, "NightsongEnforcerSneakAttackDice"),
+        ("Exemplar", 10, "ExemplarSkillArtistryCount"),
+    ] {
+        let response = router.clone().oneshot(Request::builder().uri(format!("/classes?class={class}")).body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(html.contains(&format!("Max L{max}")) && html.contains(&format!("<tr><td>{max}</td>")), "{class}");
+        assert!(html.contains(feature) && html.contains("Boundary:"), "{class}");
+    }
+}

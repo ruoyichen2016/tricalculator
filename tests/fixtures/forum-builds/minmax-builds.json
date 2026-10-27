@@ -6519,5 +6519,1042 @@
     "choices": {
       "Weapon Focus": "Dagger"
     }
+  },
+  "shadow-adept-wyrm-wizard": {
+    "id": "shadow-adept-wyrm-wizard",
+    "name": "The Shadow Weave Wyrm Wizard",
+    "race_id": "Human",
+    "alignment": "TN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Knowledge (Arcana)": 9,
+      "Spellcraft": 9
+    },
+    "spells": [
+      {
+        "name": "Dispel Magic",
+        "level": 3,
+        "class_id": "Wizard"
+      }
+    ],
+    "levels": [
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Shadow Adept",
+      "Shadow Adept",
+      "Shadow Adept",
+      "Shadow Adept",
+      "Shadow Adept",
+      "Shadow Adept",
+      "Shadow Adept",
+      "Shadow Adept",
+      "Shadow Adept",
+      "Shadow Adept",
+      "Wyrm Wizard",
+      "Wyrm Wizard",
+      "Wyrm Wizard",
+      "Wyrm Wizard",
+      "Wyrm Wizard"
+    ],
+    "feats": [
+      [
+        1,
+        "Extend Spell"
+      ],
+      [
+        1,
+        "Shadow Weave Magic"
+      ],
+      [
+        3,
+        "Practiced Spellcaster (Wizard)"
+      ],
+      [
+        6,
+        "Midnight Metamagic"
+      ],
+      [
+        9,
+        "Persistent Spell"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "spell",
+          "spell": {
+            "name": "Dispel Magic",
+            "level": 3,
+            "class_id": "Wizard",
+            "times_memorized": 0,
+            "book": null
+          }
+        }
+      },
+      {
+        "level": 6,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 6,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      }
+    ]
+  },
+  "stormlord-hammer-moradin": {
+    "id": "stormlord-hammer-moradin",
+    "name": "The Thunder-Hammer of Moradin",
+    "race_id": "Human",
+    "alignment": "LG",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Knowledge (Religion)": 4,
+      "Spellcraft": 4
+    },
+    "spells": [
+      {
+        "name": "Prayer",
+        "level": 3,
+        "class_id": "Cleric"
+      }
+    ],
+    "levels": [
+      "Cleric",
+      "Cleric",
+      "Cleric",
+      "Cleric",
+      "Cleric",
+      "Stormlord",
+      "Stormlord",
+      "Stormlord",
+      "Stormlord",
+      "Stormlord",
+      "Stormlord",
+      "Stormlord",
+      "Stormlord",
+      "Stormlord",
+      "Stormlord",
+      "Hammer of Moradin",
+      "Hammer of Moradin",
+      "Hammer of Moradin",
+      "Hammer of Moradin",
+      "Hammer of Moradin"
+    ],
+    "feats": [
+      [
+        1,
+        "Endurance"
+      ],
+      [
+        1,
+        "Great Fortitude"
+      ],
+      [
+        3,
+        "Weapon Focus (Javelin)"
+      ],
+      [
+        6,
+        "Iron Will"
+      ],
+      [
+        9,
+        "Power Attack"
+      ],
+      [
+        12,
+        "Divine Might"
+      ],
+      [
+        15,
+        "Extend Spell"
+      ],
+      [
+        18,
+        "Practiced Spellcaster (Cleric)"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "choice",
+          "key": "Weapon Focus",
+          "value": "Javelin"
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "spell",
+          "spell": {
+            "name": "Prayer",
+            "level": 3,
+            "class_id": "Cleric",
+            "times_memorized": 0,
+            "book": null
+          }
+        }
+      }
+    ],
+    "deity": "None",
+    "domains": [
+      "Air",
+      "Good"
+    ],
+    "choices": {
+      "Weapon Focus": "Javelin"
+    }
+  },
+  "frostrager-totem-rager": {
+    "id": "frostrager-totem-rager",
+    "name": "The Frozen Totem Rager",
+    "race_id": "Human",
+    "alignment": "TN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Intimidate": 4,
+      "Survival": 8
+    },
+    "spells": [],
+    "levels": [
+      "Barbarian",
+      "Barbarian",
+      "Barbarian",
+      "Totemist",
+      "Totemist",
+      "Totemist",
+      "Totemist",
+      "Frostrager",
+      "Frostrager",
+      "Frostrager",
+      "Frostrager",
+      "Frostrager",
+      "Totem Rager",
+      "Totem Rager",
+      "Totem Rager",
+      "Totem Rager",
+      "Totem Rager",
+      "Totem Rager",
+      "Totem Rager",
+      "Totem Rager"
+    ],
+    "feats": [
+      [
+        1,
+        "Power Attack"
+      ],
+      [
+        1,
+        "Improved Unarmed Strike"
+      ],
+      [
+        3,
+        "Frozen Berserker"
+      ],
+      [
+        6,
+        "Cobalt Rage"
+      ],
+      [
+        9,
+        "Blazing Berserker"
+      ],
+      [
+        12,
+        "Azure Toughness"
+      ],
+      [
+        15,
+        "Cobalt Power"
+      ],
+      [
+        18,
+        "Extra Rage"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Intimidate",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Survival",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Survival",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Survival",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Survival",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Survival",
+          "ranks": 1
+        }
+      }
+    ]
+  },
+  "cragtop-bow-initiate": {
+    "id": "cragtop-bow-initiate",
+    "name": "The Cragtop Bow Initiate Sniper",
+    "race_id": "Human",
+    "alignment": "TN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Knowledge (Religion)": 2,
+      "Climb": 4,
+      "Spot": 8,
+      "Survival": 5
+    },
+    "spells": [],
+    "levels": [
+      "Ranger",
+      "Ranger",
+      "Ranger",
+      "Ranger",
+      "Ranger",
+      "Ranger",
+      "Order of the Bow Initiate",
+      "Order of the Bow Initiate",
+      "Order of the Bow Initiate",
+      "Order of the Bow Initiate",
+      "Order of the Bow Initiate",
+      "Order of the Bow Initiate",
+      "Order of the Bow Initiate",
+      "Order of the Bow Initiate",
+      "Order of the Bow Initiate",
+      "Cragtop Archer",
+      "Cragtop Archer",
+      "Cragtop Archer",
+      "Cragtop Archer",
+      "Cragtop Archer"
+    ],
+    "feats": [
+      [
+        1,
+        "Point Blank Shot"
+      ],
+      [
+        1,
+        "Precise Shot"
+      ],
+      [
+        3,
+        "Weapon Focus (Longbow)"
+      ],
+      [
+        6,
+        "Far Shot"
+      ],
+      [
+        9,
+        "Mountain Warrior"
+      ],
+      [
+        12,
+        "Sharp-Shooting"
+      ],
+      [
+        15,
+        "Ranged Pin"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 2
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Climb",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Survival",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Spot",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "choice",
+          "key": "Weapon Focus",
+          "value": "Longbow"
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Survival",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Spot",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "ranger_combat_style",
+          "style": "archery"
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Spot",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Spot",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Spot",
+          "ranks": 1
+        }
+      }
+    ],
+    "choices": {
+      "Weapon Focus": "Longbow"
+    }
+  },
+  "nightsong-exemplar-infiltrator": {
+    "id": "nightsong-exemplar-infiltrator",
+    "name": "The Nightsong Enforcer / Exemplar Infiltrator",
+    "race_id": "Human",
+    "alignment": "TN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Hide": 13,
+      "Move Silently": 10,
+      "Diplomacy": 6
+    },
+    "spells": [],
+    "levels": [
+      "Rogue",
+      "Rogue",
+      "Rogue",
+      "Rogue",
+      "Rogue",
+      "Rogue",
+      "Rogue",
+      "Nightsong Enforcer",
+      "Nightsong Enforcer",
+      "Nightsong Enforcer",
+      "Nightsong Enforcer",
+      "Nightsong Enforcer",
+      "Nightsong Enforcer",
+      "Nightsong Enforcer",
+      "Nightsong Enforcer",
+      "Exemplar",
+      "Exemplar",
+      "Exemplar",
+      "Exemplar",
+      "Exemplar"
+    ],
+    "feats": [
+      [
+        1,
+        "Improved Initiative"
+      ],
+      [
+        1,
+        "Skill Focus (Hide)"
+      ],
+      [
+        3,
+        "Able Sniper"
+      ],
+      [
+        6,
+        "Dodge"
+      ],
+      [
+        9,
+        "Mobility"
+      ],
+      [
+        12,
+        "Spring Attack"
+      ],
+      [
+        15,
+        "Darkstalker"
+      ],
+      [
+        18,
+        "Craven"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Hide",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Move Silently",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Diplomacy",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Hide",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Move Silently",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Diplomacy",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Hide",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Move Silently",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Diplomacy",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Hide",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Move Silently",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Hide",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Move Silently",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 6,
+        "action": {
+          "kind": "skill",
+          "name": "Hide",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 6,
+        "action": {
+          "kind": "skill",
+          "name": "Move Silently",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 7,
+        "action": {
+          "kind": "skill",
+          "name": "Hide",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 7,
+        "action": {
+          "kind": "skill",
+          "name": "Move Silently",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 8,
+        "action": {
+          "kind": "skill",
+          "name": "Hide",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 9,
+        "action": {
+          "kind": "skill",
+          "name": "Hide",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 10,
+        "action": {
+          "kind": "skill",
+          "name": "Hide",
+          "ranks": 1
+        }
+      }
+    ]
+  },
+  "midnight-wyrm-savant": {
+    "id": "midnight-wyrm-savant",
+    "name": "The Midnight Incarnum Wyrm Savant",
+    "race_id": "Human",
+    "alignment": "TN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 16,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Knowledge (Arcana)": 9,
+      "Spellcraft": 9,
+      "Concentration": 4
+    },
+    "spells": [
+      {
+        "name": "Dispel Magic",
+        "level": 3,
+        "class_id": "Wizard"
+      }
+    ],
+    "levels": [
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wizard",
+      "Wyrm Wizard",
+      "Wyrm Wizard",
+      "Wyrm Wizard",
+      "Wyrm Wizard",
+      "Wyrm Wizard",
+      "Wyrm Wizard",
+      "Wyrm Wizard",
+      "Wyrm Wizard",
+      "Wyrm Wizard",
+      "Wyrm Wizard",
+      "Shadow Adept",
+      "Shadow Adept",
+      "Shadow Adept",
+      "Shadow Adept"
+    ],
+    "feats": [
+      [
+        1,
+        "Extend Spell"
+      ],
+      [
+        1,
+        "Shadow Weave Magic"
+      ],
+      [
+        3,
+        "Midnight Metamagic"
+      ],
+      [
+        6,
+        "Midnight Augmentation"
+      ],
+      [
+        9,
+        "Psycarnum Infusion"
+      ],
+      [
+        12,
+        "Azure Toughness"
+      ],
+      [
+        15,
+        "Persistent Spell"
+      ],
+      [
+        18,
+        "Practiced Spellcaster (Wizard)"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "spell",
+          "spell": {
+            "name": "Dispel Magic",
+            "level": 3,
+            "class_id": "Wizard",
+            "times_memorized": 0,
+            "book": null
+          }
+        }
+      },
+      {
+        "level": 6,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Arcana)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 6,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 1
+        }
+      }
+    ]
   }
 }

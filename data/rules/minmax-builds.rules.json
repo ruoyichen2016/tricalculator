@@ -610,6 +610,61 @@
       "title": "Dragon Compendium",
       "reference": "Print sourcebook: Dragon Compendium",
       "locator": "Dead Eye p. 95; "
+    },
+    "pgtf_w10": {
+      "title": "Player's Guide to Faerun",
+      "reference": "Print sourcebook: Player's Guide to Faerun",
+      "locator": "Shadow Adept p. 71; Hammer of Moradin p. 57; "
+    },
+    "dm_w10": {
+      "title": "Dragon Magic",
+      "reference": "Print sourcebook: Dragon Magic",
+      "locator": "Wyrm Wizard p. 55; "
+    },
+    "cd_w10": {
+      "title": "Complete Divine",
+      "reference": "Print sourcebook: Complete Divine",
+      "locator": "Stormlord p. 65; "
+    },
+    "fb_w10": {
+      "title": "Frostburn",
+      "reference": "Print sourcebook: Frostburn",
+      "locator": "Frostrager p. 60; Frozen Berserker p. 48; "
+    },
+    "moi_w10": {
+      "title": "Magic of Incarnum",
+      "reference": "Print sourcebook: Magic of Incarnum",
+      "locator": "Totem Rager p. 155; Cobalt Rage p. 37; Azure Toughness p. 35; Cobalt Power p. 37; Midnight Augmentation p. 39; Midnight Metamagic p. 39; Psycarnum Infusion p. 40; "
+    },
+    "cw_w10": {
+      "title": "Complete Warrior",
+      "reference": "Print sourcebook: Complete Warrior",
+      "locator": "Order of the Bow Initiate p. 68; Sharp-Shooting p. 105; Ranged Pin p. 104; "
+    },
+    "ros_w10": {
+      "title": "Races of Stone",
+      "reference": "Print sourcebook: Races of Stone",
+      "locator": "Cragtop Archer p. 101; Mountain Warrior p. 142; "
+    },
+    "cad_w10": {
+      "title": "Complete Adventurer",
+      "reference": "Print sourcebook: Complete Adventurer",
+      "locator": "Nightsong Enforcer p. 69; Exemplar p. 44; "
+    },
+    "ss_w10": {
+      "title": "Sandstorm",
+      "reference": "Print sourcebook: Sandstorm",
+      "locator": "Blazing Berserker p. 49; "
+    },
+    "rotW_w10": {
+      "title": "Races of the Wild",
+      "reference": "Print sourcebook: Races of the Wild",
+      "locator": "Able Sniper p. 148; "
+    },
+    "cs_w10": {
+      "title": "Complete Scoundrel",
+      "reference": "Print sourcebook: Complete Scoundrel",
+      "locator": "Wave 10 source catalogue; no new standalone rule is assigned to this book in the requested batch."
     }
   },
   "rules": [
@@ -28582,6 +28637,3502 @@
             "line": null,
             "rule_id": "35e:dc_w9:feat:dead_eye:deadeyedextorangeddamage30ft",
             "reason": "Dragon Compendium p. 95"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:pgtf_w10:class:shadow_adept",
+      "source": "pgtf_w10",
+      "key": "Shadow Adept",
+      "name": "Shadow Adept",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Arcana)",
+                "is_type": false,
+                "min_ranks": 8
+              },
+              {
+                "name": "Spellcraft",
+                "is_type": false,
+                "min_ranks": 8
+              }
+            ],
+            "min_count": 2
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Shadow Weave Magic"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "spellcasting_level": {
+            "level": 3,
+            "scope": "any"
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ShadowAdeptDefenseFeatCount",
+            "expression": "if(ClassLevel_shadow_20adept>=1,3,0)"
+          },
+          "source": {
+            "source": "pgtf_w10",
+            "line": null,
+            "rule_id": "35e:pgtf_w10:class:shadow_adept:shadowadeptdefensefeatcount",
+            "reason": "Player's Guide to Faerun p. 71"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ShadowAdeptShieldOfShadowsACBonus",
+            "expression": "if(ClassLevel_shadow_20adept>=8,4,if(ClassLevel_shadow_20adept>=2,2,0))"
+          },
+          "source": {
+            "source": "pgtf_w10",
+            "line": null,
+            "rule_id": "35e:pgtf_w10:class:shadow_adept:shadowadeptshieldofshadowsacbonus",
+            "reason": "Player's Guide to Faerun p. 71"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ShadowAdeptMetamagicFeatBonus",
+            "expression": "if(ClassLevel_shadow_20adept>=10,2,if(ClassLevel_shadow_20adept>=5,1,0))"
+          },
+          "source": {
+            "source": "pgtf_w10",
+            "line": null,
+            "rule_id": "35e:pgtf_w10:class:shadow_adept:shadowadeptmetamagicfeatbonus",
+            "reason": "Player's Guide to Faerun p. 71"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ShadowAdeptShadowDoubleActive",
+            "expression": "if(ClassLevel_shadow_20adept>=10,1,0)"
+          },
+          "source": {
+            "source": "pgtf_w10",
+            "line": null,
+            "rule_id": "35e:pgtf_w10:class:shadow_adept:shadowadeptshadowdoubleactive",
+            "reason": "Player's Guide to Faerun p. 71"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 4,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "half",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Bluff",
+          "Concentration",
+          "TYPE.Craft",
+          "Disguise",
+          "Hide",
+          "Knowledge (Arcana)",
+          "Knowledge (Local)",
+          "Move Silently",
+          "TYPE.Profession",
+          "Spellcraft"
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "any"
+          },
+          {
+            "level": 2,
+            "scope": "any"
+          },
+          {
+            "level": 3,
+            "scope": "any"
+          },
+          {
+            "level": 4,
+            "scope": "any"
+          },
+          {
+            "level": 5,
+            "scope": "any"
+          },
+          {
+            "level": 6,
+            "scope": "any"
+          },
+          {
+            "level": 7,
+            "scope": "any"
+          },
+          {
+            "level": 8,
+            "scope": "any"
+          },
+          {
+            "level": 9,
+            "scope": "any"
+          },
+          {
+            "level": 10,
+            "scope": "any"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "ShadowAdeptDefenseFeatCount",
+              "values": {
+                "value": "if(CLASSLEVEL>=1,3,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ShadowAdeptShieldOfShadowsACBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=8,4,if(CLASSLEVEL>=2,2,0))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ShadowAdeptMetamagicFeatBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,2,if(CLASSLEVEL>=5,1,0))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ShadowAdeptShadowDoubleActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Shadow Adept 1: Shadow Adept Defense Feat Count, Shadow Adept Shield Of Shadows ACBonus, Shadow Adept Metamagic Feat Bonus, Shadow Adept Shadow Double Active / +1 any",
+              "summary": "Player's Guide to Faerun p. 71, level 1: ShadowAdeptDefenseFeatCount = if(1>=1,3,0); ShadowAdeptShieldOfShadowsACBonus = if(1>=8,4,if(1>=2,2,0)); ShadowAdeptMetamagicFeatBonus = if(1>=10,2,if(1>=5,1,0)); ShadowAdeptShadowDoubleActive = if(1>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Defense feats are automatically granted and metamagic rewards have a restricted pool; shadow shields, doubles, regional devotion and Shadow Weave interactions require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Shadow Adept 2: Shadow Adept Defense Feat Count, Shadow Adept Shield Of Shadows ACBonus, Shadow Adept Metamagic Feat Bonus, Shadow Adept Shadow Double Active / +1 any",
+              "summary": "Player's Guide to Faerun p. 71, level 2: ShadowAdeptDefenseFeatCount = if(2>=1,3,0); ShadowAdeptShieldOfShadowsACBonus = if(2>=8,4,if(2>=2,2,0)); ShadowAdeptMetamagicFeatBonus = if(2>=10,2,if(2>=5,1,0)); ShadowAdeptShadowDoubleActive = if(2>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Defense feats are automatically granted and metamagic rewards have a restricted pool; shadow shields, doubles, regional devotion and Shadow Weave interactions require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Shadow Adept 3: Shadow Adept Defense Feat Count, Shadow Adept Shield Of Shadows ACBonus, Shadow Adept Metamagic Feat Bonus, Shadow Adept Shadow Double Active / +1 any",
+              "summary": "Player's Guide to Faerun p. 71, level 3: ShadowAdeptDefenseFeatCount = if(3>=1,3,0); ShadowAdeptShieldOfShadowsACBonus = if(3>=8,4,if(3>=2,2,0)); ShadowAdeptMetamagicFeatBonus = if(3>=10,2,if(3>=5,1,0)); ShadowAdeptShadowDoubleActive = if(3>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Defense feats are automatically granted and metamagic rewards have a restricted pool; shadow shields, doubles, regional devotion and Shadow Weave interactions require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Shadow Adept 4: Shadow Adept Defense Feat Count, Shadow Adept Shield Of Shadows ACBonus, Shadow Adept Metamagic Feat Bonus, Shadow Adept Shadow Double Active / +1 any",
+              "summary": "Player's Guide to Faerun p. 71, level 4: ShadowAdeptDefenseFeatCount = if(4>=1,3,0); ShadowAdeptShieldOfShadowsACBonus = if(4>=8,4,if(4>=2,2,0)); ShadowAdeptMetamagicFeatBonus = if(4>=10,2,if(4>=5,1,0)); ShadowAdeptShadowDoubleActive = if(4>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Defense feats are automatically granted and metamagic rewards have a restricted pool; shadow shields, doubles, regional devotion and Shadow Weave interactions require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Shadow Adept 5: Shadow Adept Defense Feat Count, Shadow Adept Shield Of Shadows ACBonus, Shadow Adept Metamagic Feat Bonus, Shadow Adept Shadow Double Active / +1 any",
+              "summary": "Player's Guide to Faerun p. 71, level 5: ShadowAdeptDefenseFeatCount = if(5>=1,3,0); ShadowAdeptShieldOfShadowsACBonus = if(5>=8,4,if(5>=2,2,0)); ShadowAdeptMetamagicFeatBonus = if(5>=10,2,if(5>=5,1,0)); ShadowAdeptShadowDoubleActive = if(5>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Defense feats are automatically granted and metamagic rewards have a restricted pool; shadow shields, doubles, regional devotion and Shadow Weave interactions require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Shadow Adept 6: Shadow Adept Defense Feat Count, Shadow Adept Shield Of Shadows ACBonus, Shadow Adept Metamagic Feat Bonus, Shadow Adept Shadow Double Active / +1 any",
+              "summary": "Player's Guide to Faerun p. 71, level 6: ShadowAdeptDefenseFeatCount = if(6>=1,3,0); ShadowAdeptShieldOfShadowsACBonus = if(6>=8,4,if(6>=2,2,0)); ShadowAdeptMetamagicFeatBonus = if(6>=10,2,if(6>=5,1,0)); ShadowAdeptShadowDoubleActive = if(6>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Defense feats are automatically granted and metamagic rewards have a restricted pool; shadow shields, doubles, regional devotion and Shadow Weave interactions require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Shadow Adept 7: Shadow Adept Defense Feat Count, Shadow Adept Shield Of Shadows ACBonus, Shadow Adept Metamagic Feat Bonus, Shadow Adept Shadow Double Active / +1 any",
+              "summary": "Player's Guide to Faerun p. 71, level 7: ShadowAdeptDefenseFeatCount = if(7>=1,3,0); ShadowAdeptShieldOfShadowsACBonus = if(7>=8,4,if(7>=2,2,0)); ShadowAdeptMetamagicFeatBonus = if(7>=10,2,if(7>=5,1,0)); ShadowAdeptShadowDoubleActive = if(7>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Defense feats are automatically granted and metamagic rewards have a restricted pool; shadow shields, doubles, regional devotion and Shadow Weave interactions require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Shadow Adept 8: Shadow Adept Defense Feat Count, Shadow Adept Shield Of Shadows ACBonus, Shadow Adept Metamagic Feat Bonus, Shadow Adept Shadow Double Active / +1 any",
+              "summary": "Player's Guide to Faerun p. 71, level 8: ShadowAdeptDefenseFeatCount = if(8>=1,3,0); ShadowAdeptShieldOfShadowsACBonus = if(8>=8,4,if(8>=2,2,0)); ShadowAdeptMetamagicFeatBonus = if(8>=10,2,if(8>=5,1,0)); ShadowAdeptShadowDoubleActive = if(8>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Defense feats are automatically granted and metamagic rewards have a restricted pool; shadow shields, doubles, regional devotion and Shadow Weave interactions require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Shadow Adept 9: Shadow Adept Defense Feat Count, Shadow Adept Shield Of Shadows ACBonus, Shadow Adept Metamagic Feat Bonus, Shadow Adept Shadow Double Active / +1 any",
+              "summary": "Player's Guide to Faerun p. 71, level 9: ShadowAdeptDefenseFeatCount = if(9>=1,3,0); ShadowAdeptShieldOfShadowsACBonus = if(9>=8,4,if(9>=2,2,0)); ShadowAdeptMetamagicFeatBonus = if(9>=10,2,if(9>=5,1,0)); ShadowAdeptShadowDoubleActive = if(9>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Defense feats are automatically granted and metamagic rewards have a restricted pool; shadow shields, doubles, regional devotion and Shadow Weave interactions require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Shadow Adept 10: Shadow Adept Defense Feat Count, Shadow Adept Shield Of Shadows ACBonus, Shadow Adept Metamagic Feat Bonus, Shadow Adept Shadow Double Active / +1 any",
+              "summary": "Player's Guide to Faerun p. 71, level 10: ShadowAdeptDefenseFeatCount = if(10>=1,3,0); ShadowAdeptShieldOfShadowsACBonus = if(10>=8,4,if(10>=2,2,0)); ShadowAdeptMetamagicFeatBonus = if(10>=10,2,if(10>=5,1,0)); ShadowAdeptShadowDoubleActive = if(10>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Defense feats are automatically granted and metamagic rewards have a restricted pool; shadow shields, doubles, regional devotion and Shadow Weave interactions require explicit choices and encounter context."
+              }
+            }
+          ],
+          "bonus_feats": [
+            {
+              "level": 1,
+              "feat": "Insidious Magic"
+            },
+            {
+              "level": 1,
+              "feat": "Pernicious Magic"
+            },
+            {
+              "level": 1,
+              "feat": "Tenacious Magic"
+            }
+          ]
+        },
+        "feat_pools": [
+          {
+            "id": "shadow_adept_bonus_feat",
+            "name": "Shadow Adept Bonus Feat",
+            "levels": [
+              5,
+              10
+            ],
+            "allowed_types": [
+              "Metamagic"
+            ],
+            "allowed_feats": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "35e:dm_w10:class:wyrm_wizard",
+      "source": "dm_w10",
+      "key": "Wyrm Wizard",
+      "name": "Wyrm Wizard",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Arcana)",
+                "is_type": false,
+                "min_ranks": 9
+              },
+              {
+                "name": "Spellcraft",
+                "is_type": false,
+                "min_ranks": 9
+              }
+            ],
+            "min_count": 2
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "type",
+                "value": "Metamagic"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "spellcasting_level": {
+            "level": 1,
+            "scope": "arcane"
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "WyrmWizardSpellResearchCount",
+            "expression": "floor((ClassLevel_wyrm_20wizard+2)/4)"
+          },
+          "source": {
+            "source": "dm_w10",
+            "line": null,
+            "rule_id": "35e:dm_w10:class:wyrm_wizard:wyrmwizardspellresearchcount",
+            "reason": "Dragon Magic p. 55"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "WyrmWizardKnowledgeOfTheWyrmBonus",
+            "expression": "ClassLevel_wyrm_20wizard"
+          },
+          "source": {
+            "source": "dm_w10",
+            "line": null,
+            "rule_id": "35e:dm_w10:class:wyrm_wizard:wyrmwizardknowledgeofthewyrmbonus",
+            "reason": "Dragon Magic p. 55"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "WyrmWizardDraconicSusurrusDCBonus",
+            "expression": "if(ClassLevel_wyrm_20wizard>=9,2,if(ClassLevel_wyrm_20wizard>=3,1,0))"
+          },
+          "source": {
+            "source": "dm_w10",
+            "line": null,
+            "rule_id": "35e:dm_w10:class:wyrm_wizard:wyrmwizarddraconicsusurrusdcbonus",
+            "reason": "Dragon Magic p. 55"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "WyrmWizardSurgeOfSorceryNoMaterialCost",
+            "expression": "if(ClassLevel_wyrm_20wizard>=10,1,0)"
+          },
+          "source": {
+            "source": "dm_w10",
+            "line": null,
+            "rule_id": "35e:dm_w10:class:wyrm_wizard:wyrmwizardsurgeofsorcerynomaterialcost",
+            "reason": "Dragon Magic p. 55"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 6,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "half",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Concentration",
+          "TYPE.Craft",
+          "Decipher Script",
+          "TYPE.Knowledge",
+          "Speak Language",
+          "Spellcraft"
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "arcane"
+          },
+          {
+            "level": 3,
+            "scope": "arcane"
+          },
+          {
+            "level": 4,
+            "scope": "arcane"
+          },
+          {
+            "level": 5,
+            "scope": "arcane"
+          },
+          {
+            "level": 7,
+            "scope": "arcane"
+          },
+          {
+            "level": 8,
+            "scope": "arcane"
+          },
+          {
+            "level": 9,
+            "scope": "arcane"
+          },
+          {
+            "level": 10,
+            "scope": "arcane"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "WyrmWizardSpellResearchCount",
+              "values": {
+                "value": "floor((CLASSLEVEL+2)/4)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "WyrmWizardKnowledgeOfTheWyrmBonus",
+              "values": {
+                "value": "CLASSLEVEL"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "WyrmWizardDraconicSusurrusDCBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=9,2,if(CLASSLEVEL>=3,1,0))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "WyrmWizardSurgeOfSorceryNoMaterialCost",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Wyrm Wizard 1: Wyrm Wizard Spell Research Count, Wyrm Wizard Knowledge Of The Wyrm Bonus, Wyrm Wizard Draconic Susurrus DCBonus, Wyrm Wizard Surge Of Sorcery No Material Cost / +1 arcane",
+              "summary": "Dragon Magic p. 55, level 1: WyrmWizardSpellResearchCount = floor((1+2)/4); WyrmWizardKnowledgeOfTheWyrmBonus = 1; WyrmWizardDraconicSusurrusDCBonus = if(1>=9,2,if(1>=3,1,0)); WyrmWizardSurgeOfSorceryNoMaterialCost = if(1>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Research counts do not automatically add off-list spells; draconic training, researched spell eligibility, susurrus targets and material-cost exceptions require explicit spell and campaign evidence."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Wyrm Wizard 2: Wyrm Wizard Spell Research Count, Wyrm Wizard Knowledge Of The Wyrm Bonus, Wyrm Wizard Draconic Susurrus DCBonus, Wyrm Wizard Surge Of Sorcery No Material Cost",
+              "summary": "Dragon Magic p. 55, level 2: WyrmWizardSpellResearchCount = floor((2+2)/4); WyrmWizardKnowledgeOfTheWyrmBonus = 2; WyrmWizardDraconicSusurrusDCBonus = if(2>=9,2,if(2>=3,1,0)); WyrmWizardSurgeOfSorceryNoMaterialCost = if(2>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Research counts do not automatically add off-list spells; draconic training, researched spell eligibility, susurrus targets and material-cost exceptions require explicit spell and campaign evidence."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Wyrm Wizard 3: Wyrm Wizard Spell Research Count, Wyrm Wizard Knowledge Of The Wyrm Bonus, Wyrm Wizard Draconic Susurrus DCBonus, Wyrm Wizard Surge Of Sorcery No Material Cost / +1 arcane",
+              "summary": "Dragon Magic p. 55, level 3: WyrmWizardSpellResearchCount = floor((3+2)/4); WyrmWizardKnowledgeOfTheWyrmBonus = 3; WyrmWizardDraconicSusurrusDCBonus = if(3>=9,2,if(3>=3,1,0)); WyrmWizardSurgeOfSorceryNoMaterialCost = if(3>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Research counts do not automatically add off-list spells; draconic training, researched spell eligibility, susurrus targets and material-cost exceptions require explicit spell and campaign evidence."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Wyrm Wizard 4: Wyrm Wizard Spell Research Count, Wyrm Wizard Knowledge Of The Wyrm Bonus, Wyrm Wizard Draconic Susurrus DCBonus, Wyrm Wizard Surge Of Sorcery No Material Cost / +1 arcane",
+              "summary": "Dragon Magic p. 55, level 4: WyrmWizardSpellResearchCount = floor((4+2)/4); WyrmWizardKnowledgeOfTheWyrmBonus = 4; WyrmWizardDraconicSusurrusDCBonus = if(4>=9,2,if(4>=3,1,0)); WyrmWizardSurgeOfSorceryNoMaterialCost = if(4>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Research counts do not automatically add off-list spells; draconic training, researched spell eligibility, susurrus targets and material-cost exceptions require explicit spell and campaign evidence."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Wyrm Wizard 5: Wyrm Wizard Spell Research Count, Wyrm Wizard Knowledge Of The Wyrm Bonus, Wyrm Wizard Draconic Susurrus DCBonus, Wyrm Wizard Surge Of Sorcery No Material Cost / +1 arcane",
+              "summary": "Dragon Magic p. 55, level 5: WyrmWizardSpellResearchCount = floor((5+2)/4); WyrmWizardKnowledgeOfTheWyrmBonus = 5; WyrmWizardDraconicSusurrusDCBonus = if(5>=9,2,if(5>=3,1,0)); WyrmWizardSurgeOfSorceryNoMaterialCost = if(5>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Research counts do not automatically add off-list spells; draconic training, researched spell eligibility, susurrus targets and material-cost exceptions require explicit spell and campaign evidence."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Wyrm Wizard 6: Wyrm Wizard Spell Research Count, Wyrm Wizard Knowledge Of The Wyrm Bonus, Wyrm Wizard Draconic Susurrus DCBonus, Wyrm Wizard Surge Of Sorcery No Material Cost",
+              "summary": "Dragon Magic p. 55, level 6: WyrmWizardSpellResearchCount = floor((6+2)/4); WyrmWizardKnowledgeOfTheWyrmBonus = 6; WyrmWizardDraconicSusurrusDCBonus = if(6>=9,2,if(6>=3,1,0)); WyrmWizardSurgeOfSorceryNoMaterialCost = if(6>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Research counts do not automatically add off-list spells; draconic training, researched spell eligibility, susurrus targets and material-cost exceptions require explicit spell and campaign evidence."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Wyrm Wizard 7: Wyrm Wizard Spell Research Count, Wyrm Wizard Knowledge Of The Wyrm Bonus, Wyrm Wizard Draconic Susurrus DCBonus, Wyrm Wizard Surge Of Sorcery No Material Cost / +1 arcane",
+              "summary": "Dragon Magic p. 55, level 7: WyrmWizardSpellResearchCount = floor((7+2)/4); WyrmWizardKnowledgeOfTheWyrmBonus = 7; WyrmWizardDraconicSusurrusDCBonus = if(7>=9,2,if(7>=3,1,0)); WyrmWizardSurgeOfSorceryNoMaterialCost = if(7>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Research counts do not automatically add off-list spells; draconic training, researched spell eligibility, susurrus targets and material-cost exceptions require explicit spell and campaign evidence."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Wyrm Wizard 8: Wyrm Wizard Spell Research Count, Wyrm Wizard Knowledge Of The Wyrm Bonus, Wyrm Wizard Draconic Susurrus DCBonus, Wyrm Wizard Surge Of Sorcery No Material Cost / +1 arcane",
+              "summary": "Dragon Magic p. 55, level 8: WyrmWizardSpellResearchCount = floor((8+2)/4); WyrmWizardKnowledgeOfTheWyrmBonus = 8; WyrmWizardDraconicSusurrusDCBonus = if(8>=9,2,if(8>=3,1,0)); WyrmWizardSurgeOfSorceryNoMaterialCost = if(8>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Research counts do not automatically add off-list spells; draconic training, researched spell eligibility, susurrus targets and material-cost exceptions require explicit spell and campaign evidence."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Wyrm Wizard 9: Wyrm Wizard Spell Research Count, Wyrm Wizard Knowledge Of The Wyrm Bonus, Wyrm Wizard Draconic Susurrus DCBonus, Wyrm Wizard Surge Of Sorcery No Material Cost / +1 arcane",
+              "summary": "Dragon Magic p. 55, level 9: WyrmWizardSpellResearchCount = floor((9+2)/4); WyrmWizardKnowledgeOfTheWyrmBonus = 9; WyrmWizardDraconicSusurrusDCBonus = if(9>=9,2,if(9>=3,1,0)); WyrmWizardSurgeOfSorceryNoMaterialCost = if(9>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Research counts do not automatically add off-list spells; draconic training, researched spell eligibility, susurrus targets and material-cost exceptions require explicit spell and campaign evidence."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Wyrm Wizard 10: Wyrm Wizard Spell Research Count, Wyrm Wizard Knowledge Of The Wyrm Bonus, Wyrm Wizard Draconic Susurrus DCBonus, Wyrm Wizard Surge Of Sorcery No Material Cost / +1 arcane",
+              "summary": "Dragon Magic p. 55, level 10: WyrmWizardSpellResearchCount = floor((10+2)/4); WyrmWizardKnowledgeOfTheWyrmBonus = 10; WyrmWizardDraconicSusurrusDCBonus = if(10>=9,2,if(10>=3,1,0)); WyrmWizardSurgeOfSorceryNoMaterialCost = if(10>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Research counts do not automatically add off-list spells; draconic training, researched spell eligibility, susurrus targets and material-cost exceptions require explicit spell and campaign evidence."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:cd_w10:class:stormlord",
+      "source": "cd_w10",
+      "key": "Stormlord",
+      "name": "Stormlord",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "base_save": {
+            "save": "Fortitude",
+            "min": 4
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Endurance"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Great Fortitude"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Weapon Focus"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "spellcasting_level": {
+            "level": 3,
+            "scope": "divine"
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "StormlordEnhancedJavelinsBonus",
+            "expression": "if(ClassLevel_stormlord>=9,3,if(ClassLevel_stormlord>=5,2,if(ClassLevel_stormlord>=1,1,0)))"
+          },
+          "source": {
+            "source": "cd_w10",
+            "line": null,
+            "rule_id": "35e:cd_w10:class:stormlord:stormlordenhancedjavelinsbonus",
+            "reason": "Complete Divine p. 65"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "StormlordElectricityResistance",
+            "expression": "if(ClassLevel_stormlord>=9,30,if(ClassLevel_stormlord>=7,20,if(ClassLevel_stormlord>=2,10,0)))"
+          },
+          "source": {
+            "source": "cd_w10",
+            "line": null,
+            "rule_id": "35e:cd_w10:class:stormlord:stormlordelectricityresistance",
+            "reason": "Complete Divine p. 65"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "StormlordShockingBurstJavelinActive",
+            "expression": "if(ClassLevel_stormlord>=6,1,0)"
+          },
+          "source": {
+            "source": "cd_w10",
+            "line": null,
+            "rule_id": "35e:cd_w10:class:stormlord:stormlordshockingburstjavelinactive",
+            "reason": "Complete Divine p. 65"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "StormlordStormOfElementalFuryActive",
+            "expression": "if(ClassLevel_stormlord>=10,1,0)"
+          },
+          "source": {
+            "source": "cd_w10",
+            "line": null,
+            "rule_id": "35e:cd_w10:class:stormlord:stormlordstormofelementalfuryactive",
+            "reason": "Complete Divine p. 65"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "good",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Concentration",
+          "Disguise",
+          "Intimidate",
+          "Knowledge (Nature)",
+          "Knowledge (Religion)",
+          "Survival",
+          "Swim"
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "divine"
+          },
+          {
+            "level": 2,
+            "scope": "divine"
+          },
+          {
+            "level": 3,
+            "scope": "divine"
+          },
+          {
+            "level": 4,
+            "scope": "divine"
+          },
+          {
+            "level": 5,
+            "scope": "divine"
+          },
+          {
+            "level": 6,
+            "scope": "divine"
+          },
+          {
+            "level": 7,
+            "scope": "divine"
+          },
+          {
+            "level": 8,
+            "scope": "divine"
+          },
+          {
+            "level": 9,
+            "scope": "divine"
+          },
+          {
+            "level": 10,
+            "scope": "divine"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "StormlordEnhancedJavelinsBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=9,3,if(CLASSLEVEL>=5,2,if(CLASSLEVEL>=1,1,0)))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "StormlordElectricityResistance",
+              "values": {
+                "value": "if(CLASSLEVEL>=9,30,if(CLASSLEVEL>=7,20,if(CLASSLEVEL>=2,10,0)))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "StormlordShockingBurstJavelinActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=6,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "StormlordStormOfElementalFuryActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Stormlord 1: Stormlord Enhanced Javelins Bonus, Stormlord Electricity Resistance, Stormlord Shocking Burst Javelin Active, Stormlord Storm Of Elemental Fury Active / +1 divine",
+              "summary": "Complete Divine p. 65, level 1: StormlordEnhancedJavelinsBonus = if(1>=9,3,if(1>=5,2,if(1>=1,1,0))); StormlordElectricityResistance = if(1>=9,30,if(1>=7,20,if(1>=2,10,0))); StormlordShockingBurstJavelinActive = if(1>=6,1,0); StormlordStormOfElementalFuryActive = if(1>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen javelins, electricity resistance applicability, shocking bursts, elemental-fury actions and divine ordination require explicit weapon, target and campaign context."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Stormlord 2: Stormlord Enhanced Javelins Bonus, Stormlord Electricity Resistance, Stormlord Shocking Burst Javelin Active, Stormlord Storm Of Elemental Fury Active / +1 divine",
+              "summary": "Complete Divine p. 65, level 2: StormlordEnhancedJavelinsBonus = if(2>=9,3,if(2>=5,2,if(2>=1,1,0))); StormlordElectricityResistance = if(2>=9,30,if(2>=7,20,if(2>=2,10,0))); StormlordShockingBurstJavelinActive = if(2>=6,1,0); StormlordStormOfElementalFuryActive = if(2>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen javelins, electricity resistance applicability, shocking bursts, elemental-fury actions and divine ordination require explicit weapon, target and campaign context."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Stormlord 3: Stormlord Enhanced Javelins Bonus, Stormlord Electricity Resistance, Stormlord Shocking Burst Javelin Active, Stormlord Storm Of Elemental Fury Active / +1 divine",
+              "summary": "Complete Divine p. 65, level 3: StormlordEnhancedJavelinsBonus = if(3>=9,3,if(3>=5,2,if(3>=1,1,0))); StormlordElectricityResistance = if(3>=9,30,if(3>=7,20,if(3>=2,10,0))); StormlordShockingBurstJavelinActive = if(3>=6,1,0); StormlordStormOfElementalFuryActive = if(3>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen javelins, electricity resistance applicability, shocking bursts, elemental-fury actions and divine ordination require explicit weapon, target and campaign context."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Stormlord 4: Stormlord Enhanced Javelins Bonus, Stormlord Electricity Resistance, Stormlord Shocking Burst Javelin Active, Stormlord Storm Of Elemental Fury Active / +1 divine",
+              "summary": "Complete Divine p. 65, level 4: StormlordEnhancedJavelinsBonus = if(4>=9,3,if(4>=5,2,if(4>=1,1,0))); StormlordElectricityResistance = if(4>=9,30,if(4>=7,20,if(4>=2,10,0))); StormlordShockingBurstJavelinActive = if(4>=6,1,0); StormlordStormOfElementalFuryActive = if(4>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen javelins, electricity resistance applicability, shocking bursts, elemental-fury actions and divine ordination require explicit weapon, target and campaign context."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Stormlord 5: Stormlord Enhanced Javelins Bonus, Stormlord Electricity Resistance, Stormlord Shocking Burst Javelin Active, Stormlord Storm Of Elemental Fury Active / +1 divine",
+              "summary": "Complete Divine p. 65, level 5: StormlordEnhancedJavelinsBonus = if(5>=9,3,if(5>=5,2,if(5>=1,1,0))); StormlordElectricityResistance = if(5>=9,30,if(5>=7,20,if(5>=2,10,0))); StormlordShockingBurstJavelinActive = if(5>=6,1,0); StormlordStormOfElementalFuryActive = if(5>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen javelins, electricity resistance applicability, shocking bursts, elemental-fury actions and divine ordination require explicit weapon, target and campaign context."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Stormlord 6: Stormlord Enhanced Javelins Bonus, Stormlord Electricity Resistance, Stormlord Shocking Burst Javelin Active, Stormlord Storm Of Elemental Fury Active / +1 divine",
+              "summary": "Complete Divine p. 65, level 6: StormlordEnhancedJavelinsBonus = if(6>=9,3,if(6>=5,2,if(6>=1,1,0))); StormlordElectricityResistance = if(6>=9,30,if(6>=7,20,if(6>=2,10,0))); StormlordShockingBurstJavelinActive = if(6>=6,1,0); StormlordStormOfElementalFuryActive = if(6>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen javelins, electricity resistance applicability, shocking bursts, elemental-fury actions and divine ordination require explicit weapon, target and campaign context."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Stormlord 7: Stormlord Enhanced Javelins Bonus, Stormlord Electricity Resistance, Stormlord Shocking Burst Javelin Active, Stormlord Storm Of Elemental Fury Active / +1 divine",
+              "summary": "Complete Divine p. 65, level 7: StormlordEnhancedJavelinsBonus = if(7>=9,3,if(7>=5,2,if(7>=1,1,0))); StormlordElectricityResistance = if(7>=9,30,if(7>=7,20,if(7>=2,10,0))); StormlordShockingBurstJavelinActive = if(7>=6,1,0); StormlordStormOfElementalFuryActive = if(7>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen javelins, electricity resistance applicability, shocking bursts, elemental-fury actions and divine ordination require explicit weapon, target and campaign context."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Stormlord 8: Stormlord Enhanced Javelins Bonus, Stormlord Electricity Resistance, Stormlord Shocking Burst Javelin Active, Stormlord Storm Of Elemental Fury Active / +1 divine",
+              "summary": "Complete Divine p. 65, level 8: StormlordEnhancedJavelinsBonus = if(8>=9,3,if(8>=5,2,if(8>=1,1,0))); StormlordElectricityResistance = if(8>=9,30,if(8>=7,20,if(8>=2,10,0))); StormlordShockingBurstJavelinActive = if(8>=6,1,0); StormlordStormOfElementalFuryActive = if(8>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen javelins, electricity resistance applicability, shocking bursts, elemental-fury actions and divine ordination require explicit weapon, target and campaign context."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Stormlord 9: Stormlord Enhanced Javelins Bonus, Stormlord Electricity Resistance, Stormlord Shocking Burst Javelin Active, Stormlord Storm Of Elemental Fury Active / +1 divine",
+              "summary": "Complete Divine p. 65, level 9: StormlordEnhancedJavelinsBonus = if(9>=9,3,if(9>=5,2,if(9>=1,1,0))); StormlordElectricityResistance = if(9>=9,30,if(9>=7,20,if(9>=2,10,0))); StormlordShockingBurstJavelinActive = if(9>=6,1,0); StormlordStormOfElementalFuryActive = if(9>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen javelins, electricity resistance applicability, shocking bursts, elemental-fury actions and divine ordination require explicit weapon, target and campaign context."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Stormlord 10: Stormlord Enhanced Javelins Bonus, Stormlord Electricity Resistance, Stormlord Shocking Burst Javelin Active, Stormlord Storm Of Elemental Fury Active / +1 divine",
+              "summary": "Complete Divine p. 65, level 10: StormlordEnhancedJavelinsBonus = if(10>=9,3,if(10>=5,2,if(10>=1,1,0))); StormlordElectricityResistance = if(10>=9,30,if(10>=7,20,if(10>=2,10,0))); StormlordShockingBurstJavelinActive = if(10>=6,1,0); StormlordStormOfElementalFuryActive = if(10>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Chosen javelins, electricity resistance applicability, shocking bursts, elemental-fury actions and divine ordination require explicit weapon, target and campaign context."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:pgtf_w10:class:hammer_of_moradin",
+      "source": "pgtf_w10",
+      "key": "Hammer of Moradin",
+      "name": "Hammer of Moradin",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 7
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Religion)",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Iron Will"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Weapon Focus"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "spellcasting_level": {
+            "level": 2,
+            "scope": "divine"
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "HammerOfMoradinHammerReturnActive",
+            "expression": "if(ClassLevel_hammer_20of_20moradin>=1,1,0)"
+          },
+          "source": {
+            "source": "pgtf_w10",
+            "line": null,
+            "rule_id": "35e:pgtf_w10:class:hammer_of_moradin:hammerofmoradinhammerreturnactive",
+            "reason": "Player's Guide to Faerun p. 57"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "HammerOfMoradinPowerfulGripBonus",
+            "expression": "if(ClassLevel_hammer_20of_20moradin>=2,1,0)"
+          },
+          "source": {
+            "source": "pgtf_w10",
+            "line": null,
+            "rule_id": "35e:pgtf_w10:class:hammer_of_moradin:hammerofmoradinpowerfulgripbonus",
+            "reason": "Player's Guide to Faerun p. 57"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "HammerOfMoradinDamageReduction",
+            "expression": "if(ClassLevel_hammer_20of_20moradin>=8,10,if(ClassLevel_hammer_20of_20moradin>=4,5,0))"
+          },
+          "source": {
+            "source": "pgtf_w10",
+            "line": null,
+            "rule_id": "35e:pgtf_w10:class:hammer_of_moradin:hammerofmoradindamagereduction",
+            "reason": "Player's Guide to Faerun p. 57"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "HammerOfMoradinThunderStrikeActive",
+            "expression": "if(ClassLevel_hammer_20of_20moradin>=10,1,0)"
+          },
+          "source": {
+            "source": "pgtf_w10",
+            "line": null,
+            "rule_id": "35e:pgtf_w10:class:hammer_of_moradin:hammerofmoradinthunderstrikeactive",
+            "reason": "Player's Guide to Faerun p. 57"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 10,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "full",
+        "fortitude": "good",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Concentration",
+          "TYPE.Craft",
+          "Heal",
+          "Intimidate",
+          "Jump",
+          "Knowledge (Religion)",
+          "Ride",
+          "Search",
+          "Sense Motive",
+          "Spot"
+        ],
+        "advancement": [],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "HammerOfMoradinHammerReturnActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=1,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "HammerOfMoradinPowerfulGripBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=2,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "HammerOfMoradinDamageReduction",
+              "values": {
+                "value": "if(CLASSLEVEL>=8,10,if(CLASSLEVEL>=4,5,0))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "HammerOfMoradinThunderStrikeActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Hammer of Moradin 1: Hammer Of Moradin Hammer Return Active, Hammer Of Moradin Powerful Grip Bonus, Hammer Of Moradin Damage Reduction, Hammer Of Moradin Thunder Strike Active",
+              "summary": "Player's Guide to Faerun p. 57, level 1: HammerOfMoradinHammerReturnActive = if(1>=1,1,0); HammerOfMoradinPowerfulGripBonus = if(1>=2,1,0); HammerOfMoradinDamageReduction = if(1>=8,10,if(1>=4,5,0)); HammerOfMoradinThunderStrikeActive = if(1>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Returning hammer attacks, powerful grip, DR bypass, thunder strikes and Moradin or dwarf membership require explicit equipment, target and campaign evidence."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Hammer of Moradin 2: Hammer Of Moradin Hammer Return Active, Hammer Of Moradin Powerful Grip Bonus, Hammer Of Moradin Damage Reduction, Hammer Of Moradin Thunder Strike Active",
+              "summary": "Player's Guide to Faerun p. 57, level 2: HammerOfMoradinHammerReturnActive = if(2>=1,1,0); HammerOfMoradinPowerfulGripBonus = if(2>=2,1,0); HammerOfMoradinDamageReduction = if(2>=8,10,if(2>=4,5,0)); HammerOfMoradinThunderStrikeActive = if(2>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Returning hammer attacks, powerful grip, DR bypass, thunder strikes and Moradin or dwarf membership require explicit equipment, target and campaign evidence."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Hammer of Moradin 3: Hammer Of Moradin Hammer Return Active, Hammer Of Moradin Powerful Grip Bonus, Hammer Of Moradin Damage Reduction, Hammer Of Moradin Thunder Strike Active",
+              "summary": "Player's Guide to Faerun p. 57, level 3: HammerOfMoradinHammerReturnActive = if(3>=1,1,0); HammerOfMoradinPowerfulGripBonus = if(3>=2,1,0); HammerOfMoradinDamageReduction = if(3>=8,10,if(3>=4,5,0)); HammerOfMoradinThunderStrikeActive = if(3>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Returning hammer attacks, powerful grip, DR bypass, thunder strikes and Moradin or dwarf membership require explicit equipment, target and campaign evidence."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Hammer of Moradin 4: Hammer Of Moradin Hammer Return Active, Hammer Of Moradin Powerful Grip Bonus, Hammer Of Moradin Damage Reduction, Hammer Of Moradin Thunder Strike Active",
+              "summary": "Player's Guide to Faerun p. 57, level 4: HammerOfMoradinHammerReturnActive = if(4>=1,1,0); HammerOfMoradinPowerfulGripBonus = if(4>=2,1,0); HammerOfMoradinDamageReduction = if(4>=8,10,if(4>=4,5,0)); HammerOfMoradinThunderStrikeActive = if(4>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Returning hammer attacks, powerful grip, DR bypass, thunder strikes and Moradin or dwarf membership require explicit equipment, target and campaign evidence."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Hammer of Moradin 5: Hammer Of Moradin Hammer Return Active, Hammer Of Moradin Powerful Grip Bonus, Hammer Of Moradin Damage Reduction, Hammer Of Moradin Thunder Strike Active",
+              "summary": "Player's Guide to Faerun p. 57, level 5: HammerOfMoradinHammerReturnActive = if(5>=1,1,0); HammerOfMoradinPowerfulGripBonus = if(5>=2,1,0); HammerOfMoradinDamageReduction = if(5>=8,10,if(5>=4,5,0)); HammerOfMoradinThunderStrikeActive = if(5>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Returning hammer attacks, powerful grip, DR bypass, thunder strikes and Moradin or dwarf membership require explicit equipment, target and campaign evidence."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Hammer of Moradin 6: Hammer Of Moradin Hammer Return Active, Hammer Of Moradin Powerful Grip Bonus, Hammer Of Moradin Damage Reduction, Hammer Of Moradin Thunder Strike Active",
+              "summary": "Player's Guide to Faerun p. 57, level 6: HammerOfMoradinHammerReturnActive = if(6>=1,1,0); HammerOfMoradinPowerfulGripBonus = if(6>=2,1,0); HammerOfMoradinDamageReduction = if(6>=8,10,if(6>=4,5,0)); HammerOfMoradinThunderStrikeActive = if(6>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Returning hammer attacks, powerful grip, DR bypass, thunder strikes and Moradin or dwarf membership require explicit equipment, target and campaign evidence."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Hammer of Moradin 7: Hammer Of Moradin Hammer Return Active, Hammer Of Moradin Powerful Grip Bonus, Hammer Of Moradin Damage Reduction, Hammer Of Moradin Thunder Strike Active",
+              "summary": "Player's Guide to Faerun p. 57, level 7: HammerOfMoradinHammerReturnActive = if(7>=1,1,0); HammerOfMoradinPowerfulGripBonus = if(7>=2,1,0); HammerOfMoradinDamageReduction = if(7>=8,10,if(7>=4,5,0)); HammerOfMoradinThunderStrikeActive = if(7>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Returning hammer attacks, powerful grip, DR bypass, thunder strikes and Moradin or dwarf membership require explicit equipment, target and campaign evidence."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Hammer of Moradin 8: Hammer Of Moradin Hammer Return Active, Hammer Of Moradin Powerful Grip Bonus, Hammer Of Moradin Damage Reduction, Hammer Of Moradin Thunder Strike Active",
+              "summary": "Player's Guide to Faerun p. 57, level 8: HammerOfMoradinHammerReturnActive = if(8>=1,1,0); HammerOfMoradinPowerfulGripBonus = if(8>=2,1,0); HammerOfMoradinDamageReduction = if(8>=8,10,if(8>=4,5,0)); HammerOfMoradinThunderStrikeActive = if(8>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Returning hammer attacks, powerful grip, DR bypass, thunder strikes and Moradin or dwarf membership require explicit equipment, target and campaign evidence."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Hammer of Moradin 9: Hammer Of Moradin Hammer Return Active, Hammer Of Moradin Powerful Grip Bonus, Hammer Of Moradin Damage Reduction, Hammer Of Moradin Thunder Strike Active",
+              "summary": "Player's Guide to Faerun p. 57, level 9: HammerOfMoradinHammerReturnActive = if(9>=1,1,0); HammerOfMoradinPowerfulGripBonus = if(9>=2,1,0); HammerOfMoradinDamageReduction = if(9>=8,10,if(9>=4,5,0)); HammerOfMoradinThunderStrikeActive = if(9>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Returning hammer attacks, powerful grip, DR bypass, thunder strikes and Moradin or dwarf membership require explicit equipment, target and campaign evidence."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Hammer of Moradin 10: Hammer Of Moradin Hammer Return Active, Hammer Of Moradin Powerful Grip Bonus, Hammer Of Moradin Damage Reduction, Hammer Of Moradin Thunder Strike Active",
+              "summary": "Player's Guide to Faerun p. 57, level 10: HammerOfMoradinHammerReturnActive = if(10>=1,1,0); HammerOfMoradinPowerfulGripBonus = if(10>=2,1,0); HammerOfMoradinDamageReduction = if(10>=8,10,if(10>=4,5,0)); HammerOfMoradinThunderStrikeActive = if(10>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Returning hammer attacks, powerful grip, DR bypass, thunder strikes and Moradin or dwarf membership require explicit equipment, target and campaign evidence."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:fb_w10:class:frostrager",
+      "source": "fb_w10",
+      "key": "Frostrager",
+      "name": "Frostrager",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 6
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Intimidate",
+                "is_type": false,
+                "min_ranks": 4
+              },
+              {
+                "name": "Survival",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 2
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Frozen Berserker"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Improved Unarmed Strike"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Power Attack"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "FrostragerOneTwoPunchExtraAttack",
+            "expression": "if(ClassLevel_frostrager>=2,1,0)"
+          },
+          "source": {
+            "source": "fb_w10",
+            "line": null,
+            "rule_id": "35e:fb_w10:class:frostrager:frostrageronetwopunchextraattack",
+            "reason": "Frostburn p. 60"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "FrostragerColdDamageDice",
+            "expression": "if(ClassLevel_frostrager>=4,2,if(ClassLevel_frostrager>=1,1,0))"
+          },
+          "source": {
+            "source": "fb_w10",
+            "line": null,
+            "rule_id": "35e:fb_w10:class:frostrager:frostragercolddamagedice",
+            "reason": "Frostburn p. 60"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "FrostragerNaturalArmorBonus",
+            "expression": "if(ClassLevel_frostrager>=4,6,if(ClassLevel_frostrager>=1,4,0))"
+          },
+          "source": {
+            "source": "fb_w10",
+            "line": null,
+            "rule_id": "35e:fb_w10:class:frostrager:frostragernaturalarmorbonus",
+            "reason": "Frostburn p. 60"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "FrostragerRendActive",
+            "expression": "if(ClassLevel_frostrager>=5,1,0)"
+          },
+          "source": {
+            "source": "fb_w10",
+            "line": null,
+            "rule_id": "35e:fb_w10:class:frostrager:frostragerrendactive",
+            "reason": "Frostburn p. 60"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 12,
+        "max_level": 5,
+        "prestige": true,
+        "attack": "full",
+        "fortitude": "good",
+        "reflex": "poor",
+        "will": "poor",
+        "skill_points": 2,
+        "class_skills": [
+          "Climb",
+          "Intimidate",
+          "Jump",
+          "Listen",
+          "Survival",
+          "Swim"
+        ],
+        "advancement": [],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "FrostragerOneTwoPunchExtraAttack",
+              "values": {
+                "value": "if(CLASSLEVEL>=2,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "FrostragerColdDamageDice",
+              "values": {
+                "value": "if(CLASSLEVEL>=4,2,if(CLASSLEVEL>=1,1,0))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "FrostragerNaturalArmorBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=4,6,if(CLASSLEVEL>=1,4,0))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "FrostragerRendActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=5,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Frostrager 1: Frostrager One Two Punch Extra Attack, Frostrager Cold Damage Dice, Frostrager Natural Armor Bonus, Frostrager Rend Active",
+              "summary": "Frostburn p. 60, level 1: FrostragerOneTwoPunchExtraAttack = if(1>=2,1,0); FrostragerColdDamageDice = if(1>=4,2,if(1>=1,1,0)); FrostragerNaturalArmorBonus = if(1>=4,6,if(1>=1,4,0)); FrostragerRendActive = if(1>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Punch routines, cold dice, natural armor and rend are exposed as feature limits; rage activation, eligible unarmed hits and simultaneous fire or cold subtype effects require encounter resolution."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Frostrager 2: Frostrager One Two Punch Extra Attack, Frostrager Cold Damage Dice, Frostrager Natural Armor Bonus, Frostrager Rend Active",
+              "summary": "Frostburn p. 60, level 2: FrostragerOneTwoPunchExtraAttack = if(2>=2,1,0); FrostragerColdDamageDice = if(2>=4,2,if(2>=1,1,0)); FrostragerNaturalArmorBonus = if(2>=4,6,if(2>=1,4,0)); FrostragerRendActive = if(2>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Punch routines, cold dice, natural armor and rend are exposed as feature limits; rage activation, eligible unarmed hits and simultaneous fire or cold subtype effects require encounter resolution."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Frostrager 3: Frostrager One Two Punch Extra Attack, Frostrager Cold Damage Dice, Frostrager Natural Armor Bonus, Frostrager Rend Active",
+              "summary": "Frostburn p. 60, level 3: FrostragerOneTwoPunchExtraAttack = if(3>=2,1,0); FrostragerColdDamageDice = if(3>=4,2,if(3>=1,1,0)); FrostragerNaturalArmorBonus = if(3>=4,6,if(3>=1,4,0)); FrostragerRendActive = if(3>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Punch routines, cold dice, natural armor and rend are exposed as feature limits; rage activation, eligible unarmed hits and simultaneous fire or cold subtype effects require encounter resolution."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Frostrager 4: Frostrager One Two Punch Extra Attack, Frostrager Cold Damage Dice, Frostrager Natural Armor Bonus, Frostrager Rend Active",
+              "summary": "Frostburn p. 60, level 4: FrostragerOneTwoPunchExtraAttack = if(4>=2,1,0); FrostragerColdDamageDice = if(4>=4,2,if(4>=1,1,0)); FrostragerNaturalArmorBonus = if(4>=4,6,if(4>=1,4,0)); FrostragerRendActive = if(4>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Punch routines, cold dice, natural armor and rend are exposed as feature limits; rage activation, eligible unarmed hits and simultaneous fire or cold subtype effects require encounter resolution."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Frostrager 5: Frostrager One Two Punch Extra Attack, Frostrager Cold Damage Dice, Frostrager Natural Armor Bonus, Frostrager Rend Active",
+              "summary": "Frostburn p. 60, level 5: FrostragerOneTwoPunchExtraAttack = if(5>=2,1,0); FrostragerColdDamageDice = if(5>=4,2,if(5>=1,1,0)); FrostragerNaturalArmorBonus = if(5>=4,6,if(5>=1,4,0)); FrostragerRendActive = if(5>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Punch routines, cold dice, natural armor and rend are exposed as feature limits; rage activation, eligible unarmed hits and simultaneous fire or cold subtype effects require encounter resolution."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:moi_w10:class:totem_rager",
+      "source": "moi_w10",
+      "key": "Totem Rager",
+      "name": "Totem Rager",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 5
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Intimidate",
+                "is_type": false,
+                "min_ranks": 4
+              },
+              {
+                "name": "Survival",
+                "is_type": false,
+                "min_ranks": 8
+              }
+            ],
+            "min_count": 2
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Cobalt Rage"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "TotemRagerCobaltRageBonusEssentia",
+            "expression": "floor((ClassLevel_totem_20rager+2)/3)"
+          },
+          "source": {
+            "source": "moi_w10",
+            "line": null,
+            "rule_id": "35e:moi_w10:class:totem_rager:totemragercobaltragebonusessentia",
+            "reason": "Magic of Incarnum p. 155"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "TotemRagerExtraRageUses",
+            "expression": "if(ClassLevel_totem_20rager>=10,3,if(ClassLevel_totem_20rager>=6,2,if(ClassLevel_totem_20rager>=2,1,0)))"
+          },
+          "source": {
+            "source": "moi_w10",
+            "line": null,
+            "rule_id": "35e:moi_w10:class:totem_rager:totemragerextrarageuses",
+            "reason": "Magic of Incarnum p. 155"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "TotemRagerDamageReduction",
+            "expression": "if(ClassLevel_totem_20rager>=9,3,if(ClassLevel_totem_20rager>=6,2,if(ClassLevel_totem_20rager>=3,1,0)))"
+          },
+          "source": {
+            "source": "moi_w10",
+            "line": null,
+            "rule_id": "35e:moi_w10:class:totem_rager:totemragerdamagereduction",
+            "reason": "Magic of Incarnum p. 155"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "TotemRagerTotemChakraBindTier",
+            "expression": "if(ClassLevel_totem_20rager>=8,3,if(ClassLevel_totem_20rager>=5,2,if(ClassLevel_totem_20rager>=2,1,0)))"
+          },
+          "source": {
+            "source": "moi_w10",
+            "line": null,
+            "rule_id": "35e:moi_w10:class:totem_rager:totemragertotemchakrabindtier",
+            "reason": "Magic of Incarnum p. 155"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 10,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "good",
+        "reflex": "good",
+        "will": "poor",
+        "skill_points": 4,
+        "class_skills": [
+          "Climb",
+          "Concentration",
+          "TYPE.Craft",
+          "Handle Animal",
+          "Intimidate",
+          "Jump",
+          "Knowledge (Arcana)",
+          "Knowledge (Nature)",
+          "Listen",
+          "Ride",
+          "Spot",
+          "Survival",
+          "Swim"
+        ],
+        "advancement": [],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "TotemRagerCobaltRageBonusEssentia",
+              "values": {
+                "value": "floor((CLASSLEVEL+2)/3)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "TotemRagerExtraRageUses",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,3,if(CLASSLEVEL>=6,2,if(CLASSLEVEL>=2,1,0)))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "TotemRagerDamageReduction",
+              "values": {
+                "value": "if(CLASSLEVEL>=9,3,if(CLASSLEVEL>=6,2,if(CLASSLEVEL>=3,1,0)))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "TotemRagerTotemChakraBindTier",
+              "values": {
+                "value": "if(CLASSLEVEL>=8,3,if(CLASSLEVEL>=5,2,if(CLASSLEVEL>=2,1,0)))"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Totem Rager 1: Totem Rager Cobalt Rage Bonus Essentia, Totem Rager Extra Rage Uses, Totem Rager Damage Reduction, Totem Rager Totem Chakra Bind Tier",
+              "summary": "Magic of Incarnum p. 155, level 1: TotemRagerCobaltRageBonusEssentia = floor((1+2)/3); TotemRagerExtraRageUses = if(1>=10,3,if(1>=6,2,if(1>=2,1,0))); TotemRagerDamageReduction = if(1>=9,3,if(1>=6,2,if(1>=3,1,0))); TotemRagerTotemChakraBindTier = if(1>=8,3,if(1>=5,2,if(1>=2,1,0))).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Rage essentia, extra rage uses, DR and chakra tiers are bounded counters; actual meldshaping progression, temporary rage allocation, bind selections and rage actions require explicit subsystem evidence."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Totem Rager 2: Totem Rager Cobalt Rage Bonus Essentia, Totem Rager Extra Rage Uses, Totem Rager Damage Reduction, Totem Rager Totem Chakra Bind Tier",
+              "summary": "Magic of Incarnum p. 155, level 2: TotemRagerCobaltRageBonusEssentia = floor((2+2)/3); TotemRagerExtraRageUses = if(2>=10,3,if(2>=6,2,if(2>=2,1,0))); TotemRagerDamageReduction = if(2>=9,3,if(2>=6,2,if(2>=3,1,0))); TotemRagerTotemChakraBindTier = if(2>=8,3,if(2>=5,2,if(2>=2,1,0))).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Rage essentia, extra rage uses, DR and chakra tiers are bounded counters; actual meldshaping progression, temporary rage allocation, bind selections and rage actions require explicit subsystem evidence."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Totem Rager 3: Totem Rager Cobalt Rage Bonus Essentia, Totem Rager Extra Rage Uses, Totem Rager Damage Reduction, Totem Rager Totem Chakra Bind Tier",
+              "summary": "Magic of Incarnum p. 155, level 3: TotemRagerCobaltRageBonusEssentia = floor((3+2)/3); TotemRagerExtraRageUses = if(3>=10,3,if(3>=6,2,if(3>=2,1,0))); TotemRagerDamageReduction = if(3>=9,3,if(3>=6,2,if(3>=3,1,0))); TotemRagerTotemChakraBindTier = if(3>=8,3,if(3>=5,2,if(3>=2,1,0))).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Rage essentia, extra rage uses, DR and chakra tiers are bounded counters; actual meldshaping progression, temporary rage allocation, bind selections and rage actions require explicit subsystem evidence."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Totem Rager 4: Totem Rager Cobalt Rage Bonus Essentia, Totem Rager Extra Rage Uses, Totem Rager Damage Reduction, Totem Rager Totem Chakra Bind Tier",
+              "summary": "Magic of Incarnum p. 155, level 4: TotemRagerCobaltRageBonusEssentia = floor((4+2)/3); TotemRagerExtraRageUses = if(4>=10,3,if(4>=6,2,if(4>=2,1,0))); TotemRagerDamageReduction = if(4>=9,3,if(4>=6,2,if(4>=3,1,0))); TotemRagerTotemChakraBindTier = if(4>=8,3,if(4>=5,2,if(4>=2,1,0))).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Rage essentia, extra rage uses, DR and chakra tiers are bounded counters; actual meldshaping progression, temporary rage allocation, bind selections and rage actions require explicit subsystem evidence."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Totem Rager 5: Totem Rager Cobalt Rage Bonus Essentia, Totem Rager Extra Rage Uses, Totem Rager Damage Reduction, Totem Rager Totem Chakra Bind Tier",
+              "summary": "Magic of Incarnum p. 155, level 5: TotemRagerCobaltRageBonusEssentia = floor((5+2)/3); TotemRagerExtraRageUses = if(5>=10,3,if(5>=6,2,if(5>=2,1,0))); TotemRagerDamageReduction = if(5>=9,3,if(5>=6,2,if(5>=3,1,0))); TotemRagerTotemChakraBindTier = if(5>=8,3,if(5>=5,2,if(5>=2,1,0))).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Rage essentia, extra rage uses, DR and chakra tiers are bounded counters; actual meldshaping progression, temporary rage allocation, bind selections and rage actions require explicit subsystem evidence."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Totem Rager 6: Totem Rager Cobalt Rage Bonus Essentia, Totem Rager Extra Rage Uses, Totem Rager Damage Reduction, Totem Rager Totem Chakra Bind Tier",
+              "summary": "Magic of Incarnum p. 155, level 6: TotemRagerCobaltRageBonusEssentia = floor((6+2)/3); TotemRagerExtraRageUses = if(6>=10,3,if(6>=6,2,if(6>=2,1,0))); TotemRagerDamageReduction = if(6>=9,3,if(6>=6,2,if(6>=3,1,0))); TotemRagerTotemChakraBindTier = if(6>=8,3,if(6>=5,2,if(6>=2,1,0))).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Rage essentia, extra rage uses, DR and chakra tiers are bounded counters; actual meldshaping progression, temporary rage allocation, bind selections and rage actions require explicit subsystem evidence."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Totem Rager 7: Totem Rager Cobalt Rage Bonus Essentia, Totem Rager Extra Rage Uses, Totem Rager Damage Reduction, Totem Rager Totem Chakra Bind Tier",
+              "summary": "Magic of Incarnum p. 155, level 7: TotemRagerCobaltRageBonusEssentia = floor((7+2)/3); TotemRagerExtraRageUses = if(7>=10,3,if(7>=6,2,if(7>=2,1,0))); TotemRagerDamageReduction = if(7>=9,3,if(7>=6,2,if(7>=3,1,0))); TotemRagerTotemChakraBindTier = if(7>=8,3,if(7>=5,2,if(7>=2,1,0))).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Rage essentia, extra rage uses, DR and chakra tiers are bounded counters; actual meldshaping progression, temporary rage allocation, bind selections and rage actions require explicit subsystem evidence."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Totem Rager 8: Totem Rager Cobalt Rage Bonus Essentia, Totem Rager Extra Rage Uses, Totem Rager Damage Reduction, Totem Rager Totem Chakra Bind Tier",
+              "summary": "Magic of Incarnum p. 155, level 8: TotemRagerCobaltRageBonusEssentia = floor((8+2)/3); TotemRagerExtraRageUses = if(8>=10,3,if(8>=6,2,if(8>=2,1,0))); TotemRagerDamageReduction = if(8>=9,3,if(8>=6,2,if(8>=3,1,0))); TotemRagerTotemChakraBindTier = if(8>=8,3,if(8>=5,2,if(8>=2,1,0))).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Rage essentia, extra rage uses, DR and chakra tiers are bounded counters; actual meldshaping progression, temporary rage allocation, bind selections and rage actions require explicit subsystem evidence."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Totem Rager 9: Totem Rager Cobalt Rage Bonus Essentia, Totem Rager Extra Rage Uses, Totem Rager Damage Reduction, Totem Rager Totem Chakra Bind Tier",
+              "summary": "Magic of Incarnum p. 155, level 9: TotemRagerCobaltRageBonusEssentia = floor((9+2)/3); TotemRagerExtraRageUses = if(9>=10,3,if(9>=6,2,if(9>=2,1,0))); TotemRagerDamageReduction = if(9>=9,3,if(9>=6,2,if(9>=3,1,0))); TotemRagerTotemChakraBindTier = if(9>=8,3,if(9>=5,2,if(9>=2,1,0))).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Rage essentia, extra rage uses, DR and chakra tiers are bounded counters; actual meldshaping progression, temporary rage allocation, bind selections and rage actions require explicit subsystem evidence."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Totem Rager 10: Totem Rager Cobalt Rage Bonus Essentia, Totem Rager Extra Rage Uses, Totem Rager Damage Reduction, Totem Rager Totem Chakra Bind Tier",
+              "summary": "Magic of Incarnum p. 155, level 10: TotemRagerCobaltRageBonusEssentia = floor((10+2)/3); TotemRagerExtraRageUses = if(10>=10,3,if(10>=6,2,if(10>=2,1,0))); TotemRagerDamageReduction = if(10>=9,3,if(10>=6,2,if(10>=3,1,0))); TotemRagerTotemChakraBindTier = if(10>=8,3,if(10>=5,2,if(10>=2,1,0))).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Rage essentia, extra rage uses, DR and chakra tiers are bounded counters; actual meldshaping progression, temporary rage allocation, bind selections and rage actions require explicit subsystem evidence."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:cw_w10:class:order_of_the_bow_initiate",
+      "source": "cw_w10",
+      "key": "Order of the Bow Initiate",
+      "name": "Order of the Bow Initiate",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 5
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Religion)",
+                "is_type": false,
+                "min_ranks": 2
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Point Blank Shot"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Precise Shot"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Rapid Shot"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Weapon Focus"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "OrderOfTheBowRangedPrecisionDice",
+            "expression": "floor((ClassLevel_order_20of_20the_20bow_20initiate+1)/2)"
+          },
+          "source": {
+            "source": "cw_w10",
+            "line": null,
+            "rule_id": "35e:cw_w10:class:order_of_the_bow_initiate:orderofthebowrangedprecisiondice",
+            "reason": "Complete Warrior p. 68"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "OrderOfTheBowCloseCombatShotNoAoO",
+            "expression": "if(ClassLevel_order_20of_20the_20bow_20initiate>=2,1,0)"
+          },
+          "source": {
+            "source": "cw_w10",
+            "line": null,
+            "rule_id": "35e:cw_w10:class:order_of_the_bow_initiate:orderofthebowclosecombatshotnoaoo",
+            "reason": "Complete Warrior p. 68"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "OrderOfTheBowExtendedPrecisionFeet",
+            "expression": "if(ClassLevel_order_20of_20the_20bow_20initiate>=10,60,30)"
+          },
+          "source": {
+            "source": "cw_w10",
+            "line": null,
+            "rule_id": "35e:cw_w10:class:order_of_the_bow_initiate:orderofthebowextendedprecisionfeet",
+            "reason": "Complete Warrior p. 68"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "full",
+        "fortitude": "poor",
+        "reflex": "good",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Climb",
+          "TYPE.Craft",
+          "Knowledge (Religion)",
+          "Ride",
+          "Spot",
+          "Swim"
+        ],
+        "advancement": [],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "OrderOfTheBowRangedPrecisionDice",
+              "values": {
+                "value": "floor((CLASSLEVEL+1)/2)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "OrderOfTheBowCloseCombatShotNoAoO",
+              "values": {
+                "value": "if(CLASSLEVEL>=2,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "OrderOfTheBowExtendedPrecisionFeet",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,60,30)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Order of the Bow Initiate 1: Order Of The Bow Ranged Precision Dice, Order Of The Bow Close Combat Shot No Ao O, Order Of The Bow Extended Precision Feet",
+              "summary": "Complete Warrior p. 68, level 1: OrderOfTheBowRangedPrecisionDice = floor((1+1)/2); OrderOfTheBowCloseCombatShotNoAoO = if(1>=2,1,0); OrderOfTheBowExtendedPrecisionFeet = if(1>=10,60,30).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ranged precision is not a full-attack grant; eligible targets, the precision action, close-combat shot and extended range require explicit weapon and encounter context."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Order of the Bow Initiate 2: Order Of The Bow Ranged Precision Dice, Order Of The Bow Close Combat Shot No Ao O, Order Of The Bow Extended Precision Feet",
+              "summary": "Complete Warrior p. 68, level 2: OrderOfTheBowRangedPrecisionDice = floor((2+1)/2); OrderOfTheBowCloseCombatShotNoAoO = if(2>=2,1,0); OrderOfTheBowExtendedPrecisionFeet = if(2>=10,60,30).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ranged precision is not a full-attack grant; eligible targets, the precision action, close-combat shot and extended range require explicit weapon and encounter context."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Order of the Bow Initiate 3: Order Of The Bow Ranged Precision Dice, Order Of The Bow Close Combat Shot No Ao O, Order Of The Bow Extended Precision Feet",
+              "summary": "Complete Warrior p. 68, level 3: OrderOfTheBowRangedPrecisionDice = floor((3+1)/2); OrderOfTheBowCloseCombatShotNoAoO = if(3>=2,1,0); OrderOfTheBowExtendedPrecisionFeet = if(3>=10,60,30).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ranged precision is not a full-attack grant; eligible targets, the precision action, close-combat shot and extended range require explicit weapon and encounter context."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Order of the Bow Initiate 4: Order Of The Bow Ranged Precision Dice, Order Of The Bow Close Combat Shot No Ao O, Order Of The Bow Extended Precision Feet",
+              "summary": "Complete Warrior p. 68, level 4: OrderOfTheBowRangedPrecisionDice = floor((4+1)/2); OrderOfTheBowCloseCombatShotNoAoO = if(4>=2,1,0); OrderOfTheBowExtendedPrecisionFeet = if(4>=10,60,30).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ranged precision is not a full-attack grant; eligible targets, the precision action, close-combat shot and extended range require explicit weapon and encounter context."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Order of the Bow Initiate 5: Order Of The Bow Ranged Precision Dice, Order Of The Bow Close Combat Shot No Ao O, Order Of The Bow Extended Precision Feet",
+              "summary": "Complete Warrior p. 68, level 5: OrderOfTheBowRangedPrecisionDice = floor((5+1)/2); OrderOfTheBowCloseCombatShotNoAoO = if(5>=2,1,0); OrderOfTheBowExtendedPrecisionFeet = if(5>=10,60,30).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ranged precision is not a full-attack grant; eligible targets, the precision action, close-combat shot and extended range require explicit weapon and encounter context."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Order of the Bow Initiate 6: Order Of The Bow Ranged Precision Dice, Order Of The Bow Close Combat Shot No Ao O, Order Of The Bow Extended Precision Feet",
+              "summary": "Complete Warrior p. 68, level 6: OrderOfTheBowRangedPrecisionDice = floor((6+1)/2); OrderOfTheBowCloseCombatShotNoAoO = if(6>=2,1,0); OrderOfTheBowExtendedPrecisionFeet = if(6>=10,60,30).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ranged precision is not a full-attack grant; eligible targets, the precision action, close-combat shot and extended range require explicit weapon and encounter context."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Order of the Bow Initiate 7: Order Of The Bow Ranged Precision Dice, Order Of The Bow Close Combat Shot No Ao O, Order Of The Bow Extended Precision Feet",
+              "summary": "Complete Warrior p. 68, level 7: OrderOfTheBowRangedPrecisionDice = floor((7+1)/2); OrderOfTheBowCloseCombatShotNoAoO = if(7>=2,1,0); OrderOfTheBowExtendedPrecisionFeet = if(7>=10,60,30).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ranged precision is not a full-attack grant; eligible targets, the precision action, close-combat shot and extended range require explicit weapon and encounter context."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Order of the Bow Initiate 8: Order Of The Bow Ranged Precision Dice, Order Of The Bow Close Combat Shot No Ao O, Order Of The Bow Extended Precision Feet",
+              "summary": "Complete Warrior p. 68, level 8: OrderOfTheBowRangedPrecisionDice = floor((8+1)/2); OrderOfTheBowCloseCombatShotNoAoO = if(8>=2,1,0); OrderOfTheBowExtendedPrecisionFeet = if(8>=10,60,30).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ranged precision is not a full-attack grant; eligible targets, the precision action, close-combat shot and extended range require explicit weapon and encounter context."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Order of the Bow Initiate 9: Order Of The Bow Ranged Precision Dice, Order Of The Bow Close Combat Shot No Ao O, Order Of The Bow Extended Precision Feet",
+              "summary": "Complete Warrior p. 68, level 9: OrderOfTheBowRangedPrecisionDice = floor((9+1)/2); OrderOfTheBowCloseCombatShotNoAoO = if(9>=2,1,0); OrderOfTheBowExtendedPrecisionFeet = if(9>=10,60,30).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ranged precision is not a full-attack grant; eligible targets, the precision action, close-combat shot and extended range require explicit weapon and encounter context."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Order of the Bow Initiate 10: Order Of The Bow Ranged Precision Dice, Order Of The Bow Close Combat Shot No Ao O, Order Of The Bow Extended Precision Feet",
+              "summary": "Complete Warrior p. 68, level 10: OrderOfTheBowRangedPrecisionDice = floor((10+1)/2); OrderOfTheBowCloseCombatShotNoAoO = if(10>=2,1,0); OrderOfTheBowExtendedPrecisionFeet = if(10>=10,60,30).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ranged precision is not a full-attack grant; eligible targets, the precision action, close-combat shot and extended range require explicit weapon and encounter context."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:ros_w10:class:cragtop_archer",
+      "source": "ros_w10",
+      "key": "Cragtop Archer",
+      "name": "Cragtop Archer",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 6
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Climb",
+                "is_type": false,
+                "min_ranks": 4
+              },
+              {
+                "name": "Spot",
+                "is_type": false,
+                "min_ranks": 8
+              },
+              {
+                "name": "Survival",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 3
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Far Shot"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Mountain Warrior"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Point Blank Shot"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "CragtopArcherMountainSightPenaltyDivisor",
+            "expression": "if(ClassLevel_cragtop_20archer>=1,2,1)"
+          },
+          "source": {
+            "source": "ros_w10",
+            "line": null,
+            "rule_id": "35e:ros_w10:class:cragtop_archer:cragtoparchermountainsightpenaltydivisor",
+            "reason": "Races of Stone p. 101"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "CragtopArcherArcingShotMaxRangeIncrements",
+            "expression": "if(ClassLevel_cragtop_20archer>=3,15,10)"
+          },
+          "source": {
+            "source": "ros_w10",
+            "line": null,
+            "rule_id": "35e:ros_w10:class:cragtop_archer:cragtoparcherarcingshotmaxrangeincrements",
+            "reason": "Races of Stone p. 101"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "CragtopArcherHorizonShotActive",
+            "expression": "if(ClassLevel_cragtop_20archer>=4,1,0)"
+          },
+          "source": {
+            "source": "ros_w10",
+            "line": null,
+            "rule_id": "35e:ros_w10:class:cragtop_archer:cragtoparcherhorizonshotactive",
+            "reason": "Races of Stone p. 101"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "CragtopArcherStrikeFromTheSkyDice",
+            "expression": "if(ClassLevel_cragtop_20archer>=5,2,0)"
+          },
+          "source": {
+            "source": "ros_w10",
+            "line": null,
+            "rule_id": "35e:ros_w10:class:cragtop_archer:cragtoparcherstrikefromtheskydice",
+            "reason": "Races of Stone p. 101"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 5,
+        "prestige": true,
+        "attack": "full",
+        "fortitude": "good",
+        "reflex": "good",
+        "will": "poor",
+        "skill_points": 4,
+        "class_skills": [
+          "Balance",
+          "Climb",
+          "Concentration",
+          "TYPE.Craft",
+          "Hide",
+          "Jump",
+          "Knowledge (Geography)",
+          "Knowledge (Nature)",
+          "Listen",
+          "Move Silently",
+          "Spot",
+          "Survival",
+          "Use Rope"
+        ],
+        "advancement": [],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "CragtopArcherMountainSightPenaltyDivisor",
+              "values": {
+                "value": "if(CLASSLEVEL>=1,2,1)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "CragtopArcherArcingShotMaxRangeIncrements",
+              "values": {
+                "value": "if(CLASSLEVEL>=3,15,10)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "CragtopArcherHorizonShotActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=4,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "CragtopArcherStrikeFromTheSkyDice",
+              "values": {
+                "value": "if(CLASSLEVEL>=5,2,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Cragtop Archer 1: Cragtop Archer Mountain Sight Penalty Divisor, Cragtop Archer Arcing Shot Max Range Increments, Cragtop Archer Horizon Shot Active, Cragtop Archer Strike From The Sky Dice",
+              "summary": "Races of Stone p. 101, level 1: CragtopArcherMountainSightPenaltyDivisor = if(1>=1,2,1); CragtopArcherArcingShotMaxRangeIncrements = if(1>=3,15,10); CragtopArcherHorizonShotActive = if(1>=4,1,0); CragtopArcherStrikeFromTheSkyDice = if(1>=5,2,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mountain sight, arcing range, horizon attacks and strike-from-the-sky dice require actual terrain, visibility, projectile and target adjudication."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Cragtop Archer 2: Cragtop Archer Mountain Sight Penalty Divisor, Cragtop Archer Arcing Shot Max Range Increments, Cragtop Archer Horizon Shot Active, Cragtop Archer Strike From The Sky Dice",
+              "summary": "Races of Stone p. 101, level 2: CragtopArcherMountainSightPenaltyDivisor = if(2>=1,2,1); CragtopArcherArcingShotMaxRangeIncrements = if(2>=3,15,10); CragtopArcherHorizonShotActive = if(2>=4,1,0); CragtopArcherStrikeFromTheSkyDice = if(2>=5,2,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mountain sight, arcing range, horizon attacks and strike-from-the-sky dice require actual terrain, visibility, projectile and target adjudication."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Cragtop Archer 3: Cragtop Archer Mountain Sight Penalty Divisor, Cragtop Archer Arcing Shot Max Range Increments, Cragtop Archer Horizon Shot Active, Cragtop Archer Strike From The Sky Dice",
+              "summary": "Races of Stone p. 101, level 3: CragtopArcherMountainSightPenaltyDivisor = if(3>=1,2,1); CragtopArcherArcingShotMaxRangeIncrements = if(3>=3,15,10); CragtopArcherHorizonShotActive = if(3>=4,1,0); CragtopArcherStrikeFromTheSkyDice = if(3>=5,2,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mountain sight, arcing range, horizon attacks and strike-from-the-sky dice require actual terrain, visibility, projectile and target adjudication."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Cragtop Archer 4: Cragtop Archer Mountain Sight Penalty Divisor, Cragtop Archer Arcing Shot Max Range Increments, Cragtop Archer Horizon Shot Active, Cragtop Archer Strike From The Sky Dice",
+              "summary": "Races of Stone p. 101, level 4: CragtopArcherMountainSightPenaltyDivisor = if(4>=1,2,1); CragtopArcherArcingShotMaxRangeIncrements = if(4>=3,15,10); CragtopArcherHorizonShotActive = if(4>=4,1,0); CragtopArcherStrikeFromTheSkyDice = if(4>=5,2,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mountain sight, arcing range, horizon attacks and strike-from-the-sky dice require actual terrain, visibility, projectile and target adjudication."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Cragtop Archer 5: Cragtop Archer Mountain Sight Penalty Divisor, Cragtop Archer Arcing Shot Max Range Increments, Cragtop Archer Horizon Shot Active, Cragtop Archer Strike From The Sky Dice",
+              "summary": "Races of Stone p. 101, level 5: CragtopArcherMountainSightPenaltyDivisor = if(5>=1,2,1); CragtopArcherArcingShotMaxRangeIncrements = if(5>=3,15,10); CragtopArcherHorizonShotActive = if(5>=4,1,0); CragtopArcherStrikeFromTheSkyDice = if(5>=5,2,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Mountain sight, arcing range, horizon attacks and strike-from-the-sky dice require actual terrain, visibility, projectile and target adjudication."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:cad_w10:class:nightsong_enforcer",
+      "source": "cad_w10",
+      "key": "Nightsong Enforcer",
+      "name": "Nightsong Enforcer",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 5
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Hide",
+                "is_type": false,
+                "min_ranks": 10
+              },
+              {
+                "name": "Move Silently",
+                "is_type": false,
+                "min_ranks": 10
+              }
+            ],
+            "min_count": 2
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Improved Initiative"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "NightsongEnforcerSneakAttackDice",
+            "expression": "floor((ClassLevel_nightsong_20enforcer+2)/3)"
+          },
+          "source": {
+            "source": "cad_w10",
+            "line": null,
+            "rule_id": "35e:cad_w10:class:nightsong_enforcer:nightsongenforcersneakattackdice",
+            "reason": "Complete Adventurer p. 69"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "NightsongEnforcerTeamworkBonus",
+            "expression": "if(ClassLevel_nightsong_20enforcer>=6,4,if(ClassLevel_nightsong_20enforcer>=2,2,0))"
+          },
+          "source": {
+            "source": "cad_w10",
+            "line": null,
+            "rule_id": "35e:cad_w10:class:nightsong_enforcer:nightsongenforcerteamworkbonus",
+            "reason": "Complete Adventurer p. 69"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "NightsongEnforcerOpportunistActive",
+            "expression": "if(ClassLevel_nightsong_20enforcer>=8,1,0)"
+          },
+          "source": {
+            "source": "cad_w10",
+            "line": null,
+            "rule_id": "35e:cad_w10:class:nightsong_enforcer:nightsongenforceropportunistactive",
+            "reason": "Complete Adventurer p. 69"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "full",
+        "fortitude": "poor",
+        "reflex": "good",
+        "will": "poor",
+        "skill_points": 4,
+        "class_skills": [
+          "Appraise",
+          "Balance",
+          "Climb",
+          "Escape Artist",
+          "Gather Information",
+          "Hide",
+          "Intimidate",
+          "Jump",
+          "Knowledge (Local)",
+          "Listen",
+          "Move Silently",
+          "Open Lock",
+          "Search",
+          "Sense Motive",
+          "Sleight of Hand",
+          "Spot",
+          "Survival",
+          "Tumble",
+          "Use Rope"
+        ],
+        "advancement": [],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "NightsongEnforcerSneakAttackDice",
+              "values": {
+                "value": "floor((CLASSLEVEL+2)/3)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "NightsongEnforcerTeamworkBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=6,4,if(CLASSLEVEL>=2,2,0))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "NightsongEnforcerOpportunistActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=8,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Nightsong Enforcer 1: Nightsong Enforcer Sneak Attack Dice, Nightsong Enforcer Teamwork Bonus, Nightsong Enforcer Opportunist Active",
+              "summary": "Complete Adventurer p. 69, level 1: NightsongEnforcerSneakAttackDice = floor((1+2)/3); NightsongEnforcerTeamworkBonus = if(1>=6,4,if(1>=2,2,0)); NightsongEnforcerOpportunistActive = if(1>=8,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Teamwork recipients, opportunist triggers, sneak-attack eligibility and guild membership require explicit ally, target and campaign evidence."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Nightsong Enforcer 2: Nightsong Enforcer Sneak Attack Dice, Nightsong Enforcer Teamwork Bonus, Nightsong Enforcer Opportunist Active",
+              "summary": "Complete Adventurer p. 69, level 2: NightsongEnforcerSneakAttackDice = floor((2+2)/3); NightsongEnforcerTeamworkBonus = if(2>=6,4,if(2>=2,2,0)); NightsongEnforcerOpportunistActive = if(2>=8,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Teamwork recipients, opportunist triggers, sneak-attack eligibility and guild membership require explicit ally, target and campaign evidence."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Nightsong Enforcer 3: Nightsong Enforcer Sneak Attack Dice, Nightsong Enforcer Teamwork Bonus, Nightsong Enforcer Opportunist Active",
+              "summary": "Complete Adventurer p. 69, level 3: NightsongEnforcerSneakAttackDice = floor((3+2)/3); NightsongEnforcerTeamworkBonus = if(3>=6,4,if(3>=2,2,0)); NightsongEnforcerOpportunistActive = if(3>=8,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Teamwork recipients, opportunist triggers, sneak-attack eligibility and guild membership require explicit ally, target and campaign evidence."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Nightsong Enforcer 4: Nightsong Enforcer Sneak Attack Dice, Nightsong Enforcer Teamwork Bonus, Nightsong Enforcer Opportunist Active",
+              "summary": "Complete Adventurer p. 69, level 4: NightsongEnforcerSneakAttackDice = floor((4+2)/3); NightsongEnforcerTeamworkBonus = if(4>=6,4,if(4>=2,2,0)); NightsongEnforcerOpportunistActive = if(4>=8,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Teamwork recipients, opportunist triggers, sneak-attack eligibility and guild membership require explicit ally, target and campaign evidence."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Nightsong Enforcer 5: Nightsong Enforcer Sneak Attack Dice, Nightsong Enforcer Teamwork Bonus, Nightsong Enforcer Opportunist Active",
+              "summary": "Complete Adventurer p. 69, level 5: NightsongEnforcerSneakAttackDice = floor((5+2)/3); NightsongEnforcerTeamworkBonus = if(5>=6,4,if(5>=2,2,0)); NightsongEnforcerOpportunistActive = if(5>=8,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Teamwork recipients, opportunist triggers, sneak-attack eligibility and guild membership require explicit ally, target and campaign evidence."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Nightsong Enforcer 6: Nightsong Enforcer Sneak Attack Dice, Nightsong Enforcer Teamwork Bonus, Nightsong Enforcer Opportunist Active",
+              "summary": "Complete Adventurer p. 69, level 6: NightsongEnforcerSneakAttackDice = floor((6+2)/3); NightsongEnforcerTeamworkBonus = if(6>=6,4,if(6>=2,2,0)); NightsongEnforcerOpportunistActive = if(6>=8,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Teamwork recipients, opportunist triggers, sneak-attack eligibility and guild membership require explicit ally, target and campaign evidence."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Nightsong Enforcer 7: Nightsong Enforcer Sneak Attack Dice, Nightsong Enforcer Teamwork Bonus, Nightsong Enforcer Opportunist Active",
+              "summary": "Complete Adventurer p. 69, level 7: NightsongEnforcerSneakAttackDice = floor((7+2)/3); NightsongEnforcerTeamworkBonus = if(7>=6,4,if(7>=2,2,0)); NightsongEnforcerOpportunistActive = if(7>=8,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Teamwork recipients, opportunist triggers, sneak-attack eligibility and guild membership require explicit ally, target and campaign evidence."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Nightsong Enforcer 8: Nightsong Enforcer Sneak Attack Dice, Nightsong Enforcer Teamwork Bonus, Nightsong Enforcer Opportunist Active",
+              "summary": "Complete Adventurer p. 69, level 8: NightsongEnforcerSneakAttackDice = floor((8+2)/3); NightsongEnforcerTeamworkBonus = if(8>=6,4,if(8>=2,2,0)); NightsongEnforcerOpportunistActive = if(8>=8,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Teamwork recipients, opportunist triggers, sneak-attack eligibility and guild membership require explicit ally, target and campaign evidence."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Nightsong Enforcer 9: Nightsong Enforcer Sneak Attack Dice, Nightsong Enforcer Teamwork Bonus, Nightsong Enforcer Opportunist Active",
+              "summary": "Complete Adventurer p. 69, level 9: NightsongEnforcerSneakAttackDice = floor((9+2)/3); NightsongEnforcerTeamworkBonus = if(9>=6,4,if(9>=2,2,0)); NightsongEnforcerOpportunistActive = if(9>=8,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Teamwork recipients, opportunist triggers, sneak-attack eligibility and guild membership require explicit ally, target and campaign evidence."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Nightsong Enforcer 10: Nightsong Enforcer Sneak Attack Dice, Nightsong Enforcer Teamwork Bonus, Nightsong Enforcer Opportunist Active",
+              "summary": "Complete Adventurer p. 69, level 10: NightsongEnforcerSneakAttackDice = floor((10+2)/3); NightsongEnforcerTeamworkBonus = if(10>=6,4,if(10>=2,2,0)); NightsongEnforcerOpportunistActive = if(10>=8,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Teamwork recipients, opportunist triggers, sneak-attack eligibility and guild membership require explicit ally, target and campaign evidence."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:cad_w10:class:exemplar",
+      "source": "cad_w10",
+      "key": "Exemplar",
+      "name": "Exemplar",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Diplomacy",
+                "is_type": false,
+                "min_ranks": 6
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "ALL",
+                "is_type": true,
+                "min_ranks": 13
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Skill Focus (Hide)"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ExemplarSkillArtistryCount",
+            "expression": "floor((ClassLevel_exemplar+2)/3)"
+          },
+          "source": {
+            "source": "cad_w10",
+            "line": null,
+            "rule_id": "35e:cad_w10:class:exemplar:exemplarskillartistrycount",
+            "reason": "Complete Adventurer p. 44"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ExemplarSkillMasteryCount",
+            "expression": "ClassLevel_exemplar"
+          },
+          "source": {
+            "source": "cad_w10",
+            "line": null,
+            "rule_id": "35e:cad_w10:class:exemplar:exemplarskillmasterycount",
+            "reason": "Complete Adventurer p. 44"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ExemplarLendTalentShareBonus",
+            "expression": "if(ClassLevel_exemplar>=8,4,if(ClassLevel_exemplar>=2,2,0))"
+          },
+          "source": {
+            "source": "cad_w10",
+            "line": null,
+            "rule_id": "35e:cad_w10:class:exemplar:exemplarlendtalentsharebonus",
+            "reason": "Complete Adventurer p. 44"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ExemplarBonusFeats",
+            "expression": "floor(ClassLevel_exemplar/3)"
+          },
+          "source": {
+            "source": "cad_w10",
+            "line": null,
+            "rule_id": "35e:cad_w10:class:exemplar:exemplarbonusfeats",
+            "reason": "Complete Adventurer p. 44"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ExemplarIntellectualAgilityBonus",
+            "expression": "if(ClassLevel_exemplar>=5,1,0)"
+          },
+          "source": {
+            "source": "cad_w10",
+            "line": null,
+            "rule_id": "35e:cad_w10:class:exemplar:exemplarintellectualagilitybonus",
+            "reason": "Complete Adventurer p. 44"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 6,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 8,
+        "class_skills": [
+          "Balance",
+          "Bluff",
+          "Climb",
+          "Concentration",
+          "TYPE.Craft",
+          "Decipher Script",
+          "Diplomacy",
+          "Disable Device",
+          "Disguise",
+          "Escape Artist",
+          "Forgery",
+          "Gather Information",
+          "Handle Animal",
+          "Heal",
+          "Hide",
+          "Intimidate",
+          "Jump",
+          "TYPE.Knowledge",
+          "Listen",
+          "Move Silently",
+          "Open Lock",
+          "TYPE.Perform",
+          "TYPE.Profession",
+          "Ride",
+          "Search",
+          "Sense Motive",
+          "Sleight of Hand",
+          "Speak Language",
+          "Spellcraft",
+          "Spot",
+          "Survival",
+          "Swim",
+          "Tumble",
+          "Use Magic Device",
+          "Use Rope"
+        ],
+        "advancement": [],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "ExemplarSkillArtistryCount",
+              "values": {
+                "value": "floor((CLASSLEVEL+2)/3)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ExemplarSkillMasteryCount",
+              "values": {
+                "value": "CLASSLEVEL"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ExemplarLendTalentShareBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=8,4,if(CLASSLEVEL>=2,2,0))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ExemplarBonusFeats",
+              "values": {
+                "value": "floor(CLASSLEVEL/3)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ExemplarIntellectualAgilityBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=5,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Exemplar 1: Exemplar Skill Artistry Count, Exemplar Skill Mastery Count, Exemplar Lend Talent Share Bonus, Exemplar Bonus Feats, Exemplar Intellectual Agility Bonus",
+              "summary": "Complete Adventurer p. 44, level 1: ExemplarSkillArtistryCount = floor((1+2)/3); ExemplarSkillMasteryCount = 1; ExemplarLendTalentShareBonus = if(1>=8,4,if(1>=2,2,0)); ExemplarBonusFeats = floor(1/3); ExemplarIntellectualAgilityBonus = if(1>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Any registered skill may supply thirteen ranks while the requested Hide focus remains required; artistry and mastery selections, lent talent recipients, bonus feat choices and intellectual agility require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Exemplar 2: Exemplar Skill Artistry Count, Exemplar Skill Mastery Count, Exemplar Lend Talent Share Bonus, Exemplar Bonus Feats, Exemplar Intellectual Agility Bonus",
+              "summary": "Complete Adventurer p. 44, level 2: ExemplarSkillArtistryCount = floor((2+2)/3); ExemplarSkillMasteryCount = 2; ExemplarLendTalentShareBonus = if(2>=8,4,if(2>=2,2,0)); ExemplarBonusFeats = floor(2/3); ExemplarIntellectualAgilityBonus = if(2>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Any registered skill may supply thirteen ranks while the requested Hide focus remains required; artistry and mastery selections, lent talent recipients, bonus feat choices and intellectual agility require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Exemplar 3: Exemplar Skill Artistry Count, Exemplar Skill Mastery Count, Exemplar Lend Talent Share Bonus, Exemplar Bonus Feats, Exemplar Intellectual Agility Bonus",
+              "summary": "Complete Adventurer p. 44, level 3: ExemplarSkillArtistryCount = floor((3+2)/3); ExemplarSkillMasteryCount = 3; ExemplarLendTalentShareBonus = if(3>=8,4,if(3>=2,2,0)); ExemplarBonusFeats = floor(3/3); ExemplarIntellectualAgilityBonus = if(3>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Any registered skill may supply thirteen ranks while the requested Hide focus remains required; artistry and mastery selections, lent talent recipients, bonus feat choices and intellectual agility require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Exemplar 4: Exemplar Skill Artistry Count, Exemplar Skill Mastery Count, Exemplar Lend Talent Share Bonus, Exemplar Bonus Feats, Exemplar Intellectual Agility Bonus",
+              "summary": "Complete Adventurer p. 44, level 4: ExemplarSkillArtistryCount = floor((4+2)/3); ExemplarSkillMasteryCount = 4; ExemplarLendTalentShareBonus = if(4>=8,4,if(4>=2,2,0)); ExemplarBonusFeats = floor(4/3); ExemplarIntellectualAgilityBonus = if(4>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Any registered skill may supply thirteen ranks while the requested Hide focus remains required; artistry and mastery selections, lent talent recipients, bonus feat choices and intellectual agility require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Exemplar 5: Exemplar Skill Artistry Count, Exemplar Skill Mastery Count, Exemplar Lend Talent Share Bonus, Exemplar Bonus Feats, Exemplar Intellectual Agility Bonus",
+              "summary": "Complete Adventurer p. 44, level 5: ExemplarSkillArtistryCount = floor((5+2)/3); ExemplarSkillMasteryCount = 5; ExemplarLendTalentShareBonus = if(5>=8,4,if(5>=2,2,0)); ExemplarBonusFeats = floor(5/3); ExemplarIntellectualAgilityBonus = if(5>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Any registered skill may supply thirteen ranks while the requested Hide focus remains required; artistry and mastery selections, lent talent recipients, bonus feat choices and intellectual agility require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Exemplar 6: Exemplar Skill Artistry Count, Exemplar Skill Mastery Count, Exemplar Lend Talent Share Bonus, Exemplar Bonus Feats, Exemplar Intellectual Agility Bonus",
+              "summary": "Complete Adventurer p. 44, level 6: ExemplarSkillArtistryCount = floor((6+2)/3); ExemplarSkillMasteryCount = 6; ExemplarLendTalentShareBonus = if(6>=8,4,if(6>=2,2,0)); ExemplarBonusFeats = floor(6/3); ExemplarIntellectualAgilityBonus = if(6>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Any registered skill may supply thirteen ranks while the requested Hide focus remains required; artistry and mastery selections, lent talent recipients, bonus feat choices and intellectual agility require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Exemplar 7: Exemplar Skill Artistry Count, Exemplar Skill Mastery Count, Exemplar Lend Talent Share Bonus, Exemplar Bonus Feats, Exemplar Intellectual Agility Bonus",
+              "summary": "Complete Adventurer p. 44, level 7: ExemplarSkillArtistryCount = floor((7+2)/3); ExemplarSkillMasteryCount = 7; ExemplarLendTalentShareBonus = if(7>=8,4,if(7>=2,2,0)); ExemplarBonusFeats = floor(7/3); ExemplarIntellectualAgilityBonus = if(7>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Any registered skill may supply thirteen ranks while the requested Hide focus remains required; artistry and mastery selections, lent talent recipients, bonus feat choices and intellectual agility require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Exemplar 8: Exemplar Skill Artistry Count, Exemplar Skill Mastery Count, Exemplar Lend Talent Share Bonus, Exemplar Bonus Feats, Exemplar Intellectual Agility Bonus",
+              "summary": "Complete Adventurer p. 44, level 8: ExemplarSkillArtistryCount = floor((8+2)/3); ExemplarSkillMasteryCount = 8; ExemplarLendTalentShareBonus = if(8>=8,4,if(8>=2,2,0)); ExemplarBonusFeats = floor(8/3); ExemplarIntellectualAgilityBonus = if(8>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Any registered skill may supply thirteen ranks while the requested Hide focus remains required; artistry and mastery selections, lent talent recipients, bonus feat choices and intellectual agility require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Exemplar 9: Exemplar Skill Artistry Count, Exemplar Skill Mastery Count, Exemplar Lend Talent Share Bonus, Exemplar Bonus Feats, Exemplar Intellectual Agility Bonus",
+              "summary": "Complete Adventurer p. 44, level 9: ExemplarSkillArtistryCount = floor((9+2)/3); ExemplarSkillMasteryCount = 9; ExemplarLendTalentShareBonus = if(9>=8,4,if(9>=2,2,0)); ExemplarBonusFeats = floor(9/3); ExemplarIntellectualAgilityBonus = if(9>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Any registered skill may supply thirteen ranks while the requested Hide focus remains required; artistry and mastery selections, lent talent recipients, bonus feat choices and intellectual agility require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Exemplar 10: Exemplar Skill Artistry Count, Exemplar Skill Mastery Count, Exemplar Lend Talent Share Bonus, Exemplar Bonus Feats, Exemplar Intellectual Agility Bonus",
+              "summary": "Complete Adventurer p. 44, level 10: ExemplarSkillArtistryCount = floor((10+2)/3); ExemplarSkillMasteryCount = 10; ExemplarLendTalentShareBonus = if(10>=8,4,if(10>=2,2,0)); ExemplarBonusFeats = floor(10/3); ExemplarIntellectualAgilityBonus = if(10>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Any registered skill may supply thirteen ranks while the requested Hide focus remains required; artistry and mastery selections, lent talent recipients, bonus feat choices and intellectual agility require explicit choices and encounter context."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:fb_w10:feat:frozen_berserker",
+      "source": "fb_w10",
+      "key": "Frozen Berserker",
+      "name": "Frozen Berserker",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "FrozenBerserkerColdSubtypeActive",
+            "expression": "1"
+          },
+          "source": {
+            "source": "fb_w10",
+            "line": null,
+            "rule_id": "35e:fb_w10:feat:frozen_berserker:frozenberserkercoldsubtypeactive",
+            "reason": "Frostburn p. 48"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:ss_w10:feat:blazing_berserker",
+      "source": "ss_w10",
+      "key": "Blazing Berserker",
+      "name": "Blazing Berserker",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "BlazingBerserkerFireSubtypeActive",
+            "expression": "1"
+          },
+          "source": {
+            "source": "ss_w10",
+            "line": null,
+            "rule_id": "35e:ss_w10:feat:blazing_berserker:blazingberserkerfiresubtypeactive",
+            "reason": "Sandstorm p. 49"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:moi_w10:feat:cobalt_rage",
+      "source": "moi_w10",
+      "key": "Cobalt Rage",
+      "name": "Cobalt Rage",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "stat": {
+            "stat": "CON",
+            "min": 13,
+            "max": null
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "CobaltRageBonusEssentia",
+            "expression": "1"
+          },
+          "source": {
+            "source": "moi_w10",
+            "line": null,
+            "rule_id": "35e:moi_w10:feat:cobalt_rage:cobaltragebonusessentia",
+            "reason": "Magic of Incarnum p. 37"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:moi_w10:feat:azure_toughness",
+      "source": "moi_w10",
+      "key": "Azure Toughness",
+      "name": "Azure Toughness",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "stat": {
+            "stat": "CON",
+            "min": 13,
+            "max": null
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "AzureToughnessBonusEssentia",
+            "expression": "1"
+          },
+          "source": {
+            "source": "moi_w10",
+            "line": null,
+            "rule_id": "35e:moi_w10:feat:azure_toughness:azuretoughnessbonusessentia",
+            "reason": "Magic of Incarnum p. 35"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:moi_w10:feat:cobalt_power",
+      "source": "moi_w10",
+      "key": "Cobalt Power",
+      "name": "Cobalt Power",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "stat": {
+            "stat": "CON",
+            "min": 13,
+            "max": null
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Power Attack"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "CobaltPowerBonusEssentia",
+            "expression": "1"
+          },
+          "source": {
+            "source": "moi_w10",
+            "line": null,
+            "rule_id": "35e:moi_w10:feat:cobalt_power:cobaltpowerbonusessentia",
+            "reason": "Magic of Incarnum p. 37"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:moi_w10:feat:midnight_augmentation",
+      "source": "moi_w10",
+      "key": "Midnight Augmentation",
+      "name": "Midnight Augmentation",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "stat": {
+            "stat": "CON",
+            "min": 13,
+            "max": null
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "MidnightAugmentationBonusEssentia",
+            "expression": "1"
+          },
+          "source": {
+            "source": "moi_w10",
+            "line": null,
+            "rule_id": "35e:moi_w10:feat:midnight_augmentation:midnightaugmentationbonusessentia",
+            "reason": "Magic of Incarnum p. 39"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:moi_w10:feat:midnight_metamagic",
+      "source": "moi_w10",
+      "key": "Midnight Metamagic",
+      "name": "Midnight Metamagic",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "stat": {
+            "stat": "CON",
+            "min": 13,
+            "max": null
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Spellcraft",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "MidnightMetamagicBonusEssentia",
+            "expression": "1"
+          },
+          "source": {
+            "source": "moi_w10",
+            "line": null,
+            "rule_id": "35e:moi_w10:feat:midnight_metamagic:midnightmetamagicbonusessentia",
+            "reason": "Magic of Incarnum p. 39"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:moi_w10:feat:psycarnum_infusion",
+      "source": "moi_w10",
+      "key": "Psycarnum Infusion",
+      "name": "Psycarnum Infusion",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "stat": {
+            "stat": "CON",
+            "min": 13,
+            "max": null
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Concentration",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "PsycarnumInfusionMaxEssentiaActive",
+            "expression": "1"
+          },
+          "source": {
+            "source": "moi_w10",
+            "line": null,
+            "rule_id": "35e:moi_w10:feat:psycarnum_infusion:psycarnuminfusionmaxessentiaactive",
+            "reason": "Magic of Incarnum p. 40"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:ros_w10:feat:mountain_warrior",
+      "source": "ros_w10",
+      "key": "Mountain Warrior",
+      "name": "Mountain Warrior",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Survival",
+                "is_type": false,
+                "min_ranks": 5
+              }
+            ],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "MountainWarriorHighGroundBonus",
+            "expression": "1"
+          },
+          "source": {
+            "source": "ros_w10",
+            "line": null,
+            "rule_id": "35e:ros_w10:feat:mountain_warrior:mountainwarriorhighgroundbonus",
+            "reason": "Races of Stone p. 142"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cw_w10:feat:sharp-shooting",
+      "source": "cw_w10",
+      "key": "Sharp-Shooting",
+      "name": "Sharp-Shooting",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 3
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Point Blank Shot"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Precise Shot"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "SharpShootingCoverBonusDivisor",
+            "expression": "2"
+          },
+          "source": {
+            "source": "cw_w10",
+            "line": null,
+            "rule_id": "35e:cw_w10:feat:sharp-shooting:sharpshootingcoverbonusdivisor",
+            "reason": "Complete Warrior p. 105"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cw_w10:feat:ranged_pin",
+      "source": "cw_w10",
+      "key": "Ranged Pin",
+      "name": "Ranged Pin",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 5
+          }
+        },
+        {
+          "stat": {
+            "stat": "DEX",
+            "min": 15,
+            "max": null
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Point Blank Shot"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Precise Shot"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "RangedPinGrappleActive",
+            "expression": "1"
+          },
+          "source": {
+            "source": "cw_w10",
+            "line": null,
+            "rule_id": "35e:cw_w10:feat:ranged_pin:rangedpingrappleactive",
+            "reason": "Complete Warrior p. 104"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:rotW_w10:feat:able_sniper",
+      "source": "rotW_w10",
+      "key": "Able Sniper",
+      "name": "Able Sniper",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "stat": {
+            "stat": "DEX",
+            "min": 13,
+            "max": null
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Hide",
+                "is_type": false,
+                "min_ranks": 5
+              }
+            ],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "AbleSniperHideAfterSnipingBonus",
+            "expression": "4"
+          },
+          "source": {
+            "source": "rotW_w10",
+            "line": null,
+            "rule_id": "35e:rotW_w10:feat:able_sniper:ablesniperhideaftersnipingbonus",
+            "reason": "Races of the Wild p. 148"
           }
         }
       ],

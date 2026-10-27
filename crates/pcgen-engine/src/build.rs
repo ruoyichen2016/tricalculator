@@ -182,10 +182,7 @@ impl Engine {
                 let caps: Vec<_> = specs
                     .iter()
                     .map(|spec| {
-                        let cap = pcgen_core::skill_rules::max_rank(
-                            d.total_level(),
-                            state.class_skills.contains(&spec.name.to_ascii_lowercase()),
-                        );
+                        let cap = crate::effects::skill_requirement_rank_cap(spec, d, &state);
                         (spec, cap)
                     })
                     .collect();

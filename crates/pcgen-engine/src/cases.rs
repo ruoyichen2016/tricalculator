@@ -92,6 +92,12 @@ impl Engine {
             | "bone-knight-templar"
             | "geometer-elemental-savant"
             | "invisible-scarlet-corsair"
+            | "shadow-adept-wyrm-wizard"
+            | "stormlord-hammer-moradin"
+            | "frostrager-totem-rager"
+            | "cragtop-bow-initiate"
+            | "nightsong-exemplar-infiltrator"
+            | "midnight-wyrm-savant"
             => {
                 let r = self.audit_minmax_case(id)?;
                 (r.title, r.acquisition, r.claims, r.assumptions, "/build")

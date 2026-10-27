@@ -3233,10 +3233,10 @@ fn expanded_base_and_prestige_classes_audit() {
 fn minmax_builds_and_full_classes_audit() {
     let e = engine();
 
-    // Verify total registered PC classes reaches 160 (50 Base + 110 Prestige)
+    // Verify total registered PC classes reaches 170 (50 Base + 120 Prestige)
     assert!(
-        e.pack.classes.len() >= 160,
-        "Expected at least 160 full-level classes in rulepack, found {}",
+        e.pack.classes.len() >= 170,
+        "Expected at least 170 full-level classes in rulepack, found {}",
         e.pack.classes.len()
     );
 
@@ -3246,9 +3246,9 @@ fn minmax_builds_and_full_classes_audit() {
         .filter_map(|entity| e.pack.classes.get(&entity.name))
         .collect();
     assert_eq!(full_classes.iter().filter(|c| !c.is_prestige).count(), 50);
-    assert_eq!(full_classes.iter().filter(|c| c.is_prestige).count(), 110);
+    assert_eq!(full_classes.iter().filter(|c| c.is_prestige).count(), 120);
 
-    // 1. Audit all 82 MinMax Classes across their full level range (1..=max_level)
+    // 1. Audit all 92 MinMax Classes across their full level range (1..=max_level)
     let minmax_classes = [
         ("Spellsword", 10u32, 8u32, true, 10i32, 7i32, 3i32, 7i32),
         ("Dervish", 10, 10, true, 10, 3, 7, 7),
@@ -3332,14 +3332,25 @@ fn minmax_builds_and_full_classes_audit() {
         ("Geometer", 5, 4, true, 2, 1, 1, 4),
         ("Invisible Blade", 5, 6, true, 5, 1, 4, 1),
         ("Scarlet Corsair", 10, 8, true, 10, 3, 7, 3),
+        ("Shadow Adept", 10, 4, true, 5, 3, 3, 7),
+        ("Wyrm Wizard", 10, 6, true, 5, 3, 3, 7),
+        ("Stormlord", 10, 8, true, 7, 7, 3, 7),
+        ("Hammer of Moradin", 10, 10, true, 10, 7, 3, 7),
+        ("Frostrager", 5, 12, true, 5, 4, 1, 1),
+        ("Totem Rager", 10, 10, true, 7, 7, 7, 3),
+        ("Order of the Bow Initiate", 10, 8, true, 10, 3, 7, 7),
+        ("Cragtop Archer", 5, 8, true, 5, 4, 4, 1),
+        ("Nightsong Enforcer", 10, 8, true, 10, 3, 7, 3),
+        ("Exemplar", 10, 6, true, 7, 3, 3, 7),
+
 
 
 
 
     ];
 
-    assert_eq!(minmax_classes.len(), 82);
-    assert_eq!(pcgen_engine::minmax_cases::MinMaxBuildCase::load_all().unwrap().len(), 54);
+    assert_eq!(minmax_classes.len(), 92);
+    assert_eq!(pcgen_engine::minmax_cases::MinMaxBuildCase::load_all().unwrap().len(), 60);
     for (name, max_lvl, hd, is_prestige, expected_bab, expected_fort, expected_ref, expected_will) in minmax_classes {
         let cls = e
             .pack
@@ -3406,7 +3417,7 @@ fn minmax_builds_and_full_classes_audit() {
         }
     }
 
-    // 2. Verify all 129 MinMax Forum Feats are registered in the compiled rulepack
+    // 2. Verify all 141 MinMax Forum Feats are registered in the compiled rulepack
     let minmax_feats = [
         "Devoted Tracker",
         "Sword of the Arcane Order",
@@ -3541,10 +3552,23 @@ fn minmax_builds_and_full_classes_audit() {
         "Staggering Strike",
         "Imperious Command",
         "Dead Eye",
+        "Frozen Berserker",
+        "Blazing Berserker",
+        "Cobalt Rage",
+        "Azure Toughness",
+        "Cobalt Power",
+        "Midnight Augmentation",
+        "Midnight Metamagic",
+        "Psycarnum Infusion",
+        "Mountain Warrior",
+        "Sharp-Shooting",
+        "Ranged Pin",
+        "Able Sniper",
+
 
 
     ];
-    assert_eq!(minmax_feats.len(), 129);
+    assert_eq!(minmax_feats.len(), 141);
     for feat in minmax_feats {
         assert!(
             e.pack
@@ -3555,7 +3579,7 @@ fn minmax_builds_and_full_classes_audit() {
         );
     }
 
-    // 3. Audit all 54 canonical 20-level MinMax Forum Builds end-to-end
+    // 3. Audit all 60 canonical 20-level MinMax Forum Builds end-to-end
     for id in [
         "sorcadin",
         "ubercharger",
@@ -3611,6 +3635,13 @@ fn minmax_builds_and_full_classes_audit() {
         "bone-knight-templar",
         "geometer-elemental-savant",
         "invisible-scarlet-corsair",
+        "shadow-adept-wyrm-wizard",
+        "stormlord-hammer-moradin",
+        "frostrager-totem-rager",
+        "cragtop-bow-initiate",
+        "nightsong-exemplar-infiltrator",
+        "midnight-wyrm-savant",
+
 
 
 
@@ -4422,8 +4453,8 @@ fn wave6_sources_prerequisites_and_boundaries() {
     let e = engine();
     let module: serde_json::Value = serde_json::from_str(include_str!("../../../data/rules/minmax-builds.rules.json")).unwrap();
     let rules = module["rules"].as_array().unwrap();
-    assert_eq!(rules.iter().filter(|r| r["mechanics"]["kind"] == "class").count(), 82);
-    assert_eq!(rules.iter().filter(|r| r["mechanics"]["kind"] == "feat").count(), 129);
+    assert_eq!(rules.iter().filter(|r| r["mechanics"]["kind"] == "class").count(), 92);
+    assert_eq!(rules.iter().filter(|r| r["mechanics"]["kind"] == "feat").count(), 141);
     let new: Vec<_> = rules.iter().filter(|r| r["source"].as_str().unwrap().ends_with("_w6")).collect();
     assert_eq!(new.len(), 22);
     for rule in new {
@@ -5300,4 +5331,336 @@ fn wave9_authorized_flaw_and_divine_philosophy_are_source_scoped() {
     let mut unknown = philosophy.materialized().unwrap();
     unknown.domains = vec!["Unregistered Domain".into()];
     assert!(e.evaluate(&unknown).diagnostics.iter().any(|s|s.contains("unknown domain")), "Wildcard permissions still require registered domains");
+}
+
+#[test]
+fn wave10_build_values_and_historical_entries() {
+    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    use pcgen_core::build::DecisionStatus;
+    let e = engine();
+    {
+        let case = MinMaxBuildCase::load("shadow-adept-wyrm-wizard").unwrap();
+        assert_eq!(case.levels.len(), 20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d = case.character(20);
+        let report = e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(), "shadow-adept-wyrm-wizard: {:?}", report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d| d.status == DecisionStatus::NeedsRuling));
+        let snap = e.evaluate(&d);
+        assert!(snap.diagnostics.is_empty(), "shadow-adept-wyrm-wizard: {:?}", snap.diagnostics);
+        assert_eq!(snap.base_attack_bonus, 9, "shadow-adept-wyrm-wizard");
+        assert_eq!(snap.variables.get("ShadowAdeptDefenseFeatCount"), Some(&3), "shadow-adept-wyrm-wizard: ShadowAdeptDefenseFeatCount");
+        assert_eq!(snap.variables.get("ShadowAdeptShieldOfShadowsACBonus"), Some(&4), "shadow-adept-wyrm-wizard: ShadowAdeptShieldOfShadowsACBonus");
+        assert_eq!(snap.variables.get("ShadowAdeptMetamagicFeatBonus"), Some(&2), "shadow-adept-wyrm-wizard: ShadowAdeptMetamagicFeatBonus");
+        assert_eq!(snap.variables.get("ShadowAdeptShadowDoubleActive"), Some(&1), "shadow-adept-wyrm-wizard: ShadowAdeptShadowDoubleActive");
+        assert_eq!(snap.variables.get("WyrmWizardSpellResearchCount"), Some(&1), "shadow-adept-wyrm-wizard: WyrmWizardSpellResearchCount");
+        assert_eq!(snap.variables.get("WyrmWizardKnowledgeOfTheWyrmBonus"), Some(&5), "shadow-adept-wyrm-wizard: WyrmWizardKnowledgeOfTheWyrmBonus");
+        assert_eq!(snap.variables.get("WyrmWizardDraconicSusurrusDCBonus"), Some(&1), "shadow-adept-wyrm-wizard: WyrmWizardDraconicSusurrusDCBonus");
+        assert_eq!(snap.variables.get("MidnightMetamagicBonusEssentia"), Some(&1), "shadow-adept-wyrm-wizard: MidnightMetamagicBonusEssentia");
+        let mut errors = Vec::new();
+        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(tracks["Wizard"], 19);
+        assert_eq!(snap.caster_levels["Wizard"], 20);
+        assert!(snap.spell_slots["Wizard|9"] > 0);
+    }
+    {
+        let case = MinMaxBuildCase::load("stormlord-hammer-moradin").unwrap();
+        assert_eq!(case.levels.len(), 20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d = case.character(20);
+        let report = e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(), "stormlord-hammer-moradin: {:?}", report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d| d.status == DecisionStatus::NeedsRuling));
+        let snap = e.evaluate(&d);
+        assert!(snap.diagnostics.is_empty(), "stormlord-hammer-moradin: {:?}", snap.diagnostics);
+        assert_eq!(snap.base_attack_bonus, 15, "stormlord-hammer-moradin");
+        assert_eq!(snap.variables.get("StormlordEnhancedJavelinsBonus"), Some(&3), "stormlord-hammer-moradin: StormlordEnhancedJavelinsBonus");
+        assert_eq!(snap.variables.get("StormlordElectricityResistance"), Some(&30), "stormlord-hammer-moradin: StormlordElectricityResistance");
+        assert_eq!(snap.variables.get("StormlordShockingBurstJavelinActive"), Some(&1), "stormlord-hammer-moradin: StormlordShockingBurstJavelinActive");
+        assert_eq!(snap.variables.get("StormlordStormOfElementalFuryActive"), Some(&1), "stormlord-hammer-moradin: StormlordStormOfElementalFuryActive");
+        assert_eq!(snap.variables.get("HammerOfMoradinHammerReturnActive"), Some(&1), "stormlord-hammer-moradin: HammerOfMoradinHammerReturnActive");
+        assert_eq!(snap.variables.get("HammerOfMoradinPowerfulGripBonus"), Some(&1), "stormlord-hammer-moradin: HammerOfMoradinPowerfulGripBonus");
+        assert_eq!(snap.variables.get("HammerOfMoradinDamageReduction"), Some(&5), "stormlord-hammer-moradin: HammerOfMoradinDamageReduction");
+        let mut errors = Vec::new();
+        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(tracks["Cleric"], 15);
+        assert_eq!(snap.caster_levels["Cleric"], 19);
+        assert!(snap.spell_slots["Cleric|8"] > 0);
+    }
+    {
+        let case = MinMaxBuildCase::load("frostrager-totem-rager").unwrap();
+        assert_eq!(case.levels.len(), 20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d = case.character(20);
+        let report = e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(), "frostrager-totem-rager: {:?}", report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d| d.status == DecisionStatus::NeedsRuling));
+        let snap = e.evaluate(&d);
+        assert!(snap.diagnostics.is_empty(), "frostrager-totem-rager: {:?}", snap.diagnostics);
+        assert_eq!(snap.base_attack_bonus, 17, "frostrager-totem-rager");
+        assert_eq!(snap.variables.get("FrostragerOneTwoPunchExtraAttack"), Some(&1), "frostrager-totem-rager: FrostragerOneTwoPunchExtraAttack");
+        assert_eq!(snap.variables.get("FrostragerColdDamageDice"), Some(&2), "frostrager-totem-rager: FrostragerColdDamageDice");
+        assert_eq!(snap.variables.get("FrostragerNaturalArmorBonus"), Some(&6), "frostrager-totem-rager: FrostragerNaturalArmorBonus");
+        assert_eq!(snap.variables.get("FrostragerRendActive"), Some(&1), "frostrager-totem-rager: FrostragerRendActive");
+        assert_eq!(snap.variables.get("TotemRagerCobaltRageBonusEssentia"), Some(&3), "frostrager-totem-rager: TotemRagerCobaltRageBonusEssentia");
+        assert_eq!(snap.variables.get("TotemRagerExtraRageUses"), Some(&2), "frostrager-totem-rager: TotemRagerExtraRageUses");
+        assert_eq!(snap.variables.get("TotemRagerDamageReduction"), Some(&2), "frostrager-totem-rager: TotemRagerDamageReduction");
+        assert_eq!(snap.variables.get("TotemRagerTotemChakraBindTier"), Some(&3), "frostrager-totem-rager: TotemRagerTotemChakraBindTier");
+        assert_eq!(snap.variables.get("FrozenBerserkerColdSubtypeActive"), Some(&1), "frostrager-totem-rager: FrozenBerserkerColdSubtypeActive");
+        assert_eq!(snap.variables.get("BlazingBerserkerFireSubtypeActive"), Some(&1), "frostrager-totem-rager: BlazingBerserkerFireSubtypeActive");
+        assert_eq!(snap.variables.get("CobaltRageBonusEssentia"), Some(&1), "frostrager-totem-rager: CobaltRageBonusEssentia");
+        assert_eq!(snap.variables.get("AzureToughnessBonusEssentia"), Some(&1), "frostrager-totem-rager: AzureToughnessBonusEssentia");
+        assert_eq!(snap.variables.get("CobaltPowerBonusEssentia"), Some(&1), "frostrager-totem-rager: CobaltPowerBonusEssentia");
+    }
+    {
+        let case = MinMaxBuildCase::load("cragtop-bow-initiate").unwrap();
+        assert_eq!(case.levels.len(), 20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d = case.character(20);
+        let report = e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(), "cragtop-bow-initiate: {:?}", report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d| d.status == DecisionStatus::NeedsRuling));
+        let snap = e.evaluate(&d);
+        assert!(snap.diagnostics.is_empty(), "cragtop-bow-initiate: {:?}", snap.diagnostics);
+        assert_eq!(snap.base_attack_bonus, 20, "cragtop-bow-initiate");
+        assert_eq!(snap.variables.get("OrderOfTheBowRangedPrecisionDice"), Some(&5), "cragtop-bow-initiate: OrderOfTheBowRangedPrecisionDice");
+        assert_eq!(snap.variables.get("OrderOfTheBowCloseCombatShotNoAoO"), Some(&1), "cragtop-bow-initiate: OrderOfTheBowCloseCombatShotNoAoO");
+        assert_eq!(snap.variables.get("OrderOfTheBowExtendedPrecisionFeet"), Some(&30), "cragtop-bow-initiate: OrderOfTheBowExtendedPrecisionFeet");
+        assert_eq!(snap.variables.get("CragtopArcherMountainSightPenaltyDivisor"), Some(&2), "cragtop-bow-initiate: CragtopArcherMountainSightPenaltyDivisor");
+        assert_eq!(snap.variables.get("CragtopArcherArcingShotMaxRangeIncrements"), Some(&15), "cragtop-bow-initiate: CragtopArcherArcingShotMaxRangeIncrements");
+        assert_eq!(snap.variables.get("CragtopArcherHorizonShotActive"), Some(&1), "cragtop-bow-initiate: CragtopArcherHorizonShotActive");
+        assert_eq!(snap.variables.get("CragtopArcherStrikeFromTheSkyDice"), Some(&2), "cragtop-bow-initiate: CragtopArcherStrikeFromTheSkyDice");
+        assert_eq!(snap.variables.get("MountainWarriorHighGroundBonus"), Some(&1), "cragtop-bow-initiate: MountainWarriorHighGroundBonus");
+        assert_eq!(snap.variables.get("SharpShootingCoverBonusDivisor"), Some(&2), "cragtop-bow-initiate: SharpShootingCoverBonusDivisor");
+        assert_eq!(snap.variables.get("RangedPinGrappleActive"), Some(&1), "cragtop-bow-initiate: RangedPinGrappleActive");
+    }
+    {
+        let case = MinMaxBuildCase::load("nightsong-exemplar-infiltrator").unwrap();
+        assert_eq!(case.levels.len(), 20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d = case.character(20);
+        let report = e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(), "nightsong-exemplar-infiltrator: {:?}", report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d| d.status == DecisionStatus::NeedsRuling));
+        let snap = e.evaluate(&d);
+        assert!(snap.diagnostics.is_empty(), "nightsong-exemplar-infiltrator: {:?}", snap.diagnostics);
+        assert_eq!(snap.base_attack_bonus, 16, "nightsong-exemplar-infiltrator");
+        assert_eq!(snap.variables.get("NightsongEnforcerSneakAttackDice"), Some(&3), "nightsong-exemplar-infiltrator: NightsongEnforcerSneakAttackDice");
+        assert_eq!(snap.variables.get("NightsongEnforcerTeamworkBonus"), Some(&4), "nightsong-exemplar-infiltrator: NightsongEnforcerTeamworkBonus");
+        assert_eq!(snap.variables.get("NightsongEnforcerOpportunistActive"), Some(&1), "nightsong-exemplar-infiltrator: NightsongEnforcerOpportunistActive");
+        assert_eq!(snap.variables.get("ExemplarSkillArtistryCount"), Some(&2), "nightsong-exemplar-infiltrator: ExemplarSkillArtistryCount");
+        assert_eq!(snap.variables.get("ExemplarSkillMasteryCount"), Some(&5), "nightsong-exemplar-infiltrator: ExemplarSkillMasteryCount");
+        assert_eq!(snap.variables.get("ExemplarLendTalentShareBonus"), Some(&2), "nightsong-exemplar-infiltrator: ExemplarLendTalentShareBonus");
+        assert_eq!(snap.variables.get("ExemplarBonusFeats"), Some(&1), "nightsong-exemplar-infiltrator: ExemplarBonusFeats");
+        assert_eq!(snap.variables.get("ExemplarIntellectualAgilityBonus"), Some(&1), "nightsong-exemplar-infiltrator: ExemplarIntellectualAgilityBonus");
+        assert_eq!(snap.variables.get("AbleSniperHideAfterSnipingBonus"), Some(&4), "nightsong-exemplar-infiltrator: AbleSniperHideAfterSnipingBonus");
+    }
+    {
+        let case = MinMaxBuildCase::load("midnight-wyrm-savant").unwrap();
+        assert_eq!(case.levels.len(), 20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d = case.character(20);
+        let report = e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(), "midnight-wyrm-savant: {:?}", report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d| d.status == DecisionStatus::NeedsRuling));
+        let snap = e.evaluate(&d);
+        assert!(snap.diagnostics.is_empty(), "midnight-wyrm-savant: {:?}", snap.diagnostics);
+        assert_eq!(snap.base_attack_bonus, 10, "midnight-wyrm-savant");
+        assert_eq!(snap.variables.get("WyrmWizardSpellResearchCount"), Some(&3), "midnight-wyrm-savant: WyrmWizardSpellResearchCount");
+        assert_eq!(snap.variables.get("WyrmWizardKnowledgeOfTheWyrmBonus"), Some(&10), "midnight-wyrm-savant: WyrmWizardKnowledgeOfTheWyrmBonus");
+        assert_eq!(snap.variables.get("WyrmWizardDraconicSusurrusDCBonus"), Some(&2), "midnight-wyrm-savant: WyrmWizardDraconicSusurrusDCBonus");
+        assert_eq!(snap.variables.get("WyrmWizardSurgeOfSorceryNoMaterialCost"), Some(&1), "midnight-wyrm-savant: WyrmWizardSurgeOfSorceryNoMaterialCost");
+        assert_eq!(snap.variables.get("ShadowAdeptDefenseFeatCount"), Some(&3), "midnight-wyrm-savant: ShadowAdeptDefenseFeatCount");
+        assert_eq!(snap.variables.get("ShadowAdeptShieldOfShadowsACBonus"), Some(&2), "midnight-wyrm-savant: ShadowAdeptShieldOfShadowsACBonus");
+        assert_eq!(snap.variables.get("MidnightMetamagicBonusEssentia"), Some(&1), "midnight-wyrm-savant: MidnightMetamagicBonusEssentia");
+        assert_eq!(snap.variables.get("MidnightAugmentationBonusEssentia"), Some(&1), "midnight-wyrm-savant: MidnightAugmentationBonusEssentia");
+        assert_eq!(snap.variables.get("PsycarnumInfusionMaxEssentiaActive"), Some(&1), "midnight-wyrm-savant: PsycarnumInfusionMaxEssentiaActive");
+        assert_eq!(snap.variables.get("AzureToughnessBonusEssentia"), Some(&1), "midnight-wyrm-savant: AzureToughnessBonusEssentia");
+        let mut errors = Vec::new();
+        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(tracks["Wizard"], 18);
+        assert_eq!(snap.caster_levels["Wizard"], 20);
+        assert!(snap.spell_slots["Wizard|9"] > 0);
+    }
+    for (id, before, class) in [
+        ("shadow-adept-wyrm-wizard",5,"Shadow Adept"),
+        ("shadow-adept-wyrm-wizard",15,"Wyrm Wizard"),
+        ("stormlord-hammer-moradin",5,"Stormlord"),
+        ("stormlord-hammer-moradin",15,"Hammer of Moradin"),
+        ("frostrager-totem-rager",7,"Frostrager"),
+        ("frostrager-totem-rager",12,"Totem Rager"),
+        ("cragtop-bow-initiate",6,"Order of the Bow Initiate"),
+        ("cragtop-bow-initiate",15,"Cragtop Archer"),
+        ("nightsong-exemplar-infiltrator",7,"Nightsong Enforcer"),
+        ("nightsong-exemplar-infiltrator",15,"Exemplar"),
+        ("midnight-wyrm-savant",6,"Wyrm Wizard"),
+        ("midnight-wyrm-savant",16,"Shadow Adept"),
+    ] {
+        let d = MinMaxBuildCase::load(id).unwrap().character(before);
+        let prior = d.build_at(before, d.build_history.as_ref().unwrap().events.len()).unwrap();
+        let report = e.class_entry(&prior, class, None).unwrap_or_else(|err| panic!("{id} -> {class}: {err}"));
+        assert!(report.qualified && report.requirements_met && !report.conditional, "{id} -> {class}: {report:?}");
+        assert!(!report.checks.is_empty());
+        assert!(report.checks.iter().all(|c| c.satisfied == Some(true)), "{id} -> {class}: {report:?}");
+    }
+}
+
+#[test]
+fn wave10_feature_thresholds_and_casting_schedules() {
+    let e = engine();
+    for (class, variable, milestones) in [
+        ("Shadow Adept", "ShadowAdeptDefenseFeatCount", vec![(1,3),(10,3)]),
+        ("Shadow Adept", "ShadowAdeptShieldOfShadowsACBonus", vec![(1,0),(2,2),(7,2),(8,4)]),
+        ("Shadow Adept", "ShadowAdeptMetamagicFeatBonus", vec![(4,0),(5,1),(9,1),(10,2)]),
+        ("Shadow Adept", "ShadowAdeptShadowDoubleActive", vec![(9,0),(10,1)]),
+        ("Wyrm Wizard", "WyrmWizardSpellResearchCount", vec![(1,0),(2,1),(5,1),(6,2),(9,2),(10,3)]),
+        ("Wyrm Wizard", "WyrmWizardKnowledgeOfTheWyrmBonus", vec![(1,1),(10,10)]),
+        ("Wyrm Wizard", "WyrmWizardDraconicSusurrusDCBonus", vec![(2,0),(3,1),(8,1),(9,2)]),
+        ("Wyrm Wizard", "WyrmWizardSurgeOfSorceryNoMaterialCost", vec![(9,0),(10,1)]),
+        ("Stormlord", "StormlordEnhancedJavelinsBonus", vec![(1,1),(4,1),(5,2),(8,2),(9,3)]),
+        ("Stormlord", "StormlordElectricityResistance", vec![(1,0),(2,10),(6,10),(7,20),(8,20),(9,30)]),
+        ("Stormlord", "StormlordShockingBurstJavelinActive", vec![(5,0),(6,1)]),
+        ("Stormlord", "StormlordStormOfElementalFuryActive", vec![(9,0),(10,1)]),
+        ("Hammer of Moradin", "HammerOfMoradinHammerReturnActive", vec![(1,1),(10,1)]),
+        ("Hammer of Moradin", "HammerOfMoradinPowerfulGripBonus", vec![(1,0),(2,1)]),
+        ("Hammer of Moradin", "HammerOfMoradinDamageReduction", vec![(3,0),(4,5),(7,5),(8,10)]),
+        ("Hammer of Moradin", "HammerOfMoradinThunderStrikeActive", vec![(9,0),(10,1)]),
+        ("Frostrager", "FrostragerOneTwoPunchExtraAttack", vec![(1,0),(2,1)]),
+        ("Frostrager", "FrostragerColdDamageDice", vec![(1,1),(3,1),(4,2)]),
+        ("Frostrager", "FrostragerNaturalArmorBonus", vec![(1,4),(3,4),(4,6)]),
+        ("Frostrager", "FrostragerRendActive", vec![(4,0),(5,1)]),
+        ("Totem Rager", "TotemRagerCobaltRageBonusEssentia", vec![(1,1),(3,1),(4,2),(6,2),(7,3),(9,3),(10,4)]),
+        ("Totem Rager", "TotemRagerExtraRageUses", vec![(1,0),(2,1),(5,1),(6,2),(9,2),(10,3)]),
+        ("Totem Rager", "TotemRagerDamageReduction", vec![(2,0),(3,1),(5,1),(6,2),(8,2),(9,3)]),
+        ("Totem Rager", "TotemRagerTotemChakraBindTier", vec![(1,0),(2,1),(4,1),(5,2),(7,2),(8,3)]),
+        ("Order of the Bow Initiate", "OrderOfTheBowRangedPrecisionDice", vec![(1,1),(2,1),(3,2),(5,3),(7,4),(9,5),(10,5)]),
+        ("Order of the Bow Initiate", "OrderOfTheBowCloseCombatShotNoAoO", vec![(1,0),(2,1)]),
+        ("Order of the Bow Initiate", "OrderOfTheBowExtendedPrecisionFeet", vec![(1,30),(9,30),(10,60)]),
+        ("Cragtop Archer", "CragtopArcherMountainSightPenaltyDivisor", vec![(1,2),(5,2)]),
+        ("Cragtop Archer", "CragtopArcherArcingShotMaxRangeIncrements", vec![(2,10),(3,15)]),
+        ("Cragtop Archer", "CragtopArcherHorizonShotActive", vec![(3,0),(4,1)]),
+        ("Cragtop Archer", "CragtopArcherStrikeFromTheSkyDice", vec![(4,0),(5,2)]),
+        ("Nightsong Enforcer", "NightsongEnforcerSneakAttackDice", vec![(1,1),(3,1),(4,2),(6,2),(7,3),(9,3),(10,4)]),
+        ("Nightsong Enforcer", "NightsongEnforcerTeamworkBonus", vec![(1,0),(2,2),(5,2),(6,4)]),
+        ("Nightsong Enforcer", "NightsongEnforcerOpportunistActive", vec![(7,0),(8,1)]),
+        ("Exemplar", "ExemplarSkillArtistryCount", vec![(1,1),(3,1),(4,2),(6,2),(7,3),(9,3),(10,4)]),
+        ("Exemplar", "ExemplarSkillMasteryCount", vec![(1,1),(10,10)]),
+        ("Exemplar", "ExemplarLendTalentShareBonus", vec![(1,0),(2,2),(7,2),(8,4)]),
+        ("Exemplar", "ExemplarBonusFeats", vec![(2,0),(3,1),(5,1),(6,2),(8,2),(9,3)]),
+        ("Exemplar", "ExemplarIntellectualAgilityBonus", vec![(4,0),(5,1)]),
+    ] {
+        for (level, expected) in milestones {
+            assert_eq!(e.evaluate(&character(class, level)).variables.get(variable), Some(&expected), "{class} L{level}: {variable}");
+        }
+    }
+    for (class, levels, scope) in [
+        ("Shadow Adept", (1..=10).collect(), "SPELLCASTER"),
+        ("Wyrm Wizard", vec![1,3,4,5,7,8,9,10], "Arcane"),
+        ("Stormlord", (1..=10).collect(), "Divine"),
+    ] {
+        let advances = &e.pack.classes[class].level_spellcaster_advance;
+        assert_eq!(advances.keys().copied().collect::<Vec<_>>(), levels, "{class}");
+        assert!(advances.values().all(|ss| ss.len() == 1 && ss[0].eq_ignore_ascii_case(scope)), "{class}");
+    }
+    for class in ["Hammer of Moradin", "Frostrager", "Totem Rager", "Order of the Bow Initiate", "Cragtop Archer", "Nightsong Enforcer", "Exemplar"] {
+        assert!(e.pack.classes[class].level_spellcaster_advance.is_empty(), "{class}");
+    }
+}
+
+#[test]
+fn wave10_sources_grants_essentia_and_entry_boundaries() {
+    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    let e = engine();
+    let module: serde_json::Value = serde_json::from_str(include_str!("../../../data/rules/minmax-builds.rules.json")).unwrap();
+    let wave: Vec<_> = module["rules"].as_array().unwrap().iter().filter(|r| r["source"].as_str().is_some_and(|s| s.ends_with("_w10"))).collect();
+    assert_eq!(wave.len(), 22);
+    assert_eq!(wave.iter().filter(|r| r["mechanics"]["kind"] == "class").count(), 10);
+    for source in ["pgtf_w10","dm_w10","cd_w10","fb_w10","moi_w10","cw_w10","ros_w10","cad_w10","cs_w10","rotW_w10","ss_w10"] {
+        assert!(!module["sources"][source]["locator"].as_str().unwrap().is_empty());
+    }
+    let directory = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/rules");
+    for rule in wave {
+        let name = rule["name"].as_str().unwrap();
+        assert_eq!(rule["replaces_base"], false, "{name}");
+        let mut count = 0;
+        for entry in std::fs::read_dir(&directory).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|s| s == "json") {
+                let doc: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+                count += doc["rules"].as_array().map(|rs| rs.iter().filter(|r| r["name"] == name && r["mechanics"]["kind"] == rule["mechanics"]["kind"]).count()).unwrap_or(0);
+                if rule["mechanics"]["kind"] == "class" { count += usize::from(doc["class_profiles"].get(name).is_some()); }
+            }
+        }
+        assert_eq!(count,1,"{name} unique registration");
+        for entry in std::fs::read_dir(directory.join("../../../raw/pcgen-master/data/35e/wizards_of_the_coast/rsrd/basics")).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|s| s == "lst") {
+                for line in std::fs::read_to_string(path).unwrap().lines().filter(|l| !l.starts_with('#')) {
+                    assert!(!line.split('\t').next().unwrap_or("").trim_start_matches("CLASS:").eq_ignore_ascii_case(name),"{name} SRD collision");
+                }
+            }
+        }
+    }
+    let case = MinMaxBuildCase::load("shadow-adept-wyrm-wizard").unwrap();
+    for level in [5,6] {
+        let d = case.character(level);
+        let state = pcgen_engine::apply_effects(&e.pack, &d);
+        for feat in ["Insidious Magic","Pernicious Magic","Tenacious Magic"] {
+            let entity = e.pack.entities.iter().find(|entity| entity.name == feat).unwrap();
+            assert_eq!(state.active_abilities.contains(&entity.id.key),level==6,"{feat} is an actual level-one class grant");
+            assert!(!case.feats.iter().any(|(_,name)|name == feat));
+        }
+    }
+    for (id, expected_pool) in [("shadow-adept-wyrm-wizard",1),("midnight-wyrm-savant",3),("frostrager-totem-rager",6)] {
+        let d = MinMaxBuildCase::load(id).unwrap().character(20).materialized().unwrap();
+        let snapshot = e.incarnum_snapshot(&d,&Default::default());
+        assert!(snapshot.errors.is_empty(),"{id}: {:?}",snapshot.errors);
+        assert_eq!(snapshot.pool,expected_pool,"{id}: permanent feat points only; no temporary rage or infusion duplication");
+    }
+    let mut invalid = MinMaxBuildCase::load("midnight-wyrm-savant").unwrap().character(20).materialized().unwrap();
+    invalid.stats.insert("CON".into(),12);
+    assert!(e.incarnum_snapshot(&invalid,&Default::default()).errors.iter().any(|s|s.contains("CON 13")));
+    let d = MinMaxBuildCase::load("nightsong-exemplar-infiltrator").unwrap().character(15);
+    let mut prior = d.build_at(15,d.build_history.as_ref().unwrap().events.len()).unwrap();
+    prior.skills.remove("Hide");
+    prior.skills.insert("Diplomacy".into(),13.0);
+    assert!(e.class_entry(&prior,"Exemplar",None).unwrap().qualified,"Any real thirteen-rank skill can qualify");
+    prior.skills.insert("Diplomacy".into(),12.0);
+    assert!(!e.class_entry(&prior,"Exemplar",None).unwrap().qualified);
+    let d = MinMaxBuildCase::load("nightsong-exemplar-infiltrator").unwrap().character(9);
+    let mut prior = d.build_at(9,d.build_history.as_ref().unwrap().events.len()).unwrap();
+    prior.skills.remove("Hide");
+    prior.skills.insert("Diplomacy".into(),13.0);
+    assert!(!e.class_entry(&prior,"Exemplar",None).unwrap().qualified,"A real thirteen-rank skill cannot exceed the level-nine cap of twelve");
+    let mut low_fort = character("Wizard",5);
+    low_fort.abilities.push(("FEAT".into(),"Great Fortitude".into()));
+    let report = e.class_entry(&low_fort,"Stormlord",None).unwrap();
+    assert_eq!(report.checks.iter().find(|c|c.requirement.contains("BaseSave")).unwrap().satisfied,Some(false),"Great Fortitude is not base Fortitude");
+}
+
+#[test]
+fn all_sixty_minmax_reports_and_recorded_history_frames_remain_auditable() {
+    use pcgen_core::build::{Acquisition, BuildEvent, BuildHistory};
+    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    let e = engine();
+    let cases = MinMaxBuildCase::load_all().unwrap();
+    assert_eq!(cases.len(),60);
+    for (id, case) in cases {
+        let report = e.audit_minmax_case(&id).unwrap();
+        assert!(report.acquisition.errors().is_empty(),"{id}: {:?}",report.acquisition.errors());
+        let mut d = case.character(20);
+        if d.build_history.is_none() {
+            // Match audit_sequence's incomplete-history adapter exactly: never
+            // invent earlier skill, spell, choice, or regional evidence.
+            d.build_history = Some(BuildHistory { initial_stats: case.stats.clone(), initial_alignment: case.alignment.clone(), recorded_through:0,
+                events:case.feats.iter().map(|(level,name)|BuildEvent {level:*level,action:Acquisition::Feat {name:name.clone()}}).collect() });
+        }
+        for level in 1..=20 {
+            let prior = d.build_at(level,d.build_history.as_ref().unwrap().events.len()).unwrap_or_else(|err|panic!("{id} L{level}: {err}"));
+            assert_eq!(prior.total_level(),level,"{id}");
+        }
+    }
 }

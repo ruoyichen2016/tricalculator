@@ -122,6 +122,15 @@ impl Engine {
             s.errors
                 .push("Bonus Essentia is not repeatable; its benefit is counted once".into());
         }
+        // Permanent grants share the same pool. Temporary rage/infusion
+        // counters deliberately do not become unconditional essentia.
+        let state = crate::apply_effects(&self.pack, d);
+        let permanent = ["CobaltRageBonusEssentia", "AzureToughnessBonusEssentia", "CobaltPowerBonusEssentia", "MidnightAugmentationBonusEssentia", "MidnightMetamagicBonusEssentia"]
+            .iter().map(|name| state.variables.get(*name).copied().unwrap_or(0).max(0) as u32).sum::<u32>();
+        if permanent > 0 {
+            if con < 13 { s.errors.push("Incarnum bonus-essentia feats require CON 13".into()); }
+            else { s.pool += permanent; }
+        }
         let shaped: BTreeSet<String> = l.shaped.iter().cloned().collect();
         if shaped.len() != l.shaped.len() {
             s.errors.push("A soulmeld cannot be shaped twice".into());

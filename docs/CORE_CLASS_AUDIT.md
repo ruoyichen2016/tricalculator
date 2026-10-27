@@ -44,7 +44,7 @@ Every base class or prestige class added to the native rules database (`data/rul
 
 ---
 
-## 3. Verified Prestige Classes Inventory (110 Prestige Classes — Total 160 Full-Level Classes)
+## 3. Verified Prestige Classes Inventory (120 Prestige Classes — Total 170 Full-Level Classes)
 
 | Sourcebook | Prestige Classes | Rule Module | Status |
 |---|---|---|---|
@@ -146,7 +146,22 @@ Wave 9 registers ten further unique prestige classes: **50 base + 110 prestige =
 | Complete Warrior p. 44 | Invisible Blade | 1–5 | None |
 | Stormwrack p. 65 | Scarlet Corsair | 1–10 | None |
 
-## 4. Verified MinMax Forum / CharOp 20-Level Builds & Feats (54 Canonical Builds + 3 Diagnostic Cases)
+Wave 10 brings the current verified inventory to **50 base + 120 prestige = 170 full-level classes**, **92 MinMax module classes**, **141 unique MinMax feats**, and **60 canonical twenty-level builds + 3 diagnostic cases = 63 cases**. All ten new classes and twelve feats use `replaces_base: false` and sourced locators.
+
+| Source | New class | Levels | Advancement schedule |
+|---|---|---|---|
+| Player's Guide to Faerun p. 71 | Shadow Adept | 1–10 | any: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 |
+| Dragon Magic p. 55 | Wyrm Wizard | 1–10 | arcane: 1, 3, 4, 5, 7, 8, 9, 10 |
+| Complete Divine p. 65 | Stormlord | 1–10 | divine: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 |
+| Player's Guide to Faerun p. 57 | Hammer of Moradin | 1–10 | None |
+| Frostburn p. 60 | Frostrager | 1–5 | None |
+| Magic of Incarnum p. 155 | Totem Rager | 1–10 | None |
+| Complete Warrior p. 68 | Order of the Bow Initiate | 1–10 | None |
+| Races of Stone p. 101 | Cragtop Archer | 1–5 | None |
+| Complete Adventurer p. 69 | Nightsong Enforcer | 1–10 | None |
+| Complete Adventurer p. 44 | Exemplar | 1–10 | None |
+
+## 4. Verified MinMax Forum / CharOp 20-Level Builds & Feats (60 Canonical Builds + 3 Diagnostic Cases)
 
 | Case ID | Build Name & 20-Level Progression | Key Mechanics & Feats Audited | Status |
 |---|---|---|---|
@@ -204,6 +219,12 @@ Wave 9 registers ten further unique prestige classes: **50 base + 110 prestige =
 | `bone-knight-templar` | `Paladin 2 / Cleric 4 / Pious Templar 4 / Bone Knight 10` | BAB +16; Cleric progression 13 / CL 17, seventh-level slots; mettle, DR 1, banner +2, undead immunity and death-strike flags | Bounded numerical and historical entry audit |
 | `geometer-elemental-savant` | `Wizard 5 / Elemental Savant 10 / Geometer 5` | BAB +9; Wizard progression 18 / CL 20, ninth-level slots; resistance 20, focus +2, penetration +4 and single-page glyph flags | Bounded numerical and historical entry audit |
 | `invisible-scarlet-corsair` | `Rogue 3 / Fighter 2 / Invisible Blade 5 / Scarlet Corsair 10` | BAB +19; dagger sneak attack 3d6, corsair sneak attack 3d6, Craven +20, free feint and fear flags | Bounded numerical and historical entry audit |
+| `shadow-adept-wyrm-wizard` | `Wizard 5 / Shadow Adept 10 / Wyrm Wizard 5` | ShadowAdeptDefenseFeatCount = 3; ShadowAdeptShieldOfShadowsACBonus = 4; ShadowAdeptMetamagicFeatBonus = 2 | Historical entries and numerical thresholds verified |
+| `stormlord-hammer-moradin` | `Cleric 5 / Stormlord 10 / Hammer of Moradin 5` | StormlordEnhancedJavelinsBonus = 3; StormlordElectricityResistance = 30; StormlordShockingBurstJavelinActive = 1 | Historical entries and numerical thresholds verified |
+| `frostrager-totem-rager` | `Barbarian 3 / Totemist 4 / Frostrager 5 / Totem Rager 8` | FrostragerOneTwoPunchExtraAttack = 1; FrostragerColdDamageDice = 2; FrostragerNaturalArmorBonus = 6 | Historical entries and numerical thresholds verified |
+| `cragtop-bow-initiate` | `Ranger 6 / Order of the Bow Initiate 9 / Cragtop Archer 5` | OrderOfTheBowRangedPrecisionDice = 5; OrderOfTheBowCloseCombatShotNoAoO = 1; OrderOfTheBowExtendedPrecisionFeet = 30 | Historical entries and numerical thresholds verified |
+| `nightsong-exemplar-infiltrator` | `Rogue 7 / Nightsong Enforcer 8 / Exemplar 5` | NightsongEnforcerSneakAttackDice = 3; NightsongEnforcerTeamworkBonus = 4; NightsongEnforcerOpportunistActive = 1 | Historical entries and numerical thresholds verified |
+| `midnight-wyrm-savant` | `Wizard 6 / Wyrm Wizard 10 / Shadow Adept 4` | WyrmWizardSpellResearchCount = 3; WyrmWizardKnowledgeOfTheWyrmBonus = 10; WyrmWizardDraconicSusurrusDCBonus = 2 | Historical entries and numerical thresholds verified |
 | `joker` | **The Joker** (Diagnostic Counterexample) | Rejects arcane-only prestige advancements targeting divine Favored Soul | Verified (`joker_case`) |
 | `shadow-pounce` | **Shadow Pounce** (Crinti / Ruby Knight Vindicator) | Evaluates Shadow Pounce + Divine Impetus action economy | Verified (`martial_case`) |
 | `warforged-umbral` | **Warforged Umbral Disciple** | Evaluates Incarnum essentia pool & multiclass BAB | Verified (`incarnum_case`) |
@@ -274,3 +295,19 @@ Boundary: Monk and Tashalatora stacking, held-ray delivery, rune crafting and co
 Runescarred feat allocation: the specified eight feats also need Improved Bull Rush to qualify for Shock Trooper, exceeding the eight ordinary Human twenty-level feat slots. The user authorized one explicitly recorded UA flaw: Inattentive is selected at creation in the existing Flaw pool, grants one ordinary feat slot and applies its −4 Listen and Spot penalties. Improved Bull Rush is recorded before Shock Trooper; all nine requested/supporting ordinary feats fit the resulting nine slots. No prerequisite waiver is granted.
 
 Tests cover all 82 module class level tables, 129 feat registrations, 54 case summaries, every requested class-feature threshold and advancement schedule, unique source registration and SRD-basics collision checks, historical entries, and native Web class and case rendering. Full skill-point expenditure, spellbook costs and open-world feature execution retain the existing bounded coverage limits.
+
+### Wave 10 qualification, sources and boundaries
+
+The ten new prestige profiles preserve the objective's exact chassis, prerequisites, formulas and advancement schedules. Every level row includes sourced coverage and a `Boundary:` note. These are the requested campaign profiles; passing their modeled gates does not certify omitted printed regional, racial, deity or special-training restrictions. The requested `cs_w10` source key is registered but has no standalone rule assigned in this batch; Blazing Berserker additionally registers its Sandstorm source.
+
+All six new cases have recorded skill increments, feat acquisitions and required spell learning. Tests reconstruct all twelve initial prestige entries with `build_at` and require every modeled entry predicate to be positively satisfied. Shadow Adept automatically grants Insidious Magic, Pernicious Magic and Tenacious Magic at class level one; its level-five and level-ten metamagic awards have a restricted feat pool. Ranger two's recorded archery style grants Rapid Shot. Those class awards do not consume ordinary feat slots.
+
+Exemplar's thirteen-rank prerequisite accepts any actual registered skill through `TYPE.ALL`. Both qualification and history replay enforce the selected skill's actual class/cross-class rank cap; an invented skill or an excessive rank total does not establish entry. Stormlord checks base Fortitude, so Great Fortitude does not substitute for its base-save prerequisite.
+
+The five permanent incarnum feat grants contribute once each to the shared essentia pool. Tests verify pools of one, three and six in the relevant new cases and reject insufficient Constitution. Totem Rager's requested temporary rage essentia and Psycarnum Infusion's activation flag do not create duplicate permanent points.
+
+Boundary: Totem Rager's requested feature counters do not advance the separate Totemist meldshaping table; actual binds, rage activation, opposing subtypes, unarmed hits and rend require subsystem choices and encounter context.
+
+Boundary: Off-list spell research, metamagic allocations, psionic focus and powers, Shadow Weave shields and doubles, religious ordination, javelin and hammer equipment, storm effects, terrain and range, pin grapples, precision attack actions, skill mastery selections and lent-talent targets require explicit character choices and encounter resolution.
+
+Verification covers all 92 module class tables, 141 feat registrations, 60 case summaries and case audits, recorded history frames at levels one through twenty, all new feature thresholds and casting schedules, unique sources against native rules and SRD basics, and native Web rendering. Historical entry proof is complete for the twelve new prestige entries; older approved Needs Ruling cases and missing legacy acquisition evidence retain their explicit limits. Replaying a legacy feat-only history does not invent missing skill, spell or choice evidence or certify every earlier entry. Full skill-point expenditure and spellbook costs retain existing bounded coverage limits.

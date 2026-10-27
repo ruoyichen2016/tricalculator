@@ -2381,6 +2381,14 @@ fn class_spec_holds(
     }
 }
 
+/// Maximum possible rank of a real candidate for a named or typed skill prerequisite.
+pub(crate) fn skill_requirement_rank_cap(spec: &pcgen_core::SkillRequirement, draft: &CharacterDraft, state: &EffectState) -> f64 {
+    let cap = |name: &str| pcgen_core::skill_rules::max_rank(draft.total_level(), state.class_skills.contains(&name.to_ascii_lowercase()));
+    if spec.is_type {
+        state.skill_types.get(&spec.name.to_ascii_lowercase()).map(|skills| skills.iter().map(|name| cap(name)).fold(0.0, f64::max)).unwrap_or(0.0)
+    } else { cap(&spec.name) }
+}
+
 /// What a `PREABILITY` needs to know about an ability.
 #[derive(Debug, Clone, Default)]
 pub struct AbilityTraits {
@@ -3596,6 +3604,8 @@ fn class_progression_for<'a>(
 fn skill_type_index(pack: &CompiledRulePack) -> BTreeMap<String, Vec<String>> {
     let mut skill_types: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for definition in pack.skills.values() {
+        // Universal selector for prerequisites such as Exemplar's any skill.
+        skill_types.entry("all".into()).or_default().extend([definition.id.clone(), definition.name.clone()]);
         for tag in &definition.type_tags {
             let entry = skill_types.entry(tag.to_ascii_lowercase()).or_default();
             entry.push(definition.id.clone());

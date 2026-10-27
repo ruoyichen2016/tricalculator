@@ -1295,6 +1295,15 @@ impl Engine {
             });
             if let pcgen_core::Predicate::SkillRanks { specs, .. } = pre {
                 for spec in specs {
+                    if spec.is_type {
+                        let candidates = state.skill_types.get(&spec.name.to_ascii_lowercase()).into_iter().flatten().filter_map(|name| {
+                            let ranks = draft.skills.iter().find(|(key,_)| key.eq_ignore_ascii_case(name)).map(|(_,ranks)| *ranks)?;
+                            (ranks >= spec.min_ranks as f64).then_some((name, ranks))
+                        }).collect::<Vec<_>>();
+                        let valid = candidates.is_empty() || candidates.iter().any(|(name,ranks)| ranks.is_finite() && *ranks <= pcgen_core::skill_rules::max_rank(draft.total_level(), state.class_skills.contains(&name.to_ascii_lowercase())));
+                        checks.push(EntryRequirement { requirement: format!("TYPE.{} qualifying ranks within a real candidate's pre-entry cap", spec.name), satisfied: Some(valid) });
+                        continue;
+                    }
                     let ranks = draft
                         .skills
                         .iter()
