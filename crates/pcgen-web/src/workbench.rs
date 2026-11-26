@@ -11,6 +11,8 @@ pub(super) struct PageQuery {
     id: String,
     #[serde(default)]
     pcc: String,
+    #[serde(default)]
+    flash: Option<u64>,
 }
 fn page_error(error: String) -> String {
     format!(
@@ -59,7 +61,7 @@ fn options(out: &mut String, label: &str, name: &str, items: &[(&str, &str)]) {
 }
 fn render(state: &AppState, query: &PageQuery, result: &str) -> String {
     let mut out = super::ui::start(
-        super::ui::Page::Workbench,
+        super::ui::Page::Secondary,
         &query.id,
         "Advanced operation tools",
         "Explore a character and preview an action before spending resources.",
@@ -609,9 +611,18 @@ pub(super) async fn page(
     State(state): State<AppState>,
     Query(query): Query<PageQuery>,
 ) -> Html<String> {
-    let html = tokio::task::spawn_blocking(move || render(&state, &query, ""))
-        .await
-        .unwrap_or_else(|e| page_error(e.to_string()));
+    let flash = state.flash.take(query.flash);
+    let html = tokio::task::spawn_blocking(move || {
+        let raw = flash.as_ref().map(|fl| fl.raw_html.as_str()).unwrap_or("");
+        let rendered = render(&state, &query, raw);
+        if let Some((action, values)) = flash.and_then(|fl| fl.restore_form) {
+            restore_form(rendered, action, &values)
+        } else {
+            rendered
+        }
+    })
+    .await
+    .unwrap_or_else(|e| page_error(e.to_string()));
     Html(html)
 }
 
@@ -839,27 +850,27 @@ fn resolve_cast(state: &AppState, f: &CastForm) -> Result<String, String> {
 pub(super) async fn cast(
     State(state): State<AppState>,
     Form(form): Form<CastForm>,
-) -> Html<String> {
-    Html(
-        tokio::task::spawn_blocking(move || {
-            let result = resolve_cast(&state, &form).unwrap_or_else(page_error);
-            let values = serde_json::to_value(&form).expect("form contains only strings");
-            restore_form(
-                render(
-                    &state,
-                    &PageQuery {
-                        id: form.id,
-                        pcc: String::new(),
-                    },
-                    &result,
-                ),
-                "/workbench/cast",
-                &values,
-            )
+) -> axum::response::Response {
+    let state_for_flash = state.clone();
+    let (id, raw_html, values) = tokio::task::spawn_blocking(move || {
+        let result = resolve_cast(&state, &form).unwrap_or_else(page_error);
+        let values = serde_json::to_value(&form).expect("form contains only strings");
+        (form.id, result, values)
+    })
+    .await
+    .unwrap_or_else(|e| (String::new(), page_error(e.to_string()), serde_json::Value::Null));
+    let tok_s = state_for_flash
+        .flash
+        .put(super::flash::FlashEntry {
+            raw_html,
+            restore_form: Some(("/workbench/cast", values)),
+            ..Default::default()
         })
-        .await
-        .unwrap_or_else(|e| page_error(e.to_string())),
-    )
+        .to_string();
+    super::flash::see_other(super::flash::redirect_url(
+        "/workbench",
+        [("id", id.as_str()), ("flash", tok_s.as_str())],
+    ))
 }
 #[derive(Deserialize, Serialize)]
 pub(super) struct MetaForm {
@@ -935,27 +946,27 @@ fn resolve_meta(state: &AppState, f: &MetaForm) -> Result<String, String> {
 pub(super) async fn metamagic(
     State(state): State<AppState>,
     Form(form): Form<MetaForm>,
-) -> Html<String> {
-    Html(
-        tokio::task::spawn_blocking(move || {
-            let result = resolve_meta(&state, &form).unwrap_or_else(page_error);
-            let values = serde_json::to_value(&form).expect("form contains only strings");
-            restore_form(
-                render(
-                    &state,
-                    &PageQuery {
-                        id: form.id,
-                        pcc: String::new(),
-                    },
-                    &result,
-                ),
-                "/workbench/metamagic",
-                &values,
-            )
+) -> axum::response::Response {
+    let state_for_flash = state.clone();
+    let (id, raw_html, values) = tokio::task::spawn_blocking(move || {
+        let result = resolve_meta(&state, &form).unwrap_or_else(page_error);
+        let values = serde_json::to_value(&form).expect("form contains only strings");
+        (form.id, result, values)
+    })
+    .await
+    .unwrap_or_else(|e| (String::new(), page_error(e.to_string()), serde_json::Value::Null));
+    let tok_s = state_for_flash
+        .flash
+        .put(super::flash::FlashEntry {
+            raw_html,
+            restore_form: Some(("/workbench/metamagic", values)),
+            ..Default::default()
         })
-        .await
-        .unwrap_or_else(|e| page_error(e.to_string())),
-    )
+        .to_string();
+    super::flash::see_other(super::flash::redirect_url(
+        "/workbench",
+        [("id", id.as_str()), ("flash", tok_s.as_str())],
+    ))
 }
 
 #[derive(Deserialize)]
@@ -968,26 +979,82 @@ pub(super) struct SchoolForm {
 pub(super) async fn school(
     State(state): State<AppState>,
     Form(form): Form<SchoolForm>,
-) -> Html<String> {
+) -> axum::response::Response {
     let lock = state.mutation_lock.clone();
     let _guard = lock.lock().await;
-    Html(tokio::task::spawn_blocking(move||{
-        let result=(||->Result<String,String>{
-            let (mut envelope,engine)=super::character_context::load(&state,&form.id)?;
-            if envelope.character.build_history.is_some() { return Err("Record this class choice on the Build page at its acquisition level".into()); }
-            if envelope.character.class_play.revision!=form.revision {return Err("Character changed; reload before saving".into());}
-            envelope.character.class_play.revision=envelope.character.class_play.revision.checked_add(1).ok_or("Revision overflow")?;
-            let choice=envelope.character.class_levels().iter().find_map(|level|engine.pack.entities.iter().find(|e|e.name.eq_ignore_ascii_case(&level.class_id)).and_then(|e|e.metadata.class_magic.as_ref()).and_then(|m|m.school_choice.as_ref()).filter(|c|level.level>=c.at_level && c.choice_key==form.choice_key)).ok_or("This school choice is not available")?;
-            let school=choice.allowed.iter().find(|s|s.eq_ignore_ascii_case(&form.school)).ok_or("Choose one of the permitted schools")?.clone();
-            envelope.character.choices.insert(choice.choice_key.clone(),school.clone());
-            let snapshot=engine.evaluate(&envelope.character);
-            if !snapshot.is_available() { return Err(snapshot.diagnostics.join("; ")); }
-            envelope.rules_fingerprint=engine.pack.header.rules_fingerprint.clone();
-            state.repository.replace_current(&envelope).map_err(|e|e.to_string())?;
-            Ok(format!("<section class=\"result\"><h2>School saved</h2><p>{} is now prohibited.</p></section>",escape(&school)))
-        })().unwrap_or_else(page_error);
-        render(&state,&PageQuery{id:form.id,pcc:String::new()},&result)
-    }).await.unwrap_or_else(|e|page_error(e.to_string())))
+    let state_for_flash = state.clone();
+    let (id, raw_html) = tokio::task::spawn_blocking(move || {
+        let result = (|| -> Result<String, String> {
+            let (mut envelope, engine) = super::character_context::load(&state, &form.id)?;
+            if envelope.character.build_history.is_some() {
+                return Err(
+                    "Record this class choice on the Build page at its acquisition level".into(),
+                );
+            }
+            if envelope.character.class_play.revision != form.revision {
+                return Err("Character changed; reload before saving".into());
+            }
+            envelope.character.class_play.revision = envelope
+                .character
+                .class_play
+                .revision
+                .checked_add(1)
+                .ok_or("Revision overflow")?;
+            let choice = envelope
+                .character
+                .class_levels()
+                .iter()
+                .find_map(|level| {
+                    engine
+                        .pack
+                        .entities
+                        .iter()
+                        .find(|e| e.name.eq_ignore_ascii_case(&level.class_id))
+                        .and_then(|e| e.metadata.class_magic.as_ref())
+                        .and_then(|m| m.school_choice.as_ref())
+                        .filter(|c| level.level >= c.at_level && c.choice_key == form.choice_key)
+                })
+                .ok_or("This school choice is not available")?;
+            let school = choice
+                .allowed
+                .iter()
+                .find(|s| s.eq_ignore_ascii_case(&form.school))
+                .ok_or("Choose one of the permitted schools")?
+                .clone();
+            envelope
+                .character
+                .choices
+                .insert(choice.choice_key.clone(), school.clone());
+            let snapshot = engine.evaluate(&envelope.character);
+            if !snapshot.is_available() {
+                return Err(snapshot.diagnostics.join("; "));
+            }
+            envelope.rules_fingerprint = engine.pack.header.rules_fingerprint.clone();
+            state
+                .repository
+                .replace_current(&envelope)
+                .map_err(|e| e.to_string())?;
+            Ok(format!(
+                "<section class=\"result\"><h2>School saved</h2><p>{} is now prohibited.</p></section>",
+                escape(&school)
+            ))
+        })()
+        .unwrap_or_else(page_error);
+        (form.id, result)
+    })
+    .await
+    .unwrap_or_else(|e| (String::new(), page_error(e.to_string())));
+    let tok_s = state_for_flash
+        .flash
+        .put(super::flash::FlashEntry {
+            raw_html,
+            ..Default::default()
+        })
+        .to_string();
+    super::flash::see_other(super::flash::redirect_url(
+        "/workbench",
+        [("id", id.as_str()), ("flash", tok_s.as_str())],
+    ))
 }
 
 /// Restore only known form controls; every value is HTML-escaped before insertion.
@@ -1224,27 +1291,27 @@ fn resolve_action(state: &AppState, f: &ActionForm) -> Result<String, String> {
 pub(super) async fn action(
     State(state): State<AppState>,
     Form(form): Form<ActionForm>,
-) -> Html<String> {
-    Html(
-        tokio::task::spawn_blocking(move || {
-            let result = resolve_action(&state, &form).unwrap_or_else(page_error);
-            let values = serde_json::to_value(&form).expect("String form");
-            restore_form(
-                render(
-                    &state,
-                    &PageQuery {
-                        id: form.id,
-                        pcc: String::new(),
-                    },
-                    &result,
-                ),
-                "/workbench/action",
-                &values,
-            )
+) -> axum::response::Response {
+    let state_for_flash = state.clone();
+    let (id, raw_html, values) = tokio::task::spawn_blocking(move || {
+        let result = resolve_action(&state, &form).unwrap_or_else(page_error);
+        let values = serde_json::to_value(&form).expect("String form");
+        (form.id, result, values)
+    })
+    .await
+    .unwrap_or_else(|e| (String::new(), page_error(e.to_string()), serde_json::Value::Null));
+    let tok_s = state_for_flash
+        .flash
+        .put(super::flash::FlashEntry {
+            raw_html,
+            restore_form: Some(("/workbench/action", values)),
+            ..Default::default()
         })
-        .await
-        .unwrap_or_else(|e| page_error(e.to_string())),
-    )
+        .to_string();
+    super::flash::see_other(super::flash::redirect_url(
+        "/workbench",
+        [("id", id.as_str()), ("flash", tok_s.as_str())],
+    ))
 }
 #[derive(Deserialize, Serialize)]
 pub(super) struct QuiescentForm {
@@ -1293,25 +1360,25 @@ fn resolve_quiescent(state: &AppState, f: &QuiescentForm) -> Result<String, Stri
 pub(super) async fn quiescent(
     State(state): State<AppState>,
     Form(form): Form<QuiescentForm>,
-) -> Html<String> {
-    Html(
-        tokio::task::spawn_blocking(move || {
-            let result = resolve_quiescent(&state, &form).unwrap_or_else(page_error);
-            let values = serde_json::to_value(&form).expect("String form");
-            restore_form(
-                render(
-                    &state,
-                    &PageQuery {
-                        id: form.id,
-                        pcc: String::new(),
-                    },
-                    &result,
-                ),
-                "/workbench/quiescent",
-                &values,
-            )
+) -> axum::response::Response {
+    let state_for_flash = state.clone();
+    let (id, raw_html, values) = tokio::task::spawn_blocking(move || {
+        let result = resolve_quiescent(&state, &form).unwrap_or_else(page_error);
+        let values = serde_json::to_value(&form).expect("String form");
+        (form.id, result, values)
+    })
+    .await
+    .unwrap_or_else(|e| (String::new(), page_error(e.to_string()), serde_json::Value::Null));
+    let tok_s = state_for_flash
+        .flash
+        .put(super::flash::FlashEntry {
+            raw_html,
+            restore_form: Some(("/workbench/quiescent", values)),
+            ..Default::default()
         })
-        .await
-        .unwrap_or_else(|e| page_error(e.to_string())),
-    )
+        .to_string();
+    super::flash::see_other(super::flash::redirect_url(
+        "/workbench",
+        [("id", id.as_str()), ("flash", tok_s.as_str())],
+    ))
 }

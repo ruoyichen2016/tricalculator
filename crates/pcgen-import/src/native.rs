@@ -283,8 +283,20 @@ pub fn base_path(path: &Path, db: &RuleDatabase) -> PathBuf {
         .join(&db.base_campaign)
 }
 pub fn compile_database(path: &Path) -> Result<CompiledRulePack, String> {
+    compile_database_with_base_loader(path, |base| {
+        crate::compile_pcc(base)
+            .map(|(pack, _)| pack)
+            .map_err(|e| e.to_string())
+    })
+}
+
+pub(crate) fn compile_database_with_base_loader(
+    path: &Path,
+    load_base: impl FnOnce(&Path) -> Result<CompiledRulePack, String>,
+) -> Result<CompiledRulePack, String> {
     let db = read_database(path)?;
-    let (mut pack, _) = crate::compile_pcc(base_path(path, &db)).map_err(|e| e.to_string())?;
+    let base = base_path(path, &db);
+    let mut pack = load_base(&base)?;
     merge_unique(&mut pack.maneuvers, db.maneuvers.clone(), "maneuver")?;
     for (name,profile) in &db.equipment_casting {
         if profile.arcane_failure_percent>100 || !db.sources.contains_key(&profile.source) {return Err(format!("{name}: equipment casting profile requires a known source and percentage 0–100"));}

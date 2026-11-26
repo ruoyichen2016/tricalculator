@@ -12,31 +12,82 @@ pub(super) struct EncounterQuery {
     pub id: String,
     #[serde(default)]
     pub view: String,
+    #[serde(default)]
+    pub flash: Option<u64>,
 }
 
-fn render(state: &AppState, id: &str, view: &str, message: &str) -> String {
+fn render(state: &AppState, id: &str, view: &str, message: &str, is_error: bool) -> String {
+    let active_view = if view.is_empty() { "all" } else { view };
+    let show_all = active_view == "all";
+    let show_scene = show_all || active_view == "scene";
+    let show_casting = show_all || active_view == "casting";
+    let show_defenses = show_all || active_view == "defenses";
+
+    let loaded = if id.is_empty() {
+        None
+    } else {
+        Some(super::character_context::load(state, id))
+    };
+
+    let mut anchors: Vec<(&str, &str)> = Vec::new();
+    let mut show_air_section = false;
+    let mut show_control_section = false;
+    if let Some(Ok((env, engine))) = &loaded {
+        let d = &env.character;
+        anchors.push(("overview", "Overview"));
+        if show_scene {
+            anchors.extend([
+                ("scene", "Scene"),
+                ("skills-and-field", "Skills & field"),
+                ("necromancy", "Afflictions & undead"),
+                ("weapon-and-effects", "Weapon & DR"),
+                ("tactical-actions", "Tactical actions"),
+                ("class-abilities", "Class abilities"),
+            ]);
+        }
+        if show_casting {
+            anchors.push(("resources", "Resources"));
+            let has_cast = d
+                .advancement
+                .iter()
+                .flat_map(|f| f.lanes.iter().map(|l| l.class_id.as_str()))
+                .any(|track| engine.spell_catalog(d, track).is_ok())
+                || !d.class_play.native_illumination.is_empty()
+                || !d.class_play.resources.slots_spent.is_empty()
+                || !d.class_play.resources.sudden_spent.is_empty()
+                || d.class_play.resources.instant_spent > 0
+                || !show_all;
+            if has_cast {
+                anchors.push(("cast", "Cast a spell"));
+            }
+            anchors.push(("items", "Items"));
+        }
+        if show_defenses {
+            anchors.push(("defenses", "Damage & defenses"));
+            show_air_section = !show_all
+                || engine.air_pool(d).is_ok()
+                || !d.class_play.air_commands.is_empty()
+                || !d.class_play.air_effects.is_empty();
+            show_control_section = !show_all
+                || !d.class_play.spells.is_empty()
+                || d.level_in_class("Incantatrix") > 0;
+            if show_air_section {
+                anchors.push(("air", "Air domain"));
+            }
+            if show_control_section {
+                anchors.push(("control", "Spell control"));
+            }
+        }
+    }
+
     let mut out = super::ui::start(
         super::ui::Page::Encounter,
         id,
         "The encounter desk",
         "Track the scene, spend resources, and resolve what happens next.",
-        &[
-            ("overview", "Overview"),
-            ("scene", "Scene"),
-            ("class-abilities", "Class abilities"),
-            ("necromancy", "Afflictions & undead"),
-            ("tactical-actions", "Tactical actions"),
-            ("weapon-and-effects", "Weapon & DR"),
-            ("resources", "Resources"),
-            ("cast", "Cast a spell"),
-            ("items", "Items"),
-            ("defenses", "Damage & defenses"),
-            ("air", "Air domain"),
-            ("control", "Spell control"),
-        ],
+        &anchors,
     );
-    super::ui::notice(&mut out, message, message.starts_with("Not recorded:"));
-    let active_view = if view.is_empty() { "all" } else { view };
+    super::ui::notice(&mut out, message, is_error);
     let hidden_view = if active_view == "all" {
         ""
     } else {
@@ -50,13 +101,15 @@ fn render(state: &AppState, id: &str, view: &str, message: &str) -> String {
         &[("view", hidden_view)],
         &[],
     );
-    let loaded = super::character_context::load(state, id);
+    let Some(loaded) = loaded else {
+        out.push_str("<section><p>Select a character above or on the <a href=\"/\">Character page</a> to open the encounter desk.</p></section>");
+        super::ui::finish(&mut out, "Encounter actions update the current character");
+        return out;
+    };
     let (env, engine) = match loaded {
         Ok(v) => v,
         Err(error) => {
-            if !id.is_empty() {
-                let _ = write!(out, "<section class=\"error\">{}</section>", escape(&error));
-            }
+            let _ = write!(out, "<section class=\"error\">{}</section>", escape(&error));
             super::ui::finish(&mut out, "Encounter actions update the current character");
             return out;
         }
@@ -105,6 +158,16 @@ fn render(state: &AppState, id: &str, view: &str, message: &str) -> String {
         url(id),
         url(id)
     );
+    let scene_href = if show_scene {
+        "#scene".to_string()
+    } else {
+        format!("/class-play?id={}&view=scene#scene", url(id))
+    };
+    let defenses_href = if show_defenses {
+        "#defenses".to_string()
+    } else {
+        format!("/class-play?id={}&view=defenses#defenses", url(id))
+    };
     super::ui::metric(
         &mut out,
         "Character level",
@@ -115,13 +178,13 @@ fn render(state: &AppState, id: &str, view: &str, message: &str) -> String {
         &mut out,
         "Scene actors",
         &d.class_play.actors.len().to_string(),
-        "#scene",
+        &scene_href,
     );
     super::ui::metric(
         &mut out,
         "HP records",
         &d.class_play.health.len().to_string(),
-        "#defenses",
+        &defenses_href,
     );
     let pending = d
         .class_play
@@ -138,11 +201,11 @@ fn render(state: &AppState, id: &str, view: &str, message: &str) -> String {
         &mut out,
         "Pending checks",
         &pending.to_string(),
-        "#defenses",
+        &defenses_href,
     );
     out.push_str("</div><p class=\"muted\">Set up the scene, record an action, then resolve its targets. Changes are saved with each submission.</p></section>");
     super::class_resource_forms::render(&mut out, id, d, &engine, active_view);
-    if active_view == "all" || active_view == "defenses" {
+    if show_defenses && show_air_section {
         out.push_str("<section id=\"air\"><h2>Air domain</h2>");
         match engine.air_pool(d) {
             Ok(pool) => {
@@ -212,7 +275,10 @@ fn render(state: &AppState, id: &str, view: &str, message: &str) -> String {
                 let _ = write!(out, "<p class=\"muted\">{}</p>", escape(&error));
             }
         }
-        out.push_str("<p class=\"muted\">Air uses are independent of undead turning and Divine Metamagic. <a href=\"https://www.d20srd.org/srd/spellLists/clericDomains.htm#airDomain\">Air domain</a> · <a href=\"https://www.d20srd.org/srd/combat/specialAttacks.htm#turnOrRebukeUndead\">Turning rules</a></p></section><section id=\"control\"><h2>Spell control</h2><p>Seize Concentration and Snatch Spell preserve the original caster's variables and remaining duration. A divine caster receives +2 on opposed caster-level checks.</p>");
+        out.push_str("<p class=\"muted\">Air uses are independent of undead turning and Divine Metamagic. <a href=\"https://www.d20srd.org/srd/spellLists/clericDomains.htm#airDomain\">Air domain</a> · <a href=\"https://www.d20srd.org/srd/combat/specialAttacks.htm#turnOrRebukeUndead\">Turning rules</a></p></section>");
+    }
+    if show_defenses && show_control_section {
+        out.push_str("<section id=\"control\"><h2>Spell control</h2><p>Seize Concentration and Snatch Spell preserve the original caster's variables and remaining duration. A divine caster receives +2 on opposed caster-level checks.</p>");
         for (effect_id, spell) in &d.class_play.spells {
             let _=write!(out,"<article class=\"effect-card\"><h3>{} · {}</h3><p>Controller: {:?} · Status: {} · Remaining rounds: {}</p><p>Original caster: {}, CL {}, spell level {}. Reassertion pending: {}.</p>",escape(effect_id),escape(&spell.spell),spell.controller,escape(spell.ended.as_deref().unwrap_or("Active")),spell.remaining_rounds.map(|n|n.to_string()).unwrap_or("Concentration / no fixed limit".into()),escape(&spell.original_caster),spell.original_caster_level,spell.spell_level,spell.awaiting_reassertion);
             for (key, value) in &spell.variables {
@@ -349,7 +415,12 @@ pub(super) async fn page(
     State(state): State<AppState>,
     Query(q): Query<EncounterQuery>,
 ) -> Html<String> {
-    Html(render(&state, &q.id, &q.view, ""))
+    let flash = state.flash.take(q.flash);
+    let (msg, is_err) = match &flash {
+        Some(fl) => (fl.message.as_str(), fl.is_error),
+        None => ("", false),
+    };
+    Html(render(&state, &q.id, &q.view, msg, is_err))
 }
 
 fn execute(
@@ -484,7 +555,7 @@ fn execute(
 pub(super) async fn commit(
     State(state): State<AppState>,
     Form(fields): Form<BTreeMap<String, String>>,
-) -> Html<String> {
+) -> axum::response::Response {
     let _guard = state.mutation_lock.lock().await;
     let id = fields.get("id").cloned().unwrap_or_default();
     let result = (|| -> Result<String, String> {
@@ -721,11 +792,29 @@ pub(super) async fn commit(
             .map_err(|e| e.to_string())?;
         Ok(format!("Recorded. {}", facts.join(" · ")))
     })();
-    let view = fields.get("view").map(String::as_str).unwrap_or("all");
-    Html(render(
-        &state,
-        &id,
-        view,
-        &result.unwrap_or_else(|e| format!("Not recorded: {e}")),
+    let (message, is_error) = match result {
+        Ok(msg) => (msg, false),
+        Err(e) => (format!("Not recorded: {e}"), true),
+    };
+    let tok_s = state
+        .flash
+        .put(super::flash::FlashEntry {
+            message,
+            is_error,
+            ..Default::default()
+        })
+        .to_string();
+    let view = fields
+        .get("view")
+        .map(String::as_str)
+        .filter(|v| !v.is_empty() && *v != "all")
+        .unwrap_or("");
+    super::flash::see_other(super::flash::redirect_url(
+        "/class-play",
+        [
+            ("id", id.as_str()),
+            ("view", view),
+            ("flash", tok_s.as_str()),
+        ],
     ))
 }

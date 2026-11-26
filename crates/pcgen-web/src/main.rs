@@ -1,7 +1,7 @@
 //! `pcgen-web` entrypoint: binds a local axum server.
 
 use axum::Router;
-use pcgen_web::{app, WebConfig};
+use pcgen_web::{app_with_warmup, WebConfig};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 
@@ -80,7 +80,7 @@ async fn main() {
         .ok()
         .and_then(|value| value.parse().ok())
         .unwrap_or_else(|| SocketAddr::from(([127, 0, 0, 1], 8787)));
-    let router: Router = app(config);
+    let router: Router = app_with_warmup(config);
     let listener = tokio::net::TcpListener::bind(addr)
         .await
         .expect("bind pcgen-web listener");

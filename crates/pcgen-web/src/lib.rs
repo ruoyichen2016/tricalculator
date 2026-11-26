@@ -16,7 +16,7 @@ use pcgen_builder::{
     CharacterRepository, CharacterSummary, CreateRequest, LevelUpRequest, NativeSaveEnvelope,
 };
 use pcgen_engine::{CharacterDraft, Engine};
-use pcgen_import::{compile_pcc, parse_pcg_draft_file};
+use pcgen_import::{compile_pcc_cached, parse_pcg_draft_file};
 use pcgen_output::{render_html, render_json};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -52,6 +52,8 @@ struct AppState {
     mutation_lock: Arc<tokio::sync::Mutex<()>>,
     /// Cache of compiled rule packs keyed by absolute `.pcc` path.
     pack_cache: Arc<rules::RuleStore>,
+    /// Bounded one-time flash store for Post-Redirect-Get (`303 See Other`) notices.
+    flash: Arc<flash::FlashStore>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -424,16 +426,83 @@ pub struct ExportResponse {
     pub diagnostics: Vec<String>,
 }
 
+const FAVICON_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#364f70"/><text x="32" y="45" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="38" fill="#ffffff">G</text></svg>"##;
+
 /// Build the axum router for the Web API.
 pub fn app(config: WebConfig) -> Router {
+    build_router(config, false)
+}
+
+/// Build the axum router and spawn background compilation for default rule packs.
+pub fn app_with_warmup(config: WebConfig) -> Router {
+    build_router(config, true)
+}
+
+fn build_router(config: WebConfig, warmup: bool) -> Router {
     let repository = CharacterRepository::new(config.characters_root.clone());
+    let pack_cache = Arc::new(rules::RuleStore::default());
+    if warmup {
+        for candidate in [
+            config
+                .cohort_root
+                .join("data/rules/rainbow-warweaver.rules.json"),
+            config
+                .data_root
+                .join("data/35e/wizards_of_the_coast/rsrd/basics/_rsrd_basics.pcc"),
+            config.data_root.join("data/_all_35e3e.pcc"),
+        ] {
+            if candidate.exists() {
+                let store = pack_cache.clone();
+                tokio::task::spawn_blocking(move || {
+                    let _ = store.load(&candidate);
+                });
+            }
+        }
+    }
     let state = AppState {
         config: Arc::new(config),
         repository,
         mutation_lock: Arc::new(tokio::sync::Mutex::new(())),
-        pack_cache: Arc::new(rules::RuleStore::default()),
+        pack_cache,
+        flash: Arc::new(flash::FlashStore::default()),
     };
     Router::new()
+        .route(
+            "/assets/workbench.css",
+            get(|| async {
+                (
+                    [
+                        ("content-type", "text/css; charset=utf-8"),
+                        ("cache-control", "public, max-age=86400"),
+                    ],
+                    include_str!("ui/workbench.css"),
+                )
+            }),
+        )
+        .route(
+            "/favicon.svg",
+            get(|| async {
+                (
+                    [
+                        ("content-type", "image/svg+xml; charset=utf-8"),
+                        ("cache-control", "public, max-age=86400"),
+                    ],
+                    FAVICON_SVG,
+                )
+            }),
+        )
+        .route(
+            "/favicon.ico",
+            get(|| async {
+                (
+                    [
+                        ("content-type", "image/svg+xml; charset=utf-8"),
+                        ("cache-control", "public, max-age=86400"),
+                    ],
+                    FAVICON_SVG,
+                )
+            }),
+        )
         .route(
             "/assets/InterVariable.woff2",
             get(|| async {
@@ -1115,7 +1184,7 @@ fn campaign_candidates(
     let Some(case) = cases.first() else {
         return (Vec::new(), candidates);
     };
-    let Ok((pack, _)) = compile_pcc(resolve_path(data_root, &case.pcc)) else {
+    let Ok((pack, _)) = compile_pcc_cached(resolve_path(data_root, &case.pcc)) else {
         return (Vec::new(), candidates);
     };
     let mut repeatable_set = std::collections::BTreeSet::new();
@@ -2200,6 +2269,7 @@ mod variant_visibility_tests {
 }
 
 mod rules;
+mod flash;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

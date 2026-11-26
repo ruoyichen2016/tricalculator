@@ -760,6 +760,46 @@
       "title": "Races of the Wild",
       "reference": "Print sourcebook: Races of the Wild",
       "locator": "Underfoot Combat p. 152; Confound the Big Folk p. 153; "
+    },
+    "cd_w13": {
+      "title": "Complete Divine",
+      "reference": "Print sourcebook: Complete Divine",
+      "locator": "Shining Blade of Heironeous p. 63; "
+    },
+    "fap_w13": {
+      "title": "Faiths and Pantheons",
+      "reference": "Print sourcebook: Faiths and Pantheons",
+      "locator": "Windwalker p. 210; "
+    },
+    "ecs_w13": {
+      "title": "Eberron Campaign Setting",
+      "reference": "Print sourcebook: Eberron Campaign Setting",
+      "locator": "Exorcist of the Silver Flame p. 76; Master Inquisitive p. 83; Investigate p. 55; Research p. 59; Urban Tracking p. 61; Action Boost p. 50; Heroic Spirit p. 55; "
+    },
+    "moe_w13": {
+      "title": "Magic of Eberron",
+      "reference": "Print sourcebook: Magic of Eberron",
+      "locator": "Alchemist Savant p. 53; Quori Mindhunter p. 79; "
+    },
+    "cp_w13": {
+      "title": "Complete Psionic",
+      "reference": "Print sourcebook: Complete Psionic",
+      "locator": "Flayerspawn Psychic p. 58; Ectopic Adept p. 52; Illithid Heritage p. 62; Illithid Skin p. 63; Illithid Blast p. 61; Illithid Grapple p. 61; Ectopic Form p. 50; "
+    },
+    "cw_w13": {
+      "title": "Complete Warrior",
+      "reference": "Print sourcebook: Complete Warrior",
+      "locator": "Darkwood Stalker p. 25; Mindspy p. 62; "
+    },
+    "ros_w13": {
+      "title": "Races of Stone",
+      "reference": "Print sourcebook: Races of Stone",
+      "locator": "Dwarven Armor Proficiency p. 138; "
+    },
+    "fn_w13": {
+      "title": "Five Nations",
+      "reference": "Print sourcebook: Five Nations",
+      "locator": "Phantom Spark p. 41; "
     }
   },
   "rules": [
@@ -39510,6 +39550,3149 @@
             "line": null,
             "rule_id": "35e:tom_w12:feat:quicken_utterance:quickenutteranceactive",
             "reason": "Tome of Magic p. 215"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cd_w13:class:shining_blade_of_heironeous",
+      "source": "cd_w13",
+      "key": "Shining Blade of Heironeous",
+      "name": "Shining Blade of Heironeous",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 7
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Religion)",
+                "is_type": false,
+                "min_ranks": 7
+              }
+            ],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Weapon Focus"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "spellcasting_level": {
+            "level": 1,
+            "scope": "divine"
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ShiningBladeShockBladeDailyUses",
+            "expression": "floor((ClassLevel_shining_20blade_20of_20heironeous+1)/2)"
+          },
+          "source": {
+            "source": "cd_w13",
+            "line": null,
+            "rule_id": "35e:cd_w13:class:shining_blade_of_heironeous:shiningbladeshockbladedailyuses",
+            "reason": "Complete Divine p. 63"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ShiningBladeHolyBladeActive",
+            "expression": "if(ClassLevel_shining_20blade_20of_20heironeous>=5,1,0)"
+          },
+          "source": {
+            "source": "cd_w13",
+            "line": null,
+            "rule_id": "35e:cd_w13:class:shining_blade_of_heironeous:shiningbladeholybladeactive",
+            "reason": "Complete Divine p. 63"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ShiningBladeBrilliantBladeActive",
+            "expression": "if(ClassLevel_shining_20blade_20of_20heironeous>=9,1,0)"
+          },
+          "source": {
+            "source": "cd_w13",
+            "line": null,
+            "rule_id": "35e:cd_w13:class:shining_blade_of_heironeous:shiningbladebrilliantbladeactive",
+            "reason": "Complete Divine p. 63"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "full",
+        "fortitude": "good",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Concentration",
+          "TYPE.Craft",
+          "Diplomacy",
+          "Heal",
+          "Knowledge (Arcana)",
+          "Knowledge (Religion)",
+          "TYPE.Profession",
+          "Ride",
+          "Spellcraft"
+        ],
+        "advancement": [
+          {
+            "level": 2,
+            "scope": "divine"
+          },
+          {
+            "level": 4,
+            "scope": "divine"
+          },
+          {
+            "level": 6,
+            "scope": "divine"
+          },
+          {
+            "level": 8,
+            "scope": "divine"
+          },
+          {
+            "level": 10,
+            "scope": "divine"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "ShiningBladeShockBladeDailyUses",
+              "values": {
+                "value": "floor((CLASSLEVEL+1)/2)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ShiningBladeHolyBladeActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=5,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ShiningBladeBrilliantBladeActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=9,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Shining Blade of Heironeous 1: Shining Blade Shock Blade Daily Uses, Shining Blade Holy Blade Active, Shining Blade Brilliant Blade Active",
+              "summary": "Complete Divine p. 63, level 1: ShiningBladeShockBladeDailyUses = floor((1+1)/2); ShiningBladeHolyBladeActive = if(1>=5,1,0); ShiningBladeBrilliantBladeActive = if(1>=9,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Heironeous ordination, selected weapon, daily blade activation and holy or brilliant-energy target interactions require explicit religious, equipment and encounter evidence."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Shining Blade of Heironeous 2: Shining Blade Shock Blade Daily Uses, Shining Blade Holy Blade Active, Shining Blade Brilliant Blade Active / +1 divine",
+              "summary": "Complete Divine p. 63, level 2: ShiningBladeShockBladeDailyUses = floor((2+1)/2); ShiningBladeHolyBladeActive = if(2>=5,1,0); ShiningBladeBrilliantBladeActive = if(2>=9,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Heironeous ordination, selected weapon, daily blade activation and holy or brilliant-energy target interactions require explicit religious, equipment and encounter evidence."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Shining Blade of Heironeous 3: Shining Blade Shock Blade Daily Uses, Shining Blade Holy Blade Active, Shining Blade Brilliant Blade Active",
+              "summary": "Complete Divine p. 63, level 3: ShiningBladeShockBladeDailyUses = floor((3+1)/2); ShiningBladeHolyBladeActive = if(3>=5,1,0); ShiningBladeBrilliantBladeActive = if(3>=9,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Heironeous ordination, selected weapon, daily blade activation and holy or brilliant-energy target interactions require explicit religious, equipment and encounter evidence."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Shining Blade of Heironeous 4: Shining Blade Shock Blade Daily Uses, Shining Blade Holy Blade Active, Shining Blade Brilliant Blade Active / +1 divine",
+              "summary": "Complete Divine p. 63, level 4: ShiningBladeShockBladeDailyUses = floor((4+1)/2); ShiningBladeHolyBladeActive = if(4>=5,1,0); ShiningBladeBrilliantBladeActive = if(4>=9,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Heironeous ordination, selected weapon, daily blade activation and holy or brilliant-energy target interactions require explicit religious, equipment and encounter evidence."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Shining Blade of Heironeous 5: Shining Blade Shock Blade Daily Uses, Shining Blade Holy Blade Active, Shining Blade Brilliant Blade Active",
+              "summary": "Complete Divine p. 63, level 5: ShiningBladeShockBladeDailyUses = floor((5+1)/2); ShiningBladeHolyBladeActive = if(5>=5,1,0); ShiningBladeBrilliantBladeActive = if(5>=9,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Heironeous ordination, selected weapon, daily blade activation and holy or brilliant-energy target interactions require explicit religious, equipment and encounter evidence."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Shining Blade of Heironeous 6: Shining Blade Shock Blade Daily Uses, Shining Blade Holy Blade Active, Shining Blade Brilliant Blade Active / +1 divine",
+              "summary": "Complete Divine p. 63, level 6: ShiningBladeShockBladeDailyUses = floor((6+1)/2); ShiningBladeHolyBladeActive = if(6>=5,1,0); ShiningBladeBrilliantBladeActive = if(6>=9,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Heironeous ordination, selected weapon, daily blade activation and holy or brilliant-energy target interactions require explicit religious, equipment and encounter evidence."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Shining Blade of Heironeous 7: Shining Blade Shock Blade Daily Uses, Shining Blade Holy Blade Active, Shining Blade Brilliant Blade Active",
+              "summary": "Complete Divine p. 63, level 7: ShiningBladeShockBladeDailyUses = floor((7+1)/2); ShiningBladeHolyBladeActive = if(7>=5,1,0); ShiningBladeBrilliantBladeActive = if(7>=9,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Heironeous ordination, selected weapon, daily blade activation and holy or brilliant-energy target interactions require explicit religious, equipment and encounter evidence."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Shining Blade of Heironeous 8: Shining Blade Shock Blade Daily Uses, Shining Blade Holy Blade Active, Shining Blade Brilliant Blade Active / +1 divine",
+              "summary": "Complete Divine p. 63, level 8: ShiningBladeShockBladeDailyUses = floor((8+1)/2); ShiningBladeHolyBladeActive = if(8>=5,1,0); ShiningBladeBrilliantBladeActive = if(8>=9,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Heironeous ordination, selected weapon, daily blade activation and holy or brilliant-energy target interactions require explicit religious, equipment and encounter evidence."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Shining Blade of Heironeous 9: Shining Blade Shock Blade Daily Uses, Shining Blade Holy Blade Active, Shining Blade Brilliant Blade Active",
+              "summary": "Complete Divine p. 63, level 9: ShiningBladeShockBladeDailyUses = floor((9+1)/2); ShiningBladeHolyBladeActive = if(9>=5,1,0); ShiningBladeBrilliantBladeActive = if(9>=9,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Heironeous ordination, selected weapon, daily blade activation and holy or brilliant-energy target interactions require explicit religious, equipment and encounter evidence."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Shining Blade of Heironeous 10: Shining Blade Shock Blade Daily Uses, Shining Blade Holy Blade Active, Shining Blade Brilliant Blade Active / +1 divine",
+              "summary": "Complete Divine p. 63, level 10: ShiningBladeShockBladeDailyUses = floor((10+1)/2); ShiningBladeHolyBladeActive = if(10>=5,1,0); ShiningBladeBrilliantBladeActive = if(10>=9,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Heironeous ordination, selected weapon, daily blade activation and holy or brilliant-energy target interactions require explicit religious, equipment and encounter evidence."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:fap_w13:class:windwalker",
+      "source": "fap_w13",
+      "key": "Windwalker",
+      "name": "Windwalker",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 5
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Hide",
+                "is_type": false,
+                "min_ranks": 5
+              },
+              {
+                "name": "Move Silently",
+                "is_type": false,
+                "min_ranks": 5
+              },
+              {
+                "name": "Survival",
+                "is_type": false,
+                "min_ranks": 5
+              }
+            ],
+            "min_count": 3
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Lightning Reflexes"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Track"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Weapon Focus"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "spellcasting_level": {
+            "level": 1,
+            "scope": "divine"
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "WindwalkerAirAndColdResistance",
+            "expression": "if(ClassLevel_windwalker>=7,15,if(ClassLevel_windwalker>=3,10,if(ClassLevel_windwalker>=1,5,0)))"
+          },
+          "source": {
+            "source": "fap_w13",
+            "line": null,
+            "rule_id": "35e:fap_w13:class:windwalker:windwalkerairandcoldresistance",
+            "reason": "Faiths and Pantheons p. 210"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "WindwalkerWindsongBonus",
+            "expression": "floor((ClassLevel_windwalker+1)/3)"
+          },
+          "source": {
+            "source": "fap_w13",
+            "line": null,
+            "rule_id": "35e:fap_w13:class:windwalker:windwalkerwindsongbonus",
+            "reason": "Faiths and Pantheons p. 210"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "WindwalkerFlightSpeedFeet",
+            "expression": "if(ClassLevel_windwalker>=10,100,if(ClassLevel_windwalker>=4,60,0))"
+          },
+          "source": {
+            "source": "fap_w13",
+            "line": null,
+            "rule_id": "35e:fap_w13:class:windwalker:windwalkerflightspeedfeet",
+            "reason": "Faiths and Pantheons p. 210"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "WindwalkerAirMasteryActive",
+            "expression": "if(ClassLevel_windwalker>=2,1,0)"
+          },
+          "source": {
+            "source": "fap_w13",
+            "line": null,
+            "rule_id": "35e:fap_w13:class:windwalker:windwalkerairmasteryactive",
+            "reason": "Faiths and Pantheons p. 210"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "full",
+        "fortitude": "good",
+        "reflex": "good",
+        "will": "poor",
+        "skill_points": 4,
+        "class_skills": [
+          "Climb",
+          "Concentration",
+          "TYPE.Craft",
+          "Diplomacy",
+          "Handle Animal",
+          "Heal",
+          "Hide",
+          "Jump",
+          "Knowledge (Geography)",
+          "Knowledge (Nature)",
+          "Knowledge (Religion)",
+          "Listen",
+          "Move Silently",
+          "TYPE.Profession",
+          "Ride",
+          "Spellcraft",
+          "Spot",
+          "Survival",
+          "Swim"
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "divine"
+          },
+          {
+            "level": 2,
+            "scope": "divine"
+          },
+          {
+            "level": 3,
+            "scope": "divine"
+          },
+          {
+            "level": 4,
+            "scope": "divine"
+          },
+          {
+            "level": 5,
+            "scope": "divine"
+          },
+          {
+            "level": 6,
+            "scope": "divine"
+          },
+          {
+            "level": 7,
+            "scope": "divine"
+          },
+          {
+            "level": 8,
+            "scope": "divine"
+          },
+          {
+            "level": 9,
+            "scope": "divine"
+          },
+          {
+            "level": 10,
+            "scope": "divine"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "WindwalkerAirAndColdResistance",
+              "values": {
+                "value": "if(CLASSLEVEL>=7,15,if(CLASSLEVEL>=3,10,if(CLASSLEVEL>=1,5,0)))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "WindwalkerWindsongBonus",
+              "values": {
+                "value": "floor((CLASSLEVEL+1)/3)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "WindwalkerFlightSpeedFeet",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,100,if(CLASSLEVEL>=4,60,0))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "WindwalkerAirMasteryActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=2,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Windwalker 1: Windwalker Air And Cold Resistance, Windwalker Windsong Bonus, Windwalker Flight Speed Feet, Windwalker Air Mastery Active / +1 divine",
+              "summary": "Faiths and Pantheons p. 210, level 1: WindwalkerAirAndColdResistance = if(1>=7,15,if(1>=3,10,if(1>=1,5,0))); WindwalkerWindsongBonus = floor((1+1)/3); WindwalkerFlightSpeedFeet = if(1>=10,100,if(1>=4,60,0)); WindwalkerAirMasteryActive = if(1>=2,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Shaundakul membership, windsong recipients, flight conditions, air mastery and resistance applicability require explicit campaign and environmental evidence."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Windwalker 2: Windwalker Air And Cold Resistance, Windwalker Windsong Bonus, Windwalker Flight Speed Feet, Windwalker Air Mastery Active / +1 divine",
+              "summary": "Faiths and Pantheons p. 210, level 2: WindwalkerAirAndColdResistance = if(2>=7,15,if(2>=3,10,if(2>=1,5,0))); WindwalkerWindsongBonus = floor((2+1)/3); WindwalkerFlightSpeedFeet = if(2>=10,100,if(2>=4,60,0)); WindwalkerAirMasteryActive = if(2>=2,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Shaundakul membership, windsong recipients, flight conditions, air mastery and resistance applicability require explicit campaign and environmental evidence."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Windwalker 3: Windwalker Air And Cold Resistance, Windwalker Windsong Bonus, Windwalker Flight Speed Feet, Windwalker Air Mastery Active / +1 divine",
+              "summary": "Faiths and Pantheons p. 210, level 3: WindwalkerAirAndColdResistance = if(3>=7,15,if(3>=3,10,if(3>=1,5,0))); WindwalkerWindsongBonus = floor((3+1)/3); WindwalkerFlightSpeedFeet = if(3>=10,100,if(3>=4,60,0)); WindwalkerAirMasteryActive = if(3>=2,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Shaundakul membership, windsong recipients, flight conditions, air mastery and resistance applicability require explicit campaign and environmental evidence."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Windwalker 4: Windwalker Air And Cold Resistance, Windwalker Windsong Bonus, Windwalker Flight Speed Feet, Windwalker Air Mastery Active / +1 divine",
+              "summary": "Faiths and Pantheons p. 210, level 4: WindwalkerAirAndColdResistance = if(4>=7,15,if(4>=3,10,if(4>=1,5,0))); WindwalkerWindsongBonus = floor((4+1)/3); WindwalkerFlightSpeedFeet = if(4>=10,100,if(4>=4,60,0)); WindwalkerAirMasteryActive = if(4>=2,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Shaundakul membership, windsong recipients, flight conditions, air mastery and resistance applicability require explicit campaign and environmental evidence."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Windwalker 5: Windwalker Air And Cold Resistance, Windwalker Windsong Bonus, Windwalker Flight Speed Feet, Windwalker Air Mastery Active / +1 divine",
+              "summary": "Faiths and Pantheons p. 210, level 5: WindwalkerAirAndColdResistance = if(5>=7,15,if(5>=3,10,if(5>=1,5,0))); WindwalkerWindsongBonus = floor((5+1)/3); WindwalkerFlightSpeedFeet = if(5>=10,100,if(5>=4,60,0)); WindwalkerAirMasteryActive = if(5>=2,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Shaundakul membership, windsong recipients, flight conditions, air mastery and resistance applicability require explicit campaign and environmental evidence."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Windwalker 6: Windwalker Air And Cold Resistance, Windwalker Windsong Bonus, Windwalker Flight Speed Feet, Windwalker Air Mastery Active / +1 divine",
+              "summary": "Faiths and Pantheons p. 210, level 6: WindwalkerAirAndColdResistance = if(6>=7,15,if(6>=3,10,if(6>=1,5,0))); WindwalkerWindsongBonus = floor((6+1)/3); WindwalkerFlightSpeedFeet = if(6>=10,100,if(6>=4,60,0)); WindwalkerAirMasteryActive = if(6>=2,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Shaundakul membership, windsong recipients, flight conditions, air mastery and resistance applicability require explicit campaign and environmental evidence."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Windwalker 7: Windwalker Air And Cold Resistance, Windwalker Windsong Bonus, Windwalker Flight Speed Feet, Windwalker Air Mastery Active / +1 divine",
+              "summary": "Faiths and Pantheons p. 210, level 7: WindwalkerAirAndColdResistance = if(7>=7,15,if(7>=3,10,if(7>=1,5,0))); WindwalkerWindsongBonus = floor((7+1)/3); WindwalkerFlightSpeedFeet = if(7>=10,100,if(7>=4,60,0)); WindwalkerAirMasteryActive = if(7>=2,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Shaundakul membership, windsong recipients, flight conditions, air mastery and resistance applicability require explicit campaign and environmental evidence."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Windwalker 8: Windwalker Air And Cold Resistance, Windwalker Windsong Bonus, Windwalker Flight Speed Feet, Windwalker Air Mastery Active / +1 divine",
+              "summary": "Faiths and Pantheons p. 210, level 8: WindwalkerAirAndColdResistance = if(8>=7,15,if(8>=3,10,if(8>=1,5,0))); WindwalkerWindsongBonus = floor((8+1)/3); WindwalkerFlightSpeedFeet = if(8>=10,100,if(8>=4,60,0)); WindwalkerAirMasteryActive = if(8>=2,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Shaundakul membership, windsong recipients, flight conditions, air mastery and resistance applicability require explicit campaign and environmental evidence."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Windwalker 9: Windwalker Air And Cold Resistance, Windwalker Windsong Bonus, Windwalker Flight Speed Feet, Windwalker Air Mastery Active / +1 divine",
+              "summary": "Faiths and Pantheons p. 210, level 9: WindwalkerAirAndColdResistance = if(9>=7,15,if(9>=3,10,if(9>=1,5,0))); WindwalkerWindsongBonus = floor((9+1)/3); WindwalkerFlightSpeedFeet = if(9>=10,100,if(9>=4,60,0)); WindwalkerAirMasteryActive = if(9>=2,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Shaundakul membership, windsong recipients, flight conditions, air mastery and resistance applicability require explicit campaign and environmental evidence."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Windwalker 10: Windwalker Air And Cold Resistance, Windwalker Windsong Bonus, Windwalker Flight Speed Feet, Windwalker Air Mastery Active / +1 divine",
+              "summary": "Faiths and Pantheons p. 210, level 10: WindwalkerAirAndColdResistance = if(10>=7,15,if(10>=3,10,if(10>=1,5,0))); WindwalkerWindsongBonus = floor((10+1)/3); WindwalkerFlightSpeedFeet = if(10>=10,100,if(10>=4,60,0)); WindwalkerAirMasteryActive = if(10>=2,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Shaundakul membership, windsong recipients, flight conditions, air mastery and resistance applicability require explicit campaign and environmental evidence."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:ecs_w13:class:exorcist_of_the_silver_flame",
+      "source": "ecs_w13",
+      "key": "Exorcist of the Silver Flame",
+      "name": "Exorcist of the Silver Flame",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 3
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Knowledge (Religion)",
+                "is_type": false,
+                "min_ranks": 4
+              },
+              {
+                "name": "Knowledge (The Planes)",
+                "is_type": false,
+                "min_ranks": 8
+              }
+            ],
+            "min_count": 2
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Iron Will"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "spellcasting_level": {
+            "level": 1,
+            "scope": "divine"
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ExorcistSilverFlameWeaponOfGoodTier",
+            "expression": "if(ClassLevel_exorcist_20of_20the_20silver_20flame>=9,3,if(ClassLevel_exorcist_20of_20the_20silver_20flame>=5,2,if(ClassLevel_exorcist_20of_20the_20silver_20flame>=2,1,0)))"
+          },
+          "source": {
+            "source": "ecs_w13",
+            "line": null,
+            "rule_id": "35e:ecs_w13:class:exorcist_of_the_silver_flame:exorcistsilverflameweaponofgoodtier",
+            "reason": "Eberron Campaign Setting p. 76"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ExorcistSilverFlameResistFiendishLureBonus",
+            "expression": "if(ClassLevel_exorcist_20of_20the_20silver_20flame>=3,4,0)"
+          },
+          "source": {
+            "source": "ecs_w13",
+            "line": null,
+            "rule_id": "35e:ecs_w13:class:exorcist_of_the_silver_flame:exorcistsilverflameresistfiendishlurebonus",
+            "reason": "Eberron Campaign Setting p. 76"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ExorcistSilverFlameDetectThoughtsActive",
+            "expression": "if(ClassLevel_exorcist_20of_20the_20silver_20flame>=1,1,0)"
+          },
+          "source": {
+            "source": "ecs_w13",
+            "line": null,
+            "rule_id": "35e:ecs_w13:class:exorcist_of_the_silver_flame:exorcistsilverflamedetectthoughtsactive",
+            "reason": "Eberron Campaign Setting p. 76"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ExorcistSilverFlameWardingFlameSRBonus",
+            "expression": "if(ClassLevel_exorcist_20of_20the_20silver_20flame>=10,1,0)"
+          },
+          "source": {
+            "source": "ecs_w13",
+            "line": null,
+            "rule_id": "35e:ecs_w13:class:exorcist_of_the_silver_flame:exorcistsilverflamewardingflamesrbonus",
+            "reason": "Eberron Campaign Setting p. 76"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "good",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Concentration",
+          "TYPE.Craft",
+          "Diplomacy",
+          "Heal",
+          "Intimidate",
+          "Knowledge (Arcana)",
+          "Knowledge (Religion)",
+          "Knowledge (The Planes)",
+          "TYPE.Profession",
+          "Sense Motive",
+          "Spellcraft"
+        ],
+        "advancement": [
+          {
+            "level": 2,
+            "scope": "divine"
+          },
+          {
+            "level": 3,
+            "scope": "divine"
+          },
+          {
+            "level": 4,
+            "scope": "divine"
+          },
+          {
+            "level": 5,
+            "scope": "divine"
+          },
+          {
+            "level": 6,
+            "scope": "divine"
+          },
+          {
+            "level": 7,
+            "scope": "divine"
+          },
+          {
+            "level": 8,
+            "scope": "divine"
+          },
+          {
+            "level": 9,
+            "scope": "divine"
+          },
+          {
+            "level": 10,
+            "scope": "divine"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "ExorcistSilverFlameWeaponOfGoodTier",
+              "values": {
+                "value": "if(CLASSLEVEL>=9,3,if(CLASSLEVEL>=5,2,if(CLASSLEVEL>=2,1,0)))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ExorcistSilverFlameResistFiendishLureBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=3,4,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ExorcistSilverFlameDetectThoughtsActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=1,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "ExorcistSilverFlameWardingFlameSRBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Exorcist of the Silver Flame 1: Exorcist Silver Flame Weapon Of Good Tier, Exorcist Silver Flame Resist Fiendish Lure Bonus, Exorcist Silver Flame Detect Thoughts Active, Exorcist Silver Flame Warding Flame SRBonus",
+              "summary": "Eberron Campaign Setting p. 76, level 1: ExorcistSilverFlameWeaponOfGoodTier = if(1>=9,3,if(1>=5,2,if(1>=2,1,0))); ExorcistSilverFlameResistFiendishLureBonus = if(1>=3,4,0); ExorcistSilverFlameDetectThoughtsActive = if(1>=1,1,0); ExorcistSilverFlameWardingFlameSRBonus = if(1>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Silver Flame ordination, weapon-of-good targets, fiendish lure, thought detection and warding-flame resistance require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Exorcist of the Silver Flame 2: Exorcist Silver Flame Weapon Of Good Tier, Exorcist Silver Flame Resist Fiendish Lure Bonus, Exorcist Silver Flame Detect Thoughts Active, Exorcist Silver Flame Warding Flame SRBonus / +1 divine",
+              "summary": "Eberron Campaign Setting p. 76, level 2: ExorcistSilverFlameWeaponOfGoodTier = if(2>=9,3,if(2>=5,2,if(2>=2,1,0))); ExorcistSilverFlameResistFiendishLureBonus = if(2>=3,4,0); ExorcistSilverFlameDetectThoughtsActive = if(2>=1,1,0); ExorcistSilverFlameWardingFlameSRBonus = if(2>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Silver Flame ordination, weapon-of-good targets, fiendish lure, thought detection and warding-flame resistance require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Exorcist of the Silver Flame 3: Exorcist Silver Flame Weapon Of Good Tier, Exorcist Silver Flame Resist Fiendish Lure Bonus, Exorcist Silver Flame Detect Thoughts Active, Exorcist Silver Flame Warding Flame SRBonus / +1 divine",
+              "summary": "Eberron Campaign Setting p. 76, level 3: ExorcistSilverFlameWeaponOfGoodTier = if(3>=9,3,if(3>=5,2,if(3>=2,1,0))); ExorcistSilverFlameResistFiendishLureBonus = if(3>=3,4,0); ExorcistSilverFlameDetectThoughtsActive = if(3>=1,1,0); ExorcistSilverFlameWardingFlameSRBonus = if(3>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Silver Flame ordination, weapon-of-good targets, fiendish lure, thought detection and warding-flame resistance require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Exorcist of the Silver Flame 4: Exorcist Silver Flame Weapon Of Good Tier, Exorcist Silver Flame Resist Fiendish Lure Bonus, Exorcist Silver Flame Detect Thoughts Active, Exorcist Silver Flame Warding Flame SRBonus / +1 divine",
+              "summary": "Eberron Campaign Setting p. 76, level 4: ExorcistSilverFlameWeaponOfGoodTier = if(4>=9,3,if(4>=5,2,if(4>=2,1,0))); ExorcistSilverFlameResistFiendishLureBonus = if(4>=3,4,0); ExorcistSilverFlameDetectThoughtsActive = if(4>=1,1,0); ExorcistSilverFlameWardingFlameSRBonus = if(4>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Silver Flame ordination, weapon-of-good targets, fiendish lure, thought detection and warding-flame resistance require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Exorcist of the Silver Flame 5: Exorcist Silver Flame Weapon Of Good Tier, Exorcist Silver Flame Resist Fiendish Lure Bonus, Exorcist Silver Flame Detect Thoughts Active, Exorcist Silver Flame Warding Flame SRBonus / +1 divine",
+              "summary": "Eberron Campaign Setting p. 76, level 5: ExorcistSilverFlameWeaponOfGoodTier = if(5>=9,3,if(5>=5,2,if(5>=2,1,0))); ExorcistSilverFlameResistFiendishLureBonus = if(5>=3,4,0); ExorcistSilverFlameDetectThoughtsActive = if(5>=1,1,0); ExorcistSilverFlameWardingFlameSRBonus = if(5>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Silver Flame ordination, weapon-of-good targets, fiendish lure, thought detection and warding-flame resistance require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Exorcist of the Silver Flame 6: Exorcist Silver Flame Weapon Of Good Tier, Exorcist Silver Flame Resist Fiendish Lure Bonus, Exorcist Silver Flame Detect Thoughts Active, Exorcist Silver Flame Warding Flame SRBonus / +1 divine",
+              "summary": "Eberron Campaign Setting p. 76, level 6: ExorcistSilverFlameWeaponOfGoodTier = if(6>=9,3,if(6>=5,2,if(6>=2,1,0))); ExorcistSilverFlameResistFiendishLureBonus = if(6>=3,4,0); ExorcistSilverFlameDetectThoughtsActive = if(6>=1,1,0); ExorcistSilverFlameWardingFlameSRBonus = if(6>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Silver Flame ordination, weapon-of-good targets, fiendish lure, thought detection and warding-flame resistance require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Exorcist of the Silver Flame 7: Exorcist Silver Flame Weapon Of Good Tier, Exorcist Silver Flame Resist Fiendish Lure Bonus, Exorcist Silver Flame Detect Thoughts Active, Exorcist Silver Flame Warding Flame SRBonus / +1 divine",
+              "summary": "Eberron Campaign Setting p. 76, level 7: ExorcistSilverFlameWeaponOfGoodTier = if(7>=9,3,if(7>=5,2,if(7>=2,1,0))); ExorcistSilverFlameResistFiendishLureBonus = if(7>=3,4,0); ExorcistSilverFlameDetectThoughtsActive = if(7>=1,1,0); ExorcistSilverFlameWardingFlameSRBonus = if(7>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Silver Flame ordination, weapon-of-good targets, fiendish lure, thought detection and warding-flame resistance require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Exorcist of the Silver Flame 8: Exorcist Silver Flame Weapon Of Good Tier, Exorcist Silver Flame Resist Fiendish Lure Bonus, Exorcist Silver Flame Detect Thoughts Active, Exorcist Silver Flame Warding Flame SRBonus / +1 divine",
+              "summary": "Eberron Campaign Setting p. 76, level 8: ExorcistSilverFlameWeaponOfGoodTier = if(8>=9,3,if(8>=5,2,if(8>=2,1,0))); ExorcistSilverFlameResistFiendishLureBonus = if(8>=3,4,0); ExorcistSilverFlameDetectThoughtsActive = if(8>=1,1,0); ExorcistSilverFlameWardingFlameSRBonus = if(8>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Silver Flame ordination, weapon-of-good targets, fiendish lure, thought detection and warding-flame resistance require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Exorcist of the Silver Flame 9: Exorcist Silver Flame Weapon Of Good Tier, Exorcist Silver Flame Resist Fiendish Lure Bonus, Exorcist Silver Flame Detect Thoughts Active, Exorcist Silver Flame Warding Flame SRBonus / +1 divine",
+              "summary": "Eberron Campaign Setting p. 76, level 9: ExorcistSilverFlameWeaponOfGoodTier = if(9>=9,3,if(9>=5,2,if(9>=2,1,0))); ExorcistSilverFlameResistFiendishLureBonus = if(9>=3,4,0); ExorcistSilverFlameDetectThoughtsActive = if(9>=1,1,0); ExorcistSilverFlameWardingFlameSRBonus = if(9>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Silver Flame ordination, weapon-of-good targets, fiendish lure, thought detection and warding-flame resistance require explicit choices and encounter context."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Exorcist of the Silver Flame 10: Exorcist Silver Flame Weapon Of Good Tier, Exorcist Silver Flame Resist Fiendish Lure Bonus, Exorcist Silver Flame Detect Thoughts Active, Exorcist Silver Flame Warding Flame SRBonus / +1 divine",
+              "summary": "Eberron Campaign Setting p. 76, level 10: ExorcistSilverFlameWeaponOfGoodTier = if(10>=9,3,if(10>=5,2,if(10>=2,1,0))); ExorcistSilverFlameResistFiendishLureBonus = if(10>=3,4,0); ExorcistSilverFlameDetectThoughtsActive = if(10>=1,1,0); ExorcistSilverFlameWardingFlameSRBonus = if(10>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Silver Flame ordination, weapon-of-good targets, fiendish lure, thought detection and warding-flame resistance require explicit choices and encounter context."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:moe_w13:class:alchemist_savant",
+      "source": "moe_w13",
+      "key": "Alchemist Savant",
+      "name": "Alchemist Savant",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Craft (Alchemy)",
+                "is_type": false,
+                "min_ranks": 8
+              },
+              {
+                "name": "Spellcraft",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 2
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Brew Potion"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "spellcasting_level": {
+            "level": 2,
+            "scope": "any"
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "AlchemistSavantEfficientAlchemyFactor",
+            "expression": "if(ClassLevel_alchemist_20savant>=4,3,if(ClassLevel_alchemist_20savant>=1,2,1))"
+          },
+          "source": {
+            "source": "moe_w13",
+            "line": null,
+            "rule_id": "35e:moe_w13:class:alchemist_savant:alchemistsavantefficientalchemyfactor",
+            "reason": "Magic of Eberron p. 53"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "AlchemistSavantBrewSpellvialMaxSpellLevel",
+            "expression": "if(ClassLevel_alchemist_20savant>=2,3,0)"
+          },
+          "source": {
+            "source": "moe_w13",
+            "line": null,
+            "rule_id": "35e:moe_w13:class:alchemist_savant:alchemistsavantbrewspellvialmaxspelllevel",
+            "reason": "Magic of Eberron p. 53"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "AlchemistSavantPoisonResistanceBonus",
+            "expression": "if(ClassLevel_alchemist_20savant>=3,4,0)"
+          },
+          "source": {
+            "source": "moe_w13",
+            "line": null,
+            "rule_id": "35e:moe_w13:class:alchemist_savant:alchemistsavantpoisonresistancebonus",
+            "reason": "Magic of Eberron p. 53"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "AlchemistSavantUniversalBrewMaxSpellLevel",
+            "expression": "if(ClassLevel_alchemist_20savant>=5,4,0)"
+          },
+          "source": {
+            "source": "moe_w13",
+            "line": null,
+            "rule_id": "35e:moe_w13:class:alchemist_savant:alchemistsavantuniversalbrewmaxspelllevel",
+            "reason": "Magic of Eberron p. 53"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 4,
+        "max_level": 5,
+        "prestige": true,
+        "attack": "half",
+        "fortitude": "good",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Appraise",
+          "Concentration",
+          "TYPE.Craft",
+          "Disable Device",
+          "Heal",
+          "Knowledge (Arcana)",
+          "Knowledge (Nature)",
+          "TYPE.Profession",
+          "Search",
+          "Spellcraft",
+          "Use Magic Device"
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "any"
+          },
+          {
+            "level": 2,
+            "scope": "any"
+          },
+          {
+            "level": 3,
+            "scope": "any"
+          },
+          {
+            "level": 4,
+            "scope": "any"
+          },
+          {
+            "level": 5,
+            "scope": "any"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "AlchemistSavantEfficientAlchemyFactor",
+              "values": {
+                "value": "if(CLASSLEVEL>=4,3,if(CLASSLEVEL>=1,2,1))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "AlchemistSavantBrewSpellvialMaxSpellLevel",
+              "values": {
+                "value": "if(CLASSLEVEL>=2,3,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "AlchemistSavantPoisonResistanceBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=3,4,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "AlchemistSavantUniversalBrewMaxSpellLevel",
+              "values": {
+                "value": "if(CLASSLEVEL>=5,4,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Alchemist Savant 1: Alchemist Savant Efficient Alchemy Factor, Alchemist Savant Brew Spellvial Max Spell Level, Alchemist Savant Poison Resistance Bonus, Alchemist Savant Universal Brew Max Spell Level / +1 any",
+              "summary": "Magic of Eberron p. 53, level 1: AlchemistSavantEfficientAlchemyFactor = if(1>=4,3,if(1>=1,2,1)); AlchemistSavantBrewSpellvialMaxSpellLevel = if(1>=2,3,0); AlchemistSavantPoisonResistanceBonus = if(1>=3,4,0); AlchemistSavantUniversalBrewMaxSpellLevel = if(1>=5,4,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Alchemy production, ingredient and XP costs, spellvial or universal-brew selection and poison resistance require actual crafting, spell and encounter evidence."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Alchemist Savant 2: Alchemist Savant Efficient Alchemy Factor, Alchemist Savant Brew Spellvial Max Spell Level, Alchemist Savant Poison Resistance Bonus, Alchemist Savant Universal Brew Max Spell Level / +1 any",
+              "summary": "Magic of Eberron p. 53, level 2: AlchemistSavantEfficientAlchemyFactor = if(2>=4,3,if(2>=1,2,1)); AlchemistSavantBrewSpellvialMaxSpellLevel = if(2>=2,3,0); AlchemistSavantPoisonResistanceBonus = if(2>=3,4,0); AlchemistSavantUniversalBrewMaxSpellLevel = if(2>=5,4,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Alchemy production, ingredient and XP costs, spellvial or universal-brew selection and poison resistance require actual crafting, spell and encounter evidence."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Alchemist Savant 3: Alchemist Savant Efficient Alchemy Factor, Alchemist Savant Brew Spellvial Max Spell Level, Alchemist Savant Poison Resistance Bonus, Alchemist Savant Universal Brew Max Spell Level / +1 any",
+              "summary": "Magic of Eberron p. 53, level 3: AlchemistSavantEfficientAlchemyFactor = if(3>=4,3,if(3>=1,2,1)); AlchemistSavantBrewSpellvialMaxSpellLevel = if(3>=2,3,0); AlchemistSavantPoisonResistanceBonus = if(3>=3,4,0); AlchemistSavantUniversalBrewMaxSpellLevel = if(3>=5,4,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Alchemy production, ingredient and XP costs, spellvial or universal-brew selection and poison resistance require actual crafting, spell and encounter evidence."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Alchemist Savant 4: Alchemist Savant Efficient Alchemy Factor, Alchemist Savant Brew Spellvial Max Spell Level, Alchemist Savant Poison Resistance Bonus, Alchemist Savant Universal Brew Max Spell Level / +1 any",
+              "summary": "Magic of Eberron p. 53, level 4: AlchemistSavantEfficientAlchemyFactor = if(4>=4,3,if(4>=1,2,1)); AlchemistSavantBrewSpellvialMaxSpellLevel = if(4>=2,3,0); AlchemistSavantPoisonResistanceBonus = if(4>=3,4,0); AlchemistSavantUniversalBrewMaxSpellLevel = if(4>=5,4,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Alchemy production, ingredient and XP costs, spellvial or universal-brew selection and poison resistance require actual crafting, spell and encounter evidence."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Alchemist Savant 5: Alchemist Savant Efficient Alchemy Factor, Alchemist Savant Brew Spellvial Max Spell Level, Alchemist Savant Poison Resistance Bonus, Alchemist Savant Universal Brew Max Spell Level / +1 any",
+              "summary": "Magic of Eberron p. 53, level 5: AlchemistSavantEfficientAlchemyFactor = if(5>=4,3,if(5>=1,2,1)); AlchemistSavantBrewSpellvialMaxSpellLevel = if(5>=2,3,0); AlchemistSavantPoisonResistanceBonus = if(5>=3,4,0); AlchemistSavantUniversalBrewMaxSpellLevel = if(5>=5,4,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Alchemy production, ingredient and XP costs, spellvial or universal-brew selection and poison resistance require actual crafting, spell and encounter evidence."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:cp_w13:class:flayerspawn_psychic",
+      "source": "cp_w13",
+      "key": "Flayerspawn Psychic",
+      "name": "Flayerspawn Psychic",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Concentration",
+                "is_type": false,
+                "min_ranks": 8
+              },
+              {
+                "name": "Knowledge (Psionics)",
+                "is_type": false,
+                "min_ranks": 8
+              }
+            ],
+            "min_count": 2
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Illithid Heritage"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "spellcasting_level": {
+            "level": 2,
+            "scope": "psionic"
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "FlayerspawnPsychicIllithidBonusFeats",
+            "expression": "floor((ClassLevel_flayerspawn_20psychic+2)/3)"
+          },
+          "source": {
+            "source": "cp_w13",
+            "line": null,
+            "rule_id": "35e:cp_w13:class:flayerspawn_psychic:flayerspawnpsychicillithidbonusfeats",
+            "reason": "Complete Psionic p. 58"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "FlayerspawnPsychicIllithidBlastBonusUses",
+            "expression": "floor(ClassLevel_flayerspawn_20psychic/3)"
+          },
+          "source": {
+            "source": "cp_w13",
+            "line": null,
+            "rule_id": "35e:cp_w13:class:flayerspawn_psychic:flayerspawnpsychicillithidblastbonususes",
+            "reason": "Complete Psionic p. 58"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 6,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Autohypnosis",
+          "Bluff",
+          "Concentration",
+          "Disguise",
+          "Intimidate",
+          "Knowledge (Arcana)",
+          "Knowledge (Dungeoneering)",
+          "Knowledge (Psionics)",
+          "Knowledge (The Planes)",
+          "Psicraft",
+          "Sense Motive"
+        ],
+        "advancement": [
+          {
+            "level": 2,
+            "scope": "psionic"
+          },
+          {
+            "level": 4,
+            "scope": "psionic"
+          },
+          {
+            "level": 5,
+            "scope": "psionic"
+          },
+          {
+            "level": 7,
+            "scope": "psionic"
+          },
+          {
+            "level": 8,
+            "scope": "psionic"
+          },
+          {
+            "level": 10,
+            "scope": "psionic"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "FlayerspawnPsychicIllithidBonusFeats",
+              "values": {
+                "value": "floor((CLASSLEVEL+2)/3)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "FlayerspawnPsychicIllithidBlastBonusUses",
+              "values": {
+                "value": "floor(CLASSLEVEL/3)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Flayerspawn Psychic 1: Flayerspawn Psychic Illithid Bonus Feats, Flayerspawn Psychic Illithid Blast Bonus Uses",
+              "summary": "Complete Psionic p. 58, level 1: FlayerspawnPsychicIllithidBonusFeats = floor((1+2)/3); FlayerspawnPsychicIllithidBlastBonusUses = floor(1/3).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bonus illithid selections, blast use expenditure, illithid lineage and actual mind-blast targets require explicit character choices and encounter resolution."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Flayerspawn Psychic 2: Flayerspawn Psychic Illithid Bonus Feats, Flayerspawn Psychic Illithid Blast Bonus Uses / +1 psionic",
+              "summary": "Complete Psionic p. 58, level 2: FlayerspawnPsychicIllithidBonusFeats = floor((2+2)/3); FlayerspawnPsychicIllithidBlastBonusUses = floor(2/3).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bonus illithid selections, blast use expenditure, illithid lineage and actual mind-blast targets require explicit character choices and encounter resolution."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Flayerspawn Psychic 3: Flayerspawn Psychic Illithid Bonus Feats, Flayerspawn Psychic Illithid Blast Bonus Uses",
+              "summary": "Complete Psionic p. 58, level 3: FlayerspawnPsychicIllithidBonusFeats = floor((3+2)/3); FlayerspawnPsychicIllithidBlastBonusUses = floor(3/3).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bonus illithid selections, blast use expenditure, illithid lineage and actual mind-blast targets require explicit character choices and encounter resolution."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Flayerspawn Psychic 4: Flayerspawn Psychic Illithid Bonus Feats, Flayerspawn Psychic Illithid Blast Bonus Uses / +1 psionic",
+              "summary": "Complete Psionic p. 58, level 4: FlayerspawnPsychicIllithidBonusFeats = floor((4+2)/3); FlayerspawnPsychicIllithidBlastBonusUses = floor(4/3).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bonus illithid selections, blast use expenditure, illithid lineage and actual mind-blast targets require explicit character choices and encounter resolution."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Flayerspawn Psychic 5: Flayerspawn Psychic Illithid Bonus Feats, Flayerspawn Psychic Illithid Blast Bonus Uses / +1 psionic",
+              "summary": "Complete Psionic p. 58, level 5: FlayerspawnPsychicIllithidBonusFeats = floor((5+2)/3); FlayerspawnPsychicIllithidBlastBonusUses = floor(5/3).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bonus illithid selections, blast use expenditure, illithid lineage and actual mind-blast targets require explicit character choices and encounter resolution."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Flayerspawn Psychic 6: Flayerspawn Psychic Illithid Bonus Feats, Flayerspawn Psychic Illithid Blast Bonus Uses",
+              "summary": "Complete Psionic p. 58, level 6: FlayerspawnPsychicIllithidBonusFeats = floor((6+2)/3); FlayerspawnPsychicIllithidBlastBonusUses = floor(6/3).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bonus illithid selections, blast use expenditure, illithid lineage and actual mind-blast targets require explicit character choices and encounter resolution."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Flayerspawn Psychic 7: Flayerspawn Psychic Illithid Bonus Feats, Flayerspawn Psychic Illithid Blast Bonus Uses / +1 psionic",
+              "summary": "Complete Psionic p. 58, level 7: FlayerspawnPsychicIllithidBonusFeats = floor((7+2)/3); FlayerspawnPsychicIllithidBlastBonusUses = floor(7/3).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bonus illithid selections, blast use expenditure, illithid lineage and actual mind-blast targets require explicit character choices and encounter resolution."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Flayerspawn Psychic 8: Flayerspawn Psychic Illithid Bonus Feats, Flayerspawn Psychic Illithid Blast Bonus Uses / +1 psionic",
+              "summary": "Complete Psionic p. 58, level 8: FlayerspawnPsychicIllithidBonusFeats = floor((8+2)/3); FlayerspawnPsychicIllithidBlastBonusUses = floor(8/3).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bonus illithid selections, blast use expenditure, illithid lineage and actual mind-blast targets require explicit character choices and encounter resolution."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Flayerspawn Psychic 9: Flayerspawn Psychic Illithid Bonus Feats, Flayerspawn Psychic Illithid Blast Bonus Uses",
+              "summary": "Complete Psionic p. 58, level 9: FlayerspawnPsychicIllithidBonusFeats = floor((9+2)/3); FlayerspawnPsychicIllithidBlastBonusUses = floor(9/3).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bonus illithid selections, blast use expenditure, illithid lineage and actual mind-blast targets require explicit character choices and encounter resolution."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Flayerspawn Psychic 10: Flayerspawn Psychic Illithid Bonus Feats, Flayerspawn Psychic Illithid Blast Bonus Uses / +1 psionic",
+              "summary": "Complete Psionic p. 58, level 10: FlayerspawnPsychicIllithidBonusFeats = floor((10+2)/3); FlayerspawnPsychicIllithidBlastBonusUses = floor(10/3).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bonus illithid selections, blast use expenditure, illithid lineage and actual mind-blast targets require explicit character choices and encounter resolution."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:cp_w13:class:ectopic_adept",
+      "source": "cp_w13",
+      "key": "Ectopic Adept",
+      "name": "Ectopic Adept",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Concentration",
+                "is_type": false,
+                "min_ranks": 8
+              },
+              {
+                "name": "Psicraft",
+                "is_type": false,
+                "min_ranks": 8
+              }
+            ],
+            "min_count": 2
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Ectopic Form"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "spellcasting_level": {
+            "level": 2,
+            "scope": "psionic"
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "EctopicAdeptResilientCreationHPBonus",
+            "expression": "if(ClassLevel_ectopic_20adept>=1,5,0)"
+          },
+          "source": {
+            "source": "cp_w13",
+            "line": null,
+            "rule_id": "35e:cp_w13:class:ectopic_adept:ectopicadeptresilientcreationhpbonus",
+            "reason": "Complete Psionic p. 52"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "EctopicAdeptBonusEctopicForms",
+            "expression": "if(ClassLevel_ectopic_20adept>=4,2,if(ClassLevel_ectopic_20adept>=2,1,0))"
+          },
+          "source": {
+            "source": "cp_w13",
+            "line": null,
+            "rule_id": "35e:cp_w13:class:ectopic_adept:ectopicadeptbonusectopicforms",
+            "reason": "Complete Psionic p. 52"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "EctopicAdeptDoubleCreationDailyUses",
+            "expression": "if(ClassLevel_ectopic_20adept>=5,2,if(ClassLevel_ectopic_20adept>=3,1,0))"
+          },
+          "source": {
+            "source": "cp_w13",
+            "line": null,
+            "rule_id": "35e:cp_w13:class:ectopic_adept:ectopicadeptdoublecreationdailyuses",
+            "reason": "Complete Psionic p. 52"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "EctopicAdeptRapidCreationFullRoundActive",
+            "expression": "if(ClassLevel_ectopic_20adept>=5,1,0)"
+          },
+          "source": {
+            "source": "cp_w13",
+            "line": null,
+            "rule_id": "35e:cp_w13:class:ectopic_adept:ectopicadeptrapidcreationfullroundactive",
+            "reason": "Complete Psionic p. 52"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 6,
+        "max_level": 5,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Autohypnosis",
+          "Bluff",
+          "Concentration",
+          "TYPE.Craft",
+          "Disguise",
+          "Knowledge (Psionics)",
+          "TYPE.Profession",
+          "Psicraft"
+        ],
+        "advancement": [
+          {
+            "level": 2,
+            "scope": "psionic"
+          },
+          {
+            "level": 3,
+            "scope": "psionic"
+          },
+          {
+            "level": 4,
+            "scope": "psionic"
+          },
+          {
+            "level": 5,
+            "scope": "psionic"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "EctopicAdeptResilientCreationHPBonus",
+              "values": {
+                "value": "if(CLASSLEVEL>=1,5,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "EctopicAdeptBonusEctopicForms",
+              "values": {
+                "value": "if(CLASSLEVEL>=4,2,if(CLASSLEVEL>=2,1,0))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "EctopicAdeptDoubleCreationDailyUses",
+              "values": {
+                "value": "if(CLASSLEVEL>=5,2,if(CLASSLEVEL>=3,1,0))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "EctopicAdeptRapidCreationFullRoundActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=5,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Ectopic Adept 1: Ectopic Adept Resilient Creation HPBonus, Ectopic Adept Bonus Ectopic Forms, Ectopic Adept Double Creation Daily Uses, Ectopic Adept Rapid Creation Full Round Active",
+              "summary": "Complete Psionic p. 52, level 1: EctopicAdeptResilientCreationHPBonus = if(1>=1,5,0); EctopicAdeptBonusEctopicForms = if(1>=4,2,if(1>=2,1,0)); EctopicAdeptDoubleCreationDailyUses = if(1>=5,2,if(1>=3,1,0)); EctopicAdeptRapidCreationFullRoundActive = if(1>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ectopic form selection, construct identity, bonus HP, simultaneous creation costs and rapid-creation actions require explicit power, menu and encounter evidence."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Ectopic Adept 2: Ectopic Adept Resilient Creation HPBonus, Ectopic Adept Bonus Ectopic Forms, Ectopic Adept Double Creation Daily Uses, Ectopic Adept Rapid Creation Full Round Active / +1 psionic",
+              "summary": "Complete Psionic p. 52, level 2: EctopicAdeptResilientCreationHPBonus = if(2>=1,5,0); EctopicAdeptBonusEctopicForms = if(2>=4,2,if(2>=2,1,0)); EctopicAdeptDoubleCreationDailyUses = if(2>=5,2,if(2>=3,1,0)); EctopicAdeptRapidCreationFullRoundActive = if(2>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ectopic form selection, construct identity, bonus HP, simultaneous creation costs and rapid-creation actions require explicit power, menu and encounter evidence."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Ectopic Adept 3: Ectopic Adept Resilient Creation HPBonus, Ectopic Adept Bonus Ectopic Forms, Ectopic Adept Double Creation Daily Uses, Ectopic Adept Rapid Creation Full Round Active / +1 psionic",
+              "summary": "Complete Psionic p. 52, level 3: EctopicAdeptResilientCreationHPBonus = if(3>=1,5,0); EctopicAdeptBonusEctopicForms = if(3>=4,2,if(3>=2,1,0)); EctopicAdeptDoubleCreationDailyUses = if(3>=5,2,if(3>=3,1,0)); EctopicAdeptRapidCreationFullRoundActive = if(3>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ectopic form selection, construct identity, bonus HP, simultaneous creation costs and rapid-creation actions require explicit power, menu and encounter evidence."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Ectopic Adept 4: Ectopic Adept Resilient Creation HPBonus, Ectopic Adept Bonus Ectopic Forms, Ectopic Adept Double Creation Daily Uses, Ectopic Adept Rapid Creation Full Round Active / +1 psionic",
+              "summary": "Complete Psionic p. 52, level 4: EctopicAdeptResilientCreationHPBonus = if(4>=1,5,0); EctopicAdeptBonusEctopicForms = if(4>=4,2,if(4>=2,1,0)); EctopicAdeptDoubleCreationDailyUses = if(4>=5,2,if(4>=3,1,0)); EctopicAdeptRapidCreationFullRoundActive = if(4>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ectopic form selection, construct identity, bonus HP, simultaneous creation costs and rapid-creation actions require explicit power, menu and encounter evidence."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Ectopic Adept 5: Ectopic Adept Resilient Creation HPBonus, Ectopic Adept Bonus Ectopic Forms, Ectopic Adept Double Creation Daily Uses, Ectopic Adept Rapid Creation Full Round Active / +1 psionic",
+              "summary": "Complete Psionic p. 52, level 5: EctopicAdeptResilientCreationHPBonus = if(5>=1,5,0); EctopicAdeptBonusEctopicForms = if(5>=4,2,if(5>=2,1,0)); EctopicAdeptDoubleCreationDailyUses = if(5>=5,2,if(5>=3,1,0)); EctopicAdeptRapidCreationFullRoundActive = if(5>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Ectopic form selection, construct identity, bonus HP, simultaneous creation costs and rapid-creation actions require explicit power, menu and encounter evidence."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:moe_w13:class:quori_mindhunter",
+      "source": "moe_w13",
+      "key": "Quori Mindhunter",
+      "name": "Quori Mindhunter",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Concentration",
+                "is_type": false,
+                "min_ranks": 8
+              },
+              {
+                "name": "Knowledge (The Planes)",
+                "is_type": false,
+                "min_ranks": 4
+              },
+              {
+                "name": "Psicraft",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 3
+          }
+        },
+        {
+          "spellcasting_level": {
+            "level": 1,
+            "scope": "psionic"
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "QuoriMindhunterQuoriDreadBonus",
+            "expression": "floor((ClassLevel_quori_20mindhunter+1)/2)"
+          },
+          "source": {
+            "source": "moe_w13",
+            "line": null,
+            "rule_id": "35e:moe_w13:class:quori_mindhunter:quorimindhunterquoridreadbonus",
+            "reason": "Magic of Eberron p. 79"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "QuoriMindhunterNightmareTouchDice",
+            "expression": "if(ClassLevel_quori_20mindhunter>=2,1,0)"
+          },
+          "source": {
+            "source": "moe_w13",
+            "line": null,
+            "rule_id": "35e:moe_w13:class:quori_mindhunter:quorimindhunternightmaretouchdice",
+            "reason": "Magic of Eberron p. 79"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "QuoriMindhunterRebukeQuoriActive",
+            "expression": "if(ClassLevel_quori_20mindhunter>=4,1,0)"
+          },
+          "source": {
+            "source": "moe_w13",
+            "line": null,
+            "rule_id": "35e:moe_w13:class:quori_mindhunter:quorimindhunterrebukequoriactive",
+            "reason": "Magic of Eberron p. 79"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "QuoriMindhunterExorcismOfDreamActive",
+            "expression": "if(ClassLevel_quori_20mindhunter>=5,1,0)"
+          },
+          "source": {
+            "source": "moe_w13",
+            "line": null,
+            "rule_id": "35e:moe_w13:class:quori_mindhunter:quorimindhunterexorcismofdreamactive",
+            "reason": "Magic of Eberron p. 79"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 5,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 4,
+        "class_skills": [
+          "Autohypnosis",
+          "Concentration",
+          "Diplomacy",
+          "Gather Information",
+          "Intimidate",
+          "Knowledge (Psionics)",
+          "Knowledge (The Planes)",
+          "Listen",
+          "Psicraft",
+          "Search",
+          "Sense Motive",
+          "Spot"
+        ],
+        "advancement": [
+          {
+            "level": 1,
+            "scope": "psionic"
+          },
+          {
+            "level": 2,
+            "scope": "psionic"
+          },
+          {
+            "level": 3,
+            "scope": "psionic"
+          },
+          {
+            "level": 4,
+            "scope": "psionic"
+          }
+        ],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "QuoriMindhunterQuoriDreadBonus",
+              "values": {
+                "value": "floor((CLASSLEVEL+1)/2)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "QuoriMindhunterNightmareTouchDice",
+              "values": {
+                "value": "if(CLASSLEVEL>=2,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "QuoriMindhunterRebukeQuoriActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=4,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "QuoriMindhunterExorcismOfDreamActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=5,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Quori Mindhunter 1: Quori Mindhunter Quori Dread Bonus, Quori Mindhunter Nightmare Touch Dice, Quori Mindhunter Rebuke Quori Active, Quori Mindhunter Exorcism Of Dream Active / +1 psionic",
+              "summary": "Magic of Eberron p. 79, level 1: QuoriMindhunterQuoriDreadBonus = floor((1+1)/2); QuoriMindhunterNightmareTouchDice = if(1>=2,1,0); QuoriMindhunterRebukeQuoriActive = if(1>=4,1,0); QuoriMindhunterExorcismOfDreamActive = if(1>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Quori and dream target identity, nightmare touch, rebuking and exorcism require explicit racial or campaign evidence and encounter resolution."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Quori Mindhunter 2: Quori Mindhunter Quori Dread Bonus, Quori Mindhunter Nightmare Touch Dice, Quori Mindhunter Rebuke Quori Active, Quori Mindhunter Exorcism Of Dream Active / +1 psionic",
+              "summary": "Magic of Eberron p. 79, level 2: QuoriMindhunterQuoriDreadBonus = floor((2+1)/2); QuoriMindhunterNightmareTouchDice = if(2>=2,1,0); QuoriMindhunterRebukeQuoriActive = if(2>=4,1,0); QuoriMindhunterExorcismOfDreamActive = if(2>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Quori and dream target identity, nightmare touch, rebuking and exorcism require explicit racial or campaign evidence and encounter resolution."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Quori Mindhunter 3: Quori Mindhunter Quori Dread Bonus, Quori Mindhunter Nightmare Touch Dice, Quori Mindhunter Rebuke Quori Active, Quori Mindhunter Exorcism Of Dream Active / +1 psionic",
+              "summary": "Magic of Eberron p. 79, level 3: QuoriMindhunterQuoriDreadBonus = floor((3+1)/2); QuoriMindhunterNightmareTouchDice = if(3>=2,1,0); QuoriMindhunterRebukeQuoriActive = if(3>=4,1,0); QuoriMindhunterExorcismOfDreamActive = if(3>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Quori and dream target identity, nightmare touch, rebuking and exorcism require explicit racial or campaign evidence and encounter resolution."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Quori Mindhunter 4: Quori Mindhunter Quori Dread Bonus, Quori Mindhunter Nightmare Touch Dice, Quori Mindhunter Rebuke Quori Active, Quori Mindhunter Exorcism Of Dream Active / +1 psionic",
+              "summary": "Magic of Eberron p. 79, level 4: QuoriMindhunterQuoriDreadBonus = floor((4+1)/2); QuoriMindhunterNightmareTouchDice = if(4>=2,1,0); QuoriMindhunterRebukeQuoriActive = if(4>=4,1,0); QuoriMindhunterExorcismOfDreamActive = if(4>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Quori and dream target identity, nightmare touch, rebuking and exorcism require explicit racial or campaign evidence and encounter resolution."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Quori Mindhunter 5: Quori Mindhunter Quori Dread Bonus, Quori Mindhunter Nightmare Touch Dice, Quori Mindhunter Rebuke Quori Active, Quori Mindhunter Exorcism Of Dream Active",
+              "summary": "Magic of Eberron p. 79, level 5: QuoriMindhunterQuoriDreadBonus = floor((5+1)/2); QuoriMindhunterNightmareTouchDice = if(5>=2,1,0); QuoriMindhunterRebukeQuoriActive = if(5>=4,1,0); QuoriMindhunterExorcismOfDreamActive = if(5>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Quori and dream target identity, nightmare touch, rebuking and exorcism require explicit racial or campaign evidence and encounter resolution."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:cw_w13:class:darkwood_stalker",
+      "source": "cw_w13",
+      "key": "Darkwood Stalker",
+      "name": "Darkwood Stalker",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 5
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Hide",
+                "is_type": false,
+                "min_ranks": 5
+              },
+              {
+                "name": "Listen",
+                "is_type": false,
+                "min_ranks": 5
+              },
+              {
+                "name": "Move Silently",
+                "is_type": false,
+                "min_ranks": 5
+              },
+              {
+                "name": "Spot",
+                "is_type": false,
+                "min_ranks": 5
+              },
+              {
+                "name": "Survival",
+                "is_type": false,
+                "min_ranks": 5
+              }
+            ],
+            "min_count": 5
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Dodge"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Track"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "DarkwoodStalkerAncientFoeBonus",
+            "expression": "floor((ClassLevel_darkwood_20stalker+2)/3)"
+          },
+          "source": {
+            "source": "cw_w13",
+            "line": null,
+            "rule_id": "35e:cw_w13:class:darkwood_stalker:darkwoodstalkerancientfoebonus",
+            "reason": "Complete Warrior p. 25"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "DarkwoodStalkerUncannyDodgeTier",
+            "expression": "if(ClassLevel_darkwood_20stalker>=5,2,if(ClassLevel_darkwood_20stalker>=2,1,0))"
+          },
+          "source": {
+            "source": "cw_w13",
+            "line": null,
+            "rule_id": "35e:cw_w13:class:darkwood_stalker:darkwoodstalkeruncannydodgetier",
+            "reason": "Complete Warrior p. 25"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "DarkwoodStalkerSneakAttackDice",
+            "expression": "floor(ClassLevel_darkwood_20stalker/3)"
+          },
+          "source": {
+            "source": "cw_w13",
+            "line": null,
+            "rule_id": "35e:cw_w13:class:darkwood_stalker:darkwoodstalkersneakattackdice",
+            "reason": "Complete Warrior p. 25"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "DarkwoodStalkerDarkvisionFeet",
+            "expression": "if(ClassLevel_darkwood_20stalker>=8,60,30)"
+          },
+          "source": {
+            "source": "cw_w13",
+            "line": null,
+            "rule_id": "35e:cw_w13:class:darkwood_stalker:darkwoodstalkerdarkvisionfeet",
+            "reason": "Complete Warrior p. 25"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "DarkwoodStalkerDeathBlowActive",
+            "expression": "if(ClassLevel_darkwood_20stalker>=10,1,0)"
+          },
+          "source": {
+            "source": "cw_w13",
+            "line": null,
+            "rule_id": "35e:cw_w13:class:darkwood_stalker:darkwoodstalkerdeathblowactive",
+            "reason": "Complete Warrior p. 25"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 10,
+        "prestige": true,
+        "attack": "full",
+        "fortitude": "good",
+        "reflex": "good",
+        "will": "poor",
+        "skill_points": 4,
+        "class_skills": [
+          "Climb",
+          "TYPE.Craft",
+          "Hide",
+          "Jump",
+          "Knowledge (Nature)",
+          "Listen",
+          "Move Silently",
+          "TYPE.Profession",
+          "Ride",
+          "Search",
+          "Spot",
+          "Survival",
+          "Swim"
+        ],
+        "advancement": [],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "DarkwoodStalkerAncientFoeBonus",
+              "values": {
+                "value": "floor((CLASSLEVEL+2)/3)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "DarkwoodStalkerUncannyDodgeTier",
+              "values": {
+                "value": "if(CLASSLEVEL>=5,2,if(CLASSLEVEL>=2,1,0))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "DarkwoodStalkerSneakAttackDice",
+              "values": {
+                "value": "floor(CLASSLEVEL/3)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "DarkwoodStalkerDarkvisionFeet",
+              "values": {
+                "value": "if(CLASSLEVEL>=8,60,30)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "DarkwoodStalkerDeathBlowActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=10,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Darkwood Stalker 1: Darkwood Stalker Ancient Foe Bonus, Darkwood Stalker Uncanny Dodge Tier, Darkwood Stalker Sneak Attack Dice, Darkwood Stalker Darkvision Feet, Darkwood Stalker Death Blow Active",
+              "summary": "Complete Warrior p. 25, level 1: DarkwoodStalkerAncientFoeBonus = floor((1+2)/3); DarkwoodStalkerUncannyDodgeTier = if(1>=5,2,if(1>=2,1,0)); DarkwoodStalkerSneakAttackDice = floor(1/3); DarkwoodStalkerDarkvisionFeet = if(1>=8,60,30); DarkwoodStalkerDeathBlowActive = if(1>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Racial training and ancient-foe identity, uncanny-dodge stacking, sneak attack, darkvision conditions and death-blow targets require explicit character and encounter evidence."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Darkwood Stalker 2: Darkwood Stalker Ancient Foe Bonus, Darkwood Stalker Uncanny Dodge Tier, Darkwood Stalker Sneak Attack Dice, Darkwood Stalker Darkvision Feet, Darkwood Stalker Death Blow Active",
+              "summary": "Complete Warrior p. 25, level 2: DarkwoodStalkerAncientFoeBonus = floor((2+2)/3); DarkwoodStalkerUncannyDodgeTier = if(2>=5,2,if(2>=2,1,0)); DarkwoodStalkerSneakAttackDice = floor(2/3); DarkwoodStalkerDarkvisionFeet = if(2>=8,60,30); DarkwoodStalkerDeathBlowActive = if(2>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Racial training and ancient-foe identity, uncanny-dodge stacking, sneak attack, darkvision conditions and death-blow targets require explicit character and encounter evidence."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Darkwood Stalker 3: Darkwood Stalker Ancient Foe Bonus, Darkwood Stalker Uncanny Dodge Tier, Darkwood Stalker Sneak Attack Dice, Darkwood Stalker Darkvision Feet, Darkwood Stalker Death Blow Active",
+              "summary": "Complete Warrior p. 25, level 3: DarkwoodStalkerAncientFoeBonus = floor((3+2)/3); DarkwoodStalkerUncannyDodgeTier = if(3>=5,2,if(3>=2,1,0)); DarkwoodStalkerSneakAttackDice = floor(3/3); DarkwoodStalkerDarkvisionFeet = if(3>=8,60,30); DarkwoodStalkerDeathBlowActive = if(3>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Racial training and ancient-foe identity, uncanny-dodge stacking, sneak attack, darkvision conditions and death-blow targets require explicit character and encounter evidence."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Darkwood Stalker 4: Darkwood Stalker Ancient Foe Bonus, Darkwood Stalker Uncanny Dodge Tier, Darkwood Stalker Sneak Attack Dice, Darkwood Stalker Darkvision Feet, Darkwood Stalker Death Blow Active",
+              "summary": "Complete Warrior p. 25, level 4: DarkwoodStalkerAncientFoeBonus = floor((4+2)/3); DarkwoodStalkerUncannyDodgeTier = if(4>=5,2,if(4>=2,1,0)); DarkwoodStalkerSneakAttackDice = floor(4/3); DarkwoodStalkerDarkvisionFeet = if(4>=8,60,30); DarkwoodStalkerDeathBlowActive = if(4>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Racial training and ancient-foe identity, uncanny-dodge stacking, sneak attack, darkvision conditions and death-blow targets require explicit character and encounter evidence."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Darkwood Stalker 5: Darkwood Stalker Ancient Foe Bonus, Darkwood Stalker Uncanny Dodge Tier, Darkwood Stalker Sneak Attack Dice, Darkwood Stalker Darkvision Feet, Darkwood Stalker Death Blow Active",
+              "summary": "Complete Warrior p. 25, level 5: DarkwoodStalkerAncientFoeBonus = floor((5+2)/3); DarkwoodStalkerUncannyDodgeTier = if(5>=5,2,if(5>=2,1,0)); DarkwoodStalkerSneakAttackDice = floor(5/3); DarkwoodStalkerDarkvisionFeet = if(5>=8,60,30); DarkwoodStalkerDeathBlowActive = if(5>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Racial training and ancient-foe identity, uncanny-dodge stacking, sneak attack, darkvision conditions and death-blow targets require explicit character and encounter evidence."
+              }
+            },
+            {
+              "level": 6,
+              "name": "Darkwood Stalker 6: Darkwood Stalker Ancient Foe Bonus, Darkwood Stalker Uncanny Dodge Tier, Darkwood Stalker Sneak Attack Dice, Darkwood Stalker Darkvision Feet, Darkwood Stalker Death Blow Active",
+              "summary": "Complete Warrior p. 25, level 6: DarkwoodStalkerAncientFoeBonus = floor((6+2)/3); DarkwoodStalkerUncannyDodgeTier = if(6>=5,2,if(6>=2,1,0)); DarkwoodStalkerSneakAttackDice = floor(6/3); DarkwoodStalkerDarkvisionFeet = if(6>=8,60,30); DarkwoodStalkerDeathBlowActive = if(6>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Racial training and ancient-foe identity, uncanny-dodge stacking, sneak attack, darkvision conditions and death-blow targets require explicit character and encounter evidence."
+              }
+            },
+            {
+              "level": 7,
+              "name": "Darkwood Stalker 7: Darkwood Stalker Ancient Foe Bonus, Darkwood Stalker Uncanny Dodge Tier, Darkwood Stalker Sneak Attack Dice, Darkwood Stalker Darkvision Feet, Darkwood Stalker Death Blow Active",
+              "summary": "Complete Warrior p. 25, level 7: DarkwoodStalkerAncientFoeBonus = floor((7+2)/3); DarkwoodStalkerUncannyDodgeTier = if(7>=5,2,if(7>=2,1,0)); DarkwoodStalkerSneakAttackDice = floor(7/3); DarkwoodStalkerDarkvisionFeet = if(7>=8,60,30); DarkwoodStalkerDeathBlowActive = if(7>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Racial training and ancient-foe identity, uncanny-dodge stacking, sneak attack, darkvision conditions and death-blow targets require explicit character and encounter evidence."
+              }
+            },
+            {
+              "level": 8,
+              "name": "Darkwood Stalker 8: Darkwood Stalker Ancient Foe Bonus, Darkwood Stalker Uncanny Dodge Tier, Darkwood Stalker Sneak Attack Dice, Darkwood Stalker Darkvision Feet, Darkwood Stalker Death Blow Active",
+              "summary": "Complete Warrior p. 25, level 8: DarkwoodStalkerAncientFoeBonus = floor((8+2)/3); DarkwoodStalkerUncannyDodgeTier = if(8>=5,2,if(8>=2,1,0)); DarkwoodStalkerSneakAttackDice = floor(8/3); DarkwoodStalkerDarkvisionFeet = if(8>=8,60,30); DarkwoodStalkerDeathBlowActive = if(8>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Racial training and ancient-foe identity, uncanny-dodge stacking, sneak attack, darkvision conditions and death-blow targets require explicit character and encounter evidence."
+              }
+            },
+            {
+              "level": 9,
+              "name": "Darkwood Stalker 9: Darkwood Stalker Ancient Foe Bonus, Darkwood Stalker Uncanny Dodge Tier, Darkwood Stalker Sneak Attack Dice, Darkwood Stalker Darkvision Feet, Darkwood Stalker Death Blow Active",
+              "summary": "Complete Warrior p. 25, level 9: DarkwoodStalkerAncientFoeBonus = floor((9+2)/3); DarkwoodStalkerUncannyDodgeTier = if(9>=5,2,if(9>=2,1,0)); DarkwoodStalkerSneakAttackDice = floor(9/3); DarkwoodStalkerDarkvisionFeet = if(9>=8,60,30); DarkwoodStalkerDeathBlowActive = if(9>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Racial training and ancient-foe identity, uncanny-dodge stacking, sneak attack, darkvision conditions and death-blow targets require explicit character and encounter evidence."
+              }
+            },
+            {
+              "level": 10,
+              "name": "Darkwood Stalker 10: Darkwood Stalker Ancient Foe Bonus, Darkwood Stalker Uncanny Dodge Tier, Darkwood Stalker Sneak Attack Dice, Darkwood Stalker Darkvision Feet, Darkwood Stalker Death Blow Active",
+              "summary": "Complete Warrior p. 25, level 10: DarkwoodStalkerAncientFoeBonus = floor((10+2)/3); DarkwoodStalkerUncannyDodgeTier = if(10>=5,2,if(10>=2,1,0)); DarkwoodStalkerSneakAttackDice = floor(10/3); DarkwoodStalkerDarkvisionFeet = if(10>=8,60,30); DarkwoodStalkerDeathBlowActive = if(10>=10,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Racial training and ancient-foe identity, uncanny-dodge stacking, sneak attack, darkvision conditions and death-blow targets require explicit character and encounter evidence."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:cw_w13:class:mindspy",
+      "source": "cw_w13",
+      "key": "Mindspy",
+      "name": "Mindspy",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "total_bab": {
+            "min": 4
+          }
+        },
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Concentration",
+                "is_type": false,
+                "min_ranks": 5
+              },
+              {
+                "name": "Sense Motive",
+                "is_type": false,
+                "min_ranks": 4
+              }
+            ],
+            "min_count": 2
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Iron Will"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "MindspyCombatTelepathyBonus",
+            "expression": "ClassLevel_mindspy"
+          },
+          "source": {
+            "source": "cw_w13",
+            "line": null,
+            "rule_id": "35e:cw_w13:class:mindspy:mindspycombattelepathybonus",
+            "reason": "Complete Warrior p. 62"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "MindspySphericalDetectThoughtsActive",
+            "expression": "if(ClassLevel_mindspy>=2,1,0)"
+          },
+          "source": {
+            "source": "cw_w13",
+            "line": null,
+            "rule_id": "35e:cw_w13:class:mindspy:mindspysphericaldetectthoughtsactive",
+            "reason": "Complete Warrior p. 62"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "MindspyMultipleTargetsCount",
+            "expression": "1+floor(ClassLevel_mindspy/2)"
+          },
+          "source": {
+            "source": "cw_w13",
+            "line": null,
+            "rule_id": "35e:cw_w13:class:mindspy:mindspymultipletargetscount",
+            "reason": "Complete Warrior p. 62"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "MindspyInstantMindscanFreeAction",
+            "expression": "if(ClassLevel_mindspy>=5,1,0)"
+          },
+          "source": {
+            "source": "cw_w13",
+            "line": null,
+            "rule_id": "35e:cw_w13:class:mindspy:mindspyinstantmindscanfreeaction",
+            "reason": "Complete Warrior p. 62"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 5,
+        "prestige": true,
+        "attack": "full",
+        "fortitude": "poor",
+        "reflex": "poor",
+        "will": "good",
+        "skill_points": 2,
+        "class_skills": [
+          "Bluff",
+          "Concentration",
+          "Decipher Script",
+          "Gather Information",
+          "Intimidate",
+          "Listen",
+          "Sense Motive",
+          "Spot"
+        ],
+        "advancement": [],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "MindspyCombatTelepathyBonus",
+              "values": {
+                "value": "CLASSLEVEL"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "MindspySphericalDetectThoughtsActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=2,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "MindspyMultipleTargetsCount",
+              "values": {
+                "value": "1+floor(CLASSLEVEL/2)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "MindspyInstantMindscanFreeAction",
+              "values": {
+                "value": "if(CLASSLEVEL>=5,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Mindspy 1: Mindspy Combat Telepathy Bonus, Mindspy Spherical Detect Thoughts Active, Mindspy Multiple Targets Count, Mindspy Instant Mindscan Free Action",
+              "summary": "Complete Warrior p. 62, level 1: MindspyCombatTelepathyBonus = 1; MindspySphericalDetectThoughtsActive = if(1>=2,1,0); MindspyMultipleTargetsCount = 1+floor(1/2); MindspyInstantMindscanFreeAction = if(1>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Detect-thoughts access, actual scanned targets, combat telepathy eligibility, spherical detection and free-action scanning require explicit character choices and encounter evidence."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Mindspy 2: Mindspy Combat Telepathy Bonus, Mindspy Spherical Detect Thoughts Active, Mindspy Multiple Targets Count, Mindspy Instant Mindscan Free Action",
+              "summary": "Complete Warrior p. 62, level 2: MindspyCombatTelepathyBonus = 2; MindspySphericalDetectThoughtsActive = if(2>=2,1,0); MindspyMultipleTargetsCount = 1+floor(2/2); MindspyInstantMindscanFreeAction = if(2>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Detect-thoughts access, actual scanned targets, combat telepathy eligibility, spherical detection and free-action scanning require explicit character choices and encounter evidence."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Mindspy 3: Mindspy Combat Telepathy Bonus, Mindspy Spherical Detect Thoughts Active, Mindspy Multiple Targets Count, Mindspy Instant Mindscan Free Action",
+              "summary": "Complete Warrior p. 62, level 3: MindspyCombatTelepathyBonus = 3; MindspySphericalDetectThoughtsActive = if(3>=2,1,0); MindspyMultipleTargetsCount = 1+floor(3/2); MindspyInstantMindscanFreeAction = if(3>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Detect-thoughts access, actual scanned targets, combat telepathy eligibility, spherical detection and free-action scanning require explicit character choices and encounter evidence."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Mindspy 4: Mindspy Combat Telepathy Bonus, Mindspy Spherical Detect Thoughts Active, Mindspy Multiple Targets Count, Mindspy Instant Mindscan Free Action",
+              "summary": "Complete Warrior p. 62, level 4: MindspyCombatTelepathyBonus = 4; MindspySphericalDetectThoughtsActive = if(4>=2,1,0); MindspyMultipleTargetsCount = 1+floor(4/2); MindspyInstantMindscanFreeAction = if(4>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Detect-thoughts access, actual scanned targets, combat telepathy eligibility, spherical detection and free-action scanning require explicit character choices and encounter evidence."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Mindspy 5: Mindspy Combat Telepathy Bonus, Mindspy Spherical Detect Thoughts Active, Mindspy Multiple Targets Count, Mindspy Instant Mindscan Free Action",
+              "summary": "Complete Warrior p. 62, level 5: MindspyCombatTelepathyBonus = 5; MindspySphericalDetectThoughtsActive = if(5>=2,1,0); MindspyMultipleTargetsCount = 1+floor(5/2); MindspyInstantMindscanFreeAction = if(5>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Detect-thoughts access, actual scanned targets, combat telepathy eligibility, spherical detection and free-action scanning require explicit character choices and encounter evidence."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:ecs_w13:class:master_inquisitive",
+      "source": "ecs_w13",
+      "key": "Master Inquisitive",
+      "name": "Master Inquisitive",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "skill_ranks": {
+            "specs": [
+              {
+                "name": "Gather Information",
+                "is_type": false,
+                "min_ranks": 6
+              },
+              {
+                "name": "Search",
+                "is_type": false,
+                "min_ranks": 6
+              },
+              {
+                "name": "Sense Motive",
+                "is_type": false,
+                "min_ranks": 6
+              }
+            ],
+            "min_count": 3
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Investigate"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        },
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Urban Tracking"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "MasterInquisitiveBonusFeats",
+            "expression": "floor(ClassLevel_master_20inquisitive/2)"
+          },
+          "source": {
+            "source": "ecs_w13",
+            "line": null,
+            "rule_id": "35e:ecs_w13:class:master_inquisitive:masterinquisitivebonusfeats",
+            "reason": "Eberron Campaign Setting p. 83"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "MasterInquisitiveContactCount",
+            "expression": "if(ClassLevel_master_20inquisitive>=3,2,if(ClassLevel_master_20inquisitive>=1,1,0))"
+          },
+          "source": {
+            "source": "ecs_w13",
+            "line": null,
+            "rule_id": "35e:ecs_w13:class:master_inquisitive:masterinquisitivecontactcount",
+            "reason": "Eberron Campaign Setting p. 83"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "MasterInquisitiveDiscernLiesActive",
+            "expression": "if(ClassLevel_master_20inquisitive>=3,1,0)"
+          },
+          "source": {
+            "source": "ecs_w13",
+            "line": null,
+            "rule_id": "35e:ecs_w13:class:master_inquisitive:masterinquisitivediscernliesactive",
+            "reason": "Eberron Campaign Setting p. 83"
+          }
+        },
+        {
+          "phase": "class",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "MasterInquisitiveTrueSeeingDailyUses",
+            "expression": "if(ClassLevel_master_20inquisitive>=5,1,0)"
+          },
+          "source": {
+            "source": "ecs_w13",
+            "line": null,
+            "rule_id": "35e:ecs_w13:class:master_inquisitive:masterinquisitivetrueseeingdailyuses",
+            "reason": "Eberron Campaign Setting p. 83"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "class",
+        "hit_die": 8,
+        "max_level": 5,
+        "prestige": true,
+        "attack": "three_quarter",
+        "fortitude": "poor",
+        "reflex": "good",
+        "will": "good",
+        "skill_points": 6,
+        "class_skills": [
+          "Appraise",
+          "Bluff",
+          "Decipher Script",
+          "Diplomacy",
+          "Disguise",
+          "Forgery",
+          "Gather Information",
+          "Knowledge (Local)",
+          "Listen",
+          "Search",
+          "Sense Motive",
+          "Spot"
+        ],
+        "advancement": [],
+        "magic": {
+          "feature_values": [
+            {
+              "at_level": 1,
+              "name": "MasterInquisitiveBonusFeats",
+              "values": {
+                "value": "floor(CLASSLEVEL/2)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "MasterInquisitiveContactCount",
+              "values": {
+                "value": "if(CLASSLEVEL>=3,2,if(CLASSLEVEL>=1,1,0))"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "MasterInquisitiveDiscernLiesActive",
+              "values": {
+                "value": "if(CLASSLEVEL>=3,1,0)"
+              }
+            },
+            {
+              "at_level": 1,
+              "name": "MasterInquisitiveTrueSeeingDailyUses",
+              "values": {
+                "value": "if(CLASSLEVEL>=5,1,0)"
+              }
+            }
+          ],
+          "progression": [
+            {
+              "level": 1,
+              "name": "Master Inquisitive 1: Master Inquisitive Bonus Feats, Master Inquisitive Contact Count, Master Inquisitive Discern Lies Active, Master Inquisitive True Seeing Daily Uses",
+              "summary": "Eberron Campaign Setting p. 83, level 1: MasterInquisitiveBonusFeats = floor(1/2); MasterInquisitiveContactCount = if(1>=3,2,if(1>=1,1,0)); MasterInquisitiveDiscernLiesActive = if(1>=3,1,0); MasterInquisitiveTrueSeeingDailyUses = if(1>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bonus feat and contact identities, gathered clues, discern-lies applicability and true-seeing use expenditure require actual investigation and encounter evidence."
+              }
+            },
+            {
+              "level": 2,
+              "name": "Master Inquisitive 2: Master Inquisitive Bonus Feats, Master Inquisitive Contact Count, Master Inquisitive Discern Lies Active, Master Inquisitive True Seeing Daily Uses",
+              "summary": "Eberron Campaign Setting p. 83, level 2: MasterInquisitiveBonusFeats = floor(2/2); MasterInquisitiveContactCount = if(2>=3,2,if(2>=1,1,0)); MasterInquisitiveDiscernLiesActive = if(2>=3,1,0); MasterInquisitiveTrueSeeingDailyUses = if(2>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bonus feat and contact identities, gathered clues, discern-lies applicability and true-seeing use expenditure require actual investigation and encounter evidence."
+              }
+            },
+            {
+              "level": 3,
+              "name": "Master Inquisitive 3: Master Inquisitive Bonus Feats, Master Inquisitive Contact Count, Master Inquisitive Discern Lies Active, Master Inquisitive True Seeing Daily Uses",
+              "summary": "Eberron Campaign Setting p. 83, level 3: MasterInquisitiveBonusFeats = floor(3/2); MasterInquisitiveContactCount = if(3>=3,2,if(3>=1,1,0)); MasterInquisitiveDiscernLiesActive = if(3>=3,1,0); MasterInquisitiveTrueSeeingDailyUses = if(3>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bonus feat and contact identities, gathered clues, discern-lies applicability and true-seeing use expenditure require actual investigation and encounter evidence."
+              }
+            },
+            {
+              "level": 4,
+              "name": "Master Inquisitive 4: Master Inquisitive Bonus Feats, Master Inquisitive Contact Count, Master Inquisitive Discern Lies Active, Master Inquisitive True Seeing Daily Uses",
+              "summary": "Eberron Campaign Setting p. 83, level 4: MasterInquisitiveBonusFeats = floor(4/2); MasterInquisitiveContactCount = if(4>=3,2,if(4>=1,1,0)); MasterInquisitiveDiscernLiesActive = if(4>=3,1,0); MasterInquisitiveTrueSeeingDailyUses = if(4>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bonus feat and contact identities, gathered clues, discern-lies applicability and true-seeing use expenditure require actual investigation and encounter evidence."
+              }
+            },
+            {
+              "level": 5,
+              "name": "Master Inquisitive 5: Master Inquisitive Bonus Feats, Master Inquisitive Contact Count, Master Inquisitive Discern Lies Active, Master Inquisitive True Seeing Daily Uses",
+              "summary": "Eberron Campaign Setting p. 83, level 5: MasterInquisitiveBonusFeats = floor(5/2); MasterInquisitiveContactCount = if(5>=3,2,if(5>=1,1,0)); MasterInquisitiveDiscernLiesActive = if(5>=3,1,0); MasterInquisitiveTrueSeeingDailyUses = if(5>=5,1,0).",
+              "coverage": {
+                "data": "recorded",
+                "qualification": "partial",
+                "execution": "partial",
+                "note": "Boundary: Bonus feat and contact identities, gathered clues, discern-lies applicability and true-seeing use expenditure require actual investigation and encounter evidence."
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35e:cp_w13:feat:illithid_heritage",
+      "source": "cp_w13",
+      "key": "Illithid Heritage",
+      "name": "Illithid Heritage",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "IllithidHeritageSaveBonus",
+            "expression": "1"
+          },
+          "source": {
+            "source": "cp_w13",
+            "line": null,
+            "rule_id": "35e:cp_w13:feat:illithid_heritage:illithidheritagesavebonus",
+            "reason": "Complete Psionic p. 62"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cp_w13:feat:illithid_skin",
+      "source": "cp_w13",
+      "key": "Illithid Skin",
+      "name": "Illithid Skin",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Illithid Heritage"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "IllithidSkinNaturalArmorBonus",
+            "expression": "1"
+          },
+          "source": {
+            "source": "cp_w13",
+            "line": null,
+            "rule_id": "35e:cp_w13:feat:illithid_skin:illithidskinnaturalarmorbonus",
+            "reason": "Complete Psionic p. 63"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cp_w13:feat:illithid_blast",
+      "source": "cp_w13",
+      "key": "Illithid Blast",
+      "name": "Illithid Blast",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Illithid Heritage"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "IllithidBlastMindBlastActive",
+            "expression": "1"
+          },
+          "source": {
+            "source": "cp_w13",
+            "line": null,
+            "rule_id": "35e:cp_w13:feat:illithid_blast:illithidblastmindblastactive",
+            "reason": "Complete Psionic p. 61"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cp_w13:feat:illithid_grapple",
+      "source": "cp_w13",
+      "key": "Illithid Grapple",
+      "name": "Illithid Grapple",
+      "replaces_base": false,
+      "requirements": [
+        {
+          "ability_requirement": {
+            "category": "FEAT",
+            "wanted": [
+              {
+                "kind": "name",
+                "value": "Illithid Heritage"
+              }
+            ],
+            "excluded": [],
+            "min_count": 1
+          }
+        }
+      ],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "IllithidGrappleTentacleCount",
+            "expression": "1"
+          },
+          "source": {
+            "source": "cp_w13",
+            "line": null,
+            "rule_id": "35e:cp_w13:feat:illithid_grapple:illithidgrappletentaclecount",
+            "reason": "Complete Psionic p. 61"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:cp_w13:feat:ectopic_form",
+      "source": "cp_w13",
+      "key": "Ectopic Form",
+      "name": "Ectopic Form",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "EctopicFormAstralConstructActive",
+            "expression": "1"
+          },
+          "source": {
+            "source": "cp_w13",
+            "line": null,
+            "rule_id": "35e:cp_w13:feat:ectopic_form:ectopicformastralconstructactive",
+            "reason": "Complete Psionic p. 50"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:ros_w13:feat:dwarven_armor_proficiency",
+      "source": "ros_w13",
+      "key": "Dwarven Armor Proficiency",
+      "name": "Dwarven Armor Proficiency",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "DwarvenArmorProficiencyActive",
+            "expression": "1"
+          },
+          "source": {
+            "source": "ros_w13",
+            "line": null,
+            "rule_id": "35e:ros_w13:feat:dwarven_armor_proficiency:dwarvenarmorproficiencyactive",
+            "reason": "Races of Stone p. 138"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:fn_w13:feat:phantom_spark",
+      "source": "fn_w13",
+      "key": "Phantom Spark",
+      "name": "Phantom Spark",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "PhantomSparkSpeedBonusFeet",
+            "expression": "10"
+          },
+          "source": {
+            "source": "fn_w13",
+            "line": null,
+            "rule_id": "35e:fn_w13:feat:phantom_spark:phantomsparkspeedbonusfeet",
+            "reason": "Five Nations p. 41"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:ecs_w13:feat:investigate",
+      "source": "ecs_w13",
+      "key": "Investigate",
+      "name": "Investigate",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "InvestigateSearchClueActive",
+            "expression": "1"
+          },
+          "source": {
+            "source": "ecs_w13",
+            "line": null,
+            "rule_id": "35e:ecs_w13:feat:investigate:investigatesearchclueactive",
+            "reason": "Eberron Campaign Setting p. 55"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:ecs_w13:feat:research",
+      "source": "ecs_w13",
+      "key": "Research",
+      "name": "Research",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ResearchKnowledgeCheckActive",
+            "expression": "1"
+          },
+          "source": {
+            "source": "ecs_w13",
+            "line": null,
+            "rule_id": "35e:ecs_w13:feat:research:researchknowledgecheckactive",
+            "reason": "Eberron Campaign Setting p. 59"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:ecs_w13:feat:urban_tracking",
+      "source": "ecs_w13",
+      "key": "Urban Tracking",
+      "name": "Urban Tracking",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "UrbanTrackingGatherInfoActive",
+            "expression": "1"
+          },
+          "source": {
+            "source": "ecs_w13",
+            "line": null,
+            "rule_id": "35e:ecs_w13:feat:urban_tracking:urbantrackinggatherinfoactive",
+            "reason": "Eberron Campaign Setting p. 61"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:ecs_w13:feat:action_boost",
+      "source": "ecs_w13",
+      "key": "Action Boost",
+      "name": "Action Boost",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "ActionBoostDieStepBonus",
+            "expression": "2"
+          },
+          "source": {
+            "source": "ecs_w13",
+            "line": null,
+            "rule_id": "35e:ecs_w13:feat:action_boost:actionboostdiestepbonus",
+            "reason": "Eberron Campaign Setting p. 50"
+          }
+        }
+      ],
+      "pending": [],
+      "mechanics": {
+        "kind": "feat",
+        "types": [
+          "General"
+        ],
+        "repeatable": false
+      }
+    },
+    {
+      "id": "35e:ecs_w13:feat:heroic_spirit",
+      "source": "ecs_w13",
+      "key": "Heroic Spirit",
+      "name": "Heroic Spirit",
+      "replaces_base": false,
+      "requirements": [],
+      "effects": [
+        {
+          "phase": "feat",
+          "condition": null,
+          "action": {
+            "action": "define_variable",
+            "name": "HeroicSpiritExtraActionPoints",
+            "expression": "3"
+          },
+          "source": {
+            "source": "ecs_w13",
+            "line": null,
+            "rule_id": "35e:ecs_w13:feat:heroic_spirit:heroicspiritextraactionpoints",
+            "reason": "Eberron Campaign Setting p. 55"
           }
         }
       ],

@@ -225,3 +225,5 @@ mod wizard_spellbook;
 mod wizard_specialization;
 
 pub mod minmax_cases;
+
+pub mod native_overrides;

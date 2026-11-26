@@ -34,6 +34,7 @@ pub(super) enum Page {
     Library,
     Spellcasting,
     Cases,
+    Secondary,
 }
 pub(super) fn start(
     page: Page,
@@ -42,11 +43,11 @@ pub(super) fn start(
     subtitle: &str,
     anchors: &[(&str, &str)],
 ) -> String {
+    let id_suffix = id_query(id);
     let mut out = format!(
-        r##"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{} · Gladius</title><style>{}</style></head><body><a class="skip-link" href="#main">Skip to content</a><header class="site-header"><a class="brand" href="/?id={}"><span class="brand-mark" aria-hidden="true">G</span> GLADIUS <small>Rules workbench</small></a><nav class="primary-nav" aria-label="Main navigation">"##,
+        r##"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{} · Gladius</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="stylesheet" href="/assets/workbench.css"></head><body><a class="skip-link" href="#main">Skip to content</a><header class="site-header"><a class="brand" href="/{}"><span class="brand-mark" aria-hidden="true">G</span> GLADIUS <small>Rules workbench</small></a><nav class="primary-nav" aria-label="Main navigation">"##,
         escape(title),
-        include_str!("ui/workbench.css"),
-        url(id)
+        id_suffix
     );
     for (kind, path, label) in [
         (Page::Workbench, "/", "Character"),
@@ -58,9 +59,9 @@ pub(super) fn start(
     ] {
         let _ = write!(
             out,
-            r#"<a href="{}?id={}" {}>{}</a>"#,
+            r#"<a href="{}{}" {}>{}</a>"#,
             path,
-            url(id),
+            id_suffix,
             if kind == page {
                 r#"aria-current="page""#
             } else {
@@ -76,6 +77,7 @@ pub(super) fn start(
         Page::Library => "READ & UNDERSTAND",
         Page::Spellcasting => "SELECT & CAST",
         Page::Cases => "CLAIMS & EVIDENCE",
+        Page::Secondary => "SPECIALIZED STUDIO",
     };
     let _ = write!(
         out,
@@ -110,16 +112,19 @@ pub(super) fn notice(out: &mut String, text: &str, error: bool) {
     if text.is_empty() {
         return;
     }
+    let heading = if error {
+        "Action needs attention"
+    } else if text.starts_with("Preview only") {
+        "Preview ready"
+    } else {
+        "Update recorded"
+    };
     let _ = write!(
         out,
         r#"<section id="feedback" class="notice {}" role="{}"><strong>{}</strong><p>{}</p></section>"#,
         if error { "error" } else { "result" },
         if error { "alert" } else { "status" },
-        if error {
-            "Action needs attention"
-        } else {
-            "Update recorded"
-        },
+        heading,
         escape(text)
     );
 }

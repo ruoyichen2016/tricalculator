@@ -12,3 +12,6 @@ pcgen-ir = { path = "../pcgen-ir" }
 pcgen-formula = { path = "../pcgen-formula" }
 serde_json.workspace = true
 indexmap.workspace = true
+lz4_flex.workspace = true
+postcard.workspace = true
+rmp-serde.workspace = true

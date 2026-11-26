@@ -14,6 +14,7 @@ fn actor_select(out: &mut String, d: &CharacterDraft) {
     out.push_str("</select></label>");
 }
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &Engine) {
+    out.push_str("<section id=\"skills-and-field\"><h2>Skills, movement &amp; field subsystems</h2><p>Resolve skill interactions, movement, tracking, companions and ongoing field effects.</p>");
     super::social_forms::render(out, id, d);
     if d.level_in_class("Bard")>0 {
         let spent=d.class_play.resources.daily.get("bardic_music").copied().unwrap_or(0);
@@ -27,11 +28,14 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
     super::rogue_forms::render(out,id,d);
     super::paladin_forms::render(out, id, d, engine);
     super::favored_enemy_forms::render(out, id, d);
+    out.push_str("</section>");
     super::necromancy_forms::render(out, id, d, engine);
     super::combat_forms::render(out, id, d, engine);
+    out.push_str("<section id=\"tactical-actions\"><h2>Tactical actions</h2><p>Melee attacks, positioning, mounted combat and channeling.</p>");
     super::tactical_forms::render(out, id, d, engine);
     super::knight_defense_forms::render(out,id,d);
     super::mounted_forms::render(out,id,d);
+    out.push_str("</section>");
     out.push_str("<section id=class-abilities><h2>Resolve class abilities</h2><p>Actions update encounter HP and saved resources together. Area abilities include every eligible actor in range; enter all required saves before submitting.</p>");
     if d.level_in_class("Dragon Shaman")>=14 {
         out.push_str("<details><summary>Commune with Dragon Spirit</summary><p>Ten minutes of uninterrupted casting; seven-day recovery. No material, focus or XP cost. Answers depend on the spirit's knowledge and GM adjudication. Pausing, discussing answers or other activity ends questioning.</p>");
@@ -389,6 +393,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
     if d.class_play.encounter.fatigued {
         out.push_str("<p>Fatigued: STR -2, DEX -2; cannot run or charge.</p>");
     }
+    out.push_str("<details><summary>Encounter clock &amp; fatigue reset</summary>");
     begin(out, id, d.class_play.revision, "ability_time");
     input(
         out,
@@ -399,7 +404,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
     );
     out.push_str("<button>Advance ability time</button></form>");
     begin(out, id, d.class_play.revision, "end_ability_encounter");
-    out.push_str("<button>End encounter &amp; clear encounter fatigue</button></form></section>");
+    out.push_str("<button>End encounter &amp; clear encounter fatigue</button></form></details></section>");
 }
 fn optional<T: std::str::FromStr>(
     f: &BTreeMap<String, String>,

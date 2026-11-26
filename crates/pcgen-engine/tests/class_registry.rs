@@ -3233,10 +3233,10 @@ fn expanded_base_and_prestige_classes_audit() {
 fn minmax_builds_and_full_classes_audit() {
     let e = engine();
 
-    // Verify total registered PC classes reaches 190 (50 Base + 140 Prestige)
+    // Verify total registered PC classes reaches 200 (50 Base + 150 Prestige)
     assert!(
-        e.pack.classes.len() >= 190,
-        "Expected at least 190 full-level classes in rulepack, found {}",
+        e.pack.classes.len() >= 200,
+        "Expected at least 200 full-level classes in rulepack, found {}",
         e.pack.classes.len()
     );
 
@@ -3246,9 +3246,9 @@ fn minmax_builds_and_full_classes_audit() {
         .filter_map(|entity| e.pack.classes.get(&entity.name))
         .collect();
     assert_eq!(full_classes.iter().filter(|c| !c.is_prestige).count(), 50);
-    assert_eq!(full_classes.iter().filter(|c| c.is_prestige).count(), 140);
+    assert_eq!(full_classes.iter().filter(|c| c.is_prestige).count(), 150);
 
-    // 1. Audit all 112 MinMax Classes across their full level range (1..=max_level)
+    // 1. Audit all 122 MinMax Classes across their full level range (1..=max_level)
     let minmax_classes = [
         ("Spellsword", 10u32, 8u32, true, 10i32, 7i32, 3i32, 7i32),
         ("Dervish", 10, 10, true, 10, 3, 7, 7),
@@ -3362,6 +3362,17 @@ fn minmax_builds_and_full_classes_audit() {
         ("Dark Hunter", 5, 8, true, 5, 4, 1, 1),
         ("Brimstone Speaker", 10, 8, true, 7, 7, 3, 7),
         ("Fiendbinder", 10, 6, true, 5, 3, 3, 7),
+        ("Shining Blade of Heironeous", 10, 8, true, 10, 7, 3, 7),
+        ("Windwalker", 10, 8, true, 10, 7, 7, 3),
+        ("Exorcist of the Silver Flame", 10, 8, true, 7, 7, 3, 7),
+        ("Alchemist Savant", 5, 4, true, 2, 4, 1, 4),
+        ("Flayerspawn Psychic", 10, 6, true, 7, 3, 3, 7),
+        ("Ectopic Adept", 5, 6, true, 3, 1, 1, 4),
+        ("Quori Mindhunter", 5, 8, true, 3, 1, 1, 4),
+        ("Darkwood Stalker", 10, 8, true, 10, 7, 7, 3),
+        ("Mindspy", 5, 8, true, 5, 1, 1, 4),
+        ("Master Inquisitive", 5, 8, true, 3, 1, 4, 4),
+
 
 
 
@@ -3371,8 +3382,8 @@ fn minmax_builds_and_full_classes_audit() {
 
     ];
 
-    assert_eq!(minmax_classes.len(), 112);
-    assert_eq!(pcgen_engine::minmax_cases::MinMaxBuildCase::load_all().unwrap().len(), 72);
+    assert_eq!(minmax_classes.len(), 122);
+    assert_eq!(pcgen_engine::minmax_cases::MinMaxBuildCase::load_all().unwrap().len(), 78);
     for (name, max_lvl, hd, is_prestige, expected_bab, expected_fort, expected_ref, expected_will) in minmax_classes {
         let cls = e
             .pack
@@ -3439,7 +3450,7 @@ fn minmax_builds_and_full_classes_audit() {
         }
     }
 
-    // 2. Verify all 165 MinMax Forum Feats are registered in the compiled rulepack
+    // 2. Verify all 177 MinMax Forum Feats are registered in the compiled rulepack
     let minmax_feats = [
         "Devoted Tracker",
         "Sword of the Arcane Order",
@@ -3610,13 +3621,26 @@ fn minmax_builds_and_full_classes_audit() {
         "Empower Utterance",
         "Extend Utterance",
         "Quicken Utterance",
+        "Illithid Heritage",
+        "Illithid Skin",
+        "Illithid Blast",
+        "Illithid Grapple",
+        "Ectopic Form",
+        "Dwarven Armor Proficiency",
+        "Phantom Spark",
+        "Investigate",
+        "Research",
+        "Urban Tracking",
+        "Action Boost",
+        "Heroic Spirit",
+
 
 
 
 
 
     ];
-    assert_eq!(minmax_feats.len(), 165);
+    assert_eq!(minmax_feats.len(), 177);
     for feat in minmax_feats {
         assert!(
             e.pack
@@ -3627,7 +3651,7 @@ fn minmax_builds_and_full_classes_audit() {
         );
     }
 
-    // 3. Audit all 72 canonical 20-level MinMax Forum Builds end-to-end
+    // 3. Audit all 78 canonical 20-level MinMax Forum Builds end-to-end
     for id in [
         "sorcadin",
         "ubercharger",
@@ -3701,6 +3725,13 @@ fn minmax_builds_and_full_classes_audit() {
         "bloodhound-dark-hunter",
         "brimstone-fiendbinder-truenamer",
         "fiendbinder-brimstone-overlord",
+        "shining-blade-exorcist",
+        "windwalker-darkwood-stalker",
+        "alchemist-savant-exorcist",
+        "flayerspawn-ectopic-adept",
+        "quori-mindhunter-ectopic",
+        "mindspy-master-inquisitive",
+
 
 
 
@@ -4515,8 +4546,8 @@ fn wave6_sources_prerequisites_and_boundaries() {
     let e = engine();
     let module: serde_json::Value = serde_json::from_str(include_str!("../../../data/rules/minmax-builds.rules.json")).unwrap();
     let rules = module["rules"].as_array().unwrap();
-    assert_eq!(rules.iter().filter(|r| r["mechanics"]["kind"] == "class").count(), 112);
-    assert_eq!(rules.iter().filter(|r| r["mechanics"]["kind"] == "feat").count(), 165);
+    assert_eq!(rules.iter().filter(|r| r["mechanics"]["kind"] == "class").count(), 122);
+    assert_eq!(rules.iter().filter(|r| r["mechanics"]["kind"] == "feat").count(), 177);
     let new: Vec<_> = rules.iter().filter(|r| r["source"].as_str().unwrap().ends_with("_w6")).collect();
     assert_eq!(new.len(), 22);
     for rule in new {
@@ -5704,12 +5735,12 @@ fn wave10_sources_grants_essentia_and_entry_boundaries() {
 }
 
 #[test]
-fn all_seventy_two_minmax_reports_and_recorded_history_frames_remain_auditable() {
+fn all_seventy_eight_minmax_reports_and_recorded_history_frames_remain_auditable() {
     use pcgen_core::build::{Acquisition, BuildEvent, BuildHistory};
     use pcgen_engine::minmax_cases::MinMaxBuildCase;
     let e = engine();
     let cases = MinMaxBuildCase::load_all().unwrap();
-    assert_eq!(cases.len(),72);
+    assert_eq!(cases.len(),78);
     for (id, case) in cases {
         let report = e.audit_minmax_case(&id).unwrap();
         assert!(report.acquisition.errors().is_empty(),"{id}: {:?}",report.acquisition.errors());
@@ -6399,4 +6430,339 @@ fn wave12_additive_utterances_sources_and_feat_boundaries() {
         let rule=module["rules"].as_array().unwrap().iter().find(|r|r["name"]==name).unwrap();
         assert_eq!(rule["mechanics"]["types"],serde_json::json!(["Metamagic"]));
     }
+}
+
+#[test]
+fn wave13_build_values_and_historical_entries() {
+    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    use pcgen_core::build::DecisionStatus;
+    let e=engine();
+    {
+        let case=MinMaxBuildCase::load("shining-blade-exorcist").unwrap();
+        assert_eq!(case.levels.len(),20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d=case.character(20);
+        let report=e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(),"shining-blade-exorcist: {:?}",report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d|d.status==DecisionStatus::NeedsRuling));
+        let snap=e.evaluate(&d);
+        assert!(snap.diagnostics.is_empty(),"shining-blade-exorcist: {:?}",snap.diagnostics);
+        assert_eq!(snap.base_attack_bonus,17,"shining-blade-exorcist");
+        assert_eq!(snap.variables.get("ExorcistSilverFlameWeaponOfGoodTier"),Some(&2),"shining-blade-exorcist: ExorcistSilverFlameWeaponOfGoodTier");
+        assert_eq!(snap.variables.get("ExorcistSilverFlameResistFiendishLureBonus"),Some(&4),"shining-blade-exorcist: ExorcistSilverFlameResistFiendishLureBonus");
+        assert_eq!(snap.variables.get("ExorcistSilverFlameDetectThoughtsActive"),Some(&1),"shining-blade-exorcist: ExorcistSilverFlameDetectThoughtsActive");
+        assert_eq!(snap.variables.get("ShiningBladeShockBladeDailyUses"),Some(&5),"shining-blade-exorcist: ShiningBladeShockBladeDailyUses");
+        assert_eq!(snap.variables.get("ShiningBladeHolyBladeActive"),Some(&1),"shining-blade-exorcist: ShiningBladeHolyBladeActive");
+        assert_eq!(snap.variables.get("ShiningBladeBrilliantBladeActive"),Some(&1),"shining-blade-exorcist: ShiningBladeBrilliantBladeActive");
+        assert_eq!(snap.variables.get("ActionBoostDieStepBonus"),Some(&2),"shining-blade-exorcist: ActionBoostDieStepBonus");
+        assert_eq!(snap.variables.get("HeroicSpiritExtraActionPoints"),Some(&3),"shining-blade-exorcist: HeroicSpiritExtraActionPoints");
+        let mut errors=Vec::new();
+        let tracks=pcgen_engine::magic::casting_levels(&e.pack,&d,&mut errors);
+        assert!(errors.is_empty(),"{errors:?}");
+        assert_eq!(tracks["Cleric"],13);
+        assert_eq!(snap.caster_levels["Cleric"],17);
+        assert!(snap.spell_slots["Cleric|7"]>0);
+    }
+    {
+        let case=MinMaxBuildCase::load("windwalker-darkwood-stalker").unwrap();
+        assert_eq!(case.levels.len(),20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d=case.character(20);
+        let report=e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(),"windwalker-darkwood-stalker: {:?}",report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d|d.status==DecisionStatus::NeedsRuling));
+        let snap=e.evaluate(&d);
+        assert!(snap.diagnostics.is_empty(),"windwalker-darkwood-stalker: {:?}",snap.diagnostics);
+        assert_eq!(snap.base_attack_bonus,19,"windwalker-darkwood-stalker");
+        assert_eq!(snap.variables.get("WindwalkerAirAndColdResistance"),Some(&15),"windwalker-darkwood-stalker: WindwalkerAirAndColdResistance");
+        assert_eq!(snap.variables.get("WindwalkerWindsongBonus"),Some(&3),"windwalker-darkwood-stalker: WindwalkerWindsongBonus");
+        assert_eq!(snap.variables.get("WindwalkerFlightSpeedFeet"),Some(&100),"windwalker-darkwood-stalker: WindwalkerFlightSpeedFeet");
+        assert_eq!(snap.variables.get("WindwalkerAirMasteryActive"),Some(&1),"windwalker-darkwood-stalker: WindwalkerAirMasteryActive");
+        assert_eq!(snap.variables.get("DarkwoodStalkerAncientFoeBonus"),Some(&2),"windwalker-darkwood-stalker: DarkwoodStalkerAncientFoeBonus");
+        assert_eq!(snap.variables.get("DarkwoodStalkerUncannyDodgeTier"),Some(&1),"windwalker-darkwood-stalker: DarkwoodStalkerUncannyDodgeTier");
+        assert_eq!(snap.variables.get("DarkwoodStalkerSneakAttackDice"),Some(&1),"windwalker-darkwood-stalker: DarkwoodStalkerSneakAttackDice");
+        assert_eq!(snap.variables.get("DarkwoodStalkerDarkvisionFeet"),Some(&30),"windwalker-darkwood-stalker: DarkwoodStalkerDarkvisionFeet");
+        assert_eq!(snap.variables.get("PhantomSparkSpeedBonusFeet"),Some(&10),"windwalker-darkwood-stalker: PhantomSparkSpeedBonusFeet");
+        let mut errors=Vec::new();
+        let tracks=pcgen_engine::magic::casting_levels(&e.pack,&d,&mut errors);
+        assert!(errors.is_empty(),"{errors:?}");
+        assert_eq!(tracks["Druid"],13);
+        assert_eq!(snap.caster_levels["Druid"],17);
+        assert!(snap.spell_slots["Druid|7"]>0);
+    }
+    {
+        let case=MinMaxBuildCase::load("alchemist-savant-exorcist").unwrap();
+        assert_eq!(case.levels.len(),20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d=case.character(20);
+        let report=e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(),"alchemist-savant-exorcist: {:?}",report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d|d.status==DecisionStatus::NeedsRuling));
+        let snap=e.evaluate(&d);
+        assert!(snap.diagnostics.is_empty(),"alchemist-savant-exorcist: {:?}",snap.diagnostics);
+        assert_eq!(snap.base_attack_bonus,12,"alchemist-savant-exorcist");
+        assert_eq!(snap.variables.get("AlchemistSavantEfficientAlchemyFactor"),Some(&3),"alchemist-savant-exorcist: AlchemistSavantEfficientAlchemyFactor");
+        assert_eq!(snap.variables.get("AlchemistSavantBrewSpellvialMaxSpellLevel"),Some(&3),"alchemist-savant-exorcist: AlchemistSavantBrewSpellvialMaxSpellLevel");
+        assert_eq!(snap.variables.get("AlchemistSavantPoisonResistanceBonus"),Some(&4),"alchemist-savant-exorcist: AlchemistSavantPoisonResistanceBonus");
+        assert_eq!(snap.variables.get("AlchemistSavantUniversalBrewMaxSpellLevel"),Some(&4),"alchemist-savant-exorcist: AlchemistSavantUniversalBrewMaxSpellLevel");
+        assert_eq!(snap.variables.get("ExorcistSilverFlameWeaponOfGoodTier"),Some(&3),"alchemist-savant-exorcist: ExorcistSilverFlameWeaponOfGoodTier");
+        assert_eq!(snap.variables.get("ExorcistSilverFlameResistFiendishLureBonus"),Some(&4),"alchemist-savant-exorcist: ExorcistSilverFlameResistFiendishLureBonus");
+        assert_eq!(snap.variables.get("ExorcistSilverFlameDetectThoughtsActive"),Some(&1),"alchemist-savant-exorcist: ExorcistSilverFlameDetectThoughtsActive");
+        assert_eq!(snap.variables.get("ExorcistSilverFlameWardingFlameSRBonus"),Some(&1),"alchemist-savant-exorcist: ExorcistSilverFlameWardingFlameSRBonus");
+        let mut errors=Vec::new();
+        let tracks=pcgen_engine::magic::casting_levels(&e.pack,&d,&mut errors);
+        assert!(errors.is_empty(),"{errors:?}");
+        assert_eq!(tracks["Cleric"],19);
+        assert_eq!(snap.caster_levels["Cleric"],20);
+        assert!(snap.spell_slots["Cleric|9"]>0);
+    }
+    {
+        let case=MinMaxBuildCase::load("flayerspawn-ectopic-adept").unwrap();
+        assert_eq!(case.levels.len(),20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d=case.character(20);
+        let report=e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(),"flayerspawn-ectopic-adept: {:?}",report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d|d.status==DecisionStatus::NeedsRuling));
+        let snap=e.evaluate(&d);
+        assert!(snap.diagnostics.is_empty(),"flayerspawn-ectopic-adept: {:?}",snap.diagnostics);
+        assert_eq!(snap.base_attack_bonus,12,"flayerspawn-ectopic-adept");
+        assert_eq!(snap.variables.get("FlayerspawnPsychicIllithidBonusFeats"),Some(&4),"flayerspawn-ectopic-adept: FlayerspawnPsychicIllithidBonusFeats");
+        assert_eq!(snap.variables.get("FlayerspawnPsychicIllithidBlastBonusUses"),Some(&3),"flayerspawn-ectopic-adept: FlayerspawnPsychicIllithidBlastBonusUses");
+        assert_eq!(snap.variables.get("EctopicAdeptResilientCreationHPBonus"),Some(&5),"flayerspawn-ectopic-adept: EctopicAdeptResilientCreationHPBonus");
+        assert_eq!(snap.variables.get("EctopicAdeptBonusEctopicForms"),Some(&2),"flayerspawn-ectopic-adept: EctopicAdeptBonusEctopicForms");
+        assert_eq!(snap.variables.get("EctopicAdeptDoubleCreationDailyUses"),Some(&2),"flayerspawn-ectopic-adept: EctopicAdeptDoubleCreationDailyUses");
+        assert_eq!(snap.variables.get("EctopicAdeptRapidCreationFullRoundActive"),Some(&1),"flayerspawn-ectopic-adept: EctopicAdeptRapidCreationFullRoundActive");
+        assert_eq!(snap.variables.get("IllithidHeritageSaveBonus"),Some(&1),"flayerspawn-ectopic-adept: IllithidHeritageSaveBonus");
+        assert_eq!(snap.variables.get("IllithidSkinNaturalArmorBonus"),Some(&1),"flayerspawn-ectopic-adept: IllithidSkinNaturalArmorBonus");
+        assert_eq!(snap.variables.get("IllithidBlastMindBlastActive"),Some(&1),"flayerspawn-ectopic-adept: IllithidBlastMindBlastActive");
+        assert_eq!(snap.variables.get("IllithidGrappleTentacleCount"),Some(&1),"flayerspawn-ectopic-adept: IllithidGrappleTentacleCount");
+        assert_eq!(snap.variables.get("EctopicFormAstralConstructActive"),Some(&1),"flayerspawn-ectopic-adept: EctopicFormAstralConstructActive");
+        assert_eq!(snap.manifester_levels["Psion"],19);
+        assert_eq!(snap.power_points["Psion"],242,"Actual base progression PP plus INT 20 bonus at ML 19");
+        let mut raw=d.materialized().unwrap();
+        raw.abilities.retain(|(_,name)|!name.starts_with("Practiced Manifester"));
+        assert_eq!(e.evaluate(&raw).manifester_levels["Psion"],15,"Effective advancement does not include Practiced Manifester");
+    }
+    {
+        let case=MinMaxBuildCase::load("quori-mindhunter-ectopic").unwrap();
+        assert_eq!(case.levels.len(),20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d=case.character(20);
+        let report=e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(),"quori-mindhunter-ectopic: {:?}",report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d|d.status==DecisionStatus::NeedsRuling));
+        let snap=e.evaluate(&d);
+        assert!(snap.diagnostics.is_empty(),"quori-mindhunter-ectopic: {:?}",snap.diagnostics);
+        assert_eq!(snap.base_attack_bonus,11,"quori-mindhunter-ectopic");
+        assert_eq!(snap.variables.get("QuoriMindhunterQuoriDreadBonus"),Some(&3),"quori-mindhunter-ectopic: QuoriMindhunterQuoriDreadBonus");
+        assert_eq!(snap.variables.get("QuoriMindhunterNightmareTouchDice"),Some(&1),"quori-mindhunter-ectopic: QuoriMindhunterNightmareTouchDice");
+        assert_eq!(snap.variables.get("QuoriMindhunterRebukeQuoriActive"),Some(&1),"quori-mindhunter-ectopic: QuoriMindhunterRebukeQuoriActive");
+        assert_eq!(snap.variables.get("QuoriMindhunterExorcismOfDreamActive"),Some(&1),"quori-mindhunter-ectopic: QuoriMindhunterExorcismOfDreamActive");
+        assert_eq!(snap.variables.get("EctopicAdeptResilientCreationHPBonus"),Some(&5),"quori-mindhunter-ectopic: EctopicAdeptResilientCreationHPBonus");
+        assert_eq!(snap.variables.get("EctopicAdeptBonusEctopicForms"),Some(&2),"quori-mindhunter-ectopic: EctopicAdeptBonusEctopicForms");
+        assert_eq!(snap.variables.get("EctopicAdeptDoubleCreationDailyUses"),Some(&2),"quori-mindhunter-ectopic: EctopicAdeptDoubleCreationDailyUses");
+        assert_eq!(snap.variables.get("EctopicAdeptRapidCreationFullRoundActive"),Some(&1),"quori-mindhunter-ectopic: EctopicAdeptRapidCreationFullRoundActive");
+        assert_eq!(snap.variables.get("FlayerspawnPsychicIllithidBonusFeats"),Some(&2),"quori-mindhunter-ectopic: FlayerspawnPsychicIllithidBonusFeats");
+        assert_eq!(snap.variables.get("FlayerspawnPsychicIllithidBlastBonusUses"),Some(&1),"quori-mindhunter-ectopic: FlayerspawnPsychicIllithidBlastBonusUses");
+        assert_eq!(snap.manifester_levels["Psion"],20);
+        assert_eq!(snap.power_points["Psion"],271,"Actual base progression PP plus INT 20 bonus at ML 20");
+        let mut raw=d.materialized().unwrap();
+        raw.abilities.retain(|(_,name)|!name.starts_with("Practiced Manifester"));
+        assert_eq!(e.evaluate(&raw).manifester_levels["Psion"],16,"Effective advancement does not include Practiced Manifester");
+    }
+    {
+        let case=MinMaxBuildCase::load("mindspy-master-inquisitive").unwrap();
+        assert_eq!(case.levels.len(),20);
+        assert!(case.entry_rulings.is_empty() && case.pending_entry_evidence.is_empty());
+        let d=case.character(20);
+        let report=e.audit_minmax_case(&case.id).unwrap();
+        assert!(report.acquisition.errors().is_empty(),"mindspy-master-inquisitive: {:?}",report.acquisition.errors());
+        assert!(!report.acquisition.decisions.iter().any(|d|d.status==DecisionStatus::NeedsRuling));
+        let snap=e.evaluate(&d);
+        assert!(snap.diagnostics.is_empty(),"mindspy-master-inquisitive: {:?}",snap.diagnostics);
+        assert_eq!(snap.base_attack_bonus,17,"mindspy-master-inquisitive");
+        assert_eq!(snap.variables.get("MasterInquisitiveBonusFeats"),Some(&2),"mindspy-master-inquisitive: MasterInquisitiveBonusFeats");
+        assert_eq!(snap.variables.get("MasterInquisitiveContactCount"),Some(&2),"mindspy-master-inquisitive: MasterInquisitiveContactCount");
+        assert_eq!(snap.variables.get("MasterInquisitiveDiscernLiesActive"),Some(&1),"mindspy-master-inquisitive: MasterInquisitiveDiscernLiesActive");
+        assert_eq!(snap.variables.get("MasterInquisitiveTrueSeeingDailyUses"),Some(&1),"mindspy-master-inquisitive: MasterInquisitiveTrueSeeingDailyUses");
+        assert_eq!(snap.variables.get("MindspyCombatTelepathyBonus"),Some(&5),"mindspy-master-inquisitive: MindspyCombatTelepathyBonus");
+        assert_eq!(snap.variables.get("MindspySphericalDetectThoughtsActive"),Some(&1),"mindspy-master-inquisitive: MindspySphericalDetectThoughtsActive");
+        assert_eq!(snap.variables.get("MindspyMultipleTargetsCount"),Some(&3),"mindspy-master-inquisitive: MindspyMultipleTargetsCount");
+        assert_eq!(snap.variables.get("MindspyInstantMindscanFreeAction"),Some(&1),"mindspy-master-inquisitive: MindspyInstantMindscanFreeAction");
+        assert_eq!(snap.variables.get("DarkwoodStalkerAncientFoeBonus"),Some(&2),"mindspy-master-inquisitive: DarkwoodStalkerAncientFoeBonus");
+        assert_eq!(snap.variables.get("DarkwoodStalkerUncannyDodgeTier"),Some(&1),"mindspy-master-inquisitive: DarkwoodStalkerUncannyDodgeTier");
+        assert_eq!(snap.variables.get("DarkwoodStalkerSneakAttackDice"),Some(&1),"mindspy-master-inquisitive: DarkwoodStalkerSneakAttackDice");
+        assert_eq!(snap.variables.get("InvestigateSearchClueActive"),Some(&1),"mindspy-master-inquisitive: InvestigateSearchClueActive");
+        assert_eq!(snap.variables.get("ResearchKnowledgeCheckActive"),Some(&1),"mindspy-master-inquisitive: ResearchKnowledgeCheckActive");
+        assert_eq!(snap.variables.get("UrbanTrackingGatherInfoActive"),Some(&1),"mindspy-master-inquisitive: UrbanTrackingGatherInfoActive");
+    }
+    for (id,before,class) in [
+        ("shining-blade-exorcist",5,"Exorcist of the Silver Flame"),
+        ("shining-blade-exorcist",10,"Shining Blade of Heironeous"),
+        ("windwalker-darkwood-stalker",6,"Windwalker"),
+        ("windwalker-darkwood-stalker",16,"Darkwood Stalker"),
+        ("alchemist-savant-exorcist",5,"Alchemist Savant"),
+        ("alchemist-savant-exorcist",10,"Exorcist of the Silver Flame"),
+        ("flayerspawn-ectopic-adept",5,"Flayerspawn Psychic"),
+        ("flayerspawn-ectopic-adept",15,"Ectopic Adept"),
+        ("quori-mindhunter-ectopic",5,"Quori Mindhunter"),
+        ("quori-mindhunter-ectopic",10,"Ectopic Adept"),
+        ("quori-mindhunter-ectopic",15,"Flayerspawn Psychic"),
+        ("mindspy-master-inquisitive",6,"Master Inquisitive"),
+        ("mindspy-master-inquisitive",11,"Mindspy"),
+        ("mindspy-master-inquisitive",16,"Darkwood Stalker"),
+    ] {
+        let d=MinMaxBuildCase::load(id).unwrap().character(before);
+        let prior=d.build_at(before,d.build_history.as_ref().unwrap().events.len()).unwrap();
+        let report=e.class_entry(&prior,class,None).unwrap_or_else(|err|panic!("{id} -> {class}: {err}"));
+        assert!(report.qualified && report.requirements_met && !report.conditional,"{id} -> {class}: {report:?}");
+        assert!(!report.checks.is_empty());
+        assert!(report.checks.iter().all(|c|c.satisfied==Some(true)),"{id} -> {class}: {report:?}");
+    }
+}
+
+#[test]
+fn wave13_feature_thresholds_and_advancement_schedules() {
+    let e=engine();
+    for (class,variable,milestones) in [
+        ("Shining Blade of Heironeous","ShiningBladeShockBladeDailyUses",vec![(1,1),(2,1),(3,2),(5,3),(7,4),(9,5),(10,5)]),
+        ("Shining Blade of Heironeous","ShiningBladeHolyBladeActive",vec![(4,0),(5,1)]),
+        ("Shining Blade of Heironeous","ShiningBladeBrilliantBladeActive",vec![(8,0),(9,1)]),
+        ("Windwalker","WindwalkerAirAndColdResistance",vec![(1,5),(2,5),(3,10),(6,10),(7,15)]),
+        ("Windwalker","WindwalkerWindsongBonus",vec![(1,0),(2,1),(4,1),(5,2),(7,2),(8,3)]),
+        ("Windwalker","WindwalkerFlightSpeedFeet",vec![(3,0),(4,60),(9,60),(10,100)]),
+        ("Windwalker","WindwalkerAirMasteryActive",vec![(1,0),(2,1)]),
+        ("Exorcist of the Silver Flame","ExorcistSilverFlameWeaponOfGoodTier",vec![(1,0),(2,1),(4,1),(5,2),(8,2),(9,3)]),
+        ("Exorcist of the Silver Flame","ExorcistSilverFlameResistFiendishLureBonus",vec![(2,0),(3,4)]),
+        ("Exorcist of the Silver Flame","ExorcistSilverFlameDetectThoughtsActive",vec![(1,1),(10,1)]),
+        ("Exorcist of the Silver Flame","ExorcistSilverFlameWardingFlameSRBonus",vec![(9,0),(10,1)]),
+        ("Alchemist Savant","AlchemistSavantEfficientAlchemyFactor",vec![(1,2),(3,2),(4,3),(5,3)]),
+        ("Alchemist Savant","AlchemistSavantBrewSpellvialMaxSpellLevel",vec![(1,0),(2,3)]),
+        ("Alchemist Savant","AlchemistSavantPoisonResistanceBonus",vec![(2,0),(3,4)]),
+        ("Alchemist Savant","AlchemistSavantUniversalBrewMaxSpellLevel",vec![(4,0),(5,4)]),
+        ("Flayerspawn Psychic","FlayerspawnPsychicIllithidBonusFeats",vec![(1,1),(3,1),(4,2),(6,2),(7,3),(9,3),(10,4)]),
+        ("Flayerspawn Psychic","FlayerspawnPsychicIllithidBlastBonusUses",vec![(2,0),(3,1),(5,1),(6,2),(8,2),(9,3)]),
+        ("Ectopic Adept","EctopicAdeptResilientCreationHPBonus",vec![(1,5),(5,5)]),
+        ("Ectopic Adept","EctopicAdeptBonusEctopicForms",vec![(1,0),(2,1),(3,1),(4,2)]),
+        ("Ectopic Adept","EctopicAdeptDoubleCreationDailyUses",vec![(2,0),(3,1),(4,1),(5,2)]),
+        ("Ectopic Adept","EctopicAdeptRapidCreationFullRoundActive",vec![(4,0),(5,1)]),
+        ("Quori Mindhunter","QuoriMindhunterQuoriDreadBonus",vec![(1,1),(2,1),(3,2),(4,2),(5,3)]),
+        ("Quori Mindhunter","QuoriMindhunterNightmareTouchDice",vec![(1,0),(2,1)]),
+        ("Quori Mindhunter","QuoriMindhunterRebukeQuoriActive",vec![(3,0),(4,1)]),
+        ("Quori Mindhunter","QuoriMindhunterExorcismOfDreamActive",vec![(4,0),(5,1)]),
+        ("Darkwood Stalker","DarkwoodStalkerAncientFoeBonus",vec![(1,1),(3,1),(4,2),(6,2),(7,3),(9,3),(10,4)]),
+        ("Darkwood Stalker","DarkwoodStalkerUncannyDodgeTier",vec![(1,0),(2,1),(4,1),(5,2)]),
+        ("Darkwood Stalker","DarkwoodStalkerSneakAttackDice",vec![(2,0),(3,1),(5,1),(6,2),(8,2),(9,3)]),
+        ("Darkwood Stalker","DarkwoodStalkerDarkvisionFeet",vec![(1,30),(7,30),(8,60)]),
+        ("Darkwood Stalker","DarkwoodStalkerDeathBlowActive",vec![(9,0),(10,1)]),
+        ("Mindspy","MindspyCombatTelepathyBonus",vec![(1,1),(5,5)]),
+        ("Mindspy","MindspySphericalDetectThoughtsActive",vec![(1,0),(2,1)]),
+        ("Mindspy","MindspyMultipleTargetsCount",vec![(1,1),(2,2),(3,2),(4,3),(5,3)]),
+        ("Mindspy","MindspyInstantMindscanFreeAction",vec![(4,0),(5,1)]),
+        ("Master Inquisitive","MasterInquisitiveBonusFeats",vec![(1,0),(2,1),(3,1),(4,2),(5,2)]),
+        ("Master Inquisitive","MasterInquisitiveContactCount",vec![(1,1),(2,1),(3,2)]),
+        ("Master Inquisitive","MasterInquisitiveDiscernLiesActive",vec![(2,0),(3,1)]),
+        ("Master Inquisitive","MasterInquisitiveTrueSeeingDailyUses",vec![(4,0),(5,1)]),
+    ] {
+        for (level,expected) in milestones {
+            assert_eq!(e.evaluate(&character(class,level)).variables.get(variable),Some(&expected),"{class} L{level}: {variable}");
+        }
+    }
+    for (class,levels,scope) in [
+        ("Shining Blade of Heironeous",vec![2,4,6,8,10],"Divine"),
+        ("Windwalker",(1..=10).collect(),"Divine"),
+        ("Exorcist of the Silver Flame",(2..=10).collect(),"Divine"),
+        ("Alchemist Savant",(1..=5).collect(),"SPELLCASTER"),
+        ("Flayerspawn Psychic",vec![2,4,5,7,8,10],"Psionic"),
+        ("Ectopic Adept",(2..=5).collect(),"Psionic"),
+        ("Quori Mindhunter",(1..=4).collect(),"Psionic"),
+    ] {
+        let advances=&e.pack.classes[class].level_spellcaster_advance;
+        assert_eq!(advances.keys().copied().collect::<Vec<_>>(),levels,"{class}");
+        assert!(advances.values().all(|ss|ss.len()==1 && ss[0].eq_ignore_ascii_case(scope)),"{class}");
+    }
+    for class in ["Darkwood Stalker","Mindspy","Master Inquisitive"] {
+        assert!(e.pack.classes[class].level_spellcaster_advance.is_empty(),"{class}");
+    }
+}
+
+#[test]
+fn wave13_sources_feats_and_psionic_grade_boundaries() {
+    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    let e=engine();
+    let module: serde_json::Value = serde_json::from_str(include_str!("../../../data/rules/minmax-builds.rules.json")).unwrap();
+    let wave: Vec<_> = module["rules"].as_array().unwrap().iter().filter(|r| r["source"].as_str().is_some_and(|s| s.ends_with("_w13"))).collect();
+    assert_eq!(wave.len(), 22);
+    assert_eq!(wave.iter().filter(|r| r["mechanics"]["kind"] == "class").count(), 10);
+    for source in ["cd_w13","fap_w13","ecs_w13","moe_w13","cp_w13","cw_w13","ros_w13","fn_w13"] {
+        assert!(!module["sources"][source]["locator"].as_str().unwrap().is_empty());
+    }
+    let directory = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/rules");
+    for rule in wave {
+        let name = rule["name"].as_str().unwrap();
+        assert_eq!(rule["replaces_base"], false, "{name}");
+        let mut count = 0;
+        for entry in std::fs::read_dir(&directory).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|s| s == "json") {
+                let doc: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+                count += doc["rules"].as_array().map(|rs| rs.iter().filter(|r| r["name"] == name && r["mechanics"]["kind"] == rule["mechanics"]["kind"]).count()).unwrap_or(0);
+                if rule["mechanics"]["kind"] == "class" { count += usize::from(doc["class_profiles"].get(name).is_some()); }
+            }
+        }
+        assert_eq!(count,1,"{name} unique registration");
+        for entry in std::fs::read_dir(directory.join("../../../raw/pcgen-master/data/35e/wizards_of_the_coast/rsrd/basics")).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|s| s == "lst") {
+                for line in std::fs::read_to_string(path).unwrap().lines().filter(|l| !l.starts_with('#')) {
+                    assert!(!line.split('\t').next().unwrap_or("").trim_start_matches("CLASS:").eq_ignore_ascii_case(name),"{name} SRD collision");
+                }
+            }
+        }
+    }
+    for rule in module["rules"].as_array().unwrap().iter().filter(|r|r["source"].as_str().is_some_and(|s|s.ends_with("_w13")) && r["mechanics"]["kind"]=="feat") {
+        let name=rule["name"].as_str().unwrap();
+        let mut d=character("Psion",20);
+        if name!="Illithid Heritage" {d.abilities.push(("FEAT".into(),"Illithid Heritage".into()));}
+        let positive=e.feat_acquisition(&d,name,20,true);
+        assert!(positive.iter().all(|p|p.status==pcgen_core::build::DecisionStatus::Satisfied),"{name}: {positive:?}");
+        d.abilities.push(("FEAT".into(),name.into()));
+        let snap=e.evaluate(&d);
+        for effect in rule["effects"].as_array().unwrap() {
+            let variable=effect["action"]["name"].as_str().unwrap();
+            let expected=effect["action"]["expression"].as_str().unwrap().parse::<i32>().unwrap();
+            assert_eq!(snap.variables.get(variable),Some(&expected),"{name}: {variable}");
+        }
+        assert!(e.feat_acquisition(&d,name,20,true).iter().any(|p|p.status==pcgen_core::build::DecisionStatus::Failed),"{name}: not repeatable");
+        if ["Illithid Skin","Illithid Blast","Illithid Grapple"].contains(&name) {
+            d.abilities.clear();
+            assert!(e.feat_acquisition(&d,name,20,true).iter().any(|p|p.status==pcgen_core::build::DecisionStatus::Failed),"{name}: missing heritage");
+        }
+    }
+    for id in ["flayerspawn-ectopic-adept","quori-mindhunter-ectopic"] {
+        let d=MinMaxBuildCase::load(id).unwrap().character(20).materialized().unwrap();
+        for grade in [8,9] {
+            // Probe the real public entry predicate at the current progression,
+            // without changing any level, power table or Practiced bonus.
+            let mut pack=e.pack.clone();
+            let probe=pack.entities.iter_mut().find(|entity|entity.name=="Mindspy").unwrap();
+            probe.requirements=vec![serde_json::from_value(serde_json::json!({"spellcasting_level":{"level":grade,"scope":"psionic"}})).unwrap()];
+            let engine=Engine::new(pack);
+            let report=engine.class_entry(&d,"Mindspy",None).unwrap();
+            assert_eq!(report.qualified,grade==8,"{id}: ML does not unlock ninth-level powers: {report:?}");
+        }
+    }
+    for id in ["windwalker-darkwood-stalker","mindspy-master-inquisitive"] {
+        let c=MinMaxBuildCase::load(id).unwrap();
+        let d=c.character(1);
+        assert!(pcgen_engine::apply_effects(&e.pack,&d).active_abilities.contains("track"));
+        assert!(!c.feats.iter().any(|(_,name)|name=="Track"));
+    }
+    let c=MinMaxBuildCase::load("windwalker-darkwood-stalker").unwrap();
+    assert!(pcgen_engine::apply_effects(&e.pack,&c.character(3)).active_abilities.contains("endurance"));
+    assert!(!c.feats.iter().any(|(_,name)|name=="Endurance"));
+    let d=c.character(20);
+    assert_eq!(d.level_in_class("Druid"),3,"Windwalker casting advancement does not invent missing wild shape");
+    assert!(e.audit_minmax_case(&c.id).unwrap().assumptions.iter().any(|note|note.contains("does not grant wild shape")));
 }

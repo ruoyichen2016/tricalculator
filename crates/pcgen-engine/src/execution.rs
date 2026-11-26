@@ -18,11 +18,18 @@ impl Engine {
         crate::class_resources::fund_request(&current, &mut request);
         let r = self.cast_preview(&current, &request)?;
         let mut steps = Vec::new();
+        let action_label = match r.action_cost {
+            Some(pcgen_core::actions::ActionCost::Standard) => "Standard action",
+            Some(pcgen_core::actions::ActionCost::Move) => "Move action",
+            Some(pcgen_core::actions::ActionCost::Swift) => "Swift action",
+            Some(pcgen_core::actions::ActionCost::FullRound) => "Full-round action",
+            None => "Special / non-turn action timing",
+        };
         for (subject,text) in [
             ("Access",format!("{} via {} ({:?}); knowledge and prohibited schools checked",r.spell,r.class_id,r.power)),
             ("Transformations",format!("Effective level {}; required slot {}; caster level {}; save DC {}; range {:?}",r.effective_level,r.required_slot_level,r.caster_level,r.save_dc,r.range)),
             ("Resources",format!("Pay {} slot(s) of level {}; {} turning attempts. Current saved resource counters used.",r.paid_slots,r.paid_slot_level,r.turning_cost)),
-            ("Action",format!("{:?}. {}. Supported standard/full-round costs are recorded on commit when actual-turn tracking is active; swift/immediate costs use their own ledger. The encounter-wide action budget and longer casting timelines remain incomplete.",r.action_cost,r.casting_time_note)),
+            ("Action",format!("{action_label}. {}. Supported standard/full-round costs are recorded on commit when actual-turn tracking is active; swift/immediate costs use their own ledger. The encounter-wide action budget and longer casting timelines remain incomplete.",r.casting_time_note)),
             ("Targets",if request.tapestry{"Tapestry membership, target restrictions and geometry checked".into()}else{"No tapestry requested; effect-specific recipient resolution remains separate".into()}),
         ] {steps.push(RuleDecision{level:d.total_level(),subject:subject.into(),status:DecisionStatus::Satisfied,tags:Vec::new(),explanation:text,source:None});}
         if r.action_cost.is_none() {

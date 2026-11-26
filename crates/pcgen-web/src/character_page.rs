@@ -6,9 +6,12 @@ pub(super) async fn page(
     State(state): State<AppState>,
     Query(q): Query<character_context::CharacterQuery>,
 ) -> Html<String> {
-    let anchors: &[(&str, &str)] = if q.id.is_empty() {
-        &[]
+    let loaded = if q.id.is_empty() {
+        None
     } else {
+        Some(character_context::load(&state, &q.id))
+    };
+    let anchors: &[(&str, &str)] = if matches!(&loaded, Some(Ok(_))) {
         &[
             ("summary", "Overview"),
             ("attention", "Needs attention"),
@@ -16,6 +19,8 @@ pub(super) async fn page(
             ("classes", "Class levels"),
             ("skills", "Feats & skills"),
         ]
+    } else {
+        &[]
     };
     let mut out = ui::start(
         ui::Page::Workbench,
@@ -24,29 +29,75 @@ pub(super) async fn page(
         "Current values, acquisition status and the next useful action.",
         anchors,
     );
-    out.push_str("<section><h2>Your characters</h2><form method=\"get\" action=\"/\"><label>Character<select name=\"id\"><option value=\"\">Choose a character</option>");
-    if let Ok(items) = state.repository.list() {
-        for item in items {
-            let classes = if item.class_ids.is_empty() {
-                String::new()
-            } else {
-                format!(" ({})", item.class_ids.join("/"))
+    if q.id.is_empty() {
+        out.push_str("<section><h2>Start or open a character</h2><div class=\"directory-grid\"><a class=\"directory-card\" href=\"/build\"><strong>Create with build history →</strong><small>Recommended: level-by-level chronological feat, skill and class entry audit.</small></a><a class=\"directory-card\" href=\"/editor\"><strong>Quick flat studio →</strong><small>Configure a current-projection sheet directly without historical ordering.</small></a><a class=\"directory-card\" href=\"/cases\"><strong>Audit 81 extreme cases →</strong><small>Inspect stress probes and 20-level CharOp / MinMax builds.</small></a><a class=\"directory-card\" href=\"/classes\"><strong>Browse 200 class tables →</strong><small>Read base &amp; prestige progression tables and coverage limits.</small></a></div>");
+        if let Ok(items) = state.repository.list() {
+            let is_probe = |id: &str| {
+                id.contains("-probe") || id.starts_with("wsl-") || id.starts_with("rainbow-")
             };
-            let _ = write!(
-                out,
-                "<option value=\"{}\" {}>{} · level {}{}</option>",
-                escape(&item.id),
-                if item.id == q.id { "selected" } else { "" },
-                escape(&item.name),
-                item.total_level,
-                escape(&classes)
-            );
+            let (probes, regular): (Vec<_>, Vec<_>) =
+                items.into_iter().partition(|item| is_probe(&item.id));
+            if !regular.is_empty() {
+                let _ = write!(out, "<h3>Saved characters ({})</h3><div class=\"directory-grid\">", regular.len());
+                for item in &regular {
+                    let classes = if item.class_ids.is_empty() {
+                        "No class levels".to_string()
+                    } else {
+                        item.class_ids.join(" / ")
+                    };
+                    let _ = write!(
+                        out,
+                        "<a class=\"directory-card\" href=\"/?id={}\"><strong>{}</strong><small>Level {} · {}</small></a>",
+                        url(&item.id),
+                        escape(&item.name),
+                        item.total_level,
+                        escape(&classes)
+                    );
+                }
+                out.push_str("</div>");
+            }
+            if !probes.is_empty() {
+                let _ = write!(
+                    out,
+                    "<details><summary>Engine &amp; regression probe fixtures ({})</summary><div class=\"directory-grid\">",
+                    probes.len()
+                );
+                for item in &probes {
+                    let classes = if item.class_ids.is_empty() {
+                        "No class levels".to_string()
+                    } else {
+                        item.class_ids.join(" / ")
+                    };
+                    let _ = write!(
+                        out,
+                        "<a class=\"directory-card\" href=\"/?id={}\"><strong>{}</strong><small>Level {} · {}</small></a>",
+                        url(&item.id),
+                        escape(&item.name),
+                        item.total_level,
+                        escape(&classes)
+                    );
+                }
+                out.push_str("</div></details>");
+            }
         }
+        out.push_str("</section>");
+    } else {
+        ui::character_bar(
+            &mut out,
+            &state,
+            "/",
+            &q.id,
+            &[],
+            &[
+                ("/build", "Create with history +"),
+                ("/editor", "Flat studio +"),
+                ("/cases", "Extreme cases"),
+            ],
+        );
     }
-    out.push_str("</select></label><button>Open character</button></form><p><a href=\"/build\">Create a character with build history</a> · <a href=\"/editor\">Create a character</a> · <a href=\"/cases\">Explore extreme cases</a></p></section>");
-    if !q.id.is_empty() {
+    if let Some(load_result) = loaded {
         let result = (|| -> Result<(), String> {
-            let (env, e) = character_context::load(&state, &q.id)?;
+            let (env, e) = load_result?;
             let d = &env.character;
             let s = e.evaluate(d);
             let audit = e.audit_build(d);
@@ -67,19 +118,34 @@ pub(super) async fn page(
                         .join(" ")
                 )
             };
-            let status_class = format!("{:?}", audit.status());
+            let primary_status = audit.verified_status();
+            let status_class = format!("{primary_status:?}");
+            let identity_parts = if d.alignment.trim().is_empty() {
+                format!("{} · Level {}", escape(&d.race_id), s.total_level)
+            } else {
+                format!(
+                    "{} · {} · Level {}",
+                    escape(&d.race_id),
+                    escape(&d.alignment),
+                    s.total_level
+                )
+            };
+            let track_count = s.caster_levels.len();
+            let track_label = if track_count == 1 {
+                "1 track".to_string()
+            } else {
+                format!("{track_count} tracks")
+            };
             let _ = write!(
                 out,
-                "<section id=\"summary\" class=\"overview\"><div class=\"section-heading\"><div><p class=\"eyebrow\">ACTIVE CHARACTER</p><h2>{}</h2></div><div class=\"heading-actions\"><a class=\"text-link\" href=\"/build?id={}\">Edit build history →</a><a class=\"text-link\" href=\"/class-play?id={}\">Open encounter desk →</a></div></div><p>{} · {} · Level {}{}</p><p class=\"status-summary\"><span class=\"status-item\">Acquisition status: <span class=\"decision {}\"><strong>{}</strong></span></span><span class=\"status-item\">Derived snapshot: <strong>{}</strong></span></p><div class=\"metrics\">",
+                "<section id=\"summary\" class=\"overview\"><div class=\"section-heading\"><div><p class=\"eyebrow\">ACTIVE CHARACTER</p><h2>{}</h2></div><div class=\"heading-actions\"><a class=\"text-link\" href=\"/build?id={}\">Edit build history →</a><a class=\"text-link\" href=\"/class-play?id={}\">Open encounter desk →</a></div></div><p>{}{}</p><p class=\"status-summary\"><span class=\"status-item\">Acquisition status: <span class=\"decision {}\"><strong>{}</strong></span></span><span class=\"status-item\">Derived snapshot: <strong>{}</strong></span></p><div class=\"metrics\">",
                 escape(&d.name),
                 url(&q.id),
                 url(&q.id),
-                escape(&d.race_id),
-                escape(&d.alignment),
-                s.total_level,
+                identity_parts,
                 tags_badge,
                 escape(&status_class),
-                audit.status().label(),
+                primary_status.label(),
                 if s.is_available() {
                     "Available"
                 } else {
@@ -108,7 +174,7 @@ pub(super) async fn page(
                 ),
                 (
                     "Spellcasting",
-                    format!("{} tracks", s.caster_levels.len()),
+                    track_label,
                     "/spellcasting",
                 ),
             ] {
@@ -125,7 +191,10 @@ pub(super) async fn page(
             let non_satisfied: Vec<_> = audit
                 .decisions
                 .iter()
-                .filter(|c| c.status != pcgen_core::build::DecisionStatus::Satisfied)
+                .filter(|c| {
+                    c.status != pcgen_core::build::DecisionStatus::Satisfied
+                        && !(c.level == 0 && c.subject == "Coverage")
+                })
                 .take(12)
                 .collect();
             if non_satisfied.is_empty() && s.diagnostics.is_empty() {
@@ -320,7 +389,8 @@ pub(super) async fn page(
             if !d.choices.is_empty() {
                 out.push_str("<h3>Recorded choices</h3><ul>");
                 for (k, v) in &d.choices {
-                    let _ = write!(out, "<li><code>{}</code>: {}</li>", escape(k), escape(v));
+                    let pretty_key = k.replace('.', " · ");
+                    let _ = write!(out, "<li><strong>{}</strong>: {}</li>", escape(&pretty_key), escape(v));
                 }
                 out.push_str("</ul>");
             }

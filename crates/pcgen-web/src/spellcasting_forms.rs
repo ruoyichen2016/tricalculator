@@ -13,64 +13,109 @@ pub(super) struct Selection {
     track: String,
     #[serde(default)]
     spell: String,
+    #[serde(default)]
+    flash: Option<u64>,
 }
 
 fn render(
     state: &AppState,
     q: &Selection,
     message: &str,
+    is_error: bool,
     plan: Option<&pcgen_engine::execution::CastPlan>,
 ) -> String {
-    let anchors: &[(&str, &str)] = if q.id.is_empty() {
-        &[]
+    let preloaded = if q.id.is_empty() {
+        None
     } else {
-        &[
-            ("track-select", "Track & spell"),
-            ("cast-options", "Cast & prepare"),
-            ("access", "Spell access"),
-        ]
+        Some((|| -> Result<_, String> {
+            let (env, e) = character_context::load(state, &q.id)?;
+            let track = if q.track.is_empty() {
+                character_context::first_casting_track(&e, &env.character)
+            } else {
+                q.track.clone()
+            };
+            let list = if track.is_empty() {
+                Vec::new()
+            } else {
+                e.spell_catalog(&env.character, &track).unwrap_or_default()
+            };
+            let has_selected = list
+                .iter()
+                .any(|s| s.spell == q.spell && s.known && !s.prohibited);
+            Ok((env, e, track, list, has_selected))
+        })())
     };
+    let mut anchors: Vec<(&str, &str)> = Vec::new();
+    if let Some(Ok((_, _, _, _, has_selected))) = &preloaded {
+        anchors.push(("track-select", "Track & spell"));
+        if plan.is_some() {
+            anchors.push(("result", "Operation result"));
+        }
+        if *has_selected {
+            anchors.push(("cast-options", "Cast & prepare"));
+        }
+        anchors.push(("access", "Spell access"));
+    }
     let mut out = ui::start(
         ui::Page::Spellcasting,
         &q.id,
         "Spellcasting",
         "Choose a casting track, then a spell. Preview uses saved remaining resources.",
-        anchors,
+        &anchors,
     );
     if !message.is_empty() {
-        ui::notice(&mut out, message, message.starts_with("Cannot"));
+        ui::notice(&mut out, message, is_error);
     }
+    let context_links: Vec<(String, &str)> = if q.id.is_empty() {
+        vec![
+            ("/".into(), "Character overview"),
+            ("/build".into(), "Build history"),
+            ("/class-play".into(), "Encounter desk"),
+            ("/workbench#casting".into(), "Advanced proofs"),
+        ]
+    } else {
+        vec![
+            (format!("/?id={}", url(&q.id)), "Character overview"),
+            (format!("/build?id={}", url(&q.id)), "Build history"),
+            (format!("/class-play?id={}", url(&q.id)), "Encounter desk"),
+            (
+                format!("/workbench?id={}#casting", url(&q.id)),
+                "Advanced proofs",
+            ),
+        ]
+    };
+    let link_refs: Vec<(&str, &str)> = context_links
+        .iter()
+        .map(|(h, l)| (h.as_str(), *l))
+        .collect();
     ui::character_bar(
         &mut out,
         state,
         "/spellcasting",
         &q.id,
         &[("track", &q.track)],
-        &[
-            (&format!("/?id={}", url(&q.id)), "Character overview"),
-            (&format!("/build?id={}", url(&q.id)), "Build history"),
-            (&format!("/class-play?id={}", url(&q.id)), "Encounter desk"),
-            (
-                &format!("/workbench?id={}#casting", url(&q.id)),
-                "Advanced proofs",
-            ),
-        ],
+        &link_refs,
     );
     let result = (|| -> Result<(), String> {
-        if q.id.is_empty() {
+        let Some(preloaded) = preloaded else {
             out.push_str(
                 "<section><p>Select a character above or on the <a href=\"/\">Character page</a> first.</p></section>",
             );
             return Ok(());
-        }
-        let (env, e) = character_context::load(state, &q.id)?;
-        let d = &env.character;
-        let s = e.evaluate(d);
-        let track = if q.track.is_empty() {
-            character_context::first_casting_track(&e, d)
-        } else {
-            q.track.clone()
         };
+        let (env, e, track, mut list, _) = preloaded?;
+        let d = &env.character;
+        if track.is_empty() {
+            let _ = write!(
+                out,
+                "<section id=\"track-select\"><h2>{}</h2><p class=\"muted\">This character currently has no spellcasting classes. Add a spellcasting class on the <a href=\"/build?id={}\">Build page</a> to preview or cast spells.</p></section>",
+                escape(&d.name),
+                url(&q.id)
+            );
+            return Ok(());
+        }
+        let s = e.evaluate(d);
+        list.sort_by(|a, b| a.level.cmp(&b.level).then_with(|| a.spell.cmp(&b.spell)));
         let _ = write!(
             out,
             "<section id=\"track-select\"><h2>{}</h2><p><a href=\"/build?id={}\">Review acquisition qualifications</a>. This page validates the operation, not the complete build.</p><div class=\"grid\"><form method=\"get\" action=\"/spellcasting\"><input type=\"hidden\" name=\"id\" value=\"{}\"><label>Casting track<select name=\"track\">",
@@ -93,23 +138,29 @@ fn render(
             }
         }
         out.push_str("</select></label><button>Open casting track</button></form>");
-        let list = e.spell_catalog(d, &track)?;
         let _ = write!(
             out,
-            "<form method=\"get\" action=\"/spellcasting\"><input type=\"hidden\" name=\"id\" value=\"{}\"><input type=\"hidden\" name=\"track\" value=\"{}\"><label>Known spell<select name=\"spell\"><option value=\"\">Choose a spell</option>",
+            "<form method=\"get\" action=\"/spellcasting#cast-options\"><input type=\"hidden\" name=\"id\" value=\"{}\"><input type=\"hidden\" name=\"track\" value=\"{}\"><label>Known spell<select name=\"spell\"><option value=\"\">Choose a spell</option>",
             escape(&q.id),
             escape(&track)
         );
-        for sp in list.iter().filter(|s| s.known && !s.prohibited) {
-            let _ = write!(
-                out,
-                "<option value=\"{}\" {}>{} · level {} · {:?}</option>",
-                escape(&sp.spell),
-                if sp.spell == q.spell { "selected" } else { "" },
-                escape(&sp.spell),
-                sp.level,
-                sp.power
-            );
+        let mut by_level: BTreeMap<u32, Vec<_>> = BTreeMap::new();
+        for sp in list.iter().filter(|sp| sp.known && !sp.prohibited) {
+            by_level.entry(sp.level).or_default().push(sp);
+        }
+        for (lvl, group) in &by_level {
+            let _ = write!(out, "<optgroup label=\"Level {lvl} ({})\">", group.len());
+            for sp in group {
+                let _ = write!(
+                    out,
+                    "<option value=\"{}\" {}>{} · {:?}</option>",
+                    escape(&sp.spell),
+                    if sp.spell == q.spell { "selected" } else { "" },
+                    escape(&sp.spell),
+                    sp.power
+                );
+            }
+            out.push_str("</optgroup>");
         }
         out.push_str("</select></label><button>Open spell</button></form></div>");
 
@@ -178,12 +229,50 @@ fn render(
             }
         }
 
+        if let Some(p) = plan {
+            let r = &p.resolution;
+            out.push_str(
+                "<section id=\"result\"><h2>Operation result</h2><dl class=\"resolution-grid\">",
+            );
+            for (label, value) in [
+                ("Spell type", format!("{:?}", r.power)),
+                ("Effective level", r.effective_level.to_string()),
+                (
+                    "Slot paid",
+                    format!("{} × level {}", r.paid_slots, r.paid_slot_level),
+                ),
+                ("Caster level", r.caster_level.to_string()),
+                ("Save DC", r.save_dc.to_string()),
+                ("Range", format!("{:?}", r.range)),
+                ("Action", r.casting_time_note.clone()),
+                ("Turning", r.turning_cost.to_string()),
+            ] {
+                let _ = write!(
+                    out,
+                    "<div><dt>{label}</dt><dd>{}</dd></div>",
+                    escape(&value)
+                );
+            }
+            out.push_str("</dl><ol>");
+            for step in &p.steps {
+                let _ = write!(
+                    out,
+                    "<li><strong>{}</strong>: <span class=\"decision {:?}\">{}</span> {}</li>",
+                    escape(&step.subject),
+                    step.status,
+                    step.status.label(),
+                    escape(&step.explanation)
+                );
+            }
+            out.push_str("</ol></section>");
+        }
+
         if let Some(s) = list
             .iter()
             .find(|s| s.spell == q.spell && s.known && !s.prohibited)
         {
             out.push_str(
-                "<section id=\"cast-options\"><h2>Cast options</h2><form method=\"post\" action=\"/spellcasting\">",
+                "<section id=\"cast-options\"><h2>Cast &amp; prepare</h2><form method=\"post\" action=\"/spellcasting\">",
             );
             for (key, value) in [
                 ("id", q.id.clone()),
@@ -210,6 +299,7 @@ fn render(
                 .get(&track)
                 .is_some_and(|c| c.casting_type == pcgen_core::CastingType::Prepared)
             {
+                out.push_str("<fieldset><legend>Daily preparation</legend>");
                 super::forms::input(
                     &mut out,
                     "Ordinary prepared copies (before daily expenditure)",
@@ -217,14 +307,15 @@ fn render(
                     "1",
                     "number",
                 );
-                out.push_str("<button name=\"op\" value=\"prepare\">Record preparations</button>");
+                out.push_str("<div><button class=\"btn-secondary\" name=\"op\" value=\"prepare\">Record preparations</button></div>");
                 if track.eq_ignore_ascii_case("Cleric") {
                     super::forms::input(&mut out,"Actual domain preparation and prayer source","domain_preparation_source","","text");
                     super::forms::checked(&mut out,"Actual domain preparation conditions completed","actual_domain_preparation",false);
-                    out.push_str("<p>Record ordinary preparations and their slot origins first. This adds one extra domain copy at the selected spell's legal domain level; compatible cure/inflict alternatives require recorded original polarity.</p><button name=\"op\" value=\"prepare_domain\">Prepare one additional domain copy</button>");
+                    out.push_str("<p>Record ordinary preparations and their slot origins first. This adds one extra domain copy at the selected spell's legal domain level; compatible cure/inflict alternatives require recorded original polarity.</p><div><button class=\"btn-secondary\" name=\"op\" value=\"prepare_domain\">Prepare one additional domain copy</button></div>");
                 }
-
+                out.push_str("</fieldset>");
             }
+            out.push_str("<fieldset><legend>Metamagic &amp; delivery options</legend>");
             let mut available = Vec::new();
             let state_eff = pcgen_engine::apply_effects(&e.pack, d);
             for entity in &e.pack.entities {
@@ -282,7 +373,13 @@ fn render(
                     super::forms::check(&mut out, "Store in quiescent weaving", "quiescent");
                 }
             }
-            out.push_str("<button name=\"op\" value=\"preview\">Preview</button> <button name=\"op\" value=\"commit\">Cast and spend resources</button></form><details><summary>Other casting tools</summary>");
+            if available.is_empty()
+                && d.level_in_class("Spellguard of Silverymoon") < 4
+                && d.level_in_class("War Weaver") < 1
+            {
+                out.push_str("<p class=\"muted\">No acquired metamagic or special delivery modifiers on this character.</p>");
+            }
+            out.push_str("</fieldset><button class=\"btn-secondary\" name=\"op\" value=\"preview\">Preview operation</button> <button name=\"op\" value=\"commit\">Cast &amp; spend resources</button></form><details><summary>Other casting tools</summary>");
             let _ = write!(
                 out,
                 "<p><a href=\"/workbench?id={}#casting\">Conditional entry proofs, Heighten, Earth Spell and advanced metamagic</a></p>",
@@ -290,73 +387,62 @@ fn render(
             );
             out.push_str("</details></section>");
         }
-        if let Some(p) = plan {
-            let r = &p.resolution;
-            out.push_str(
-                "<section id=\"result\"><h2>Operation result</h2><dl class=\"resolution-grid\">",
+        out.push_str("<section id=\"access\"><h2>Spell access</h2><p>List access is separate from knowledge and preparation. Click any known spell to configure or preview it above.</p>");
+        let (known_entries, other_entries): (Vec<_>, Vec<_>) =
+            list.into_iter().partition(|sp| sp.known && !sp.prohibited);
+        if known_entries.is_empty() {
+            let _ = write!(
+                out,
+                "<p class=\"muted\">No known spells are currently recorded on the <strong>{}</strong> track. Record learned spells on the <a href=\"/build?id={}\">Build page</a> (with history) or <a href=\"/editor?id={}\">Flat studio</a> (without history).</p>",
+                escape(&track),
+                url(&q.id),
+                url(&q.id)
             );
-            for (label, value) in [
-                ("Spell type", format!("{:?}", r.power)),
-                ("Effective level", r.effective_level.to_string()),
-                (
-                    "Slot paid",
-                    format!("{} × level {}", r.paid_slots, r.paid_slot_level),
-                ),
-                ("Caster level", r.caster_level.to_string()),
-                ("Save DC", r.save_dc.to_string()),
-                ("Range", format!("{:?}", r.range)),
-                ("Action", r.casting_time_note.clone()),
-                ("Turning", r.turning_cost.to_string()),
-            ] {
-                let _ = write!(
-                    out,
-                    "<div><dt>{label}</dt><dd>{}</dd></div>",
-                    escape(&value)
-                );
-            }
-            out.push_str("</dl><ol>");
-            for step in &p.steps {
-                let _ = write!(
-                    out,
-                    "<li><strong>{}</strong>: <span class=\"decision {:?}\">{}</span> {}</li>",
-                    escape(&step.subject),
-                    step.status,
-                    step.status.label(),
-                    escape(&step.explanation)
-                );
-            }
-            out.push_str("</ol></section>");
-        }
-        out.push_str("<section id=\"access\"><h2>Spell access</h2><p>List access is separate from knowledge and preparation. Click any known spell to configure or preview it above.</p><div class=\"table-scroll\"><table><thead><tr><th>Spell</th><th>Level</th><th>Type</th><th>Known</th><th>Source list</th><th>Action</th></tr></thead><tbody>");
-        for s in list {
-            let action_cell = if s.known && !s.prohibited {
-                format!(
+        } else {
+            out.push_str("<div class=\"table-scroll\"><table><thead><tr><th>Spell</th><th>Level</th><th>Type</th><th>Known</th><th>Source list</th><th>Action</th></tr></thead><tbody>");
+            for s in &known_entries {
+                let action_cell = format!(
                     "<a href=\"/spellcasting?id={}&track={}&spell={}#cast-options\">Select →</a>",
                     url(&q.id),
                     url(&track),
                     url(&s.spell)
-                )
-            } else {
-                "—".to_string()
-            };
+                );
+                let _ = write!(
+                    out,
+                    "<tr><td>{}</td><td>{}</td><td>{:?}</td><td>Yes</td><td>{}</td><td>{}</td></tr>",
+                    escape(&s.spell),
+                    s.level,
+                    s.power,
+                    escape(&s.source_list),
+                    action_cell
+                );
+            }
+            out.push_str("</tbody></table></div>");
+        }
+        if !other_entries.is_empty() {
             let _ = write!(
                 out,
-                "<tr><td>{}</td><td>{}</td><td>{:?}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
-                escape(&s.spell),
-                s.level,
-                s.power,
-                if s.prohibited {
-                    "Prohibited"
-                } else if s.known {
-                    "Yes"
-                } else {
-                    "No"
-                },
-                escape(&s.source_list),
-                action_cell
+                "<details><summary>Browse unlearned &amp; prohibited class list entries ({})</summary><div class=\"table-scroll\"><table><thead><tr><th>Spell</th><th>Level</th><th>Type</th><th>Status</th><th>Source list</th></tr></thead><tbody>",
+                other_entries.len()
             );
+            for s in &other_entries {
+                let _ = write!(
+                    out,
+                    "<tr><td>{}</td><td>{}</td><td>{:?}</td><td>{}</td><td>{}</td></tr>",
+                    escape(&s.spell),
+                    s.level,
+                    s.power,
+                    if s.prohibited {
+                        "Prohibited"
+                    } else {
+                        "Unlearned"
+                    },
+                    escape(&s.source_list)
+                );
+            }
+            out.push_str("</tbody></table></div></details>");
         }
-        out.push_str("</tbody></table></div></section>");
+        out.push_str("</section>");
         Ok(())
     })();
     if let Err(e) = result {
@@ -373,18 +459,24 @@ pub(super) async fn page(
     State(state): State<AppState>,
     Query(q): Query<Selection>,
 ) -> Html<String> {
-    Html(render(&state, &q, "", None))
+    let flash = state.flash.take(q.flash);
+    let (msg, is_err, plan) = match &flash {
+        Some(fl) => (fl.message.as_str(), fl.is_error, fl.cast_plan.as_ref()),
+        None => ("", false, None),
+    };
+    Html(render(&state, &q, msg, is_err, plan))
 }
 
 pub(super) async fn action(
     State(state): State<AppState>,
     Form(f): Form<BTreeMap<String, String>>,
-) -> Html<String> {
+) -> axum::response::Response {
     let _lock = state.mutation_lock.lock().await;
     let q = Selection {
         id: f.get("id").cloned().unwrap_or_default(),
         track: f.get("track").cloned().unwrap_or_default(),
         spell: f.get("spell").cloned().unwrap_or_default(),
+        flash: None,
     };
     let result = (|| -> Result<(String, Option<pcgen_engine::execution::CastPlan>), String> {
         let (mut env, e) = character_context::load(&state, &q.id)?;
@@ -459,8 +551,27 @@ pub(super) async fn action(
         };
         Ok((message, Some(plan)))
     })();
-    match result {
-        Ok((message, plan)) => Html(render(&state, &q, &message, plan.as_ref())),
-        Err(e) => Html(render(&state, &q, &format!("Cannot execute: {e}"), None)),
-    }
+    let entry = match result {
+        Ok((message, cast_plan)) => super::flash::FlashEntry {
+            message,
+            is_error: false,
+            cast_plan,
+            ..Default::default()
+        },
+        Err(e) => super::flash::FlashEntry {
+            message: format!("Cannot execute: {e}"),
+            is_error: true,
+            ..Default::default()
+        },
+    };
+    let tok_s = state.flash.put(entry).to_string();
+    super::flash::see_other(super::flash::redirect_url(
+        "/spellcasting",
+        [
+            ("id", q.id.as_str()),
+            ("track", q.track.as_str()),
+            ("spell", q.spell.as_str()),
+            ("flash", tok_s.as_str()),
+        ],
+    ))
 }

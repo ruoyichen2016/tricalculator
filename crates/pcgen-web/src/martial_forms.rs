@@ -15,7 +15,7 @@ fn render(state: &AppState, id: &str, f: &BTreeMap<String, String>) -> String {
     );
     let _ = write!(
         out,
-        "<section><h2>Shadow pounce / Ruby Knight Vindicator</h2><p>This is a read-only case study, not a saved character or a certified legal build. <a href=\"/cases?case=shadow-pounce&id={}\">Back to case overview</a> · <a href=\"/classes?id={}\">Read the full class progressions</a>.</p><form method=post action=\"/martial\"><input type=\"hidden\" name=\"id\" value=\"{}\">",
+        "<section><h2>Shadow pounce / Ruby Knight Vindicator</h2><p>This is a read-only case study, not a saved character or a certified legal build. <a href=\"/cases?case=shadow-pounce&id={}\">Back to case overview</a> · <a href=\"/classes?id={}\">Read the full class progressions</a>.</p><form method=\"post\" action=\"/martial\"><input type=\"hidden\" name=\"id\" value=\"{}\"><input type=\"hidden\" name=\"submitted\" value=\"1\">",
         super::ui::url(id),
         super::ui::url(id),
         escape(id)
@@ -180,14 +180,17 @@ fn render(state: &AppState, id: &str, f: &BTreeMap<String, String>) -> String {
 }
 pub(super) async fn page(
     State(state): State<AppState>,
-    Query(q): Query<super::character_context::CharacterQuery>,
+    Query(q): Query<BTreeMap<String, String>>,
 ) -> Html<String> {
-    Html(render(&state, &q.id, &BTreeMap::new()))
+    let id = q.get("id").map(String::as_str).unwrap_or("");
+    let empty = BTreeMap::new();
+    let active = if q.contains_key("submitted") {
+        &q
+    } else {
+        &empty
+    };
+    Html(render(&state, id, active))
 }
-pub(super) async fn replay(
-    State(state): State<AppState>,
-    Form(f): Form<BTreeMap<String, String>>,
-) -> Html<String> {
-    let id = f.get("id").map(String::as_str).unwrap_or("");
-    Html(render(&state, id, &f))
+pub(super) async fn replay(Form(f): Form<BTreeMap<String, String>>) -> axum::response::Response {
+    super::flash::redirect_form_map("/martial", f)
 }

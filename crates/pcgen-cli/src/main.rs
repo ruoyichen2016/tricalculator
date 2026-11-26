@@ -7,7 +7,7 @@ use pcgen_builder::{
 use pcgen_core::{AdvancementFrame, AdvancementLane};
 use pcgen_engine::{CharacterDraft, ClassProgress, Engine};
 use pcgen_import::draft_from_pcg;
-use pcgen_import::{compile_pcc, lower_records, parse_pcg_draft_file};
+use pcgen_import::{compile_pcc, compile_pcc_cached, lower_records, parse_pcg_draft_file};
 use pcgen_output::{render, render_json, render_text, OutputFormat};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -603,8 +603,8 @@ fn main() -> Result<()> {
             histogram,
             top,
         } => {
-            let (pack, report) =
-                compile_pcc(&pcc).with_context(|| format!("failed to import {}", pcc.display()))?;
+            let (pack, report) = compile_pcc_cached(&pcc)
+                .with_context(|| format!("failed to import {}", pcc.display()))?;
             if histogram {
                 let limit = if top == 0 { usize::MAX } else { top };
                 let coverage = &report.coverage;
@@ -727,8 +727,8 @@ fn main() -> Result<()> {
             class_id,
             format,
         } => {
-            let (pack, _) =
-                compile_pcc(&pcc).with_context(|| format!("failed to import {}", pcc.display()))?;
+            let (pack, _) = compile_pcc_cached(&pcc)
+                .with_context(|| format!("failed to import {}", pcc.display()))?;
             let needle = search.as_deref().map(str::to_lowercase);
             let matches: Vec<_> = pack
                 .variants
@@ -956,8 +956,8 @@ fn main() -> Result<()> {
             with_details,
             format,
         } => {
-            let (pack, _) =
-                compile_pcc(&pcc).with_context(|| format!("failed to import {}", pcc.display()))?;
+            let (pack, _) = compile_pcc_cached(&pcc)
+                .with_context(|| format!("failed to import {}", pcc.display()))?;
             let needle = search.as_deref().map(str::to_lowercase);
             let type_filters: Vec<String> =
                 type_tags.iter().map(|tag| tag.to_lowercase()).collect();
@@ -1053,8 +1053,8 @@ fn main() -> Result<()> {
         } => {
             let draft = parse_pcg_draft_file(&pcg)
                 .with_context(|| format!("failed to read {}", pcg.display()))?;
-            let (pack, _) =
-                compile_pcc(&pcc).with_context(|| format!("failed to import {}", pcc.display()))?;
+            let (pack, _) = compile_pcc_cached(&pcc)
+                .with_context(|| format!("failed to import {}", pcc.display()))?;
             let snapshot = Engine::new(pack).evaluate(&draft_from_pcg(draft));
             let output_format = OutputFormat::from_name(&format).unwrap_or(OutputFormat::Json);
             if summary && output_format == OutputFormat::Text {
@@ -1067,7 +1067,7 @@ fn main() -> Result<()> {
             let draft = parse_pcg_draft_file(&pcg)
                 .with_context(|| format!("failed to read {}", pcg.display()))?;
             let snapshot = if let Some(pcc) = pcc {
-                let (pack, _) = compile_pcc(&pcc)
+                let (pack, _) = compile_pcc_cached(&pcc)
                     .with_context(|| format!("failed to import {}", pcc.display()))?;
                 Engine::new(pack).evaluate(&draft_from_pcg(draft))
             } else {
@@ -1120,8 +1120,8 @@ fn main() -> Result<()> {
             format,
             out,
         } => {
-            let (pack, _) =
-                compile_pcc(&pcc).with_context(|| format!("failed to import {}", pcc.display()))?;
+            let (pack, _) = compile_pcc_cached(&pcc)
+                .with_context(|| format!("failed to import {}", pcc.display()))?;
             let class_gold = starting_gold.then(|| starting_gold_for_class(&class_id));
             let request = CreateRequest {
                 id: String::new(),
@@ -1184,8 +1184,8 @@ fn main() -> Result<()> {
                 .with_context(|| format!("failed to read {}", draft.display()))?;
             let mut envelope: NativeSaveEnvelope = serde_json::from_str(&text)
                 .with_context(|| format!("failed to parse {}", draft.display()))?;
-            let (pack, _) =
-                compile_pcc(&pcc).with_context(|| format!("failed to import {}", pcc.display()))?;
+            let (pack, _) = compile_pcc_cached(&pcc)
+                .with_context(|| format!("failed to import {}", pcc.display()))?;
             let request = LevelUpRequest {
                 class_id,
                 hp_gained: hp,
@@ -1395,7 +1395,7 @@ fn main() -> Result<()> {
                 return Ok(());
             }
             if let Some(pcc) = &pcc {
-                let (pack, _) = compile_pcc(pcc)
+                let (pack, _) = compile_pcc_cached(pcc)
                     .with_context(|| format!("failed to import {}", pcc.display()))?;
                 let before = envelopes.len();
                 envelopes =

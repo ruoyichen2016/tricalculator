@@ -53,6 +53,34 @@ impl Engine {
         Self { pack }
     }
 
+    /// Look up the compiled class entity carrying `ClassMagic` in O(1) via the cached pack index.
+    pub fn class_magic_entity(&self, class_id: &str) -> Option<&pcgen_core::CompiledEntity> {
+        let index = crate::effects::pack_effect_index(&self.pack);
+        index
+            .class_magic_by_name
+            .get(&class_id.to_ascii_lowercase())
+            .and_then(|&idx| self.pack.entities.get(idx))
+    }
+
+    /// Return all classes that expose compiled `ClassMagic` progression tables.
+    pub fn classes_with_magic(&self) -> Vec<&ClassDefinition> {
+        let index = crate::effects::pack_effect_index(&self.pack);
+        self.pack
+            .classes
+            .values()
+            .filter(|c| {
+                index
+                    .class_magic_by_name
+                    .contains_key(&c.id.to_ascii_lowercase())
+            })
+            .collect()
+    }
+
+    /// Warm the internal entity/effect index ahead of incoming requests.
+    pub fn warm_index(&self) {
+        let _ = crate::effects::pack_effect_index(&self.pack);
+    }
+
     /// Override progression tables.  Useful for tests and small demos.
     pub fn with_progressions(mut self, progressions: BTreeMap<String, ClassProgress>) -> Self {
         self.pack.progressions = progressions;

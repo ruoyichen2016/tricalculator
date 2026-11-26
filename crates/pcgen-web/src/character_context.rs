@@ -22,18 +22,20 @@ pub(super) fn load(
 }
 
 pub(super) fn classes(engine: &Engine) -> Vec<&pcgen_core::ClassDefinition> {
-    engine
-        .pack
-        .classes
-        .values()
-        .filter(|c| {
-            engine
-                .pack
-                .entities
-                .iter()
-                .any(|e| e.name.eq_ignore_ascii_case(&c.id) && e.metadata.class_magic.is_some())
-        })
-        .collect()
+    engine.classes_with_magic()
+}
+
+pub(super) fn split_base_and_prestige<'a>(
+    classes: &[&'a pcgen_core::ClassDefinition],
+) -> (
+    Vec<&'a pcgen_core::ClassDefinition>,
+    Vec<&'a pcgen_core::ClassDefinition>,
+) {
+    let mut base: Vec<_> = classes.iter().copied().filter(|c| !c.is_prestige).collect();
+    let mut prestige: Vec<_> = classes.iter().copied().filter(|c| c.is_prestige).collect();
+    base.sort_by(|a, b| a.name.cmp(&b.name));
+    prestige.sort_by(|a, b| a.name.cmp(&b.name));
+    (base, prestige)
 }
 
 pub(super) fn first_casting_track(engine: &Engine, d: &pcgen_core::CharacterDraft) -> String {

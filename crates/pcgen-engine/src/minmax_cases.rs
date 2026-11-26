@@ -3,6 +3,18 @@ use crate::{CharacterDraft, DraftSpell, Engine};
 use pcgen_core::AdvancementFrame;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+fn fmt_level_map<V: std::fmt::Display>(map: &BTreeMap<String, V>) -> String {
+    if map.is_empty() {
+        "none".to_string()
+    } else {
+        map.iter()
+            .map(|(k, v)| format!("{k} {v}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+}
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct MinMaxSpellEntry {
@@ -61,16 +73,27 @@ pub struct MinMaxBuildCase {
 }
 
 impl MinMaxBuildCase {
+    pub fn all_cached() -> Result<&'static BTreeMap<String, Self>, String> {
+        static CASES: OnceLock<Result<BTreeMap<String, MinMaxBuildCase>, String>> = OnceLock::new();
+        CASES
+            .get_or_init(|| {
+                serde_json::from_str(include_str!(
+                    "../../../tests/fixtures/forum-builds/minmax-builds.json"
+                ))
+                .map_err(|e| e.to_string())
+            })
+            .as_ref()
+            .map_err(Clone::clone)
+    }
+
     pub fn load_all() -> Result<BTreeMap<String, Self>, String> {
-        serde_json::from_str(include_str!(
-            "../../../tests/fixtures/forum-builds/minmax-builds.json"
-        ))
-        .map_err(|e| e.to_string())
+        Self::all_cached().cloned()
     }
 
     pub fn load(id: &str) -> Result<Self, String> {
-        let mut all = Self::load_all()?;
-        all.remove(id)
+        Self::all_cached()?
+            .get(id)
+            .cloned()
             .ok_or_else(|| format!("Unknown MinMax case `{id}`"))
     }
 
@@ -283,6 +306,22 @@ impl MinMaxBuildCase {
                 ("stormcaster-wavekeeper-tempest", "Stormcaster", 1..=4 | 6..=10)
                 | ("stormcaster-wavekeeper-tempest", "Wavekeeper", _) => {
                     frame.lanes[0].advances.push("Druid".into());
+                }
+                ("shining-blade-exorcist", "Exorcist of the Silver Flame", 2..=10)
+                | ("shining-blade-exorcist", "Shining Blade of Heironeous", 2 | 4 | 6 | 8 | 10)
+                | ("alchemist-savant-exorcist", "Alchemist Savant", _)
+                | ("alchemist-savant-exorcist", "Exorcist of the Silver Flame", 2..=10) => {
+                    frame.lanes[0].advances.push("Cleric".into());
+                }
+                ("windwalker-darkwood-stalker", "Windwalker", _) => {
+                    frame.lanes[0].advances.push("Druid".into());
+                }
+                ("flayerspawn-ectopic-adept", "Flayerspawn Psychic", 2 | 4 | 5 | 7 | 8 | 10)
+                | ("flayerspawn-ectopic-adept", "Ectopic Adept", 2..=5)
+                | ("quori-mindhunter-ectopic", "Quori Mindhunter", 1..=4)
+                | ("quori-mindhunter-ectopic", "Ectopic Adept", 2..=5)
+                | ("quori-mindhunter-ectopic", "Flayerspawn Psychic", 2 | 4 | 5 | 7 | 8 | 10) => {
+                    frame.lanes[0].advances.push("Psion".into());
                 }
                 _ => {}
             }
@@ -996,7 +1035,7 @@ impl Engine {
             }
             "planar-shepherd" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {}; caster levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels))),
                     ("PlanarWildShapeExSpSuQualities".into(), format!("Evaluated value: {}", snap.variables.get("PlanarWildShapeExSpSuQualities").copied().unwrap_or(0))),
                     ("PlanarBubbleUses".into(), format!("Evaluated value: {}", snap.variables.get("PlanarBubbleUses").copied().unwrap_or(0))),
                 ],
@@ -1004,7 +1043,7 @@ impl Engine {
             ),
             "hellfire-glaivelock" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {}; caster levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels))),
                     ("HellfireBlastBonusDice".into(), format!("Evaluated value: {}", snap.variables.get("HellfireBlastBonusDice").copied().unwrap_or(0))),
                     ("HellfireShieldActive".into(), format!("Evaluated value: {}", snap.variables.get("HellfireShieldActive").copied().unwrap_or(0))),
                     ("TelepathyRangeFeet".into(), format!("Evaluated value: {}", snap.variables.get("TelepathyRangeFeet").copied().unwrap_or(0))),
@@ -1013,7 +1052,7 @@ impl Engine {
             ),
             "blastificer" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {}; caster levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels))),
                     ("ArtificerCraftReserve".into(), format!("Evaluated value: {}", snap.variables.get("ArtificerCraftReserve").copied().unwrap_or(0))),
                     ("ArtificerItemCreationEffectiveLevel".into(), format!("Evaluated value: {}", snap.variables.get("ArtificerItemCreationEffectiveLevel").copied().unwrap_or(0))),
                     ("MetamagicSpellTriggerActive".into(), format!("Evaluated value: {}", snap.variables.get("MetamagicSpellTriggerActive").copied().unwrap_or(0))),
@@ -1023,7 +1062,7 @@ impl Engine {
             ),
             "bear-fist-brawler" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {}; caster levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels))),
                     ("FistOfTheForestConToAC".into(), format!("Evaluated value: {}", snap.variables.get("FistOfTheForestConToAC").copied().unwrap_or(0))),
                     ("BearFormStrBonus".into(), format!("Evaluated value: {}", snap.variables.get("BearFormStrBonus").copied().unwrap_or(0))),
                     ("BearFormConBonus".into(), format!("Evaluated value: {}", snap.variables.get("BearFormConBonus").copied().unwrap_or(0))),
@@ -1033,7 +1072,7 @@ impl Engine {
             ),
             "soulbow-zen-archer" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {}; caster levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels))),
                     ("MindArrowEnhancement".into(), format!("Evaluated value: {}", snap.variables.get("MindArrowEnhancement").copied().unwrap_or(0))),
                     ("MindArrowWisToDamage".into(), format!("Evaluated value: {}", snap.variables.get("MindArrowWisToDamage").copied().unwrap_or(0))),
                     ("PhaseArrowActive".into(), format!("Evaluated value: {}", snap.variables.get("PhaseArrowActive").copied().unwrap_or(0))),
@@ -1042,14 +1081,14 @@ impl Engine {
             ),
             "malconvoker-summoner" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {}; caster levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels))),
                     ("FiendishLegionExtraCreature".into(), format!("Evaluated value: {}", snap.variables.get("FiendishLegionExtraCreature").copied().unwrap_or(0))),
                 ],
                 vec!["Boundary: Fiendish Legion adds one creature of the same kind; it doubles only a single-creature summon, and calling bargains require adjudication.".into()],
             ),
             "dweomerkeeper-cheater" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels)),
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {}; caster levels {}; manifester levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&snap.manifester_levels))),
                     ("SupernaturalSpellDailyUses".into(), format!("Evaluated value: {}", snap.variables.get("SupernaturalSpellDailyUses").copied().unwrap_or(0))),
                     ("DweomerkeeperMantleOfSpellsCount".into(), format!("Evaluated value: {}", snap.variables.get("DweomerkeeperMantleOfSpellsCount").copied().unwrap_or(0))),
                     ("CloakOfMysteriesMetamagicReduction".into(), format!("Evaluated value: {}", snap.variables.get("CloakOfMysteriesMetamagicReduction").copied().unwrap_or(0))),
@@ -1058,7 +1097,7 @@ impl Engine {
             ),
             "spelldancer-persister" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels)),
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {}; caster levels {}; manifester levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&snap.manifester_levels))),
                     ("SpelldanceFreeMetamagicActive".into(), format!("Evaluated value: {}", snap.variables.get("SpelldanceFreeMetamagicActive").copied().unwrap_or(0))),
                     ("ImprovedMetamagicReduction".into(), format!("Evaluated value: {}", snap.variables.get("ImprovedMetamagicReduction").copied().unwrap_or(0))),
                 ],
@@ -1066,7 +1105,7 @@ impl Engine {
             ),
             "ordained-holy-warrior" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels)),
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {}; caster levels {}; manifester levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&snap.manifester_levels))),
                     ("OrdainedChampionChannelSpellActive".into(), format!("Evaluated value: {}", snap.variables.get("OrdainedChampionChannelSpellActive").copied().unwrap_or(0))),
                     ("OrdainedChampionFistOfTheGodsActive".into(), format!("Evaluated value: {}", snap.variables.get("OrdainedChampionFistOfTheGodsActive").copied().unwrap_or(0))),
                     ("OrdainedChampionWarCasterSwift".into(), format!("Evaluated value: {}", snap.variables.get("OrdainedChampionWarCasterSwift").copied().unwrap_or(0))),
@@ -1075,7 +1114,7 @@ impl Engine {
             ),
             "halruaan-circle-archmage" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels)),
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {}; caster levels {}; manifester levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&snap.manifester_levels))),
                     ("AdroitCastingMetamagicReductionCount".into(), format!("Evaluated value: {}", snap.variables.get("AdroitCastingMetamagicReductionCount").copied().unwrap_or(0))),
                     ("HalruaanCircleLeaderActive".into(), format!("Evaluated value: {}", snap.variables.get("HalruaanCircleLeaderActive").copied().unwrap_or(0))),
                 ],
@@ -1083,7 +1122,7 @@ impl Engine {
             ),
             "thrallherd-overlord" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels)),
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {}; caster levels {}; manifester levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&snap.manifester_levels))),
                     ("ThrallherdScoreBonus".into(), format!("Evaluated value: {}", snap.variables.get("ThrallherdScoreBonus").copied().unwrap_or(0))),
                     ("ThrallherdTwofoldMaster".into(), format!("Evaluated value: {}", snap.variables.get("ThrallherdTwofoldMaster").copied().unwrap_or(0))),
                 ],
@@ -1091,7 +1130,7 @@ impl Engine {
             ),
             "diplomancer-aura-king" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels)),
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {}; caster levels {}; manifester levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&snap.manifester_levels))),
                     ("MarshalMinorAuraKnown".into(), format!("Evaluated value: {}", snap.variables.get("MarshalMinorAuraKnown").copied().unwrap_or(0))),
                     ("MarshalMajorAuraBonus".into(), format!("Evaluated value: {}", snap.variables.get("MarshalMajorAuraBonus").copied().unwrap_or(0))),
                     ("MarshalGrantMoveActionUses".into(), format!("Evaluated value: {}", snap.variables.get("MarshalGrantMoveActionUses").copied().unwrap_or(0))),
@@ -1100,7 +1139,7 @@ impl Engine {
             ),
             "sublime-fochlucan-lyrist" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels)),
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {}; caster levels {}; manifester levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&snap.manifester_levels))),
                     ("FochlucanLyristBardicMusicAdvance".into(), format!("Evaluated value: {}", snap.variables.get("FochlucanLyristBardicMusicAdvance").copied().unwrap_or(0))),
                     ("FochlucanUnboundActive".into(), format!("Evaluated value: {}", snap.variables.get("FochlucanUnboundActive").copied().unwrap_or(0))),
                 ],
@@ -1108,7 +1147,7 @@ impl Engine {
             ),
             "dragonfire-snowflake-bard" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels)),
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {}; caster levels {}; manifester levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&snap.manifester_levels))),
                     ("LyricThaumaturgeSpellSecrets".into(), format!("Evaluated value: {}", snap.variables.get("LyricThaumaturgeSpellSecrets").copied().unwrap_or(0))),
                     ("LyricThaumaturgeSonicMightActive".into(), format!("Evaluated value: {}", snap.variables.get("LyricThaumaturgeSonicMightActive").copied().unwrap_or(0))),
                 ],
@@ -1116,7 +1155,7 @@ impl Engine {
             ),
             "noctumancer-shadow-lord" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels)),
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {}; caster levels {}; manifester levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&snap.manifester_levels))),
                     ("ShadowcasterMysteryLevel".into(), format!("Evaluated value: {}", snap.variables.get("ShadowcasterMysteryLevel").copied().unwrap_or(0))),
                     ("NoctumancerInnateCounterspellUses".into(), format!("Evaluated value: {}", snap.variables.get("NoctumancerInnateCounterspellUses").copied().unwrap_or(0))),
                     ("NoctumancerEldritchVortexActive".into(), format!("Evaluated value: {}", snap.variables.get("NoctumancerEldritchVortexActive").copied().unwrap_or(0))),
@@ -1125,7 +1164,7 @@ impl Engine {
             ),
             "spell-to-power-erudite" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels)),
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {}; caster levels {}; manifester levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&snap.manifester_levels))),
                     ("EruditeUniquePowersPerDay".into(), format!("Evaluated value: {}", snap.variables.get("EruditeUniquePowersPerDay").copied().unwrap_or(0))),
                     ("EruditeMaxPowerLevel".into(), format!("Evaluated value: {}", snap.variables.get("EruditeMaxPowerLevel").copied().unwrap_or(0))),
                     ("EruditeBonusFeatsCount".into(), format!("Evaluated value: {}", snap.variables.get("EruditeBonusFeatsCount").copied().unwrap_or(0))),
@@ -1134,7 +1173,7 @@ impl Engine {
             ),
             "hulking-bloodstorm-hurler" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels)),
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {}; caster levels {}; manifester levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&snap.manifester_levels))),
                     ("ReallyThrowAnythingActive".into(), format!("Evaluated value: {}", snap.variables.get("ReallyThrowAnythingActive").copied().unwrap_or(0))),
                     ("OverburdenedHeaveActive".into(), format!("Evaluated value: {}", snap.variables.get("OverburdenedHeaveActive").copied().unwrap_or(0))),
                     ("ThunderousThrowMeleeRanged".into(), format!("Evaluated value: {}", snap.variables.get("ThunderousThrowMeleeRanged").copied().unwrap_or(0))),
@@ -1145,7 +1184,7 @@ impl Engine {
             ),
             "uncanny-legacy-hellfire" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels)),
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {}; caster levels {}; manifester levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&snap.manifester_levels))),
                     ("HellfireBlastBonusDice".into(), format!("Evaluated value: {}", snap.variables.get("HellfireBlastBonusDice").copied().unwrap_or(0))),
                     ("UncannyTricksterEffectiveClassAdvance".into(), format!("Evaluated value: {}", snap.variables.get("UncannyTricksterEffectiveClassAdvance").copied().unwrap_or(0))),
                     ("LegacyChampionEffectiveClassAdvance".into(), format!("Evaluated value: {}", snap.variables.get("LegacyChampionEffectiveClassAdvance").copied().unwrap_or(0))),
@@ -1159,7 +1198,7 @@ impl Engine {
             ),
             "dweomerkeeper-supernatural-spell" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels, snap.power_points)),
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {}; caster levels {}; manifester levels {}; power points {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&snap.manifester_levels), fmt_level_map(&snap.power_points))),
                     ("DweomerkeeperMantleOfSpellsCount".into(), format!("Evaluated value: {}", snap.variables.get("DweomerkeeperMantleOfSpellsCount").copied().unwrap_or(0))),
                     ("DweomerkeeperSupernaturalSpellUses".into(), format!("Evaluated value: {}", snap.variables.get("DweomerkeeperSupernaturalSpellUses").copied().unwrap_or(0))),
                     ("DweomerkeeperCloakOfMysteriesReduction".into(), format!("Evaluated value: {}", snap.variables.get("DweomerkeeperCloakOfMysteriesReduction").copied().unwrap_or(0))),
@@ -1168,7 +1207,7 @@ impl Engine {
             ),
             "suel-arcanamach-virtuoso" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels, snap.power_points)),
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {}; caster levels {}; manifester levels {}; power points {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&snap.manifester_levels), fmt_level_map(&snap.power_points))),
                     ("SuelArcanamachIgnoreSpellFailurePercent".into(), format!("Evaluated value: {}", snap.variables.get("SuelArcanamachIgnoreSpellFailurePercent").copied().unwrap_or(0))),
                     ("SuelArcanamachTenaciousSpellsBonus".into(), format!("Evaluated value: {}", snap.variables.get("SuelArcanamachTenaciousSpellsBonus").copied().unwrap_or(0))),
                     ("SuelArcanamachExtendedSpellstrength".into(), format!("Evaluated value: {}", snap.variables.get("SuelArcanamachExtendedSpellstrength").copied().unwrap_or(0))),
@@ -1180,7 +1219,7 @@ impl Engine {
             ),
             "shadow-pouncer-shadowlord" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels, snap.power_points)),
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {}; caster levels {}; manifester levels {}; power points {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&snap.manifester_levels), fmt_level_map(&snap.power_points))),
                     ("MasterThrowerThrownWeaponTricks".into(), format!("Evaluated value: {}", snap.variables.get("MasterThrowerThrownWeaponTricks").copied().unwrap_or(0))),
                     ("MasterThrowerWeakSpotTouchAttack".into(), format!("Evaluated value: {}", snap.variables.get("MasterThrowerWeakSpotTouchAttack").copied().unwrap_or(0))),
                     ("CrintiShadowPounce".into(), format!("Evaluated value: {}", snap.variables.get("CrintiShadowPounce").copied().unwrap_or(0))),
@@ -1194,7 +1233,7 @@ impl Engine {
             ),
             "supermount-halfling-outrider" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels, snap.power_points)),
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {}; caster levels {}; manifester levels {}; power points {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&snap.manifester_levels), fmt_level_map(&snap.power_points))),
                     ("HalflingOutriderMountAndCompanionLevelBonus".into(), format!("Evaluated value: {}", snap.variables.get("HalflingOutriderMountAndCompanionLevelBonus").copied().unwrap_or(0))),
                     ("HalflingOutriderDefensiveRidingBonus".into(), format!("Evaluated value: {}", snap.variables.get("HalflingOutriderDefensiveRidingBonus").copied().unwrap_or(0))),
                     ("HalflingOutriderFullMountedAttack".into(), format!("Evaluated value: {}", snap.variables.get("HalflingOutriderFullMountedAttack").copied().unwrap_or(0))),
@@ -1205,7 +1244,7 @@ impl Engine {
             ),
             "sand-shaper-dry-lich" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels, snap.power_points)),
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {}; caster levels {}; manifester levels {}; power points {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&snap.manifester_levels), fmt_level_map(&snap.power_points))),
                     ("SandShaperDesertInsightSpellsKnown".into(), format!("Evaluated value: {}", snap.variables.get("SandShaperDesertInsightSpellsKnown").copied().unwrap_or(0))),
                     ("WalkerDesiccatingTouchDice".into(), format!("Evaluated value: {}", snap.variables.get("WalkerDesiccatingTouchDice").copied().unwrap_or(0))),
                     ("WalkerCreateSandGolem".into(), format!("Evaluated value: {}", snap.variables.get("WalkerCreateSandGolem").copied().unwrap_or(0))),
@@ -1216,7 +1255,7 @@ impl Engine {
             ),
             "thrallherd-mind-controller" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; casting tracks {:?}; caster levels {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, snap.manifester_levels, snap.power_points)),
+                    ("Class progression".into(), format!("BAB +{}; casting tracks {}; caster levels {}; manifester levels {}; power points {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&snap.manifester_levels), fmt_level_map(&snap.power_points))),
                     ("ThrallherdThrallCount".into(), format!("Evaluated value: {}", snap.variables.get("ThrallherdThrallCount").copied().unwrap_or(0))),
                     ("ThrallherdSuperiorDominate".into(), format!("Evaluated value: {}", snap.variables.get("ThrallherdSuperiorDominate").copied().unwrap_or(0))),
                     ("MindsightRangeFeet".into(), format!("Evaluated value: {}", snap.variables.get("MindsightRangeFeet").copied().unwrap_or(0))),
@@ -1227,7 +1266,7 @@ impl Engine {
             ),
             "arcane-hierophant-theurge" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}; effective manifesting {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, crate::magic::psionic_levels(&self.pack, &draft), snap.manifester_levels, snap.power_points)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}; effective manifesting {}; manifester levels {}; power points {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&crate::magic::psionic_levels(&self.pack, &draft)), fmt_level_map(&snap.manifester_levels), fmt_level_map(&snap.power_points))),
                     ("ArcaneHierophantCompanionFamiliarLevel".into(), format!("Evaluated value: {}", snap.variables.get("ArcaneHierophantCompanionFamiliarLevel").copied().unwrap_or(0))),
                     ("ArcaneHierophantIgnoreArcaneSpellFailure".into(), format!("Evaluated value: {}", snap.variables.get("ArcaneHierophantIgnoreArcaneSpellFailure").copied().unwrap_or(0))),
                     ("ArcaneHierophantChannelAnimalPlantUses".into(), format!("Evaluated value: {}", snap.variables.get("ArcaneHierophantChannelAnimalPlantUses").copied().unwrap_or(0))),
@@ -1237,7 +1276,7 @@ impl Engine {
             ),
             "frost-mage-cryomancer" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}; effective manifesting {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, crate::magic::psionic_levels(&self.pack, &draft), snap.manifester_levels, snap.power_points)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}; effective manifesting {}; manifester levels {}; power points {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&crate::magic::psionic_levels(&self.pack, &draft)), fmt_level_map(&snap.manifester_levels), fmt_level_map(&snap.power_points))),
                     ("FrostMageNaturalArmorBonus".into(), format!("Evaluated value: {}", snap.variables.get("FrostMageNaturalArmorBonus").copied().unwrap_or(0))),
                     ("FrostMageGainKnowledgeRank".into(), format!("Evaluated value: {}", snap.variables.get("FrostMageGainKnowledgeRank").copied().unwrap_or(0))),
                     ("FrostMagePiercingColdGranted".into(), format!("Evaluated value: {}", snap.variables.get("FrostMagePiercingColdGranted").copied().unwrap_or(0))),
@@ -1249,7 +1288,7 @@ impl Engine {
             ),
             "wild-fatespinner-savant" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}; effective manifesting {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, crate::magic::psionic_levels(&self.pack, &draft), snap.manifester_levels, snap.power_points)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}; effective manifesting {}; manifester levels {}; power points {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&crate::magic::psionic_levels(&self.pack, &draft)), fmt_level_map(&snap.manifester_levels), fmt_level_map(&snap.power_points))),
                     ("WildMageRandomDeflectorUses".into(), format!("Evaluated value: {}", snap.variables.get("WildMageRandomDeflectorUses").copied().unwrap_or(0))),
                     ("WildMageRecklessDweomerActive".into(), format!("Evaluated value: {}", snap.variables.get("WildMageRecklessDweomerActive").copied().unwrap_or(0))),
                     ("WildMageWildStrikeActive".into(), format!("Evaluated value: {}", snap.variables.get("WildMageWildStrikeActive").copied().unwrap_or(0))),
@@ -1261,7 +1300,7 @@ impl Engine {
             ),
             "revenant-tempest-whirlwind" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}; effective manifesting {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, crate::magic::psionic_levels(&self.pack, &draft), snap.manifester_levels, snap.power_points)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}; effective manifesting {}; manifester levels {}; power points {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&crate::magic::psionic_levels(&self.pack, &draft)), fmt_level_map(&snap.manifester_levels), fmt_level_map(&snap.power_points))),
                     ("ExoticWeaponMasterStuntsKnown".into(), format!("Evaluated value: {}", snap.variables.get("ExoticWeaponMasterStuntsKnown").copied().unwrap_or(0))),
                     ("ExoticWeaponMasterUncannyBlowStrMultiplier".into(), format!("Evaluated value: {}", snap.variables.get("ExoticWeaponMasterUncannyBlowStrMultiplier").copied().unwrap_or(0))),
                     ("ExoticWeaponMasterFlurryOfStrikesActive".into(), format!("Evaluated value: {}", snap.variables.get("ExoticWeaponMasterFlurryOfStrikesActive").copied().unwrap_or(0))),
@@ -1277,7 +1316,7 @@ impl Engine {
             ),
             "anarchic-constructor-savant" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}; effective manifesting {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, crate::magic::psionic_levels(&self.pack, &draft), snap.manifester_levels, snap.power_points)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}; effective manifesting {}; manifester levels {}; power points {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&crate::magic::psionic_levels(&self.pack, &draft)), fmt_level_map(&snap.manifester_levels), fmt_level_map(&snap.power_points))),
                     ("Psion base power points".into(), format!("Base PP: {} (effective progression only; ability bonus PP are shown separately in the total)", pcgen_core::total_power_points("Psion", crate::magic::psionic_levels(&self.pack, &draft).get("Psion").copied().unwrap_or(0), 0, 0))),
                     ("AnarchicInitiateWildSurgeBonus".into(), format!("Evaluated value: {}", snap.variables.get("AnarchicInitiateWildSurgeBonus").copied().unwrap_or(0))),
                     ("AnarchicInitiateChaoticBreachComplete".into(), format!("Evaluated value: {}", snap.variables.get("AnarchicInitiateChaoticBreachComplete").copied().unwrap_or(0))),
@@ -1291,7 +1330,7 @@ impl Engine {
             ),
             "warmind-sweeping-slayer" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}; effective manifesting {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, crate::magic::psionic_levels(&self.pack, &draft), snap.manifester_levels, snap.power_points)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}; effective manifesting {}; manifester levels {}; power points {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&crate::magic::psionic_levels(&self.pack, &draft)), fmt_level_map(&snap.manifester_levels), fmt_level_map(&snap.power_points))),
                     ("WarMindChainOfPersonalSuperiorityBonus".into(), format!("Evaluated value: {}", snap.variables.get("WarMindChainOfPersonalSuperiorityBonus").copied().unwrap_or(0))),
                     ("WarMindChainOfDefensivePostureACBonus".into(), format!("Evaluated value: {}", snap.variables.get("WarMindChainOfDefensivePostureACBonus").copied().unwrap_or(0))),
                     ("WarMindEnduringBodyDR".into(), format!("Evaluated value: {}", snap.variables.get("WarMindEnduringBodyDR").copied().unwrap_or(0))),
@@ -1303,7 +1342,7 @@ impl Engine {
             ),
             "enlightened-fist-carmendine" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}; effective manifesting {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, crate::magic::psionic_levels(&self.pack, &draft), snap.manifester_levels, snap.power_points)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}; effective manifesting {}; manifester levels {}; power points {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&crate::magic::psionic_levels(&self.pack, &draft)), fmt_level_map(&snap.manifester_levels), fmt_level_map(&snap.power_points))),
                     ("EnlightenedFistMonkProgressionLevel".into(), format!("Evaluated value: {}", snap.variables.get("EnlightenedFistMonkProgressionLevel").copied().unwrap_or(0))),
                     ("EnlightenedFistArcaneFistActive".into(), format!("Evaluated value: {}", snap.variables.get("EnlightenedFistArcaneFistActive").copied().unwrap_or(0))),
                     ("EnlightenedFistArcaneRejuvenationActive".into(), format!("Evaluated value: {}", snap.variables.get("EnlightenedFistArcaneRejuvenationActive").copied().unwrap_or(0))),
@@ -1318,7 +1357,7 @@ impl Engine {
             ),
             "tashalatora-zuoken-monk" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}; effective manifesting {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, crate::magic::psionic_levels(&self.pack, &draft), snap.manifester_levels, snap.power_points)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}; effective manifesting {}; manifester levels {}; power points {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&crate::magic::psionic_levels(&self.pack, &draft)), fmt_level_map(&snap.manifester_levels), fmt_level_map(&snap.power_points))),
                     ("FistOfZuokenMonkProgressionLevel".into(), format!("Evaluated value: {}", snap.variables.get("FistOfZuokenMonkProgressionLevel").copied().unwrap_or(0))),
                     ("FistOfZuokenExtraBonusFeats".into(), format!("Evaluated value: {}", snap.variables.get("FistOfZuokenExtraBonusFeats").copied().unwrap_or(0))),
                     ("FistOfZuokenPowersKnown".into(), format!("Evaluated value: {}", snap.variables.get("FistOfZuokenPowersKnown").copied().unwrap_or(0))),
@@ -1330,7 +1369,7 @@ impl Engine {
             ),
             "runescarred-natures-warrior" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}; effective manifesting {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, crate::magic::psionic_levels(&self.pack, &draft), snap.manifester_levels, snap.power_points)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}; effective manifesting {}; manifester levels {}; power points {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&crate::magic::psionic_levels(&self.pack, &draft)), fmt_level_map(&snap.manifester_levels), fmt_level_map(&snap.power_points))),
                     ("NaturesWarriorWildShapeAdvance".into(), format!("Evaluated value: {}", snap.variables.get("NaturesWarriorWildShapeAdvance").copied().unwrap_or(0))),
                     ("NaturesWarriorNaturesArmamentCount".into(), format!("Evaluated value: {}", snap.variables.get("NaturesWarriorNaturesArmamentCount").copied().unwrap_or(0))),
                     ("RunescarredBerserkerMaxRunescars".into(), format!("Evaluated value: {}", snap.variables.get("RunescarredBerserkerMaxRunescars").copied().unwrap_or(0))),
@@ -1343,7 +1382,7 @@ impl Engine {
             ),
             "bone-knight-templar" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}; effective manifesting {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, crate::magic::psionic_levels(&self.pack, &draft), snap.manifester_levels, snap.power_points)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}; effective manifesting {}; manifester levels {}; power points {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&crate::magic::psionic_levels(&self.pack, &draft)), fmt_level_map(&snap.manifester_levels), fmt_level_map(&snap.power_points))),
                     ("PiousTemplarMettleActive".into(), format!("Evaluated value: {}", snap.variables.get("PiousTemplarMettleActive").copied().unwrap_or(0))),
                     ("PiousTemplarSmiteUses".into(), format!("Evaluated value: {}", snap.variables.get("PiousTemplarSmiteUses").copied().unwrap_or(0))),
                     ("PiousTemplarDR".into(), format!("Evaluated value: {}", snap.variables.get("PiousTemplarDR").copied().unwrap_or(0))),
@@ -1359,7 +1398,7 @@ impl Engine {
             ),
             "geometer-elemental-savant" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}; effective manifesting {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, crate::magic::psionic_levels(&self.pack, &draft), snap.manifester_levels, snap.power_points)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}; effective manifesting {}; manifester levels {}; power points {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&crate::magic::psionic_levels(&self.pack, &draft)), fmt_level_map(&snap.manifester_levels), fmt_level_map(&snap.power_points))),
                     ("ElementalSavantResistanceAmount".into(), format!("Evaluated value: {}", snap.variables.get("ElementalSavantResistanceAmount").copied().unwrap_or(0))),
                     ("ElementalSavantEnergyFocusBonus".into(), format!("Evaluated value: {}", snap.variables.get("ElementalSavantEnergyFocusBonus").copied().unwrap_or(0))),
                     ("ElementalSavantEnergyPenetrationBonus".into(), format!("Evaluated value: {}", snap.variables.get("ElementalSavantEnergyPenetrationBonus").copied().unwrap_or(0))),
@@ -1374,7 +1413,7 @@ impl Engine {
             ),
             "invisible-scarlet-corsair" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}; effective manifesting {:?}; manifester levels {:?}; power points {:?}", snap.base_attack_bonus, tracks, snap.caster_levels, crate::magic::psionic_levels(&self.pack, &draft), snap.manifester_levels, snap.power_points)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}; effective manifesting {}; manifester levels {}; power points {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&crate::magic::psionic_levels(&self.pack, &draft)), fmt_level_map(&snap.manifester_levels), fmt_level_map(&snap.power_points))),
                     ("InvisibleBladeDaggerSneakAttackDice".into(), format!("Evaluated value: {}", snap.variables.get("InvisibleBladeDaggerSneakAttackDice").copied().unwrap_or(0))),
                     ("InvisibleBladeUnfetteredDefenseMaxIntBonus".into(), format!("Evaluated value: {}", snap.variables.get("InvisibleBladeUnfetteredDefenseMaxIntBonus").copied().unwrap_or(0))),
                     ("InvisibleBladeBleedingWoundActive".into(), format!("Evaluated value: {}", snap.variables.get("InvisibleBladeBleedingWoundActive").copied().unwrap_or(0))),
@@ -1393,7 +1432,7 @@ impl Engine {
             ),
             "shadow-adept-wyrm-wizard" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels))),
                     ("ShadowAdeptDefenseFeatCount".into(), format!("Evaluated value: {}", snap.variables.get("ShadowAdeptDefenseFeatCount").copied().unwrap_or(0))),
                     ("ShadowAdeptShieldOfShadowsACBonus".into(), format!("Evaluated value: {}", snap.variables.get("ShadowAdeptShieldOfShadowsACBonus").copied().unwrap_or(0))),
                     ("ShadowAdeptMetamagicFeatBonus".into(), format!("Evaluated value: {}", snap.variables.get("ShadowAdeptMetamagicFeatBonus").copied().unwrap_or(0))),
@@ -1407,7 +1446,7 @@ impl Engine {
             ),
             "stormlord-hammer-moradin" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels))),
                     ("StormlordEnhancedJavelinsBonus".into(), format!("Evaluated value: {}", snap.variables.get("StormlordEnhancedJavelinsBonus").copied().unwrap_or(0))),
                     ("StormlordElectricityResistance".into(), format!("Evaluated value: {}", snap.variables.get("StormlordElectricityResistance").copied().unwrap_or(0))),
                     ("StormlordShockingBurstJavelinActive".into(), format!("Evaluated value: {}", snap.variables.get("StormlordShockingBurstJavelinActive").copied().unwrap_or(0))),
@@ -1420,7 +1459,7 @@ impl Engine {
             ),
             "frostrager-totem-rager" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels))),
                     ("FrostragerOneTwoPunchExtraAttack".into(), format!("Evaluated value: {}", snap.variables.get("FrostragerOneTwoPunchExtraAttack").copied().unwrap_or(0))),
                     ("FrostragerColdDamageDice".into(), format!("Evaluated value: {}", snap.variables.get("FrostragerColdDamageDice").copied().unwrap_or(0))),
                     ("FrostragerNaturalArmorBonus".into(), format!("Evaluated value: {}", snap.variables.get("FrostragerNaturalArmorBonus").copied().unwrap_or(0))),
@@ -1439,7 +1478,7 @@ impl Engine {
             ),
             "cragtop-bow-initiate" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels))),
                     ("OrderOfTheBowRangedPrecisionDice".into(), format!("Evaluated value: {}", snap.variables.get("OrderOfTheBowRangedPrecisionDice").copied().unwrap_or(0))),
                     ("OrderOfTheBowCloseCombatShotNoAoO".into(), format!("Evaluated value: {}", snap.variables.get("OrderOfTheBowCloseCombatShotNoAoO").copied().unwrap_or(0))),
                     ("OrderOfTheBowExtendedPrecisionFeet".into(), format!("Evaluated value: {}", snap.variables.get("OrderOfTheBowExtendedPrecisionFeet").copied().unwrap_or(0))),
@@ -1455,7 +1494,7 @@ impl Engine {
             ),
             "nightsong-exemplar-infiltrator" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels))),
                     ("NightsongEnforcerSneakAttackDice".into(), format!("Evaluated value: {}", snap.variables.get("NightsongEnforcerSneakAttackDice").copied().unwrap_or(0))),
                     ("NightsongEnforcerTeamworkBonus".into(), format!("Evaluated value: {}", snap.variables.get("NightsongEnforcerTeamworkBonus").copied().unwrap_or(0))),
                     ("NightsongEnforcerOpportunistActive".into(), format!("Evaluated value: {}", snap.variables.get("NightsongEnforcerOpportunistActive").copied().unwrap_or(0))),
@@ -1470,7 +1509,7 @@ impl Engine {
             ),
             "midnight-wyrm-savant" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels))),
                     ("WyrmWizardSpellResearchCount".into(), format!("Evaluated value: {}", snap.variables.get("WyrmWizardSpellResearchCount").copied().unwrap_or(0))),
                     ("WyrmWizardKnowledgeOfTheWyrmBonus".into(), format!("Evaluated value: {}", snap.variables.get("WyrmWizardKnowledgeOfTheWyrmBonus").copied().unwrap_or(0))),
                     ("WyrmWizardDraconicSusurrusDCBonus".into(), format!("Evaluated value: {}", snap.variables.get("WyrmWizardDraconicSusurrusDCBonus").copied().unwrap_or(0))),
@@ -1486,7 +1525,7 @@ impl Engine {
             ),
             "sapphire-forgemaster-hierarch" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels))),
                     ("SapphireHierarchSmiteChaosUses".into(), format!("Evaluated value: {}", snap.variables.get("SapphireHierarchSmiteChaosUses").copied().unwrap_or(0))),
                     ("SapphireHierarchFavoredOfTheEidolonSR".into(), format!("Evaluated value: {}", snap.variables.get("SapphireHierarchFavoredOfTheEidolonSR").copied().unwrap_or(0))),
                     ("SapphireHierarchDamageReductionLaw".into(), format!("Evaluated value: {}", snap.variables.get("SapphireHierarchDamageReductionLaw").copied().unwrap_or(0))),
@@ -1500,7 +1539,7 @@ impl Engine {
             ),
             "soulcaster-blood-magus" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels))),
                     ("SoulcasterArcaneInvestmentBonusDC".into(), format!("Evaluated value: {}", snap.variables.get("SoulcasterArcaneInvestmentBonusDC").copied().unwrap_or(0))),
                     ("SoulcasterMagicalDistillationMaxEssentia".into(), format!("Evaluated value: {}", snap.variables.get("SoulcasterMagicalDistillationMaxEssentia").copied().unwrap_or(0))),
                     ("SoulcasterChakraBindsUnlockedTier".into(), format!("Evaluated value: {}", snap.variables.get("SoulcasterChakraBindsUnlockedTier").copied().unwrap_or(0))),
@@ -1513,7 +1552,7 @@ impl Engine {
             ),
             "sacred-fist-tattooed-monk" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels))),
                     ("SacredFistMonkProgressionLevel".into(), format!("Evaluated value: {}", snap.variables.get("SacredFistMonkProgressionLevel").copied().unwrap_or(0))),
                     ("SacredFistSacredFlameUses".into(), format!("Evaluated value: {}", snap.variables.get("SacredFistSacredFlameUses").copied().unwrap_or(0))),
                     ("SacredFistInnerArmorBonus".into(), format!("Evaluated value: {}", snap.variables.get("SacredFistInnerArmorBonus").copied().unwrap_or(0))),
@@ -1526,7 +1565,7 @@ impl Engine {
             ),
             "knight-phantom-cavalier" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels))),
                     ("KnightPhantomPhantomSteedAspectTier".into(), format!("Evaluated value: {}", snap.variables.get("KnightPhantomPhantomSteedAspectTier").copied().unwrap_or(0))),
                     ("KnightPhantomBonusFeats".into(), format!("Evaluated value: {}", snap.variables.get("KnightPhantomBonusFeats").copied().unwrap_or(0))),
                     ("KnightPhantomIncorporealGazeActive".into(), format!("Evaluated value: {}", snap.variables.get("KnightPhantomIncorporealGazeActive").copied().unwrap_or(0))),
@@ -1538,7 +1577,7 @@ impl Engine {
             ),
             "hospitaler-cavalier-champion" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels))),
                     ("HospitalerBonusFeats".into(), format!("Evaluated value: {}", snap.variables.get("HospitalerBonusFeats").copied().unwrap_or(0))),
                     ("HospitalerLayOnHandsStackLevel".into(), format!("Evaluated value: {}", snap.variables.get("HospitalerLayOnHandsStackLevel").copied().unwrap_or(0))),
                     ("HospitalerRemoveDiseaseWeeklyUses".into(), format!("Evaluated value: {}", snap.variables.get("HospitalerRemoveDiseaseWeeklyUses").copied().unwrap_or(0))),
@@ -1551,7 +1590,7 @@ impl Engine {
             ),
             "blood-magus-skin-acolyte" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels))),
                     ("BloodMagusBloodComponentCasterLevelBonus".into(), format!("Evaluated value: {}", snap.variables.get("BloodMagusBloodComponentCasterLevelBonus").copied().unwrap_or(0))),
                     ("BloodMagusScarificationSlotCount".into(), format!("Evaluated value: {}", snap.variables.get("BloodMagusScarificationSlotCount").copied().unwrap_or(0))),
                     ("BloodMagusDurableCastingConcentrationBonus".into(), format!("Evaluated value: {}", snap.variables.get("BloodMagusDurableCastingConcentrationBonus").copied().unwrap_or(0))),
@@ -1566,7 +1605,7 @@ impl Engine {
             ),
             "green-star-silver-pyromancer" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels))),
                     ("GreenStarAdeptSavvyCasterLevelBonus".into(), format!("Evaluated value: {}", snap.variables.get("GreenStarAdeptSavvyCasterLevelBonus").copied().unwrap_or(0))),
                     ("GreenStarAdeptDamageReductionAdamantine".into(), format!("Evaluated value: {}", snap.variables.get("GreenStarAdeptDamageReductionAdamantine").copied().unwrap_or(0))),
                     ("GreenStarAdeptNaturalArmorBonus".into(), format!("Evaluated value: {}", snap.variables.get("GreenStarAdeptNaturalArmorBonus").copied().unwrap_or(0))),
@@ -1581,7 +1620,7 @@ impl Engine {
             ),
             "stormcaster-wavekeeper-tempest" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels))),
                     ("StormcasterThunderclapStunActive".into(), format!("Evaluated value: {}", snap.variables.get("StormcasterThunderclapStunActive").copied().unwrap_or(0))),
                     ("StormcasterStormSpellCasterLevelBonus".into(), format!("Evaluated value: {}", snap.variables.get("StormcasterStormSpellCasterLevelBonus").copied().unwrap_or(0))),
                     ("StormcasterElectricityResistance".into(), format!("Evaluated value: {}", snap.variables.get("StormcasterElectricityResistance").copied().unwrap_or(0))),
@@ -1594,7 +1633,7 @@ impl Engine {
             ),
             "dread-pirate-legendary-captain" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels))),
                     ("DreadPirateSeamanshipBonus".into(), format!("Evaluated value: {}", snap.variables.get("DreadPirateSeamanshipBonus").copied().unwrap_or(0))),
                     ("DreadPirateFearsomeReputationBonus".into(), format!("Evaluated value: {}", snap.variables.get("DreadPirateFearsomeReputationBonus").copied().unwrap_or(0))),
                     ("DreadPirateAcrobaticChargeActive".into(), format!("Evaluated value: {}", snap.variables.get("DreadPirateAcrobaticChargeActive").copied().unwrap_or(0))),
@@ -1611,7 +1650,7 @@ impl Engine {
             ),
             "bloodhound-dark-hunter" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels))),
                     ("BloodhoundMaxMarksCount".into(), format!("Evaluated value: {}", snap.variables.get("BloodhoundMaxMarksCount").copied().unwrap_or(0))),
                     ("BloodhoundMarkBonus".into(), format!("Evaluated value: {}", snap.variables.get("BloodhoundMarkBonus").copied().unwrap_or(0))),
                     ("BloodhoundSwiftTrackerActive".into(), format!("Evaluated value: {}", snap.variables.get("BloodhoundSwiftTrackerActive").copied().unwrap_or(0))),
@@ -1627,7 +1666,7 @@ impl Engine {
             ),
             "brimstone-fiendbinder-truenamer" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels))),
                     ("TruenamerEvolvingMindKnown".into(), format!("Evaluated value: {}", snap.variables.get("TruenamerEvolvingMindKnown").copied().unwrap_or(0))),
                     ("BrimstoneSpeakerDelightOfBrimstoneFireDice".into(), format!("Evaluated value: {}", snap.variables.get("BrimstoneSpeakerDelightOfBrimstoneFireDice").copied().unwrap_or(0))),
                     ("BrimstoneSpeakerTongueOfFireUses".into(), format!("Evaluated value: {}", snap.variables.get("BrimstoneSpeakerTongueOfFireUses").copied().unwrap_or(0))),
@@ -1646,7 +1685,7 @@ impl Engine {
             ),
             "fiendbinder-brimstone-overlord" => (
                 vec![
-                    ("Class progression".into(), format!("BAB +{}; effective casting {:?}; caster levels {:?}", snap.base_attack_bonus, tracks, snap.caster_levels)),
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels))),
                     ("TruenamerEvolvingMindKnown".into(), format!("Evaluated value: {}", snap.variables.get("TruenamerEvolvingMindKnown").copied().unwrap_or(0))),
                     ("FiendbinderBindFiendMaxCR".into(), format!("Evaluated value: {}", snap.variables.get("FiendbinderBindFiendMaxCR").copied().unwrap_or(0))),
                     ("FiendbinderGiftOfTheFiendCount".into(), format!("Evaluated value: {}", snap.variables.get("FiendbinderGiftOfTheFiendCount").copied().unwrap_or(0))),
@@ -1657,6 +1696,102 @@ impl Engine {
                     ("BrimstoneSpeakerTongueOfFireUses".into(), format!("Evaluated value: {}", snap.variables.get("BrimstoneSpeakerTongueOfFireUses").copied().unwrap_or(0))),
                 ],
                 vec!["Boundary: Fiendbinder and Brimstone known-count contributions are additive without advancing base class level; fiend identities, gifts, contracts, tormented-soul uses, fire targets and utterance choices need explicit choices and encounter context.".into()],
+            ),
+            "shining-blade-exorcist" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}; manifester levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&snap.manifester_levels))),
+                    ("ExorcistSilverFlameWeaponOfGoodTier".into(), format!("Evaluated value: {}", snap.variables.get("ExorcistSilverFlameWeaponOfGoodTier").copied().unwrap_or(0))),
+                    ("ExorcistSilverFlameResistFiendishLureBonus".into(), format!("Evaluated value: {}", snap.variables.get("ExorcistSilverFlameResistFiendishLureBonus").copied().unwrap_or(0))),
+                    ("ExorcistSilverFlameDetectThoughtsActive".into(), format!("Evaluated value: {}", snap.variables.get("ExorcistSilverFlameDetectThoughtsActive").copied().unwrap_or(0))),
+                    ("ShiningBladeShockBladeDailyUses".into(), format!("Evaluated value: {}", snap.variables.get("ShiningBladeShockBladeDailyUses").copied().unwrap_or(0))),
+                    ("ShiningBladeHolyBladeActive".into(), format!("Evaluated value: {}", snap.variables.get("ShiningBladeHolyBladeActive").copied().unwrap_or(0))),
+                    ("ShiningBladeBrilliantBladeActive".into(), format!("Evaluated value: {}", snap.variables.get("ShiningBladeBrilliantBladeActive").copied().unwrap_or(0))),
+                    ("ActionBoostDieStepBonus".into(), format!("Evaluated value: {}", snap.variables.get("ActionBoostDieStepBonus").copied().unwrap_or(0))),
+                    ("HeroicSpiritExtraActionPoints".into(), format!("Evaluated value: {}", snap.variables.get("HeroicSpiritExtraActionPoints").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: The specified deity and weapon profiles are bounded; Heironeous and Silver Flame ordination, weapon-of-good applicability, shock or holy blade uses, action dice and action-point resources require explicit campaign and encounter evidence.".into()],
+            ),
+            "windwalker-darkwood-stalker" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}; manifester levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&snap.manifester_levels))),
+                    ("WindwalkerAirAndColdResistance".into(), format!("Evaluated value: {}", snap.variables.get("WindwalkerAirAndColdResistance").copied().unwrap_or(0))),
+                    ("WindwalkerWindsongBonus".into(), format!("Evaluated value: {}", snap.variables.get("WindwalkerWindsongBonus").copied().unwrap_or(0))),
+                    ("WindwalkerFlightSpeedFeet".into(), format!("Evaluated value: {}", snap.variables.get("WindwalkerFlightSpeedFeet").copied().unwrap_or(0))),
+                    ("WindwalkerAirMasteryActive".into(), format!("Evaluated value: {}", snap.variables.get("WindwalkerAirMasteryActive").copied().unwrap_or(0))),
+                    ("DarkwoodStalkerAncientFoeBonus".into(), format!("Evaluated value: {}", snap.variables.get("DarkwoodStalkerAncientFoeBonus").copied().unwrap_or(0))),
+                    ("DarkwoodStalkerUncannyDodgeTier".into(), format!("Evaluated value: {}", snap.variables.get("DarkwoodStalkerUncannyDodgeTier").copied().unwrap_or(0))),
+                    ("DarkwoodStalkerSneakAttackDice".into(), format!("Evaluated value: {}", snap.variables.get("DarkwoodStalkerSneakAttackDice").copied().unwrap_or(0))),
+                    ("DarkwoodStalkerDarkvisionFeet".into(), format!("Evaluated value: {}", snap.variables.get("DarkwoodStalkerDarkvisionFeet").copied().unwrap_or(0))),
+                    ("PhantomSparkSpeedBonusFeet".into(), format!("Evaluated value: {}", snap.variables.get("PhantomSparkSpeedBonusFeet").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Ranger grants Track and Endurance; Druid three does not grant wild shape, so Natural Spell needs a separate actual wild-shape source before it can qualify or be used; Shaundakul membership, racial stalker training, flight and wind conditions require campaign and encounter evidence.".into()],
+            ),
+            "alchemist-savant-exorcist" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}; manifester levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&snap.manifester_levels))),
+                    ("AlchemistSavantEfficientAlchemyFactor".into(), format!("Evaluated value: {}", snap.variables.get("AlchemistSavantEfficientAlchemyFactor").copied().unwrap_or(0))),
+                    ("AlchemistSavantBrewSpellvialMaxSpellLevel".into(), format!("Evaluated value: {}", snap.variables.get("AlchemistSavantBrewSpellvialMaxSpellLevel").copied().unwrap_or(0))),
+                    ("AlchemistSavantPoisonResistanceBonus".into(), format!("Evaluated value: {}", snap.variables.get("AlchemistSavantPoisonResistanceBonus").copied().unwrap_or(0))),
+                    ("AlchemistSavantUniversalBrewMaxSpellLevel".into(), format!("Evaluated value: {}", snap.variables.get("AlchemistSavantUniversalBrewMaxSpellLevel").copied().unwrap_or(0))),
+                    ("ExorcistSilverFlameWeaponOfGoodTier".into(), format!("Evaluated value: {}", snap.variables.get("ExorcistSilverFlameWeaponOfGoodTier").copied().unwrap_or(0))),
+                    ("ExorcistSilverFlameResistFiendishLureBonus".into(), format!("Evaluated value: {}", snap.variables.get("ExorcistSilverFlameResistFiendishLureBonus").copied().unwrap_or(0))),
+                    ("ExorcistSilverFlameDetectThoughtsActive".into(), format!("Evaluated value: {}", snap.variables.get("ExorcistSilverFlameDetectThoughtsActive").copied().unwrap_or(0))),
+                    ("ExorcistSilverFlameWardingFlameSRBonus".into(), format!("Evaluated value: {}", snap.variables.get("ExorcistSilverFlameWardingFlameSRBonus").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Alchemy production, poison resistance, spellvials and universal brews need ingredient, cost and selected-spell evidence; Silver Flame ordination, exorcism targets and action-point choices require explicit campaign and encounter context.".into()],
+            ),
+            "flayerspawn-ectopic-adept" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}; manifester levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&snap.manifester_levels))),
+                    ("FlayerspawnPsychicIllithidBonusFeats".into(), format!("Evaluated value: {}", snap.variables.get("FlayerspawnPsychicIllithidBonusFeats").copied().unwrap_or(0))),
+                    ("FlayerspawnPsychicIllithidBlastBonusUses".into(), format!("Evaluated value: {}", snap.variables.get("FlayerspawnPsychicIllithidBlastBonusUses").copied().unwrap_or(0))),
+                    ("EctopicAdeptResilientCreationHPBonus".into(), format!("Evaluated value: {}", snap.variables.get("EctopicAdeptResilientCreationHPBonus").copied().unwrap_or(0))),
+                    ("EctopicAdeptBonusEctopicForms".into(), format!("Evaluated value: {}", snap.variables.get("EctopicAdeptBonusEctopicForms").copied().unwrap_or(0))),
+                    ("EctopicAdeptDoubleCreationDailyUses".into(), format!("Evaluated value: {}", snap.variables.get("EctopicAdeptDoubleCreationDailyUses").copied().unwrap_or(0))),
+                    ("EctopicAdeptRapidCreationFullRoundActive".into(), format!("Evaluated value: {}", snap.variables.get("EctopicAdeptRapidCreationFullRoundActive").copied().unwrap_or(0))),
+                    ("IllithidHeritageSaveBonus".into(), format!("Evaluated value: {}", snap.variables.get("IllithidHeritageSaveBonus").copied().unwrap_or(0))),
+                    ("IllithidSkinNaturalArmorBonus".into(), format!("Evaluated value: {}", snap.variables.get("IllithidSkinNaturalArmorBonus").copied().unwrap_or(0))),
+                    ("IllithidBlastMindBlastActive".into(), format!("Evaluated value: {}", snap.variables.get("IllithidBlastMindBlastActive").copied().unwrap_or(0))),
+                    ("IllithidGrappleTentacleCount".into(), format!("Evaluated value: {}", snap.variables.get("IllithidGrappleTentacleCount").copied().unwrap_or(0))),
+                    ("EctopicFormAstralConstructActive".into(), format!("Evaluated value: {}", snap.variables.get("EctopicFormAstralConstructActive").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Manifesting advances only at the specified six and four prestige levels; illithid bonus selections, blast use expenditure, tentacles, construct forms, double-creation costs and Overchannel activation require explicit power and encounter evidence.".into()],
+            ),
+            "quori-mindhunter-ectopic" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}; manifester levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&snap.manifester_levels))),
+                    ("QuoriMindhunterQuoriDreadBonus".into(), format!("Evaluated value: {}", snap.variables.get("QuoriMindhunterQuoriDreadBonus").copied().unwrap_or(0))),
+                    ("QuoriMindhunterNightmareTouchDice".into(), format!("Evaluated value: {}", snap.variables.get("QuoriMindhunterNightmareTouchDice").copied().unwrap_or(0))),
+                    ("QuoriMindhunterRebukeQuoriActive".into(), format!("Evaluated value: {}", snap.variables.get("QuoriMindhunterRebukeQuoriActive").copied().unwrap_or(0))),
+                    ("QuoriMindhunterExorcismOfDreamActive".into(), format!("Evaluated value: {}", snap.variables.get("QuoriMindhunterExorcismOfDreamActive").copied().unwrap_or(0))),
+                    ("EctopicAdeptResilientCreationHPBonus".into(), format!("Evaluated value: {}", snap.variables.get("EctopicAdeptResilientCreationHPBonus").copied().unwrap_or(0))),
+                    ("EctopicAdeptBonusEctopicForms".into(), format!("Evaluated value: {}", snap.variables.get("EctopicAdeptBonusEctopicForms").copied().unwrap_or(0))),
+                    ("EctopicAdeptDoubleCreationDailyUses".into(), format!("Evaluated value: {}", snap.variables.get("EctopicAdeptDoubleCreationDailyUses").copied().unwrap_or(0))),
+                    ("EctopicAdeptRapidCreationFullRoundActive".into(), format!("Evaluated value: {}", snap.variables.get("EctopicAdeptRapidCreationFullRoundActive").copied().unwrap_or(0))),
+                    ("FlayerspawnPsychicIllithidBonusFeats".into(), format!("Evaluated value: {}", snap.variables.get("FlayerspawnPsychicIllithidBonusFeats").copied().unwrap_or(0))),
+                    ("FlayerspawnPsychicIllithidBlastBonusUses".into(), format!("Evaluated value: {}", snap.variables.get("FlayerspawnPsychicIllithidBlastBonusUses").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: This Human feat-allocation profile retains the Kalashtar-themed case title without granting racial mechanics; Quori targets and dream exorcism, illithid lineage, construct forms and action-point choices require explicit campaign and encounter evidence.".into()],
+            ),
+            "mindspy-master-inquisitive" => (
+                vec![
+                    ("Class progression".into(), format!("BAB +{}; effective casting {}; caster levels {}; manifester levels {}", snap.base_attack_bonus, fmt_level_map(&tracks), fmt_level_map(&snap.caster_levels), fmt_level_map(&snap.manifester_levels))),
+                    ("MasterInquisitiveBonusFeats".into(), format!("Evaluated value: {}", snap.variables.get("MasterInquisitiveBonusFeats").copied().unwrap_or(0))),
+                    ("MasterInquisitiveContactCount".into(), format!("Evaluated value: {}", snap.variables.get("MasterInquisitiveContactCount").copied().unwrap_or(0))),
+                    ("MasterInquisitiveDiscernLiesActive".into(), format!("Evaluated value: {}", snap.variables.get("MasterInquisitiveDiscernLiesActive").copied().unwrap_or(0))),
+                    ("MasterInquisitiveTrueSeeingDailyUses".into(), format!("Evaluated value: {}", snap.variables.get("MasterInquisitiveTrueSeeingDailyUses").copied().unwrap_or(0))),
+                    ("MindspyCombatTelepathyBonus".into(), format!("Evaluated value: {}", snap.variables.get("MindspyCombatTelepathyBonus").copied().unwrap_or(0))),
+                    ("MindspySphericalDetectThoughtsActive".into(), format!("Evaluated value: {}", snap.variables.get("MindspySphericalDetectThoughtsActive").copied().unwrap_or(0))),
+                    ("MindspyMultipleTargetsCount".into(), format!("Evaluated value: {}", snap.variables.get("MindspyMultipleTargetsCount").copied().unwrap_or(0))),
+                    ("MindspyInstantMindscanFreeAction".into(), format!("Evaluated value: {}", snap.variables.get("MindspyInstantMindscanFreeAction").copied().unwrap_or(0))),
+                    ("DarkwoodStalkerAncientFoeBonus".into(), format!("Evaluated value: {}", snap.variables.get("DarkwoodStalkerAncientFoeBonus").copied().unwrap_or(0))),
+                    ("DarkwoodStalkerUncannyDodgeTier".into(), format!("Evaluated value: {}", snap.variables.get("DarkwoodStalkerUncannyDodgeTier").copied().unwrap_or(0))),
+                    ("DarkwoodStalkerSneakAttackDice".into(), format!("Evaluated value: {}", snap.variables.get("DarkwoodStalkerSneakAttackDice").copied().unwrap_or(0))),
+                    ("InvestigateSearchClueActive".into(), format!("Evaluated value: {}", snap.variables.get("InvestigateSearchClueActive").copied().unwrap_or(0))),
+                    ("ResearchKnowledgeCheckActive".into(), format!("Evaluated value: {}", snap.variables.get("ResearchKnowledgeCheckActive").copied().unwrap_or(0))),
+                    ("UrbanTrackingGatherInfoActive".into(), format!("Evaluated value: {}", snap.variables.get("UrbanTrackingGatherInfoActive").copied().unwrap_or(0))),
+                ],
+                vec!["Boundary: Track comes from Ranger one; actual contacts and clues, detect-thoughts access, scanned targets, combat telepathy, discern lies, true seeing and racial stalker training require explicit character choices and encounter evidence.".into()],
             ),
             _ => return Err(format!("Unknown MinMax case `{id}`")),
         };

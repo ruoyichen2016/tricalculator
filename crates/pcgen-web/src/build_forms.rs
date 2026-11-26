@@ -14,6 +14,8 @@ pub(super) struct QueryForm {
     id: String,
     #[serde(default)]
     level: u32,
+    #[serde(default)]
+    flash: Option<u64>,
 }
 
 pub(super) fn decisions(out: &mut String, a: &pcgen_engine::build::BuildAudit, level: Option<u32>) {
@@ -33,11 +35,12 @@ pub(super) fn decisions(out: &mut String, a: &pcgen_engine::build::BuildAudit, l
                 .join(" ")
         )
     };
+    let primary_status = a.verified_status();
     let _ = write!(
         out,
-        "<p class=\"audit-status\">Build status: <span class=\"decision {:?}\"><strong>{}</strong></span>{}. Derived numbers do not certify legality.</p><div class=\"table-scroll\"><table><thead><tr><th>Level</th><th>Subject</th><th>Tag</th><th>Status</th><th>Evidence</th></tr></thead><tbody>",
-        a.status(),
-        a.status().label(),
+        "<p class=\"audit-status\">Build status: <span class=\"decision {:?}\"><strong>{}</strong></span>{}. Derived numbers do not certify legality.</p><div class=\"table-scroll\"><table class=\"audit-table\"><thead><tr><th>Level</th><th>Subject</th><th>Tag</th><th>Status</th><th>Evidence</th></tr></thead><tbody>",
+        primary_status,
+        primary_status.label(),
         tags_html
     );
     for d in a
@@ -90,6 +93,45 @@ fn begin(out: &mut String, id: &str, revision: u64, level: u32, op: &str) {
     );
 }
 
+fn write_grouped_class_options(
+    out: &mut String,
+    engine: &Engine,
+    selected_id: Option<&str>,
+    with_details: bool,
+) {
+    let all = character_context::classes(engine);
+    let (base, prestige) = character_context::split_base_and_prestige(&all);
+    for (label, group) in [
+        (format!("Base classes ({})", base.len()), base),
+        (format!("Prestige classes ({})", prestige.len()), prestige),
+    ] {
+        let _ = write!(out, "<optgroup label=\"{}\">", escape(&label));
+        for c in group {
+            let selected = selected_id.is_some_and(|sel| sel.eq_ignore_ascii_case(&c.id));
+            if with_details {
+                let _ = write!(
+                    out,
+                    "<option value=\"{}\" {}>{} ({}, {} skill pts/lvl)</option>",
+                    escape(&c.id),
+                    if selected { "selected" } else { "" },
+                    escape(&c.name),
+                    escape(&c.hit_die),
+                    c.skill_points_per_level
+                );
+            } else {
+                let _ = write!(
+                    out,
+                    "<option value=\"{}\" {}>{}</option>",
+                    escape(&c.id),
+                    if selected { "selected" } else { "" },
+                    escape(&c.name)
+                );
+            }
+        }
+        out.push_str("</optgroup>");
+    }
+}
+
 fn render_create_form(out: &mut String, state: &AppState, open_by_default: bool) {
     let pcc_path = state
         .config
@@ -98,7 +140,7 @@ fn render_create_form(out: &mut String, state: &AppState, open_by_default: bool)
     let engine = cached_engine(state, &pcc_path).ok();
     let _ = write!(
         out,
-        "<details {}><summary>Create a new character with acquisition history +</summary><p>Start a character directly with level-1 origin scores and chronological acquisition tracking.</p><form method=\"post\" action=\"/build\"><input type=\"hidden\" name=\"op\" value=\"create\"><input type=\"hidden\" name=\"level\" value=\"1\"><input type=\"hidden\" name=\"revision\" value=\"0\"><div class=\"grid\">",
+        "<details {}><summary>Create a new character with acquisition history</summary><p>Start a character directly with level-1 origin scores and chronological acquisition tracking.</p><form method=\"post\" action=\"/build\"><input type=\"hidden\" name=\"op\" value=\"create\"><input type=\"hidden\" name=\"level\" value=\"1\"><input type=\"hidden\" name=\"revision\" value=\"0\"><div class=\"grid\">",
         if open_by_default { "open" } else { "" }
     );
     super::forms::input(out, "Character ID (slug)", "id", "", "text");
@@ -115,19 +157,13 @@ fn render_create_form(out: &mut String, state: &AppState, open_by_default: bool)
     out.push_str("<label>Character type<select name=\"character_type\"><option value=\"PC\" selected>PC (Player Character)</option><option value=\"NPC\">NPC</option></select></label>");
     out.push_str("<label>Level 1 class<select name=\"class\">");
     if let Some(e) = &engine {
-        for c in character_context::classes(e) {
-            let _ = write!(
-                out,
-                "<option value=\"{}\">{}</option>",
-                escape(&c.id),
-                escape(&c.name)
-            );
-        }
+        write_grouped_class_options(out, e, Some("Fighter"), false);
     } else {
-        out.push_str("<option value=\"Fighter\">Fighter</option>");
+        out.push_str("<option value=\"Fighter\" selected>Fighter</option>");
     }
     out.push_str("</select></label>");
     super::forms::input(out, "Level 1 Hit Die roll", "hp", "6", "number");
+    out.push_str("</div><div class=\"ability-score-grid\">");
     for ability in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
         super::forms::input(out, ability, ability, "10", "number");
     }
@@ -146,7 +182,11 @@ fn render_create_form(out: &mut String, state: &AppState, open_by_default: bool)
     out.push_str("</details>");
 }
 
-fn render(state: &AppState, q: &QueryForm, message: &str) -> String {
+fn render(
+    state: &AppState,
+    q: &QueryForm,
+    flash: Option<&super::flash::FlashEntry>,
+) -> String {
     let anchors: &[(&str, &str)] = if q.id.is_empty() {
         &[]
     } else {
@@ -163,27 +203,46 @@ fn render(state: &AppState, q: &QueryForm, message: &str) -> String {
         "Record acquisitions in order. Class entry is checked before that level's choices.",
         anchors,
     );
-    if !message.is_empty() {
-        ui::notice(&mut out, message, message.starts_with("Not saved"));
+    if let Some(fl) = flash {
+        if !fl.message.is_empty() {
+            ui::notice(&mut out, &fl.message, fl.is_error);
+        }
     }
     if q.id.is_empty() {
-        out.push_str("<section><h2>Select a character</h2><p><a href=\"/editor\">Create a character</a></p><ul>");
+        out.push_str("<section><h2>Start or select a character</h2>");
+        render_create_form(&mut out, state, true);
         if let Ok(items) = state.repository.list() {
-            for item in items {
+            if !items.is_empty() {
                 let _ = write!(
                     out,
-                    "<li><a href=\"/build?id={}\">{} · level {}</a></li>",
-                    url(&item.id),
-                    escape(&item.name),
-                    item.total_level
+                    "<h3>Open an existing character ({})</h3><div class=\"directory-grid\">",
+                    items.len()
                 );
+                for item in items {
+                    let classes = if item.class_ids.is_empty() {
+                        "No class levels".to_string()
+                    } else {
+                        item.class_ids.join(" / ")
+                    };
+                    let _ = write!(
+                        out,
+                        "<a class=\"directory-card\" href=\"/build?id={}\"><strong>{}</strong><small>Level {} · {}</small></a>",
+                        url(&item.id),
+                        escape(&item.name),
+                        item.total_level,
+                        escape(&classes)
+                    );
+                }
+                out.push_str("</div>");
             }
         }
-        out.push_str("</ul>");
-        render_create_form(&mut out, state, true);
-        out.push_str("</section>");
+        out.push_str("<p class=\"muted\">Need a current-projection sheet without chronological history? <a href=\"/editor\">Open the flat character studio</a>.</p></section>");
         ui::finish(&mut out, "No history is invented for imported characters");
-        return out;
+        return if let Some((action, values)) = flash.and_then(|fl| fl.restore_form.as_ref()) {
+            super::workbench::restore_form(out, action, values)
+        } else {
+            out
+        };
     }
 
     ui::character_bar(
@@ -199,7 +258,8 @@ fn render(state: &AppState, q: &QueryForm, message: &str) -> String {
                 "Spellcasting tracks",
             ),
             (&format!("/class-play?id={}", url(&q.id)), "Encounter desk"),
-            ("/editor", "Flat character studio"),
+            ("/build", "New character +"),
+            (&format!("/editor?id={}", url(&q.id)), "Flat character studio"),
         ],
     );
 
@@ -213,46 +273,66 @@ fn render(state: &AppState, q: &QueryForm, message: &str) -> String {
         } else {
             q.level
         };
+        let primary_status = audit.verified_status();
         let _ = write!(
             out,
-            "<section id=\"levels\"><div class=\"section-heading\"><h2>{}</h2><span class=\"decision {:?}\">{}</span></div><nav aria-label=\"Build levels\">",
+            "<section id=\"levels\"><div class=\"section-heading\"><h2>{}</h2><span class=\"decision {:?}\">{}</span></div>",
             escape(&d.name),
-            audit.status(),
-            audit.status().label()
+            primary_status,
+            primary_status.label()
         );
-        for f in &d.advancement {
-            let label = f
-                .lanes
-                .iter()
-                .map(|l| format!("{} {}", l.class_id, l.class_level))
-                .collect::<Vec<_>>()
-                .join(" / ");
+        if d.build_history.is_some() {
+            out.push_str("<nav aria-label=\"Build levels\">");
+            for f in &d.advancement {
+                let label = f
+                    .lanes
+                    .iter()
+                    .map(|l| format!("{} {}", l.class_id, l.class_level))
+                    .collect::<Vec<_>>()
+                    .join(" / ");
+                let _ = write!(
+                    out,
+                    "<a href=\"/build?id={}&level={}#history\" {}>Level {} · {}</a>",
+                    url(&q.id),
+                    f.character_level,
+                    if f.character_level == n {
+                        "aria-current=\"step\""
+                    } else {
+                        ""
+                    },
+                    f.character_level,
+                    escape(&label)
+                );
+            }
             let _ = write!(
                 out,
-                "<a href=\"/build?id={}&level={}\" {}>Level {} · {}</a>",
+                "<a href=\"/build?id={}&level={}#history\" {}>Add level +</a></nav>",
                 url(&q.id),
-                f.character_level,
-                if f.character_level == n {
+                d.total_level() + 1,
+                if n == d.total_level() + 1 {
                     "aria-current=\"step\""
                 } else {
                     ""
-                },
-                f.character_level,
-                escape(&label)
+                }
             );
-        }
-        let _ = write!(
-            out,
-            "<a href=\"/build?id={}&level={}\" {}>Add level +</a></nav>",
-            url(&q.id),
-            d.total_level() + 1,
-            if n == d.total_level() + 1 {
-                "aria-current=\"step\""
-            } else {
-                ""
+        } else {
+            out.push_str("<p class=\"muted\">Existing class progression (initialize history below before editing per-level acquisitions):</p><ul class=\"pill-list\">");
+            for f in &d.advancement {
+                let label = f
+                    .lanes
+                    .iter()
+                    .map(|l| format!("{} {}", l.class_id, l.class_level))
+                    .collect::<Vec<_>>()
+                    .join(" / ");
+                let _ = write!(
+                    out,
+                    "<li><strong>Level {}</strong> · {}</li>",
+                    f.character_level,
+                    escape(&label)
+                );
             }
-        );
-        render_create_form(&mut out, state, false);
+            out.push_str("</ul>");
+        }
         out.push_str("</section>");
 
         if let Some(h) = &d.build_history {
@@ -269,6 +349,7 @@ fn render(state: &AppState, q: &QueryForm, message: &str) -> String {
                 "text",
                 "build-alignments",
             );
+            out.push_str("</div><div class=\"ability-score-grid\">");
             for ability in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
                 super::forms::input(
                     &mut out,
@@ -320,23 +401,14 @@ fn render(state: &AppState, q: &QueryForm, message: &str) -> String {
 
             begin(&mut out, &q.id, rev, n, "class");
             out.push_str("<div class=\"grid\"><label>Class<select name=\"class\">");
-            for c in character_context::classes(&e) {
-                let selected = d
-                    .advancement
-                    .iter()
-                    .find(|f| f.character_level == n)
-                    .and_then(|f| f.lanes.first())
-                    .is_some_and(|l| l.class_id == c.id);
-                let _ = write!(
-                    out,
-                    "<option value=\"{}\" {}>{} ({}, {} skill pts/lvl)</option>",
-                    escape(&c.id),
-                    if selected { "selected" } else { "" },
-                    escape(&c.name),
-                    escape(&c.hit_die),
-                    c.skill_points_per_level
-                );
-            }
+            let selected_class = d
+                .advancement
+                .iter()
+                .find(|f| f.character_level == n)
+                .and_then(|f| f.lanes.first())
+                .map(|l| l.class_id.as_str())
+                .or(Some("Fighter"));
+            write_grouped_class_options(&mut out, &e, selected_class, true);
             out.push_str("</select></label>");
             let frame_at_n = d.advancement.iter().find(|f| f.character_level == n);
             let lane = frame_at_n.and_then(|f| f.lanes.first());
@@ -368,16 +440,12 @@ fn render(state: &AppState, q: &QueryForm, message: &str) -> String {
                     out,
                     "<details open><summary>Secondary gestalt lane (Level {n})</summary><div class=\"grid\"><label>Secondary class<select name=\"lane2_class\"><option value=\"\">None (single lane)</option>"
                 );
-                for c in character_context::classes(&e) {
-                    let selected = lane2.is_some_and(|l| l.class_id == c.id);
-                    let _ = write!(
-                        out,
-                        "<option value=\"{}\" {}>{}</option>",
-                        escape(&c.id),
-                        if selected { "selected" } else { "" },
-                        escape(&c.name)
-                    );
-                }
+                write_grouped_class_options(
+                    &mut out,
+                    &e,
+                    lane2.map(|l| l.class_id.as_str()),
+                    false,
+                );
                 out.push_str("</select></label>");
                 super::forms::input(
                     &mut out,
@@ -598,10 +666,12 @@ fn render(state: &AppState, q: &QueryForm, message: &str) -> String {
         } else {
             out.push_str("<section id=\"history\"><h2>History missing</h2><p>Current totals are retained until you start a history. Enter original level-1 scores. Starting a history replaces final skill, feat, spell and choice inputs with the acquisitions you record; existing class levels remain. No earlier acquisitions will be inferred.</p>");
             begin(&mut out, &q.id, rev, n, "start");
-            out.push_str("<div class=\"grid\">");
+            out.push_str("<div class=\"ability-score-grid\">");
             for ability in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
-                super::forms::input(&mut out, ability, ability, "10", "number");
+                let initial_default = d.stats.get(ability).unwrap_or(&10).to_string();
+                super::forms::input(&mut out, ability, ability, &initial_default, "number");
             }
+            out.push_str("</div><div class=\"grid\">");
             super::forms::input(
                 &mut out,
                 "Initial alignment",
@@ -632,17 +702,19 @@ pub(super) async fn page(
     State(state): State<AppState>,
     Query(q): Query<QueryForm>,
 ) -> Html<String> {
-    Html(render(&state, &q, ""))
+    let flash = state.flash.take(q.flash);
+    Html(render(&state, &q, flash.as_ref()))
 }
 
 pub(super) async fn save(
     State(state): State<AppState>,
     Form(f): Form<BTreeMap<String, String>>,
-) -> Html<String> {
+) -> axum::response::Response {
     let _lock = state.mutation_lock.lock().await;
     let q = QueryForm {
         id: f.get("id").cloned().unwrap_or_default(),
         level: f.get("level").and_then(|x| x.parse().ok()).unwrap_or(1),
+        flash: None,
     };
     let get = |key: &str| -> Result<&str, String> {
         f.get(key)
@@ -728,11 +800,42 @@ pub(super) async fn save(
             state.repository.save(&env).map_err(|e| e.to_string())?;
             Ok(())
         })();
-        let message = match create_res {
-            Ok(()) => "Created character with explicit acquisition history.".into(),
-            Err(e) => format!("Not saved: {e}"),
+        return match create_res {
+            Ok(()) => {
+                let tok_s = state
+                    .flash
+                    .put(super::flash::FlashEntry {
+                        message: "Created character with explicit acquisition history.".into(),
+                        is_error: false,
+                        ..Default::default()
+                    })
+                    .to_string();
+                super::flash::see_other(super::flash::redirect_url(
+                    "/build",
+                    [
+                        ("id", q.id.as_str()),
+                        ("level", "1"),
+                        ("flash", tok_s.as_str()),
+                    ],
+                ))
+            }
+            Err(e) => {
+                let restore_form = serde_json::to_value(&f).ok().map(|v| ("/build", v));
+                let tok_s = state
+                    .flash
+                    .put(super::flash::FlashEntry {
+                        message: format!("Not saved: {e}"),
+                        is_error: true,
+                        restore_form,
+                        ..Default::default()
+                    })
+                    .to_string();
+                super::flash::see_other(super::flash::redirect_url(
+                    "/build",
+                    [("flash", tok_s.as_str())],
+                ))
+            }
         };
-        return Html(render(&state, &q, &message));
     }
 
     let result = (|| -> Result<(), String> {
@@ -982,9 +1085,28 @@ pub(super) async fn save(
             .map_err(|e| e.to_string())?;
         Ok(())
     })();
-    let message = match result {
-        Ok(()) => "Saved acquisition inputs. Review the audit below.".into(),
-        Err(e) => format!("Not saved: {e}"),
+    let (message, is_error) = match result {
+        Ok(()) => (
+            "Saved acquisition inputs. Review the audit below.".into(),
+            false,
+        ),
+        Err(e) => (format!("Not saved: {e}"), true),
     };
-    Html(render(&state, &q, &message))
+    let tok_s = state
+        .flash
+        .put(super::flash::FlashEntry {
+            message,
+            is_error,
+            ..Default::default()
+        })
+        .to_string();
+    let level_s = q.level.to_string();
+    super::flash::see_other(super::flash::redirect_url(
+        "/build",
+        [
+            ("id", q.id.as_str()),
+            ("level", if q.id.is_empty() { "" } else { level_s.as_str() }),
+            ("flash", tok_s.as_str()),
+        ],
+    ))
 }

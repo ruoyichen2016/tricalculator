@@ -44,7 +44,7 @@ Every base class or prestige class added to the native rules database (`data/rul
 
 ---
 
-## 3. Verified Prestige Classes Inventory (140 Prestige Classes — Total 190 Full-Level Classes)
+## 3. Verified Prestige Classes Inventory (150 Prestige Classes — Total 200 Full-Level Classes)
 
 | Sourcebook | Prestige Classes | Rule Module | Status |
 |---|---|---|---|
@@ -191,7 +191,22 @@ Wave 12 brings the current verified inventory to **50 base + 140 prestige = 190 
 | Tome of Magic p. 221 | Brimstone Speaker | 1–10 | +floor(4 × class level / 5) evolving-mind known |
 | Tome of Magic p. 226 | Fiendbinder | 1–10 | +floor(4 × class level / 5) evolving-mind known |
 
-## 4. Verified MinMax Forum / CharOp 20-Level Builds & Feats (72 Canonical Builds + 3 Diagnostic Cases)
+Wave 13 reaches **50 base + 150 prestige = 200 verified full-level classes**, **122 MinMax module classes**, **177 unique MinMax feats**, and **78 canonical twenty-level builds + 3 diagnostic cases = 81 cases**. All ten new prestige classes and twelve feats use `replaces_base: false` and registered source locators.
+
+| Source | New class | Levels | Advancement schedule |
+|---|---|---|---|
+| Complete Divine p. 63 | Shining Blade of Heironeous | 1–10 | divine: 2, 4, 6, 8, 10 |
+| Faiths and Pantheons p. 210 | Windwalker | 1–10 | divine: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 |
+| Eberron Campaign Setting p. 76 | Exorcist of the Silver Flame | 1–10 | divine: 2, 3, 4, 5, 6, 7, 8, 9, 10 |
+| Magic of Eberron p. 53 | Alchemist Savant | 1–5 | any: 1, 2, 3, 4, 5 |
+| Complete Psionic p. 58 | Flayerspawn Psychic | 1–10 | psionic: 2, 4, 5, 7, 8, 10 |
+| Complete Psionic p. 52 | Ectopic Adept | 1–5 | psionic: 2, 3, 4, 5 |
+| Magic of Eberron p. 79 | Quori Mindhunter | 1–5 | psionic: 1, 2, 3, 4 |
+| Complete Warrior p. 25 | Darkwood Stalker | 1–10 | None |
+| Complete Warrior p. 62 | Mindspy | 1–5 | None |
+| Eberron Campaign Setting p. 83 | Master Inquisitive | 1–5 | None |
+
+## 4. Verified MinMax Forum / CharOp 20-Level Builds & Feats (78 Canonical Builds + 3 Diagnostic Cases)
 
 | Case ID | Build Name & 20-Level Progression | Key Mechanics & Feats Audited | Status |
 |---|---|---|---|
@@ -267,6 +282,12 @@ Wave 12 brings the current verified inventory to **50 base + 140 prestige = 190 
 | `bloodhound-dark-hunter` | `Ranger 5 / Bloodhound 10 / Dark Hunter 5` | BloodhoundMaxMarksCount = 3; BloodhoundMarkBonus = 5; BloodhoundSwiftTrackerActive = 1 | Historical entries and numerical thresholds verified |
 | `brimstone-fiendbinder-truenamer` | `Truenamer 5 / Brimstone Speaker 10 / Fiendbinder 5` | TruenamerEvolvingMindKnown = 17; BrimstoneSpeakerDelightOfBrimstoneFireDice = 4; BrimstoneSpeakerTongueOfFireUses = 3 | Historical entries and numerical thresholds verified |
 | `fiendbinder-brimstone-overlord` | `Truenamer 5 / Fiendbinder 10 / Brimstone Speaker 5` | TruenamerEvolvingMindKnown = 17; FiendbinderBindFiendMaxCR = 14; FiendbinderGiftOfTheFiendCount = 3 | Historical entries and numerical thresholds verified |
+| `shining-blade-exorcist` | `Paladin 1 / Cleric 4 / Exorcist of the Silver Flame 5 / Shining Blade of Heironeous 10` | ExorcistSilverFlameWeaponOfGoodTier = 2; ExorcistSilverFlameResistFiendishLureBonus = 4; ExorcistSilverFlameDetectThoughtsActive = 1 | Historical entries and numerical thresholds verified |
+| `windwalker-darkwood-stalker` | `Ranger 3 / Druid 3 / Windwalker 10 / Darkwood Stalker 4` | WindwalkerAirAndColdResistance = 15; WindwalkerWindsongBonus = 3; WindwalkerFlightSpeedFeet = 100 | Historical entries and numerical thresholds verified |
+| `alchemist-savant-exorcist` | `Cleric 5 / Alchemist Savant 5 / Exorcist of the Silver Flame 10` | AlchemistSavantEfficientAlchemyFactor = 3; AlchemistSavantBrewSpellvialMaxSpellLevel = 3; AlchemistSavantPoisonResistanceBonus = 4 | Historical entries and numerical thresholds verified |
+| `flayerspawn-ectopic-adept` | `Psion 5 / Flayerspawn Psychic 10 / Ectopic Adept 5` | FlayerspawnPsychicIllithidBonusFeats = 4; FlayerspawnPsychicIllithidBlastBonusUses = 3; EctopicAdeptResilientCreationHPBonus = 5 | Historical entries and numerical thresholds verified |
+| `quori-mindhunter-ectopic` | `Psion 5 / Quori Mindhunter 5 / Ectopic Adept 5 / Flayerspawn Psychic 5` | QuoriMindhunterQuoriDreadBonus = 3; QuoriMindhunterNightmareTouchDice = 1; QuoriMindhunterRebukeQuoriActive = 1 | Historical entries and numerical thresholds verified |
+| `mindspy-master-inquisitive` | `Ranger 2 / Rogue 4 / Master Inquisitive 5 / Mindspy 5 / Darkwood Stalker 4` | MasterInquisitiveBonusFeats = 2; MasterInquisitiveContactCount = 2; MasterInquisitiveDiscernLiesActive = 1 | Historical entries and numerical thresholds verified |
 | `joker` | **The Joker** (Diagnostic Counterexample) | Rejects arcane-only prestige advancements targeting divine Favored Soul | Verified (`joker_case`) |
 | `shadow-pounce` | **Shadow Pounce** (Crinti / Ruby Knight Vindicator) | Evaluates Shadow Pounce + Divine Impetus action economy | Verified (`martial_case`) |
 | `warforged-umbral` | **Warforged Umbral Disciple** | Evaluates Incarnum essentia pool & multiclass BAB | Verified (`incarnum_case`) |
@@ -397,3 +418,27 @@ Boundary: Skill Knowledge's two-class-skill counter requires actual selected ski
 Boundary: Actual utterances and checks, metautterance use, fire and flight activation, fiend identity and CR, contracts, gifts, summons and tormented-soul expenditure require explicit character choices and encounter resolution.
 
 Verification covers all 112 module class tables, 165 feat registrations, 72 case summaries and case audits, recorded history frames at levels one through twenty, all new feature thresholds and advancement schedules, unique rules and SRD-basics collision checks, feat acceptance/rejection and native Web case/class rendering. All twelve new prestige entries have complete modeled historical proof. Older approved Needs Ruling cases and missing legacy skill, spell or choice evidence retain their documented limits; replay does not invent missing evidence. Full skill-point expenditure, spellbook costs and open-world action execution retain existing bounded coverage.
+
+### Wave 13 milestone, qualification and boundaries
+
+The inventory now contains 200 unique full-level classes: 50 base and 150 prestige, including all 122 MinMax module classes. The ten new prestige profiles preserve the objective's exact chassis, class skills, listed entry conditions, advancement schedules and thirty-eight feature formulas. Every level row has a source and `Boundary:` coverage. These requested campaign profiles do not certify omitted printed religious, regional, racial, training or feature-access conditions.
+
+The six cases preserve all requested twenty-level class proportions, feat inventory, BAB and subsystem totals. Recorded rank increments, spell learning and feat chronology establish **fourteen initial prestige entries** (2 + 2 + 2 + 2 + 3 + 3). Tests reconstruct each pre-entry state with `build_at` and require every modeled predicate to return `Some(true)`, with no new entry waiver or Needs Ruling. The Cleric profiles use the SRD `None` deity philosophy and Knowledge/Law domains; the Knowledge domain supplies class access to Planes ranks. This does not certify simultaneous membership in Heironeous and Silver Flame orders.
+
+Ranger one grants Track and Ranger three grants Endurance automatically; neither spends an ordinary feat slot. All six examples use ordinary Human feat slots without another flaw. The Quori case retains its requested Kalashtar-themed title while using the explicit Human feat-allocation profile; it grants no Kalashtar racial mechanics. Actual racial eligibility and a racial conversion require separate evidence.
+
+Boundary: Druid three does not provide wild shape, and Windwalker advances only casting; the specified Natural Spell is recorded under the existing bounded feat profile but needs a separate real wild-shape source before its complete qualification and use can be claimed.
+
+The three psionic advancement tables have exact gaps: Flayerspawn advances at 2, 4, 5, 7, 8 and 10; Ectopic Adept advances at 2–5; Quori Mindhunter advances at 1–4. The first new Psion case reaches effective level 15, ML 19, and 242 PP (195 base plus 47 INT bonus); the second reaches effective level 16, ML 20, and 271 PP (221 base plus 50 INT bonus). Removing Practiced Manifester returns ML to 15/16 without changing advancement. Public entry-predicate probes accept grade-eight powers and reject grade nine in both final cases, even with the ML bonus. Overchannel is not applied without its explicit activation and costs.
+
+Boundary: Shining Blade activations, selected weapons, exorcism, good-weapon tiers, fiendish-lure resistance, warding flame, Shaundakul windsong, flight and air mastery require actual religious, equipment, target and environmental evidence.
+
+Boundary: Alchemy speed, ingredients and XP costs, selected spellvials and universal brews, poison resistance, investigative clues, contacts, lies and true-seeing expenditure require actual crafting or investigation evidence and encounter resolution.
+
+Boundary: Illithid lineage, bonus feat selections, blast uses, tentacle attacks, construct forms, HP, simultaneous creation costs and rapid-creation actions require explicit character choices, powers and encounter context.
+
+Boundary: Quori and dream targets, nightmare touch, rebuking and dream exorcism, detect-thoughts access, selected scanned targets, combat telepathy, racial stalker training, ancient foes, uncanny dodge, darkvision and death blows require explicit character and encounter evidence.
+
+Boundary: Action Boost and Heroic Spirit expose the requested die-step and extra-point counters; they do not create an action-point subsystem, roll action dice or replenish resources without the campaign's explicit action-point rules.
+
+Verification covers all 122 module class tables, 177 registered feats, 78 case summaries and case audits, recorded history frames through levels one to twenty, all new feature thresholds and advancement schedules, unique definitions and SRD-basics collision checks, feat acquisition acceptance/rejection, psionic grade boundaries and native Web class/case rendering. The fourteen new prestige entries have complete modeled historical proof. Older approved Needs Ruling cases and missing legacy skill, spell or choice evidence retain their documented limits; replay does not invent missing evidence. Full skill-point expenditure, spellbook costs and open-world action execution retain existing bounded coverage.

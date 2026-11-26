@@ -284,14 +284,17 @@ fn render(state: &AppState, id: &str, f: &BTreeMap<String, String>) -> String {
 }
 pub(super) async fn page(
     State(state): State<AppState>,
-    Query(q): Query<super::character_context::CharacterQuery>,
+    Query(q): Query<BTreeMap<String, String>>,
 ) -> Html<String> {
-    Html(render(&state, &q.id, &BTreeMap::new()))
+    let id = q.get("id").map(String::as_str).unwrap_or("");
+    let empty = BTreeMap::new();
+    let active = if q.contains_key("submitted") {
+        &q
+    } else {
+        &empty
+    };
+    Html(render(&state, id, active))
 }
-pub(super) async fn replay(
-    State(state): State<AppState>,
-    Form(f): Form<BTreeMap<String, String>>,
-) -> Html<String> {
-    let id = f.get("id").map(String::as_str).unwrap_or("");
-    Html(render(&state, id, &f))
+pub(super) async fn replay(Form(f): Form<BTreeMap<String, String>>) -> axum::response::Response {
+    super::flash::redirect_form_map("/incarnum", f)
 }

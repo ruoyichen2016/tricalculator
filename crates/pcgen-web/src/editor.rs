@@ -4,14 +4,26 @@ use super::*;
 use axum::Form;
 use std::collections::BTreeMap;
 use std::fmt::Write;
+#[derive(Default, Deserialize)]
+pub(super) struct EditorQuery {
+    #[serde(default)]
+    id: String,
+    #[serde(default)]
+    pcc: String,
+    #[serde(default)]
+    flash: Option<u64>,
+}
+
 fn render(
     state: &AppState,
     id: &str,
+    pcc_hint: &str,
     message: &str,
+    is_error: bool,
     submitted: Option<&BTreeMap<String, String>>,
 ) -> String {
     let mut out = super::ui::start(
-        super::ui::Page::Studio,
+        super::ui::Page::Secondary,
         id,
         "Character setup",
         "Shape the character. Keep every level and choice visible.",
@@ -21,7 +33,7 @@ fn render(
             ("choices", "Levels & choices"),
         ],
     );
-    super::ui::notice(&mut out, message, message.starts_with("Not saved:"));
+    super::ui::notice(&mut out, message, is_error);
     out.push_str("<section id=\"characters\"><div class=\"section-heading\"><h2>Your characters</h2><a class=\"text-link\" href=\"/editor\">New character +</a></div><nav>");
     match state.repository.list() {
         Ok(items) => {
@@ -77,6 +89,9 @@ fn render(
     values.insert(
         "pcc".into(),
         env.as_ref().and_then(|e| e.pcc.clone()).unwrap_or_else(|| {
+            if !pcc_hint.is_empty() {
+                return pcc_hint.to_string();
+            }
             std::path::absolute(
                 state
                     .config
@@ -116,13 +131,18 @@ fn render(
         ("race_id", "Race"),
         ("alignment", "Alignment"),
         ("pcc", "Rule database"),
-    ]
-    .into_iter()
-    .chain(["STR", "DEX", "CON", "INT", "WIS", "CHA"].map(|k| (k, k)))
-    {
+    ] {
         let _ = write!(
             out,
             "<label>{label}<input name=\"{key}\" value=\"{}\" required></label>",
+            escape(&values[key])
+        );
+    }
+    out.push_str("</div><div class=\"ability-score-grid\">");
+    for key in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
+        let _ = write!(
+            out,
+            "<label>{key}<input type=\"number\" min=\"1\" name=\"{key}\" value=\"{}\" required></label>",
             escape(&values[key])
         );
     }
@@ -275,14 +295,19 @@ fn render(
 }
 pub(super) async fn page(
     State(state): State<AppState>,
-    Query(q): Query<super::character_context::CharacterQuery>,
+    Query(q): Query<EditorQuery>,
 ) -> Html<String> {
-    Html(render(&state, &q.id, "", None))
+    let flash = state.flash.take(q.flash);
+    let (msg, is_err, submitted) = match &flash {
+        Some(fl) => (fl.message.as_str(), fl.is_error, fl.form_fields.as_ref()),
+        None => ("", false, None),
+    };
+    Html(render(&state, &q.id, &q.pcc, msg, is_err, submitted))
 }
 pub(super) async fn save(
     State(state): State<AppState>,
     Form(fields): Form<BTreeMap<String, String>>,
-) -> Html<String> {
+) -> axum::response::Response {
     let _guard = state.mutation_lock.lock().await;
     let id = fields.get("id").cloned().unwrap_or_default();
     let result = (|| -> Result<String, String> {
@@ -492,13 +517,22 @@ pub(super) async fn save(
             )
         })
     })();
-    match result {
-        Ok(message) => Html(render(&state, &id, &message, None)),
-        Err(error) => Html(render(
-            &state,
-            &id,
-            &format!("Not saved: {error}"),
-            Some(&fields),
-        )),
-    }
+    let entry = match result {
+        Ok(message) => super::flash::FlashEntry {
+            message,
+            is_error: false,
+            ..Default::default()
+        },
+        Err(error) => super::flash::FlashEntry {
+            message: format!("Not saved: {error}"),
+            is_error: true,
+            form_fields: Some(fields),
+            ..Default::default()
+        },
+    };
+    let tok_s = state.flash.put(entry).to_string();
+    super::flash::see_other(super::flash::redirect_url(
+        "/editor",
+        [("id", id.as_str()), ("flash", tok_s.as_str())],
+    ))
 }

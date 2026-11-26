@@ -1582,9 +1582,9 @@ async fn html_workbench_routes_render_zero_js_and_support_gui_workflows() {
     let characters_root = config.characters_root.clone();
     let app = app(config);
 
-    // 1. Create a character directly from /build with initial BuildHistory.
+    // 1. Create a character directly from /build with initial BuildHistory (303 PRG).
     let create_form = "op=create&id=studio-hero&name=Studio+Hero&race_id=Human&alignment=NG&class=Warmage&hp=6&STR=14&DEX=12&CON=14&INT=14&WIS=10&CHA=10";
-    let response = app
+    let post_response = app
         .clone()
         .oneshot(
             Request::builder()
@@ -1592,6 +1592,19 @@ async fn html_workbench_routes_render_zero_js_and_support_gui_workflows() {
                 .uri("/build")
                 .header("content-type", "application/x-www-form-urlencoded")
                 .body(Body::from(create_form))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(post_response.status(), StatusCode::SEE_OTHER);
+    let location = post_response.headers()["location"].to_str().unwrap().to_string();
+    assert!(location.starts_with("/build?id=studio-hero&level=1&flash="));
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(location.split('#').next().unwrap())
+                .body(Body::empty())
                 .unwrap(),
         )
         .await
@@ -2023,4 +2036,404 @@ async fn wave12_cases_and_full_class_tables_render() {
         assert!(html.contains(&format!("Max L{max}")) && html.contains(&format!("<tr><td>{max}</td>")), "{class}");
         assert!(html.contains(feature) && html.contains("Boundary:"), "{class}");
     }
+}
+
+#[tokio::test]
+async fn wave13_cases_and_full_class_tables_render() {
+    let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let router = app(WebConfig { data_root: workspace.clone(), cohort_root: workspace, characters_root: temp_characters_root("wave13") });
+    for (id, feature) in [
+        ("shining-blade-exorcist", "ExorcistSilverFlameWeaponOfGoodTier"),
+        ("windwalker-darkwood-stalker", "WindwalkerAirAndColdResistance"),
+        ("alchemist-savant-exorcist", "AlchemistSavantEfficientAlchemyFactor"),
+        ("flayerspawn-ectopic-adept", "FlayerspawnPsychicIllithidBonusFeats"),
+        ("quori-mindhunter-ectopic", "QuoriMindhunterQuoriDreadBonus"),
+        ("mindspy-master-inquisitive", "MasterInquisitiveBonusFeats"),
+    ] {
+        let response = router.clone().oneshot(Request::builder().uri(format!("/cases?case={id}")).body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(html.contains("Original acquisition audit"), "{id}");
+        assert!(html.contains(feature) && html.contains("Boundary:"), "{id}");
+        assert!(!html.contains("<script"));
+    }
+    for (class, max, feature) in [
+        ("Shining%20Blade%20of%20Heironeous", 10, "ShiningBladeShockBladeDailyUses"),
+        ("Windwalker", 10, "WindwalkerAirAndColdResistance"),
+        ("Exorcist%20of%20the%20Silver%20Flame", 10, "ExorcistSilverFlameWeaponOfGoodTier"),
+        ("Alchemist%20Savant", 5, "AlchemistSavantEfficientAlchemyFactor"),
+        ("Flayerspawn%20Psychic", 10, "FlayerspawnPsychicIllithidBonusFeats"),
+        ("Ectopic%20Adept", 5, "EctopicAdeptResilientCreationHPBonus"),
+        ("Quori%20Mindhunter", 5, "QuoriMindhunterQuoriDreadBonus"),
+        ("Darkwood%20Stalker", 10, "DarkwoodStalkerAncientFoeBonus"),
+        ("Mindspy", 5, "MindspyCombatTelepathyBonus"),
+        ("Master%20Inquisitive", 5, "MasterInquisitiveBonusFeats"),
+    ] {
+        let response = router.clone().oneshot(Request::builder().uri(format!("/classes?class={class}")).body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(html.contains(&format!("Max L{max}")) && html.contains(&format!("<tr><td>{max}</td>")), "{class}");
+        assert!(html.contains(feature) && html.contains("Boundary:"), "{class}");
+    }
+}
+
+#[tokio::test]
+async fn ui_scale_assets_and_layout_hygiene_contracts() {
+    let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let characters_root = temp_characters_root("ui-hygiene");
+    let router = app(WebConfig {
+        data_root: workspace.clone(),
+        cohort_root: workspace,
+        characters_root: characters_root.clone(),
+    });
+
+    // 1. Static CSS & favicon assets are served with caching headers; HTML links external stylesheet.
+    for (uri, content_type) in [
+        ("/assets/workbench.css", "text/css; charset=utf-8"),
+        ("/favicon.svg", "image/svg+xml; charset=utf-8"),
+        ("/favicon.ico", "image/svg+xml; charset=utf-8"),
+    ] {
+        let resp = router
+            .clone()
+            .oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK, "{uri}");
+        assert_eq!(resp.headers()["content-type"], content_type);
+        assert_eq!(resp.headers()["cache-control"], "public, max-age=86400");
+    }
+
+    let home = router
+        .clone()
+        .oneshot(Request::builder().uri("/").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let home_html =
+        String::from_utf8(axum::body::to_bytes(home.into_body(), usize::MAX).await.unwrap().to_vec())
+            .unwrap();
+    assert!(home_html.contains(r#"<link rel="stylesheet" href="/assets/workbench.css">"#));
+    assert!(!home_html.contains("<style>"));
+    assert!(!home_html.contains("/classes?id=\""));
+
+    // 2. /classes default renders lightweight directory (< 120 KB), while single class omits empty columns.
+    let classes_dir = router
+        .clone()
+        .oneshot(Request::builder().uri("/classes").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let classes_dir_bytes = axum::body::to_bytes(classes_dir.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    assert!(
+        classes_dir_bytes.len() < 120_000,
+        "default /classes directory should be lightweight, got {} bytes",
+        classes_dir_bytes.len()
+    );
+    let classes_dir_html = String::from_utf8(classes_dir_bytes.to_vec()).unwrap();
+    assert!(classes_dir_html.contains("Base classes (50)"));
+    assert!(classes_dir_html.contains("Prestige classes (150)"));
+
+    let wiz_resp = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/classes?class=Wizard")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let wiz_html = String::from_utf8(
+        axum::body::to_bytes(wiz_resp.into_body(), usize::MAX)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(!wiz_html.contains("<th>Martial progression</th>"));
+    assert!(!wiz_html.contains("<th>Incarnum progression</th>"));
+
+    let warblade_resp = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/classes?class=Warblade")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let warblade_html = String::from_utf8(
+        axum::body::to_bytes(warblade_resp.into_body(), usize::MAX)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(warblade_html.contains("<th>Martial progression</th>"));
+
+    // 3. /cases puts selected case report above collapsed directory & formats maps cleanly.
+    let case_resp = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/cases?case=mindspy-master-inquisitive")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let case_html = String::from_utf8(
+        axum::body::to_bytes(case_resp.into_body(), usize::MAX)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    let report_pos = case_html.find("id=\"case-report\"").unwrap();
+    let dir_pos = case_html.find("id=\"case-directory\"").unwrap();
+    assert!(report_pos < dir_pos, "selected case report must precede directory");
+    assert!(!case_html.contains("effective casting {"));
+
+    // 4. /build defaults to Fighter (Base Class) and badges clean build as Satisfied;
+    //    /class-play has zero dead section-nav anchors.
+    let build_empty = router
+        .clone()
+        .oneshot(Request::builder().uri("/build").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let build_empty_html = String::from_utf8(
+        axum::body::to_bytes(build_empty.into_body(), usize::MAX)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(build_empty_html.contains(r#"<option value="Fighter" selected>Fighter</option>"#));
+
+    let create_form = "op=create&id=clean-fighter&name=Clean+Fighter&race_id=Human&alignment=NG&class=Fighter&hp=10&STR=16&DEX=14&CON=14&INT=12&WIS=10&CHA=10";
+    let post_created = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/build")
+                .header("content-type", "application/x-www-form-urlencoded")
+                .body(Body::from(create_form))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(post_created.status(), StatusCode::SEE_OTHER);
+    let created_loc = post_created.headers()["location"].to_str().unwrap().to_string();
+    let created = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(created_loc.split('#').next().unwrap())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(created.status(), StatusCode::OK);
+    let created_html = String::from_utf8(
+        axum::body::to_bytes(created.into_body(), usize::MAX)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(created_html.contains(r#"<span class="decision Satisfied">Satisfied</span>"#));
+
+    let play_resp = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/class-play?id=clean-fighter")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let play_html = String::from_utf8(
+        axum::body::to_bytes(play_resp.into_body(), usize::MAX)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(play_html.contains("id=\"skills-and-field\""));
+    assert!(play_html.contains("id=\"tactical-actions\""));
+    assert!(!play_html.contains("id=\"air\""), "Fighter should not render Air domain card in default view");
+    assert!(!play_html.contains("<script"));
+
+    let _ = std::fs::remove_dir_all(characters_root);
+}
+
+#[tokio::test]
+async fn prg_post_redirect_get_contracts_across_all_html_forms() {
+    let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let characters_root = temp_characters_root("prg-contracts");
+    let router = app(WebConfig {
+        data_root: workspace.clone(),
+        cohort_root: workspace.clone(),
+        characters_root: characters_root.clone(),
+    });
+
+    async fn post_and_follow(
+        router: &axum::Router,
+        uri: &str,
+        form_body: &str,
+    ) -> (String, String) {
+        let resp = router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri(uri)
+                    .header("content-type", "application/x-www-form-urlencoded")
+                    .body(Body::from(form_body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            resp.status(),
+            StatusCode::SEE_OTHER,
+            "POST {uri} must respond with 303 See Other"
+        );
+        let loc = resp.headers()["location"].to_str().unwrap().to_string();
+        let get_uri = loc.split('#').next().unwrap();
+        let get_resp = router
+            .clone()
+            .oneshot(Request::builder().uri(get_uri).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(get_resp.status(), StatusCode::OK, "GET {get_uri}");
+        let html = String::from_utf8(
+            axum::body::to_bytes(get_resp.into_body(), usize::MAX)
+                .await
+                .unwrap()
+                .to_vec(),
+        )
+        .unwrap();
+        assert!(!html.contains("<script"), "{get_uri} must remain zero-JS");
+        (loc, html)
+    }
+
+    // 1. /build validation error redirects to /build, preserves typed inputs once, and clears flash on reload.
+    let (bad_loc, bad_html) = post_and_follow(
+        &router,
+        "/build",
+        "op=create&id=bad-hp&name=Preserved+Name&race_id=Human&alignment=NG&class=Fighter&hp=99&STR=16&DEX=12&CON=14&INT=10&WIS=10&CHA=10",
+    )
+    .await;
+    assert!(bad_loc.starts_with("/build?flash="));
+    assert!(bad_html.contains("Not saved: HP roll is outside the hit die"));
+    assert!(bad_html.contains("Preserved Name"));
+
+    let reload_resp = router
+        .clone()
+        .oneshot(Request::builder().uri(&bad_loc).body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let reload_html = String::from_utf8(
+        axum::body::to_bytes(reload_resp.into_body(), usize::MAX)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(
+        !reload_html.contains("Not saved:"),
+        "reloading a consumed flash URL must not replay stale error banners"
+    );
+
+    // 2. /build create + spell acquisition + /spellcasting preview PRG preserves CastPlan.
+    let (_, _) = post_and_follow(
+        &router,
+        "/build",
+        "op=create&id=prg-mage&name=PRG+Mage&race_id=Human&alignment=NG&class=Warmage&hp=6&STR=10&DEX=14&CON=14&INT=16&WIS=10&CHA=16",
+    )
+    .await;
+    let (acq_loc, acq_html) = post_and_follow(
+        &router,
+        "/build",
+        "id=prg-mage&revision=1&level=1&op=feat&name=Power+Attack",
+    )
+    .await;
+    assert!(acq_loc.starts_with("/build?id=prg-mage&level=1&flash="));
+    assert!(acq_html.contains("Saved acquisition inputs."));
+
+    let (sc_loc, sc_html) = post_and_follow(
+        &router,
+        "/spellcasting",
+        "id=prg-mage&track=Warmage&spell=Magic+Missile&revision=2&op=preview",
+    )
+    .await;
+    assert!(sc_loc.starts_with("/spellcasting?id=prg-mage&track=Warmage&spell=Magic%20Missile&flash="));
+    assert!(sc_html.contains("Preview only. No resources spent."));
+    assert!(sc_html.contains("id=\"result\""));
+
+    // 3. /class-play commit PRG preserves view parameter and records transition once.
+    let (play_loc, play_html) = post_and_follow(
+        &router,
+        "/class-play",
+        "id=prg-mage&view=scene&revision=999&op=air_manage&operation=new_day&rounds=1",
+    )
+    .await;
+    assert!(play_loc.starts_with("/class-play?id=prg-mage&view=scene&flash="));
+    assert!(play_html.contains("Not recorded: Stale or already submitted form."));
+
+    // 4. /editor save + validation error PRG restores submitted fields, and valid submission saves.
+    let pcc = std::path::absolute(workspace.join("data/rules/rainbow-warweaver.rules.json"))
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    let encoded_pcc = pcc.replace('/', "%2F");
+    let (ed_err_loc, ed_err_html) = post_and_follow(
+        &router,
+        "/editor",
+        &format!("id=flat-mage&name=Flat+Mage&race_id=Human&alignment=NG&pcc={encoded_pcc}&revision=0&STR=0&DEX=12&CON=12&INT=16&WIS=10&CHA=10"),
+    )
+    .await;
+    assert!(ed_err_loc.starts_with("/editor?id=flat-mage&flash="));
+    assert!(ed_err_html.contains("Not saved: STR must be positive"));
+    assert!(ed_err_html.contains("Flat Mage"));
+
+    let (ed_loc, ed_html) = post_and_follow(
+        &router,
+        "/editor",
+        &format!("id=flat-mage&name=Flat+Mage&race_id=Human&alignment=NG&pcc={encoded_pcc}&revision=0&STR=10&DEX=12&CON=12&INT=16&WIS=10&CHA=10&feat_count=0&new_feat=&skill_count=0&new_skill=&choice_count=0&new_choice_key=&spell_count=0&new_spell=&equipment_count=0&new_equipment=&condition_count=0&new_condition=&air_level="),
+    )
+    .await;
+    assert!(ed_loc.starts_with("/editor?id=flat-mage&flash="));
+    assert!(ed_html.contains("Saved"));
+
+    // 5. /workbench/cast PRG lands back on canonical GET /workbench instead of POST-only /workbench/cast.
+    let (wb_loc, wb_html) = post_and_follow(
+        &router,
+        "/workbench/cast",
+        "id=prg-mage&class_id=Warmage&spell=Magic+Missile&turning_spent=0&stored=0&spent_level=1&slots_spent=0&heighten_to=&entry_class=",
+    )
+    .await;
+    assert!(wb_loc.starts_with("/workbench?id=prg-mage&flash="));
+    assert!(wb_html.contains("id=\"result\""));
+
+    // 6. Read-only stress replays (/martial, /incarnum, /joker) redirect 303 to bookmarkable GET URLs.
+    for (uri, form, expected) in [
+        ("/martial", "id=prg-mage&resistance=5&distance=40", "Shadow pounce"),
+        ("/incarnum", "id=prg-mage&bind=Blink+Shirt&action=full&distance=20&spent=0", "Incarnum stress replay"),
+        ("/joker", "id=prg-mage&class_level=4&spell_level=6&allies=4&chosen=1&spell_hp=0&spell_duration=0", "temporary HP"),
+    ] {
+        let (loc, html) = post_and_follow(&router, uri, form).await;
+        assert!(loc.starts_with(&format!("{uri}?")), "{uri} redirect location `{loc}`");
+        assert!(loc.contains("submitted=1"), "{uri} redirect must carry submitted=1");
+        assert!(html.contains(expected), "{uri} redirected page missing `{expected}`");
+    }
+
+    let _ = std::fs::remove_dir_all(characters_root);
 }

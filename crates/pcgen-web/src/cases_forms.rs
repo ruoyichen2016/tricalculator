@@ -1,5 +1,6 @@
 use super::ui::{escape, url};
 use super::*;
+use std::collections::BTreeSet;
 use std::fmt::Write;
 #[derive(Default, Deserialize)]
 pub(super) struct Selection {
@@ -8,108 +9,199 @@ pub(super) struct Selection {
     #[serde(default)]
     id: String,
 }
+
+fn humanize_identifier(raw: &str) -> Option<String> {
+    if raw.contains(' ')
+        || raw.len() < 6
+        || !raw.chars().next().is_some_and(|c| c.is_ascii_uppercase())
+        || !raw.chars().any(|c| c.is_ascii_lowercase())
+    {
+        return None;
+    }
+    let chars: Vec<char> = raw.chars().collect();
+    let mut out = String::with_capacity(raw.len() + 8);
+    for (i, &ch) in chars.iter().enumerate() {
+        if i > 0 {
+            let prev = chars[i - 1];
+            let next_lower = chars.get(i + 1).is_some_and(|c| c.is_ascii_lowercase());
+            if (ch.is_ascii_uppercase() && prev.is_ascii_lowercase())
+                || (ch.is_ascii_uppercase() && prev.is_ascii_uppercase() && next_lower)
+                || (ch.is_ascii_digit() && !prev.is_ascii_digit())
+            {
+                out.push(' ');
+            }
+        }
+        out.push(ch);
+    }
+    (out != raw).then_some(out)
+}
+
+const STRESS_CASES: &[(&str, &str, &str)] = &[
+    (
+        "shadow-pounce",
+        "Shadow Pounce",
+        "Action-economy loop vs strict turn replay",
+    ),
+    (
+        "warforged-umbral",
+        "Warforged Umbral Disciple",
+        "Multiclass BAB, repeated Bonus Essentia & repair probe",
+    ),
+    (
+        "joker",
+        "The Joker",
+        "Arcane/divine track separation & Spellguard sharing limits",
+    ),
+];
+
+const CURATED_MINMAX_ORDER: &[(&str, &str)] = &[
+    ("sorcadin", "The Classic Sorcadin"),
+    ("ubercharger", "The Frenzied Ubercharger"),
+    ("swift-hunter", "The Swift Hunter"),
+    ("ultimate-magus", "The Ultimate Magus"),
+    ("killer-gnome", "The Killer Gnome"),
+    ("ur-theurge", "The Ur-Theurge"),
+    ("ruby-knight-windicator", "Ruby Knight Windicator"),
+    ("king-of-smack", "The King of Smack"),
+    ("mailman", "The Mailman"),
+    ("rainbow-warsnake", "The Rainbow Warsnake"),
+    ("jade-phoenix-gish", "The Jade Phoenix Gish"),
+    ("codzilla-dmm-cleric", "The DMM Persist CoDzilla"),
+    ("anima-mage", "The Anima-Incantatrix"),
+    ("bear-warrior-warshaper", "MoMF / Warshaper Shifter"),
+    ("chameleon-factotum", "Factotum / Chameleon"),
+    ("daring-outlaw-dervish", "Daring Outlaw Dervish"),
+    ("cerebremancer-theurge", "Arcane-Psionic Cerebremancer"),
+    ("swiftblade-gish", "Perpetual Swiftblade Gish"),
+    ("planar-shepherd", "The Planar Shepherd"),
+    ("hellfire-glaivelock", "The Hellfire Glaivelock"),
+    ("blastificer", "The Tier-1 Blastificer"),
+    ("bear-fist-brawler", "The Fist of the Forest Bear Warrior"),
+    ("soulbow-zen-archer", "The Zen Soulbow"),
+    ("malconvoker-summoner", "The Master Malconvoker"),
+    ("dweomerkeeper-cheater", "The Supernatural Dweomerkeeper"),
+    ("spelldancer-persister", "The Spelldancer Metamagic Dancer"),
+    ("ordained-holy-warrior", "The Ordained Champion Smasher"),
+    ("halruaan-circle-archmage", "The Halruaan Circle Elder"),
+    ("thrallherd-overlord", "The Twofold Thrallherd"),
+    ("diplomancer-aura-king", "The Aura King Marshal"),
+    ("sublime-fochlucan-lyrist", "The Dual-9s Fochlucan Lyrist"),
+    ("dragonfire-snowflake-bard", "The Dragonfire Snowflake Bardblade"),
+    ("noctumancer-shadow-lord", "The Dual-9s Noctumancer"),
+    ("spell-to-power-erudite", "The Spell-to-Power Erudite"),
+    ("hulking-bloodstorm-hurler", "The Hulking Bloodstorm Hurler"),
+    ("uncanny-legacy-hellfire", "The Uncanny Legacy Hellfire Warlock"),
+    ("dweomerkeeper-supernatural-spell", "The Dweomerkeeper Supernatural Spell Weaver"),
+    ("suel-arcanamach-virtuoso", "The Suel Arcanamach / Sublime Chord / Abjurant Gish"),
+    ("shadow-pouncer-shadowlord", "The Double Shadow Pouncer"),
+    ("supermount-halfling-outrider", "The Devoted Tracker Supermount Outrider"),
+    ("sand-shaper-dry-lich", "The Desert Insight Sand Shaper / Dry Lich"),
+    ("thrallherd-mind-controller", "The Thrallherd Mind-Controller"),
+    ("arcane-hierophant-theurge", "The Dual-9s Arcane Hierophant Companion-Familiar"),
+    ("frost-mage-cryomancer", "The Piercing Cold Frost Mage Cryomancer"),
+    ("wild-fatespinner-savant", "The Wild Mage / Fatespinner Chaos Savant"),
+    ("revenant-tempest-whirlwind", "The Valenar Revenant Blade / Tempest / Exotic Weapon Master Whirlwind"),
+    ("anarchic-constructor-savant", "The Anarchic Initiate / Astral Constructor Savant"),
+    ("warmind-sweeping-slayer", "The Sweeping Strike War Mind / Slayer"),
+    ("enlightened-fist-carmendine", "The Carmendine Monk / Enlightened Fist Arcane Striker"),
+    ("tashalatora-zuoken-monk", "The Tashalatora / Fist of Zuoken Psionic Monk"),
+    ("runescarred-natures-warrior", "The Runescarred Berserker / Nature's Warrior Shifter"),
+    ("bone-knight-templar", "The Pious Templar / Karrnathi Bone Knight Death Marshal"),
+    ("geometer-elemental-savant", "The Elemental Savant / Sigil Geometer Thunderer"),
+    ("invisible-scarlet-corsair", "The Invisible Blade / Scarlet Corsair Feint Terror"),
+    ("shadow-adept-wyrm-wizard", "The Shadow Weave Wyrm Wizard"),
+    ("stormlord-hammer-moradin", "The Thunder-Hammer of Moradin"),
+    ("frostrager-totem-rager", "The Frozen Totem Rager"),
+    ("cragtop-bow-initiate", "The Cragtop Bow Initiate Sniper"),
+    ("nightsong-exemplar-infiltrator", "The Nightsong Enforcer / Exemplar Infiltrator"),
+    ("midnight-wyrm-savant", "The Midnight Incarnum Wyrm Savant"),
+    ("sapphire-forgemaster-hierarch", "The Sapphire Hierarch / Ironsoul Forgemaster"),
+    ("soulcaster-blood-magus", "The Incarnum Soulcaster / Blood Magus"),
+    ("sacred-fist-tattooed-monk", "The Sacred Fist / Tattooed Monk Ascetic"),
+    ("knight-phantom-cavalier", "The Aundairian Knight Phantom / Cavalier Charger"),
+    ("hospitaler-cavalier-champion", "The Hospitaler / Cavalier Divine Lancer"),
+    ("blood-magus-skin-acolyte", "The Blood Magus / Acolyte of the Skin Fiend-Binder"),
+    ("green-star-silver-pyromancer", "The Emerald Star Silver Pyromancer"),
+    ("stormcaster-wavekeeper-tempest", "The Pelagic Stormcaster / Wavekeeper Druid"),
+    ("dread-pirate-legendary-captain", "The Dread Pirate / Legendary Captain Fleet Admiral"),
+    ("bloodhound-dark-hunter", "The Underdark Bloodhound / Dark Hunter Tracker"),
+    ("brimstone-fiendbinder-truenamer", "The Brimstone Speaker / Fiendbinder Lexicon Master"),
+    ("fiendbinder-brimstone-overlord", "The Arch-Fiendbinder / Brimstone Theurge"),
+    ("shining-blade-exorcist", "The Shining Blade of the Silver Flame"),
+    ("windwalker-darkwood-stalker", "The Shaundakul Windwalker / Darkwood Stalker"),
+    ("alchemist-savant-exorcist", "The Eberron Alchemist Savant / Silver Flame Theurge"),
+    ("flayerspawn-ectopic-adept", "The Flayerspawn Psychic / Ectopic Adept"),
+    ("quori-mindhunter-ectopic", "The Kalashtar Quori Mindhunter / Ectopic Adept"),
+    ("mindspy-master-inquisitive", "The Sharn Mindspy / Master Inquisitive Detective"),
+];
+
 pub(super) async fn page(
     State(state): State<AppState>,
     Query(q): Query<Selection>,
 ) -> Html<String> {
+    let anchors: &[(&str, &str)] = if q.case.is_empty() {
+        &[]
+    } else {
+        &[
+            ("case-report", "Claims & boundaries"),
+            ("case-audit", "Acquisition audit"),
+            ("case-directory", "Switch case"),
+        ]
+    };
     let mut out = ui::start(
         ui::Page::Cases,
         &q.id,
         "Cases",
         "Original claims, acquisition evidence and separate experiments.",
-        &[],
+        anchors,
     );
-    out.push_str("<section><h2>Extreme builds</h2><nav class=\"sub-nav\" aria-label=\"Extreme build cases\">");
-    for (key, name) in [
-        ("shadow-pounce", "Shadow Pounce"),
-        ("warforged-umbral", "Warforged Umbral Disciple"),
-        ("joker", "The Joker"),
-        ("sorcadin", "The Classic Sorcadin"),
-        ("ubercharger", "The Frenzied Ubercharger"),
-        ("swift-hunter", "The Swift Hunter"),
-        ("ultimate-magus", "The Ultimate Magus"),
-        ("killer-gnome", "The Killer Gnome"),
-        ("ur-theurge", "The Ur-Theurge"),
-        ("ruby-knight-windicator", "Ruby Knight Windicator"),
-        ("king-of-smack", "The King of Smack"),
-        ("mailman", "The Mailman"),
-        ("rainbow-warsnake", "The Rainbow Warsnake"),
-        ("jade-phoenix-gish", "The Jade Phoenix Gish"),
-        ("codzilla-dmm-cleric", "The DMM Persist CoDzilla"),
-        ("anima-mage", "The Anima-Incantatrix"),
-        ("bear-warrior-warshaper", "MoMF / Warshaper Shifter"),
-        ("chameleon-factotum", "Factotum / Chameleon"),
-        ("daring-outlaw-dervish", "Daring Outlaw Dervish"),
-        ("cerebremancer-theurge", "Arcane-Psionic Cerebremancer"),
-        ("swiftblade-gish", "Perpetual Swiftblade Gish"),
-        ("planar-shepherd", "The Planar Shepherd"),
-        ("hellfire-glaivelock", "The Hellfire Glaivelock"),
-        ("blastificer", "The Tier-1 Blastificer"),
-        ("bear-fist-brawler", "The Fist of the Forest Bear Warrior"),
-        ("soulbow-zen-archer", "The Zen Soulbow"),
-        ("malconvoker-summoner", "The Master Malconvoker"),
-        ("dweomerkeeper-cheater", "The Supernatural Dweomerkeeper"),
-        ("spelldancer-persister", "The Spelldancer Metamagic Dancer"),
-        ("ordained-holy-warrior", "The Ordained Champion Smasher"),
-        ("halruaan-circle-archmage", "The Halruaan Circle Elder"),
-        ("thrallherd-overlord", "The Twofold Thrallherd"),
-        ("diplomancer-aura-king", "The Aura King Marshal"),
-        ("sublime-fochlucan-lyrist", "The Dual-9s Fochlucan Lyrist"),
-        ("dragonfire-snowflake-bard", "The Dragonfire Snowflake Bardblade"),
-        ("noctumancer-shadow-lord", "The Dual-9s Noctumancer"),
-        ("spell-to-power-erudite", "The Spell-to-Power Erudite"),
-        ("hulking-bloodstorm-hurler", "The Hulking Bloodstorm Hurler"),
-        ("uncanny-legacy-hellfire", "The Uncanny Legacy Hellfire Warlock"),
-        ("dweomerkeeper-supernatural-spell", "The Dweomerkeeper Supernatural Spell Weaver"),
-        ("suel-arcanamach-virtuoso", "The Suel Arcanamach / Sublime Chord / Abjurant Gish"),
-        ("shadow-pouncer-shadowlord", "The Double Shadow Pouncer"),
-        ("supermount-halfling-outrider", "The Devoted Tracker Supermount Outrider"),
-        ("sand-shaper-dry-lich", "The Desert Insight Sand Shaper / Dry Lich"),
-        ("thrallherd-mind-controller", "The Thrallherd Mind-Controller"),
-        ("arcane-hierophant-theurge", "The Dual-9s Arcane Hierophant Companion-Familiar"),
-        ("frost-mage-cryomancer", "The Piercing Cold Frost Mage Cryomancer"),
-        ("wild-fatespinner-savant", "The Wild Mage / Fatespinner Chaos Savant"),
-        ("revenant-tempest-whirlwind", "The Valenar Revenant Blade / Tempest / Exotic Weapon Master Whirlwind"),
-        ("anarchic-constructor-savant", "The Anarchic Initiate / Astral Constructor Savant"),
-        ("warmind-sweeping-slayer", "The Sweeping Strike War Mind / Slayer"),
-        ("enlightened-fist-carmendine", "The Carmendine Monk / Enlightened Fist Arcane Striker"),
-        ("tashalatora-zuoken-monk", "The Tashalatora / Fist of Zuoken Psionic Monk"),
-        ("runescarred-natures-warrior", "The Runescarred Berserker / Nature's Warrior Shifter"),
-        ("bone-knight-templar", "The Pious Templar / Karrnathi Bone Knight Death Marshal"),
-        ("geometer-elemental-savant", "The Elemental Savant / Sigil Geometer Thunderer"),
-        ("invisible-scarlet-corsair", "The Invisible Blade / Scarlet Corsair Feint Terror"),
-        ("shadow-adept-wyrm-wizard", "The Shadow Weave Wyrm Wizard"),
-        ("stormlord-hammer-moradin", "The Thunder-Hammer of Moradin"),
-        ("frostrager-totem-rager", "The Frozen Totem Rager"),
-        ("cragtop-bow-initiate", "The Cragtop Bow Initiate Sniper"),
-        ("nightsong-exemplar-infiltrator", "The Nightsong Enforcer / Exemplar Infiltrator"),
-        ("midnight-wyrm-savant", "The Midnight Incarnum Wyrm Savant"),
-        ("sapphire-forgemaster-hierarch", "The Sapphire Hierarch / Ironsoul Forgemaster"),
-        ("soulcaster-blood-magus", "The Incarnum Soulcaster / Blood Magus"),
-        ("sacred-fist-tattooed-monk", "The Sacred Fist / Tattooed Monk Ascetic"),
-        ("knight-phantom-cavalier", "The Aundairian Knight Phantom / Cavalier Charger"),
-        ("hospitaler-cavalier-champion", "The Hospitaler / Cavalier Divine Lancer"),
-        ("blood-magus-skin-acolyte", "The Blood Magus / Acolyte of the Skin Fiend-Binder"),
-        ("green-star-silver-pyromancer", "The Emerald Star Silver Pyromancer"),
-        ("stormcaster-wavekeeper-tempest", "The Pelagic Stormcaster / Wavekeeper Druid"),
-        ("dread-pirate-legendary-captain", "The Dread Pirate / Legendary Captain Fleet Admiral"),
-        ("bloodhound-dark-hunter", "The Underdark Bloodhound / Dark Hunter Tracker"),
-        ("brimstone-fiendbinder-truenamer", "The Brimstone Speaker / Fiendbinder Lexicon Master"),
-        ("fiendbinder-brimstone-overlord", "The Arch-Fiendbinder / Brimstone Theurge"),
 
-    ] {
-        let _ = write!(
-            out,
-            "<a href=\"/cases?case={key}&id={}\" {}>{name}</a>",
-            url(&q.id),
-            if q.case == key {
-                "aria-current=\"step\""
-            } else {
-                ""
-            }
-        );
+    let cached_minmax = pcgen_engine::minmax_cases::MinMaxBuildCase::all_cached().ok();
+    let mut minmax_entries: Vec<(String, String, String)> = Vec::new();
+    let mut seen = BTreeSet::new();
+    for &(key, label) in CURATED_MINMAX_ORDER {
+        seen.insert(key.to_string());
+        let subtitle = cached_minmax
+            .and_then(|all| all.get(key))
+            .map(|c| {
+                let mut distinct = Vec::new();
+                for cls in &c.levels {
+                    if !distinct.contains(cls) {
+                        distinct.push(cls.clone());
+                    }
+                }
+                format!("{} · {}", c.race_id, distinct.join(" / "))
+            })
+            .unwrap_or_else(|| "20-level build audit".to_string());
+        minmax_entries.push((key.to_string(), label.to_string(), subtitle));
     }
-    out.push_str("</nav></section>");
+    if let Some(all) = cached_minmax {
+        for (key, c) in all {
+            if !seen.contains(key) {
+                let mut distinct = Vec::new();
+                for cls in &c.levels {
+                    if !distinct.contains(cls) {
+                        distinct.push(cls.clone());
+                    }
+                }
+                minmax_entries.push((
+                    key.clone(),
+                    c.name.clone(),
+                    format!("{} · {}", c.race_id, distinct.join(" / ")),
+                ));
+            }
+        }
+    }
+
+    let total_cases = STRESS_CASES.len() + minmax_entries.len();
+    let case_href = |key: &str| -> String {
+        if q.id.is_empty() {
+            format!("/cases?case={key}#case-report")
+        } else {
+            format!("/cases?case={key}&id={}#case-report", url(&q.id))
+        }
+    };
+
     if !q.case.is_empty() {
         let result = (|| -> Result<(), String> {
             let e = cached_engine(
@@ -125,12 +217,26 @@ pub(super) async fn page(
             } else {
                 format!("{}?id={}", r.probe_path, url(&q.id))
             };
-            let _=write!(out,"<section><h2>{}</h2><h3>Claims and results</h3><div class=\"table-scroll\"><table><thead><tr><th>Claim</th><th>Result</th></tr></thead><tbody>",escape(&r.title));
+            let _ = write!(
+                out,
+                "<section id=\"case-report\"><div class=\"section-heading\"><div><p class=\"eyebrow\">SELECTED CASE AUDIT</p><h2>{}</h2></div><a class=\"text-link\" href=\"#case-directory\">Switch build ({} total) ↓</a></div><h3>Claims and results</h3><div class=\"table-scroll\"><table><thead><tr><th>Claim</th><th>Result</th></tr></thead><tbody>",
+                escape(&r.title),
+                total_cases
+            );
             for (claim, result) in r.claims {
+                let claim_cell = if let Some(human) = humanize_identifier(&claim) {
+                    format!(
+                        "<span class=\"claim-label\">{}</span><code class=\"claim-code\">{}</code>",
+                        escape(&human),
+                        escape(&claim)
+                    )
+                } else {
+                    escape(&claim)
+                };
                 let _ = write!(
                     out,
                     "<tr><td>{}</td><td>{}</td></tr>",
-                    escape(&claim),
+                    claim_cell,
                     escape(&result)
                 );
             }
@@ -138,7 +244,11 @@ pub(super) async fn page(
             for a in r.assumptions {
                 let _ = write!(out, "<li>{}</li>", escape(&a));
             }
-            let _=write!(out,"</ul><p><a href=\"{}\">Open separate experiment form</a>. Experiment changes do not repair or overwrite the original build.</p></section><section><h2>Original acquisition audit</h2>",escape(&probe_href));
+            let _ = write!(
+                out,
+                "</ul><p><a href=\"{}\">Open separate experiment form</a>. Experiment changes do not repair or overwrite the original build.</p></section><section id=\"case-audit\"><h2>Original acquisition audit</h2>",
+                escape(&probe_href)
+            );
             build_forms::decisions(&mut out, &r.acquisition, None);
             out.push_str("</section>");
             Ok(())
@@ -147,6 +257,53 @@ pub(super) async fn page(
             ui::notice(&mut out, &e, true);
         }
     }
+
+    let _ = write!(
+        out,
+        "<section id=\"case-directory\"><h2>Extreme builds</h2><details class=\"case-browser\" {}><summary>Browse all {} stress probes &amp; canonical 20-level builds</summary><h3>Rule-boundary stress probes ({})</h3><div class=\"directory-grid\" aria-label=\"Stress probe cases\">",
+        if q.case.is_empty() { "open" } else { "" },
+        total_cases,
+        STRESS_CASES.len()
+    );
+    for &(key, name, subtitle) in STRESS_CASES {
+        let _ = write!(
+            out,
+            "<a class=\"directory-card\" href=\"{}\" {}><strong>{}</strong><small>{}</small></a>",
+            escape(&case_href(key)),
+            if q.case == key {
+                "aria-current=\"step\""
+            } else {
+                ""
+            },
+            escape(name),
+            escape(subtitle)
+        );
+    }
+    let _ = write!(
+        out,
+        "</div><h3>Canonical 20-level CharOp &amp; MinMax builds ({})</h3><div class=\"directory-grid\" aria-label=\"Extreme build cases\">",
+        minmax_entries.len()
+    );
+    for (key, name, subtitle) in &minmax_entries {
+        let _ = write!(
+            out,
+            "<a class=\"directory-card\" href=\"{}\" {}><strong>{}</strong><small>{}</small></a>",
+            escape(&case_href(key)),
+            if q.case == *key {
+                "aria-current=\"step\""
+            } else {
+                ""
+            },
+            escape(name),
+            escape(subtitle)
+        );
+    }
+    out.push_str("</div></details>");
+    if q.case.is_empty() {
+        out.push_str("<p class=\"muted\">Select any stress probe or 20-level build above to audit its chronological prerequisites, evaluated class counters, and explicit rule boundaries.</p>");
+    }
+    out.push_str("</section>");
+
     ui::finish(
         &mut out,
         "A passing operation probe does not certify the original character",

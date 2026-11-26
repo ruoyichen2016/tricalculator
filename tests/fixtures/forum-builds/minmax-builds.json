@@ -9729,5 +9729,1244 @@
         }
       }
     ]
+  },
+  "shining-blade-exorcist": {
+    "id": "shining-blade-exorcist",
+    "name": "The Shining Blade of the Silver Flame",
+    "race_id": "Human",
+    "alignment": "LG",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 18,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Knowledge (Religion)": 7,
+      "Knowledge (The Planes)": 8
+    },
+    "spells": [
+      {
+        "name": "Cure Light Wounds",
+        "level": 1,
+        "class_id": "Cleric"
+      }
+    ],
+    "levels": [
+      "Paladin",
+      "Cleric",
+      "Cleric",
+      "Cleric",
+      "Cleric",
+      "Exorcist of the Silver Flame",
+      "Exorcist of the Silver Flame",
+      "Exorcist of the Silver Flame",
+      "Exorcist of the Silver Flame",
+      "Exorcist of the Silver Flame",
+      "Shining Blade of Heironeous",
+      "Shining Blade of Heironeous",
+      "Shining Blade of Heironeous",
+      "Shining Blade of Heironeous",
+      "Shining Blade of Heironeous",
+      "Shining Blade of Heironeous",
+      "Shining Blade of Heironeous",
+      "Shining Blade of Heironeous",
+      "Shining Blade of Heironeous",
+      "Shining Blade of Heironeous"
+    ],
+    "feats": [
+      [
+        1,
+        "Iron Will"
+      ],
+      [
+        1,
+        "Weapon Focus (Longsword)"
+      ],
+      [
+        3,
+        "Action Boost"
+      ],
+      [
+        6,
+        "Heroic Spirit"
+      ],
+      [
+        9,
+        "Power Attack"
+      ],
+      [
+        12,
+        "Dwarven Armor Proficiency"
+      ],
+      [
+        15,
+        "Extend Spell"
+      ],
+      [
+        18,
+        "Practiced Spellcaster (Cleric)"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (The Planes)",
+          "ranks": 2
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "choice",
+          "key": "Weapon Focus",
+          "value": "Longsword"
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (The Planes)",
+          "ranks": 3
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "spell",
+          "spell": {
+            "name": "Cure Light Wounds",
+            "level": 1,
+            "class_id": "Cleric",
+            "times_memorized": 0,
+            "book": null
+          }
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (The Planes)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (The Planes)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (The Planes)",
+          "ranks": 1
+        }
+      }
+    ],
+    "deity": "None",
+    "domains": [
+      "Knowledge",
+      "Law"
+    ],
+    "choices": {
+      "Weapon Focus": "Longsword"
+    }
+  },
+  "windwalker-darkwood-stalker": {
+    "id": "windwalker-darkwood-stalker",
+    "name": "The Shaundakul Windwalker / Darkwood Stalker",
+    "race_id": "Human",
+    "alignment": "TN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 18,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Hide": 5,
+      "Move Silently": 5,
+      "Survival": 5,
+      "Listen": 5,
+      "Spot": 5
+    },
+    "spells": [
+      {
+        "name": "Cure Light Wounds",
+        "level": 1,
+        "class_id": "Druid"
+      }
+    ],
+    "levels": [
+      "Ranger",
+      "Ranger",
+      "Ranger",
+      "Druid",
+      "Druid",
+      "Druid",
+      "Windwalker",
+      "Windwalker",
+      "Windwalker",
+      "Windwalker",
+      "Windwalker",
+      "Windwalker",
+      "Windwalker",
+      "Windwalker",
+      "Windwalker",
+      "Windwalker",
+      "Darkwood Stalker",
+      "Darkwood Stalker",
+      "Darkwood Stalker",
+      "Darkwood Stalker"
+    ],
+    "feats": [
+      [
+        1,
+        "Lightning Reflexes"
+      ],
+      [
+        1,
+        "Weapon Focus (Longbow)"
+      ],
+      [
+        3,
+        "Dodge"
+      ],
+      [
+        6,
+        "Phantom Spark"
+      ],
+      [
+        9,
+        "Point Blank Shot"
+      ],
+      [
+        12,
+        "Precise Shot"
+      ],
+      [
+        15,
+        "Natural Spell"
+      ],
+      [
+        18,
+        "Practiced Spellcaster (Druid)"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Hide",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Move Silently",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Survival",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Listen",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Spot",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "choice",
+          "key": "Weapon Focus",
+          "value": "Longbow"
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Hide",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Move Silently",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Survival",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Listen",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Spot",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "spell",
+          "spell": {
+            "name": "Cure Light Wounds",
+            "level": 1,
+            "class_id": "Druid",
+            "times_memorized": 0,
+            "book": null
+          }
+        }
+      }
+    ],
+    "choices": {
+      "Weapon Focus": "Longbow"
+    }
+  },
+  "alchemist-savant-exorcist": {
+    "id": "alchemist-savant-exorcist",
+    "name": "The Eberron Alchemist Savant / Silver Flame Theurge",
+    "race_id": "Human",
+    "alignment": "LG",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 18,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Spellcraft": 4,
+      "Knowledge (Religion)": 4,
+      "Craft (Alchemy)": 8,
+      "Knowledge (The Planes)": 8
+    },
+    "spells": [
+      {
+        "name": "Cure Moderate Wounds",
+        "level": 2,
+        "class_id": "Cleric"
+      }
+    ],
+    "levels": [
+      "Cleric",
+      "Cleric",
+      "Cleric",
+      "Cleric",
+      "Cleric",
+      "Alchemist Savant",
+      "Alchemist Savant",
+      "Alchemist Savant",
+      "Alchemist Savant",
+      "Alchemist Savant",
+      "Exorcist of the Silver Flame",
+      "Exorcist of the Silver Flame",
+      "Exorcist of the Silver Flame",
+      "Exorcist of the Silver Flame",
+      "Exorcist of the Silver Flame",
+      "Exorcist of the Silver Flame",
+      "Exorcist of the Silver Flame",
+      "Exorcist of the Silver Flame",
+      "Exorcist of the Silver Flame",
+      "Exorcist of the Silver Flame"
+    ],
+    "feats": [
+      [
+        1,
+        "Iron Will"
+      ],
+      [
+        1,
+        "Action Boost"
+      ],
+      [
+        3,
+        "Brew Potion"
+      ],
+      [
+        6,
+        "Heroic Spirit"
+      ],
+      [
+        9,
+        "Dwarven Armor Proficiency"
+      ],
+      [
+        12,
+        "Investigate"
+      ],
+      [
+        15,
+        "Research"
+      ],
+      [
+        18,
+        "Practiced Spellcaster (Cleric)"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Spellcraft",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Religion)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Craft (Alchemy)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (The Planes)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Craft (Alchemy)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (The Planes)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Craft (Alchemy)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (The Planes)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "spell",
+          "spell": {
+            "name": "Cure Moderate Wounds",
+            "level": 2,
+            "class_id": "Cleric",
+            "times_memorized": 0,
+            "book": null
+          }
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Craft (Alchemy)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (The Planes)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Craft (Alchemy)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (The Planes)",
+          "ranks": 1
+        }
+      }
+    ],
+    "deity": "None",
+    "domains": [
+      "Knowledge",
+      "Law"
+    ]
+  },
+  "flayerspawn-ectopic-adept": {
+    "id": "flayerspawn-ectopic-adept",
+    "name": "The Flayerspawn Psychic / Ectopic Adept",
+    "race_id": "Human",
+    "alignment": "TN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 18,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Concentration": 8,
+      "Knowledge (Psionics)": 8,
+      "Psicraft": 8,
+      "Knowledge (The Planes)": 4
+    },
+    "spells": [],
+    "levels": [
+      "Psion",
+      "Psion",
+      "Psion",
+      "Psion",
+      "Psion",
+      "Flayerspawn Psychic",
+      "Flayerspawn Psychic",
+      "Flayerspawn Psychic",
+      "Flayerspawn Psychic",
+      "Flayerspawn Psychic",
+      "Flayerspawn Psychic",
+      "Flayerspawn Psychic",
+      "Flayerspawn Psychic",
+      "Flayerspawn Psychic",
+      "Flayerspawn Psychic",
+      "Ectopic Adept",
+      "Ectopic Adept",
+      "Ectopic Adept",
+      "Ectopic Adept",
+      "Ectopic Adept"
+    ],
+    "feats": [
+      [
+        1,
+        "Illithid Heritage"
+      ],
+      [
+        1,
+        "Ectopic Form"
+      ],
+      [
+        3,
+        "Illithid Skin"
+      ],
+      [
+        6,
+        "Illithid Blast"
+      ],
+      [
+        9,
+        "Illithid Grapple"
+      ],
+      [
+        12,
+        "Boost Construct"
+      ],
+      [
+        15,
+        "Practiced Manifester (Psion)"
+      ],
+      [
+        18,
+        "Overchannel"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Psionics)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Psicraft",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (The Planes)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Psionics)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Psicraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Psionics)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Psicraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Psionics)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Psicraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Psionics)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Psicraft",
+          "ranks": 1
+        }
+      }
+    ]
+  },
+  "quori-mindhunter-ectopic": {
+    "id": "quori-mindhunter-ectopic",
+    "name": "The Kalashtar Quori Mindhunter / Ectopic Adept",
+    "race_id": "Human",
+    "alignment": "TN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 18,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Concentration": 8,
+      "Knowledge (Psionics)": 8,
+      "Psicraft": 8,
+      "Knowledge (The Planes)": 4
+    },
+    "spells": [],
+    "levels": [
+      "Psion",
+      "Psion",
+      "Psion",
+      "Psion",
+      "Psion",
+      "Quori Mindhunter",
+      "Quori Mindhunter",
+      "Quori Mindhunter",
+      "Quori Mindhunter",
+      "Quori Mindhunter",
+      "Ectopic Adept",
+      "Ectopic Adept",
+      "Ectopic Adept",
+      "Ectopic Adept",
+      "Ectopic Adept",
+      "Flayerspawn Psychic",
+      "Flayerspawn Psychic",
+      "Flayerspawn Psychic",
+      "Flayerspawn Psychic",
+      "Flayerspawn Psychic"
+    ],
+    "feats": [
+      [
+        1,
+        "Ectopic Form"
+      ],
+      [
+        1,
+        "Illithid Heritage"
+      ],
+      [
+        3,
+        "Illithid Skin"
+      ],
+      [
+        6,
+        "Illithid Blast"
+      ],
+      [
+        9,
+        "Illithid Grapple"
+      ],
+      [
+        12,
+        "Action Boost"
+      ],
+      [
+        15,
+        "Heroic Spirit"
+      ],
+      [
+        18,
+        "Practiced Manifester (Psion)"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Psionics)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Psicraft",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (The Planes)",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Psionics)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Psicraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Psionics)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Psicraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Psionics)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Psicraft",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Knowledge (Psionics)",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Psicraft",
+          "ranks": 1
+        }
+      }
+    ]
+  },
+  "mindspy-master-inquisitive": {
+    "id": "mindspy-master-inquisitive",
+    "name": "The Sharn Mindspy / Master Inquisitive Detective",
+    "race_id": "Human",
+    "alignment": "TN",
+    "stats": {
+      "STR": 18,
+      "DEX": 18,
+      "CON": 18,
+      "INT": 20,
+      "WIS": 20,
+      "CHA": 20
+    },
+    "skills": {
+      "Hide": 5,
+      "Move Silently": 5,
+      "Survival": 5,
+      "Listen": 5,
+      "Spot": 5,
+      "Concentration": 5,
+      "Gather Information": 6,
+      "Sense Motive": 6,
+      "Search": 6
+    },
+    "spells": [],
+    "levels": [
+      "Ranger",
+      "Ranger",
+      "Rogue",
+      "Rogue",
+      "Rogue",
+      "Rogue",
+      "Master Inquisitive",
+      "Master Inquisitive",
+      "Master Inquisitive",
+      "Master Inquisitive",
+      "Master Inquisitive",
+      "Mindspy",
+      "Mindspy",
+      "Mindspy",
+      "Mindspy",
+      "Mindspy",
+      "Darkwood Stalker",
+      "Darkwood Stalker",
+      "Darkwood Stalker",
+      "Darkwood Stalker"
+    ],
+    "feats": [
+      [
+        1,
+        "Investigate"
+      ],
+      [
+        1,
+        "Urban Tracking"
+      ],
+      [
+        3,
+        "Iron Will"
+      ],
+      [
+        6,
+        "Dodge"
+      ],
+      [
+        9,
+        "Research"
+      ],
+      [
+        12,
+        "Action Boost"
+      ],
+      [
+        15,
+        "Heroic Spirit"
+      ],
+      [
+        18,
+        "Phantom Spark"
+      ]
+    ],
+    "acquisition_events": [
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Hide",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Move Silently",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Survival",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Listen",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Spot",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 1,
+        "action": {
+          "kind": "skill",
+          "name": "Search",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Hide",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Move Silently",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Survival",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Listen",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Spot",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Concentration",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 2,
+        "action": {
+          "kind": "skill",
+          "name": "Search",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Gather Information",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Sense Motive",
+          "ranks": 4
+        }
+      },
+      {
+        "level": 3,
+        "action": {
+          "kind": "skill",
+          "name": "Search",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Gather Information",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 4,
+        "action": {
+          "kind": "skill",
+          "name": "Sense Motive",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Gather Information",
+          "ranks": 1
+        }
+      },
+      {
+        "level": 5,
+        "action": {
+          "kind": "skill",
+          "name": "Sense Motive",
+          "ranks": 1
+        }
+      }
+    ]
   }
 }

@@ -273,8 +273,9 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
         }
     }
     if show_casting {
-        out.push_str("<section><h2>One-round casting</h2>");
         let tracks=engine.pack.classes.values().filter(|class|d.level_in_class(&class.id)>0).filter(|class|engine.spell_catalog(d,&class.id).is_ok_and(|spells|spells.iter().any(|spell|spell.known && !spell.prohibited && spell.spell.eq_ignore_ascii_case("Hail of Stone")))).collect::<Vec<_>>();
+        if !tracks.is_empty() || !d.class_play.one_round_castings.is_empty() {
+        out.push_str("<section><h2>One-round casting</h2>");
         if !tracks.is_empty() {
             begin(out,id,rev,"one_round_hail_start");
             out.push_str("<label>Hail of Stone casting track<select name=\"one_round_track\">");
@@ -361,6 +362,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
             out.push_str("</details>");
         }
         out.push_str("</section>");
+        }
         out.push_str("<section id=\"resources\"><h2>Class resources</h2><p>Saved expenditure. Daily refresh does not restore weekly abilities or end ongoing effects.</p>");
         let proficiencies = engine.class_proficiencies(d);
         if !proficiencies.is_empty() {
@@ -465,13 +467,24 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
             "number",
         );
         out.push_str("<button>Advance durations</button></form></section>");
-        out.push_str("<section id=\"cast\"><h2>Cast & record</h2><p>Spell slots, Sudden feats and Instant Metamagic are spent from saved resources. Workbench previews do not spend resources.</p>");
-        let tracks: std::collections::BTreeSet<_> = d
+        let castable_tracks: Vec<String> = d
             .advancement
             .iter()
             .flat_map(|f| f.lanes.iter().map(|l| l.class_id.clone()))
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .filter(|track| engine.spell_catalog(d, track).is_ok())
             .collect();
-        for track in tracks {
+        let has_cast_history = !d.class_play.native_illumination.is_empty()
+            || !d.class_play.resources.slots_spent.is_empty()
+            || !d.class_play.resources.sudden_spent.is_empty()
+            || d.class_play.resources.instant_spent > 0;
+        if !castable_tracks.is_empty() || has_cast_history || !show_all {
+        out.push_str("<section id=\"cast\"><h2>Cast & record</h2><p>Spell slots, Sudden feats and Instant Metamagic are spent from saved resources. Workbench previews do not spend resources.</p>");
+        if castable_tracks.is_empty() {
+            out.push_str("<p class=\"muted\">No spellcasting tracks are active on this character.</p>");
+        }
+        for track in castable_tracks {
             let Ok(catalog) = engine.spell_catalog(d, &track) else {
                 continue;
             };
@@ -558,13 +571,11 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
             }) {
                 check(out, "Use Quick Cast (swift action)", "quick_cast");
             }
-            if engine.pack.entities.iter().any(|e| {
-                e.name.eq_ignore_ascii_case(&track)
-                    && e.metadata
-                        .class_magic
-                        .as_ref()
-                        .is_some_and(|m| m.cloaked_casting)
-            }) {
+            if engine
+                .class_magic_entity(&track)
+                .and_then(|e| e.metadata.class_magic.as_ref())
+                .is_some_and(|m| m.cloaked_casting)
+            {
                 check(
                     out,
                     "Affected foe is denied its Dexterity bonus (Cloaked Casting)",
@@ -615,6 +626,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
             "<li>Instant Metamagic: {} uses spent today</li></ul></details></section>",
             d.class_play.resources.instant_spent
         );
+        }
         if d.level_in_class("Sacred Exorcist") > 0 {
             out.push_str("<section><h2>Sacred Exorcist</h2>");
             begin(out, id, rev, "ability");

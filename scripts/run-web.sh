@@ -9,6 +9,8 @@ BIN="${PCGEN_WEB_BIN:-}"
 if [ -z "$BIN" ]; then
     if [ -x "$DIR/pcgen-web" ]; then
         BIN="$DIR/pcgen-web"
+    elif [ -x "$ROOT/dist/bin/pcgen-web" ]; then
+        BIN="$ROOT/dist/bin/pcgen-web"
     else
         BIN="$ROOT/target/release/pcgen-web"
     fi

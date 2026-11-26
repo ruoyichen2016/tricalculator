@@ -184,11 +184,12 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
         }
         out.push_str("<button>Save DR and immunity facts</button></form></details>");
     }
+    out.push_str("<details><summary>Power Attack declaration</summary>");
     begin(out, id, d.class_play.revision, "combat_power_attack");
     input(out,"Power Attack penalty (0 through actual BAB)","penalty","0","number");
     input(out,"Actual before-attack choice evidence","source","","text");
     checked(out,"Chosen before this turn's first attack roll","before_attacks",false);
-    out.push_str("<button>Record round Power Attack choice</button></form>");
+    out.push_str("<button>Record round Power Attack choice</button></form></details>");
     for (key, exposure) in d
         .class_play
         .combat_state

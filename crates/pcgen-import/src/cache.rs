@@ -1,0 +1,505 @@
+//! Transparent binary rule-pack snapshot cache (`postcard` header + `lz4_flex` + `rmp-serde`).
+//!
+//! Snapshots are disposable derived artifacts keyed by:
+//! 1. `COMPILER_FINGERPRINT`: 128-bit build-time hash of `pcgen-core`, `pcgen-formula`,
+//!    `pcgen-ir`, and `pcgen-import` sources, preventing both deserialization errors and
+//!    silent stale-lowering drift when compiler logic changes;
+//! 2. Canonical entry path and `PCGEN_DATA_REF` provenance marker;
+//! 3. Nanosecond `(length, modified_secs, modified_nanos)` stamps for every `.pcc`,
+//!    `.lst`, and `.rules.json` file in the transitive dependency graph.
+//!
+//! On header mismatch, missing/modified source file, checksum failure, or I/O error,
+//! loading falls back transparently to authoritative compilation and atomically
+//! refreshes the snapshot via temporary file + POSIX `rename`.
+
+use crate::{compile_pcc, ImportError, PccGraph};
+use pcgen_core::{CompiledRulePack, ImportReport};
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::BTreeSet,
+    fs::{self, File},
+    io::{Read, Write},
+    path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
+    time::UNIX_EPOCH,
+};
+
+const SNAPSHOT_MAGIC: &[u8; 8] = b"GLADPK01";
+const MAX_HEADER_BYTES: usize = 16 * 1024 * 1024;
+
+static TEMP_SEQ: AtomicU64 = AtomicU64::new(1);
+
+/// Deterministic 128-bit source fingerprint of the compiler & schema crates.
+pub const COMPILER_FINGERPRINT: &str = env!("GLADIUS_COMPILER_FINGERPRINT");
+
+/// Metadata stamp of one source file participating in a compiled rule pack.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DepStamp {
+    pub path: String,
+    pub length: u64,
+    pub modified_secs: i64,
+    pub modified_nanos: u32,
+}
+
+impl DepStamp {
+    pub fn capture(path: &Path) -> Result<Self, std::io::Error> {
+        let meta = fs::metadata(path)?;
+        let modified = meta.modified()?;
+        let (modified_secs, modified_nanos) = match modified.duration_since(UNIX_EPOCH) {
+            Ok(dur) => (dur.as_secs() as i64, dur.subsec_nanos()),
+            Err(err) => {
+                let dur = err.duration();
+                (-(dur.as_secs() as i64), dur.subsec_nanos())
+            }
+        };
+        Ok(Self {
+            path: path.to_string_lossy().into_owned(),
+            length: meta.len(),
+            modified_secs,
+            modified_nanos,
+        })
+    }
+
+    pub fn is_current(&self) -> bool {
+        Self::capture(Path::new(&self.path)).ok().as_ref() == Some(self)
+    }
+}
+
+/// Checks whether every recorded dependency file still matches its captured size and mtime.
+pub fn dependencies_current(deps: &[DepStamp]) -> bool {
+    !deps.is_empty() && deps.iter().all(DepStamp::is_current)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct SnapshotHeader {
+    compiler_fingerprint: String,
+    canonical_entry: String,
+    data_ref_env: String,
+    is_native_json: bool,
+    dependencies: Vec<DepStamp>,
+    payload_checksum: u64,
+}
+
+#[derive(Serialize)]
+struct SnapshotPayloadRef<'a> {
+    pack: &'a CompiledRulePack,
+    report: &'a ImportReport,
+}
+
+#[derive(Deserialize)]
+struct SnapshotPayload {
+    pack: CompiledRulePack,
+    report: ImportReport,
+}
+
+/// Result of loading or compiling a rule pack with dependency metadata.
+#[derive(Debug)]
+pub struct CachedLoad {
+    pub pack: CompiledRulePack,
+    pub report: ImportReport,
+    pub dependencies: Vec<DepStamp>,
+    pub cache_hit: bool,
+}
+
+fn fnv1a_64(bytes: &[u8]) -> u64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for &b in bytes {
+        hash ^= u64::from(b);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
+}
+
+fn current_data_ref_env() -> String {
+    std::env::var("PCGEN_DATA_REF")
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default()
+}
+
+/// Resolves the default on-disk snapshot directory, or `None` when disabled via
+/// `PCGEN_PACK_CACHE_DIR=off|0|false|none`.
+pub fn default_cache_dir() -> Option<PathBuf> {
+    if let Some(raw) = std::env::var_os("PCGEN_PACK_CACHE_DIR") {
+        let s = raw.to_string_lossy();
+        let trimmed = s.trim();
+        if trimmed.is_empty()
+            || matches!(
+                trimmed.to_ascii_lowercase().as_str(),
+                "0" | "off" | "false" | "none"
+            )
+        {
+            return None;
+        }
+        return Some(PathBuf::from(trimmed));
+    }
+
+    if let Ok(exe) = std::env::current_exe() {
+        for ancestor in exe.ancestors().skip(1).take(5) {
+            if ancestor.join("Cargo.toml").is_file() || ancestor.join("dist").is_dir() {
+                return Some(ancestor.join(".cache").join("rule-packs"));
+            }
+        }
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        for ancestor in cwd.ancestors().take(4) {
+            if ancestor.join("Cargo.toml").is_file() || ancestor.join("dist").is_dir() {
+                return Some(ancestor.join(".cache").join("rule-packs"));
+            }
+        }
+    }
+    Some(std::env::temp_dir().join("gladius-rule-packs"))
+}
+
+fn snapshot_file_path(cache_dir: &Path, canonical_entry: &Path) -> PathBuf {
+    let entry_str = canonical_entry.to_string_lossy();
+    let hash = fnv1a_64(entry_str.as_bytes());
+    let stem: String = canonical_entry
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("pack")
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .take(40)
+        .collect();
+    cache_dir.join(format!("{stem}-{hash:016x}.gladpack"))
+}
+
+fn try_read_snapshot(
+    cache_dir: &Path,
+    canonical_entry: &Path,
+    is_native_json: bool,
+) -> Option<CachedLoad> {
+    let file_path = snapshot_file_path(cache_dir, canonical_entry);
+    let mut file = File::open(&file_path).ok()?;
+
+    let mut prefix = [0u8; 12];
+    file.read_exact(&mut prefix).ok()?;
+    if &prefix[0..8] != SNAPSHOT_MAGIC {
+        return None;
+    }
+    let header_len = u32::from_le_bytes([prefix[8], prefix[9], prefix[10], prefix[11]]) as usize;
+    if header_len == 0 || header_len > MAX_HEADER_BYTES {
+        return None;
+    }
+
+    let mut header_bytes = vec![0u8; header_len];
+    file.read_exact(&mut header_bytes).ok()?;
+    let header: SnapshotHeader = postcard::from_bytes(&header_bytes).ok()?;
+
+    if header.compiler_fingerprint != COMPILER_FINGERPRINT
+        || header.is_native_json != is_native_json
+        || header.canonical_entry != canonical_entry.to_string_lossy()
+        || header.data_ref_env != current_data_ref_env()
+        || !dependencies_current(&header.dependencies)
+    {
+        return None;
+    }
+
+    let mut compressed = Vec::new();
+    file.read_to_end(&mut compressed).ok()?;
+    if fnv1a_64(&compressed) != header.payload_checksum {
+        return None;
+    }
+
+    let raw = lz4_flex::decompress_size_prepended(&compressed).ok()?;
+    let payload: SnapshotPayload = rmp_serde::from_slice(&raw).ok()?;
+    Some(CachedLoad {
+        pack: payload.pack,
+        report: payload.report,
+        dependencies: header.dependencies,
+        cache_hit: true,
+    })
+}
+
+fn write_snapshot_atomic(
+    cache_dir: &Path,
+    canonical_entry: &Path,
+    is_native_json: bool,
+    dependencies: &[DepStamp],
+    pack: &CompiledRulePack,
+    report: &ImportReport,
+) -> Result<(), String> {
+    let payload_ref = SnapshotPayloadRef { pack, report };
+    let raw = rmp_serde::to_vec_named(&payload_ref).map_err(|e| e.to_string())?;
+    let compressed = lz4_flex::compress_prepend_size(&raw);
+    let payload_checksum = fnv1a_64(&compressed);
+
+    let header = SnapshotHeader {
+        compiler_fingerprint: COMPILER_FINGERPRINT.to_string(),
+        canonical_entry: canonical_entry.to_string_lossy().into_owned(),
+        data_ref_env: current_data_ref_env(),
+        is_native_json,
+        dependencies: dependencies.to_vec(),
+        payload_checksum,
+    };
+    let header_bytes = postcard::to_stdvec(&header).map_err(|e| e.to_string())?;
+    let header_len = u32::try_from(header_bytes.len()).map_err(|_| "header too large")?;
+
+    fs::create_dir_all(cache_dir).map_err(|e| e.to_string())?;
+    let final_path = snapshot_file_path(cache_dir, canonical_entry);
+    let seq = TEMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let pid = std::process::id();
+    let tmp_name = format!(
+        ".{}.{pid}.{seq}.tmp",
+        final_path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("pack")
+    );
+    let tmp_path = cache_dir.join(tmp_name);
+
+    let write_res = (|| -> std::io::Result<()> {
+        let mut f = File::create(&tmp_path)?;
+        f.write_all(SNAPSHOT_MAGIC)?;
+        f.write_all(&header_len.to_le_bytes())?;
+        f.write_all(&header_bytes)?;
+        f.write_all(&compressed)?;
+        f.flush()?;
+        fs::rename(&tmp_path, &final_path)?;
+        Ok(())
+    })();
+
+    if let Err(err) = write_res {
+        let _ = fs::remove_file(&tmp_path);
+        return Err(err.to_string());
+    }
+    Ok(())
+}
+
+fn collect_pcc_dependencies(canonical_pcc: &Path) -> Result<Vec<DepStamp>, ImportError> {
+    let graph = PccGraph::load(canonical_pcc)?;
+    let mut paths = BTreeSet::from([canonical_pcc.to_path_buf()]);
+    for file in graph.files {
+        paths.insert(file.path);
+        paths.extend(file.data_files.into_iter().map(|df| df.resolved_path));
+    }
+    paths
+        .into_iter()
+        .map(|p| {
+            DepStamp::capture(&p).map_err(|source| ImportError::Io {
+                path: p,
+                source,
+            })
+        })
+        .collect()
+}
+
+fn collect_native_dependencies(canonical_json: &Path) -> Result<Vec<DepStamp>, String> {
+    let db = crate::native::read_database(canonical_json)?;
+    let base = crate::native::base_path(canonical_json, &db);
+    let graph = PccGraph::load(&base).map_err(|e| e.to_string())?;
+    let mut paths: BTreeSet<PathBuf> = crate::native::database_paths(canonical_json)?
+        .into_iter()
+        .collect();
+    for file in graph.files {
+        paths.insert(file.path);
+        paths.extend(file.data_files.into_iter().map(|df| df.resolved_path));
+    }
+    paths
+        .into_iter()
+        .map(|p| DepStamp::capture(&p).map_err(|e| format!("{}: {e}", p.display())))
+        .collect()
+}
+
+/// Loads a `.pcc` campaign from `cache_dir` when valid, or compiles from `.lst` sources
+/// and atomically updates the binary snapshot.
+pub fn compile_pcc_with_cache_dir(
+    path: impl AsRef<Path>,
+    cache_dir: Option<&Path>,
+) -> Result<CachedLoad, ImportError> {
+    let raw_path = path.as_ref();
+    let canonical = fs::canonicalize(raw_path).map_err(|source| ImportError::Io {
+        path: raw_path.to_path_buf(),
+        source,
+    })?;
+
+    if let Some(dir) = cache_dir {
+        if let Some(hit) = try_read_snapshot(dir, &canonical, false) {
+            return Ok(hit);
+        }
+    }
+
+    // Capture dependency stamps before compilation so any concurrent edit invalidates next load.
+    let dependencies = collect_pcc_dependencies(&canonical)?;
+    let (pack, report) = compile_pcc(&canonical)?;
+    if let Some(dir) = cache_dir {
+        let _ = write_snapshot_atomic(dir, &canonical, false, &dependencies, &pack, &report);
+    }
+    Ok(CachedLoad {
+        pack,
+        report,
+        dependencies,
+        cache_hit: false,
+    })
+}
+
+/// Drop-in cached equivalent of [`compile_pcc`] using [`default_cache_dir`].
+pub fn compile_pcc_cached(
+    path: impl AsRef<Path>,
+) -> Result<(CompiledRulePack, ImportReport), ImportError> {
+    let dir = default_cache_dir();
+    let loaded = compile_pcc_with_cache_dir(path, dir.as_deref())?;
+    Ok((loaded.pack, loaded.report))
+}
+
+/// Loads either a `.pcc` campaign or a native `.rules.json` database using the binary
+/// snapshot cache (including two-tier base-campaign snapshot reuse on `.rules.json` edits).
+pub fn load_or_compile_rule_source(
+    path: &Path,
+    cache_dir: Option<&Path>,
+) -> Result<CachedLoad, String> {
+    let canonical = fs::canonicalize(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let is_native = canonical
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("json"));
+
+    if !is_native {
+        return compile_pcc_with_cache_dir(&canonical, cache_dir).map_err(|e| e.to_string());
+    }
+
+    if let Some(dir) = cache_dir {
+        if let Some(hit) = try_read_snapshot(dir, &canonical, true) {
+            return Ok(hit);
+        }
+    }
+
+    let dependencies = collect_native_dependencies(&canonical)?;
+    let pack = crate::native::compile_database_with_base_loader(&canonical, |base| {
+        compile_pcc_with_cache_dir(base, cache_dir)
+            .map(|loaded| loaded.pack)
+            .map_err(|e| e.to_string())
+    })?;
+    let report = ImportReport::default();
+    if let Some(dir) = cache_dir {
+        let _ = write_snapshot_atomic(dir, &canonical, true, &dependencies, &pack, &report);
+    }
+    Ok(CachedLoad {
+        pack,
+        report,
+        dependencies,
+        cache_hit: false,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_dir(label: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "gladius-pack-cache-test-{label}-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn binary_snapshot_round_trips_losslessly_and_recovers_from_corruption() {
+        let pcc = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tests/fixtures/campaign-mini/mini.pcc");
+        let cache_dir = temp_dir("roundtrip");
+
+        let cold = compile_pcc_with_cache_dir(&pcc, Some(&cache_dir)).expect("cold compile");
+        assert!(!cold.cache_hit);
+
+        let warm = compile_pcc_with_cache_dir(&pcc, Some(&cache_dir)).expect("warm load");
+        assert!(warm.cache_hit);
+        assert_eq!(cold.pack, warm.pack, "cached CompiledRulePack must equal fresh compilation");
+        assert_eq!(cold.report, warm.report, "cached ImportReport must equal fresh compilation");
+
+        // Corrupt the payload bytes and verify transparent fallback & self-healing.
+        let canonical = fs::canonicalize(&pcc).unwrap();
+        let snap_path = snapshot_file_path(&cache_dir, &canonical);
+        let mut bytes = fs::read(&snap_path).unwrap();
+        let last = bytes.len() - 1;
+        bytes[last] ^= 0xff;
+        fs::write(&snap_path, &bytes).unwrap();
+
+        let healed = compile_pcc_with_cache_dir(&pcc, Some(&cache_dir)).expect("healed compile");
+        assert!(!healed.cache_hit, "corrupt payload must miss and recompile transparently");
+        assert_eq!(cold.pack, healed.pack);
+
+        let warm_again =
+            compile_pcc_with_cache_dir(&pcc, Some(&cache_dir)).expect("warm after heal");
+        assert!(warm_again.cache_hit);
+
+        let _ = fs::remove_dir_all(&cache_dir);
+    }
+
+    #[test]
+    fn dependency_modification_and_fingerprint_mismatch_invalidate_snapshot() {
+        let work = temp_dir("invalidation");
+        let data_dir = work.join("data");
+        let cache_dir = work.join("cache");
+        fs::create_dir_all(&data_dir).unwrap();
+
+        let src_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tests/fixtures/campaign-mini");
+        for entry in fs::read_dir(&src_dir).unwrap() {
+            let entry = entry.unwrap();
+            if entry.path().is_file() {
+                fs::copy(entry.path(), data_dir.join(entry.file_name())).unwrap();
+            }
+        }
+
+        let pcc = data_dir.join("mini.pcc");
+        let first = compile_pcc_with_cache_dir(&pcc, Some(&cache_dir)).unwrap();
+        assert!(!first.cache_hit);
+        let hit = compile_pcc_with_cache_dir(&pcc, Some(&cache_dir)).unwrap();
+        assert!(hit.cache_hit);
+
+        // Append a trailing comment to a referenced .lst file -> size changes -> must invalidate!
+        let lst = first
+            .dependencies
+            .iter()
+            .find(|d| d.path.ends_with(".lst"))
+            .map(|d| PathBuf::from(&d.path))
+            .expect("at least one .lst dependency");
+        let mut lst_text = fs::read_to_string(&lst).unwrap();
+        lst_text.push_str("\n# cache invalidation probe\n");
+        fs::write(&lst, lst_text).unwrap();
+
+        let after_edit = compile_pcc_with_cache_dir(&pcc, Some(&cache_dir)).unwrap();
+        assert!(
+            !after_edit.cache_hit,
+            "modifying any transitive .lst dependency must invalidate the snapshot"
+        );
+
+        let _ = fs::remove_dir_all(&work);
+    }
+
+    #[test]
+    fn native_rules_json_snapshot_round_trips_with_two_tier_base_cache() {
+        let rules_json = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../data/rules/rainbow-warweaver.rules.json");
+        if !rules_json.exists() {
+            return;
+        }
+        let base_pcc = crate::native::read_database(&rules_json)
+            .ok()
+            .map(|db| crate::native::base_path(&rules_json, &db));
+        if base_pcc.is_none_or(|p| !p.exists()) {
+            return;
+        }
+
+        let cache_dir = temp_dir("native-rules");
+        let cold =
+            load_or_compile_rule_source(&rules_json, Some(&cache_dir)).expect("cold native load");
+        assert!(!cold.cache_hit);
+
+        let warm =
+            load_or_compile_rule_source(&rules_json, Some(&cache_dir)).expect("warm native load");
+        assert!(warm.cache_hit);
+        assert_eq!(cold.pack, warm.pack);
+
+        let _ = fs::remove_dir_all(&cache_dir);
+    }
+}

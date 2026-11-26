@@ -45,6 +45,27 @@ impl BuildAudit {
         }
         DecisionStatus::Satisfied
     }
+    /// Status across all checked character/history steps, excluding the global
+    /// row-0 engine `Coverage` scope disclaimer so clean builds do not display
+    /// `Not Implemented` as their primary badge.
+    pub fn verified_status(&self) -> DecisionStatus {
+        for status in [
+            DecisionStatus::Failed,
+            DecisionStatus::MissingEvidence,
+            DecisionStatus::NeedsRuling,
+            DecisionStatus::NotImplemented,
+        ] {
+            if self
+                .decisions
+                .iter()
+                .filter(|d| !(d.level == 0 && d.subject == "Coverage"))
+                .any(|d| d.status == status)
+            {
+                return status;
+            }
+        }
+        DecisionStatus::Satisfied
+    }
 }
 fn decision(
     level: u32,
@@ -155,18 +176,33 @@ fn requirement_label(pre: &Predicate) -> String {
 impl Engine {
     fn acquisition_entity(&self, name: &str, feat: bool) -> Option<&CompiledEntity> {
         let base = name.split_once(" (").map(|(base, _)| base).unwrap_or(name);
-        self.pack.entities.iter().find(|e| {
-            let category = if feat {
-                e.category == pcgen_core::EntityCategory::Feat
-                    || (e.category == pcgen_core::EntityCategory::Ability
-                        && e.ability_category
-                            .as_deref()
-                            .is_some_and(|c| c.eq_ignore_ascii_case("FEAT")))
-            } else {
-                e.category == pcgen_core::EntityCategory::Class
-            };
-            category && (e.name.eq_ignore_ascii_case(name) || e.name.eq_ignore_ascii_case(base))
-        })
+        let index = crate::effects::pack_effect_index(&self.pack);
+        let mut candidates = Vec::new();
+        if let Some(list) = index.by_name.get(&crate::effects::normalized(name)) {
+            candidates.extend(list.iter().copied());
+        }
+        if base != name {
+            if let Some(list) = index.by_name.get(&crate::effects::normalized(base)) {
+                candidates.extend(list.iter().copied());
+            }
+        }
+        candidates.sort_unstable();
+        candidates.dedup();
+        candidates
+            .into_iter()
+            .filter_map(|idx| self.pack.entities.get(idx))
+            .find(|e| {
+                let category = if feat {
+                    e.category == pcgen_core::EntityCategory::Feat
+                        || (e.category == pcgen_core::EntityCategory::Ability
+                            && e.ability_category
+                                .as_deref()
+                                .is_some_and(|c| c.eq_ignore_ascii_case("FEAT")))
+                } else {
+                    e.category == pcgen_core::EntityCategory::Class
+                };
+                category && (e.name.eq_ignore_ascii_case(name) || e.name.eq_ignore_ascii_case(base))
+            })
     }
     fn requirements_at(
         &self,
@@ -272,12 +308,9 @@ impl Engine {
             )];
         };
         let mut out = self.requirements_at(d, entity, level, complete);
-        let repeatable = self
-            .pack
-            .abilities
-            .values()
-            .find(|a| a.name.eq_ignore_ascii_case(&entity.name))
-            .is_some_and(|a| a.multi == Some(true));
+        let repeatable = crate::effects::pack_effect_index(&self.pack)
+            .multi_ability_names
+            .contains(&entity.name.to_ascii_lowercase());
         if !repeatable
             && d.abilities
                 .iter()
@@ -351,11 +384,29 @@ impl Engine {
                 None,
             ));
         }
-        if let Some(race_entity) = self.pack.entities.iter().find(|e| {
-            e.category == pcgen_core::EntityCategory::Race
-                && (e.id.key.eq_ignore_ascii_case(&d.race_id)
-                    || e.name.eq_ignore_ascii_case(&d.race_id))
-        }) {
+        let pack_index = crate::effects::pack_effect_index(&self.pack);
+        let find_identity_entity = |category: pcgen_core::EntityCategory, ident: &str| {
+            let norm = crate::effects::normalized(ident);
+            let mut idxs = Vec::new();
+            if let Some(list) = pack_index.by_key.get(&norm) {
+                idxs.extend(list.iter().copied());
+            }
+            if let Some(list) = pack_index.by_name.get(&norm) {
+                idxs.extend(list.iter().copied());
+            }
+            idxs.sort_unstable();
+            idxs.dedup();
+            idxs.into_iter()
+                .filter_map(|idx| self.pack.entities.get(idx))
+                .find(|e| {
+                    e.category == category
+                        && (e.id.key.eq_ignore_ascii_case(ident)
+                            || e.name.eq_ignore_ascii_case(ident))
+                })
+        };
+        if let Some(race_entity) =
+            find_identity_entity(pcgen_core::EntityCategory::Race, &d.race_id)
+        {
             out.decisions.extend(self.requirements_at(
                 d,
                 race_entity,
@@ -364,11 +415,9 @@ impl Engine {
             ));
         }
         for template in &d.templates {
-            if let Some(template_entity) = self.pack.entities.iter().find(|e| {
-                e.category == pcgen_core::EntityCategory::Template
-                    && (e.id.key.eq_ignore_ascii_case(template)
-                        || e.name.eq_ignore_ascii_case(template))
-            }) {
+            if let Some(template_entity) =
+                find_identity_entity(pcgen_core::EntityCategory::Template, template)
+            {
                 out.decisions.extend(self.requirements_at(
                     d,
                     template_entity,

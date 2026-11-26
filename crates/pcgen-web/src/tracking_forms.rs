@@ -560,12 +560,33 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     out.push_str("</details>");
     out.push_str("<details><summary>Feint target AC provenance</summary>");begin(out,id,d.class_play.revision,"feint_ac_provenance");
     input(out,"Registered feint target actor ID","target","","text");input(out,"Dodge AC already included in both normal/touch totals","included_dodge","0","number");input(out,"Actual complete AC component source","source","","text");checked(out,"Registered normal/touch totals contain this dodge contribution; separately derived temporary dodge effects are excluded","actual_complete_ac",false);out.push_str("<button>Record feint AC components</button></form></details>");
-    out.push_str("<details><summary>Actual psionic reserve and focus</summary>");
-    if let Some(reserve)=&d.class_play.psionic_reserve {out.push_str(&format!("<p>Actual shared reserve: {} power points, recorded at {}. {}</p>",reserve.available,reserve.seconds,super::ui::escape(&reserve.source)));}
-    out.push_str(&format!("<p>Native psionic focus recorded: {}.</p>",d.class_play.psionic_focus.is_some()));
-    if let Some(focus)=&d.class_play.psionic_focus {out.push_str(&format!("<p>Elements mantle choice for this focus: {:?}.</p>",focus.element));}
-    begin(out,id,d.class_play.revision,"psionic_reserve_record");input(out,"Actual remaining shared power points","available","0","number");input(out,"Actual reserve and prior spending/recovery evidence","source","","text");checked(out,"These power points actually remain; no recovery is requested","actual_reserve",false);out.push_str("<button>Record actual remaining reserve</button></form>");
-    begin(out,id,d.class_play.revision,"psionic_focus_gain");out.push_str("<label>Elements mantle alignment at focus gain<select name=mantle_element><option value=\"\">No Elements mantle</option><option value=air>Air</option><option value=earth>Earth</option><option value=fire>Fire</option><option value=water>Water</option></select></label>");input(out,"Concentration d20","die","","number");input(out,"Actual provoking meditation and distraction source","source","","text");checked(out,"Actual opportunity attacks and distractions are resolved and the full-round action is available","actual_context",false);out.push_str("<label>Optional pre-roll Fate granted ability<select name=fate_mantle_class><option value=\"\">Do not expend</option><option value=Ardent>Ardent Fate mantle</option><option value=\"Divine Mind\">Divine Mind Fate mantle</option></select></label><p>Requires an existing actual focus to spend and the current campaign day. Success creates a new focus; failure still spends the old focus and daily use. Clear any pending Repose declaration first.</p><button>Attempt psionic focus</button></form></details>");
+    let has_psionics = d.class_play.psionic_reserve.is_some()
+        || d.class_play.psionic_focus.is_some()
+        || d.class_levels().iter().any(|c| {
+            [
+                "Psion",
+                "Psychic Warrior",
+                "Wilder",
+                "Soulknife",
+                "Lurk",
+                "Ardent",
+                "Divine Mind",
+                "Erudite",
+            ]
+            .iter()
+            .any(|p| c.class_id.eq_ignore_ascii_case(p))
+        })
+        || d.abilities
+            .iter()
+            .any(|(_, f)| f.contains("Talent") || f.contains("Psionic"));
+    if has_psionics {
+        out.push_str("<details><summary>Actual psionic reserve and focus</summary>");
+        if let Some(reserve)=&d.class_play.psionic_reserve {out.push_str(&format!("<p>Actual shared reserve: {} power points, recorded at {}. {}</p>",reserve.available,reserve.seconds,super::ui::escape(&reserve.source)));}
+        out.push_str(&format!("<p>Native psionic focus recorded: {}.</p>",d.class_play.psionic_focus.is_some()));
+        if let Some(focus)=&d.class_play.psionic_focus {out.push_str(&format!("<p>Elements mantle choice for this focus: {:?}.</p>",focus.element));}
+        begin(out,id,d.class_play.revision,"psionic_reserve_record");input(out,"Actual remaining shared power points","available","0","number");input(out,"Actual reserve and prior spending/recovery evidence","source","","text");checked(out,"These power points actually remain; no recovery is requested","actual_reserve",false);out.push_str("<button>Record actual remaining reserve</button></form>");
+        begin(out,id,d.class_play.revision,"psionic_focus_gain");out.push_str("<label>Elements mantle alignment at focus gain<select name=mantle_element><option value=\"\">No Elements mantle</option><option value=air>Air</option><option value=earth>Earth</option><option value=fire>Fire</option><option value=water>Water</option></select></label>");input(out,"Concentration d20","die","","number");input(out,"Actual provoking meditation and distraction source","source","","text");checked(out,"Actual opportunity attacks and distractions are resolved and the full-round action is available","actual_context",false);out.push_str("<label>Optional pre-roll Fate granted ability<select name=fate_mantle_class><option value=\"\">Do not expend</option><option value=Ardent>Ardent Fate mantle</option><option value=\"Divine Mind\">Divine Mind Fate mantle</option></select></label><p>Requires an existing actual focus to spend and the current campaign day. Success creates a new focus; failure still spends the old focus and daily use. Clear any pending Repose declaration first.</p><button>Attempt psionic focus</button></form></details>");
+    }
     if d.level_in_class("Divine Mind")>0 {
         out.push_str("<details><summary>Divine Mind patron</summary>");
         let class_level=d.level_in_class("Divine Mind");
@@ -1445,6 +1466,7 @@ fn render_terrain(out: &mut String, id: &str, d: &CharacterDraft) {
         input(out,"Mandatory replacement d20","lucky_check_reroll","","number");
         out.push_str("<button>Resolve Lucky check and spend the shared daily use</button></form></details>");
     }
+    out.push_str("<details><summary>Melee modes, Weapon Finesse &amp; nonlethal wounds</summary>");
     begin(out,id,d.class_play.revision,"nonlethal_wounds");
     input(out,"Nonlethal recipient actor ID","target","self","text");
     input(out,"Current nonlethal damage total","nonlethal_total","0","number");
@@ -1474,7 +1496,9 @@ fn render_terrain(out: &mut String, id: &str, d: &CharacterDraft) {
         out.push_str(&format!("<p>Pending ordered choices for {}: {}. Supported routine endings and the tracked own-turn end clear unused sequence entries. The single-attack form with its finesse box unchecked also clears them.</p>",super::ui::escape(weapon),modes));
     }
     begin(out,id,d.class_play.revision,"melee_damage_mode");
-    out.push_str("<label>Selected melee weapon damage mode<select name=damage_mode><option value=lethal>Lethal</option><option value=nonlethal>Nonlethal</option></select></label><p>Changing the weapon's normal damage type gives -4 on the attack; Monk unarmed attacks choose either without that penalty. Lethal weapons converted to nonlethal do not gain nonlethal Sneak Attack.</p><button>Select mode for equipped melee weapon</button></form>");
+    out.push_str("<label>Selected melee weapon damage mode<select name=damage_mode><option value=lethal>Lethal</option><option value=nonlethal>Nonlethal</option></select></label><p>Changing the weapon's normal damage type gives -4 on the attack; Monk unarmed attacks choose either without that penalty. Lethal weapons converted to nonlethal do not gain nonlethal Sneak Attack.</p><button>Select mode for equipped melee weapon</button></form></details>");
+
+    out.push_str("<details><summary>Rays, Magic Missile, Shield &amp; spell resistance</summary>");
     begin(out,id,d.class_play.revision,"single_ray_deliver");
     input(out,"Visual concealment percent (0-50)","ray_visual_chance","0","number");
     out.push_str("<p>The separate concealment field below is the nonvisual or unclassified chance. Blindsight can remove the visual component only; use the highest remaining chance once.</p>");
@@ -1559,7 +1583,9 @@ fn render_terrain(out: &mut String, id: &str, d: &CharacterDraft) {
     input(out,"Recipient actor ID","target","self","text");
     input(out,"Original caster's later SR-check d20 (not needed for SR-style immunity)","restored_sr_die","","number");
     checked(out,"External recipient's SR returned on its actual next turn (self uses native turn record)","external_resistance_up",false);
-    out.push_str("<button>Resolve the single later SR chance</button></form>");
+    out.push_str("<button>Resolve the single later SR chance</button></form></details>");
+
+    out.push_str("<details><summary>Encounter familiar synchronization &amp; touch delivery</summary>");
     begin(out,id,d.class_play.revision,"encounter_familiar");
     input(out,"Master actor ID","master","self","text");
     input(out,"Familiar actor ID","familiar","","text");
@@ -1607,7 +1633,9 @@ fn render_terrain(out: &mut String, id: &str, d: &CharacterDraft) {
     input(out,"Ordinary familiar actor ID","familiar","","text");
     input(out,"Ordinary familiar HP-rule source","source","","text");
     checked(out,"This is an ordinary familiar without a guardian/improved-familiar HP exception","ordinary_confirmed",false);
-    out.push_str("<p>Record actual master/familiar HP and protections first. Maximum becomes floor(master non-temporary maximum / 2); existing missing HP and familiar temporary HP are preserved. This does not resurrect a dead actor or grant extra Constitution-based HP.</p><button>Synchronize ordinary familiar HP</button></form>");
+    out.push_str("<p>Record actual master/familiar HP and protections first. Maximum becomes floor(master non-temporary maximum / 2); existing missing HP and familiar temporary HP are preserved. This does not resurrect a dead actor or grant extra Constitution-based HP.</p><button>Synchronize ordinary familiar HP</button></form></details>");
+
+    out.push_str("<details><summary>Confusion, Brimstone &amp; blind-melee resolution</summary>");
     begin(out,id,d.class_play.revision,"confusion_cannot_act");
     checked(out,"Current forced confusion behavior cannot be carried out","required_action_impossible",false);
     out.push_str("<button>Resolve impossible confusion behavior as babbling</button></form>");
@@ -1659,7 +1687,7 @@ fn render_terrain(out: &mut String, id: &str, d: &CharacterDraft) {
     input(out,"Next blind melee target ID","target","","text");
     input(out,"Blindness concealment percentile (1-100)","blind_die","","number");
     input(out,"Blind-Fight reroll percentile if needed","blind_retry","","number");
-    out.push_str("<button>Queue next blind melee concealment rolls</button></form>");
+    out.push_str("<button>Queue next blind melee concealment rolls</button></form></details>");
     if d.level_in_class("Warlock")>0 {
         out.push_str("<details><summary>Warlock sustained invocations</summary>");
         begin(out,id,d.class_play.revision,"warlock_blast_deliver");

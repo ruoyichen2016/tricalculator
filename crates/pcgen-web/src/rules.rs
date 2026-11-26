@@ -1,89 +1,89 @@
-//! Immutable runtime packs, invalidated by their actual source dependencies.
+//! Immutable runtime packs backed by in-memory `RwLock` + persistent binary `.gladpack` snapshots,
+//! invalidated by compiler build fingerprint and transitive source file stamps.
+
 use pcgen_engine::Engine;
+use pcgen_import::{default_cache_dir, dependencies_current, load_or_compile_rule_source, DepStamp};
 use std::{
-    collections::{BTreeSet, HashMap},
+    collections::HashMap,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex},
-    time::SystemTime,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc, OnceLock, RwLock,
+    },
+    time::Instant,
 };
 
-#[derive(Clone, PartialEq, Eq)]
-struct Stamp {
-    length: u64,
-    modified: SystemTime,
+/// Cooldown window between repeated `stat()` sweeps over large (1,000+ file) `.pcc` graphs.
+const STAMP_VERIFY_COOLDOWN_MS: u64 = 2_000;
+
+fn monotonic_ms() -> u64 {
+    static EPOCH: OnceLock<Instant> = OnceLock::new();
+    let start = EPOCH.get_or_init(Instant::now);
+    start.elapsed().as_millis() as u64
 }
-fn stamp(path: &Path) -> Result<Stamp, String> {
-    let metadata =
-        std::fs::metadata(path).map_err(|error| format!("{}: {error}", path.display()))?;
-    Ok(Stamp {
-        length: metadata.len(),
-        modified: metadata.modified().map_err(|error| error.to_string())?,
-    })
-}
+
 struct Entry {
     engine: Arc<Engine>,
-    dependencies: Vec<(PathBuf, Stamp)>,
+    dependencies: Vec<DepStamp>,
+    last_verified_ms: AtomicU64,
 }
-#[derive(Default)]
+
 pub(crate) struct RuleStore {
-    entries: Mutex<HashMap<PathBuf, Entry>>,
+    entries: RwLock<HashMap<PathBuf, Arc<Entry>>>,
+    cache_dir: Option<PathBuf>,
 }
+
+impl Default for RuleStore {
+    fn default() -> Self {
+        Self {
+            entries: RwLock::new(HashMap::new()),
+            cache_dir: default_cache_dir(),
+        }
+    }
+}
+
 impl RuleStore {
     pub fn load(&self, path: &Path) -> Result<Arc<Engine>, String> {
-        let path = path.canonicalize().map_err(|error| error.to_string())?;
-        let mut entries = self
-            .entries
-            .lock()
-            .map_err(|_| "rule store lock poisoned".to_string())?;
-        if let Some(entry) = entries.get(&path) {
-            if entry
-                .dependencies
-                .iter()
-                .all(|(path, previous)| stamp(path).as_ref() == Ok(previous))
-            {
+        let canonical = path
+            .canonicalize()
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+        let now = monotonic_ms();
+
+        let cached = {
+            let entries = self
+                .entries
+                .read()
+                .map_err(|_| "rule store lock poisoned".to_string())?;
+            entries.get(&canonical).cloned()
+        };
+
+        if let Some(entry) = cached {
+            let prev = entry.last_verified_ms.load(Ordering::Relaxed);
+            if now.saturating_sub(prev) < STAMP_VERIFY_COOLDOWN_MS {
+                return Ok(entry.engine.clone());
+            }
+            if dependencies_current(&entry.dependencies) {
+                entry.last_verified_ms.store(now, Ordering::Relaxed);
                 return Ok(entry.engine.clone());
             }
         }
-        let native = path
-            .extension()
-            .is_some_and(|extension| extension == "json");
-        let base = if native {
-            let db = pcgen_import::native::read_database(&path)?;
-            pcgen_import::native::base_path(&path, &db)
-        } else {
-            path.clone()
-        };
-        let graph = pcgen_import::PccGraph::load(&base).map_err(|error| error.to_string())?;
-        let mut paths = if native {
-            pcgen_import::native::database_paths(&path)?
-                .into_iter()
-                .collect::<BTreeSet<_>>()
-        } else {
-            BTreeSet::from([path.clone()])
-        };
-        for file in graph.files {
-            paths.insert(file.path);
-            paths.extend(file.data_files.into_iter().map(|file| file.resolved_path));
-        }
-        // Capture before compilation. A concurrent edit will invalidate the next load.
-        let dependencies = paths
-            .into_iter()
-            .map(|path| stamp(&path).map(|stamp| (path, stamp)))
-            .collect::<Result<Vec<_>, _>>()?;
-        let pack = if native {
-            pcgen_import::native::compile_database(&path)?
-        } else {
-            pcgen_import::compile_pcc(&path)
-                .map_err(|error| error.to_string())?
-                .0
-        };
-        let engine = Arc::new(Engine::new(pack));
+
+        let loaded = load_or_compile_rule_source(&canonical, self.cache_dir.as_deref())?;
+        let engine = Arc::new(Engine::new(loaded.pack));
+        engine.warm_index();
+
+        let verified_at = monotonic_ms();
+        let mut entries = self
+            .entries
+            .write()
+            .map_err(|_| "rule store lock poisoned".to_string())?;
         entries.insert(
-            path,
-            Entry {
+            canonical,
+            Arc::new(Entry {
                 engine: engine.clone(),
-                dependencies,
-            },
+                dependencies: loaded.dependencies,
+                last_verified_ms: AtomicU64::new(verified_at),
+            }),
         );
         Ok(engine)
     }

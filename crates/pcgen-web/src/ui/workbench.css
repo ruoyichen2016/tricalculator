@@ -443,6 +443,10 @@ main {
 }
 
 /* Cards */
+[id] {
+  scroll-margin-top: 11.5rem;
+}
+
 section {
   position: relative;
   border: 1px solid var(--line);
@@ -450,7 +454,7 @@ section {
   border-radius: var(--radius);
   padding: var(--space);
   margin-bottom: 1.4rem;
-  scroll-margin-top: 11rem;
+  scroll-margin-top: 11.5rem;
   box-shadow: var(--shadow);
 }
 
@@ -1101,7 +1105,9 @@ details > p {
 
 /* Tables */
 .table-scroll {
-  overflow: auto;
+  overflow-x: auto;
+  overflow-y: visible;
+  -webkit-overflow-scrolling: touch;
   max-width: 100%;
   border: 1px solid var(--table-line);
   border-radius: var(--radius-md);
@@ -1116,24 +1122,53 @@ table {
   font-variant-numeric: tabular-nums;
 }
 
+table:has(th:nth-child(4)) {
+  min-width: 38rem;
+}
+
 th,
 td {
   padding: 0.7rem 0.85rem;
   text-align: left;
   vertical-align: top;
   border-bottom: 1px solid var(--table-line);
-  overflow-wrap: anywhere;
+}
+
+td {
+  overflow-wrap: break-word;
+}
+
+td summary {
+  white-space: nowrap;
 }
 
 th {
   position: sticky;
   top: 0;
-  background: color-mix(in srgb, var(--paper-2) 85%, var(--surface-solid));
+  white-space: nowrap;
+  overflow-wrap: normal;
+  background: color-mix(in srgb, var(--paper-2) 88%, var(--surface-solid));
   color: var(--ink-soft);
   font-size: 0.67rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+.class-table td:first-child,
+.audit-table td:first-child,
+.audit-table td:nth-child(3),
+.audit-table td:nth-child(4) {
+  white-space: nowrap;
+  width: 1%;
+}
+
+.audit-table td:nth-child(2) {
+  min-width: 10.5rem;
+}
+
+.class-table td:nth-child(3) {
+  min-width: 9.5rem;
 }
 
 tbody tr:last-child td {
@@ -1412,6 +1447,80 @@ li::marker {
 .library-class-links a { border-radius: var(--radius-sm); }
 .library-case-links { margin-bottom: 0; }
 
+.ability-score-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.5rem 0.9rem;
+  margin: 0.5rem 0 0.75rem;
+  grid-column: 1 / -1;
+}
+
+.directory-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  gap: 0.6rem;
+  margin: 0.75rem 0;
+}
+
+.directory-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.22rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--field-fill);
+  color: var(--ink);
+  text-decoration: none;
+  box-shadow: var(--control-shadow);
+}
+
+.directory-card strong {
+  font-size: 0.88rem;
+  color: var(--ink);
+  line-height: 1.35;
+}
+
+.directory-card small {
+  font-size: 0.76rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.directory-card:hover {
+  border-color: var(--accent);
+  background: var(--field-hover);
+  transform: translateY(-1px);
+}
+
+.directory-card[aria-current="step"],
+.directory-card[aria-current="page"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.directory-card[aria-current="step"] strong,
+.directory-card[aria-current="page"] strong {
+  color: var(--accent);
+}
+
+.case-browser {
+  margin-top: 0.5rem;
+}
+
+.claim-label {
+  display: block;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.claim-code {
+  display: inline-block;
+  margin-top: 0.15rem;
+  font-size: 0.76rem;
+}
+
 /* CSS-native popup: keeps platform keyboard, typeahead and form behavior.
    Multi-selects/listboxes and unsupported browsers retain the native UI. */
 @supports (appearance: base-select) {
@@ -1621,11 +1730,9 @@ select:open {
       box-shadow: inset 0 1px 0 var(--control-highlight);
     }
 
-    /* Blur the sticky header so scrolled cell text does not compete with labels. */
+    /* Solid-tinted sticky header avoids per-cell GPU blur compositing jank while keeping scrolled text readable. */
     th {
-      background: color-mix(in srgb, var(--paper-2) var(--table-head-alpha), transparent);
-      -webkit-backdrop-filter: blur(12px);
-      backdrop-filter: blur(12px);
+      background: color-mix(in srgb, var(--paper-2) 92%, var(--surface-solid));
     }
 
     .site-header .primary-nav {
@@ -1841,11 +1948,15 @@ nav a[aria-current="step"] { font-weight: 600; }
   .metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .stat-grid {
+  .stat-grid,
+  .ability-score-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+  [id],
   section {
-    scroll-margin-top: 1rem;
+    scroll-margin-top: 1.25rem;
+  }
+  section {
     border-radius: var(--radius-md);
   }
   .section-heading {
@@ -1883,7 +1994,8 @@ nav a[aria-current="step"] { font-weight: 600; }
   .metric strong {
     font-size: 2rem;
   }
-  .stat-grid {
+  .stat-grid,
+  .ability-score-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .section-heading {

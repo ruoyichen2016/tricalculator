@@ -76,7 +76,6 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
     {
         return;
     }
-    out.push_str("<section id=tactical-actions><h2>Tactical actions</h2>");
     for target in d.class_play.actors.keys() {
         let _ = write!(
             out,
@@ -289,7 +288,6 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
         }
         out.push_str("<button>Channel spell &amp; resolve melee</button></form>");
     }
-    out.push_str("</section>");
 }
 fn optional<T: std::str::FromStr>(
     f: &BTreeMap<String, String>,

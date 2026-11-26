@@ -34,6 +34,7 @@ pub(crate) struct PackEffectIndex {
     pub dr_bearing_entities: Vec<usize>,
     pub ability_lists: BTreeMap<String, Vec<String>>,
     pub repeatable_abilities: Vec<String>,
+    pub multi_ability_names: HashSet<String>,
     pub class_choices: BTreeMap<String, String>,
     pub class_magic_by_name: HashMap<String, usize>,
     pub class_entities: Vec<usize>,
@@ -194,6 +195,12 @@ impl PackEffectIndex {
         }
         repeatable_abilities.sort();
         repeatable_abilities.dedup();
+        let multi_ability_names: HashSet<String> = pack
+            .abilities
+            .values()
+            .filter(|ability| ability.multi == Some(true))
+            .map(|ability| ability.name.to_ascii_lowercase())
+            .collect();
         let class_choices: BTreeMap<String, String> = pack
             .classes
             .iter()
@@ -225,6 +232,7 @@ impl PackEffectIndex {
             dr_bearing_entities,
             ability_lists,
             repeatable_abilities,
+            multi_ability_names,
             class_choices,
             class_magic_by_name,
             class_entities,
@@ -491,44 +499,16 @@ impl VariableResolver for EffectState {
 }
 
 /// Apply all effects reachable from the draft.
-/// Known Druid class-ability sources; class chassis and proficiencies remain.
-fn unavailable_druid_source(draft:&CharacterDraft,key:&str)->bool {
-    if crate::druid_actions::druid_abilities_available(draft) {return false;}
-    let key=normalized(key);
-    let Some(ability)=key.strip_prefix("druid_~_") else {return false;};
-    ["nature_sense","wild_empathy","animal_companion","woodland_stride","trackless_step","resist_nature's_lure","venom_immunity","a_thousand_faces","timeless_body","spontaneous_casting"].contains(&ability)
-        || ability.starts_with("wild_shape")
+fn unavailable_cleric_grant(
+    draft: &CharacterDraft,
+    source: Option<&pcgen_core::EntityId>,
+    target: &pcgen_core::EntityId,
+) -> bool {
+    crate::native_overrides::grant_edge_retracted(draft, source, target)
 }
 
-// Retract this source edge, not a shared ability identity that another class
-// may still grant. Direct proficiency grants and the proficiency wrapper survive.
-fn unavailable_cleric_grant(draft:&CharacterDraft,source:Option<&pcgen_core::EntityId>,target:&pcgen_core::EntityId)->bool {
-    if crate::cleric_faith::active(draft) {return false;}
-    let Some(source)=source else {return false;};
-    let source=normalized(&source.key);
-    if source!="cleric" && !source.strip_prefix("cleric#").is_some_and(|level|level.parse::<u32>().is_ok()) {return false;}
-    let kind=target.entity_type.to_ascii_lowercase();
-    if matches!(kind.as_str(),"weaponprof"|"armorprof"|"shieldprof") {return false;}
-    !matches!(normalized(&target.key).as_str(),"weapon_and_armor_proficiency"|"cleric_~_weapon_and_armor_proficiency")
-}
-
-fn unavailable_class_source(pack:&CompiledRulePack,draft:&CharacterDraft,key:&str)->bool {
-    if !crate::cleric_faith::active(draft) {
-        let normalized_key=normalized(key);
-        if let Some(domain)=normalized_key.strip_prefix("cleric_domain_~_") {
-            let name=pack.domains.values().find(|definition|normalized(&definition.id)==domain || normalized(&definition.name)==domain).map(|definition|definition.name.as_str()).unwrap_or(domain);
-            if !crate::cleric_faith::independent_domain_grant(pack,draft,name) {return true;}
-        }
-    }
-    if unavailable_druid_source(draft,key) {return true;}
-    if draft.spellthief_substitutions.contains(&pcgen_core::spelltheft::SpellthiefSubstitution::Trickster)
-        && normalized(key).strip_prefix("spellthief_~_").is_some_and(|ability|ability=="trapfinding" || ability.starts_with("trapfinding_")) {return true;}
-    if draft.level_in_class("Dragon Shaman")==0 {return false;}
-    let key=normalized(key);
-    let Some(ability)=key.strip_prefix("dragon_shaman_~_").or_else(||key.strip_prefix("dragonshaman_~_")) else {return false;};
-    if crate::dragon_aura::compatible_totem(pack,draft) {return false;}
-    ["draconic_aura","draconic_adaptation","draconic_resolve","natural_armor","energy_immunity","touch_of_vitality","commune_with_dragon_spirit","draconic_wings","skill_focus"].iter().any(|name|ability==*name || ability.starts_with(&format!("{name}_")))
-        || ability.starts_with("breath_weapon")
+fn unavailable_class_source(pack: &CompiledRulePack, draft: &CharacterDraft, key: &str) -> bool {
+    crate::native_overrides::source_retracted(pack, draft, key)
 }
 
 pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectState {
@@ -852,7 +832,9 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
     }
     for &index in &initial {
         if let Some(entity) = pack.entities.get(index) {
-            if entity.id.entity_type.eq_ignore_ascii_case("domain") && !crate::cleric_faith::domain_available(pack,draft,&entity.id.key) {continue;}
+            if crate::native_overrides::domain_entity_retracted(pack, draft, &entity.id) {
+                continue;
+            }
             for bonus in &entity.metadata.weapon_bonus {
                 seed_weapon_bonus(pack, &mut weapon_proficiencies, bonus);
             }
@@ -1051,20 +1033,7 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
     // from the same seed, so an invalidated gate retracts its effects. The
     // activation signature is finite: recurrence is a rule cycle, not a reason
     // to keep adding bonuses or impose an arbitrary iteration limit.
-    if crate::dragon_aura::compatible_totem(pack,draft) {
-        let skills=draft.dragon_skill_focus.iter().filter(|(level,_)|[2,8,16].contains(level) && draft.level_in_class("Dragon Shaman")>=**level).map(|(_,skill)|skill.clone()).collect::<Vec<_>>();
-        if !skills.is_empty() {state.choice_bindings.entry("skill_focus".into()).or_default().extend(skills);}
-    }
-    for (level,record) in &draft.class_play.favored_soul_alternative_feats {
-        if [3,12].contains(level) && draft.level_in_class("Favored Soul")>=*level && record.acquisition.feat_name.eq_ignore_ascii_case("Skill Focus") {
-            if let Some(pcgen_core::tactics::ClassFeatChoice::Skill {name})=&record.acquisition.choice {
-                state.choice_bindings.entry("skill_focus".into()).or_default().push(name.clone());
-            }
-        }
-    }
-    if draft.level_in_class("Marshal") > 0 {
-        state.choice_bindings.entry("skill_focus".into()).or_default().push("Diplomacy".into());
-    }
+    crate::native_overrides::seed_skill_focus_bindings(pack, draft, &mut state.choice_bindings);
     let seed = state;
     let mut previous = seed.clone();
     let mut seen = BTreeSet::new();
@@ -1414,70 +1383,14 @@ fn apply_action(
     queued: &mut BTreeSet<usize>,
     changed: &mut bool,
 ) {
-    if source_entity.is_some_and(|source|unavailable_class_source(pack,draft,&source.key)) {return;}
-    if source_entity.is_some_and(|source|source.entity_type.eq_ignore_ascii_case("domain") && !crate::cleric_faith::domain_available(pack,draft,&source.key)) {return;}
-    if !crate::cleric_faith::active(draft) && source_entity.is_some_and(|source|normalized(&source.key)=="turn_or_rebuke_undead") {
-        let cleric_turning_variable=|name:&str|matches!(name.to_ascii_lowercase().as_str(),"turnlevelbase"|"turndamageplusbase");
-        match &effect.action {
-            EffectAction::ModifyVariable {names,..} if !names.is_empty() && names.iter().all(|name|cleric_turning_variable(name))=>return,
-            EffectAction::ModifyFormula {target,..} if cleric_turning_variable(target.strip_prefix("VAR.").unwrap_or(target))=>return,
-            _=>{},
-        }
-    }
-    if source_entity.is_some_and(|source| {
-        let key=normalized(&source.key);
-        key.starts_with("dragon_shaman_~_natural_armor") || key.starts_with("dragonshaman_~_natural_armor")
-    }) {
-        let target=match &effect.action {EffectAction::Modify {modifier}=>Some(modifier.target.as_str()),EffectAction::ModifyFormula {target,..}=>Some(target.as_str()),_=>None};
-        if target.is_some_and(|target|{let target=target.to_ascii_uppercase();target=="AC" || target.starts_with("AC.") || target=="COMBAT.AC" || target.starts_with("COMBAT.AC.")}) {return;}
-    }
-    if source_entity.is_some_and(|source|normalized(&source.key)=="ascetic_mage") {
-        let target=match &effect.action {
-            EffectAction::Modify {modifier}=>Some(modifier.target.as_str()),
-            EffectAction::ModifyFormula {target,..}=>Some(target.as_str()),
-            _=>None,
-        };
-        if target.is_some_and(|target| {
-            let target=target.to_ascii_uppercase();
-            target=="AC" || target=="COMBAT.AC" || target.starts_with("AC.") || target.starts_with("COMBAT.AC.")
-        }) {return;}
-    }
-    if source_entity.is_some_and(|source|source.key.eq_ignore_ascii_case("skill_focus"))
-        && (draft.scout_bonus_feats.iter().any(|(level,record)|draft.level_in_class("Scout")>=*level && record.feat_name.eq_ignore_ascii_case("Skill Focus"))
-            || draft.dragon_skill_focus.iter().any(|(level,_)|[2,8,16].contains(level) && draft.level_in_class("Dragon Shaman")>=*level)
-            || draft.class_play.favored_soul_alternative_feats.iter().any(|(level,record)|[3,12].contains(level) && draft.level_in_class("Favored Soul")>=*level && record.acquisition.feat_name.eq_ignore_ascii_case("Skill Focus")))
-        && !draft.abilities.iter().any(|(_,id)|id.eq_ignore_ascii_case("skill_focus") || id.eq_ignore_ascii_case("Skill Focus"))
-        && matches!(&effect.action,EffectAction::Choose {..}|EffectAction::Modify {..}|EffectAction::ModifyFormula {..}) {
-        // Each native acquisition binds its own skill; a single imported CHOOSE
-        // value cannot represent multiple independent class slots.
+    if source_entity.is_some_and(|source| unavailable_class_source(pack, draft, &source.key)) {
         return;
     }
-    // The Core I Monk speed progression is applied natively with armor/load
-    // eligibility. Keep the imported entity for identity and other grants,
-    // but do not also execute its compatibility movement formula.
-    if draft.level_in_class("Paladin")>0 && source_entity.is_some_and(|source|normalized(&source.key)=="paladin_~_divine_grace") {
-        let target=match &effect.action {
-            EffectAction::Modify {modifier}=>Some(modifier.target.as_str()),
-            EffectAction::ModifyFormula {target,..}=>Some(target.as_str()),
-            _=>None,
-        };
-        if target.is_some_and(|target|target.to_ascii_uppercase().starts_with("SAVE")) {return;}
+    if source_entity.is_some_and(|source| crate::native_overrides::domain_entity_retracted(pack, draft, source)) {
+        return;
     }
-    if source_entity.is_some_and(|source| {
-        let key=normalized(&source.key);
-        draft.level_in_class("Monk")>0 && ["monk_~_fast_movement","monk_~_ac_bonus"].contains(&key.as_str())
-            || draft.level_in_class("Barbarian")>0 && key=="barbarian_~_fast_movement"
-            || draft.level_in_class("Ninja")>0 && key=="ninja_~_ac_bonus"
-    }) {
-        let target=match &effect.action {
-            EffectAction::Modify {modifier}=>Some(modifier.target.as_str()),
-            EffectAction::ModifyFormula {target,..}=>Some(target.as_str()),
-            _=>None,
-        };
-        if target.is_some_and(|target| {
-            let upper=target.to_ascii_uppercase();
-            upper.starts_with("MOVEADD") || upper=="AC" || upper=="COMBAT.AC"
-        }) {return;}
+    if crate::native_overrides::action_suppressed(draft, source_entity, &effect.action) {
+        return;
     }
     match &effect.action {
         EffectAction::DefineVariable { name, expression } => {
@@ -1533,10 +1446,7 @@ fn apply_action(
             ..
         } => {
             for name in names {
-                if source_entity.is_some_and(|source|normalized(&source.key)=="paladin_~_turn_undead")
-                    && ["TurnLevelBase","TurnDamagePlusBase"].iter().any(|target|name.eq_ignore_ascii_case(target)) {
-                    // The native Paladin contribution is conditional on current
-                    // standing; other classes' contributions remain independent.
+                if crate::native_overrides::variable_target_suppressed(draft, source_entity, name) {
                     continue;
                 }
                 variables.bonus(
@@ -1671,36 +1581,10 @@ fn apply_choose(
     source_entity: Option<&pcgen_core::EntityId>,
     pack: &CompiledRulePack,
 ) {
-    if let (Some(entity),Some(record))=(source_entity,crate::cleric_war::active_grant(draft)) {
-        if entity.key==record.focus_feat || record.martial_feat.as_ref()==Some(&entity.key) {record_choice(state,spec,record.weapon.clone(),source_entity);}
-    }
-    if source_entity.is_some_and(|entity|entity.key.eq_ignore_ascii_case("rapid_reload")) {
-        let choices=draft.scout_bonus_feats.iter().filter(|(level,_)|draft.level_in_class("Scout")>=**level)
-            .filter_map(|(_,record)|match &record.choice {
-                Some(pcgen_core::tactics::ClassFeatChoice::Crossbow {kind}) if record.feat_name.eq_ignore_ascii_case("Rapid Reload")=>
-                    Some(format!("Crossbow ({})",match kind {pcgen_core::tactics::CrossbowKind::Hand=>"Hand",pcgen_core::tactics::CrossbowKind::Light=>"Light",pcgen_core::tactics::CrossbowKind::Heavy=>"Heavy"})),
-                _=>None,
-            }).collect::<Vec<_>>();
-        if !choices.is_empty() {
-            for choice in choices {record_choice(state,spec,choice,source_entity);}
-            return;
-        }
-    }
-    if let Some(entity)=source_entity.filter(|entity|["spell_focus","greater_spell_focus","spell focus","greater spell focus"].contains(&entity.key.to_ascii_lowercase().as_str())) {
-        let choices=draft.hexblade_bonus_feats.iter().filter(|(level,record)|[5,10,15,20].contains(level) && draft.level_in_class("Hexblade")>=**level && record.feat_id==entity.key)
-            .filter_map(|(_,record)|match &record.choice {Some(pcgen_core::tactics::ClassFeatChoice::School {name})=>Some(name.clone()),_=>None}).collect::<Vec<_>>();
-        if !choices.is_empty() {for choice in choices {record_choice(state,spec,choice,source_entity);}return;}
-    }
-    if source_entity.is_some_and(|entity|entity.key.eq_ignore_ascii_case("weapon_focus"))
-        && draft.knight_bonus_feats.iter().any(|(level,choice)|[5,10,15].contains(level) && draft.level_in_class("Knight")>=*level
-            && choice.feat==pcgen_core::tactics::KnightBonusFeat::WeaponFocusLance) {
-        record_choice(state,spec,"Lance".into(),source_entity);
-    }
-    if let Some(entity)=source_entity {
-        for (_,record) in draft.class_play.favored_soul_weapon_feats.iter().filter(|(level,record)|
-            draft.class_play.favored_soul_deitys_favor.is_none() && [3,12].contains(level) && draft.level_in_class("Favored Soul")>=**level && record.feat_id==entity.key) {
-            record_choice(state,spec,record.weapon.clone(),source_entity);
-        }
+    if crate::native_overrides::apply_native_slot_choices(draft, source_entity, |choice| {
+        record_choice(state, spec, choice, source_entity);
+    }) {
+        return;
     }
     let spec = spec.trim();
     if let Some(choice) = draft.choices.get(spec).cloned().or_else(|| {
@@ -1726,10 +1610,13 @@ fn apply_choose(
             return;
         }
     }
-    if let (Some(entity),Some(record))=(source_entity,crate::cleric_war::active_grant(draft)) {
-        if entity.key==record.focus_feat || record.martial_feat.as_ref()==Some(&entity.key) {return;}
+    if crate::native_overrides::additive_choice_satisfied(
+        draft,
+        source_entity,
+        &state.choice_bindings,
+    ) {
+        return;
     }
-    if source_entity.is_some_and(|entity|normalized(&entity.key)=="weapon_focus" && state.choice_bindings.get("weapon_focus").is_some_and(|choices|!choices.is_empty())) {return;}
     if spec.eq_ignore_ascii_case("NOCHOICE") {
         record_choice(state, spec, String::new(), source_entity);
         return;
@@ -3527,7 +3414,7 @@ fn seed_weapon_bonus(pack: &CompiledRulePack, proficiencies: &mut BTreeSet<Strin
     }
 }
 
-fn normalized(value: &str) -> String {
+pub(crate) fn normalized(value: &str) -> String {
     value.trim().to_ascii_lowercase().replace(' ', "_")
 }
 
@@ -3544,15 +3431,10 @@ fn structural_effect_skipped(
     pack: &CompiledRulePack,
     target: &str,
 ) -> bool {
-    let target = target.to_ascii_uppercase();
-    // Native Weapon Finesse resolves the chosen attack's Dexterity substitution
-    // and sourced shield penalty in weapon_finesse::attack_delta. The imported
-    // unconditional formula has no such context and must not apply it twice.
-    if source_entity.is_some_and(|id| normalized(&id.key) == "weapon_finesse")
-        && target == "COMBAT.TOHIT.FINESSEABLE"
-    {
+    if crate::native_overrides::structural_target_suppressed(source_entity, target) {
         return true;
     }
+    let target = target.to_ascii_uppercase();
     match category {
         EntityCategory::Race => target.starts_with("STAT."),
         EntityCategory::Class | EntityCategory::ClassLevel => {
