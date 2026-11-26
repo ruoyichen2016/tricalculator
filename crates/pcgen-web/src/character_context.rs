@@ -22,7 +22,23 @@ pub(super) fn load(
 }
 
 pub(super) fn classes(engine: &Engine) -> Vec<&pcgen_core::ClassDefinition> {
-    let native = engine.classes_with_magic();
+    let is_playable_class = |c: &&pcgen_core::ClassDefinition| {
+        !c.is_monster
+            && !c.name.starts_with('<')
+            && !c.name.starts_with("Ex ")
+            && !c.name.starts_with("Ex-")
+            && !c.name.starts_with("Companion (")
+            && !c.name.contains("Spells (")
+            && !c
+                .type_tags
+                .iter()
+                .any(|t| t.eq_ignore_ascii_case("Monster") || t.eq_ignore_ascii_case("MonsterProgression"))
+    };
+    let native: Vec<_> = engine
+        .classes_with_magic()
+        .into_iter()
+        .filter(is_playable_class)
+        .collect();
     if !native.is_empty() {
         return native;
     }
@@ -33,20 +49,11 @@ pub(super) fn classes(engine: &Engine) -> Vec<&pcgen_core::ClassDefinition> {
         .pack
         .classes
         .values()
+        .filter(is_playable_class)
         .filter(|c| {
-            !c.is_monster
-                && !c.name.starts_with('<')
-                && !c.name.starts_with("Ex ")
-                && !c.name.starts_with("Ex-")
-                && !c.name.starts_with("Companion (")
-                && !c.name.contains("Spells (")
-                && !c
-                    .type_tags
-                    .iter()
-                    .any(|t| t.eq_ignore_ascii_case("Monster"))
-                && (c.attack_progression != pcgen_core::AttackProgression::None
-                    || c.spellcasting_ability.is_some()
-                    || !c.level_spellcaster_advance.is_empty())
+            c.attack_progression != pcgen_core::AttackProgression::None
+                || c.spellcasting_ability.is_some()
+                || !c.level_spellcaster_advance.is_empty()
         })
         .collect()
 }

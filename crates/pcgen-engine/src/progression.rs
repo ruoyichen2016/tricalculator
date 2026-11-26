@@ -10,6 +10,116 @@ use std::collections::BTreeMap;
 
 pub use pcgen_core::domain::ClassProgression as ClassProgress;
 
+pub(crate) fn find_variant<'a>(
+    pack: &'a CompiledRulePack,
+    id: &str,
+) -> Option<&'a VariantDefinition> {
+    pack.variants.get(id).or_else(|| {
+        pack.variants
+            .iter()
+            .find(|(key, variant)| {
+                key.eq_ignore_ascii_case(id) || variant.name.eq_ignore_ascii_case(id)
+            })
+            .map(|(_, variant)| variant)
+    })
+}
+
+pub(crate) fn active_class_archetypes<'a>(
+    pack: &'a CompiledRulePack,
+    draft: &crate::CharacterDraft,
+    class_id: &str,
+) -> Vec<&'a VariantDefinition> {
+    let mut out: Vec<&'a VariantDefinition> = Vec::new();
+    for lane in draft.advancement.iter().flat_map(|f| &f.lanes) {
+        if !lane.class_id.eq_ignore_ascii_case(class_id) {
+            continue;
+        }
+        if let Some(id) = lane.archetype.as_deref() {
+            let Some(variant) = find_variant(pack, id) else {
+                continue;
+            };
+            if !variant
+                .applies_to
+                .as_deref()
+                .is_none_or(|applies| applies.eq_ignore_ascii_case(class_id))
+            {
+                continue;
+            }
+            if !out.iter().any(|existing| existing.id == variant.id) {
+                out.push(variant);
+            }
+        }
+    }
+    out
+}
+
+pub(crate) fn variants_for_class_level<'a>(
+    pack: &'a CompiledRulePack,
+    draft: &crate::CharacterDraft,
+    class_id: &str,
+    class_level: u32,
+) -> Vec<&'a VariantDefinition> {
+    let mut out = active_class_archetypes(pack, draft, class_id);
+    for lane in draft.advancement.iter().flat_map(|f| &f.lanes) {
+        if !lane.class_id.eq_ignore_ascii_case(class_id) || lane.class_level != class_level {
+            continue;
+        }
+        if let Some(id) = lane.substitution_level.as_deref() {
+            if let Some(variant) = find_variant(pack, id) {
+                if variant
+                    .applies_to
+                    .as_deref()
+                    .is_none_or(|applies| applies.eq_ignore_ascii_case(class_id))
+                    && !out.iter().any(|existing| existing.id == variant.id)
+                {
+                    out.push(variant);
+                }
+            }
+        }
+    }
+    out
+}
+
+pub(crate) fn effective_attack_progression(
+    pack: &CompiledRulePack,
+    draft: &crate::CharacterDraft,
+    class_id: &str,
+) -> Option<pcgen_core::AttackProgression> {
+    active_class_archetypes(pack, draft, class_id)
+        .into_iter()
+        .filter_map(|v| v.override_attack)
+        .last()
+}
+
+pub(crate) fn variant_adjusted_progression(
+    pack: &CompiledRulePack,
+    draft: &crate::CharacterDraft,
+    class_id: &str,
+    base: &ClassProgress,
+) -> ClassProgress {
+    let mut projected = spellthief_progression(draft, class_id, base);
+    for variant in active_class_archetypes(pack, draft, class_id) {
+        if let Some(pts) = variant.override_skill_points {
+            projected.skill_points_per_level = pts;
+            projected.first_level_skill_points =
+                pts.saturating_mul(projected.skill_multiplier.max(1)).max(1);
+        }
+        if let Some(hd) = variant.override_hit_die {
+            projected.hit_die = format!("d{hd}");
+        }
+        for skill in &variant.class_skills {
+            if !projected
+                .class_skills
+                .iter()
+                .any(|existing| existing.eq_ignore_ascii_case(skill))
+            {
+                projected.class_skills.push(skill.clone());
+            }
+        }
+    }
+    projected
+}
+
 pub(crate) fn spellthief_progression(draft:&crate::CharacterDraft,class_id:&str,base:&ClassProgress)->ClassProgress {
     let mut projected=base.clone();
     if crate::divine_mind::magic_mantle_class_skill(draft)
@@ -150,14 +260,7 @@ pub(crate) fn variants_for<'a>(
         }
     }
     ids.into_iter()
-        .filter_map(|id| {
-            pack.variants.get(id).or_else(|| {
-                pack.variants
-                    .iter()
-                    .find(|(key, _)| key.eq_ignore_ascii_case(id))
-                    .map(|(_, variant)| variant)
-            })
-        })
+        .filter_map(|id| find_variant(pack, id))
         .filter(|variant| {
             variant
                 .applies_to
@@ -178,6 +281,9 @@ pub(crate) struct ProgressSource<'a> {
 
 impl pcgen_core::ClassProgressSource for ProgressSource<'_> {
     fn base_attack_bonus(&self, class_id: &str, class_level: u32) -> Option<i32> {
+        if let Some(attack) = effective_attack_progression(self.pack, self.draft, class_id) {
+            return Some(attack.base_attack_bonus(class_level));
+        }
         crate::derived::report(
             class_value(
                 self.pack,
@@ -211,7 +317,7 @@ impl pcgen_core::ClassProgressSource for ProgressSource<'_> {
         first_level: bool,
     ) -> Option<u32> {
         find_progression(self.pack, class_id).map(|progression| {
-            let progression=spellthief_progression(self.draft,class_id,progression);
+            let progression = variant_adjusted_progression(self.pack, self.draft, class_id, progression);
             skill_points_for_level(
                 &progression,
                 find_race(self.pack, self.race_id),
@@ -222,7 +328,8 @@ impl pcgen_core::ClassProgressSource for ProgressSource<'_> {
     }
 
     fn class_skills(&self, class_id: &str) -> Option<Vec<String>> {
-        find_progression(self.pack, class_id).map(|p| spellthief_progression(self.draft,class_id,p).class_skills)
+        find_progression(self.pack, class_id)
+            .map(|p| variant_adjusted_progression(self.pack, self.draft, class_id, p).class_skills)
     }
 
     fn is_prestige(&self, class_id: &str) -> bool {

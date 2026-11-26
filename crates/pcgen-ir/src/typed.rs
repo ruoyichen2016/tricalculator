@@ -330,9 +330,24 @@ fn parse_race(record: &RawRecord) -> RaceDefinition {
         }
     }
     race.display_name = tag(record, "OUTPUTNAME").unwrap_or(&race.name).to_string();
-    race.level_adjustment = tag(record, "LEVELADJUSTMENT")
-        .and_then(|value| value.parse::<i32>().ok())
-        .unwrap_or(0);
+    let raw_la = tag(record, "LEVELADJUSTMENT").map(str::trim);
+    let has_monster_class = tag(record, "MONSTERCLASS").is_some();
+    match raw_la {
+        Some("—") | Some("-") => {
+            race.playability = pcgen_core::RacePlayability::NonPlayable;
+            race.level_adjustment = None;
+        }
+        Some(value) => {
+            race.level_adjustment = Some(value.parse::<i32>().unwrap_or(0));
+        }
+        None if has_monster_class => {
+            race.playability = pcgen_core::RacePlayability::NonPlayable;
+            race.level_adjustment = None;
+        }
+        None => {
+            race.level_adjustment = Some(0);
+        }
+    }
     race.serves_as = tag(record, "SERVESAS").and_then(|value| {
         value
             .split('|')

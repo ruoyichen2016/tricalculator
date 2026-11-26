@@ -4,6 +4,80 @@
 //! The tables below are the effective RSRD values after those conditional
 //! bonuses are accumulated.
 
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+/// Repertoire mode for a psionic manifesting class.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PsionicRepertoireMode {
+    #[default]
+    ClassList,
+    KnownList,
+    Discipline,
+    Mantle,
+}
+
+/// Declarative psionic power definition (`[[powers]]` in RAW TOML).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PowerDefinition {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub discipline: String,
+    #[serde(default)]
+    pub subdiscipline: Option<String>,
+    #[serde(default)]
+    pub descriptors: Vec<String>,
+    #[serde(default)]
+    pub classes: BTreeMap<String, u32>,
+    #[serde(default)]
+    pub display: String,
+    #[serde(default)]
+    pub manifesting_time: String,
+    #[serde(default)]
+    pub range: String,
+    #[serde(default)]
+    pub target_or_area: String,
+    #[serde(default)]
+    pub duration: String,
+    #[serde(default)]
+    pub saving_throw: Option<String>,
+    #[serde(default)]
+    pub power_resistance: bool,
+    #[serde(default)]
+    pub power_points: u32,
+    #[serde(default)]
+    pub augment: Option<String>,
+    #[serde(default)]
+    pub xp_cost: Option<String>,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub page: Option<u32>,
+}
+
+/// Declarative psionic progression metadata on `ClassMagic`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PsionicClass {
+    #[serde(default)]
+    pub ability: String,
+    #[serde(default)]
+    pub power_points_by_level: BTreeMap<String, u32>,
+    #[serde(default)]
+    pub powers_known_by_level: BTreeMap<String, u32>,
+    #[serde(default)]
+    pub max_power_level_by_level: BTreeMap<String, u32>,
+    #[serde(default)]
+    pub manifester_level_offset: u32,
+    #[serde(default)]
+    pub bonus_pp_wild_talent: bool,
+    #[serde(default)]
+    pub repertoire_mode: PsionicRepertoireMode,
+}
+
 const PSION_WILDER: [i32; 20] = [
     2, 6, 11, 17, 25, 35, 46, 58, 72, 88, 106, 126, 147, 170, 195, 221, 250, 280, 311, 343,
 ];

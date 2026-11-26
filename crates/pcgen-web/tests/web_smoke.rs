@@ -2556,3 +2556,228 @@ async fn toml_raw_profiles_governance_variants_and_character_build_work() {
 
     let _ = std::fs::remove_dir_all(characters_root);
 }
+
+#[tokio::test]
+async fn build_create_rejects_non_playable_pc_and_surfaces_validation_diagnostics() {
+    let data_root = temp_characters_root("non-playable-data");
+    let books_dir = data_root.join("books");
+    std::fs::create_dir_all(books_dir.join("test_core")).unwrap();
+    std::fs::write(
+        data_root.join("profile.toml"),
+        r#"
+format = "gladius.profile"
+id = "test_non_playable"
+title = "Test NonPlayable"
+include_tiers = ["wotc_core"]
+books_dir = "books"
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        books_dir.join("test_core/book.toml"),
+        r#"
+format = "gladius.book"
+id = "test_core"
+title = "Test Core"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_core"
+
+[[races]]
+id = "Human"
+name = "Human"
+size = "M"
+speed_feet = 30
+creature_type = "Humanoid"
+playable = true
+level_adjustment = 0
+
+[[races]]
+id = "Ogre"
+name = "Ogre"
+size = "L"
+speed_feet = 40
+creature_type = "Giant"
+playability = "non_playable"
+racial_hd = 4
+racial_hit_die = 8
+
+[[races]]
+id = "Lizardfolk"
+name = "Lizardfolk"
+size = "M"
+speed_feet = 30
+creature_type = "Humanoid"
+playability = "cohort_only"
+level_adjustment = 1
+racial_hd = 2
+racial_hit_die = 8
+
+[[classes]]
+id = "Fighter"
+name = "Fighter"
+hit_die = 10
+max_level = 20
+attack = "full"
+fortitude = "good"
+reflex = "poor"
+will = "poor"
+skill_points = 2
+"#,
+    )
+    .unwrap();
+
+    let characters_root = temp_characters_root("non-playable-chars");
+    let router = app(WebConfig {
+        data_root: data_root.clone(),
+        cohort_root: data_root.clone(),
+        characters_root: characters_root.clone(),
+    });
+
+    // 1. POST /build (op=create) rejects NonPlayable race for PC without saving.
+    let resp = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/build")
+                .header("content-type", "application/x-www-form-urlencoded")
+                .body(Body::from(
+                    "op=create&pcc=profile.toml&id=ogre-pc&name=Ogre+PC&race_id=Ogre&alignment=CN&character_type=PC&class=Fighter&hp=10&STR=16&DEX=10&CON=14&INT=8&WIS=10&CHA=8",
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+    let loc = resp.headers()["location"].to_str().unwrap().to_string();
+    assert!(loc.starts_with("/build?flash="), "unexpected redirect: {loc}");
+    let follow = router
+        .clone()
+        .oneshot(Request::builder().uri(&loc).body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let html = String::from_utf8(
+        axum::body::to_bytes(follow.into_body(), usize::MAX)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(html.contains("Not saved:"), "{html}");
+    assert!(html.contains("non-playable"), "{html}");
+    assert!(!html.contains("<script"));
+
+    let check_missing = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/characters/ogre-pc")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(check_missing.status(), StatusCode::NOT_FOUND);
+
+    // 2. POST /build (op=create) also rejects CohortOnly race for PC.
+    let cohort_resp = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/build")
+                .header("content-type", "application/x-www-form-urlencoded")
+                .body(Body::from(
+                    "op=create&pcc=profile.toml&id=liz-pc&name=Liz+PC&race_id=Lizardfolk&alignment=TN&character_type=PC&class=Fighter&hp=10&STR=14&DEX=12&CON=14&INT=10&WIS=10&CHA=10",
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(cohort_resp.status(), StatusCode::SEE_OTHER);
+    let cohort_loc = cohort_resp.headers()["location"]
+        .to_str()
+        .unwrap()
+        .to_string();
+    let cohort_follow = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(&cohort_loc)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let cohort_html = String::from_utf8(
+        axum::body::to_bytes(cohort_follow.into_body(), usize::MAX)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(cohort_html.contains("Not saved:") && cohort_html.contains("cohort-only"));
+
+    // 3. POST /build (op=create) allows NonPlayable race for NPC.
+    let npc_resp = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/build")
+                .header("content-type", "application/x-www-form-urlencoded")
+                .body(Body::from(
+                    "op=create&pcc=profile.toml&id=ogre-npc&name=Ogre+NPC&race_id=Ogre&alignment=CE&character_type=NPC&class=Fighter&hp=10&STR=18&DEX=10&CON=14&INT=8&WIS=10&CHA=8",
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(npc_resp.status(), StatusCode::SEE_OTHER);
+    assert!(npc_resp.headers()["location"]
+        .to_str()
+        .unwrap()
+        .starts_with("/build?id=ogre-npc&level=1&flash="));
+
+    // 4. If a saved PC has a NonPlayable race, GET /build?id=... surfaces engine.validate() diagnostics.
+    let ed_resp = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/editor")
+                .header("content-type", "application/x-www-form-urlencoded")
+                .body(Body::from(
+                    "id=saved-ogre-pc&name=Saved+Ogre+PC&race_id=Ogre&alignment=CN&pcc=profile.toml&revision=0&STR=16&DEX=10&CON=14&INT=8&WIS=10&CHA=8&feat_count=0&new_feat=&skill_count=0&new_skill=&choice_count=0&new_choice_key=&spell_count=0&new_spell=&equipment_count=0&new_equipment=&condition_count=0&new_condition=&air_level=",
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(ed_resp.status(), StatusCode::SEE_OTHER);
+
+    let build_get = router
+        .oneshot(
+            Request::builder()
+                .uri("/build?id=saved-ogre-pc")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(build_get.status(), StatusCode::OK);
+    let build_html = String::from_utf8(
+        axum::body::to_bytes(build_get.into_body(), usize::MAX)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(build_html.contains("Validation diagnostics"), "{build_html}");
+    assert!(build_html.contains("non-playable"), "{build_html}");
+    assert!(!build_html.contains("<script"));
+
+    let _ = std::fs::remove_dir_all(data_root);
+    let _ = std::fs::remove_dir_all(characters_root);
+}

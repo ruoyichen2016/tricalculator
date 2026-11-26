@@ -78,14 +78,21 @@ pub fn max_class_bab(
 ) -> Result<i32, FormulaError> {
     let mut best = 0;
     for entry in effective_class_levels(pack, draft) {
-        best = best.max(class_value(
-            pack,
-            &entry.class_id,
-            entry.level,
-            draft.total_level(),
-            None,
-            variables,
-        )?);
+        let bab = if let Some(atk) =
+            crate::progression::effective_attack_progression(pack, draft, &entry.class_id)
+        {
+            atk.base_attack_bonus(entry.level)
+        } else {
+            class_value(
+                pack,
+                &entry.class_id,
+                entry.level,
+                draft.total_level(),
+                None,
+                variables,
+            )?
+        };
+        best = best.max(bab);
     }
     Ok(best)
 }
@@ -140,15 +147,21 @@ fn class_bab(
     effective_class_levels(pack, draft)
         .iter()
         .try_fold(0, |total, entry| {
-            Ok(total
-                + class_value(
+            let bab = if let Some(atk) =
+                crate::progression::effective_attack_progression(pack, draft, &entry.class_id)
+            {
+                atk.base_attack_bonus(entry.level)
+            } else {
+                class_value(
                     pack,
                     &entry.class_id,
                     entry.level,
                     draft.total_level(),
                     None,
                     variables,
-                )?)
+                )?
+            };
+            Ok(total + bab)
         })
 }
 

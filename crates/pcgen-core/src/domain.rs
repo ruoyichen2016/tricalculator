@@ -163,11 +163,46 @@ pub struct CreatureTraits {
     pub subregion: Option<String>,
 }
 
+/// Playability classification for races and templates.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RacePlayability {
+    #[default]
+    Playable,
+    CohortOnly,
+    NonPlayable,
+}
+
+/// Template acquisition mode (D&D 3.5e Inherited vs Acquired).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TemplateKind {
+    #[default]
+    Inherited,
+    Acquired,
+}
+
 /// Declarative creature template definition.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct TemplateDefinition {
     pub id: String,
     pub name: String,
+    #[serde(default)]
+    pub kind: TemplateKind,
+    #[serde(default)]
+    pub playability: RacePlayability,
+    #[serde(default)]
+    pub level_adjustment: Option<i32>,
+    #[serde(default)]
+    pub ability_adjustments: BTreeMap<String, i32>,
+    #[serde(default)]
+    pub cr_adjustment: Option<i32>,
+    #[serde(default)]
+    pub racial_hd: Option<u32>,
+    #[serde(default)]
+    pub type_override: Option<String>,
+    #[serde(default)]
+    pub summary: String,
     #[serde(default)]
     pub type_tags: Vec<String>,
     #[serde(default)]
@@ -188,6 +223,14 @@ impl TemplateDefinition {
         Self {
             id: id.into(),
             name: name.into(),
+            kind: TemplateKind::default(),
+            playability: RacePlayability::default(),
+            level_adjustment: None,
+            ability_adjustments: BTreeMap::new(),
+            cr_adjustment: None,
+            racial_hd: None,
+            type_override: None,
+            summary: String::new(),
             type_tags: Vec::new(),
             traits: CreatureTraits::default(),
             hit_die_override: None,
@@ -205,7 +248,13 @@ pub struct RaceDefinition {
     #[serde(default)]
     pub display_name: String,
     #[serde(default)]
-    pub level_adjustment: i32,
+    pub playability: RacePlayability,
+    #[serde(default)]
+    pub level_adjustment: Option<i32>,
+    #[serde(default)]
+    pub racial_hd: u32,
+    #[serde(default)]
+    pub racial_hit_die: Option<u32>,
     #[serde(default)]
     pub size: String,
     #[serde(default)]
@@ -256,7 +305,10 @@ impl RaceDefinition {
             id: id.into(),
             name: name.clone(),
             display_name: name,
-            level_adjustment: 0,
+            playability: RacePlayability::Playable,
+            level_adjustment: Some(0),
+            racial_hd: 0,
+            racial_hit_die: None,
             size: "M".to_string(),
             speed_feet: 30,
             ability_adjustments: BTreeMap::new(),
@@ -621,8 +673,17 @@ pub struct EquipmentDefinition {
     pub alternate_types: Vec<String>,
     #[serde(default)]
     pub alternate_equipment_mods: Vec<String>,
+    /// Intrinsic equipment modifiers applied to this item (e.g. from TOML `equipment_mods`).
+    #[serde(default)]
+    pub equipment_mods: Vec<String>,
     #[serde(default)]
     pub base_quantity: Option<String>,
+    /// Primary special material (e.g. `Mithral`, `Adamantine`, `Cold Iron`).
+    #[serde(default)]
+    pub material: Option<String>,
+    /// Material composition notes.
+    #[serde(default)]
+    pub composition: Option<String>,
 }
 
 impl EquipmentDefinition {
@@ -652,7 +713,10 @@ impl EquipmentDefinition {
             alternate_crit_range: None,
             alternate_types: Vec::new(),
             alternate_equipment_mods: Vec::new(),
+            equipment_mods: Vec::new(),
             base_quantity: None,
+            material: None,
+            composition: None,
         }
     }
 }
@@ -757,6 +821,17 @@ pub struct EquipmentModifierDefinition {
     /// Armor type membership (`ARMORTYPE:`), e.g. `Medium|Light`.
     #[serde(default)]
     pub armor_types: Vec<String>,
+    /// Delta applied to armor maximum Dexterity bonus (e.g. Mithral `+2`).
+    #[serde(default)]
+    pub max_dex_bonus_delta: Option<i32>,
+    /// Delta applied to armor check penalty (e.g. Masterwork `+1` toward 0, Mithral `+3` toward 0).
+    #[serde(default)]
+    pub armor_check_penalty_delta: Option<i32>,
+    /// Delta applied to arcane spell failure percentage (e.g. Mithral `-10`).
+    #[serde(default)]
+    pub arcane_failure_delta: Option<i32>,
+    #[serde(default)]
+    pub summary: String,
 }
 
 impl EquipmentModifierDefinition {
@@ -774,6 +849,10 @@ impl EquipmentModifierDefinition {
             charges: None,
             traits: CreatureTraits::default(),
             armor_types: Vec::new(),
+            max_dex_bonus_delta: None,
+            armor_check_penalty_delta: None,
+            arcane_failure_delta: None,
+            summary: String::new(),
         }
     }
 }
@@ -1014,6 +1093,9 @@ pub struct CompanionModDefinition {
     /// Parsed `BONUS` rows (AC / STAT / etc.) applied to the companion.
     #[serde(default)]
     pub bonuses: Vec<CompanionBonus>,
+    /// Declarative race names allowed to match this companion modifier row.
+    #[serde(default)]
+    pub race_names: Vec<String>,
 }
 
 impl CompanionModDefinition {

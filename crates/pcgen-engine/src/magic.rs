@@ -284,6 +284,11 @@ pub(crate) fn class_magic<'a>(pack: &'a CompiledRulePack, id: &str) -> Option<&'
     pack_index
         .class_magic_by_name
         .get(&id.to_ascii_lowercase())
+        .or_else(|| {
+            pack_index
+                .class_magic_by_name
+                .get(&crate::effects::normalized(id))
+        })
         .and_then(|&idx| pack.entities[idx].metadata.class_magic.as_ref())
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -1460,7 +1465,11 @@ pub(crate) fn psionic_levels(pack: &CompiledRulePack, draft: &CharacterDraft) ->
                             .any(|value| value.to_ascii_uppercase().contains("PSIONIC"))
                 })
                 .count() as u32;
-            if class.is_psionic && !class.is_prestige {
+            let is_psionic = class.is_psionic
+                || class_magic(pack, &class.id)
+                    .and_then(|m| m.psionic.as_ref())
+                    .is_some();
+            if is_psionic && !class.is_prestige {
                 base_tracks.insert(class.id.clone(), entry.level);
             } else if psionic_advances > 0 {
                 advanced_levels += psionic_advances;

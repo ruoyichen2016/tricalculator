@@ -201,3 +201,18 @@ features = [
   { level = 4, name = "Contingent Conjuration", summary = "Prepare a summoning spell triggered automatically by a specified condition." },
   { level = 5, name = "Planar Cohort", summary = "Bind a loyal outsider cohort via Lesser Planar Ally / Planar Ally / Greater Planar Ally." },
 ]
+
+[[equipment]]
+id = "Mithral Breastplate"
+name = "Mithral Breastplate"
+cost_gp = 4200.0
+weight_lb = 15.0
+armor_bonus = 5
+max_dex_bonus = 5
+armor_check_penalty = -1
+arcane_failure_percent = 15
+type_tags = ["Armor", "Light", "Mithral"]
+material = "Mithral"
+base_item = "Breastplate"
+slot = "body"
+page = 284

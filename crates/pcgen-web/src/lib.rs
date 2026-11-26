@@ -341,7 +341,9 @@ pub struct RaceOptionDetail {
     pub speed: std::collections::BTreeMap<String, u32>,
     pub ability_adjustments: std::collections::BTreeMap<String, i32>,
     pub favored_class: Option<String>,
-    pub level_adjustment: i32,
+    pub playability: pcgen_core::RacePlayability,
+    pub level_adjustment: Option<i32>,
+    pub racial_hd: u32,
 }
 
 #[derive(Debug, Serialize)]
@@ -1557,11 +1559,13 @@ async fn pack_options(
             pack.variants
                 .values()
                 .map(|variant| {
-                    let kind = if variant.id.contains(" ~ level ") {
-                        "substitution"
-                    } else {
-                        "archetype"
-                    };
+                    let kind = variant.kind.as_deref().unwrap_or(
+                        if variant.id.contains(" ~ level ") {
+                            "substitution"
+                        } else {
+                            "archetype"
+                        },
+                    );
                     let class_features: Vec<String> = variant
                         .applies_to
                         .as_deref()
@@ -1890,7 +1894,9 @@ async fn race_search_options(
             speed: race.movement.clone(),
             ability_adjustments: race.ability_adjustments.clone(),
             favored_class: race.favored_class.clone(),
+            playability: race.playability,
             level_adjustment: race.level_adjustment,
+            racial_hd: race.racial_hd,
         })
         .collect();
     items.sort_by(|left, right| left.display_name.cmp(&right.display_name));
@@ -2081,13 +2087,7 @@ async fn preview_character(
     };
     let snapshot = engine.evaluate(&draft);
     let values = serde_json::to_value(&snapshot).expect("snapshot serialization");
-    let ecl = snapshot.total_level as i32
-        + engine
-            .pack
-            .races
-            .get(&draft.race_id)
-            .map(|race| race.level_adjustment)
-            .unwrap_or(0);
+    let ecl = engine.effective_character_level(&draft);
     Json(serde_json::json!({
         "rule_gaps": values["rule_gaps"],
         "validity": values["validity"],

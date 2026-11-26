@@ -141,6 +141,24 @@ pub struct CompiledRulePack {
     /// Formatted RAW citation keyed by `<kind>:<id>` (e.g. `class:Fighter` -> `Player's Handbook, p.37`).
     #[serde(default)]
     pub entity_citations: BTreeMap<String, String>,
+    /// Psionic power definitions (`[[powers]]` in RAW TOML).
+    #[serde(default)]
+    pub powers: BTreeMap<String, crate::psionics::PowerDefinition>,
+    /// Incarnum soulmeld definitions (`[[soulmelds]]` in RAW TOML).
+    #[serde(default)]
+    pub soulmelds: BTreeMap<String, crate::incarnum::SoulmeldDefinition>,
+    /// Invocation definitions (`[[invocations]]` in RAW TOML).
+    #[serde(default)]
+    pub invocations: BTreeMap<String, crate::warlock::InvocationDefinition>,
+    /// Pact binding vestige definitions (`[[vestiges]]` in RAW TOML).
+    #[serde(default)]
+    pub vestiges: BTreeMap<String, crate::pact_binding::VestigeDefinition>,
+    /// Shadow magic mystery definitions (`[[mysteries]]` in RAW TOML).
+    #[serde(default)]
+    pub mysteries: BTreeMap<String, crate::shadow_magic::MysteryDefinition>,
+    /// Truenaming utterance definitions (`[[utterances]]` in RAW TOML).
+    #[serde(default)]
+    pub utterances: BTreeMap<String, crate::truenaming::UtteranceDefinition>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -295,6 +295,16 @@ pub struct ClassMagic {
     pub entry_spells_any: Vec<String>,
     #[serde(default)]
     pub entry_states: Vec<String>,
+    #[serde(default)]
+    pub psionic: Option<crate::psionics::PsionicClass>,
+    #[serde(default)]
+    pub invocations: Option<crate::warlock::InvocationClass>,
+    #[serde(default)]
+    pub pact_binding: Option<crate::pact_binding::PactBindingClass>,
+    #[serde(default)]
+    pub shadow_magic: Option<crate::shadow_magic::ShadowMagicClass>,
+    #[serde(default)]
+    pub truenaming: Option<crate::truenaming::TruenamingClass>,
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

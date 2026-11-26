@@ -164,16 +164,3 @@ crit_range = 2
 wield = "OneHanded"
 proficiency = "WEAPON|Longsword"
 page = 117
-
-[[equipment]]
-id = "Mithral Breastplate"
-name = "Mithral Breastplate"
-cost_gp = 4200.0
-weight_lb = 15.0
-armor_bonus = 5
-max_dex_bonus = 5
-armor_check_penalty = -1
-arcane_failure_percent = 15
-type_tags = ["Armor", "Light", "Mithral"]
-slot = "body"
-page = 123

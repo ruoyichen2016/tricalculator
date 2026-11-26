@@ -199,7 +199,13 @@ fn render_create_form(
     }
     out.push_str("</div><button>Create character &amp; start history</button></form>");
     if let Some(e) = &engine {
-        let mut races: Vec<&str> = e.pack.races.values().map(|r| r.id.as_str()).collect();
+        let mut races: Vec<&str> = e
+            .pack
+            .races
+            .values()
+            .filter(|r| r.playability != pcgen_core::RacePlayability::NonPlayable)
+            .map(|r| r.id.as_str())
+            .collect();
         races.sort_unstable();
         races.dedup();
         super::forms::datalist(out, "create-races", races);
@@ -297,6 +303,7 @@ fn render(
         let (env, e) = character_context::load(state, &q.id)?;
         let d = &env.character;
         let audit = e.audit_build(d);
+        let validation_diagnostics = e.validate(d);
         let rev = d.class_play.revision;
         let n = if q.level == 0 {
             d.total_level().max(1)
@@ -714,6 +721,13 @@ fn render(
             );
         }
         out.push_str("<section id=\"audit\"><h2>Qualification at acquisition</h2>");
+        if !validation_diagnostics.is_empty() {
+            out.push_str("<div class=\"notice error\" role=\"alert\"><strong>Validation diagnostics</strong><ul>");
+            for diag in &validation_diagnostics {
+                let _ = write!(out, "<li>{}</li>", escape(diag));
+            }
+            out.push_str("</ul></div>");
+        }
         decisions(&mut out, &audit, Some(n));
         out.push_str("</section>");
         Ok(())
@@ -806,10 +820,35 @@ pub(super) async fn save(
                 .filter(|s| !s.is_empty())
                 .unwrap_or("PC")
                 .to_string();
+            let race_id = get("race_id")?;
+            let race_def = engine.pack.races.get(race_id).or_else(|| {
+                engine.pack.races.values().find(|r| {
+                    r.id.eq_ignore_ascii_case(race_id) || r.name.eq_ignore_ascii_case(race_id)
+                })
+            });
+            if character_type.eq_ignore_ascii_case("PC") {
+                if let Some(race) = race_def {
+                    match race.playability {
+                        pcgen_core::RacePlayability::NonPlayable => {
+                            return Err(format!(
+                                "Race '{}' is non-playable (LA: —) and cannot be used for a PC",
+                                race.name
+                            ));
+                        }
+                        pcgen_core::RacePlayability::CohortOnly => {
+                            return Err(format!(
+                                "Race '{}' is cohort-only and cannot be used for a PC",
+                                race.name
+                            ));
+                        }
+                        pcgen_core::RacePlayability::Playable => {}
+                    }
+                }
+            }
             let mut draft = CharacterDraft {
                 id: id.into(),
                 name: get("name")?.into(),
-                race_id: get("race_id")?.into(),
+                race_id: race_id.into(),
                 alignment: alignment.clone(),
                 character_type,
                 stats: stats.clone(),

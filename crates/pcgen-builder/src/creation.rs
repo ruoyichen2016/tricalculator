@@ -230,9 +230,14 @@ pub fn create_draft(
                         return Err(BuilderError::InvalidLevel(*next_level));
                     }
                 }
-                let hit_points = lane
-                    .hit_points_gained
-                    .unwrap_or_else(|| average_hit_die(pack, &class_id));
+                let hit_points = lane.hit_points_gained.unwrap_or_else(|| {
+                    average_hit_die_for_variants(
+                        pack,
+                        &class_id,
+                        lane.archetype.as_deref(),
+                        lane.substitution_level.as_deref(),
+                    )
+                });
                 let mut advancement_lane =
                     AdvancementLane::new(lane_id, class_id.clone(), *next_level, hit_points, 0);
                 if let Some(archetype) = &lane.archetype {
@@ -438,7 +443,9 @@ fn resolve_variant(
         .or_else(|| {
             pack.variants
                 .iter()
-                .find(|(key, _)| key.eq_ignore_ascii_case(value))
+                .find(|(key, variant)| {
+                    key.eq_ignore_ascii_case(value) || variant.name.eq_ignore_ascii_case(value)
+                })
                 .map(|(_, variant)| variant)
         })
         .cloned()
@@ -510,9 +517,14 @@ fn bump_class_level(
 ) -> Result<(String, u32, i32), BuilderError> {
     let class_id = canonical_class(pack, &lane.class_id)
         .ok_or_else(|| BuilderError::UnknownClass(lane.class_id.clone()))?;
-    let gained = lane
-        .hp_gained
-        .unwrap_or_else(|| average_hit_die(pack, &class_id));
+    let gained = lane.hp_gained.unwrap_or_else(|| {
+        average_hit_die_for_variants(
+            pack,
+            &class_id,
+            lane.archetype.as_deref(),
+            lane.substitution_level.as_deref(),
+        )
+    });
 
     let next_level = draft.level_in_class(&class_id) + 1;
     if pack
@@ -794,6 +806,28 @@ fn average_hit_points(pack: &CompiledRulePack, class_id: &str, level: u32) -> Ve
     } else {
         vec![average; level as usize]
     }
+}
+
+fn average_hit_die_for_variants(
+    pack: &CompiledRulePack,
+    class_id: &str,
+    archetype: Option<&str>,
+    substitution_level: Option<&str>,
+) -> i32 {
+    for id in substitution_level.into_iter().chain(archetype) {
+        if let Ok(variant) = resolve_variant(pack, id) {
+            if variant
+                .applies_to
+                .as_deref()
+                .is_none_or(|applies| applies.eq_ignore_ascii_case(class_id))
+            {
+                if let Some(hd) = variant.override_hit_die {
+                    return hd as i32 / 2 + 1;
+                }
+            }
+        }
+    }
+    average_hit_die(pack, class_id)
 }
 
 fn average_hit_die(pack: &CompiledRulePack, class_id: &str) -> i32 {

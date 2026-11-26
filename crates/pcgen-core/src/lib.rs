@@ -75,10 +75,19 @@ pub use domain::{
     AbilityCategoryDefinition, AbilityDefinition, AlignmentDefinition, AttackProgression,
     CastingType, ClassDefinition, ClassProgression, CompanionBonus, CompanionModDefinition,
     CreatureTraits, DeityDefinition, DomainDefinition, DomainSpell, EquipmentDefinition,
-    EquipmentModifierDefinition, KitDefinition, KitEntry, RaceDefinition, SaveProgression,
-    SizeDefinition, SkillDefinition, SpellDefinition, SpellPowerType, StatDefinition,
-    TemplateDefinition, TypedDefinitions,
+    EquipmentModifierDefinition, KitDefinition, KitEntry, RaceDefinition, RacePlayability,
+    SaveProgression, SizeDefinition, SkillDefinition, SpellDefinition, SpellPowerType,
+    StatDefinition, TemplateDefinition, TemplateKind, TypedDefinitions,
 };
+pub use incarnum::SoulmeldDefinition;
+pub use pact_binding::{PactBindingClass, VestigeDefinition};
+pub use psionics::{
+    ability_bonus_power_points, base_power_points, total_power_points, PowerDefinition,
+    PsionicClass, PsionicRepertoireMode,
+};
+pub use shadow_magic::{MysteryDefinition, MysteryGrade, ShadowMagicClass};
+pub use truenaming::{TruenamingClass, UtteranceDefinition, UtteranceLexicon};
+pub use warlock::{InvocationClass, InvocationDefinition};
 pub use faith::{evaluate_faith, FaithDecision};
 pub use fingerprint::{
     hash_parts, rules_fingerprint, stable_fingerprint, BuildProvenance, RuleFingerprintInput,
@@ -90,7 +99,6 @@ pub use gestalt::{
 };
 pub use identity::EntityId;
 pub use progression::SaveKind;
-pub use psionics::{ability_bonus_power_points, base_power_points, total_power_points};
 pub use rational::{Rational, RationalError};
 pub use rules::{
     normalize_size, size_at_least, size_at_most, size_rank, AlternateWeaponProfile,
@@ -122,6 +130,9 @@ pub mod combat;
 pub mod martial;
 
 pub mod incarnum;
+pub mod pact_binding;
+pub mod shadow_magic;
+pub mod truenaming;
 
 pub mod build;
 

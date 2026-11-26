@@ -41,6 +41,10 @@ fn render_book_governance(out: &mut String, engine: &Engine) {
         .iter()
         .filter(|b| b.stage == RewriteStage::Rewritten && b.active_in_profile)
         .collect();
+    let in_progress_books: Vec<_> = books
+        .iter()
+        .filter(|b| b.stage == RewriteStage::InProgress && b.active_in_profile)
+        .collect();
     let quarantined_count = books
         .iter()
         .filter(|b| !b.umbrella && !b.active_in_profile)
@@ -58,7 +62,7 @@ fn render_book_governance(out: &mut String, engine: &Engine) {
 
     let _ = write!(
         out,
-        "<section id=\"source-governance\"><div class=\"section-heading\"><div><p class=\"eyebrow\">SOURCE GOVERNANCE</p><h2>{}</h2></div><span class=\"badge\">{} active books · {} RAW TOML ready · {} isolated</span></div><p>{}</p>",
+        "<section id=\"source-governance\"><div class=\"section-heading\"><div><p class=\"eyebrow\">SOURCE GOVERNANCE</p><h2>{}</h2></div><span class=\"badge\">{} active books · {} RAW TOML ready · {} in progress · {} isolated</span></div><p>{}</p>",
         escape(
             engine
                 .pack
@@ -69,6 +73,7 @@ fn render_book_governance(out: &mut String, engine: &Engine) {
         ),
         active_books.len(),
         rewritten_books.len(),
+        in_progress_books.len(),
         quarantined_count,
         escape(policy_label),
     );
@@ -97,10 +102,16 @@ fn render_book_governance(out: &mut String, engine: &Engine) {
             .iter()
             .filter(|b| !b.umbrella && b.tier == tier && b.stage == RewriteStage::Rewritten)
             .count();
+        let in_progress_in_tier = books
+            .iter()
+            .filter(|b| !b.umbrella && b.tier == tier && b.stage == RewriteStage::InProgress)
+            .count();
         let status_note = if active_in_tier == 0 {
             "Isolated (opt-in via inclusive profile)".to_string()
         } else {
-            format!("{active_in_tier}/{total_in_tier} enabled · {ready_in_tier} RAW TOML ready")
+            format!(
+                "{active_in_tier}/{total_in_tier} enabled · {ready_in_tier} ready · {in_progress_in_tier} in progress"
+            )
         };
         let _ = write!(
             out,
@@ -118,6 +129,25 @@ fn render_book_governance(out: &mut String, engine: &Engine) {
             rewritten_books.len()
         );
         for b in &rewritten_books {
+            let _ = write!(
+                out,
+                "<li><strong>{}</strong> <span class=\"badge\">{}</span> — {} · {} authored records</li>",
+                escape(&b.title),
+                escape(b.tier.short_badge()),
+                escape(&b.publisher),
+                b.authored_entities
+            );
+        }
+        out.push_str("</ul></details>");
+    }
+
+    if !in_progress_books.is_empty() {
+        let _ = write!(
+            out,
+            "<details open><summary>In-progress RAW TOML rulebooks ({})</summary><ul>",
+            in_progress_books.len()
+        );
+        for b in &in_progress_books {
             let _ = write!(
                 out,
                 "<li><strong>{}</strong> <span class=\"badge\">{}</span> — {} · {} authored records</li>",
@@ -345,12 +375,27 @@ pub(super) async fn page(
             );
             for c in group {
                 let href = build_class_href(&q.id, &q.profile, Some(&c.id));
+                let magic_opt = engine
+                    .class_magic_entity(&c.id)
+                    .and_then(|e| e.metadata.class_magic.as_ref());
                 let sub = if let Some(stat) = &c.spellcasting_ability {
-                    format!("{:?} ({stat})", c.spell_power)
+                    if c.is_psionic || magic_opt.is_some_and(|m| m.psionic.is_some()) {
+                        format!("Psionic ({stat})")
+                    } else {
+                        format!("{:?} ({stat})", c.spell_power)
+                    }
                 } else if !c.level_spellcaster_advance.is_empty() {
                     "+Spellcasting".to_string()
-                } else if c.is_psionic {
+                } else if c.is_psionic || magic_opt.is_some_and(|m| m.psionic.is_some()) {
                     "Psionic".to_string()
+                } else if magic_opt.is_some_and(|m| m.invocations.is_some()) {
+                    "Invocations".to_string()
+                } else if magic_opt.is_some_and(|m| m.pact_binding.is_some()) {
+                    "Pact Binding".to_string()
+                } else if magic_opt.is_some_and(|m| m.shadow_magic.is_some()) {
+                    "Shadow Magic".to_string()
+                } else if magic_opt.is_some_and(|m| m.truenaming.is_some()) {
+                    "Truenaming".to_string()
                 } else {
                     format!("{:?} BAB", c.attack_progression)
                 };
@@ -385,6 +430,11 @@ pub(super) async fn page(
         };
         let has_martial = m.martial.is_some();
         let has_incarnum = m.incarnum.is_some();
+        let has_psionic = m.psionic.is_some();
+        let has_invocations = m.invocations.is_some();
+        let has_pact = m.pact_binding.is_some();
+        let has_shadow = m.shadow_magic.is_some();
+        let has_truenaming = m.truenaming.is_some();
         let tier_badge = e
             .facts
             .get("SourceTier")
@@ -470,6 +520,21 @@ pub(super) async fn page(
         if has_incarnum {
             out.push_str("<th>Incarnum progression</th>");
         }
+        if has_psionic {
+            out.push_str("<th>Psionics</th>");
+        }
+        if has_invocations {
+            out.push_str("<th>Invocations</th>");
+        }
+        if has_pact {
+            out.push_str("<th>Pact Binding</th>");
+        }
+        if has_shadow {
+            out.push_str("<th>Shadow Magic</th>");
+        }
+        if has_truenaming {
+            out.push_str("<th>Truenaming</th>");
+        }
         out.push_str("</tr></thead><tbody>");
         for level in 1..=c.max_level {
             let _ = write!(out, "<tr><td>{level}</td><td>");
@@ -538,6 +603,75 @@ pub(super) async fn page(
                             row.totem_capacity_bonus
                         );
                     }
+                } else {
+                    out.push_str("—");
+                }
+                out.push_str("</td>");
+            }
+            if let Some(psionic) = &m.psionic {
+                let key = level.to_string();
+                let pp = psionic.power_points_by_level.get(&key).copied();
+                let known = psionic.powers_known_by_level.get(&key).copied();
+                let max_p = psionic.max_power_level_by_level.get(&key).copied();
+                out.push_str("<td>");
+                if pp.is_some() || known.is_some() || max_p.is_some() {
+                    let _ = write!(
+                        out,
+                        "{} PP; {} known; max L{}",
+                        pp.unwrap_or(0),
+                        known.unwrap_or(0),
+                        max_p.unwrap_or(0)
+                    );
+                } else {
+                    out.push_str("—");
+                }
+                out.push_str("</td>");
+            }
+            if let Some(inv) = &m.invocations {
+                let key = level.to_string();
+                out.push_str("<td>");
+                if let Some(known) = inv.known_by_level.get(&key) {
+                    let grade = inv
+                        .max_grade_by_level
+                        .get(&key)
+                        .map(|g| format!("{g:?}"))
+                        .unwrap_or_else(|| "Least".into());
+                    let _ = write!(out, "{known} known ({grade})");
+                } else {
+                    out.push_str("—");
+                }
+                out.push_str("</td>");
+            }
+            if let Some(pact) = &m.pact_binding {
+                let key = level.to_string();
+                out.push_str("<td>");
+                if let Some(max_v) = pact.max_vestige_level_by_level.get(&key) {
+                    let sim = pact.simultaneous_vestiges_by_level.get(&key).copied().unwrap_or(1);
+                    let _ = write!(out, "Max L{max_v}; {sim} bound");
+                } else {
+                    out.push_str("—");
+                }
+                out.push_str("</td>");
+            }
+            if let Some(shadow) = &m.shadow_magic {
+                let key = level.to_string();
+                out.push_str("<td>");
+                if let Some(known) = shadow.mysteries_known_by_level.get(&key) {
+                    let max_m = shadow.max_mystery_level_by_level.get(&key).copied().unwrap_or(1);
+                    let _ = write!(out, "{known} mysteries (max L{max_m})");
+                } else {
+                    out.push_str("—");
+                }
+                out.push_str("</td>");
+            }
+            if let Some(tn) = &m.truenaming {
+                let key = level.to_string();
+                let em = tn.evolving_mind_known_by_level.get(&key).copied().unwrap_or(0);
+                let ct = tn.crafted_tool_known_by_level.get(&key).copied().unwrap_or(0);
+                let pm = tn.perfected_map_known_by_level.get(&key).copied().unwrap_or(0);
+                out.push_str("<td>");
+                if em + ct + pm > 0 {
+                    let _ = write!(out, "EM {em} / CT {ct} / PM {pm}");
                 } else {
                     out.push_str("—");
                 }

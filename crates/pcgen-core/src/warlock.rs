@@ -120,3 +120,48 @@ pub struct RepellingImpact {
     pub distance_die:u32,pub travelled_feet:u32,pub destination_x:i32,pub destination_y:i32,
     pub directly_away:bool,pub solid_collision:bool,pub collision_dice:Vec<u32>,
 }
+
+/// Declarative invocation definition (`[[invocations]]` in RAW TOML).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct InvocationDefinition {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub classes: Vec<String>,
+    pub grade: InvocationGrade,
+    #[serde(default)]
+    pub equivalent_level: u32,
+    #[serde(default)]
+    pub blast_shape: Option<BlastShape>,
+    #[serde(default)]
+    pub blast_essence: Option<BlastEssence>,
+    #[serde(default)]
+    pub breath_effect: bool,
+    #[serde(default)]
+    pub duration: String,
+    #[serde(default)]
+    pub saving_throw: Option<String>,
+    #[serde(default)]
+    pub spell_resistance: bool,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub page: Option<u32>,
+}
+
+/// Declarative invocation-using class progression metadata on `ClassMagic`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct InvocationClass {
+    #[serde(default)]
+    pub ability: Option<String>,
+    #[serde(default)]
+    pub known_by_level: BTreeMap<String, u32>,
+    #[serde(default)]
+    pub max_grade_by_level: BTreeMap<String, InvocationGrade>,
+    #[serde(default)]
+    pub eldritch_blast_dice_by_level: BTreeMap<String, u32>,
+    #[serde(default)]
+    pub breath_weapon_dice_by_level: BTreeMap<String, u32>,
+}

@@ -131,17 +131,17 @@ impl Engine {
             },
             NativePowerClass::DivineMind=>{
                 if !crate::divine_mind::active(d) {return Err("The selected Divine Mind class is not currently available".into());}
-                let native=self.pack.spells.values().find(|entry|entry.is_psionic && entry.name.eq_ignore_ascii_case(&definition.name)).ok_or("The original native Divine Mind psionic power definition is unavailable")?;
+                let (native_id, _) = self.find_psionic_power(&definition.name).ok_or("The original native Divine Mind psionic power definition is unavailable")?;
                 let level=d.level_in_class("Divine Mind");
                 let (slot,learned)=d.divine_mind_powers.iter().find(|(slot,known)| {
                     let acquisition=slot.checked_sub(1).and_then(|index|[5,6,8,10,12,14,16,18,20].get(index as usize).copied());
-                    known.power==native.id && known.power_level==definition.level && known.mantle.eq_ignore_ascii_case(&definition.mantle)
+                    known.power==native_id && known.power_level==definition.level && known.mantle.eq_ignore_ascii_case(&definition.mantle)
                         && known.character_level<=d.total_level() && known.acquisition_class_level<=level
                         && acquisition==Some(known.acquisition_class_level) && !known.source.trim().is_empty()
                 }).ok_or("Actually learn this power in an acquired Divine Mind known-power slot; another class's knowledge or mantle access is insufficient")?;
                 if !crate::divine_mind::mantle_granted(d,&learned.mantle) {return Err("The learned Divine Mind power's mantle is not currently acquired and available".into());}
                 let mantle=d.divine_mind_mantles.iter().find(|(level,record)|**level<=learned.acquisition_class_level && record.mantle.eq_ignore_ascii_case(&learned.mantle)).ok_or("The Divine Mind mantle must precede this known-power acquisition")?;
-                Ok((NativePowerAcquisition {native_power_id:native.id.clone(),learned_slot:*slot,mantle:learned.mantle.clone(),acquisition_class_level:learned.acquisition_class_level,character_level:learned.character_level,source:learned.source.clone(),mantle_source:mantle.1.source.clone(),learning_source:None},level.saturating_sub(4)))
+                Ok((NativePowerAcquisition {native_power_id:native_id,learned_slot:*slot,mantle:learned.mantle.clone(),acquisition_class_level:learned.acquisition_class_level,character_level:learned.character_level,source:learned.source.clone(),mantle_source:mantle.1.source.clone(),learning_source:None},level.saturating_sub(4)))
             },
             NativePowerClass::Ardent=>{
                 let level=d.level_in_class("Ardent");

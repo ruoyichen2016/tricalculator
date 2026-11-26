@@ -340,7 +340,7 @@ impl Engine {
         }
         let mantle_record=d.divine_mind_mantles.iter().find(|(_,record)|record.mantle.eq_ignore_ascii_case(mantle)).ok_or("Mantle selection unavailable")?;
         if *mantle_record.0>acquisition {return Err("This power slot precedes acquisition of the selected mantle".into());}
-        let definition=self.pack.spells.values().find(|entry|entry.is_psionic && (entry.id.eq_ignore_ascii_case(power) || entry.name.eq_ignore_ascii_case(power))).ok_or("Select a native psionic power definition; a spell or free-text power is not sufficient")?;
+        let (def_id, def_name) = self.find_psionic_power(power).ok_or("Select a native psionic power definition; a spell or free-text power is not sufficient")?;
         let list:&[(u32,&str)]=match mantle.to_ascii_lowercase().as_str() {
             "chaos"=>&[(1,"Destiny Dissonance"),(1,"Matter Agitation"),(2,"Distracting Shout"),(4,"Personality Parasite"),(5,"Catapsi"),(6,"Inconstant Location"),(8,"Chaos Fissure")],
             "communication"=>&[(1,"Attraction"),(1,"Charm, Psionic"),(1,"Missive"),(1,"Telempathic Projection"),(2,"Missive, Mass"),(2,"Suggestion, Psionic"),(2,"Tongues, Psionic"),(4,"Correspond"),(5,"Metaconcert"),(9,"Metafaculty")],
@@ -374,12 +374,12 @@ impl Engine {
             "the planes"=>&[(1,"Astral Traveler"),(3,"Astral Caravan"),(4,"Dimensional Anchor, Psionic"),(4,"Dismissal, Psionic"),(5,"Plane Shift, Psionic"),(6,"Planar Champion"),(7,"Ethereal Jaunt, Psionic"),(9,"Etherealness, Psionic")],
             _=>return Err("This mantle's primary-source native power membership has not yet been transcribed".into()),
         };
-        let power_level=list.iter().find(|(_,name)|definition.name.eq_ignore_ascii_case(name)).map(|(level,_)|*level).ok_or("The native power does not belong to the selected transcribed mantle list")?;
+        let power_level=list.iter().find(|(_,name)|def_name.eq_ignore_ascii_case(name)).map(|(level,_)|*level).ok_or("The native power does not belong to the selected transcribed mantle list")?;
         let (_,_,maximum)=pcgen_core::psionics::divine_mind_power_limits(acquisition);
         let wisdom=crate::feature_resolution::encounter_stats(d).get("WIS").copied().ok_or("Wisdom unavailable")?;
         if power_level>maximum || wisdom<10+power_level as i32 {return Err("The acquisition slot's maximum power level and actual Wisdom must permit learning this power".into());}
-        if d.divine_mind_powers.values().any(|record|record.power.eq_ignore_ascii_case(&definition.id)) {return Err("The same power cannot fill two known-power slots through different mantles".into());}
-        let mut updated=d.clone();updated.divine_mind_powers.insert(slot,pcgen_core::character::DivineMindPower {power:definition.id.clone(),mantle:mantle_record.1.mantle.clone(),power_level,acquisition_class_level:acquisition,character_level:d.total_level(),source:source.trim().into()});
+        if d.divine_mind_powers.values().any(|record|record.power.eq_ignore_ascii_case(&def_id)) {return Err("The same power cannot fill two known-power slots through different mantles".into());}
+        let mut updated=d.clone();updated.divine_mind_powers.insert(slot,pcgen_core::character::DivineMindPower {power:def_id,mantle:mantle_record.1.mantle.clone(),power_level,acquisition_class_level:acquisition,character_level:d.total_level(),source:source.trim().into()});
         updated.class_play.revision=updated.class_play.revision.checked_add(1).ok_or("Revision overflow")?;
         Ok(updated)
     }

@@ -29,11 +29,11 @@ impl Engine {
         require_source(source,actual_known)?;external_actor(d,actor)?;
         let ledger=d.class_play.power_manifester_resources.get(actor).ok_or("Register the actual manifester reserve first")?;
         if resource.trim().is_empty() || resource.len()>200 || !(1..=9).contains(&power_level) || base_cost==0 || base_cost>ledger.manifester_level {return Err("Supply a unique resource identity, actual power level 1–9 and positive sourced base PP cost within the registered manifester level".into());}
-        let definition=self.pack.spells.values().find(|entry|entry.is_psionic && (entry.id.eq_ignore_ascii_case(power) || entry.name.eq_ignore_ascii_case(power))).ok_or("Select a native psionic power definition; ordinary spells, free text and psi-like use records cannot spend this PP ledger")?;
-        if ledger.known.contains_key(resource) || ledger.known.values().any(|known|known.power==definition.id) {return Err("This power or resource identity is already registered; aliases cannot replace its original source cost or parameters".into());}
+        let (def_id, def_name)=self.find_psionic_power(power).ok_or("Select a native psionic power definition; ordinary spells, free text and psi-like use records cannot spend this PP ledger")?;
+        if ledger.known.contains_key(resource) || ledger.known.values().any(|known|known.power==def_id) {return Err("This power or resource identity is already registered; aliases cannot replace its original source cost or parameters".into());}
         let mut state=d.class_play.clone();
-        state.power_manifester_resources.get_mut(actor).ok_or("Original manifester ledger unavailable")?.known.insert(resource.into(),ManifestationPowerResource {power:definition.id.clone(),power_level,base_cost,source:source.trim().into()});
-        crate::feature_resolution::finish(state,true,vec![format!("{actor} known power {resource}: {}, level {power_level}, base {base_cost} PP. Actual class access, ability prerequisite and cost come from the recorded source because the native power catalog does not yet model them fully. No point or action is spent. Source: {source}",definition.name)])
+        state.power_manifester_resources.get_mut(actor).ok_or("Original manifester ledger unavailable")?.known.insert(resource.into(),ManifestationPowerResource {power:def_id,power_level,base_cost,source:source.trim().into()});
+        crate::feature_resolution::finish(state,true,vec![format!("{actor} known power {resource}: {def_name}, level {power_level}, base {base_cost} PP. Actual class access, ability prerequisite and cost come from the recorded source because the native power catalog does not yet model them fully. No point or action is spent. Source: {source}")])
     }
 
     pub fn consumption_aura_amount(&self,d:&CharacterDraft,actor:&str)->u32 {
@@ -55,7 +55,7 @@ impl Engine {
         let ledger=d.class_play.power_manifester_resources.get(actor).ok_or("Register the actual original manifester reserve")?;
         let power=ledger.known.get(resource).ok_or("Register the actor's actual known power resource first")?.clone();
         if crate::psionic_drain::blocked(&d.class_play,actor,resource) {return Err("This power resource is currently inaccessible through a native negative level".into());}
-        if !self.pack.spells.values().any(|entry|entry.id==power.power && entry.is_psionic) {return Err("The registered native power is no longer available".into());}
+        if self.find_psionic_power(&power.power).is_none() {return Err("The registered native power is no longer available".into());}
         let baseline_manifester_level=ledger.manifester_level;
         let negative_level_penalty=crate::necromancy::negative_levels(&d.class_play,actor).max(0) as u32;
         let manifester_level=baseline_manifester_level.saturating_sub(negative_level_penalty);

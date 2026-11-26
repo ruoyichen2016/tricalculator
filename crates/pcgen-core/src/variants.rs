@@ -281,6 +281,21 @@ pub struct VariantDefinition {
     /// True when `ADD:SPELLCASTER` advances an existing spellcasting track.
     #[serde(default)]
     pub spellcaster_advance: bool,
+    /// Variant kind (`"class_variant"`, `"acf"`, `"substitution"`, `"edition_variant"`).
+    #[serde(default)]
+    pub kind: Option<String>,
+    /// Human-readable summary of the variant.
+    #[serde(default)]
+    pub summary: String,
+    /// Hit die size override (e.g. `6` for Cloistered Cleric d6).
+    #[serde(default)]
+    pub override_hit_die: Option<u32>,
+    /// Attack progression override (e.g. `Half` for Cloistered Cleric).
+    #[serde(default)]
+    pub override_attack: Option<crate::domain::AttackProgression>,
+    /// Skill points per level override (e.g. `6` for Cloistered Cleric, `4` for Thug).
+    #[serde(default)]
+    pub override_skill_points: Option<u32>,
 }
 
 impl VariantDefinition {
@@ -295,6 +310,11 @@ impl VariantDefinition {
             bonus_tags: Vec::new(),
             effects: Vec::new(),
             spellcaster_advance: false,
+            kind: None,
+            summary: String::new(),
+            override_hit_die: None,
+            override_attack: None,
+            override_skill_points: None,
         }
     }
 

@@ -25,8 +25,8 @@ fn apply_self_track(engine:&Engine,d:&CharacterDraft,state:&mut ClassPlay,source
     if divine_mind {
         let definitions=engine.native_power_definitions()?;
         for known in d.divine_mind_powers.values().filter(|known|known.acquisition_class_level<=d.level_in_class("Divine Mind") && known.character_level<=d.total_level() && !known.source.trim().is_empty() && !blocked(state,"self",&known.power)) {
-            let native_name=engine.pack.spells.get(&known.power).map(|power|power.name.as_str());
-            let cost=definitions.iter().find(|definition|Some(definition.name.as_str())==native_name).map(|definition|definition.base_cost)
+            let native_name=engine.find_psionic_power(&known.power).map(|(_, name)| name);
+            let cost=definitions.iter().find(|definition|native_name.as_deref()==Some(definition.name.as_str())).map(|definition|definition.base_cost)
                 .or_else(||state.divine_mind_power_costs.get(&known.power).map(|cost|cost.points));
             accessible.insert(known.power.clone(),(known.power_level,cost));
         }
@@ -78,8 +78,8 @@ pub(crate) fn apply_one(engine:&Engine,d:&CharacterDraft,state:&mut ClassPlay,ta
 impl Engine {
     pub fn record_divine_mind_power_cost(&self,d:&CharacterDraft,power:&str,points:u32,source:&str)->Result<PlayResult,String> {
         if !(1..=1000).contains(&points) || source.trim().is_empty() || source.len()>1000 || !d.divine_mind_powers.values().any(|known|known.power==power) {return Err("Record an actually learned Divine Mind power ID, bounded base PP cost and primary source".into());}
-        let definition=self.pack.spells.get(power).ok_or("Native learned power definition unavailable")?;
-        if self.native_power_definitions()?.iter().any(|native|native.name.eq_ignore_ascii_case(&definition.name) && native.base_cost!=points) {return Err("Recorded cost contradicts the existing native power definition".into());}
+        let (_, def_name)=self.find_psionic_power(power).ok_or("Native learned power definition unavailable")?;
+        if self.native_power_definitions()?.iter().any(|native|native.name.eq_ignore_ascii_case(&def_name) && native.base_cost!=points) {return Err("Recorded cost contradicts the existing native power definition".into());}
         if d.class_play.divine_mind_power_costs.contains_key(power) {return Err("Cost already recorded; source corrections require separate history handling".into());}
         let mut state=d.class_play.clone();state.divine_mind_power_costs.insert(power.into(),pcgen_core::class_play::LurkPowerCost {points,source:source.trim().into()});
         crate::feature_resolution::finish(state,true,vec![format!("Divine Mind learned power {power}: base {points} PP recorded; no access or recovery granted. Source: {source}")])

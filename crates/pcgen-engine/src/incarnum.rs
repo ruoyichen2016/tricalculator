@@ -158,14 +158,24 @@ impl Engine {
                 s.errors
                     .push(format!("{chakra}: more than one soulmeld bound"));
             }
-            let allowed = match meld.as_str() {
-                "Blink Shirt" => ["Totem", "Heart"].as_slice(),
-                "Wormtail Belt" => ["Totem", "Waist"].as_slice(),
-                "Totem Avatar" => ["Totem", "Arms", "Feet", "Heart", "Shoulders"].as_slice(),
-                "Girallon Arms" => ["Totem", "Arms"].as_slice(),
-                _ => [].as_slice(),
+            let allowed_dynamic = if !self.pack.soulmelds.is_empty() {
+                self.pack
+                    .soulmelds
+                    .values()
+                    .find(|def| def.id.eq_ignore_ascii_case(meld) || def.name.eq_ignore_ascii_case(meld))
+                    .map(|def| def.chakras.iter().any(|c| c.eq_ignore_ascii_case(chakra)))
+                    .unwrap_or(false)
+            } else {
+                let allowed = match meld.as_str() {
+                    "Blink Shirt" => ["Totem", "Heart"].as_slice(),
+                    "Wormtail Belt" => ["Totem", "Waist"].as_slice(),
+                    "Totem Avatar" => ["Totem", "Arms", "Feet", "Heart", "Shoulders"].as_slice(),
+                    "Girallon Arms" => ["Totem", "Arms"].as_slice(),
+                    _ => [].as_slice(),
+                };
+                allowed.contains(&chakra.as_str())
             };
-            if !allowed.contains(&chakra.as_str()) {
+            if !allowed_dynamic {
                 s.errors.push(format!("{meld} cannot bind to {chakra}"));
             }
             // These high-level effects need dedicated resolvers; never silently treat them as Totem.
@@ -176,7 +186,15 @@ impl Engine {
             }
         }
         for name in &shaped {
-            if !CASE_SOULMELDS.contains(&name.as_str()) {
+            let known_soulmeld = if !self.pack.soulmelds.is_empty() {
+                self.pack
+                    .soulmelds
+                    .values()
+                    .any(|def| def.id.eq_ignore_ascii_case(name) || def.name.eq_ignore_ascii_case(name))
+            } else {
+                CASE_SOULMELDS.contains(&name.as_str())
+            };
+            if !known_soulmeld {
                 s.errors.push(format!("Unsupported soulmeld: {name}"));
                 continue;
             }

@@ -289,6 +289,12 @@ pub fn lower_records(
         edition_variants: Vec::new(),
         entity_books: Default::default(),
         entity_citations: Default::default(),
+        powers: Default::default(),
+        soulmelds: Default::default(),
+        invocations: Default::default(),
+        vestiges: Default::default(),
+        mysteries: Default::default(),
+        utterances: Default::default(),
     };
     let report = ImportReport {
         coverage,

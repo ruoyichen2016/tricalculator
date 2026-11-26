@@ -123,6 +123,10 @@ impl PackEffectIndex {
             }
             if entity.metadata.class_magic.is_some() {
                 class_magic_by_name.insert(entity.name.to_ascii_lowercase(), index);
+                class_magic_by_name
+                    .entry(entity.id.key.to_ascii_lowercase())
+                    .or_insert(index);
+                class_magic_by_name.entry(nkey.clone()).or_insert(index);
             }
             if !entity.traits.damage_reduction.is_empty() {
                 dr_bearing_entities.push(index);
@@ -586,17 +590,30 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
                 .push(spell.level);
         }
     }
-    let race_creature_type = if draft.class_play.necromancy.lich {
+    let race = pack.races.get(&draft.race_id);
+    let mut templates: BTreeSet<String> = race
+        .map(|race| race.templates.clone())
+        .unwrap_or_default()
+        .into_iter()
+        .map(|name| name.to_ascii_lowercase())
+        .collect();
+    templates.extend(draft.templates.iter().map(|name| name.to_ascii_lowercase()));
+
+    let find_template = |name: &str| {
+        pack.templates.get(name).or_else(|| {
+            pack.templates
+                .values()
+                .find(|template| template.id.eq_ignore_ascii_case(name))
+        })
+    };
+
+    let mut race_creature_type = if draft.class_play.necromancy.lich {
         Some("undead".into())
     } else {
-        pack.races
-            .get(&draft.race_id)
-            .and_then(|race| race.traits.race_type.clone())
+        race.and_then(|race| race.traits.race_type.clone())
             .map(|kind| kind.to_ascii_lowercase())
     };
-    let race_subtypes = pack
-        .races
-        .get(&draft.race_id)
+    let mut race_subtypes: Vec<String> = race
         .map(|race| {
             race.traits
                 .subtypes
@@ -605,6 +622,30 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
                 .collect()
         })
         .unwrap_or_default();
+    if !draft.class_play.necromancy.lich {
+        for name in race
+            .map(|race| race.templates.as_slice())
+            .unwrap_or_default()
+            .iter()
+            .chain(draft.templates.iter())
+        {
+            if let Some(template) = find_template(name) {
+                if let Some(kind) = template
+                    .type_override
+                    .as_deref()
+                    .or(template.traits.race_type.as_deref())
+                {
+                    race_creature_type = Some(kind.to_ascii_lowercase());
+                }
+                for sub in &template.traits.subtypes {
+                    let sub_lower = sub.to_ascii_lowercase();
+                    if !race_subtypes.contains(&sub_lower) {
+                        race_subtypes.push(sub_lower);
+                    }
+                }
+            }
+        }
+    }
     let class_levels = character_class_levels(pack, draft);
     // `PRESPELLCAST:TYPE=` asks about the character's own classes' `SpellType`
     // facts, so it cannot be answered from `class_traits`, which holds every class
@@ -644,26 +685,38 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
     ) = derive_spellcasting_prereq(pack, draft);
     for (name, level) in crate::magic::psionic_levels(pack, draft) {
         let class = &pack.classes[&name];
-        let key = name.to_ascii_lowercase();
-        let grade = match key.as_str() {
-            "psion" | "wilder" | "erudite" | "ardent" => ((level + 1) / 2).min(9),
-            "psychic warrior" | "lurk" => ((level + 2) / 3).min(6),
-            "divine mind" => pcgen_core::psionics::divine_mind_power_limits(level).2,
-            _ => 0,
+        let psionic_meta = crate::magic::class_magic(pack, &name).and_then(|m| m.psionic.as_ref());
+        let grade = if let Some(meta) = psionic_meta {
+            if let Some(&max_lvl) = meta.max_power_level_by_level.get(&level.to_string()) {
+                max_lvl
+            } else {
+                let effective = level.saturating_sub(meta.manifester_level_offset);
+                let key = name.to_ascii_lowercase();
+                match key.as_str() {
+                    "psion" | "wilder" | "erudite" | "ardent" => ((level + 1) / 2).min(9),
+                    "psychic warrior" | "lurk" => ((level + 2) / 3).min(6),
+                    "divine mind" => pcgen_core::psionics::divine_mind_power_limits(level).2,
+                    _ => ((effective + 1) / 2).min(9),
+                }
+            }
+        } else {
+            let key = name.to_ascii_lowercase();
+            match key.as_str() {
+                "psion" | "wilder" | "erudite" | "ardent" => ((level + 1) / 2).min(9),
+                "psychic warrior" | "lurk" => ((level + 2) / 3).min(6),
+                "divine mind" => pcgen_core::psionics::divine_mind_power_limits(level).2,
+                _ => 0,
+            }
         };
-        let stat = class.spellcasting_ability.as_deref().unwrap_or("INT");
+        let stat = psionic_meta
+            .map(|m| m.ability.as_str())
+            .filter(|s| !s.is_empty())
+            .or(class.spellcasting_ability.as_deref())
+            .unwrap_or("INT");
         let grade = grade.min(draft.stats.get(stat).copied().unwrap_or(10).saturating_sub(10).max(0) as u32);
         let maximum = max_spell_level.entry(SpellPowerType::Psionic).or_insert(0);
         *maximum = (*maximum).max(grade);
     }
-    let race = pack.races.get(&draft.race_id);
-    let mut templates: BTreeSet<String> = race
-        .map(|race| race.templates.clone())
-        .unwrap_or_default()
-        .into_iter()
-        .map(|name| name.to_ascii_lowercase())
-        .collect();
-    templates.extend(draft.templates.iter().map(|name| name.to_ascii_lowercase()));
 
     // Vision and spell resistance come from the race *and* the templates
     // together.  `merge_creature_traits` does this in the engine layer, but it
@@ -703,13 +756,6 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
     // `LegsFacet.getLegs` starts from the race's `LEGS` — `IntegerKey.LEGS`
     // defaults to 2 — and then walks the character's templates in order, the last
     // one stating a value winning.  A character with no race has none at all.
-    let find_template = |name: &str| {
-        pack.templates.get(name).or_else(|| {
-            pack.templates
-                .values()
-                .find(|template| template.id.eq_ignore_ascii_case(name))
-        })
-    };
     let mut legs = race.map(|race| race.traits.legs.unwrap_or(2)).unwrap_or(0);
     for name in race
         .map(|race| race.templates.as_slice())
@@ -935,7 +981,16 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
             .as_deref()
             .and_then(|deity| pack.deities.get(deity))
             .and_then(|definition| definition.alignment.clone()),
-        hit_dice: draft.total_level(),
+        hit_dice: draft.total_level()
+            + if draft
+                .class_levels()
+                .iter()
+                .any(|entry| pack.classes.get(&entry.class_id).is_some_and(|c| c.is_monster))
+            {
+                0
+            } else {
+                pack.races.get(&draft.race_id).map_or(0, |r| r.racial_hd)
+            },
         ..EffectState::default()
     };
     state.diagnostics.extend(casting_errors);

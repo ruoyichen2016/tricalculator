@@ -1,5 +1,6 @@
-use pcgen_core::{LegacyPolicy, RewriteStage, SourceTier};
-use pcgen_import::load_or_compile_rule_source;
+use pcgen_core::{EffectAction, LegacyPolicy, Predicate, RewriteStage, SourceTier};
+use pcgen_import::books::{validate_book_integrity, validate_catalog_parity, BookManifestFile, CatalogBookEntry};
+use pcgen_import::{compile_toml_source, load_or_compile_rule_source};
 use std::path::{Path, PathBuf};
 
 fn workspace_root() -> PathBuf {
@@ -34,7 +35,19 @@ fn wotc_official_profile_prioritizes_official_tiers_migrates_30e_and_preserves_v
         117,
         "all 117 Bahamut manifests must be catalogued"
     );
-    assert!(pack.books.iter().any(|b| b.id == "phb" && b.stage == RewriteStage::Rewritten));
+    for partial_id in ["phb", "dmg", "tome_of_battle", "unearthed_arcana", "phb_30e"] {
+        assert!(
+            pack.books
+                .iter()
+                .any(|b| b.id == partial_id && b.stage == RewriteStage::InProgress && b.authored_entities > 0),
+            "expected partial starter book {partial_id} to be RewriteStage::InProgress with authored entities"
+        );
+    }
+    assert_eq!(
+        pack.entity_books.get("equipment:Mithral Breastplate").map(String::as_str),
+        Some("dmg"),
+        "Mithral Breastplate provenance must belong to dmg, not phb"
+    );
 
     // Third-party OGL & homebrew classes must be excluded from WotC Official profile.
     assert!(
@@ -131,6 +144,669 @@ fn strict_canonical_and_inclusive_profiles_enforce_edition_and_third_party_bound
     assert!(inclusive.books.iter().any(|b| {
         b.id == "the_psychics_handbook"
             && b.tier == SourceTier::ThirdParty
+            && b.stage == RewriteStage::InProgress
+            && b.authored_entities > 0
             && b.active_in_profile
     }));
+}
+
+#[test]
+fn m0_variant_overrides_race_playability_and_30e_migrations() {
+    let official_path = workspace_root().join("data/profiles/wotc_official.toml");
+    let official = load_or_compile_rule_source(&official_path, None)
+        .expect("compile official")
+        .pack;
+
+    let cloistered = official
+        .variants
+        .get("ua:variant:cloistered_cleric")
+        .expect("Cloistered Cleric variant");
+    assert_eq!(cloistered.override_hit_die, Some(6));
+    assert_eq!(
+        cloistered.override_attack,
+        Some(pcgen_core::AttackProgression::Half)
+    );
+    assert_eq!(cloistered.override_skill_points, Some(6));
+    assert_eq!(cloistered.kind.as_deref(), Some("class_variant"));
+    assert!(!cloistered.summary.is_empty());
+
+    let thug = official.variants.get("ua:variant:thug").expect("Thug variant");
+    assert_eq!(thug.override_skill_points, Some(4));
+    assert_eq!(thug.override_hit_die, None);
+
+    // Synthetic profile testing 3.0e -> 3.5e predicate/effect/DR migration, race name & playability.
+    let dir = temp_cache_dir("m0-migrations");
+    let books_dir = dir.join("books");
+    std::fs::create_dir_all(books_dir.join("core_35")).unwrap();
+    std::fs::create_dir_all(books_dir.join("legacy_30")).unwrap();
+
+    std::fs::copy(
+        workspace_root().join("data/conversions/edition_30_to_35.toml"),
+        dir.join("conversion.toml"),
+    )
+    .unwrap();
+
+    std::fs::write(
+        dir.join("profile.toml"),
+        r#"
+format = "gladius.profile"
+id = "test_m0_migration"
+title = "Test M0 Migration"
+legacy_policy = "supersede_to_variant"
+include_tiers = ["wotc_core", "wotc_legacy"]
+conversion = "conversion.toml"
+books_dir = "books"
+"#,
+    )
+    .unwrap();
+
+    std::fs::write(
+        books_dir.join("core_35/book.toml"),
+        r#"
+format = "gladius.book"
+id = "core_35"
+title = "Core 3.5e"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_core"
+
+[[races]]
+id = "TestElf"
+name = "Test Elf"
+size = "M"
+speed_feet = 30
+creature_type = "Humanoid"
+playable = true
+level_adjustment = 0
+supersedes = ["legacy_30:race:TestElf"]
+
+[[races]]
+id = "AdultRedDragon"
+name = "Adult Red Dragon"
+size = "H"
+speed_feet = 40
+creature_type = "Dragon"
+playability = "non_playable"
+racial_hd = 22
+racial_hit_die = 12
+"#,
+    )
+    .unwrap();
+
+    std::fs::write(
+        books_dir.join("legacy_30/book.toml"),
+        r#"
+format = "gladius.book"
+id = "legacy_30"
+title = "Legacy 3.0e"
+publisher = "Wizards of the Coast"
+edition = "3.0e"
+tier = "wotc_legacy"
+
+[[races]]
+id = "TestElf"
+name = "Test Elf"
+size = "M"
+speed_feet = 30
+creature_type = "Humanoid"
+
+[[feats]]
+id = "TrackBeast"
+name = "Track Beast"
+requirements = [
+  { skill_ranks = { specs = [{ name = "Wilderness Lore", min_ranks = 4 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Animal Empathy", min_ranks = 2 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Scry", min_ranks = 2 }], min_count = 1 } },
+  { skill_total = { specs = [{ name = "Pick Pocket" }], total = 5 } },
+  { skill_total = { specs = [{ name = "Animal Empathy" }], total = 4 } },
+  { skill_total = { specs = [{ name = "Animal Empathy" }, { name = "Handle Animal" }], total = 6 } },
+  { class_skill = { specs = [{ name = "Read Lips" }], min_count = 1 } },
+  { class_skill = { specs = [{ name = "Animal Empathy" }, { name = "Climb" }], min_count = 2 } },
+  { damage_reduction = { specs = [{ kind = "+1", min = 5 }], min_count = 1 } },
+]
+effects = [
+  { phase = "feat", action = { action = "modify", modifier = { target = "SKILL.Wilderness Lore", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Competence", source = { source = "Legacy", reason = "test" } } }, source = { source = "Legacy", reason = "test" } },
+  { phase = "feat", action = { action = "modify", modifier = { target = "SKILL.Scry", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Competence", source = { source = "Legacy", reason = "test" } } }, source = { source = "Legacy", reason = "test" } },
+  { phase = "feat", action = { action = "choose", spec = "SKILL|Wilderness Lore|Intuit Direction" }, source = { source = "Legacy", reason = "test" } },
+]
+
+[[feats]]
+id = "DupSkillRanksFeat"
+name = "Dup Skill Ranks Feat"
+requirements = [
+  { skill_ranks = { specs = [{ name = "Wilderness Lore", min_ranks = 4 }, { name = "Intuit Direction", min_ranks = 4 }, { name = "Climb", min_ranks = 4 }], min_count = 2 } },
+  { skill_ranks = { specs = [{ name = "Wilderness Lore", min_ranks = 2 }, { name = "Intuit Direction", min_ranks = 5 }], min_count = 2 } },
+]
+
+[[templates]]
+id = "LegacyFiend"
+name = "Legacy Fiend"
+kind = "inherited"
+type_override = "Outsider"
+damage_reduction = ["10/+1", "15/+5"]
+effects = []
+
+[[classes]]
+id = "LegacyScout"
+name = "Legacy Scout"
+hit_die = 8
+max_level = 10
+attack = "three_quarter"
+fortitude = "good"
+reflex = "good"
+will = "poor"
+skill_points = 6
+class_skills = ["Wilderness Lore", "Pick Pocket", "Scry"]
+[classes.magic]
+choices = [{ key = "focus", label = "Focus", at_level = 1, options = [{ value = "Social", alignments = [], class_skills = ["Innuendo"] }] }]
+"#,
+    )
+    .unwrap();
+
+    let pack = compile_toml_source(&dir.join("profile.toml")).expect("compile migration profile");
+    let legacy_elf = pack.races.get("TestElf (3.0e)").expect("superseded TestElf");
+    assert_eq!(legacy_elf.name, "Test Elf (3.0e)");
+    assert_eq!(legacy_elf.playability, pcgen_core::RacePlayability::Playable);
+    assert_eq!(legacy_elf.level_adjustment, Some(0));
+
+    let dragon = pack.races.get("AdultRedDragon").expect("dragon race");
+    assert_eq!(dragon.playability, pcgen_core::RacePlayability::NonPlayable);
+    assert_eq!(dragon.level_adjustment, None);
+    assert_eq!(dragon.racial_hd, 22);
+    assert_eq!(dragon.racial_hit_die, Some(12));
+
+    let feat = pack
+        .entities
+        .iter()
+        .find(|e| e.name == "Track Beast")
+        .expect("Track Beast entity");
+    let req_debug = format!("{:?}", feat.requirements);
+    assert!(req_debug.contains("Survival"), "Wilderness Lore -> Survival: {req_debug}");
+    assert!(req_debug.contains("Wild Empathy"), "Animal Empathy -> Wild Empathy: {req_debug}");
+    assert!(!req_debug.contains("Scry"), "Scry should be retired: {req_debug}");
+    assert!(req_debug.contains("Sleight of Hand"), "Pick Pocket -> Sleight of Hand: {req_debug}");
+    assert!(req_debug.contains("Spot"), "Read Lips -> Spot: {req_debug}");
+    assert!(req_debug.contains("magic"), "+1 DR -> magic: {req_debug}");
+
+    assert_eq!(feat.effects.len(), 2, "SKILL.Scry effect should be dropped");
+    let eff_debug = format!("{:?}", feat.effects[0]);
+    assert!(eff_debug.contains("SKILL.Survival"));
+    assert!(
+        matches!(
+            &feat.effects[1].action,
+            EffectAction::Choose { spec } if spec == "SKILL|Survival"
+        ),
+        "Choose SKILL|Wilderness Lore|Intuit Direction must deduplicate to SKILL|Survival, got {:?}",
+        feat.effects[1].action
+    );
+    assert!(
+        feat.requirements.iter().any(|p| matches!(
+            p,
+            Predicate::SpecialAbility { prefixes, min_count: 1 } if prefixes == &vec!["Wild Empathy".to_string()]
+        )),
+        "sole SkillTotal(Animal Empathy) must convert to Wild Empathy: {:?}",
+        feat.requirements
+    );
+    assert!(
+        feat.requirements.iter().any(|p| matches!(
+            p,
+            Predicate::Any(items)
+                if items.iter().any(|i| matches!(i, Predicate::SkillTotal { specs, total: 6 } if specs.len() == 1 && specs[0].name == "Handle Animal"))
+                && items.iter().any(|i| matches!(i, Predicate::SpecialAbility { prefixes, .. } if prefixes == &vec!["Wild Empathy".to_string()]))
+        )),
+        "combined SkillTotal(Animal Empathy, Handle Animal) must preserve Handle Animal or Wild Empathy: {:?}",
+        feat.requirements
+    );
+    assert!(
+        feat.requirements.iter().any(|p| matches!(
+            p,
+            Predicate::AtLeast { n: 2, items }
+                if items.iter().any(|i| matches!(i, Predicate::ClassSkill { specs, min_count: 1 } if specs.len() == 1 && specs[0].name == "Climb"))
+                && items.iter().any(|i| matches!(i, Predicate::SpecialAbility { prefixes, .. } if prefixes == &vec!["Wild Empathy".to_string()]))
+        )),
+        "ClassSkill([Animal Empathy, Climb], min_count: 2) must preserve min_count=2 via AtLeast: {:?}",
+        feat.requirements
+    );
+
+    let dup_feat = pack
+        .entities
+        .iter()
+        .find(|e| e.name == "Dup Skill Ranks Feat")
+        .expect("Dup Skill Ranks Feat entity");
+    assert_eq!(dup_feat.requirements.len(), 2);
+    assert!(
+        matches!(
+            &dup_feat.requirements[0],
+            Predicate::SkillRanks { specs, min_count: 2 }
+                if specs.len() == 2
+                    && specs[0].name == "Survival" && specs[0].min_ranks == 4
+                    && specs[1].name == "Climb" && specs[1].min_ranks == 4
+        ),
+        "SkillRanks([Wilderness Lore:4, Intuit Direction:4, Climb:4], min_count:2) must deduplicate to [Survival:4, Climb:4] with min_count=2, got {:?}",
+        dup_feat.requirements[0]
+    );
+    assert!(
+        matches!(
+            &dup_feat.requirements[1],
+            Predicate::SkillRanks { specs, min_count: 1 }
+                if specs.len() == 1 && specs[0].name == "Survival" && specs[0].min_ranks == 5
+        ),
+        "SkillRanks([Wilderness Lore:2, Intuit Direction:5], min_count:2) must deduplicate to [Survival:5] taking max(min_ranks)=5 and clamping min_count=1, got {:?}",
+        dup_feat.requirements[1]
+    );
+
+    let tmpl = pack.templates.get("LegacyFiend").expect("LegacyFiend template");
+    assert_eq!(tmpl.traits.damage_reduction[0].value, "10/magic");
+    assert_eq!(tmpl.traits.damage_reduction[1].value, "15/epic");
+
+    let cls_entity = pack
+        .entities
+        .iter()
+        .find(|e| e.name == "Legacy Scout")
+        .expect("Legacy Scout entity");
+    let choice_skills = &cls_entity.metadata.class_magic.as_ref().unwrap().choices[0].options[0].class_skills;
+    assert_eq!(choice_skills, &vec!["Bluff".to_string()]);
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn m0_r3_toml_subsystems_and_spell_list_extensions() {
+    let dir = temp_cache_dir("m0-r3-subsystems");
+    let books_dir = dir.join("books");
+    let cache_dir = dir.join("cache");
+    std::fs::create_dir_all(books_dir.join("alpha_ext")).unwrap();
+    std::fs::create_dir_all(books_dir.join("beta_core")).unwrap();
+    std::fs::create_dir_all(&cache_dir).unwrap();
+
+    std::fs::write(
+        dir.join("profile.toml"),
+        r#"
+format = "gladius.profile"
+id = "test_r3"
+title = "Test R3"
+include_tiers = ["wotc_core", "wotc_supplement"]
+books_dir = "books"
+"#,
+    )
+    .unwrap();
+
+    // Intentionally name the extending book alphabetically BEFORE beta_core to test second-pass!
+    std::fs::write(
+        books_dir.join("alpha_ext/book.toml"),
+        r#"
+format = "gladius.book"
+id = "alpha_ext"
+title = "Alpha Supplement"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+
+[[spell_list_extensions]]
+spell = "Shield"
+class_levels = { Beguiler = 1 }
+domains = ["Force"]
+page = 12
+
+[[spell_list_extensions]]
+spell = "Missing Spell In Partial Profile"
+class_levels = { Wizard = 3 }
+page = 99
+
+[[templates]]
+id = "Celestial"
+name = "Celestial"
+kind = "inherited"
+level_adjustment = 2
+type_override = "Magical Beast"
+subtypes = ["Extraplanar"]
+ability_adjustments = { INT = 2 }
+vision = ["Darkvision (60 ft.)"]
+damage_reduction = ["5/magic"]
+
+[[equipment_modifiers]]
+id = "MithralArmor"
+name = "Mithral"
+max_dex_bonus_delta = 2
+armor_check_penalty_delta = 3
+arcane_failure_delta = -10
+summary = "Lightens armor by one category."
+
+[[companion_mods]]
+id = "Psicrystal_1"
+companion_type = "Psicrystal"
+master_variable = "PsicrystalLVL"
+master_level = 1
+abilities = ["Alertness", "Improved Evasion"]
+races = ["Nimble"]
+bonuses = [{ target = "COMBAT.AC", formula = "2" }]
+
+[[powers]]
+id = "Mind Thrust"
+name = "Mind Thrust"
+discipline = "Telepathy"
+classes = { Psion = 1, Wilder = 1 }
+power_points = 1
+summary = "1d10 damage, Will negates."
+
+[[soulmelds]]
+id = "Crystal Helm"
+name = "Crystal Helm"
+classes = ["Incarnate"]
+chakras = ["Crown"]
+essentia_effect = "+1 deflection bonus to AC per essentia."
+
+[[invocations]]
+id = "Beguiling Influence"
+name = "Beguiling Influence"
+classes = ["Warlock"]
+grade = "least"
+equivalent_level = 2
+
+[[vestiges]]
+id = "Aym"
+name = "Aym, Queen Avarice"
+level = 1
+binding_dc = 15
+granted_abilities = ["Dwarven Step", "Halo of Fire"]
+
+[[mysteries]]
+id = "Umbral Touch"
+name = "Umbral Touch"
+path = "Touch of Twilight"
+grade = "apprentice"
+level = 3
+classes = ["Shadowcaster"]
+
+[[utterances]]
+id = "Universal Aptitude"
+name = "Universal Aptitude"
+lexicon = "evolving_mind"
+level = 1
+classes = ["Truenamer"]
+normal_effect = "+5 competence bonus on skill checks."
+
+[[classes]]
+id = "Psion"
+name = "Psion"
+hit_die = 4
+max_level = 20
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+[classes.magic.psionic]
+ability = "INT"
+power_points_by_level = { "1" = 2, "2" = 6 }
+max_power_level_by_level = { "1" = 1, "2" = 1 }
+repertoire_mode = "discipline"
+"#,
+    )
+    .unwrap();
+
+    std::fs::write(
+        books_dir.join("beta_core/book.toml"),
+        r#"
+format = "gladius.book"
+id = "beta_core"
+title = "Beta Core"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_core"
+
+[[spells]]
+id = "Shield"
+name = "Shield"
+school = "Abjuration"
+descriptors = ["Force"]
+class_levels = { Wizard = 1, Sorcerer = 1 }
+"#,
+    )
+    .unwrap();
+
+    let cold = load_or_compile_rule_source(&dir.join("profile.toml"), Some(&cache_dir))
+        .expect("compile r3 profile");
+    assert!(!cold.cache_hit);
+    let warm = load_or_compile_rule_source(&dir.join("profile.toml"), Some(&cache_dir))
+        .expect("warm cache r3 profile");
+    assert!(warm.cache_hit);
+    assert_eq!(cold.pack, warm.pack);
+
+    let pack = &cold.pack;
+    let shield = pack.spells.get("Shield").expect("Shield spell");
+    assert_eq!(shield.class_levels.get("Beguiler"), Some(&1));
+    assert!(shield.domains.iter().any(|d| d == "Force"));
+    assert!(pack.templates.contains_key("Celestial"));
+    assert!(pack.equipment_modifiers.contains_key("MithralArmor"));
+    assert!(pack.companion_mods.contains_key("Psicrystal_1"));
+    assert!(pack.powers.contains_key("Mind Thrust"));
+    assert!(pack.soulmelds.contains_key("Crystal Helm"));
+    assert!(pack.invocations.contains_key("Beguiling Influence"));
+    assert!(pack.vestiges.contains_key("Aym"));
+    assert!(pack.mysteries.contains_key("Umbral Touch"));
+    assert!(pack.utterances.contains_key("Universal Aptitude"));
+
+    let alpha_summary = pack.books.iter().find(|b| b.id == "alpha_ext").unwrap();
+    assert_eq!(alpha_summary.authored_entities, 11);
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn m0_lst_trap_guards_reject_all_seven_categories() {
+    let base_manifest = r#"
+format = "gladius.book"
+id = "trap_test"
+title = "Trap Test"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_core"
+"#;
+
+    let parse_and_validate = |extra: &str, path: &str| -> Result<(), String> {
+        let raw = format!("{base_manifest}\n{extra}");
+        let book: BookManifestFile = toml::from_str(&raw).map_err(|e| e.to_string())?;
+        validate_book_integrity(&book, &[PathBuf::from(path)])
+    };
+
+    // 1. SOURCELONG / A Dummy Entry
+    assert!(parse_and_validate(
+        r#"[[spells]]
+id = "SOURCELONG:Foo"
+name = "SOURCELONG:Foo"
+school = "Evocation""#,
+        "trap_test/book.toml"
+    )
+    .is_err());
+    assert!(parse_and_validate(
+        r#"[[feats]]
+id = "A Dummy Entry"
+name = "A Dummy Entry""#,
+        "trap_test/book.toml"
+    )
+    .is_err());
+
+    // 2. [NAME] placeholder
+    assert!(parse_and_validate(
+        r#"[[feats]]
+id = "Weapon Focus ([NAME])"
+name = "Weapon Focus ([NAME])""#,
+        "trap_test/book.toml"
+    )
+    .is_err());
+
+    // 3. Monster HD pseudo-classes in base/npc/prestige
+    assert!(parse_and_validate(
+        r#"[[classes]]
+id = "Dragon"
+name = "Dragon"
+kind = "base"
+hit_die = 12
+max_level = 20
+attack = "full"
+fortitude = "good"
+reflex = "good"
+will = "good"
+skill_points = 6"#,
+        "trap_test/book.toml"
+    )
+    .is_err());
+
+    // 4. Hidden VISIBLE:NO spell-list carriers
+    for carrier in ["Precocious Spells", "Ex-Cleric", "Ardent Mantle", "<none>"] {
+        let extra = format!(
+            r#"[[classes]]
+id = "{carrier}"
+name = "{carrier}"
+kind = "base"
+hit_die = 4
+max_level = 10
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2"#
+        );
+        assert!(
+            parse_and_validate(&extra, "trap_test/book.toml").is_err(),
+            "expected carrier {carrier} to be rejected"
+        );
+    }
+
+    // 5. Non-Vancian subsystems in [[spells]]
+    assert!(parse_and_validate(
+        r#"[[spells]]
+id = "Mind Thrust"
+name = "Mind Thrust"
+school = "Telepathy"
+is_psionic = true"#,
+        "trap_test/book.toml"
+    )
+    .is_err());
+    assert!(parse_and_validate(
+        r#"[[spells]]
+id = "Iron Heart Surge"
+name = "Iron Heart Surge"
+school = "Iron Heart"
+class_levels = { Warblade = 3 }"#,
+        "trap_test/book.toml"
+    )
+    .is_err());
+
+    // 6. Race playability & LA traps
+    assert!(parse_and_validate(
+        r#"[[races]]
+id = "Ogre"
+name = "Ogre"
+playable = false
+level_adjustment = 0"#,
+        "trap_test/book.toml"
+    )
+    .is_err());
+    assert!(parse_and_validate(
+        r#"[[races]]
+id = "BadMonster"
+name = "BadMonster"
+playable = true
+level_adjustment = 0
+summary = "LA: — monster""#,
+        "trap_test/book.toml"
+    )
+    .is_err());
+    for marker in ["LA: -", "LA:-", "LA:—", "Non-Playable", "nonplayable"] {
+        assert!(
+            parse_and_validate(
+                &format!(
+                    r#"[[races]]
+id = "BadRaceMarker"
+name = "BadRaceMarker"
+playable = true
+level_adjustment = 0
+summary = "{marker} race""#
+                ),
+                "trap_test/book.toml"
+            )
+            .is_err(),
+            "expected race marker {marker} with playable=true LA=0 to be rejected"
+        );
+        assert!(
+            parse_and_validate(
+                &format!(
+                    r#"[[races]]
+id = "BadRaceOmittedLa"
+name = "BadRaceOmittedLa"
+playable = true
+summary = "{marker} race""#
+                ),
+                "trap_test/book.toml"
+            )
+            .is_err(),
+            "expected race marker {marker} with playable=true omitted LA to be rejected"
+        );
+        assert!(
+            parse_and_validate(
+                &format!(
+                    r#"[[templates]]
+id = "BadTmplMarker"
+name = "BadTmplMarker"
+playable = true
+level_adjustment = 0
+summary = "{marker} template""#
+                ),
+                "trap_test/book.toml"
+            )
+            .is_err(),
+            "expected template marker {marker} with playable=true LA=0 to be rejected"
+        );
+    }
+    assert!(parse_and_validate(
+        r#"[[templates]]
+id = "NonPlayableTmplWithLa"
+name = "NonPlayableTmplWithLa"
+playability = "non_playable"
+level_adjustment = 2"#,
+        "trap_test/book.toml"
+    )
+    .is_err());
+    assert!(parse_and_validate(
+        r#"[[races]]
+id = "RhdNoDie"
+name = "RhdNoDie"
+racial_hd = 4"#,
+        "trap_test/book.toml"
+    )
+    .is_err());
+
+    // 7. Version suffixes & catalog parity
+    assert!(parse_and_validate(
+        r#"[[feats]]
+id = "PowerAttack_v2"
+name = "Power Attack""#,
+        "trap_test/book.toml"
+    )
+    .is_err());
+    assert!(parse_and_validate("", "trap_test/module_v1.toml").is_err());
+
+    let cat = vec![CatalogBookEntry {
+        id: "trap_test".into(),
+        title: "Trap Test".into(),
+        zh_title: None,
+        publisher: "Wizards of the Coast".into(),
+        edition: "3.5e".into(),
+        tier: SourceTier::WotcCore,
+        setting: None,
+        umbrella: false,
+        bahamut_pcc: None,
+        lst_files: 0,
+        stage: RewriteStage::Indexed,
+    }];
+    let book: BookManifestFile = toml::from_str(&format!(
+        "{base_manifest}\n[[feats]]\nid = \"Alertness\"\nname = \"Alertness\"\n"
+    ))
+    .unwrap();
+    assert!(
+        validate_catalog_parity(&cat, &[(PathBuf::from("trap_test/book.toml"), book)]).is_err(),
+        "book with authored entities cannot remain stage = indexed in catalog"
+    );
 }

@@ -59,6 +59,11 @@ impl Engine {
         index
             .class_magic_by_name
             .get(&class_id.to_ascii_lowercase())
+            .or_else(|| {
+                index
+                    .class_magic_by_name
+                    .get(&crate::effects::normalized(class_id))
+            })
             .and_then(|&idx| self.pack.entities.get(idx))
     }
 
@@ -72,6 +77,9 @@ impl Engine {
                 index
                     .class_magic_by_name
                     .contains_key(&c.id.to_ascii_lowercase())
+                    || index
+                        .class_magic_by_name
+                        .contains_key(&crate::effects::normalized(&c.id))
             })
             .collect()
     }
@@ -85,6 +93,122 @@ impl Engine {
     pub fn with_progressions(mut self, progressions: BTreeMap<String, ClassProgress>) -> Self {
         self.pack.progressions = progressions;
         self
+    }
+
+    pub(crate) fn find_psionic_power(&self, id_or_name: &str) -> Option<(String, String)> {
+        if let Some(power) = self.pack.powers.values().find(|entry| {
+            entry.id.eq_ignore_ascii_case(id_or_name)
+                || entry.name.eq_ignore_ascii_case(id_or_name)
+        }) {
+            return Some((power.id.clone(), power.name.clone()));
+        }
+        self.pack
+            .spells
+            .values()
+            .find(|entry| {
+                entry.is_psionic
+                    && (entry.id.eq_ignore_ascii_case(id_or_name)
+                        || entry.name.eq_ignore_ascii_case(id_or_name))
+            })
+            .map(|entry| (entry.id.clone(), entry.name.clone()))
+    }
+
+    pub fn psionic_powers(&self, class_id: Option<&str>) -> Vec<&pcgen_core::PowerDefinition> {
+        self.pack
+            .powers
+            .values()
+            .filter(|power| {
+                class_id.is_none_or(|cid| {
+                    power.classes.keys().any(|k| k.eq_ignore_ascii_case(cid))
+                })
+            })
+            .collect()
+    }
+
+    pub fn available_soulmelds(&self, class_id: Option<&str>) -> Vec<&pcgen_core::SoulmeldDefinition> {
+        self.pack
+            .soulmelds
+            .values()
+            .filter(|meld| {
+                class_id.is_none_or(|cid| {
+                    meld.classes.is_empty()
+                        || meld.classes.iter().any(|c| c.eq_ignore_ascii_case(cid))
+                })
+            })
+            .collect()
+    }
+
+    pub fn available_vestiges(&self, max_level: Option<u32>) -> Vec<&pcgen_core::VestigeDefinition> {
+        self.pack
+            .vestiges
+            .values()
+            .filter(|v| max_level.is_none_or(|m| v.level <= m))
+            .collect()
+    }
+
+    pub fn available_mysteries(
+        &self,
+        class_id: Option<&str>,
+        max_level: Option<u32>,
+    ) -> Vec<&pcgen_core::MysteryDefinition> {
+        self.pack
+            .mysteries
+            .values()
+            .filter(|m| {
+                max_level.is_none_or(|max_lvl| m.level <= max_lvl)
+                    && class_id.is_none_or(|cid| {
+                        m.classes.is_empty() || m.classes.iter().any(|c| c.eq_ignore_ascii_case(cid))
+                    })
+            })
+            .collect()
+    }
+
+    pub fn available_utterances(
+        &self,
+        class_id: Option<&str>,
+        lexicon: Option<pcgen_core::UtteranceLexicon>,
+        max_level: Option<u32>,
+    ) -> Vec<&pcgen_core::UtteranceDefinition> {
+        self.pack
+            .utterances
+            .values()
+            .filter(|u| {
+                lexicon.is_none_or(|lex| u.lexicon == lex)
+                    && max_level.is_none_or(|max_lvl| u.level <= max_lvl)
+                    && class_id.is_none_or(|cid| {
+                        u.classes.is_empty() || u.classes.iter().any(|c| c.eq_ignore_ascii_case(cid))
+                    })
+            })
+            .collect()
+    }
+
+    /// Effective Character Level: class levels + racial HD + race LA + template LA.
+    pub fn effective_character_level(&self, draft: &CharacterDraft) -> i32 {
+        let has_monster_class = effective_class_levels(&self.pack, draft)
+            .iter()
+            .any(|entry| self.class(&entry.class_id).is_some_and(|c| c.is_monster));
+        let race = self.race(&draft.race_id);
+        let racial_hd = if has_monster_class {
+            0
+        } else {
+            race.map_or(0, |r| r.racial_hd as i32)
+        };
+        let race_la = race.and_then(|r| r.level_adjustment).unwrap_or(0);
+        let mut template_la = 0i32;
+        let mut seen = std::collections::BTreeSet::new();
+        for name in race
+            .map(|r| r.templates.as_slice())
+            .unwrap_or_default()
+            .iter()
+            .chain(draft.templates.iter())
+        {
+            if seen.insert(name.to_ascii_lowercase()) {
+                if let Some(t) = find_template(&self.pack, name) {
+                    template_la += t.level_adjustment.unwrap_or(0);
+                }
+            }
+        }
+        draft.total_level() as i32 + racial_hd + race_la + template_la
     }
 
     /// Ability-score modifiers for all core stats, honouring typed `STATMOD`
@@ -579,21 +703,38 @@ impl Engine {
         // Hit points are resolved per class level so PCGen's per-level
         // minimum of 1 HP is preserved.  Classes with zero HD/zero rolls stay
         // at 0, matching PCGen test/monster class records.
+        let has_monster_class = class_levels
+            .iter()
+            .any(|entry| self.class(&entry.class_id).is_some_and(|c| c.is_monster));
+        let racial_hp = if has_monster_class {
+            0
+        } else if let Some(race) = self.race(&draft.race_id).filter(|r| r.racial_hd > 0) {
+            let hd = race.racial_hit_die.unwrap_or(8) as i32;
+            race.racial_hd as i32 * ((hd / 2 + 1) + hp_con_mod).max(1)
+        } else {
+            0
+        };
         let hit_points = if let Some(plan) = &gestalt {
             (plan
                 .frames
                 .iter()
                 .map(|frame| frame.hit_points)
                 .sum::<i32>()
-                + hp_con_mod * total_level as i32)
+                + hp_con_mod * total_level as i32
+                + racial_hp)
                 .max(1)
         } else if class_levels.is_empty() {
-            1
+            if racial_hp > 0 {
+                racial_hp
+            } else {
+                1
+            }
         } else {
             class_levels
                 .iter()
                 .map(|entry| self.hit_points_for_entry(draft, entry, hp_con_mod))
-                .sum()
+                .sum::<i32>()
+                + racial_hp
         };
 
         let negative_levels = crate::necromancy::negative_levels(&draft.class_play, "self");
@@ -790,7 +931,7 @@ impl Engine {
             if !blocked.is_empty() {powers_unavailable.insert("Ardent".into(),blocked);}
         }
         if let Some(known)=powers_known.get("Divine Mind") {
-            let blocked=known.iter().filter(|name|draft.divine_mind_powers.values().any(|record|self.pack.spells.get(&record.power).is_some_and(|power|&power.name==*name) && crate::psionic_drain::blocked(&draft.class_play,"self",&record.power))).cloned().collect::<Vec<_>>();
+            let blocked=known.iter().filter(|name|draft.divine_mind_powers.values().any(|record|self.find_psionic_power(&record.power).is_some_and(|(_, pname)|&pname==*name) && crate::psionic_drain::blocked(&draft.class_play,"self",&record.power))).cloned().collect::<Vec<_>>();
             if !blocked.is_empty() {powers_unavailable.insert("Divine Mind".into(),blocked);}
         }
         let skill_points = if let Some(plan) = &gestalt {
@@ -1258,12 +1399,32 @@ impl Engine {
     fn equipmod_traits(&self, draft: &CharacterDraft) -> Vec<pcgen_core::CreatureTraits> {
         let mut traits = Vec::new();
         for item in &draft.equipment {
-            if crate::druid_actions::equipment_is_melded(draft,item) {continue;}
-            let key = item.trim().to_ascii_lowercase();
-            let Some(modifiers) = draft.equipment_modifiers.get(&key) else {
+            if crate::druid_actions::equipment_is_melded(draft, item) {
                 continue;
-            };
-            for modifier in modifiers {
+            }
+            let key = item.trim().to_ascii_lowercase();
+            let item_mods = self
+                .pack
+                .equipment
+                .get(item.trim())
+                .or_else(|| {
+                    self.pack
+                        .equipment
+                        .iter()
+                        .find(|(k, def)| {
+                            k.eq_ignore_ascii_case(item.trim())
+                                || def.name.eq_ignore_ascii_case(item.trim())
+                        })
+                        .map(|(_, def)| def)
+                })
+                .map(|def| def.equipment_mods.as_slice())
+                .unwrap_or(&[]);
+            let draft_mods = draft
+                .equipment_modifiers
+                .get(&key)
+                .map(Vec::as_slice)
+                .unwrap_or(&[]);
+            for modifier in item_mods.iter().chain(draft_mods.iter()) {
                 if let Some(definition) = self.equipment_modifier(modifier) {
                     if definition.traits != pcgen_core::CreatureTraits::default() {
                         traits.push(definition.traits.clone());
@@ -1279,7 +1440,9 @@ impl Engine {
             self.pack
                 .equipment_modifiers
                 .iter()
-                .find(|(candidate, _)| candidate.eq_ignore_ascii_case(key))
+                .find(|(candidate, def)| {
+                    candidate.eq_ignore_ascii_case(key) || def.name.eq_ignore_ascii_case(key)
+                })
                 .map(|(_, definition)| definition)
         })
     }
@@ -1287,6 +1450,25 @@ impl Engine {
     /// Validate structural references and Gestalt policy constraints.
     pub fn validate(&self, draft: &CharacterDraft) -> Vec<String> {
         let mut diagnostics = Vec::new();
+        if let Some(race) = self.race(&draft.race_id) {
+            if draft.character_type.eq_ignore_ascii_case("PC") {
+                match race.playability {
+                    pcgen_core::RacePlayability::NonPlayable => {
+                        diagnostics.push(format!(
+                            "race `{}` is non-playable (`LA: —`) for PC characters",
+                            race.name
+                        ));
+                    }
+                    pcgen_core::RacePlayability::CohortOnly => {
+                        diagnostics.push(format!(
+                            "race `{}` is cohort-only",
+                            race.name
+                        ));
+                    }
+                    pcgen_core::RacePlayability::Playable => {}
+                }
+            }
+        }
         for entry in effective_class_levels(&self.pack, draft) {
             if self.class(&entry.class_id).is_none() {
                 diagnostics.push(format!("unknown class `{}`", entry.class_id));
@@ -1610,29 +1792,47 @@ impl Engine {
                         if let Some(base) = &customised {
                             definition.name = format!("{item} [{base}]");
                         }
-                        // Apply `EQMOD=` enhancement bonuses (`PLUS2A`, ...)
-                        // so customised armour/shield AC matches PCGen.
-                        if let Some(modifiers) =
-                            draft.equipment_modifiers.get(&item.to_ascii_lowercase())
-                        {
-                            for modifier in modifiers {
-                                let upper = modifier.to_ascii_uppercase();
-                                // `PLUS2A` = +2 to armour AC; `PLUS3S` = +3
-                                // to shield AC.  Other modifiers (STEEL,
-                                // MWORKA, BOWSTR) do not change AC directly.
-                                if let Some(rest) = upper.strip_prefix("PLUS") {
-                                    if let Some(value) = rest
-                                        .strip_suffix('A')
-                                        .and_then(|digits| digits.parse::<i32>().ok())
-                                    {
-                                        definition.armor_bonus += value;
-                                    } else if let Some(value) = rest
-                                        .strip_suffix('S')
-                                        .and_then(|digits| digits.parse::<i32>().ok())
-                                    {
-                                        // Shield enhancement is additive on the
-                                        // shield's AC component.
-                                        definition.armor_bonus += value;
+                        let item_mods = definition.equipment_mods.clone();
+                        let draft_mods = draft
+                            .equipment_modifiers
+                            .get(&item.to_ascii_lowercase())
+                            .map(Vec::as_slice)
+                            .unwrap_or(&[]);
+                        for modifier in item_mods.iter().chain(draft_mods.iter()) {
+                            let upper = modifier.to_ascii_uppercase();
+                            let mut handled_shorthand = false;
+                            if let Some(rest) = upper.strip_prefix("PLUS") {
+                                if let Some(value) = rest
+                                    .strip_suffix('A')
+                                    .and_then(|digits| digits.parse::<i32>().ok())
+                                {
+                                    definition.armor_bonus += value;
+                                    handled_shorthand = true;
+                                } else if let Some(value) = rest
+                                    .strip_suffix('S')
+                                    .and_then(|digits| digits.parse::<i32>().ok())
+                                {
+                                    definition.armor_bonus += value;
+                                    handled_shorthand = true;
+                                }
+                            }
+                            if !handled_shorthand {
+                                if let Some(mod_def) = self.equipment_modifier(modifier) {
+                                    definition.armor_bonus +=
+                                        mod_def.armor_bonus + mod_def.plus.unwrap_or(0);
+                                    if let Some(delta) = mod_def.max_dex_bonus_delta {
+                                        if let Some(ref mut max_dex) = definition.max_dex_bonus {
+                                            *max_dex += delta;
+                                        }
+                                    }
+                                    if let Some(delta) = mod_def.armor_check_penalty_delta {
+                                        definition.armor_check_penalty =
+                                            (definition.armor_check_penalty + delta).min(0);
+                                    }
+                                    if let Some(delta) = mod_def.arcane_failure_delta {
+                                        if let Some(ref mut af) = definition.arcane_failure_percent {
+                                            *af = (*af as i32 + delta).clamp(0, 100) as u32;
+                                        }
                                     }
                                 }
                             }
@@ -1981,10 +2181,20 @@ impl Engine {
             if divine_mind && !crate::divine_mind::active(draft) {
                 power_points.insert(class_id.clone(),0);manifester_levels.insert(class_id.clone(),0);powers_known.insert(class_id.clone(),Vec::new());continue;
             }
-            let stat = if divine_mind || ardent {"WIS"} else {self
-                .class(class_id)
-                .and_then(|class| class.spellcasting_ability.as_deref())
-                .unwrap_or("INT")};
+            let psionic_meta =
+                crate::magic::class_magic(&self.pack, class_id).and_then(|m| m.psionic.as_ref());
+            let stat = if divine_mind || ardent {
+                "WIS"
+            } else {
+                psionic_meta
+                    .map(|m| m.ability.as_str())
+                    .filter(|s| !s.is_empty())
+                    .or_else(|| {
+                        self.class(class_id)
+                            .and_then(|class| class.spellcasting_ability.as_deref())
+                    })
+                    .unwrap_or("INT")
+            };
             let ability_mod = stat_mods.get(stat).copied().unwrap_or(0);
             // Mental Power raises Wisdom by two only for this class's bonus
             // power points: +1 ability modifier, not +2 to the actual score.
@@ -1993,7 +2203,9 @@ impl Engine {
                 feat.eq_ignore_ascii_case(&format!("Practiced Manifester ({class_id})"))
                     || (feat.eq_ignore_ascii_case("Practiced Manifester") && base_tracks.len() == 1)
             });
-            let base_ml = if divine_mind {
+            let base_ml = if let Some(meta) = psionic_meta {
+                level.saturating_sub(meta.manifester_level_offset) as i32
+            } else if divine_mind {
                 level.saturating_sub(4) as i32
             } else {
                 *level as i32
@@ -2003,22 +2215,49 @@ impl Engine {
             } else {
                 base_ml
             };
-            let base_pp = pcgen_core::total_power_points(class_id, *level, 0, 0);
+            let base_pp = if let Some(meta) = psionic_meta {
+                if let Some(&pp) = meta.power_points_by_level.get(&level.to_string()) {
+                    pp as i32 + if meta.bonus_pp_wild_talent && *level > 0 { 2 } else { 0 }
+                } else {
+                    pcgen_core::total_power_points(class_id, *level, 0, 0)
+                }
+            } else {
+                pcgen_core::total_power_points(class_id, *level, 0, 0)
+            };
             let bonus_pp = pcgen_core::ability_bonus_power_points(point_modifier, eff_ml as u32);
             power_points.insert(class_id.clone(), base_pp + bonus_pp);
             manifester_levels.insert(class_id.clone(), eff_ml);
-            let mut known: Vec<String> = self
-                .pack
-                .spells
-                .values()
-                .filter(|spell| {
-                    !divine_mind && !ardent && spell.is_psionic
-                        && spell.class_levels.iter().any(|(name, power_level)| {
-                            name.eq_ignore_ascii_case(class_id) && *power_level <= *level
+            let max_power_lvl = psionic_meta
+                .and_then(|meta| meta.max_power_level_by_level.get(&level.to_string()).copied())
+                .unwrap_or(*level);
+            let mut known: Vec<String> = if !divine_mind && !ardent {
+                if !self.pack.powers.is_empty() {
+                    self.pack
+                        .powers
+                        .values()
+                        .filter(|power| {
+                            power.classes.iter().any(|(name, &power_level)| {
+                                name.eq_ignore_ascii_case(class_id) && power_level <= max_power_lvl
+                            })
                         })
-                })
-                .map(|spell| spell.name.clone())
-                .collect();
+                        .map(|power| power.name.clone())
+                        .collect()
+                } else {
+                    self.pack
+                        .spells
+                        .values()
+                        .filter(|spell| {
+                            spell.is_psionic
+                                && spell.class_levels.iter().any(|(name, power_level)| {
+                                    name.eq_ignore_ascii_case(class_id) && *power_level <= *level
+                                })
+                        })
+                        .map(|spell| spell.name.clone())
+                        .collect()
+                }
+            } else {
+                Vec::new()
+            };
             known.sort();
             known.dedup();
             if class_id.eq_ignore_ascii_case("Erudite") {
@@ -2028,21 +2267,47 @@ impl Engine {
                 let maximum_power_level = ((*level + 1) / 2).min(9);
                 known = draft.spells.iter()
                     .filter(|entry| entry.class_id.as_deref().is_some_and(|id| id.eq_ignore_ascii_case(class_id)))
-                    .filter_map(|entry| self.pack.spells.values().find(|power| {
-                        power.is_psionic
-                            && (power.id.eq_ignore_ascii_case(&entry.name) || power.name.eq_ignore_ascii_case(&entry.name))
-                            && power.class_levels.iter().any(|(name, power_level)| {
-                                name.eq_ignore_ascii_case("Psion")
-                                    && *power_level == entry.level
-                                    && *power_level <= maximum_power_level
-                                    && draft.stats.get(stat).copied().unwrap_or(10) >= 10 + *power_level as i32
-                            })
-                    }).map(|power| power.name.clone()))
+                    .filter_map(|entry| {
+                        let from_powers = self.pack.powers.values().find(|power| {
+                            (power.id.eq_ignore_ascii_case(&entry.name)
+                                || power.name.eq_ignore_ascii_case(&entry.name))
+                                && power.classes.iter().any(|(name, &power_level)| {
+                                    name.eq_ignore_ascii_case("Psion")
+                                        && power_level == entry.level
+                                        && power_level <= maximum_power_level
+                                        && draft.stats.get(stat).copied().unwrap_or(10)
+                                            >= 10 + power_level as i32
+                                })
+                        }).map(|p| p.name.clone());
+                        from_powers.or_else(|| {
+                            self.pack.spells.values().find(|power| {
+                                power.is_psionic
+                                    && (power.id.eq_ignore_ascii_case(&entry.name)
+                                        || power.name.eq_ignore_ascii_case(&entry.name))
+                                    && power.class_levels.iter().any(|(name, power_level)| {
+                                        name.eq_ignore_ascii_case("Psion")
+                                            && *power_level == entry.level
+                                            && *power_level <= maximum_power_level
+                                            && draft.stats.get(stat).copied().unwrap_or(10)
+                                                >= 10 + *power_level as i32
+                                    })
+                            }).map(|power| power.name.clone())
+                        })
+                    })
                     .collect();
                 known.sort();
                 known.dedup();
             }
-            if divine_mind {known=draft.divine_mind_powers.values().filter(|record|record.acquisition_class_level<=*level).filter_map(|record|self.pack.spells.get(&record.power).filter(|power|power.is_psionic).map(|power|power.name.clone())).collect();known.sort();known.dedup();}
+            if divine_mind {
+                known = draft
+                    .divine_mind_powers
+                    .values()
+                    .filter(|record| record.acquisition_class_level <= *level)
+                    .filter_map(|record| self.find_psionic_power(&record.power).map(|(_, name)| name))
+                    .collect();
+                known.sort();
+                known.dedup();
+            }
             if ardent {
                 known=draft.ardent_powers.values().filter(|record|record.acquisition_class_level<=*level && record.character_level<=draft.total_level())
                     .map(|record|record.power_name.clone()).collect();
@@ -2173,7 +2438,11 @@ impl Engine {
         let class_die = self
             .class(&entry.class_id)
             .and_then(|class| parse_hit_die(&class.hit_die));
-        let die = match self.hit_die_override(draft, &entry.class_id) {
+        let template_rule = self.template_hit_die_override(draft);
+        let die = match template_rule
+            .clone()
+            .or_else(|| self.hit_die_override(draft, &entry.class_id))
+        {
             Some(rule) => rule.apply(class_die),
             None => self
                 .class(&entry.class_id)
@@ -2183,7 +2452,22 @@ impl Engine {
         (0..entry.level as usize)
             .map(|level| {
                 let roll = entry.hit_points_by_level.get(level).copied().flatten();
-                let base = roll.unwrap_or_else(|| die.map(|value| value / 2 + 1).unwrap_or(0));
+                let level_die = if template_rule.is_none() {
+                    crate::progression::variants_for_class_level(
+                        &self.pack,
+                        draft,
+                        &entry.class_id,
+                        level as u32 + 1,
+                    )
+                    .into_iter()
+                    .filter_map(|v| v.override_hit_die)
+                    .last()
+                    .map(|hd| hd as i32)
+                    .or(die)
+                } else {
+                    die
+                };
+                let base = roll.unwrap_or_else(|| level_die.map(|value| value / 2 + 1).unwrap_or(0));
                 if base == 0 {
                     con_mod.max(0)
                 } else {
@@ -2193,16 +2477,7 @@ impl Engine {
             .sum()
     }
 
-    fn hit_die_override(&self, draft: &CharacterDraft, class_id: &str) -> Option<HitDieRule> {
-        if let Some(class) = self.class(class_id) {
-            if let Some(rule) = class
-                .hit_die_override
-                .as_deref()
-                .and_then(parse_hit_die_rule)
-            {
-                return Some(rule);
-            }
-        }
+    fn template_hit_die_override(&self, draft: &CharacterDraft) -> Option<HitDieRule> {
         for template_name in &draft.templates {
             if let Some(template) = find_template(&self.pack, template_name) {
                 if let Some(rule) = template
@@ -2212,6 +2487,29 @@ impl Engine {
                 {
                     return Some(rule);
                 }
+            }
+        }
+        None
+    }
+
+    fn hit_die_override(&self, draft: &CharacterDraft, class_id: &str) -> Option<HitDieRule> {
+        if let Some(rule) = self.template_hit_die_override(draft) {
+            return Some(rule);
+        }
+        if let Some(hd) = crate::progression::active_class_archetypes(&self.pack, draft, class_id)
+            .into_iter()
+            .filter_map(|v| v.override_hit_die)
+            .last()
+        {
+            return Some(HitDieRule::Fixed(hd as i32));
+        }
+        if let Some(class) = self.class(class_id) {
+            if let Some(rule) = class
+                .hit_die_override
+                .as_deref()
+                .and_then(parse_hit_die_rule)
+            {
+                return Some(rule);
             }
         }
         None
@@ -2260,7 +2558,8 @@ impl Engine {
         first_level: bool,
     ) -> Option<u32> {
         let progression = self.progression(class_id)?;
-        let progression=crate::progression::spellthief_progression(draft,class_id,progression);
+        let progression =
+            crate::progression::variant_adjusted_progression(&self.pack, draft, class_id, progression);
         Some(crate::progression::skill_points_for_level(
             &progression,
             self.race(race_id),
@@ -2551,6 +2850,7 @@ impl Engine {
                     None if companion.companion_type.eq_ignore_ascii_case("Familiar")
                         && crate::hexblade::active(draft) && draft.class_play.dark_companion.is_none() && draft.level_in_class("Hexblade")>=4
                         && draft.level_in_class("Sorcerer")==0 && draft.level_in_class("Wizard")==0 => 0,
+                    None if companion.master_level > 0 => companion.master_level,
                     _ => {
                         diagnostics.push(format!("companion `{}` master-level variable `{name}` unavailable; companion omitted", companion.companion_type));
                         continue;
@@ -2697,6 +2997,19 @@ fn companion_row_matches(
     definition: &pcgen_core::CompanionModDefinition,
     companion: &crate::draft::DraftCompanion,
 ) -> bool {
+    if !definition.race_names.is_empty() {
+        let Some(race_id) = companion.race_id.as_deref() else {
+            return false;
+        };
+        let wanted = normalized_name(race_id);
+        let race_ok = definition.race_names.iter().any(|value| {
+            let candidate = normalized_name(value);
+            candidate == wanted || value.eq_ignore_ascii_case(race_id)
+        });
+        if !race_ok {
+            return false;
+        }
+    }
     definition
         .requirements
         .iter()

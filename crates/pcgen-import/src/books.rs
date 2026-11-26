@@ -148,6 +148,8 @@ pub struct BookManifestFile {
     pub errata: Option<String>,
     #[serde(default)]
     pub bahamut_pcc: Option<String>,
+    #[serde(default)]
+    pub stage: Option<RewriteStage>,
     #[serde(default = "default_ruleset")]
     pub ruleset: String,
     #[serde(default)]
@@ -161,17 +163,37 @@ pub struct BookManifestFile {
     #[serde(default)]
     pub spells: Vec<TomlSpell>,
     #[serde(default)]
+    pub spell_list_extensions: Vec<TomlSpellListExtension>,
+    #[serde(default)]
+    pub powers: Vec<TomlPower>,
+    #[serde(default)]
+    pub soulmelds: Vec<TomlSoulmeld>,
+    #[serde(default)]
+    pub invocations: Vec<TomlInvocation>,
+    #[serde(default)]
+    pub vestiges: Vec<TomlVestige>,
+    #[serde(default)]
+    pub mysteries: Vec<TomlMystery>,
+    #[serde(default)]
+    pub utterances: Vec<TomlUtterance>,
+    #[serde(default)]
     pub maneuvers: Vec<TomlManeuver>,
     #[serde(default)]
     pub classes: Vec<TomlClass>,
     #[serde(default)]
     pub variants: Vec<TomlVariantPatch>,
     #[serde(default)]
+    pub templates: Vec<TomlTemplate>,
+    #[serde(default)]
     pub domains: Vec<TomlDomain>,
     #[serde(default)]
     pub deities: Vec<TomlDeity>,
     #[serde(default)]
     pub equipment: Vec<TomlEquipment>,
+    #[serde(default)]
+    pub equipment_modifiers: Vec<TomlEquipMod>,
+    #[serde(default)]
+    pub companion_mods: Vec<TomlCompanionMod>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -187,17 +209,37 @@ pub struct BookModuleFile {
     #[serde(default)]
     pub spells: Vec<TomlSpell>,
     #[serde(default)]
+    pub spell_list_extensions: Vec<TomlSpellListExtension>,
+    #[serde(default)]
+    pub powers: Vec<TomlPower>,
+    #[serde(default)]
+    pub soulmelds: Vec<TomlSoulmeld>,
+    #[serde(default)]
+    pub invocations: Vec<TomlInvocation>,
+    #[serde(default)]
+    pub vestiges: Vec<TomlVestige>,
+    #[serde(default)]
+    pub mysteries: Vec<TomlMystery>,
+    #[serde(default)]
+    pub utterances: Vec<TomlUtterance>,
+    #[serde(default)]
     pub maneuvers: Vec<TomlManeuver>,
     #[serde(default)]
     pub classes: Vec<TomlClass>,
     #[serde(default)]
     pub variants: Vec<TomlVariantPatch>,
     #[serde(default)]
+    pub templates: Vec<TomlTemplate>,
+    #[serde(default)]
     pub domains: Vec<TomlDomain>,
     #[serde(default)]
     pub deities: Vec<TomlDeity>,
     #[serde(default)]
     pub equipment: Vec<TomlEquipment>,
+    #[serde(default)]
+    pub equipment_modifiers: Vec<TomlEquipMod>,
+    #[serde(default)]
+    pub companion_mods: Vec<TomlCompanionMod>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -216,6 +258,32 @@ pub struct TomlSkill {
     pub page: Option<u32>,
     #[serde(default)]
     pub supersedes: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum TomlDamageReduction {
+    Simple(String),
+    Conditional {
+        value: String,
+        #[serde(default)]
+        condition: Option<Predicate>,
+    },
+}
+
+impl TomlDamageReduction {
+    fn into_damage_reduction(&self) -> DamageReduction {
+        match self {
+            Self::Simple(value) => DamageReduction {
+                value: value.clone(),
+                condition: None,
+            },
+            Self::Conditional { value, condition } => DamageReduction {
+                value: value.clone(),
+                condition: condition.clone(),
+            },
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -243,12 +311,24 @@ pub struct TomlRace {
     pub bonus_first_level_feat: bool,
     #[serde(default)]
     pub vision: Vec<String>,
-    #[serde(default = "default_true")]
-    pub playable: bool,
     #[serde(default)]
-    pub level_adjustment: i32,
+    pub playable: Option<bool>,
+    #[serde(default)]
+    pub playability: Option<RacePlayability>,
+    #[serde(default)]
+    pub level_adjustment: Option<i32>,
+    #[serde(default)]
+    pub racial_hd: Option<u32>,
+    #[serde(default)]
+    pub racial_hit_die: Option<u32>,
+    #[serde(default)]
+    pub damage_reduction: Vec<TomlDamageReduction>,
+    #[serde(default)]
+    pub requirements: Vec<Predicate>,
     #[serde(default)]
     pub effects: Vec<Effect>,
+    #[serde(default)]
+    pub summary: String,
     #[serde(default)]
     pub page: Option<u32>,
     #[serde(default)]
@@ -263,9 +343,6 @@ fn default_speed_30() -> i32 {
 }
 fn default_humanoid() -> String {
     "Humanoid".to_string()
-}
-fn default_true() -> bool {
-    true
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -539,9 +616,347 @@ pub struct TomlEquipment {
     #[serde(default)]
     pub wield: Option<String>,
     #[serde(default)]
+    pub base_item: Option<String>,
+    #[serde(default)]
+    pub slots: Option<i32>,
+    #[serde(default)]
     pub slot: pcgen_core::equipment::EquipSlot,
     #[serde(default)]
     pub proficiency: Option<String>,
+    #[serde(default)]
+    pub material: Option<String>,
+    #[serde(default)]
+    pub composition: Option<String>,
+    #[serde(default)]
+    pub equipment_mods: Vec<String>,
+    #[serde(default)]
+    pub alternate_equipment_mods: Vec<String>,
+    #[serde(default)]
+    pub effects: Vec<Effect>,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub page: Option<u32>,
+    #[serde(default)]
+    pub supersedes: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlEquipMod {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub cost_gp: f64,
+    #[serde(default)]
+    pub weight_lb: f64,
+    #[serde(default)]
+    pub armor_bonus: i32,
+    #[serde(default)]
+    pub plus: Option<i32>,
+    #[serde(default)]
+    pub max_dex_bonus_delta: Option<i32>,
+    #[serde(default)]
+    pub armor_check_penalty_delta: Option<i32>,
+    #[serde(default)]
+    pub arcane_failure_delta: Option<i32>,
+    #[serde(default)]
+    pub type_tags: Vec<String>,
+    #[serde(default)]
+    pub item_types: Vec<String>,
+    #[serde(default)]
+    pub armor_types: Vec<String>,
+    #[serde(default)]
+    pub replaces: Vec<String>,
+    #[serde(default)]
+    pub charges: Option<String>,
+    #[serde(default)]
+    pub damage_reduction: Vec<TomlDamageReduction>,
+    #[serde(default)]
+    pub spell_resistance: Option<String>,
+    #[serde(default)]
+    pub requirements: Vec<Predicate>,
+    #[serde(default)]
+    pub effects: Vec<Effect>,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub page: Option<u32>,
+    #[serde(default)]
+    pub supersedes: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlTemplate {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub kind: TemplateKind,
+    #[serde(default)]
+    pub playable: Option<bool>,
+    #[serde(default)]
+    pub playability: Option<RacePlayability>,
+    #[serde(default)]
+    pub level_adjustment: Option<i32>,
+    #[serde(default)]
+    pub cr_adjustment: Option<i32>,
+    #[serde(default)]
+    pub ability_adjustments: BTreeMap<String, i32>,
+    #[serde(default)]
+    pub stat_minimums: BTreeMap<String, i32>,
+    #[serde(default)]
+    pub hit_die_override: Option<String>,
+    #[serde(default)]
+    pub racial_hd: Option<u32>,
+    #[serde(default)]
+    pub type_override: Option<String>,
+    #[serde(default)]
+    pub subtypes: Vec<String>,
+    #[serde(default)]
+    pub vision: Vec<String>,
+    #[serde(default)]
+    pub damage_reduction: Vec<TomlDamageReduction>,
+    #[serde(default)]
+    pub spell_resistance: Option<String>,
+    #[serde(default)]
+    pub natural_attacks: Vec<NaturalAttack>,
+    #[serde(default)]
+    pub add_levels: BTreeMap<String, u32>,
+    #[serde(default)]
+    pub type_tags: Vec<String>,
+    #[serde(default)]
+    pub requirements: Vec<Predicate>,
+    #[serde(default)]
+    pub effects: Vec<Effect>,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub page: Option<u32>,
+    #[serde(default)]
+    pub supersedes: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlCompanionMod {
+    pub id: String,
+    pub companion_type: String,
+    #[serde(default)]
+    pub master_variable: String,
+    #[serde(default)]
+    pub master_level: u32,
+    #[serde(default)]
+    pub hit_dice_bonus: i32,
+    #[serde(default)]
+    pub spell_resistance: Option<String>,
+    #[serde(default)]
+    pub abilities: Vec<String>,
+    #[serde(default)]
+    pub races: Vec<String>,
+    #[serde(default)]
+    pub vision: Vec<String>,
+    #[serde(default)]
+    pub damage_reduction: Vec<TomlDamageReduction>,
+    #[serde(default)]
+    pub natural_attacks: Vec<NaturalAttack>,
+    #[serde(default)]
+    pub bonuses: Vec<CompanionBonus>,
+    #[serde(default)]
+    pub page: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlSpellListExtension {
+    pub spell: String,
+    #[serde(default)]
+    pub source_book: Option<String>,
+    #[serde(default)]
+    pub class_levels: BTreeMap<String, u32>,
+    #[serde(default)]
+    pub domains: Vec<String>,
+    #[serde(default)]
+    pub page: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlPower {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub discipline: String,
+    #[serde(default)]
+    pub subdiscipline: Option<String>,
+    #[serde(default)]
+    pub descriptors: Vec<String>,
+    #[serde(default)]
+    pub classes: BTreeMap<String, u32>,
+    #[serde(default)]
+    pub display: String,
+    #[serde(default)]
+    pub manifesting_time: String,
+    #[serde(default)]
+    pub range: String,
+    #[serde(default)]
+    pub target_or_area: String,
+    #[serde(default)]
+    pub duration: String,
+    #[serde(default)]
+    pub saving_throw: Option<String>,
+    #[serde(default)]
+    pub power_resistance: bool,
+    #[serde(default)]
+    pub power_points: u32,
+    #[serde(default)]
+    pub augment: Option<String>,
+    #[serde(default)]
+    pub xp_cost: Option<String>,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub page: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlSoulmeld {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub classes: Vec<String>,
+    #[serde(default)]
+    pub descriptors: Vec<String>,
+    #[serde(default)]
+    pub chakras: Vec<String>,
+    #[serde(default)]
+    pub alignment_restrictions: Vec<String>,
+    #[serde(default)]
+    pub saving_throw: Option<String>,
+    #[serde(default)]
+    pub spell_resistance: bool,
+    #[serde(default)]
+    pub essentia_capacity_note: Option<String>,
+    #[serde(default)]
+    pub essentia_effect: String,
+    #[serde(default)]
+    pub chakra_effects: BTreeMap<String, String>,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub page: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlInvocation {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub classes: Vec<String>,
+    pub grade: pcgen_core::warlock::InvocationGrade,
+    #[serde(default)]
+    pub equivalent_level: u32,
+    #[serde(default)]
+    pub blast_shape: Option<pcgen_core::warlock::BlastShape>,
+    #[serde(default)]
+    pub blast_essence: Option<pcgen_core::warlock::BlastEssence>,
+    #[serde(default)]
+    pub breath_effect: bool,
+    #[serde(default)]
+    pub duration: String,
+    #[serde(default)]
+    pub saving_throw: Option<String>,
+    #[serde(default)]
+    pub spell_resistance: bool,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub page: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlVestige {
+    pub id: String,
+    pub name: String,
+    pub level: u32,
+    pub binding_dc: u32,
+    #[serde(default)]
+    pub special_requirement: Option<String>,
+    #[serde(default)]
+    pub sign: String,
+    #[serde(default)]
+    pub influence: String,
+    #[serde(default)]
+    pub granted_abilities: Vec<String>,
+    #[serde(default)]
+    pub alignment_note: Option<String>,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub page: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlMystery {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub path: String,
+    #[serde(default)]
+    pub grade: MysteryGrade,
+    pub level: u32,
+    #[serde(default)]
+    pub school: String,
+    #[serde(default)]
+    pub subschool: Option<String>,
+    #[serde(default)]
+    pub descriptors: Vec<String>,
+    #[serde(default)]
+    pub classes: Vec<String>,
+    #[serde(default)]
+    pub casting_time: Option<String>,
+    #[serde(default)]
+    pub range: Option<String>,
+    #[serde(default)]
+    pub duration: Option<String>,
+    #[serde(default)]
+    pub saving_throw: Option<String>,
+    #[serde(default)]
+    pub spell_resistance: Option<bool>,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub page: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlUtterance {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub lexicon: UtteranceLexicon,
+    pub level: u32,
+    #[serde(default)]
+    pub classes: Vec<String>,
+    #[serde(default)]
+    pub range: Option<String>,
+    #[serde(default)]
+    pub duration: Option<String>,
+    #[serde(default)]
+    pub saving_throw: Option<String>,
+    #[serde(default)]
+    pub spell_resistance: bool,
+    #[serde(default)]
+    pub normal_effect: String,
+    #[serde(default)]
+    pub reversed_effect: Option<String>,
+    #[serde(default)]
+    pub summary: String,
     #[serde(default)]
     pub page: Option<u32>,
 }
@@ -551,6 +966,563 @@ fn resolve_rel(anchor_file: &Path, rel: &str) -> PathBuf {
         .parent()
         .unwrap_or_else(|| Path::new("."))
         .join(rel)
+}
+
+fn has_version_suffix(value: &str) -> bool {
+    value
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|tok| !tok.is_empty())
+        .any(|tok| {
+            let lower = tok.to_ascii_lowercase();
+            lower == "v1" || lower == "v2" || lower.ends_with("v1") || lower.ends_with("v2")
+        })
+}
+
+fn contains_lst_header_or_dummy(value: &str) -> bool {
+    let lower = value.to_ascii_lowercase();
+    lower.contains("sourcelong:")
+        || lower.contains("sourceshort:")
+        || lower.contains("sourcepage:")
+        || lower.contains("a dummy entry")
+}
+
+fn contains_name_placeholder(value: &str) -> bool {
+    value.to_ascii_lowercase().contains("[name]")
+}
+
+fn check_clean_text(context: &str, value: &str) -> Result<(), String> {
+    if contains_lst_header_or_dummy(value) {
+        return Err(format!(
+            "{context}: raw PCGen .lst header/dummy artifact detected in '{value}'"
+        ));
+    }
+    if contains_name_placeholder(value) {
+        return Err(format!(
+            "{context}: unexpanded [NAME] placeholder detected in '{value}'"
+        ));
+    }
+    Ok(())
+}
+
+fn is_monster_hd_pseudo_class(name: &str) -> bool {
+    let lower = name.trim().to_ascii_lowercase();
+    matches!(
+        lower.as_str(),
+        "aberration"
+            | "animal"
+            | "construct"
+            | "dragon"
+            | "elemental"
+            | "fey"
+            | "giant"
+            | "humanoid"
+            | "magical beast"
+            | "monstrous humanoid"
+            | "ooze"
+            | "outsider"
+            | "plant"
+            | "undead"
+            | "vermin"
+            | "<none>"
+    ) || lower.starts_with("companion (")
+}
+
+fn is_hidden_spell_carrier(name: &str) -> bool {
+    let trimmed = name.trim();
+    let lower = trimmed.to_ascii_lowercase();
+    matches!(
+        lower.as_str(),
+        "precocious spells" | "corrupted spells" | "epic spells" | "psispell" | "ardent mantle"
+    ) || lower.starts_with("ex-")
+        || lower.starts_with("ex ")
+        || lower.starts_with("companion (")
+        || lower.contains("spells (")
+        || lower.ends_with(" spells")
+        || trimmed.contains('<')
+        || trimmed.contains('>')
+}
+
+fn is_non_vancian_subsystem_spell(spell: &TomlSpell) -> Option<&'static str> {
+    if spell.is_psionic {
+        return Some("is_psionic = true is forbidden in [[spells]]; move psionic powers to [[powers]]");
+    }
+    let school_lower = spell.school.trim().to_ascii_lowercase();
+    if matches!(
+        school_lower.as_str(),
+        "maneuver"
+            | "stance"
+            | "vestige"
+            | "mystery"
+            | "shadow mystery"
+            | "utterance"
+            | "invocation"
+            | "soulmeld"
+            | "psionic"
+            | "psionics"
+            | "clairsentience"
+            | "metacreativity"
+            | "psychokinesis"
+            | "psychometabolism"
+            | "psychoportation"
+            | "telepathy"
+            | "desert wind"
+            | "devoted spirit"
+            | "diamond mind"
+            | "iron heart"
+            | "setting sun"
+            | "shadow hand"
+            | "stone dragon"
+            | "tiger claw"
+            | "white raven"
+            | "evolving mind"
+            | "crafted tool"
+            | "perfected map"
+    ) {
+        return Some("non-Vancian subsystem school is forbidden in [[spells]]");
+    }
+    if spell.descriptors.iter().any(|d| {
+        matches!(
+            d.trim().to_ascii_lowercase().as_str(),
+            "vestige"
+                | "mystery"
+                | "shadow mystery"
+                | "utterance"
+                | "invocation"
+                | "soulmeld"
+                | "maneuver"
+                | "stance"
+                | "psionic"
+                | "incarnum"
+        )
+    }) {
+        return Some("non-Vancian subsystem descriptor is forbidden in [[spells]]");
+    }
+    if spell.class_levels.keys().any(|k| {
+        matches!(
+            k.trim().to_ascii_lowercase().as_str(),
+            "crusader"
+                | "swordsage"
+                | "warblade"
+                | "binder"
+                | "shadowcaster"
+                | "truenamer"
+                | "warlock"
+                | "dragonfire adept"
+                | "incarnate"
+                | "soulborn"
+                | "totemist"
+                | "psion"
+                | "wilder"
+                | "psychic warrior"
+                | "lurk"
+                | "ardent"
+                | "divine mind"
+                | "erudite"
+        )
+    }) {
+        return Some("non-Vancian subsystem class list is forbidden in [[spells]]");
+    }
+    None
+}
+
+fn resolve_playability(
+    kind: &str,
+    id: &str,
+    playability: Option<RacePlayability>,
+    playable: Option<bool>,
+) -> Result<RacePlayability, String> {
+    if let (Some(explicit), Some(playable)) = (playability, playable) {
+        match (explicit, playable) {
+            (RacePlayability::Playable, false) => {
+                return Err(format!(
+                    "{kind} '{id}': playability = 'playable' conflicts with playable = false"
+                ));
+            }
+            (RacePlayability::NonPlayable, true) => {
+                return Err(format!(
+                    "{kind} '{id}': playability = 'non_playable' conflicts with playable = true"
+                ));
+            }
+            _ => {}
+        }
+    }
+    Ok(playability.unwrap_or(if playable == Some(false) {
+        RacePlayability::NonPlayable
+    } else {
+        RacePlayability::Playable
+    }))
+}
+
+fn resolve_race_playability(race: &TomlRace) -> Result<RacePlayability, String> {
+    resolve_playability("race", &race.id, race.playability, race.playable)
+}
+
+fn has_non_playable_la_marker(name: &str, summary: &str) -> bool {
+    let combined = format!("{name} {summary}").to_ascii_lowercase();
+    combined.contains("la: —")
+        || combined.contains("la —")
+        || combined.contains("la:—")
+        || combined.contains("la: -")
+        || combined.contains("la:-")
+        || combined.contains("non-playable")
+        || combined.contains("nonplayable")
+}
+
+/// Validates a parsed [`BookManifestFile`] and its constituent TOML file paths against
+/// known `.lst` conversion traps, race playability invariants, and versionless naming rules.
+pub fn validate_book_integrity(book: &BookManifestFile, file_paths: &[PathBuf]) -> Result<(), String> {
+    if has_version_suffix(&book.format)
+        || book.format.contains("/1")
+        || book.format.contains("/2")
+    {
+        return Err(format!(
+            "book '{}': versioned format '{}' is forbidden (must be versionless)",
+            book.id, book.format
+        ));
+    }
+    if has_version_suffix(&book.id) {
+        return Err(format!(
+            "book '{}': version suffix (v1/v2) is forbidden in book id",
+            book.id
+        ));
+    }
+    for path in file_paths {
+        if let Some(name) = path.file_name().and_then(|s| s.to_str()) {
+            if has_version_suffix(name) {
+                return Err(format!(
+                    "book '{}': version suffix (v1/v2) is forbidden in file '{}'",
+                    book.id,
+                    path.display()
+                ));
+            }
+            if name == "book.toml" {
+                if let Some(dir_name) = path.parent().and_then(|p| p.file_name()).and_then(|s| s.to_str()) {
+                    if has_version_suffix(dir_name) {
+                        return Err(format!(
+                            "book '{}': version suffix (v1/v2) is forbidden in directory '{}'",
+                            book.id, dir_name
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    check_clean_text("book.id", &book.id)?;
+    check_clean_text("book.title", &book.title)?;
+
+    let check_entity = |kind: &str, id: &str, name: &str, summary: &str| -> Result<(), String> {
+        if has_version_suffix(id) {
+            return Err(format!(
+                "book '{}' {kind} '{}': version suffix (v1/v2) is forbidden in id",
+                book.id, id
+            ));
+        }
+        check_clean_text(&format!("book '{}' {kind} '{id}' id", book.id), id)?;
+        check_clean_text(&format!("book '{}' {kind} '{id}' name", book.id), name)?;
+        check_clean_text(&format!("book '{}' {kind} '{id}' summary", book.id), summary)?;
+        Ok(())
+    };
+
+    for s in &book.skills {
+        check_entity("skill", &s.id, &s.name, "")?;
+    }
+    for r in &book.races {
+        check_entity("race", &r.id, &r.name, &r.summary)?;
+        let playability = resolve_race_playability(r)?;
+        if playability == RacePlayability::NonPlayable && r.level_adjustment.is_some() {
+            return Err(format!(
+                "book '{}' race '{}': NonPlayable race must not set level_adjustment (omit for LA: —)",
+                book.id, r.id
+            ));
+        }
+        if let Some(la) = r.level_adjustment {
+            if la < 0 {
+                return Err(format!(
+                    "book '{}' race '{}': negative level_adjustment ({la}) is invalid",
+                    book.id, r.id
+                ));
+            }
+        }
+        if playability == RacePlayability::Playable
+            && r.level_adjustment.unwrap_or(0) == 0
+            && has_non_playable_la_marker(&r.name, &r.summary)
+        {
+            return Err(format!(
+                "book '{}' race '{}': LA: — / NonPlayable marker cannot be paired with Playable LA 0",
+                book.id, r.id
+            ));
+        }
+        let rhd = r.racial_hd.unwrap_or(0);
+        if rhd > 0 {
+            match r.racial_hit_die {
+                Some(4 | 6 | 8 | 10 | 12) => {}
+                other => {
+                    return Err(format!(
+                        "book '{}' race '{}': racial_hd = {rhd} requires valid racial_hit_die (4/6/8/10/12), found {:?}",
+                        book.id, r.id, other
+                    ));
+                }
+            }
+        } else if r.racial_hit_die.is_some() {
+            return Err(format!(
+                "book '{}' race '{}': racial_hit_die set without positive racial_hd",
+                book.id, r.id
+            ));
+        }
+    }
+    for f in &book.feats {
+        check_entity("feat", &f.id, &f.name, &f.summary)?;
+    }
+    for sp in &book.spells {
+        check_entity("spell", &sp.id, &sp.name, &sp.summary)?;
+        if let Some(reason) = is_non_vancian_subsystem_spell(sp) {
+            return Err(format!(
+                "book '{}' spell '{}': {reason}",
+                book.id, sp.id
+            ));
+        }
+    }
+    for p in &book.powers {
+        check_entity("power", &p.id, &p.name, &p.summary)?;
+    }
+    for sm in &book.soulmelds {
+        check_entity("soulmeld", &sm.id, &sm.name, &sm.summary)?;
+    }
+    for inv in &book.invocations {
+        check_entity("invocation", &inv.id, &inv.name, &inv.summary)?;
+    }
+    for v in &book.vestiges {
+        check_entity("vestige", &v.id, &v.name, &v.summary)?;
+    }
+    for m in &book.mysteries {
+        check_entity("mystery", &m.id, &m.name, &m.summary)?;
+    }
+    for u in &book.utterances {
+        check_entity("utterance", &u.id, &u.name, &u.summary)?;
+    }
+    for m in &book.maneuvers {
+        check_entity("maneuver", &m.id, &m.name, &m.summary)?;
+    }
+    for c in &book.classes {
+        check_entity("class", &c.id, &c.name, &c.description)?;
+        if matches!(
+            c.kind,
+            TomlClassKind::Base | TomlClassKind::Npc | TomlClassKind::Prestige
+        ) && (is_monster_hd_pseudo_class(&c.id) || is_monster_hd_pseudo_class(&c.name))
+        {
+            return Err(format!(
+                "book '{}' class '{}': monster HD pseudo-class is forbidden in base/npc/prestige classes",
+                book.id, c.id
+            ));
+        }
+        if is_hidden_spell_carrier(&c.id) || is_hidden_spell_carrier(&c.name) {
+            return Err(format!(
+                "book '{}' class '{}': hidden spell-list carrier is forbidden in [[classes]]",
+                book.id, c.id
+            ));
+        }
+    }
+    for v in &book.variants {
+        check_entity("variant", &v.id, &v.name, &v.summary)?;
+    }
+    for t in &book.templates {
+        check_entity("template", &t.id, &t.name, &t.summary)?;
+        let playability = resolve_playability("template", &t.id, t.playability, t.playable)?;
+        if playability == RacePlayability::NonPlayable && t.level_adjustment.is_some() {
+            return Err(format!(
+                "book '{}' template '{}': NonPlayable template must not set level_adjustment (omit for LA: —)",
+                book.id, t.id
+            ));
+        }
+        if let Some(la) = t.level_adjustment {
+            if la < 0 {
+                return Err(format!(
+                    "book '{}' template '{}': negative level_adjustment ({la}) is invalid",
+                    book.id, t.id
+                ));
+            }
+        }
+        if playability == RacePlayability::Playable
+            && t.level_adjustment.unwrap_or(0) == 0
+            && has_non_playable_la_marker(&t.name, &t.summary)
+        {
+            return Err(format!(
+                "book '{}' template '{}': LA: — / NonPlayable marker cannot be paired with Playable LA 0",
+                book.id, t.id
+            ));
+        }
+    }
+    for d in &book.domains {
+        check_entity("domain", &d.id, &d.name, "")?;
+    }
+    for d in &book.deities {
+        check_entity("deity", &d.id, &d.name, "")?;
+    }
+    for eq in &book.equipment {
+        check_entity("equipment", &eq.id, &eq.name, &eq.summary)?;
+    }
+    for em in &book.equipment_modifiers {
+        check_entity("equipment_modifier", &em.id, &em.name, &em.summary)?;
+    }
+    for cm in &book.companion_mods {
+        check_entity("companion_mod", &cm.id, &cm.companion_type, "")?;
+    }
+    for ext in &book.spell_list_extensions {
+        check_clean_text(&format!("book '{}' spell_list_extension", book.id), &ext.spell)?;
+    }
+    Ok(())
+}
+
+fn count_book_authored_entities(book: &BookManifestFile) -> usize {
+    book.skills.len()
+        + book.races.len()
+        + book.feats.len()
+        + book.spells.len()
+        + book.powers.len()
+        + book.soulmelds.len()
+        + book.invocations.len()
+        + book.vestiges.len()
+        + book.mysteries.len()
+        + book.utterances.len()
+        + book.maneuvers.len()
+        + book.classes.len()
+        + book.variants.len()
+        + book.templates.len()
+        + book.domains.len()
+        + book.deities.len()
+        + book.equipment.len()
+        + book.equipment_modifiers.len()
+        + book.companion_mods.len()
+        + book.spell_list_extensions.len()
+}
+
+/// Validates parity between `bahamut_sources.toml` catalog entries and discovered `data/books/*/book.toml` manifests.
+pub fn validate_catalog_parity(
+    catalog: &[CatalogBookEntry],
+    books: &[(PathBuf, BookManifestFile)],
+) -> Result<(), String> {
+    let catalog_by_id: BTreeMap<&str, &CatalogBookEntry> =
+        catalog.iter().map(|c| (c.id.as_str(), c)).collect();
+    let mut seen_books: BTreeMap<&str, &BookManifestFile> = BTreeMap::new();
+
+    for (path, book) in books {
+        if path.file_name().and_then(|n| n.to_str()) == Some("book.toml") {
+            if let Some(dir_name) = path.parent().and_then(|p| p.file_name()).and_then(|s| s.to_str()) {
+                if dir_name != book.id {
+                    return Err(format!(
+                        "{}: book.id '{}' does not match parent directory '{}'",
+                        path.display(),
+                        book.id,
+                        dir_name
+                    ));
+                }
+            }
+        }
+        let cat = catalog_by_id.get(book.id.as_str()).ok_or_else(|| {
+            format!(
+                "{}: book '{}' is missing from source catalog",
+                path.display(),
+                book.id
+            )
+        })?;
+        if book.tier != cat.tier {
+            return Err(format!(
+                "book '{}': tier {:?} mismatches catalog tier {:?}",
+                book.id, book.tier, cat.tier
+            ));
+        }
+        if book.edition != cat.edition {
+            return Err(format!(
+                "book '{}': edition '{}' mismatches catalog edition '{}'",
+                book.id, book.edition, cat.edition
+            ));
+        }
+        if book.publisher != cat.publisher {
+            return Err(format!(
+                "book '{}': publisher '{}' mismatches catalog publisher '{}'",
+                book.id, book.publisher, cat.publisher
+            ));
+        }
+        if let Some(book_stage) = book.stage {
+            if book_stage != cat.stage {
+                return Err(format!(
+                    "book '{}': stage {:?} mismatches catalog stage {:?}",
+                    book.id, book_stage, cat.stage
+                ));
+            }
+        }
+        let authored = count_book_authored_entities(book);
+        if authored > 0 && cat.stage == RewriteStage::Indexed {
+            return Err(format!(
+                "book '{}': has {authored} authored entities but catalog stage is still 'indexed'",
+                book.id
+            ));
+        }
+
+        let check_supersedes = |owner: &str, list: &[String]| -> Result<(), String> {
+            for target in list {
+                let parts: Vec<&str> = target.split(':').collect();
+                if parts.len() != 3 || parts.iter().any(|p| p.trim().is_empty()) {
+                    return Err(format!(
+                        "book '{}' {owner}: malformed supersedes target '{target}' (expected '<book>:<kind>:<id>')",
+                        book.id
+                    ));
+                }
+                if !catalog_by_id.contains_key(parts[0]) {
+                    return Err(format!(
+                        "book '{}' {owner}: supersedes target '{target}' references unknown catalog book '{}'",
+                        book.id, parts[0]
+                    ));
+                }
+            }
+            Ok(())
+        };
+        for s in &book.skills {
+            check_supersedes(&format!("skill '{}'", s.id), &s.supersedes)?;
+        }
+        for r in &book.races {
+            check_supersedes(&format!("race '{}'", r.id), &r.supersedes)?;
+        }
+        for f in &book.feats {
+            check_supersedes(&format!("feat '{}'", f.id), &f.supersedes)?;
+        }
+        for sp in &book.spells {
+            check_supersedes(&format!("spell '{}'", sp.id), &sp.supersedes)?;
+        }
+        for c in &book.classes {
+            check_supersedes(&format!("class '{}'", c.id), &c.supersedes)?;
+        }
+        for t in &book.templates {
+            check_supersedes(&format!("template '{}'", t.id), &t.supersedes)?;
+        }
+        for eq in &book.equipment {
+            check_supersedes(&format!("equipment '{}'", eq.id), &eq.supersedes)?;
+        }
+        for em in &book.equipment_modifiers {
+            check_supersedes(&format!("equipment_modifier '{}'", em.id), &em.supersedes)?;
+        }
+
+        seen_books.insert(book.id.as_str(), book);
+    }
+
+    for cat in catalog {
+        if matches!(cat.stage, RewriteStage::Rewritten | RewriteStage::InProgress) {
+            let book = seen_books.get(cat.id.as_str()).ok_or_else(|| {
+                format!(
+                    "catalog entry '{}' has stage {:?} but no data/books/{}/book.toml exists",
+                    cat.id, cat.stage, cat.id
+                )
+            })?;
+            if count_book_authored_entities(book) == 0 {
+                return Err(format!(
+                    "catalog entry '{}' has stage {:?} but zero authored entities",
+                    cat.id, cat.stage
+                ));
+            }
+        }
+    }
+
+    Ok(())
 }
 
 fn read_book_manifest_with_modules(book_toml: &Path) -> Result<(BookManifestFile, Vec<PathBuf>), String> {
@@ -583,13 +1555,24 @@ fn read_book_manifest_with_modules(book_toml: &Path) -> Result<(BookManifestFile
         book.races.extend(module.races);
         book.feats.extend(module.feats);
         book.spells.extend(module.spells);
+        book.spell_list_extensions.extend(module.spell_list_extensions);
+        book.powers.extend(module.powers);
+        book.soulmelds.extend(module.soulmelds);
+        book.invocations.extend(module.invocations);
+        book.vestiges.extend(module.vestiges);
+        book.mysteries.extend(module.mysteries);
+        book.utterances.extend(module.utterances);
         book.maneuvers.extend(module.maneuvers);
         book.classes.extend(module.classes);
         book.variants.extend(module.variants);
+        book.templates.extend(module.templates);
         book.domains.extend(module.domains);
         book.deities.extend(module.deities);
         book.equipment.extend(module.equipment);
+        book.equipment_modifiers.extend(module.equipment_modifiers);
+        book.companion_mods.extend(module.companion_mods);
     }
+    validate_book_integrity(&book, &deps)?;
     Ok((book, deps))
 }
 
@@ -791,13 +1774,19 @@ pub(crate) fn compile_toml_source_with_loader(
             };
 
             let books_dir = resolve_rel(entry_toml, &profile.books_dir);
-            let mut active_books = Vec::new();
+            let mut discovered = Vec::new();
             for book_toml in discover_book_manifests(&books_dir)? {
                 let (book, _) = read_book_manifest_with_modules(&book_toml)?;
-                if book_is_selected(&profile, &book.id, book.tier, false) {
-                    active_books.push(book);
-                }
+                discovered.push((book_toml, book));
             }
+            if !catalog_entries.is_empty() {
+                validate_catalog_parity(&catalog_entries, &discovered)?;
+            }
+            let active_books: Vec<BookManifestFile> = discovered
+                .into_iter()
+                .map(|(_, book)| book)
+                .filter(|book| book_is_selected(&profile, &book.id, book.tier, false))
+                .collect();
 
             let summaries: Vec<BookSummary> = catalog_entries
                 .into_iter()
@@ -887,6 +1876,12 @@ fn empty_d20_pack(
         edition_variants: Vec::new(),
         entity_books: BTreeMap::new(),
         entity_citations: BTreeMap::new(),
+        powers: BTreeMap::new(),
+        soulmelds: BTreeMap::new(),
+        invocations: BTreeMap::new(),
+        vestiges: BTreeMap::new(),
+        mysteries: BTreeMap::new(),
+        utterances: BTreeMap::new(),
     };
     seed_standard_d20_frame(&mut pack);
     pack
@@ -976,28 +1971,512 @@ fn book_sort_rank(tier: SourceTier, legacy_policy: LegacyPolicy) -> u8 {
     }
 }
 
-fn migrate_skill_list(
-    skills: &[String],
-    book_edition: &str,
-    legacy_policy: LegacyPolicy,
-    skill_map: &BTreeMap<String, Option<String>>,
-) -> Vec<String> {
-    if legacy_policy == LegacyPolicy::LegacyPrimary || !book_edition.starts_with("3.0") {
-        return skills.to_vec();
-    }
-    let mut out = Vec::new();
-    let mut seen = BTreeSet::new();
-    for raw in skills {
-        let mapped = match skill_map.get(&raw.to_ascii_lowercase()) {
-            Some(Some(canonical)) => canonical.clone(),
-            Some(None) => continue,
-            None => raw.clone(),
-        };
-        if seen.insert(mapped.to_ascii_lowercase()) {
-            out.push(mapped);
+struct MigrationTables<'a> {
+    skill_rules: BTreeMap<String, &'a SkillMigrationRule>,
+    skill_map: BTreeMap<String, Option<String>>,
+    dr_map: BTreeMap<String, String>,
+}
+
+impl<'a> MigrationTables<'a> {
+    fn from_conversion(conv: &'a ConversionTableFile) -> Self {
+        let mut skill_rules = BTreeMap::new();
+        let mut skill_map = BTreeMap::new();
+        for rule in &conv.skill_migrations {
+            let key = rule.legacy_name.to_ascii_lowercase();
+            let target = if rule.canonical_name.trim().is_empty() {
+                None
+            } else {
+                Some(rule.canonical_name.clone())
+            };
+            skill_rules.insert(key.clone(), rule);
+            skill_map.insert(key, target);
+        }
+        let mut dr_map = BTreeMap::new();
+        for rule in &conv.damage_reduction_migrations {
+            dr_map.insert(
+                rule.legacy_bypass.trim().to_ascii_lowercase(),
+                rule.canonical_bypass.clone(),
+            );
+        }
+        Self {
+            skill_rules,
+            skill_map,
+            dr_map,
         }
     }
-    out
+
+    fn should_migrate(book_edition: &str, legacy_policy: LegacyPolicy) -> bool {
+        legacy_policy != LegacyPolicy::LegacyPrimary && book_edition.starts_with("3.0")
+    }
+
+    fn migrate_skill_list(
+        &self,
+        skills: &[String],
+        book_edition: &str,
+        legacy_policy: LegacyPolicy,
+    ) -> Vec<String> {
+        if !Self::should_migrate(book_edition, legacy_policy) {
+            return skills.to_vec();
+        }
+        let mut out = Vec::new();
+        let mut seen = BTreeSet::new();
+        for raw in skills {
+            let mapped = match self.skill_map.get(&raw.to_ascii_lowercase()) {
+                Some(Some(canonical)) => canonical.clone(),
+                Some(None) => continue,
+                None => raw.clone(),
+            };
+            if seen.insert(mapped.to_ascii_lowercase()) {
+                out.push(mapped);
+            }
+        }
+        out
+    }
+
+    fn migrate_dr_bypass(&self, bypass: &str) -> String {
+        let key = bypass.trim().to_ascii_lowercase();
+        self.dr_map
+            .get(&key)
+            .cloned()
+            .unwrap_or_else(|| bypass.to_string())
+    }
+
+    fn migrate_dr_value(&self, value: &str) -> String {
+        if let Some((amt, bypass)) = value.rsplit_once('/') {
+            format!("{}/{}", amt.trim(), self.migrate_dr_bypass(bypass))
+        } else {
+            self.migrate_dr_bypass(value)
+        }
+    }
+
+    fn migrate_damage_reduction(
+        &self,
+        dr: &DamageReduction,
+        book_edition: &str,
+        legacy_policy: LegacyPolicy,
+    ) -> DamageReduction {
+        if !Self::should_migrate(book_edition, legacy_policy) {
+            return dr.clone();
+        }
+        DamageReduction {
+            value: self.migrate_dr_value(&dr.value),
+            condition: dr
+                .condition
+                .as_ref()
+                .and_then(|pred| self.migrate_predicate(pred, book_edition, legacy_policy)),
+        }
+    }
+
+    fn migrate_predicate(
+        &self,
+        pred: &Predicate,
+        book_edition: &str,
+        legacy_policy: LegacyPolicy,
+    ) -> Option<Predicate> {
+        if !Self::should_migrate(book_edition, legacy_policy) {
+            return Some(pred.clone());
+        }
+        match pred {
+            Predicate::All(items) => {
+                let migrated: Vec<Predicate> = items
+                    .iter()
+                    .filter_map(|p| self.migrate_predicate(p, book_edition, legacy_policy))
+                    .collect();
+                if migrated.is_empty() {
+                    None
+                } else {
+                    Some(Predicate::All(migrated))
+                }
+            }
+            Predicate::Any(items) => {
+                let migrated: Vec<Predicate> = items
+                    .iter()
+                    .filter_map(|p| self.migrate_predicate(p, book_edition, legacy_policy))
+                    .collect();
+                if migrated.is_empty() {
+                    None
+                } else {
+                    Some(Predicate::Any(migrated))
+                }
+            }
+            Predicate::Not(inner) => self
+                .migrate_predicate(inner, book_edition, legacy_policy)
+                .map(|m| Predicate::Not(Box::new(m))),
+            Predicate::AtLeast { n, items } => {
+                let migrated: Vec<Predicate> = items
+                    .iter()
+                    .filter_map(|p| self.migrate_predicate(p, book_edition, legacy_policy))
+                    .collect();
+                let new_n = (*n).min(migrated.len() as u32);
+                if new_n == 0 || migrated.is_empty() {
+                    None
+                } else {
+                    Some(Predicate::AtLeast {
+                        n: new_n,
+                        items: migrated,
+                    })
+                }
+            }
+            Predicate::SkillRanks { specs, min_count } => {
+                let mut kept: Vec<SkillRequirement> = Vec::new();
+                let mut extra = Vec::new();
+                let mut seen_kept: BTreeMap<String, usize> = BTreeMap::new();
+                for spec in specs {
+                    if spec.is_type {
+                        kept.push(spec.clone());
+                        continue;
+                    }
+                    match self.skill_rules.get(&spec.name.to_ascii_lowercase()) {
+                        Some(rule) => {
+                            if !rule.canonical_name.trim().is_empty() {
+                                let key = rule.canonical_name.to_ascii_lowercase();
+                                if let Some(&idx) = seen_kept.get(&key) {
+                                    kept[idx].min_ranks = kept[idx].min_ranks.max(spec.min_ranks);
+                                } else {
+                                    seen_kept.insert(key, kept.len());
+                                    let mut updated = spec.clone();
+                                    updated.name = rule.canonical_name.clone();
+                                    kept.push(updated);
+                                }
+                            } else if let Some(feat) = &rule.replacement_feature {
+                                extra.push(Predicate::SpecialAbility {
+                                    prefixes: vec![feat.clone()],
+                                    min_count: 1,
+                                });
+                            }
+                        }
+                        None => {
+                            let key = spec.name.to_ascii_lowercase();
+                            if let Some(&idx) = seen_kept.get(&key) {
+                                kept[idx].min_ranks = kept[idx].min_ranks.max(spec.min_ranks);
+                            } else {
+                                seen_kept.insert(key, kept.len());
+                                kept.push(spec.clone());
+                            }
+                        }
+                    }
+                }
+                if kept.is_empty() && extra.is_empty() {
+                    None
+                } else if extra.is_empty() {
+                    Some(Predicate::SkillRanks {
+                        min_count: (*min_count).min(kept.len() as u32).max(1),
+                        specs: kept,
+                    })
+                } else if kept.is_empty() {
+                    if extra.len() == 1 && *min_count <= 1 {
+                        Some(extra.into_iter().next().unwrap())
+                    } else if *min_count <= 1 {
+                        Some(Predicate::Any(extra))
+                    } else {
+                        let new_n = (*min_count).min(extra.len() as u32);
+                        Some(Predicate::AtLeast { n: new_n, items: extra })
+                    }
+                } else if *min_count <= 1 {
+                    let mut all_options = vec![Predicate::SkillRanks {
+                        specs: kept,
+                        min_count: 1,
+                    }];
+                    all_options.extend(extra);
+                    Some(Predicate::Any(all_options))
+                } else {
+                    let mut all_options: Vec<Predicate> = kept
+                        .into_iter()
+                        .map(|spec| Predicate::SkillRanks {
+                            specs: vec![spec],
+                            min_count: 1,
+                        })
+                        .collect();
+                    all_options.extend(extra);
+                    let new_n = (*min_count).min(all_options.len() as u32);
+                    Some(Predicate::AtLeast {
+                        n: new_n,
+                        items: all_options,
+                    })
+                }
+            }
+            Predicate::SkillTotal { specs, total } => {
+                let mut kept = Vec::new();
+                let mut extra = Vec::new();
+                let mut seen_kept = BTreeSet::new();
+                for spec in specs {
+                    if spec.is_type {
+                        kept.push(spec.clone());
+                        continue;
+                    }
+                    match self.skill_rules.get(&spec.name.to_ascii_lowercase()) {
+                        Some(rule) => {
+                            if !rule.canonical_name.trim().is_empty() {
+                                if seen_kept.insert(rule.canonical_name.to_ascii_lowercase()) {
+                                    let mut updated = spec.clone();
+                                    updated.name = rule.canonical_name.clone();
+                                    kept.push(updated);
+                                }
+                            } else if let Some(feat) = &rule.replacement_feature {
+                                extra.push(Predicate::SpecialAbility {
+                                    prefixes: vec![feat.clone()],
+                                    min_count: 1,
+                                });
+                            }
+                        }
+                        None => {
+                            if seen_kept.insert(spec.name.to_ascii_lowercase()) {
+                                kept.push(spec.clone());
+                            }
+                        }
+                    }
+                }
+                if kept.is_empty() && extra.is_empty() {
+                    None
+                } else if extra.is_empty() {
+                    Some(Predicate::SkillTotal {
+                        specs: kept,
+                        total: *total,
+                    })
+                } else if kept.is_empty() {
+                    if extra.len() == 1 {
+                        Some(extra.into_iter().next().unwrap())
+                    } else {
+                        Some(Predicate::Any(extra))
+                    }
+                } else {
+                    let mut all_options = vec![Predicate::SkillTotal {
+                        specs: kept,
+                        total: *total,
+                    }];
+                    all_options.extend(extra);
+                    Some(Predicate::Any(all_options))
+                }
+            }
+            Predicate::ClassSkill { specs, min_count } => {
+                let mut kept = Vec::new();
+                let mut extra = Vec::new();
+                let mut seen_kept = BTreeSet::new();
+                for spec in specs {
+                    if spec.is_type {
+                        kept.push(spec.clone());
+                        continue;
+                    }
+                    match self.skill_rules.get(&spec.name.to_ascii_lowercase()) {
+                        Some(rule) => {
+                            if !rule.canonical_name.trim().is_empty() {
+                                if seen_kept.insert(rule.canonical_name.to_ascii_lowercase()) {
+                                    let mut updated = spec.clone();
+                                    updated.name = rule.canonical_name.clone();
+                                    kept.push(updated);
+                                }
+                            } else if let Some(feat) = &rule.replacement_feature {
+                                extra.push(Predicate::SpecialAbility {
+                                    prefixes: vec![feat.clone()],
+                                    min_count: 1,
+                                });
+                            }
+                        }
+                        None => {
+                            if seen_kept.insert(spec.name.to_ascii_lowercase()) {
+                                kept.push(spec.clone());
+                            }
+                        }
+                    }
+                }
+                if kept.is_empty() && extra.is_empty() {
+                    None
+                } else if extra.is_empty() {
+                    Some(Predicate::ClassSkill {
+                        min_count: (*min_count).min(kept.len() as u32).max(1),
+                        specs: kept,
+                    })
+                } else if kept.is_empty() {
+                    if extra.len() == 1 && *min_count <= 1 {
+                        Some(extra.into_iter().next().unwrap())
+                    } else if *min_count <= 1 {
+                        Some(Predicate::Any(extra))
+                    } else {
+                        let new_n = (*min_count).min(extra.len() as u32);
+                        Some(Predicate::AtLeast { n: new_n, items: extra })
+                    }
+                } else if *min_count <= 1 {
+                    let mut all_options = vec![Predicate::ClassSkill {
+                        specs: kept,
+                        min_count: 1,
+                    }];
+                    all_options.extend(extra);
+                    Some(Predicate::Any(all_options))
+                } else {
+                    let mut all_options: Vec<Predicate> = kept
+                        .into_iter()
+                        .map(|spec| Predicate::ClassSkill {
+                            specs: vec![spec],
+                            min_count: 1,
+                        })
+                        .collect();
+                    all_options.extend(extra);
+                    let new_n = (*min_count).min(all_options.len() as u32);
+                    Some(Predicate::AtLeast {
+                        n: new_n,
+                        items: all_options,
+                    })
+                }
+            }
+            Predicate::DamageReduction { specs, min_count } => {
+                let migrated_specs = specs
+                    .iter()
+                    .map(|spec| DamageReductionSpec {
+                        kind: self.migrate_dr_bypass(&spec.kind),
+                        min: spec.min,
+                    })
+                    .collect();
+                Some(Predicate::DamageReduction {
+                    specs: migrated_specs,
+                    min_count: *min_count,
+                })
+            }
+            other => Some(other.clone()),
+        }
+    }
+
+    fn migrate_target(&self, target: &str) -> Option<String> {
+        if target.len() >= 6 && target[..6].eq_ignore_ascii_case("SKILL.") {
+            let suffix = &target[6..];
+            let mut mapped = Vec::new();
+            let mut seen = BTreeSet::new();
+            for part in suffix.split(',') {
+                let name = part.trim();
+                let next = match self.skill_map.get(&name.to_ascii_lowercase()) {
+                    Some(Some(canonical)) => canonical.clone(),
+                    Some(None) => continue,
+                    None => name.to_string(),
+                };
+                if seen.insert(next.to_ascii_lowercase()) {
+                    mapped.push(next);
+                }
+            }
+            if mapped.is_empty() {
+                None
+            } else {
+                Some(format!("SKILL.{}", mapped.join(",")))
+            }
+        } else if target.len() >= 3 && (target[..3].eq_ignore_ascii_case("DR.") || target[..3].eq_ignore_ascii_case("DR/")) {
+            let prefix = &target[..3];
+            let suffix = &target[3..];
+            Some(format!("{prefix}{}", self.migrate_dr_bypass(suffix)))
+        } else {
+            Some(target.to_string())
+        }
+    }
+
+    fn migrate_effect(
+        &self,
+        eff: &Effect,
+        book_edition: &str,
+        legacy_policy: LegacyPolicy,
+    ) -> Option<Effect> {
+        if !Self::should_migrate(book_edition, legacy_policy) {
+            return Some(eff.clone());
+        }
+        let mut cloned = eff.clone();
+        cloned.condition = cloned
+            .condition
+            .as_ref()
+            .and_then(|c| self.migrate_predicate(c, book_edition, legacy_policy));
+        match &mut cloned.action {
+            EffectAction::Modify { modifier } => {
+                modifier.condition = modifier
+                    .condition
+                    .as_ref()
+                    .and_then(|c| self.migrate_predicate(c, book_edition, legacy_policy));
+                modifier.target = self.migrate_target(&modifier.target)?;
+            }
+            EffectAction::ModifyFormula {
+                target, condition, ..
+            } => {
+                *condition = condition
+                    .as_ref()
+                    .and_then(|c| self.migrate_predicate(c, book_edition, legacy_policy));
+                *target = self.migrate_target(target)?;
+            }
+            EffectAction::ModifyVariable { condition, .. } => {
+                *condition = condition
+                    .as_ref()
+                    .and_then(|c| self.migrate_predicate(c, book_edition, legacy_policy));
+            }
+            EffectAction::Choose { spec } => {
+                if spec.len() >= 6 && spec[..6].eq_ignore_ascii_case("SKILL|") {
+                    let parts: Vec<&str> = spec[6..].split('|').collect();
+                    let mut mapped = Vec::new();
+                    let mut seen = BTreeSet::new();
+                    for part in parts {
+                        let name = part.trim();
+                        if name.is_empty() {
+                            continue;
+                        }
+                        let next = match self.skill_map.get(&name.to_ascii_lowercase()) {
+                            Some(Some(canonical)) => canonical.clone(),
+                            Some(None) => continue,
+                            None => name.to_string(),
+                        };
+                        if seen.insert(next.to_ascii_lowercase()) {
+                            mapped.push(next);
+                        }
+                    }
+                    if mapped.is_empty() {
+                        return None;
+                    }
+                    *spec = format!("SKILL|{}", mapped.join("|"));
+                }
+            }
+            _ => {}
+        }
+        Some(cloned)
+    }
+
+    fn migrate_effects(
+        &self,
+        effects: &[Effect],
+        book_edition: &str,
+        legacy_policy: LegacyPolicy,
+    ) -> Vec<Effect> {
+        if !Self::should_migrate(book_edition, legacy_policy) {
+            return effects.to_vec();
+        }
+        effects
+            .iter()
+            .filter_map(|e| self.migrate_effect(e, book_edition, legacy_policy))
+            .collect()
+    }
+
+    fn migrate_predicates(
+        &self,
+        preds: &[Predicate],
+        book_edition: &str,
+        legacy_policy: LegacyPolicy,
+    ) -> Vec<Predicate> {
+        if !Self::should_migrate(book_edition, legacy_policy) {
+            return preds.to_vec();
+        }
+        preds
+            .iter()
+            .filter_map(|p| self.migrate_predicate(p, book_edition, legacy_policy))
+            .collect()
+    }
+
+    fn migrate_class_magic(
+        &self,
+        magic: &ClassMagic,
+        book_edition: &str,
+        legacy_policy: LegacyPolicy,
+    ) -> ClassMagic {
+        let mut out = magic.clone();
+        if !Self::should_migrate(book_edition, legacy_policy) {
+            return out;
+        }
+        for choice in &mut out.choices {
+            for opt in &mut choice.options {
+                opt.class_skills = self.migrate_skill_list(&opt.class_skills, book_edition, legacy_policy);
+            }
+        }
+        out
+    }
 }
 
 fn format_citation(book: &BookManifestFile, page: Option<u32>) -> String {
@@ -1024,15 +2503,7 @@ fn compile_books_into_pack(
             .then_with(|| a.id.cmp(&b.id))
     });
 
-    let mut skill_map: BTreeMap<String, Option<String>> = BTreeMap::new();
-    for rule in &conv.skill_migrations {
-        let target = if rule.canonical_name.trim().is_empty() {
-            None
-        } else {
-            Some(rule.canonical_name.clone())
-        };
-        skill_map.insert(rule.legacy_name.to_ascii_lowercase(), target);
-    }
+    let migrations = MigrationTables::from_conversion(conv);
 
     // Pre-collect all explicitly declared supersession targets (`<book>:<kind>:<id>`)
     let mut superseded_targets = BTreeMap::<String, String>::new();
@@ -1063,10 +2534,26 @@ fn compile_books_into_pack(
                     superseded_targets.insert(old.to_ascii_lowercase(), format!("{}:class:{}", book.id, c.id));
                 }
             }
+            for t in &book.templates {
+                for old in &t.supersedes {
+                    superseded_targets.insert(old.to_ascii_lowercase(), format!("{}:template:{}", book.id, t.id));
+                }
+            }
+            for eq in &book.equipment {
+                for old in &eq.supersedes {
+                    superseded_targets.insert(old.to_ascii_lowercase(), format!("{}:equipment:{}", book.id, eq.id));
+                }
+            }
+            for em in &book.equipment_modifiers {
+                for old in &em.supersedes {
+                    superseded_targets.insert(old.to_ascii_lowercase(), format!("{}:equipmod:{}", book.id, em.id));
+                }
+            }
         }
     }
 
     let mut fingerprint_parts = vec![pack.header.rules_fingerprint.clone()];
+    let mut pending_spell_extensions: Vec<(String, String, &TomlSpellListExtension)> = Vec::new();
 
     for book in &books {
         let mut entity_count = 0usize;
@@ -1084,7 +2571,7 @@ fn compile_books_into_pack(
                 || pack.skills.contains_key(&skill.id)
                 || (legacy_policy != LegacyPolicy::LegacyPrimary
                     && book.edition.starts_with("3.0")
-                    && skill_map.contains_key(&skill.id.to_ascii_lowercase()));
+                    && migrations.skill_map.contains_key(&skill.id.to_ascii_lowercase()));
 
             if is_superseded {
                 match legacy_policy {
@@ -1128,11 +2615,21 @@ fn compile_books_into_pack(
 
         // 2. Races
         for race in &book.races {
+            let playability = resolve_race_playability(race)?;
+            let effective_la = match playability {
+                RacePlayability::Playable => Some(race.level_adjustment.unwrap_or(0)),
+                RacePlayability::CohortOnly => race.level_adjustment,
+                RacePlayability::NonPlayable => None,
+            };
+            let la_label = match effective_la {
+                Some(la) => format!("LA +{la}"),
+                None => "LA: —".to_string(),
+            };
             let qualified = format!("{}:race:{}", book.id, race.id);
             let citation = format_citation(book, race.page);
             let is_superseded = superseded_targets.contains_key(&qualified.to_ascii_lowercase())
                 || pack.races.contains_key(&race.id);
-            let effective_id = if is_superseded {
+            let (effective_id, effective_name) = if is_superseded {
                 if legacy_policy == LegacyPolicy::StrictCanonical {
                     continue;
                 }
@@ -1140,6 +2637,11 @@ fn compile_books_into_pack(
                     .get(&qualified.to_ascii_lowercase())
                     .cloned()
                     .unwrap_or_else(|| format!("canonical:race:{}", race.id));
+                let rhd_note = race
+                    .racial_hd
+                    .filter(|&n| n > 0)
+                    .map(|n| format!(" · {n} RHD"))
+                    .unwrap_or_default();
                 pack.edition_variants.push(EditionVariantRecord {
                     variant_id: qualified.clone(),
                     canonical_id,
@@ -1148,17 +2650,26 @@ fn compile_books_into_pack(
                     edition_label: edition_badge.into(),
                     book_id: book.id.clone(),
                     citation: citation.clone(),
-                    summary: format!("Size {} · Speed {} ft. · LA +{}", race.size, race.speed_feet, race.level_adjustment),
+                    summary: format!(
+                        "Size {} · Speed {} ft. · {la_label}{rhd_note}",
+                        race.size, race.speed_feet
+                    ),
                 });
-                format!("{} ({edition_badge})", race.id)
+                (
+                    format!("{} ({edition_badge})", race.id),
+                    format!("{} ({edition_badge})", race.name),
+                )
             } else {
-                race.id.clone()
+                (race.id.clone(), race.name.clone())
             };
 
-            let mut def = RaceDefinition::new(&effective_id, &effective_id);
+            let mut def = RaceDefinition::new(&effective_id, &effective_name);
             def.size = race.size.clone();
             def.speed_feet = race.speed_feet;
-            def.level_adjustment = race.level_adjustment;
+            def.playability = playability;
+            def.level_adjustment = effective_la;
+            def.racial_hd = race.racial_hd.unwrap_or(0);
+            def.racial_hit_die = race.racial_hit_die;
             def.ability_adjustments = race.ability_adjustments.clone();
             def.favored_class = race.favored_class.clone();
             def.extra_skill_points_per_level = race.extra_skill_points_per_level;
@@ -1166,19 +2677,36 @@ fn compile_books_into_pack(
             def.traits.race_type = Some(race.creature_type.clone());
             def.traits.subtypes = race.subtypes.clone();
             def.traits.vision = race.vision.clone();
-            def.type_tags = if race.playable {
-                vec!["PC".into(), race.creature_type.clone()]
-            } else {
-                vec!["NonPlayable".into(), "Monster".into(), race.creature_type.clone()]
+            def.traits.damage_reduction = race
+                .damage_reduction
+                .iter()
+                .map(|dr| {
+                    migrations.migrate_damage_reduction(
+                        &dr.into_damage_reduction(),
+                        &book.edition,
+                        legacy_policy,
+                    )
+                })
+                .collect();
+            def.type_tags = match playability {
+                RacePlayability::Playable => vec!["PC".into(), race.creature_type.clone()],
+                RacePlayability::CohortOnly => vec!["CohortOnly".into(), race.creature_type.clone()],
+                RacePlayability::NonPlayable => {
+                    vec!["NonPlayable".into(), "Monster".into(), race.creature_type.clone()]
+                }
             };
 
             let mut entity = CompiledEntity {
                 id: EntityId::new(ruleset, &book.id, "race", &effective_id),
                 category: EntityCategory::Race,
-                name: effective_id.clone(),
+                name: effective_name.clone(),
                 type_tags: def.type_tags.clone(),
-                effects: race.effects.clone(),
-                requirements: Vec::new(),
+                effects: migrations.migrate_effects(&race.effects, &book.edition, legacy_policy),
+                requirements: migrations.migrate_predicates(
+                    &race.requirements,
+                    &book.edition,
+                    legacy_policy,
+                ),
                 legacy_tags: Vec::new(),
                 unsupported_tags: Vec::new(),
                 source: citation.clone(),
@@ -1200,7 +2728,7 @@ fn compile_books_into_pack(
             entity_count += 1;
         }
 
-        // 3. Domains & Deities & Equipment
+        // 3. Domains, Deities, Equipment, Equipment Modifiers, Templates, Companion Mods
         for dom in &book.domains {
             let citation = format_citation(book, dom.page);
             let mut def = DomainDefinition::new(&dom.id, &dom.name);
@@ -1242,8 +2770,37 @@ fn compile_books_into_pack(
         }
 
         for item in &book.equipment {
+            let qualified = format!("{}:equipment:{}", book.id, item.id);
             let citation = format_citation(book, item.page);
-            let mut def = EquipmentDefinition::new(&item.id, &item.name);
+            let is_superseded = superseded_targets.contains_key(&qualified.to_ascii_lowercase())
+                || pack.equipment.contains_key(&item.id);
+            let (effective_id, effective_name) = if is_superseded {
+                if legacy_policy == LegacyPolicy::StrictCanonical {
+                    continue;
+                }
+                let canonical_id = superseded_targets
+                    .get(&qualified.to_ascii_lowercase())
+                    .cloned()
+                    .unwrap_or_else(|| format!("canonical:equipment:{}", item.id));
+                pack.edition_variants.push(EditionVariantRecord {
+                    variant_id: qualified.clone(),
+                    canonical_id,
+                    kind: "equipment".into(),
+                    name: format!("{} ({edition_badge})", item.name),
+                    edition_label: edition_badge.into(),
+                    book_id: book.id.clone(),
+                    citation: citation.clone(),
+                    summary: item.summary.clone(),
+                });
+                (
+                    format!("{} ({edition_badge})", item.id),
+                    format!("{} ({edition_badge})", item.name),
+                )
+            } else {
+                (item.id.clone(), item.name.clone())
+            };
+
+            let mut def = EquipmentDefinition::new(&effective_id, &effective_name);
             def.cost_gp = item.cost_gp;
             def.weight_lb = item.weight_lb;
             def.armor_bonus = item.armor_bonus;
@@ -1255,17 +2812,285 @@ fn compile_books_into_pack(
             def.crit_mult = item.crit_mult.clone();
             def.crit_range = item.crit_range;
             def.wield = item.wield.clone();
+            def.base_item = item.base_item.clone();
+            def.slots = item.slots;
             def.slot = item.slot;
             def.proficiency = item.proficiency.clone();
+            def.material = item.material.clone();
+            def.composition = item.composition.clone();
+            def.equipment_mods = item.equipment_mods.clone();
+            def.alternate_equipment_mods = item.alternate_equipment_mods.clone();
+            let migrated_effects =
+                migrations.migrate_effects(&item.effects, &book.edition, legacy_policy);
+            if !migrated_effects.is_empty() {
+                pack.entities.push(CompiledEntity {
+                    id: EntityId::new(ruleset, &book.id, "equipment", &effective_id),
+                    category: EntityCategory::Equipment,
+                    name: effective_name.clone(),
+                    type_tags: def.type_tags.clone(),
+                    effects: migrated_effects,
+                    requirements: Vec::new(),
+                    legacy_tags: Vec::new(),
+                    unsupported_tags: Vec::new(),
+                    source: citation.clone(),
+                    ability_category: None,
+                    temporary_value: None,
+                    facts: BTreeMap::new(),
+                    traits: Default::default(),
+                    metadata: Default::default(),
+                });
+            }
             pack.entity_books
-                .insert(format!("equipment:{}", item.id), book.id.clone());
+                .insert(format!("equipment:{effective_id}"), book.id.clone());
             pack.entity_citations
-                .insert(format!("equipment:{}", item.id), citation);
-            pack.equipment.insert(item.id.clone(), def);
+                .insert(format!("equipment:{effective_id}"), citation);
+            pack.equipment.insert(effective_id, def);
             entity_count += 1;
         }
 
-        // 4. Spells & Powers
+        for em in &book.equipment_modifiers {
+            let qualified = format!("{}:equipmod:{}", book.id, em.id);
+            let citation = format_citation(book, em.page);
+            let is_superseded = superseded_targets.contains_key(&qualified.to_ascii_lowercase())
+                || pack.equipment_modifiers.contains_key(&em.id);
+            let (effective_id, effective_name) = if is_superseded {
+                if legacy_policy == LegacyPolicy::StrictCanonical {
+                    continue;
+                }
+                let canonical_id = superseded_targets
+                    .get(&qualified.to_ascii_lowercase())
+                    .cloned()
+                    .unwrap_or_else(|| format!("canonical:equipmod:{}", em.id));
+                pack.edition_variants.push(EditionVariantRecord {
+                    variant_id: qualified.clone(),
+                    canonical_id,
+                    kind: "equipmod".into(),
+                    name: format!("{} ({edition_badge})", em.name),
+                    edition_label: edition_badge.into(),
+                    book_id: book.id.clone(),
+                    citation: citation.clone(),
+                    summary: em.summary.clone(),
+                });
+                (
+                    format!("{} ({edition_badge})", em.id),
+                    format!("{} ({edition_badge})", em.name),
+                )
+            } else {
+                (em.id.clone(), em.name.clone())
+            };
+
+            let mut def = EquipmentModifierDefinition::new(&effective_id, &effective_name);
+            def.cost_gp = em.cost_gp;
+            def.weight_lb = em.weight_lb;
+            def.armor_bonus = em.armor_bonus;
+            def.plus = em.plus;
+            def.max_dex_bonus_delta = em.max_dex_bonus_delta;
+            def.armor_check_penalty_delta = em.armor_check_penalty_delta;
+            def.arcane_failure_delta = em.arcane_failure_delta;
+            def.type_tags = em.type_tags.clone();
+            def.item_types = em.item_types.clone();
+            def.armor_types = em.armor_types.clone();
+            def.replaces = em.replaces.clone();
+            def.charges = em.charges.clone();
+            def.summary = em.summary.clone();
+            def.traits.spell_resistance = em.spell_resistance.clone();
+            def.traits.damage_reduction = em
+                .damage_reduction
+                .iter()
+                .map(|dr| {
+                    migrations.migrate_damage_reduction(
+                        &dr.into_damage_reduction(),
+                        &book.edition,
+                        legacy_policy,
+                    )
+                })
+                .collect();
+            let migrated_effects =
+                migrations.migrate_effects(&em.effects, &book.edition, legacy_policy);
+            let migrated_reqs =
+                migrations.migrate_predicates(&em.requirements, &book.edition, legacy_policy);
+            if !migrated_effects.is_empty() || !migrated_reqs.is_empty() {
+                pack.entities.push(CompiledEntity {
+                    id: EntityId::new(ruleset, &book.id, "equipmod", &effective_id),
+                    category: EntityCategory::Equipment,
+                    name: effective_name.clone(),
+                    type_tags: def.type_tags.clone(),
+                    effects: migrated_effects,
+                    requirements: migrated_reqs,
+                    legacy_tags: Vec::new(),
+                    unsupported_tags: Vec::new(),
+                    source: citation.clone(),
+                    ability_category: None,
+                    temporary_value: None,
+                    facts: BTreeMap::new(),
+                    traits: def.traits.clone(),
+                    metadata: Default::default(),
+                });
+            }
+            pack.entity_books
+                .insert(format!("equipmod:{effective_id}"), book.id.clone());
+            pack.entity_citations
+                .insert(format!("equipmod:{effective_id}"), citation);
+            pack.equipment_modifiers.insert(effective_id, def);
+            entity_count += 1;
+        }
+
+        for tmpl in &book.templates {
+            let playability = tmpl.playability.unwrap_or(if tmpl.playable == Some(false) {
+                RacePlayability::NonPlayable
+            } else {
+                RacePlayability::Playable
+            });
+            let qualified = format!("{}:template:{}", book.id, tmpl.id);
+            let citation = format_citation(book, tmpl.page);
+            let is_superseded = superseded_targets.contains_key(&qualified.to_ascii_lowercase())
+                || pack.templates.contains_key(&tmpl.id);
+            let (effective_id, effective_name) = if is_superseded {
+                if legacy_policy == LegacyPolicy::StrictCanonical {
+                    continue;
+                }
+                let canonical_id = superseded_targets
+                    .get(&qualified.to_ascii_lowercase())
+                    .cloned()
+                    .unwrap_or_else(|| format!("canonical:template:{}", tmpl.id));
+                pack.edition_variants.push(EditionVariantRecord {
+                    variant_id: qualified.clone(),
+                    canonical_id,
+                    kind: "template".into(),
+                    name: format!("{} ({edition_badge})", tmpl.name),
+                    edition_label: edition_badge.into(),
+                    book_id: book.id.clone(),
+                    citation: citation.clone(),
+                    summary: tmpl.summary.clone(),
+                });
+                (
+                    format!("{} ({edition_badge})", tmpl.id),
+                    format!("{} ({edition_badge})", tmpl.name),
+                )
+            } else {
+                (tmpl.id.clone(), tmpl.name.clone())
+            };
+
+            let mut def = TemplateDefinition::new(&effective_id, &effective_name);
+            def.kind = tmpl.kind;
+            def.playability = playability;
+            def.level_adjustment = match playability {
+                RacePlayability::NonPlayable => None,
+                _ => tmpl.level_adjustment,
+            };
+            def.ability_adjustments = tmpl.ability_adjustments.clone();
+            def.cr_adjustment = tmpl.cr_adjustment;
+            def.racial_hd = tmpl.racial_hd;
+            def.type_override = tmpl.type_override.clone();
+            def.summary = tmpl.summary.clone();
+            def.type_tags = tmpl.type_tags.clone();
+            def.hit_die_override = tmpl.hit_die_override.clone();
+            def.add_levels = tmpl.add_levels.clone();
+            def.stat_minimums = tmpl.stat_minimums.clone();
+            def.traits.race_type = tmpl.type_override.clone();
+            def.traits.subtypes = tmpl.subtypes.clone();
+            def.traits.vision = tmpl.vision.clone();
+            def.traits.spell_resistance = tmpl.spell_resistance.clone();
+            def.traits.natural_attacks = tmpl.natural_attacks.clone();
+            def.traits.damage_reduction = tmpl
+                .damage_reduction
+                .iter()
+                .map(|dr| {
+                    migrations.migrate_damage_reduction(
+                        &dr.into_damage_reduction(),
+                        &book.edition,
+                        legacy_policy,
+                    )
+                })
+                .collect();
+
+            let mut effects =
+                migrations.migrate_effects(&tmpl.effects, &book.edition, legacy_policy);
+            for (stat, adj) in &tmpl.ability_adjustments {
+                if *adj != 0 {
+                    effects.push(Effect {
+                        phase: EffectPhase::Template,
+                        condition: None,
+                        action: EffectAction::Modify {
+                            modifier: Modifier::add(
+                                format!("STAT.{}", stat.trim().to_ascii_uppercase()),
+                                *adj,
+                            )
+                            .with_source(Provenance::new(
+                                &citation,
+                                format!("{} ability adjustment", effective_name),
+                            )),
+                        },
+                        source: Provenance::new(&citation, format!("{} template", effective_name)),
+                    });
+                }
+            }
+
+            let entity = CompiledEntity {
+                id: EntityId::new(ruleset, &book.id, "template", &effective_id),
+                category: EntityCategory::Template,
+                name: effective_name.clone(),
+                type_tags: def.type_tags.clone(),
+                effects,
+                requirements: migrations.migrate_predicates(
+                    &tmpl.requirements,
+                    &book.edition,
+                    legacy_policy,
+                ),
+                legacy_tags: Vec::new(),
+                unsupported_tags: Vec::new(),
+                source: citation.clone(),
+                ability_category: None,
+                temporary_value: None,
+                facts: BTreeMap::new(),
+                traits: def.traits.clone(),
+                metadata: Default::default(),
+            };
+
+            pack.entity_books
+                .insert(format!("template:{effective_id}"), book.id.clone());
+            pack.entity_citations
+                .insert(format!("template:{effective_id}"), citation);
+            pack.templates.insert(effective_id, def);
+            pack.entities.push(entity);
+            entity_count += 1;
+        }
+
+        for cm in &book.companion_mods {
+            let citation = format_citation(book, cm.page);
+            let mut def = CompanionModDefinition::new(&cm.id, &cm.companion_type);
+            def.master_variable = cm.master_variable.clone();
+            def.master_level = cm.master_level;
+            def.hit_dice_bonus = cm.hit_dice_bonus;
+            def.spell_resistance = cm.spell_resistance.clone();
+            def.abilities = cm.abilities.clone();
+            def.race_names = cm.races.clone();
+            def.traits.vision = cm.vision.clone();
+            def.traits.natural_attacks = cm.natural_attacks.clone();
+            def.traits.damage_reduction = cm
+                .damage_reduction
+                .iter()
+                .map(|dr| {
+                    migrations.migrate_damage_reduction(
+                        &dr.into_damage_reduction(),
+                        &book.edition,
+                        legacy_policy,
+                    )
+                })
+                .collect();
+            def.bonuses = cm.bonuses.clone();
+
+            pack.entity_books
+                .entry(format!("companion_mod:{}", cm.id))
+                .or_insert_with(|| book.id.clone());
+            pack.entity_citations
+                .entry(format!("companion_mod:{}", cm.id))
+                .or_insert(citation);
+            pack.companion_mods.entry(cm.id.clone()).or_default().push(def);
+            entity_count += 1;
+        }
+
+        // 4. Spells (pure Vancian) + Subsystem Collections (Powers, Soulmelds, Invocations, Vestiges, Mysteries, Utterances)
         for spell in &book.spells {
             let qualified = format!("{}:spell:{}", book.id, spell.id);
             let citation = format_citation(book, spell.page);
@@ -1304,13 +3129,177 @@ fn compile_books_into_pack(
             def.class_levels = spell.class_levels.clone();
             def.level = spell.class_levels.values().copied().min().unwrap_or(0);
             def.domains = spell.domains.clone();
-            def.is_psionic = spell.is_psionic;
+            def.is_psionic = false;
             def.profile = spell.profile.clone();
             pack.entity_books
                 .insert(format!("spell:{effective_id}"), book.id.clone());
             pack.entity_citations
                 .insert(format!("spell:{effective_id}"), citation);
             pack.spells.insert(effective_id, def);
+            entity_count += 1;
+        }
+
+        for ext in &book.spell_list_extensions {
+            pending_spell_extensions.push((
+                book.id.clone(),
+                format_citation(book, ext.page),
+                ext,
+            ));
+        }
+
+        for power in &book.powers {
+            let citation = format_citation(book, power.page);
+            let def = PowerDefinition {
+                id: power.id.clone(),
+                name: power.name.clone(),
+                discipline: power.discipline.clone(),
+                subdiscipline: power.subdiscipline.clone(),
+                descriptors: power.descriptors.clone(),
+                classes: power.classes.clone(),
+                display: power.display.clone(),
+                manifesting_time: power.manifesting_time.clone(),
+                range: power.range.clone(),
+                target_or_area: power.target_or_area.clone(),
+                duration: power.duration.clone(),
+                saving_throw: power.saving_throw.clone(),
+                power_resistance: power.power_resistance,
+                power_points: power.power_points,
+                augment: power.augment.clone(),
+                xp_cost: power.xp_cost.clone(),
+                summary: power.summary.clone(),
+                page: power.page,
+            };
+            pack.entity_books
+                .insert(format!("power:{}", power.id), book.id.clone());
+            pack.entity_citations
+                .insert(format!("power:{}", power.id), citation);
+            pack.powers.insert(power.id.clone(), def);
+            entity_count += 1;
+        }
+
+        for sm in &book.soulmelds {
+            let citation = format_citation(book, sm.page);
+            let def = SoulmeldDefinition {
+                id: sm.id.clone(),
+                name: sm.name.clone(),
+                classes: sm.classes.clone(),
+                descriptors: sm.descriptors.clone(),
+                chakras: sm.chakras.clone(),
+                alignment_restrictions: sm.alignment_restrictions.clone(),
+                saving_throw: sm.saving_throw.clone(),
+                spell_resistance: sm.spell_resistance,
+                essentia_capacity_note: sm.essentia_capacity_note.clone(),
+                essentia_effect: sm.essentia_effect.clone(),
+                chakra_effects: sm.chakra_effects.clone(),
+                summary: sm.summary.clone(),
+                page: sm.page,
+            };
+            pack.entity_books
+                .insert(format!("soulmeld:{}", sm.id), book.id.clone());
+            pack.entity_citations
+                .insert(format!("soulmeld:{}", sm.id), citation);
+            pack.soulmelds.insert(sm.id.clone(), def);
+            entity_count += 1;
+        }
+
+        for inv in &book.invocations {
+            let citation = format_citation(book, inv.page);
+            let def = InvocationDefinition {
+                id: inv.id.clone(),
+                name: inv.name.clone(),
+                classes: inv.classes.clone(),
+                grade: inv.grade,
+                equivalent_level: inv.equivalent_level,
+                blast_shape: inv.blast_shape,
+                blast_essence: inv.blast_essence,
+                breath_effect: inv.breath_effect,
+                duration: inv.duration.clone(),
+                saving_throw: inv.saving_throw.clone(),
+                spell_resistance: inv.spell_resistance,
+                summary: inv.summary.clone(),
+                page: inv.page,
+            };
+            pack.entity_books
+                .insert(format!("invocation:{}", inv.id), book.id.clone());
+            pack.entity_citations
+                .insert(format!("invocation:{}", inv.id), citation);
+            pack.invocations.insert(inv.id.clone(), def);
+            entity_count += 1;
+        }
+
+        for v in &book.vestiges {
+            let citation = format_citation(book, v.page);
+            let def = VestigeDefinition {
+                id: v.id.clone(),
+                name: v.name.clone(),
+                level: v.level,
+                binding_dc: v.binding_dc,
+                special_requirement: v.special_requirement.clone(),
+                sign: v.sign.clone(),
+                influence: v.influence.clone(),
+                granted_abilities: v.granted_abilities.clone(),
+                alignment_note: v.alignment_note.clone(),
+                summary: v.summary.clone(),
+                page: v.page,
+            };
+            pack.entity_books
+                .insert(format!("vestige:{}", v.id), book.id.clone());
+            pack.entity_citations
+                .insert(format!("vestige:{}", v.id), citation);
+            pack.vestiges.insert(v.id.clone(), def);
+            entity_count += 1;
+        }
+
+        for m in &book.mysteries {
+            let citation = format_citation(book, m.page);
+            let def = MysteryDefinition {
+                id: m.id.clone(),
+                name: m.name.clone(),
+                path: m.path.clone(),
+                grade: m.grade,
+                level: m.level,
+                school: m.school.clone(),
+                subschool: m.subschool.clone(),
+                descriptors: m.descriptors.clone(),
+                classes: m.classes.clone(),
+                casting_time: m.casting_time.clone(),
+                range: m.range.clone(),
+                duration: m.duration.clone(),
+                saving_throw: m.saving_throw.clone(),
+                spell_resistance: m.spell_resistance,
+                summary: m.summary.clone(),
+                page: m.page,
+            };
+            pack.entity_books
+                .insert(format!("mystery:{}", m.id), book.id.clone());
+            pack.entity_citations
+                .insert(format!("mystery:{}", m.id), citation);
+            pack.mysteries.insert(m.id.clone(), def);
+            entity_count += 1;
+        }
+
+        for u in &book.utterances {
+            let citation = format_citation(book, u.page);
+            let def = UtteranceDefinition {
+                id: u.id.clone(),
+                name: u.name.clone(),
+                lexicon: u.lexicon,
+                level: u.level,
+                classes: u.classes.clone(),
+                range: u.range.clone(),
+                duration: u.duration.clone(),
+                saving_throw: u.saving_throw.clone(),
+                spell_resistance: u.spell_resistance,
+                normal_effect: u.normal_effect.clone(),
+                reversed_effect: u.reversed_effect.clone(),
+                summary: u.summary.clone(),
+                page: u.page,
+            };
+            pack.entity_books
+                .insert(format!("utterance:{}", u.id), book.id.clone());
+            pack.entity_citations
+                .insert(format!("utterance:{}", u.id), citation);
+            pack.utterances.insert(u.id.clone(), def);
             entity_count += 1;
         }
 
@@ -1382,8 +3371,12 @@ fn compile_books_into_pack(
                 category: EntityCategory::Feat,
                 name: effective_name.clone(),
                 type_tags: feat.feat_types.clone(),
-                effects: feat.effects.clone(),
-                requirements: feat.requirements.clone(),
+                effects: migrations.migrate_effects(&feat.effects, &book.edition, legacy_policy),
+                requirements: migrations.migrate_predicates(
+                    &feat.requirements,
+                    &book.edition,
+                    legacy_policy,
+                ),
                 legacy_tags: Vec::new(),
                 unsupported_tags: Vec::new(),
                 source: citation.clone(),
@@ -1445,6 +3438,14 @@ fn compile_books_into_pack(
                     .map(|(_, s)| s.to_string())
                     .unwrap_or_else(|| cls.id.clone());
                 let var_name = format!("{} ({edition_badge})", cls.name);
+                let summary_text = if cls.description.is_empty() {
+                    format!(
+                        "d{} HD · {} skill pts/lvl · {:?} BAB",
+                        cls.hit_die, cls.skill_points, cls.attack
+                    )
+                } else {
+                    cls.description.clone()
+                };
                 pack.edition_variants.push(EditionVariantRecord {
                     variant_id: qualified.clone(),
                     canonical_id,
@@ -1453,11 +3454,7 @@ fn compile_books_into_pack(
                     edition_label: edition_badge.into(),
                     book_id: book.id.clone(),
                     citation: citation.clone(),
-                    summary: if cls.description.is_empty() {
-                        format!("d{} HD · {} skill pts/lvl · {:?} BAB", cls.hit_die, cls.skill_points, cls.attack)
-                    } else {
-                        cls.description.clone()
-                    },
+                    summary: summary_text.clone(),
                 });
                 // Also register as an inspectable VariantDefinition linked to the canonical class!
                 let mut vdef = VariantDefinition::new(
@@ -1465,6 +3462,8 @@ fn compile_books_into_pack(
                     format!("{} ({edition_badge} Printing)", cls.name),
                 );
                 vdef.applies_to = Some(canonical_short.clone());
+                vdef.kind = Some("edition_variant".into());
+                vdef.summary = summary_text;
                 vdef.grants = cls
                     .features
                     .iter()
@@ -1482,14 +3481,14 @@ fn compile_books_into_pack(
             };
 
             let migrated_skills =
-                migrate_skill_list(&cls.class_skills, &book.edition, legacy_policy, &skill_skills_lookup(&skill_map));
+                migrations.migrate_skill_list(&cls.class_skills, &book.edition, legacy_policy);
 
             let mut class = ClassDefinition::new(&effective_id, &effective_name);
             class.description = cls.description.clone();
             class.hit_die = format!("d{}", cls.hit_die);
             class.max_level = cls.max_level;
             class.is_prestige = cls.kind.is_prestige();
-            class.is_psionic = cls.psionic;
+            class.is_psionic = cls.psionic || cls.magic.psionic.is_some();
             class.serves_as = serves_as_canonical;
             class.attack_progression = cls.attack;
             class.fortitude = cls.fortitude;
@@ -1498,6 +3497,11 @@ fn compile_books_into_pack(
             class.skill_points_per_level = cls.skill_points;
             class.class_skills = migrated_skills;
             class.type_tags = cls.kind.type_tags();
+            if let Some(psionic_meta) = &cls.magic.psionic {
+                if !psionic_meta.ability.is_empty() && class.spellcasting_ability.is_none() {
+                    class.spellcasting_ability = Some(psionic_meta.ability.clone());
+                }
+            }
 
             if let Some(casting) = &cls.casting {
                 class.spellcasting_ability = Some(casting.ability.clone());
@@ -1523,7 +3527,8 @@ fn compile_books_into_pack(
                     .push(row.scope.name().into());
             }
 
-            let mut magic = cls.magic.clone();
+            let mut magic =
+                migrations.migrate_class_magic(&cls.magic, &book.edition, legacy_policy);
             if !cls.features.is_empty() {
                 let mut prog: Vec<FeatureLevel> = cls
                     .features
@@ -1571,8 +3576,12 @@ fn compile_books_into_pack(
                 category: EntityCategory::Class,
                 name: effective_name.clone(),
                 type_tags: class.type_tags.clone(),
-                effects: cls.effects.clone(),
-                requirements: cls.requirements.clone(),
+                effects: migrations.migrate_effects(&cls.effects, &book.edition, legacy_policy),
+                requirements: migrations.migrate_predicates(
+                    &cls.requirements,
+                    &book.edition,
+                    legacy_policy,
+                ),
                 legacy_tags: Vec::new(),
                 unsupported_tags: Vec::new(),
                 source: citation.clone(),
@@ -1680,14 +3689,18 @@ fn compile_books_into_pack(
                 .iter()
                 .map(|g| format!("{}|PRECLASS:1,{}={}", g.name, var.target_class, g.level))
                 .collect();
-            vdef.class_skills = migrate_skill_list(
+            vdef.class_skills = migrations.migrate_skill_list(
                 &var.add_class_skills,
                 &book.edition,
                 legacy_policy,
-                &skill_skills_lookup(&skill_map),
             );
-            vdef.effects = var.effects.clone();
+            vdef.effects = migrations.migrate_effects(&var.effects, &book.edition, legacy_policy);
             vdef.spellcaster_advance = var.spellcaster_advance;
+            vdef.kind = Some(var.kind.clone());
+            vdef.summary = var.summary.clone();
+            vdef.override_hit_die = var.override_hit_die;
+            vdef.override_attack = var.override_attack;
+            vdef.override_skill_points = var.override_skill_points;
             pack.entity_books
                 .insert(format!("variant:{}", var.id), book.id.clone());
             pack.entity_citations
@@ -1700,7 +3713,14 @@ fn compile_books_into_pack(
         fingerprint_parts.push(serialized_book);
 
         if let Some(existing) = summaries.iter_mut().find(|s| s.id == book.id) {
-            existing.stage = RewriteStage::Rewritten;
+            if let Some(book_stage) = book.stage {
+                if book_stage != existing.stage {
+                    return Err(format!(
+                        "book '{}': stage {:?} mismatches catalog stage {:?}",
+                        book.id, book_stage, existing.stage
+                    ));
+                }
+            }
             existing.authored_entities = entity_count;
             existing.active_in_profile = true;
             if existing.zh_title.is_none() {
@@ -1718,10 +3738,48 @@ fn compile_books_into_pack(
                 umbrella: false,
                 bahamut_pcc: book.bahamut_pcc.clone(),
                 lst_files: 0,
-                stage: RewriteStage::Rewritten,
+                stage: book.stage.unwrap_or(RewriteStage::InProgress),
                 authored_entities: entity_count,
                 active_in_profile: true,
             });
+        }
+    }
+
+    // Second pass: apply [[spell_list_extensions]] after all books' spells are loaded.
+    for (book_id, _citation, ext) in pending_spell_extensions {
+        let target_key = if pack.spells.contains_key(&ext.spell) {
+            Some(ext.spell.clone())
+        } else {
+            pack.spells
+                .iter()
+                .find(|(id, def)| {
+                    id.eq_ignore_ascii_case(&ext.spell) || def.name.eq_ignore_ascii_case(&ext.spell)
+                })
+                .map(|(id, _)| id.clone())
+        };
+        let Some(key) = target_key else {
+            // Gracefully skip missing target spells in partial profiles or standalone compiles.
+            continue;
+        };
+        if let Some(spell) = pack.spells.get_mut(&key) {
+            for (cls, &lvl) in &ext.class_levels {
+                spell.class_levels.insert(cls.clone(), lvl);
+            }
+            for dom in &ext.domains {
+                if !spell
+                    .domains
+                    .iter()
+                    .any(|existing| existing.eq_ignore_ascii_case(dom))
+                {
+                    spell.domains.push(dom.clone());
+                }
+            }
+            if let Some(min_lvl) = spell.class_levels.values().copied().min() {
+                spell.level = min_lvl;
+            }
+            if let Some(summary) = summaries.iter_mut().find(|s| s.id == book_id) {
+                summary.authored_entities += 1;
+            }
         }
     }
 
@@ -1730,8 +3788,4 @@ fn compile_books_into_pack(
     let refs: Vec<&str> = fingerprint_parts.iter().map(String::as_str).collect();
     pack.header.rules_fingerprint = stable_fingerprint(refs);
     Ok(())
-}
-
-fn skill_skills_lookup(map: &BTreeMap<String, Option<String>>) -> BTreeMap<String, Option<String>> {
-    map.clone()
 }
