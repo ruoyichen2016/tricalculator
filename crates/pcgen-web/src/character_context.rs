@@ -15,14 +15,40 @@ pub(super) fn load(
         .pcc
         .as_deref()
         .ok_or("The character has no rule database")?;
-    let engine = cached_engine(state, &resolve_path(&state.config.data_root, pcc))?;
+    let engine = cached_engine(state, &super::resolve_rule_path(&state.config, pcc))?;
     envelope.rules_fingerprint = engine.pack.header.rules_fingerprint.clone();
     envelope.data_ref = engine.pack.header.data_ref.clone();
     Ok((envelope, engine))
 }
 
 pub(super) fn classes(engine: &Engine) -> Vec<&pcgen_core::ClassDefinition> {
-    engine.classes_with_magic()
+    let native = engine.classes_with_magic();
+    if !native.is_empty() {
+        return native;
+    }
+    // Fallback for raw `.pcc` campaigns without native `ClassMagic` tables:
+    // filter out monster racial HD pseudo-classes, companion carriers, ex-class states,
+    // and hidden spell-list carriers so PC/Prestige class selection stays clean.
+    engine
+        .pack
+        .classes
+        .values()
+        .filter(|c| {
+            !c.is_monster
+                && !c.name.starts_with('<')
+                && !c.name.starts_with("Ex ")
+                && !c.name.starts_with("Ex-")
+                && !c.name.starts_with("Companion (")
+                && !c.name.contains("Spells (")
+                && !c
+                    .type_tags
+                    .iter()
+                    .any(|t| t.eq_ignore_ascii_case("Monster"))
+                && (c.attack_progression != pcgen_core::AttackProgression::None
+                    || c.spellcasting_ability.is_some()
+                    || !c.level_spellcaster_advance.is_empty())
+        })
+        .collect()
 }
 
 pub(super) fn split_base_and_prestige<'a>(

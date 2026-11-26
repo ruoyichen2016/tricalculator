@@ -1,0 +1,20 @@
+# Default Gladius RAW Profile: prioritizes WotC Official 3.5e/3.0e and Official Dragon Magazine.
+# 3.0e printings superseded by 3.5e RAW are preserved as inspectable/selectable edition variants;
+# Third-Party OGL and Homebrew books remain excluded unless an inclusive profile is chosen.
+
+format = "gladius.profile"
+id = "wotc_official"
+title = "WotC Official 3.5e/3.0e + Dragon Magazine (RAW)"
+description = "Prioritizes official Wizards of the Coast 3.5e & 3.0e sourcebooks and Paizo Dragon Magazine issues; preserves superseded 3.0e printings as edition variants and isolates third-party/homebrew content."
+ruleset = "dnd35"
+legacy_policy = "supersede_to_variant"
+include_tiers = [
+  "wotc_core",
+  "wotc_supplement",
+  "wotc_setting",
+  "wotc_legacy",
+  "dragon_magazine",
+]
+catalog = "../catalog/bahamut_sources.toml"
+conversion = "../conversions/edition_30_to_35.toml"
+books_dir = "../books"

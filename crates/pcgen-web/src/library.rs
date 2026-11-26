@@ -1,6 +1,7 @@
-//! Read the same compiled class model used by the editor and engine.
+//! Read the same compiled class, variant, and sourcebook governance model used by the editor and engine.
 use super::ui::{escape, url};
 use super::*;
+use pcgen_core::{RewriteStage, SourceTier};
 use std::fmt::Write;
 
 #[derive(Default, Deserialize)]
@@ -8,21 +9,186 @@ pub(super) struct LibraryQuery {
     #[serde(default)]
     id: String,
     #[serde(default)]
+    profile: String,
+    #[serde(default)]
     class: String,
+}
+
+fn build_class_href(id: &str, profile: &str, class: Option<&str>) -> String {
+    let mut parts = Vec::new();
+    if !id.is_empty() {
+        parts.push(format!("id={}", url(id)));
+    } else if !profile.is_empty() {
+        parts.push(format!("profile={}", url(profile)));
+    }
+    if let Some(cls) = class {
+        parts.push(format!("class={}", url(cls)));
+    }
+    if parts.is_empty() {
+        "/classes".to_string()
+    } else {
+        format!("/classes?{}", parts.join("&amp;"))
+    }
+}
+
+fn render_book_governance(out: &mut String, engine: &Engine) {
+    let books = &engine.pack.books;
+    if books.is_empty() {
+        return;
+    }
+    let active_books: Vec<_> = books.iter().filter(|b| b.active_in_profile && !b.umbrella).collect();
+    let rewritten_books: Vec<_> = books
+        .iter()
+        .filter(|b| b.stage == RewriteStage::Rewritten && b.active_in_profile)
+        .collect();
+    let quarantined_count = books
+        .iter()
+        .filter(|b| !b.umbrella && !b.active_in_profile)
+        .count();
+
+    let policy_label = match engine.pack.header.legacy_policy {
+        pcgen_core::LegacyPolicy::SupersedeToVariant => {
+            "3.5e Canonical + Errata primary; superseded 3.0e printings preserved as variants"
+        }
+        pcgen_core::LegacyPolicy::StrictCanonical => {
+            "Strict 3.5e Canonical only (superseded 3.0e printings hidden)"
+        }
+        pcgen_core::LegacyPolicy::LegacyPrimary => "3.0e Original Printing primary",
+    };
+
+    let _ = write!(
+        out,
+        "<section id=\"source-governance\"><div class=\"section-heading\"><div><p class=\"eyebrow\">SOURCE GOVERNANCE</p><h2>{}</h2></div><span class=\"badge\">{} active books · {} RAW TOML ready · {} isolated</span></div><p>{}</p>",
+        escape(
+            engine
+                .pack
+                .header
+                .profile_title
+                .as_deref()
+                .unwrap_or("Active Campaign Profile")
+        ),
+        active_books.len(),
+        rewritten_books.len(),
+        quarantined_count,
+        escape(policy_label),
+    );
+
+    let tiers = [
+        SourceTier::WotcCore,
+        SourceTier::WotcSupplement,
+        SourceTier::WotcSetting,
+        SourceTier::WotcLegacy,
+        SourceTier::DragonMagazine,
+        SourceTier::LicensedSetting,
+        SourceTier::ThirdParty,
+        SourceTier::Homebrew,
+    ];
+    out.push_str("<div class=\"directory-grid\">");
+    for tier in tiers {
+        let total_in_tier = books.iter().filter(|b| !b.umbrella && b.tier == tier).count();
+        if total_in_tier == 0 {
+            continue;
+        }
+        let active_in_tier = books
+            .iter()
+            .filter(|b| !b.umbrella && b.tier == tier && b.active_in_profile)
+            .count();
+        let ready_in_tier = books
+            .iter()
+            .filter(|b| !b.umbrella && b.tier == tier && b.stage == RewriteStage::Rewritten)
+            .count();
+        let status_note = if active_in_tier == 0 {
+            "Isolated (opt-in via inclusive profile)".to_string()
+        } else {
+            format!("{active_in_tier}/{total_in_tier} enabled · {ready_in_tier} RAW TOML ready")
+        };
+        let _ = write!(
+            out,
+            "<div class=\"directory-card\"><strong>{}</strong><small>{}</small></div>",
+            escape(tier.label()),
+            escape(&status_note),
+        );
+    }
+    out.push_str("</div>");
+
+    if !rewritten_books.is_empty() {
+        let _ = write!(
+            out,
+            "<details open><summary>Active RAW TOML rulebooks ({})</summary><ul>",
+            rewritten_books.len()
+        );
+        for b in &rewritten_books {
+            let _ = write!(
+                out,
+                "<li><strong>{}</strong> <span class=\"badge\">{}</span> — {} · {} authored records</li>",
+                escape(&b.title),
+                escape(b.tier.short_badge()),
+                escape(&b.publisher),
+                b.authored_entities
+            );
+        }
+        out.push_str("</ul></details>");
+    }
+
+    if !engine.pack.edition_variants.is_empty() {
+        let _ = write!(
+            out,
+            "<details><summary>Preserved 3.0e &amp; earlier-printing variants ({})</summary><ul>",
+            engine.pack.edition_variants.len()
+        );
+        for ev in &engine.pack.edition_variants {
+            let _ = write!(
+                out,
+                "<li><strong>{}</strong> [{}] — superseded by <code>{}</code> · {} ({})</li>",
+                escape(&ev.name),
+                escape(&ev.kind),
+                escape(&ev.canonical_id),
+                escape(&ev.summary),
+                escape(&ev.citation)
+            );
+        }
+        out.push_str("</ul></details>");
+    }
+
+    let _ = write!(
+        out,
+        "<details><summary>Complete Bahamut 117-manifest source catalog ({} manifests)</summary><ul>",
+        books.len()
+    );
+    for b in books {
+        let state_badge = if !b.active_in_profile {
+            "Isolated"
+        } else {
+            b.stage.label()
+        };
+        let _ = write!(
+            out,
+            "<li>[{}] <strong>{}</strong> ({}, {}) — {}</li>",
+            escape(b.tier.short_badge()),
+            escape(&b.title),
+            escape(&b.publisher),
+            escape(&b.edition),
+            escape(state_badge)
+        );
+    }
+    out.push_str("</ul></details></section>");
 }
 
 pub(super) async fn page(
     State(state): State<AppState>,
     Query(q): Query<LibraryQuery>,
 ) -> Html<String> {
-    let path = state
-        .config
-        .cohort_root
-        .join("data/rules/rainbow-warweaver.rules.json");
-    let loaded = if q.id.is_empty() {
-        cached_engine(&state, &path)
-    } else {
+    let profiles = super::available_rule_profiles(&state.config);
+    let loaded = if !q.id.is_empty() {
         super::character_context::load(&state, &q.id).map(|(_, e)| e)
+    } else if !q.profile.is_empty() {
+        cached_engine(&state, &super::resolve_rule_path(&state.config, &q.profile))
+    } else {
+        let path = state
+            .config
+            .cohort_root
+            .join("data/rules/rainbow-warweaver.rules.json");
+        cached_engine(&state, &path)
     };
     let engine = match loaded {
         Ok(e) => e,
@@ -58,7 +224,7 @@ pub(super) async fn page(
         super::ui::Page::Library,
         &q.id,
         "The rule library",
-        "Core classes, fixed-list casters, and prestige classes. Every level uses the same rules model.",
+        "Core classes, supplements, edition variants, and prestige classes. Every level uses the same rules model.",
         &[],
     );
     let id_param = if q.id.is_empty() {
@@ -66,10 +232,33 @@ pub(super) async fn page(
     } else {
         format!("?id={}", url(&q.id))
     };
+    let dir_href = build_class_href(&q.id, &q.profile, None);
     let _ = write!(
         out,
-        r#"<section id="class-filter"><h2>Class filter &amp; stress cases</h2><form class="library-filter" method="get" action="/classes"><input type="hidden" name="id" value="{}"><label>Class<select name="class"><option value="" {}>Class directory ({})</option><option value="all" {}>Full tables — all {} classes</option>"#,
+        r#"<section id="class-filter"><h2>Class filter &amp; campaign profile</h2><form class="library-filter" method="get" action="/classes"><input type="hidden" name="id" value="{}">"#,
         escape(&q.id),
+    );
+    if q.id.is_empty() {
+        out.push_str(r#"<label>Rule profile<select name="profile">"#);
+        for (slug, rel, label) in &profiles {
+            let is_sel = if q.profile.is_empty() {
+                slug.is_empty()
+            } else {
+                slug.eq_ignore_ascii_case(&q.profile) || rel.eq_ignore_ascii_case(&q.profile)
+            };
+            let _ = write!(
+                out,
+                r#"<option value="{}" {}>{}</option>"#,
+                escape(slug),
+                if is_sel { "selected" } else { "" },
+                escape(label)
+            );
+        }
+        out.push_str("</select></label>");
+    }
+    let _ = write!(
+        out,
+        r#"<label>Class<select name="class"><option value="" {}>Class directory ({})</option><option value="all" {}>Full tables — all {} classes</option>"#,
         if q.class.is_empty() { "selected" } else { "" },
         classes.len(),
         if show_all_tables { "selected" } else { "" },
@@ -98,8 +287,6 @@ pub(super) async fn page(
         }
         out.push_str("</optgroup>");
     }
-    // Preserve an invalid query in the control instead of silently showing
-    // "All classes" while the result set is empty.
     if !q.class.is_empty() && !show_all_tables && visible_classes.is_empty() {
         let _ = write!(
             out,
@@ -110,7 +297,7 @@ pub(super) async fn page(
     }
     let _ = write!(
         out,
-        r#"</select></label><button>Apply filter</button></form><details class="library-more"><summary>Browse all {} classes &amp; stress cases</summary><nav class="sub-nav library-class-links" aria-label="Filter by class"><a href="/classes{id_param}" {}>Class directory ({})</a>"#,
+        r#"</select></label><button>Apply filter</button></form><details class="library-more"><summary>Browse all {} classes &amp; stress cases</summary><nav class="sub-nav library-class-links" aria-label="Filter by class"><a href="{dir_href}" {}>Class directory ({})</a>"#,
         classes.len(),
         if q.class.is_empty() {
             r#"aria-current="page""#
@@ -120,11 +307,7 @@ pub(super) async fn page(
         classes.len()
     );
     for c in &classes {
-        let href = if q.id.is_empty() {
-            format!("/classes?class={}", url(&c.id))
-        } else {
-            format!("/classes?id={}&amp;class={}", url(&q.id), url(&c.id))
-        };
+        let href = build_class_href(&q.id, &q.profile, Some(&c.id));
         let _ = write!(
             out,
             r#"<a href="{}" {}>{}</a>"#,
@@ -141,7 +324,9 @@ pub(super) async fn page(
         out,
         r#"</nav><h3>Stress cases</h3><ul class="library-case-links"><li><a href="/martial{id_param}">Run the Shadow Pounce stress case</a></li><li><a href="/incarnum{id_param}">Run the Warforged incarnum case</a></li><li><a href="/joker{id_param}">Run the Joker case</a></li></ul></details></section>"#
     );
+
     if q.class.is_empty() {
+        render_book_governance(&mut out, &engine);
         for (eyebrow, heading, group) in [
             ("FOUNDATION", format!("Base classes ({})", base_classes.len()), &base_classes),
             (
@@ -150,17 +335,16 @@ pub(super) async fn page(
                 &prestige_classes,
             ),
         ] {
+            if group.is_empty() {
+                continue;
+            }
             let _ = write!(
                 out,
                 r#"<section><div class="section-heading"><div><p class="eyebrow">{eyebrow}</p><h2>{}</h2></div></div><div class="directory-grid">"#,
                 escape(&heading)
             );
             for c in group {
-                let href = if q.id.is_empty() {
-                    format!("/classes?class={}", url(&c.id))
-                } else {
-                    format!("/classes?id={}&amp;class={}", url(&q.id), url(&c.id))
-                };
+                let href = build_class_href(&q.id, &q.profile, Some(&c.id));
                 let sub = if let Some(stat) = &c.spellcasting_ability {
                     format!("{:?} ({stat})", c.spell_power)
                 } else if !c.level_spellcaster_advance.is_empty() {
@@ -170,14 +354,20 @@ pub(super) async fn page(
                 } else {
                     format!("{:?} BAB", c.attack_progression)
                 };
+                let tier_suffix = engine
+                    .class_magic_entity(&c.id)
+                    .and_then(|e| e.facts.get("SourceTier"))
+                    .map(|t| format!(" · [{t}]"))
+                    .unwrap_or_default();
                 let _ = write!(
                     out,
-                    r#"<a class="directory-card" href="{href}"><strong>{}</strong><small>L{} · {} · {} skill pts · {}</small></a>"#,
+                    r#"<a class="directory-card" href="{href}"><strong>{}</strong><small>L{} · {} · {} skill pts · {}{}</small></a>"#,
                     escape(&c.name),
                     c.max_level,
                     escape(&c.hit_die),
                     c.skill_points_per_level,
-                    escape(&sub)
+                    escape(&sub),
+                    escape(&tier_suffix)
                 );
             }
             out.push_str("</div></section>");
@@ -195,9 +385,14 @@ pub(super) async fn page(
         };
         let has_martial = m.martial.is_some();
         let has_incarnum = m.incarnum.is_some();
+        let tier_badge = e
+            .facts
+            .get("SourceTier")
+            .map(|t| format!(" · {t}"))
+            .unwrap_or_default();
         let _ = write!(
             out,
-            "<section id=\"{}\"><div class=\"section-heading\"><div><p class=\"eyebrow\">{}</p><h2>{}</h2></div><span class=\"badge\">Max L{} · {}</span></div><p>{} Hit Die · {} skill points per level · {:?} attack progression</p>",
+            "<section id=\"{}\"><div class=\"section-heading\"><div><p class=\"eyebrow\">{}</p><h2>{}</h2></div><span class=\"badge\">Max L{} · {}{}</span></div><p>{} Hit Die · {} skill points per level · {:?} attack progression</p>",
             escape(&c.id.to_ascii_lowercase().replace(' ', "-")),
             if c.is_prestige {
                 "PRESTIGE CLASS"
@@ -207,10 +402,14 @@ pub(super) async fn page(
             escape(&c.name),
             c.max_level,
             escape(&c.hit_die),
+            escape(&tier_badge),
             escape(&c.hit_die),
             c.skill_points_per_level,
             c.attack_progression
         );
+        if !c.description.is_empty() {
+            let _ = write!(out, "<p>{}</p>", escape(&c.description));
+        }
         if let Some(stat) = &c.spellcasting_ability {
             let _ = write!(
                 out,
@@ -228,6 +427,41 @@ pub(super) async fn page(
                     "Selected spells known"
                 }
             );
+        }
+        let class_variants: Vec<_> = engine
+            .pack
+            .variants
+            .values()
+            .filter(|v| v.applies_to.as_deref().is_some_and(|t| t.eq_ignore_ascii_case(&c.id)))
+            .collect();
+        if !class_variants.is_empty() {
+            let _ = write!(
+                out,
+                "<details open><summary>Available ACFs, Class Variants &amp; Edition Printings ({})</summary><ul>",
+                class_variants.len()
+            );
+            for v in class_variants {
+                let cite = engine
+                    .pack
+                    .entity_citations
+                    .get(&format!("variant:{}", v.id))
+                    .map(|s| format!(" ({s})"))
+                    .unwrap_or_default();
+                let replaces = if v.replaces.is_empty() {
+                    "none".to_string()
+                } else {
+                    v.replaces.join(", ")
+                };
+                let _ = write!(
+                    out,
+                    "<li><strong>{}</strong>{} — replaces: <em>{}</em>; grants: {}</li>",
+                    escape(&v.name),
+                    escape(&cite),
+                    escape(&replaces),
+                    escape(&v.grants.join(", "))
+                );
+            }
+            out.push_str("</ul></details>");
         }
         out.push_str("<div class=\"table-scroll\"><table class=\"class-table\"><thead><tr><th>Level</th><th>Class abilities</th><th>Spellcasting</th>");
         if has_martial {

@@ -15,6 +15,8 @@ pub(super) struct QueryForm {
     #[serde(default)]
     level: u32,
     #[serde(default)]
+    profile: String,
+    #[serde(default)]
     flash: Option<u64>,
 }
 
@@ -132,17 +134,45 @@ fn write_grouped_class_options(
     }
 }
 
-fn render_create_form(out: &mut String, state: &AppState, open_by_default: bool) {
-    let pcc_path = state
-        .config
-        .cohort_root
-        .join("data/rules/rainbow-warweaver.rules.json");
+fn render_create_form(
+    out: &mut String,
+    state: &AppState,
+    selected_profile: &str,
+    open_by_default: bool,
+) {
+    let profiles = super::available_rule_profiles(&state.config);
+    let active_rel = if selected_profile.is_empty() {
+        "data/rules/rainbow-warweaver.rules.json"
+    } else {
+        profiles
+            .iter()
+            .find(|(slug, rel, _)| {
+                slug.eq_ignore_ascii_case(selected_profile)
+                    || rel.eq_ignore_ascii_case(selected_profile)
+            })
+            .map(|(_, rel, _)| rel.as_str())
+            .unwrap_or(selected_profile)
+    };
+    let pcc_path = super::resolve_rule_path(&state.config, active_rel);
     let engine = cached_engine(state, &pcc_path).ok();
     let _ = write!(
         out,
         "<details {}><summary>Create a new character with acquisition history</summary><p>Start a character directly with level-1 origin scores and chronological acquisition tracking.</p><form method=\"post\" action=\"/build\"><input type=\"hidden\" name=\"op\" value=\"create\"><input type=\"hidden\" name=\"level\" value=\"1\"><input type=\"hidden\" name=\"revision\" value=\"0\"><div class=\"grid\">",
         if open_by_default { "open" } else { "" }
     );
+    out.push_str("<label>Rule profile<select name=\"pcc\">");
+    for (slug, rel, label) in &profiles {
+        let sel = rel.eq_ignore_ascii_case(active_rel)
+            || (!selected_profile.is_empty() && slug.eq_ignore_ascii_case(selected_profile));
+        let _ = write!(
+            out,
+            "<option value=\"{}\" {}>{}</option>",
+            escape(rel),
+            if sel { "selected" } else { "" },
+            escape(label)
+        );
+    }
+    out.push_str("</select></label>");
     super::forms::input(out, "Character ID (slug)", "id", "", "text");
     super::forms::input(out, "Character name", "name", "", "text");
     super::forms::input_list(out, "Race", "race_id", "Human", "text", "create-races");
@@ -210,7 +240,7 @@ fn render(
     }
     if q.id.is_empty() {
         out.push_str("<section><h2>Start or select a character</h2>");
-        render_create_form(&mut out, state, true);
+        render_create_form(&mut out, state, &q.profile, true);
         if let Ok(items) = state.repository.list() {
             if !items.is_empty() {
                 let _ = write!(
@@ -714,6 +744,7 @@ pub(super) async fn save(
     let q = QueryForm {
         id: f.get("id").cloned().unwrap_or_default(),
         level: f.get("level").and_then(|x| x.parse().ok()).unwrap_or(1),
+        profile: f.get("pcc").cloned().unwrap_or_default(),
         flash: None,
     };
     let get = |key: &str| -> Result<&str, String> {
@@ -736,12 +767,15 @@ pub(super) async fn save(
             if state.repository.load(id).is_ok() {
                 return Err(format!("Character '{id}' already exists"));
             }
-            let pcc_path = std::path::absolute(
-                state
-                    .config
-                    .cohort_root
-                    .join("data/rules/rainbow-warweaver.rules.json"),
-            )
+            let requested_pcc = f
+                .get("pcc")
+                .map(|s| s.trim())
+                .filter(|s| !s.is_empty())
+                .unwrap_or("data/rules/rainbow-warweaver.rules.json");
+            let pcc_path = std::path::absolute(super::resolve_rule_path(
+                &state.config,
+                requested_pcc,
+            ))
             .map_err(|e| e.to_string())?;
             let engine = cached_engine(&state, &pcc_path)?;
             let mut stats = BTreeMap::new();

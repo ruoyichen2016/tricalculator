@@ -1,0 +1,16 @@
+# Strict WotC 3.5e Canonical Profile: omits superseded 3.0e printings as well as third-party/homebrew.
+
+format = "gladius.profile"
+id = "wotc_canonical_35e"
+title = "WotC 3.5e Strict Canonical (Errata & Compendiums Only)"
+description = "Exposes only canonical WotC 3.5e Core, Supplements, and Settings; hides superseded 3.0e printings, Dragon Magazine, third-party OGL, and homebrew."
+ruleset = "dnd35"
+legacy_policy = "strict_canonical"
+include_tiers = [
+  "wotc_core",
+  "wotc_supplement",
+  "wotc_setting",
+]
+catalog = "../catalog/bahamut_sources.toml"
+conversion = "../conversions/edition_30_to_35.toml"
+books_dir = "../books"

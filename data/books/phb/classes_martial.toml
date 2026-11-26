@@ -1,0 +1,245 @@
+format = "gladius.module"
+
+[[classes]]
+id = "Barbarian"
+name = "Barbarian"
+zh_name = "野蛮人"
+description = "Ferocious nonlawful warrior channeling primal Rage, Fast Movement, Uncanny Dodge, and Damage Reduction."
+kind = "base"
+hit_die = 12
+max_level = 20
+attack = "full"
+fortitude = "good"
+reflex = "poor"
+will = "poor"
+skill_points = 4
+class_skills = ["Climb", "Craft (Weaponsmithing)", "Handle Animal", "Intimidate", "Jump", "Listen", "Ride", "Survival", "Swim"]
+page = 24
+features = [
+  { level = 1, anchor = "fast_movement", name = "Fast Movement", summary = "+10 ft. to land speed when wearing no or light/medium armor and not carrying a heavy load." },
+  { level = 1, anchor = "illiteracy", name = "Illiteracy", summary = "Must spend 2 skill points or take a level in another PC class to gain literacy." },
+  { level = 1, anchor = "rage", name = "Rage 1/day", summary = "+4 Str, +4 Con, +2 morale Will, -2 AC for 3 + new Con mod rounds; fatigued afterward." },
+  { level = 2, anchor = "uncanny_dodge", name = "Uncanny Dodge", summary = "Retains Dexterity bonus to AC when flat-footed or struck by an invisible attacker." },
+  { level = 3, anchor = "trap_sense", name = "Trap Sense +1", summary = "+1 bonus on Reflex saves and dodge AC against traps (+1 every 3 levels)." },
+  { level = 4, name = "Rage 2/day", summary = "Second daily use of Rage." },
+  { level = 5, anchor = "improved_uncanny_dodge", name = "Improved Uncanny Dodge", summary = "Cannot be flanked except by a Rogue of at least 4 levels higher." },
+  { level = 7, anchor = "damage_reduction", name = "Damage Reduction 1/—", summary = "Subtract 1 from weapon/natural attack damage (+1 at levels 10, 13, 16, 19)." },
+  { level = 8, name = "Rage 3/day", summary = "Third daily use of Rage." },
+  { level = 11, anchor = "greater_rage", name = "Greater Rage", summary = "Rage bonuses increase to +6 Str, +6 Con, and +3 morale bonus on Will saves." },
+  { level = 12, name = "Rage 4/day", summary = "Fourth daily use of Rage." },
+  { level = 14, name = "Indomitable Will", summary = "+4 bonus on Will saves to resist enchantment spells while in a rage." },
+  { level = 16, name = "Rage 5/day", summary = "Fifth daily use of Rage." },
+  { level = 17, name = "Tireless Rage", summary = "No longer becomes fatigued at the end of a rage." },
+  { level = 20, anchor = "mighty_rage", name = "Mighty Rage (6/day)", summary = "Rage bonuses increase to +8 Str, +8 Con, and +4 morale bonus on Will saves; 6/day." },
+]
+
+[[classes]]
+id = "Fighter"
+name = "Fighter"
+zh_name = "战士"
+description = "Master of martial weapons, heavy armor, and customizable combat bonus feat chains."
+kind = "base"
+hit_die = 10
+max_level = 20
+attack = "full"
+fortitude = "good"
+reflex = "poor"
+will = "poor"
+skill_points = 2
+class_skills = ["Climb", "Craft (Armorsmithing)", "Craft (Weaponsmithing)", "Handle Animal", "Intimidate", "Jump", "Ride", "Swim"]
+page = 37
+feat_pools = [
+  { id = "fighter_bonus", name = "Fighter Bonus Feat", levels = [1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20], allowed_types = ["Fighter"] }
+]
+features = [
+  { level = 1, anchor = "bonus_feat_1", name = "Bonus Feat", summary = "Select a Fighter-tagged combat bonus feat (must meet all prerequisites)." },
+  { level = 2, anchor = "bonus_feat_2", name = "Bonus Feat", summary = "Gain an additional Fighter combat bonus feat (and every even Fighter level through 20th)." },
+  { level = 4, anchor = "bonus_feat_4", name = "Bonus Feat (Weapon Specialization eligible)", summary = "Qualifies for Weapon Specialization (+2 weapon damage)." },
+  { level = 6, anchor = "bonus_feat_6", name = "Bonus Feat", summary = "Fighter combat bonus feat." },
+  { level = 8, anchor = "bonus_feat_8", name = "Bonus Feat (Greater Weapon Focus eligible)", summary = "Fighter combat bonus feat." },
+  { level = 10, anchor = "bonus_feat_10", name = "Bonus Feat", summary = "Fighter combat bonus feat." },
+  { level = 12, anchor = "bonus_feat_12", name = "Bonus Feat (Greater Weapon Specialization eligible)", summary = "Fighter combat bonus feat." },
+  { level = 14, anchor = "bonus_feat_14", name = "Bonus Feat", summary = "Fighter combat bonus feat." },
+  { level = 16, anchor = "bonus_feat_16", name = "Bonus Feat", summary = "Fighter combat bonus feat." },
+  { level = 18, anchor = "bonus_feat_18", name = "Bonus Feat", summary = "Fighter combat bonus feat." },
+  { level = 20, anchor = "bonus_feat_20", name = "Bonus Feat", summary = "Eleventh Fighter combat bonus feat." },
+]
+
+[[classes]]
+id = "Monk"
+name = "Monk"
+zh_name = "武僧"
+description = "Lawful martial ascetic combining unarmed ki strikes, Flurry of Blows, unarmored Wisdom AC, and three good saves."
+kind = "base"
+hit_die = 8
+max_level = 20
+attack = "three_quarter"
+fortitude = "good"
+reflex = "good"
+will = "good"
+skill_points = 4
+class_skills = ["Balance", "Climb", "Concentration", "Craft (Weaponsmithing)", "Diplomacy", "Escape Artist", "Hide", "Jump", "Knowledge (Arcana)", "Knowledge (Religion)", "Listen", "Move Silently", "Perform (Oratory)", "Profession", "Sense Motive", "Spot", "Swim", "Tumble"]
+page = 39
+features = [
+  { level = 1, anchor = "monk_bonus_1", name = "Bonus Feat (Improved Grapple or Stunning Fist)", summary = "Choose Improved Grapple or Stunning Fist without needing prerequisites; Unarmed Strike (1d6) and Wisdom +0 AC bonus." },
+  { level = 1, anchor = "flurry_of_blows", name = "Flurry of Blows", summary = "One extra unarmed/special monk weapon attack on a full attack (-2 at L1–4, -1 at L5–8, +0 at L9+, two extra attacks at L11+)." },
+  { level = 2, anchor = "monk_bonus_2", name = "Bonus Feat (Combat Reflexes or Deflect Arrows) & Evasion", summary = "Choose Combat Reflexes or Deflect Arrows without prerequisites; take no damage on successful Reflex saves." },
+  { level = 3, anchor = "still_mind", name = "Fast Movement (+10 ft.) & Still Mind", summary = "+10 ft. unarmored enhancement bonus to speed (+10 ft. every 3 levels); +2 on saves vs. enchantment." },
+  { level = 4, anchor = "ki_strike", name = "Ki Strike (Magic) & Slow Fall (20 ft.)", summary = "Unarmed strikes count as magic weapons for DR (Lawful at 10th, Adamantine at 16th)." },
+  { level = 5, name = "Purity of Body", summary = "Immunity to all nonmagical diseases." },
+  { level = 6, anchor = "monk_bonus_6", name = "Bonus Feat (Improved Disarm or Improved Trip)", summary = "Choose Improved Disarm or Improved Trip without needing prerequisites." },
+  { level = 7, name = "Wholeness of Body", summary = "Heal own hit points up to 2 x Monk level per day." },
+  { level = 9, name = "Improved Evasion", summary = "Take no damage on passed Reflex saves and only half damage on failed Reflex saves." },
+  { level = 11, name = "Diamond Body & Greater Flurry", summary = "Immunity to poisons of all kinds; second extra attack during Flurry of Blows." },
+  { level = 12, name = "Abundant Step", summary = "Slip between spaces as Dimension Door once per day (CL = 1/2 Monk level)." },
+  { level = 13, name = "Diamond Soul", summary = "Spell Resistance equal to Monk level + 10." },
+  { level = 15, name = "Quivering Palm", summary = "1/week fatal vibration attack (Fort DC 10 + 1/2 Monk level + Wis)." },
+  { level = 17, name = "Timeless Body & Tongue of the Sun and Moon", summary = "No aging penalties; speak with any living creature." },
+  { level = 19, name = "Empty Body", summary = "Assume ethereal state as Etherealness for 1 round per Monk level per day." },
+  { level = 20, name = "Perfect Self", summary = "Treated as Outsider (native) with DR 10/magic and 2d10 base unarmed damage." },
+]
+
+[[classes]]
+id = "Rogue"
+name = "Rogue"
+zh_name = "游荡者"
+description = "Skill-rich specialist with Trapfinding, Sneak Attack (+1d6 every odd level), Evasion, and high-tier Special Abilities."
+kind = "base"
+hit_die = 6
+max_level = 20
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "good"
+will = "poor"
+skill_points = 8
+class_skills = ["Appraise", "Balance", "Bluff", "Climb", "Craft (Alchemy)", "Decipher Script", "Diplomacy", "Disable Device", "Disguise", "Escape Artist", "Forgery", "Gather Information", "Hide", "Intimidate", "Jump", "Knowledge (Local)", "Listen", "Move Silently", "Open Lock", "Perform (Oratory)", "Profession", "Search", "Sense Motive", "Sleight of Hand", "Spot", "Swim", "Tumble", "Use Magic Device", "Use Rope"]
+page = 49
+features = [
+  { level = 1, anchor = "sneak_attack", name = "Sneak Attack +1d6 & Trapfinding", summary = "+1d6 precision damage against flanked or Dex-denied targets (+1d6 every odd level to +10d6 at L19); locate/disable DC 21+ traps." },
+  { level = 2, anchor = "evasion", name = "Evasion", summary = "Take no damage on a successful Reflex save against half-damage effects in light or no armor." },
+  { level = 3, anchor = "trap_sense", name = "Sneak Attack +2d6 & Trap Sense +1", summary = "+1 Reflex and dodge AC against traps (+1 every 3 levels)." },
+  { level = 4, anchor = "uncanny_dodge", name = "Uncanny Dodge", summary = "Retains Dexterity bonus to AC even if flat-footed." },
+  { level = 8, anchor = "improved_uncanny_dodge", name = "Improved Uncanny Dodge", summary = "Cannot be flanked except by a Rogue at least 4 levels higher." },
+  { level = 10, anchor = "special_ability_10", name = "Special Ability", summary = "Choose Crippling Strike, Defensive Roll, Improved Evasion, Opportunist, Skill Mastery, Slippery Mind, or a bonus feat (again at 13th, 16th, 19th)." },
+  { level = 13, anchor = "special_ability_13", name = "Special Ability & Sneak Attack +7d6", summary = "Second Rogue Special Ability." },
+  { level = 16, anchor = "special_ability_16", name = "Special Ability", summary = "Third Rogue Special Ability." },
+  { level = 19, anchor = "special_ability_19", name = "Special Ability & Sneak Attack +10d6", summary = "Fourth Rogue Special Ability and +10d6 Sneak Attack." },
+]
+
+[[classes]]
+id = "Paladin"
+name = "Paladin"
+zh_name = "圣武士"
+description = "Lawful Good divine champion with Divine Grace, Lay on Hands, Smite Evil, Turn Undead, Special Mount, and 4th-level divine casting."
+kind = "base"
+hit_die = 10
+max_level = 20
+attack = "full"
+fortitude = "good"
+reflex = "poor"
+will = "poor"
+skill_points = 2
+class_skills = ["Concentration", "Craft (Armorsmithing)", "Craft (Weaponsmithing)", "Diplomacy", "Handle Animal", "Heal", "Knowledge (Nobility and Royalty)", "Knowledge (Religion)", "Profession", "Ride", "Sense Motive"]
+page = 42
+features = [
+  { level = 1, anchor = "smite_evil", name = "Aura of Good, Detect Evil & Smite Evil 1/day", summary = "Detect Evil at will; Smite Evil adds +Cha to attack and +Paladin level to damage (additional uses at 5, 10, 15, 20)." },
+  { level = 2, anchor = "divine_grace", name = "Divine Grace & Lay on Hands", summary = "Add positive Charisma bonus to all saving throws; heal Paladin level x Cha bonus HP per day." },
+  { level = 3, anchor = "aura_of_courage", name = "Aura of Courage & Divine Health", summary = "Immunity to fear (+4 morale save to allies within 10 ft.) and immunity to all diseases." },
+  { level = 4, anchor = "turn_undead", name = "Turn Undead & Divine Spellcasting", summary = "Turn undead as a Cleric of (Paladin level - 3), 3 + Cha/day; prepares Paladin list spells (CL = 1/2 Paladin level)." },
+  { level = 5, anchor = "special_mount", name = "Special Mount & Smite Evil 2/day", summary = "Call an intelligent, magically bonded warhorse/mount from the celestial realms." },
+  { level = 6, anchor = "remove_disease", name = "Remove Disease 1/week", summary = "Produce a Remove Disease effect 1/week (+1/week every 3 levels)." },
+  { level = 10, name = "Smite Evil 3/day", summary = "Third daily use of Smite Evil." },
+  { level = 15, name = "Smite Evil 4/day", summary = "Fourth daily use of Smite Evil." },
+  { level = 20, name = "Smite Evil 5/day", summary = "Fifth daily use of Smite Evil." },
+]
+[classes.casting]
+ability = "WIS"
+mode = "prepared"
+power = "divine"
+slots = [
+  { level = 4, slots = [0, 0] },
+  { level = 5, slots = [0, 0] },
+  { level = 6, slots = [0, 1] },
+  { level = 7, slots = [0, 1] },
+  { level = 8, slots = [0, 1, 0] },
+  { level = 9, slots = [0, 1, 0] },
+  { level = 10, slots = [0, 1, 1] },
+  { level = 11, slots = [0, 1, 1, 0] },
+  { level = 12, slots = [0, 1, 1, 1] },
+  { level = 13, slots = [0, 1, 1, 1] },
+  { level = 14, slots = [0, 2, 1, 1, 0] },
+  { level = 15, slots = [0, 2, 1, 1, 1] },
+  { level = 16, slots = [0, 2, 2, 1, 1] },
+  { level = 17, slots = [0, 2, 2, 2, 1] },
+  { level = 18, slots = [0, 3, 2, 2, 1] },
+  { level = 19, slots = [0, 3, 3, 3, 2] },
+  { level = 20, slots = [0, 3, 3, 3, 3] },
+]
+[classes.magic]
+prepared_entire_list = true
+first_spell_level = 1
+turning_from_level = 4
+
+[[classes]]
+id = "Ranger"
+name = "Ranger"
+zh_name = "巡林客"
+description = "3.5e revised d8 skill-focused hunter (6 skill pts/lvl) with Track, Wild Empathy, Archery/TWF Combat Style progression, Animal Companion, and Evasion."
+kind = "base"
+hit_die = 8
+max_level = 20
+attack = "full"
+fortitude = "good"
+reflex = "good"
+will = "poor"
+skill_points = 6
+class_skills = ["Climb", "Concentration", "Craft (Weaponsmithing)", "Handle Animal", "Heal", "Hide", "Jump", "Knowledge (Dungeoneering)", "Knowledge (Geography)", "Knowledge (Nature)", "Listen", "Move Silently", "Profession", "Ride", "Search", "Spot", "Survival", "Swim", "Use Rope"]
+page = 46
+supersedes = ["phb_30e:class:Ranger"]
+features = [
+  { level = 1, anchor = "favored_enemy_1", name = "1st Favored Enemy, Track & Wild Empathy", summary = "+2 Bluff/Listen/Sense Motive/Spot/Survival and weapon damage against chosen creature type; Track bonus feat; Wild Empathy check." },
+  { level = 2, anchor = "combat_style", name = "Combat Style (Archery or Two-Weapon)", summary = "Treated as having Rapid Shot or Two-Weapon Fighting in light/no armor without needing prerequisites." },
+  { level = 3, anchor = "endurance", name = "Endurance", summary = "Gain Endurance as a bonus feat." },
+  { level = 4, anchor = "animal_companion", name = "Animal Companion & Divine Spellcasting", summary = "Animal companion at effective Druid level = 1/2 Ranger level; Ranger spellcasting (CL = 1/2 Ranger level)." },
+  { level = 5, anchor = "favored_enemy_2", name = "2nd Favored Enemy", summary = "Select a second favored enemy (+2) and boost one favored enemy (including the new one) by +2." },
+  { level = 6, anchor = "improved_combat_style", name = "Improved Combat Style", summary = "Treated as having Manyshot (Archery) or Improved Two-Weapon Fighting (Two-Weapon) in light/no armor." },
+  { level = 7, name = "Woodland Stride", summary = "Move through natural undergrowth at normal speed without taking damage." },
+  { level = 8, name = "Swift Tracker", summary = "Move at normal speed while following tracks without -5 penalty." },
+  { level = 9, anchor = "evasion", name = "Evasion", summary = "Take no damage on a successful Reflex save in light or no armor." },
+  { level = 10, anchor = "favored_enemy_3", name = "3rd Favored Enemy", summary = "Select a third favored enemy (+2) and boost one favored enemy by +2." },
+  { level = 11, anchor = "combat_style_mastery", name = "Combat Style Mastery", summary = "Treated as having Improved Precise Shot or Greater Two-Weapon Fighting in light/no armor." },
+  { level = 13, name = "Camouflage", summary = "Use Hide in any sort of natural terrain even without cover or concealment." },
+  { level = 15, anchor = "favored_enemy_4", name = "4th Favored Enemy", summary = "Select a fourth favored enemy (+2) and boost one favored enemy by +2." },
+  { level = 17, name = "Hide in Plain Sight", summary = "Use Hide in any sort of natural terrain even while being observed." },
+  { level = 20, anchor = "favored_enemy_5", name = "5th Favored Enemy", summary = "Select a fifth favored enemy (+2) and boost one favored enemy by +2." },
+]
+[classes.casting]
+ability = "WIS"
+mode = "prepared"
+power = "divine"
+slots = [
+  { level = 4, slots = [0, 0] },
+  { level = 5, slots = [0, 0] },
+  { level = 6, slots = [0, 1] },
+  { level = 7, slots = [0, 1] },
+  { level = 8, slots = [0, 1, 0] },
+  { level = 9, slots = [0, 1, 0] },
+  { level = 10, slots = [0, 1, 1] },
+  { level = 11, slots = [0, 1, 1, 0] },
+  { level = 12, slots = [0, 1, 1, 1] },
+  { level = 13, slots = [0, 1, 1, 1] },
+  { level = 14, slots = [0, 2, 1, 1, 0] },
+  { level = 15, slots = [0, 2, 1, 1, 1] },
+  { level = 16, slots = [0, 2, 2, 1, 1] },
+  { level = 17, slots = [0, 2, 2, 2, 1] },
+  { level = 18, slots = [0, 3, 2, 2, 1] },
+  { level = 19, slots = [0, 3, 3, 3, 2] },
+  { level = 20, slots = [0, 3, 3, 3, 3] },
+]
+[classes.magic]
+prepared_entire_list = true
+first_spell_level = 1
+bonus_feats = [
+  { level = 1, feat = "Track" },
+  { level = 3, feat = "Endurance" },
+]

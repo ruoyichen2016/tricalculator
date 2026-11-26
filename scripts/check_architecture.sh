@@ -22,7 +22,7 @@ failures=0
 check_absent() {
     local crate="$1" forbidden="$2"
     local tree
-    tree="$(cargo tree -p "$crate" -e normal --prefix none 2>/dev/null || true)"
+    tree="$(cargo tree --offline -p "$crate" -e normal --prefix none 2>/dev/null || true)"
     if [[ -z "$tree" ]]; then
         echo "SKIP  $crate: cargo tree produced no output"
         return 0
@@ -38,7 +38,7 @@ check_absent() {
 check_present() {
     local crate="$1" required="$2"
     local tree
-    tree="$(cargo tree -p "$crate" -e normal --prefix none 2>/dev/null || true)"
+    tree="$(cargo tree --offline -p "$crate" -e normal --prefix none 2>/dev/null || true)"
     if grep -q "^${required} " <<< "$tree"; then
         echo "OK    $crate production tree contains $required"
     else

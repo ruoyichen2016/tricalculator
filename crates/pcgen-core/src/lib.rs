@@ -45,6 +45,7 @@ pub use rules::{
     SpellDescriptorSpec, SpellSchoolSpec, SpellSchoolSubSpec, SpellTypeSpec, VisionSpec,
 };
 pub mod domain;
+pub mod books;
 pub mod environment;
 pub mod equipment;
 pub mod faith;
@@ -53,6 +54,9 @@ pub mod formula_vocab;
 pub mod pack;
 pub mod social;
 
+pub use books::{
+    BookSummary, EditionVariantRecord, LegacyPolicy, RewriteStage, SourceCitation, SourceTier,
+};
 pub use pack::{CampaignSource, CompiledPackHeader, CompiledRulePack, ImportReport};
 pub mod gestalt;
 pub mod identity;

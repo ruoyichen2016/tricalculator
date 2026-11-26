@@ -1,0 +1,84 @@
+format = "gladius.module"
+
+[[races]]
+id = "Human"
+name = "Human"
+size = "M"
+speed_feet = 30
+creature_type = "Humanoid"
+subtypes = ["Human"]
+favored_class = "Any"
+extra_skill_points_per_level = 1
+skill_multiplier = 4
+bonus_first_level_feat = true
+page = 12
+
+[[races]]
+id = "Dwarf"
+name = "Dwarf"
+size = "M"
+speed_feet = 20
+creature_type = "Humanoid"
+subtypes = ["Dwarf"]
+ability_adjustments = { CON = 2, CHA = -2 }
+favored_class = "Fighter"
+vision = ["Darkvision (60 ft.)"]
+page = 14
+
+[[races]]
+id = "Elf"
+name = "Elf"
+size = "M"
+speed_feet = 30
+creature_type = "Humanoid"
+subtypes = ["Elf"]
+ability_adjustments = { DEX = 2, CON = -2 }
+favored_class = "Wizard"
+vision = ["Low-Light"]
+page = 15
+
+[[races]]
+id = "Gnome"
+name = "Gnome"
+size = "S"
+speed_feet = 20
+creature_type = "Humanoid"
+subtypes = ["Gnome"]
+ability_adjustments = { CON = 2, STR = -2 }
+favored_class = "Bard"
+vision = ["Low-Light"]
+page = 16
+
+[[races]]
+id = "Half-Elf"
+name = "Half-Elf"
+size = "M"
+speed_feet = 30
+creature_type = "Humanoid"
+subtypes = ["Elf"]
+favored_class = "Any"
+vision = ["Low-Light"]
+page = 18
+
+[[races]]
+id = "Half-Orc"
+name = "Half-Orc"
+size = "M"
+speed_feet = 30
+creature_type = "Humanoid"
+subtypes = ["Orc"]
+ability_adjustments = { STR = 2, INT = -2, CHA = -2 }
+favored_class = "Barbarian"
+vision = ["Darkvision (60 ft.)"]
+page = 18
+
+[[races]]
+id = "Halfling"
+name = "Halfling"
+size = "S"
+speed_feet = 20
+creature_type = "Humanoid"
+subtypes = ["Halfling"]
+ability_adjustments = { DEX = 2, STR = -2 }
+favored_class = "Rogue"
+page = 19

@@ -36,6 +36,15 @@ pub struct CompiledPackHeader {
     /// "selected" source; the rest arrived through `PCC:` includes.
     #[serde(default)]
     pub campaigns: Vec<CampaignSource>,
+    /// Active campaign profile title when loaded from a TOML profile.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile_title: Option<String>,
+    /// Legacy edition handling policy active for this compiled pack.
+    #[serde(default)]
+    pub legacy_policy: crate::books::LegacyPolicy,
+    /// Source tiers active in this compiled pack.
+    #[serde(default)]
+    pub active_tiers: Vec<crate::books::SourceTier>,
 }
 
 /// One campaign in a pack's `.pcc` graph.
@@ -120,6 +129,18 @@ pub struct CompiledRulePack {
     pub alignments: BTreeMap<String, AlignmentDefinition>,
     #[serde(default)]
     pub progressions: BTreeMap<String, ClassProgression>,
+    /// Sourcebook governance summaries (WotC 3.5e/3.0e, Dragon Magazine, Third-Party, Homebrew).
+    #[serde(default)]
+    pub books: Vec<crate::books::BookSummary>,
+    /// Superseded 3.0e or earlier-printing rules preserved as inspectable/selectable variants.
+    #[serde(default)]
+    pub edition_variants: Vec<crate::books::EditionVariantRecord>,
+    /// Book ID provenance keyed by `<kind>:<id>` (e.g. `class:Fighter` -> `phb`).
+    #[serde(default)]
+    pub entity_books: BTreeMap<String, String>,
+    /// Formatted RAW citation keyed by `<kind>:<id>` (e.g. `class:Fighter` -> `Player's Handbook, p.37`).
+    #[serde(default)]
+    pub entity_citations: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

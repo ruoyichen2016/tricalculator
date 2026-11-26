@@ -1,0 +1,1212 @@
+# Complete Source Governance Registry for Bahamut All 35e/3e (117 manifests).
+# Semantic authority is D&D 3.5e / 3.0e RAW prose + official Errata.
+# Official WotC 3.5e/3.0e and Dragon Magazine books are prioritized by default;
+# Licensed, Third-Party OGL, and Homebrew sources remain cleanly partitioned and opt-in.
+
+format = "gladius.catalog"
+dataset = "Bahamut All 35e/3e"
+
+[[books]]
+id = "lightbringer_cleric"
+title = "Lightbringer Cleric (Curated)"
+publisher = "Community / Designer Homebrew"
+edition = "3.5e"
+tier = "homebrew"
+bahamut_pcc = "data/35e/custom/lightbringer_cleric/_lightbringer_cleric.pcc"
+lst_files = 2
+stage = "indexed"
+
+[[books]]
+id = "advanced_players_manual"
+title = "Advanced Player's Manual"
+publisher = "Green Ronin Publishing"
+edition = "3.5e"
+tier = "third_party"
+bahamut_pcc = "data/35e/green_ronin/advanced_player_manual/_advanced_players_manual.pcc"
+lst_files = 7
+stage = "indexed"
+
+[[books]]
+id = "book_of_days"
+title = "Hamunaptra, The Book of Days"
+publisher = "Green Ronin Publishing"
+edition = "3.5e"
+tier = "third_party"
+bahamut_pcc = "data/35e/green_ronin/hamunaptra/book_of_days/_book_of_days.pcc"
+lst_files = 2
+stage = "indexed"
+
+[[books]]
+id = "the_book_of_fiends"
+title = "The Book of Fiends"
+publisher = "Green Ronin Publishing"
+edition = "3.5e"
+tier = "third_party"
+bahamut_pcc = "data/35e/green_ronin/the_book_of_fiends/_the_book_of_fiends.pcc"
+lst_files = 4
+stage = "indexed"
+
+[[books]]
+id = "the_psychics_handbook"
+title = "The Psychic's Handbook (35e)"
+publisher = "Green Ronin Publishing"
+edition = "3.5e"
+tier = "third_party"
+bahamut_pcc = "data/35e/green_ronin/the_psychics_handbook/_the_psychics_handbook.pcc"
+lst_files = 11
+stage = "rewritten"
+
+[[books]]
+id = "big_eyes_small_mouth"
+title = "Big Eyes Small Mouth"
+publisher = "Guardians of Order"
+edition = "3.5e"
+tier = "third_party"
+bahamut_pcc = "data/35e/guardians_of_order/besm_revised/_big_eyes_small_mouth.pcc"
+lst_files = 6
+stage = "indexed"
+
+[[books]]
+id = "andy_collins"
+title = "Andy Collins Homebrew"
+publisher = "Andy Collins"
+edition = "3.5e"
+tier = "homebrew"
+bahamut_pcc = "data/35e/homebrew/andy_collins/_andy_collins.pcc"
+lst_files = 5
+stage = "indexed"
+
+[[books]]
+id = "dln"
+title = "Dragonlance Nexus"
+publisher = "Community / Designer Homebrew"
+edition = "3.5e"
+tier = "homebrew"
+bahamut_pcc = "data/35e/homebrew/dlnexus.com/_dln.pcc"
+lst_files = 3
+stage = "indexed"
+
+[[books]]
+id = "homebrew_requests"
+title = "Homebrew Requests"
+publisher = "BahamutDragon"
+edition = "3.5e"
+tier = "homebrew"
+bahamut_pcc = "data/35e/homebrew/homebrew_requests/_homebrew_requests.pcc"
+lst_files = 2
+stage = "indexed"
+
+[[books]]
+id = "krull"
+title = "Krull (35e conversion)"
+publisher = "Michael Tresca"
+edition = "3.5e"
+tier = "homebrew"
+bahamut_pcc = "data/35e/homebrew/michael_tresca/krull/_krull.pcc"
+lst_files = 6
+stage = "indexed"
+
+[[books]]
+id = "rich_burlew_homebrew"
+title = "Rich Burlew Homebrew"
+publisher = "Rich Burlew"
+edition = "3.5e"
+tier = "homebrew"
+bahamut_pcc = "data/35e/homebrew/rich_burlew/_rich_burlew_homebrew.pcc"
+lst_files = 5
+stage = "indexed"
+
+[[books]]
+id = "chaositech"
+title = "Chaositech"
+publisher = "Malhavoc Press"
+edition = "3.5e"
+tier = "third_party"
+bahamut_pcc = "data/35e/malhavoc_press/chaositech/_chaositech.pcc"
+lst_files = 2
+stage = "indexed"
+
+[[books]]
+id = "complete_book_of_eldritch_might"
+title = "The Complete Book of Eldritch Might"
+publisher = "Malhavoc Press"
+edition = "3.5e"
+tier = "third_party"
+bahamut_pcc = "data/35e/malhavoc_press/complete_book_of_eldritch_might/_complete_book_of_eldritch_might.pcc"
+lst_files = 3
+stage = "indexed"
+
+[[books]]
+id = "return_to_the_temple_of_elemental_evil"
+title = "Malhavoc Press - Adventure - Return to the Temple of Elemental Evil"
+publisher = "Malhavoc Press"
+edition = "3.5e"
+tier = "third_party"
+bahamut_pcc = "data/35e/malhavoc_press/module/return_to_the_temple_of_elemental_evil/_return_to_the_temple_of_elemental_evil.pcc"
+lst_files = 4
+stage = "indexed"
+
+[[books]]
+id = "dragon_compendium_1"
+title = "Dragon Compendium, Vol 1"
+publisher = "Paizo Publishing (Official Licensed)"
+edition = "3.5e"
+tier = "dragon_magazine"
+bahamut_pcc = "data/35e/paizo/dragon_compendium_vol_1/_dragon_compendium_1.pcc"
+lst_files = 5
+stage = "indexed"
+
+[[books]]
+id = "dm311"
+title = "Dragon Magazine 311"
+publisher = "Paizo Publishing (Official Licensed)"
+edition = "3.5e"
+tier = "dragon_magazine"
+bahamut_pcc = "data/35e/paizo/dragon_magazine/311/dm311.pcc"
+lst_files = 1
+stage = "indexed"
+
+[[books]]
+id = "dm313"
+title = "Dragon Magazine 313"
+publisher = "Paizo Publishing (Official Licensed)"
+edition = "3.5e"
+tier = "dragon_magazine"
+bahamut_pcc = "data/35e/paizo/dragon_magazine/313/dm313.pcc"
+lst_files = 2
+stage = "indexed"
+
+[[books]]
+id = "dm336"
+title = "Dragon Magazine 336"
+publisher = "Paizo Publishing (Official Licensed)"
+edition = "3.5e"
+tier = "dragon_magazine"
+bahamut_pcc = "data/35e/paizo/dragon_magazine/336/dm336.pcc"
+lst_files = 4
+stage = "indexed"
+
+[[books]]
+id = "dm358"
+title = "Dragon Magazine 358"
+publisher = "Paizo Publishing (Official Licensed)"
+edition = "3.5e"
+tier = "dragon_magazine"
+bahamut_pcc = "data/35e/paizo/dragon_magazine/358/dm358.pcc"
+lst_files = 3
+stage = "indexed"
+
+[[books]]
+id = "dragon_magazine"
+title = "Dragon Magazine"
+publisher = "Paizo Publishing (Official Licensed)"
+edition = "3.5e"
+tier = "dragon_magazine"
+umbrella = true
+bahamut_pcc = "data/35e/paizo/dragon_magazine/dragon_magazine.pcc"
+lst_files = 0
+stage = "indexed"
+
+[[books]]
+id = "fantasy_firearms"
+title = "Fantasy Firearms"
+publisher = "Skortched Urf Studios"
+edition = "3.5e"
+tier = "third_party"
+bahamut_pcc = "data/35e/skortched_urf_studios/fantasy_firearms/_fantasy_firearms.pcc"
+lst_files = 5
+stage = "indexed"
+
+[[books]]
+id = "more_mighty_than_steel"
+title = "More Mighty Than Steel"
+publisher = "Skortched Urf Studios"
+edition = "3.5e"
+tier = "third_party"
+bahamut_pcc = "data/35e/skortched_urf_studios/more_mighty_than_steal/_more_mighty_than_steel.pcc"
+lst_files = 1
+stage = "indexed"
+
+[[books]]
+id = "raveonloft_players_handbook"
+title = "Ravenloft Player's Handbook"
+publisher = "Sword and Sorcery"
+edition = "3.5e"
+tier = "licensed_setting"
+setting = "Ravenloft"
+bahamut_pcc = "data/35e/sword_and_sorcery/campaign_setting/ravenloft/ravenloft_players_handbook/_raveonloft_players_handbook.pcc"
+lst_files = 11
+stage = "indexed"
+
+[[books]]
+id = "world_of_warcraft"
+title = "World of Warcraft (Revised)"
+publisher = "Sword and Sorcery"
+edition = "3.5e"
+tier = "third_party"
+setting = "Warcraft"
+bahamut_pcc = "data/35e/sword_and_sorcery/campaign_setting/world_of_warcraft/core/world_of_warcraft.pcc"
+lst_files = 13
+stage = "indexed"
+
+[[books]]
+id = "book_of_erotic_fantasy"
+title = "Book of Erotic Fantasy"
+publisher = "Valar Project, Inc."
+edition = "3.5e"
+tier = "third_party"
+bahamut_pcc = "data/35e/valar_project/book_of_erotic_fantasy/_book_of_erotic_fantasy.pcc"
+lst_files = 11
+stage = "indexed"
+
+[[books]]
+id = "dragonlance"
+title = "Dragonlance Campaign Setting"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_setting"
+setting = "Dragonlance"
+bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/dragonlance/campaign/_dragonlance.pcc"
+lst_files = 12
+stage = "indexed"
+
+[[books]]
+id = "towers_of_high_sorcery"
+title = "Towers of High Sorcery"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_setting"
+setting = "Dragonlance"
+bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/dragonlance/towers_of_high_sorcery/_towers_of_high_sorcery.pcc"
+lst_files = 3
+stage = "indexed"
+
+[[books]]
+id = "eberron_campaign_setting"
+title = "Eberron Campaign Setting"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_setting"
+setting = "Eberron"
+bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/eberron/campaign/_eberron_campaign_setting.pcc"
+lst_files = 11
+stage = "indexed"
+
+[[books]]
+id = "races_of_eberron"
+title = "Races of Eberron"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_setting"
+setting = "Eberron"
+bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/eberron/races_of_eberron/_races_of_eberron.pcc"
+lst_files = 3
+stage = "indexed"
+
+[[books]]
+id = "secrets_of_sarlona"
+title = "Secrets of Sarlona"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_setting"
+setting = "Eberron"
+bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/eberron/secrets_of_sarlona/_secrets_of_sarlona.pcc"
+lst_files = 1
+stage = "indexed"
+
+[[books]]
+id = "city_of_the_spider_queen"
+title = "City of the Spider Queen"
+publisher = "Wizards of the Coast"
+edition = "3.0e_adapted"
+tier = "wotc_legacy"
+setting = "Forgotten Realms"
+bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/_modules/city_of_the_spider_queen/_city_of_the_spider_queen.pcc"
+lst_files = 0
+stage = "indexed"
+
+[[books]]
+id = "into_the_dragons_lair"
+title = "Into the Dragon's Lair"
+publisher = "Wizards of the Coast"
+edition = "3.0e_adapted"
+tier = "wotc_legacy"
+setting = "Forgotten Realms"
+bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/_modules/into_the_dragons_lair/_into_the_dragons_lair.pcc"
+lst_files = 5
+stage = "indexed"
+
+[[books]]
+id = "pool_of_radiance"
+title = "Pool of Radiance, Attack on Myth Drannor"
+publisher = "Wizards of the Coast"
+edition = "3.0e_adapted"
+tier = "wotc_legacy"
+setting = "Forgotten Realms"
+bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/_modules/pool_of_radiance_attack_on_myth_drannor/_pool_of_radiance.pcc"
+lst_files = 5
+stage = "indexed"
+
+[[books]]
+id = "champions_of_ruin"
+title = "Champions of Ruin"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_setting"
+setting = "Forgotten Realms"
+bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/champions_of_ruin/_champions_of_ruin.pcc"
+lst_files = 8
+stage = "indexed"
+
+[[books]]
+id = "champions_of_valor"
+title = "Champions of Valor"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_setting"
+setting = "Forgotten Realms"
+bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/champions_of_valor/_champions_of_valor.pcc"
+lst_files = 7
+stage = "indexed"
+
+[[books]]
+id = "city_of_splendors_waterdeep"
+title = "City of Splendors: Waterdeep"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_setting"
+setting = "Forgotten Realms"
+bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/city_of_splendors_waterdeep/_city_of_splendors_waterdeep.pcc"
+lst_files = 7
+stage = "indexed"
+
+[[books]]
+id = "we_city_of_wyrmshadows"
+title = "Dragons of Faerun - Web Enhancement - City of Wyrmshadows"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_setting"
+setting = "Forgotten Realms"
+bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/dragons_of_faerun/we_city_of_wyrmshadows/_we_city_of_wyrmshadows.pcc"
+lst_files = 3
+stage = "indexed"
+
+[[books]]
+id = "faiths_and_pantheons"
+title = "Faiths and Pantheons"
+publisher = "Wizards of the Coast"
+edition = "3.0e_adapted"
+tier = "wotc_legacy"
+setting = "Forgotten Realms"
+bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/faiths_and_pantheons/_faiths_and_pantheons.pcc"
+lst_files = 5
+stage = "indexed"
+
+[[books]]
+id = "lost_empires_of_faerun"
+title = "Lost Empires of Faerun"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_setting"
+setting = "Forgotten Realms"
+bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/lost_empires_of_faerun/_lost_empires_of_faerun.pcc"
+lst_files = 11
+stage = "indexed"
+
+[[books]]
+id = "magic_of_faerun"
+title = "Magic of Faerun"
+publisher = "Wizards of the Coast"
+edition = "3.0e_adapted"
+tier = "wotc_legacy"
+setting = "Forgotten Realms"
+bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/magic_of_faerun/_magic_of_faerun.pcc"
+lst_files = 8
+stage = "indexed"
+
+[[books]]
+id = "monsters_of_faerun"
+title = "Monster Compendium: Monsters of Faerun"
+publisher = "Wizards of the Coast"
+edition = "3.0e_adapted"
+tier = "wotc_legacy"
+setting = "Forgotten Realms"
+bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/monsters_of_faerun/_monsters_of_faerun.pcc"
+lst_files = 9
+stage = "indexed"
+
+[[books]]
+id = "players_guide_to_faerun"
+title = "Player's Guide to Faerun"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_setting"
+setting = "Forgotten Realms"
+bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/players_guide_to_faerun/_players_guide_to_faerun.pcc"
+lst_files = 14
+stage = "indexed"
+
+[[books]]
+id = "frcs"
+title = "Forgotten Realms Campaign Setting"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_setting"
+setting = "Forgotten Realms"
+bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/players_guide_to_faerun/frcs/_frcs.pcc"
+lst_files = 10
+stage = "indexed"
+
+[[books]]
+id = "races_of_faerun"
+title = "Races of Faerun"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_setting"
+setting = "Forgotten Realms"
+bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/races_of_faerun/_races_of_faerun.pcc"
+lst_files = 12
+stage = "indexed"
+
+[[books]]
+id = "shining_south"
+title = "Shining South"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_setting"
+setting = "Forgotten Realms"
+bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/shining_south/_shining_south.pcc"
+lst_files = 6
+stage = "indexed"
+
+[[books]]
+id = "unapproachable_east"
+title = "Unapproachable East"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_setting"
+setting = "Forgotten Realms"
+bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/unapproachable_east/_unapproachable_east.pcc"
+lst_files = 12
+stage = "indexed"
+
+[[books]]
+id = "underdark"
+title = "Underdark"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_setting"
+setting = "Forgotten Realms"
+bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/underdark/_underdark.pcc"
+lst_files = 12
+stage = "indexed"
+
+[[books]]
+id = "ghostwalk"
+title = "Ghostwalk (35e conversion)"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_setting"
+setting = "Ghostwalk"
+bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/ghostwalk/_ghostwalk.pcc"
+lst_files = 12
+stage = "indexed"
+
+[[books]]
+id = "oriental_adventures"
+title = "Oriental Adventures"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_setting"
+setting = "Oriental Adventures"
+bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/oriental_adventures/oriental_adventures/_oriental_adventures.pcc"
+lst_files = 9
+stage = "indexed"
+
+[[books]]
+id = "core_books"
+title = "Dungeons & Dragons - Core Books"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_core"
+umbrella = true
+bahamut_pcc = "data/35e/wizards_of_the_coast/core/_core_books.pcc"
+lst_files = 0
+stage = "indexed"
+
+[[books]]
+id = "dmg"
+title = "Dungeon Master's Guide - Core Rulebook II v.3.5"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_core"
+bahamut_pcc = "data/35e/wizards_of_the_coast/core/dungeon_masters_guide/_dungeon_masters_guide.pcc"
+lst_files = 10
+stage = "rewritten"
+
+[[books]]
+id = "mm"
+title = "Monster Manual - Core Rulebook III v.3.5"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_core"
+bahamut_pcc = "data/35e/wizards_of_the_coast/core/monster_manual/_monster_manual.pcc"
+lst_files = 11
+stage = "indexed"
+
+[[books]]
+id = "phb"
+title = "Player's Handbook - Core Rulebook I v.3.5"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_core"
+bahamut_pcc = "data/35e/wizards_of_the_coast/core/players_handbook/_players_handbook.pcc"
+lst_files = 17
+stage = "rewritten"
+
+[[books]]
+id = "universal_rules"
+title = "Universal Rules"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_core"
+bahamut_pcc = "data/35e/wizards_of_the_coast/core/universal_rules/_universal_rules.pcc"
+lst_files = 6
+stage = "indexed"
+
+[[books]]
+id = "arms_and_equipment"
+title = "Arms and Equipment Guide"
+publisher = "Wizards of the Coast"
+edition = "3.0e_adapted"
+tier = "wotc_legacy"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/arms_and_equipment/_arms_and_equipment.pcc"
+lst_files = 4
+stage = "indexed"
+
+[[books]]
+id = "book_of_exalted_deeds"
+title = "Book of Exalted Deeds"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/book_of_exalted_deeds/_book_of_exalted_deeds.pcc"
+lst_files = 13
+stage = "indexed"
+
+[[books]]
+id = "book_of_vile_darkness"
+title = "Book of Vile Darkness"
+publisher = "Wizards of the Coast"
+edition = "3.0e_adapted"
+tier = "wotc_legacy"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/book_of_vile_darkness/_book_of_vile_darkness.pcc"
+lst_files = 13
+stage = "indexed"
+
+[[books]]
+id = "cityscape"
+title = "Cityscape: An Essential Guide to Urban Adventuring"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/cityscape/_cityscape.pcc"
+lst_files = 9
+stage = "indexed"
+
+[[books]]
+id = "complete_adventurer"
+title = "Complete Adventurer"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/complete_adventurer/_complete_adventurer.pcc"
+lst_files = 11
+stage = "indexed"
+
+[[books]]
+id = "complete_arcane"
+title = "Complete Arcane"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/complete_arcane/_complete_arcane.pcc"
+lst_files = 13
+stage = "indexed"
+
+[[books]]
+id = "complete_champion"
+title = "Complete Champion"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/complete_champion/_complete_champion.pcc"
+lst_files = 10
+stage = "indexed"
+
+[[books]]
+id = "complete_divine"
+title = "Complete Divine"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/complete_divine/_complete_divine.pcc"
+lst_files = 12
+stage = "indexed"
+
+[[books]]
+id = "complete_mage"
+title = "Complete Mage"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/complete_mage/_complete_mage.pcc"
+lst_files = 8
+stage = "indexed"
+
+[[books]]
+id = "complete_psionic"
+title = "Complete Psionic"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/complete_psionic/_complete_psionic.pcc"
+lst_files = 6
+stage = "indexed"
+
+[[books]]
+id = "complete_scoundrel"
+title = "Complete Scoundrel"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/complete_scoundrel/_complete_scoundrel.pcc"
+lst_files = 8
+stage = "indexed"
+
+[[books]]
+id = "complete_warrior"
+title = "Complete Warrior"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/complete_warrior/_complete_warrior.pcc"
+lst_files = 13
+stage = "indexed"
+
+[[books]]
+id = "deites_and_demigods"
+title = "Deities and Demigods"
+publisher = "Wizards of the Coast"
+edition = "3.0e_adapted"
+tier = "wotc_legacy"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/deities_and_demigods/_deites_and_demigods.pcc"
+lst_files = 11
+stage = "indexed"
+
+[[books]]
+id = "draconomicon"
+title = "Draconomicon"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/draconomicon/_draconomicon.pcc"
+lst_files = 12
+stage = "indexed"
+
+[[books]]
+id = "dragon_magic"
+title = "Dragon Magic"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/dragon_magic/_dragon_magic.pcc"
+lst_files = 9
+stage = "indexed"
+
+[[books]]
+id = "drow_of_the_underdark"
+title = "Drow of the Underdark"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/drow_of_the_underdark/_drow_of_the_underdark.pcc"
+lst_files = 4
+stage = "indexed"
+
+[[books]]
+id = "dungeon_masters_guide_2"
+title = "Dungeon Master's Guide II"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/dungeon_masters_guide_2/_dungeon_masters_guide_2.pcc"
+lst_files = 4
+stage = "indexed"
+
+[[books]]
+id = "dungeonscape"
+title = "Dungeonscape"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/dungeonscape/_dungeonscape.pcc"
+lst_files = 10
+stage = "indexed"
+
+[[books]]
+id = "epic_level_handbook"
+title = "Epic Level Handbook"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/epic_level_handbook/_epic_level_handbook.pcc"
+lst_files = 12
+stage = "indexed"
+
+[[books]]
+id = "expanded_psionics_handbook"
+title = "Expanded Psionics Handbook"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/expanded_psionics_handbook/_expanded_psionics_handbook.pcc"
+lst_files = 15
+stage = "indexed"
+
+[[books]]
+id = "fiend_folio"
+title = "Fiend Folio"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/fiend_folio/_fiend_folio.pcc"
+lst_files = 6
+stage = "indexed"
+
+[[books]]
+id = "fiendish_codex_ii"
+title = "Fiendish Codex II"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/fiendish_codex_ii/_fiendish_codex_ii.pcc"
+lst_files = 8
+stage = "indexed"
+
+[[books]]
+id = "frostburn"
+title = "Frostburn"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/frostburn/_frostburn.pcc"
+lst_files = 9
+stage = "indexed"
+
+[[books]]
+id = "heroes_of_horror"
+title = "Heroes of Horror"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/heroes_of_horror/_heroes_of_horror.pcc"
+lst_files = 13
+stage = "indexed"
+
+[[books]]
+id = "libris_mortis"
+title = "Libris Mortis: The Book of the Dead"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/libris_mortis/_libris_mortis.pcc"
+lst_files = 12
+stage = "indexed"
+
+[[books]]
+id = "lords_of_madness"
+title = "Lords of Madness"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/lords_of_madness/_lords_of_madness.pcc"
+lst_files = 14
+stage = "indexed"
+
+[[books]]
+id = "magic_item_compendium"
+title = "Magic Item Compendium"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_core"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/magic_item_compendium/_magic_item_compendium.pcc"
+lst_files = 5
+stage = "indexed"
+
+[[books]]
+id = "magic_of_incarnum"
+title = "Magic of Incarnum"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/magic_of_incarnum/_magic_of_incarnum.pcc"
+lst_files = 9
+stage = "indexed"
+
+[[books]]
+id = "miniatures"
+title = "Miniatures Handbook"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/miniatures_handbook/_miniatures.pcc"
+lst_files = 4
+stage = "indexed"
+
+[[books]]
+id = "monster_manual_2"
+title = "Monster Manual II"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/monster_manual_2/_monster_manual_2.pcc"
+lst_files = 14
+stage = "indexed"
+
+[[books]]
+id = "monster_manual_3"
+title = "Monster Manual III"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/monster_manual_3/_monster_manual_3.pcc"
+lst_files = 8
+stage = "indexed"
+
+[[books]]
+id = "monster_manual_4"
+title = "Wizards of the Coast - Monster Manual 4 (35e)"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/monster_manual_4/monster_manual_4.pcc"
+lst_files = 2
+stage = "indexed"
+
+[[books]]
+id = "players_handbook_2"
+title = "Player's Handbook II"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/players_handbook_2/_players_handbook_2.pcc"
+lst_files = 8
+stage = "indexed"
+
+[[books]]
+id = "races_of_destiny"
+title = "Races of Destiny"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/races_of_destiny/_races_of_destiny.pcc"
+lst_files = 7
+stage = "indexed"
+
+[[books]]
+id = "races_of_stone"
+title = "Races of Stone"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/races_of_stone/_races_of_stone.pcc"
+lst_files = 10
+stage = "indexed"
+
+[[books]]
+id = "races_of_the_dragon"
+title = "Races of the Dragon"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/races_of_the_dragon/_races_of_the_dragon.pcc"
+lst_files = 10
+stage = "indexed"
+
+[[books]]
+id = "races_of_the_wild"
+title = "Races of the Wild"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/races_of_the_wild/_races_of_the_wild.pcc"
+lst_files = 9
+stage = "indexed"
+
+[[books]]
+id = "sandstorm"
+title = "Sandstorm"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/sandstorm/_sandstorm.pcc"
+lst_files = 7
+stage = "indexed"
+
+[[books]]
+id = "savage_species"
+title = "Savage Species"
+publisher = "Wizards of the Coast"
+edition = "3.0e_adapted"
+tier = "wotc_legacy"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/savage_species/_savage_species.pcc"
+lst_files = 6
+stage = "indexed"
+
+[[books]]
+id = "spell_compendium"
+title = "Spell Compendium"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_core"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/spell_compendium/_spell_compendium.pcc"
+lst_files = 5
+stage = "indexed"
+
+[[books]]
+id = "stormwrack"
+title = "Stormwrack"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/stormwrack/_stormwrack.pcc"
+lst_files = 11
+stage = "indexed"
+
+[[books]]
+id = "sword_fist"
+title = "Sword & Fist (3e)"
+publisher = "Wizards of the Coast"
+edition = "3.0e"
+tier = "wotc_legacy"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/sword_and_fist/_sword_&_fist.pcc"
+lst_files = 6
+stage = "indexed"
+
+[[books]]
+id = "tome_of_battle"
+title = "Tome of Battle: The Book of Nine Swords"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/tome_of_battle/_tome_of_battle.pcc"
+lst_files = 8
+stage = "rewritten"
+
+[[books]]
+id = "tome_of_magic"
+title = "Tome of Magic"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/tome_of_magic/_tome_of_magic.pcc"
+lst_files = 11
+stage = "indexed"
+
+[[books]]
+id = "unearthed_arcana"
+title = "Unearthed Arcana (Complete)"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/unearthed_arcana/_unearthed_arcana.pcc"
+lst_files = 13
+stage = "rewritten"
+
+[[books]]
+id = "weapons_of_legacy"
+title = "Weapons of Legacy"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/weapons_of_legacy/_weapons_of_legacy.pcc"
+lst_files = 6
+stage = "indexed"
+
+[[books]]
+id = "fey_feature"
+title = "Fey Feature"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/web/fey_feature/_fey_feature.pcc"
+lst_files = 7
+stage = "indexed"
+
+[[books]]
+id = "spellbook_archive"
+title = "Spellbook Archive"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/web/spellbook_archive/_spellbook_archive.pcc"
+lst_files = 4
+stage = "indexed"
+
+[[books]]
+id = "the_minds_eye"
+title = "The Mind's Eye"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/web/the_minds_eye/_the_minds_eye.pcc"
+lst_files = 7
+stage = "indexed"
+
+[[books]]
+id = "armies_of_the_abyss_30e"
+title = "Armies of the Abyss, Book of Fiends Volume 2"
+publisher = "Green Ronin Publishing"
+edition = "3.0e"
+tier = "third_party"
+bahamut_pcc = "data/3e/green_ronin/armies_of_the_abyss/_armies_of_the_abyss.pcc"
+lst_files = 5
+stage = "indexed"
+
+[[books]]
+id = "krull_30e"
+title = "Krull"
+publisher = "Michael Tresca"
+edition = "3.0e"
+tier = "homebrew"
+bahamut_pcc = "data/3e/homebrew/michael_tresca/krull/_krull.pcc"
+lst_files = 6
+stage = "indexed"
+
+[[books]]
+id = "world_of_warcraft_30e"
+title = "World of Warcraft"
+publisher = "Sword and Sorcery"
+edition = "3.0e"
+tier = "third_party"
+setting = "Warcraft"
+bahamut_pcc = "data/3e/swords_sorcery/world_of_warcraft/core/world_of_warcraft.pcc"
+lst_files = 7
+stage = "indexed"
+
+[[books]]
+id = "city_of_the_spider_queen_30e"
+title = "City of the Spider Queen"
+publisher = "Wizards of the Coast"
+edition = "3.0e"
+tier = "wotc_legacy"
+setting = "Forgotten Realms"
+bahamut_pcc = "data/3e/wizards_of_the_coast/campaign_setting/forgotten_realms/_modules/city_of_the_spider_queen/_city_of_the_spider_queen.pcc"
+lst_files = 0
+stage = "indexed"
+
+[[books]]
+id = "into_the_dragons_lair_30e"
+title = "Into the Dragon's Lair"
+publisher = "Wizards of the Coast"
+edition = "3.0e"
+tier = "wotc_legacy"
+setting = "Forgotten Realms"
+bahamut_pcc = "data/3e/wizards_of_the_coast/campaign_setting/forgotten_realms/_modules/into_the_dragons_lair/_into_the_dragons_lair.pcc"
+lst_files = 5
+stage = "indexed"
+
+[[books]]
+id = "pool_of_radiance_30e"
+title = "Pool of Radiance, Attack on Myth Drannor"
+publisher = "Wizards of the Coast"
+edition = "3.0e"
+tier = "wotc_legacy"
+setting = "Forgotten Realms"
+bahamut_pcc = "data/3e/wizards_of_the_coast/campaign_setting/forgotten_realms/_modules/pool_of_radiance_attack_on_myth_drannor/_pool_of_radiance.pcc"
+lst_files = 5
+stage = "indexed"
+
+[[books]]
+id = "races_of_faerun_30e"
+title = "Races of Faerun"
+publisher = "Wizards of the Coast"
+edition = "3.0e"
+tier = "wotc_legacy"
+setting = "Forgotten Realms"
+bahamut_pcc = "data/3e/wizards_of_the_coast/campaign_setting/forgotten_realms/races_of_faerun/_races_of_faerun.pcc"
+lst_files = 10
+stage = "indexed"
+
+[[books]]
+id = "core_books_30e"
+title = "Dungeons & Dragons 3rd edition - Core Books"
+publisher = "Wizards of the Coast"
+edition = "3.0e"
+tier = "wotc_legacy"
+umbrella = true
+bahamut_pcc = "data/3e/wizards_of_the_coast/core/_core_books.pcc"
+lst_files = 0
+stage = "indexed"
+
+[[books]]
+id = "dmg_30e"
+title = "Dungeon Master's Guide - Core Rulebook II v.3.0"
+publisher = "Wizards of the Coast"
+edition = "3.0e"
+tier = "wotc_legacy"
+bahamut_pcc = "data/3e/wizards_of_the_coast/core/dungeon_masters_guide/_dungeon_masters_guide.pcc"
+lst_files = 9
+stage = "indexed"
+
+[[books]]
+id = "mm_30e"
+title = "Monster Manual - Core Rulebook III v.3.0"
+publisher = "Wizards of the Coast"
+edition = "3.0e"
+tier = "wotc_legacy"
+bahamut_pcc = "data/3e/wizards_of_the_coast/core/monster_manual/_monster_manual.pcc"
+lst_files = 11
+stage = "indexed"
+
+[[books]]
+id = "phb_30e"
+title = "Player's Handbook - Core Rulebook I v.3.0"
+publisher = "Wizards of the Coast"
+edition = "3.0e"
+tier = "wotc_legacy"
+bahamut_pcc = "data/3e/wizards_of_the_coast/core/players_handbook/_players_handbook.pcc"
+lst_files = 15
+stage = "rewritten"
+
+[[books]]
+id = "universal_rules_30e"
+title = "Universal Rules v.3.0"
+publisher = "Wizards of the Coast"
+edition = "3.0e"
+tier = "wotc_legacy"
+bahamut_pcc = "data/3e/wizards_of_the_coast/core/universal_rules/_universal_rules.pcc"
+lst_files = 4
+stage = "indexed"
+
+[[books]]
+id = "manual_of_the_planes_30e"
+title = "Wizards of the Coast - Manual of the Planes (3e)"
+publisher = "Wizards of the Coast"
+edition = "3.0e"
+tier = "wotc_legacy"
+bahamut_pcc = "data/3e/wizards_of_the_coast/supplement/manual_of_the_planes/_manual_of_the_planes.pcc"
+lst_files = 2
+stage = "indexed"
+
+[[books]]
+id = "all_35e3e"
+title = "Bahamut All 3e/35e (Curated)"
+publisher = "Community / Designer Homebrew"
+edition = "3.5e"
+tier = "homebrew"
+umbrella = true
+bahamut_pcc = "data/_all_35e3e.pcc"
+lst_files = 0
+stage = "indexed"

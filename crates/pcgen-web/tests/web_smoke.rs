@@ -2437,3 +2437,122 @@ async fn prg_post_redirect_get_contracts_across_all_html_forms() {
 
     let _ = std::fs::remove_dir_all(characters_root);
 }
+
+#[tokio::test]
+async fn toml_raw_profiles_governance_variants_and_character_build_work() {
+    let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let characters_root = temp_characters_root("toml-raw");
+    let router = app(WebConfig {
+        data_root: workspace.clone(),
+        cohort_root: workspace,
+        characters_root: characters_root.clone(),
+    });
+
+    // 1. WotC Official TOML profile renders source governance, RAW classes, 3.0e variants, and isolates 3rd-party.
+    let resp = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/classes?profile=wotc_official")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let html = String::from_utf8(
+        axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(html.contains("WotC Official 3.5e/3.0e + Dragon Magazine (RAW)"));
+    assert!(html.contains("Ruby Knight Vindicator"));
+    assert!(html.contains("Ranger (3.0e)"));
+    assert!(!html.contains(">Psychic<"), "3rd-party Psychic must be isolated out of wotc_official");
+    assert!(!html.contains("<script"));
+
+    // 2. Cleric class detail in wotc_official displays anchor-based Cloistered Cleric ACF; Ranger shows 3.0e printing.
+    let cleric_resp = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/classes?profile=wotc_official&class=Cleric")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let cleric_html = String::from_utf8(
+        axum::body::to_bytes(cleric_resp.into_body(), usize::MAX)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(cleric_html.contains("Cloistered Cleric"));
+    assert!(cleric_html.contains("Errata 2006-02"));
+
+    // 3. Bahamut Inclusive TOML profile opts in Green Ronin's Psychic with [3rd-Party] badge.
+    let inc_resp = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/classes?profile=bahamut_inclusive")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let inc_html = String::from_utf8(
+        axum::body::to_bytes(inc_resp.into_body(), usize::MAX)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(inc_html.contains("Psychic"));
+    assert!(inc_html.contains("[3rd-Party]"));
+
+    // 4. Creating and advancing a character directly on the TOML RAW profile via /build works end-to-end.
+    let post_resp = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/build")
+                .header("content-type", "application/x-www-form-urlencoded")
+                .body(Body::from(
+                    "op=create&pcc=data%2Fprofiles%2Fwotc_official.toml&id=raw-vindicator&name=Raw+Vindicator&race_id=Human&alignment=LN&class=Cleric&hp=8&STR=14&DEX=10&CON=14&INT=12&WIS=16&CHA=14",
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(post_resp.status(), StatusCode::SEE_OTHER);
+    let loc = post_resp.headers()["location"].to_str().unwrap().to_string();
+    let follow_resp = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(loc.split('#').next().unwrap())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(follow_resp.status(), StatusCode::OK);
+    let built_html = String::from_utf8(
+        axum::body::to_bytes(follow_resp.into_body(), usize::MAX)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(built_html.contains("Raw Vindicator"));
+    assert!(built_html.contains("Cleric"));
+    assert!(built_html.contains("Satisfied"));
+
+    let _ = std::fs::remove_dir_all(characters_root);
+}

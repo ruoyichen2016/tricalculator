@@ -1,0 +1,203 @@
+format = "gladius.book"
+id = "dmg"
+title = "Dungeon Master's Guide - Core Rulebook II v.3.5"
+zh_title = "地下城主指南 v.3.5"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_core"
+errata = "2004-03"
+bahamut_pcc = "data/35e/wizards_of_the_coast/core/dungeon_masters_guide/_dungeon_masters_guide.pcc"
+
+[[classes]]
+id = "Archmage"
+name = "Archmage"
+zh_name = "大法师"
+description = "5-level pinnacle arcane prestige class trading spell slots for High Arcana (Arcane Reach, Mastery of Counterspelling, Mastery of Elements, Mastery of Shaping, Spell Power)."
+kind = "prestige"
+hit_die = 4
+max_level = 5
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = ["Concentration", "Craft (Alchemy)", "Knowledge (Arcana)", "Knowledge (History)", "Knowledge (The Planes)", "Profession", "Search", "Spellcraft"]
+page = 178
+advancement = [
+  { level = 1, scope = "arcane" },
+  { level = 2, scope = "arcane" },
+  { level = 3, scope = "arcane" },
+  { level = 4, scope = "arcane" },
+  { level = 5, scope = "arcane" },
+]
+features = [
+  { level = 1, name = "High Arcana (1st)", summary = "Select one High Arcana secret by permanently expending one existing arcane spell slot (5th–9th)." },
+  { level = 2, name = "High Arcana (2nd)", summary = "Select a second High Arcana secret." },
+  { level = 3, name = "High Arcana (3rd)", summary = "Select a third High Arcana secret." },
+  { level = 4, name = "High Arcana (4th)", summary = "Select a fourth High Arcana secret." },
+  { level = 5, name = "High Arcana (5th)", summary = "Select a fifth High Arcana secret." },
+]
+
+[[classes]]
+id = "Arcane Trickster"
+name = "Arcane Trickster"
+zh_name = "诡术师"
+description = "10-level Rogue/Arcane hybrid advancing full arcane spellcasting, Sneak Attack (+5d6), Ranged Legerdemain, and Impromptu Sneak Attack."
+kind = "prestige"
+hit_die = 4
+max_level = 10
+attack = "half"
+fortitude = "poor"
+reflex = "good"
+will = "good"
+skill_points = 4
+class_skills = ["Appraise", "Balance", "Bluff", "Climb", "Concentration", "Decipher Script", "Diplomacy", "Disable Device", "Disguise", "Escape Artist", "Gather Information", "Hide", "Jump", "Knowledge (Arcana)", "Listen", "Move Silently", "Open Lock", "Search", "Sense Motive", "Sleight of Hand", "Speak Language", "Spellcraft", "Spot", "Swim", "Tumble", "Use Rope"]
+page = 177
+advancement = [
+  { level = 1, scope = "arcane" },
+  { level = 2, scope = "arcane" },
+  { level = 3, scope = "arcane" },
+  { level = 4, scope = "arcane" },
+  { level = 5, scope = "arcane" },
+  { level = 6, scope = "arcane" },
+  { level = 7, scope = "arcane" },
+  { level = 8, scope = "arcane" },
+  { level = 9, scope = "arcane" },
+  { level = 10, scope = "arcane" },
+]
+features = [
+  { level = 1, name = "Ranged Legerdemain 1/day", summary = "Perform Disable Device, Open Lock, or Sleight of Hand from up to 30 ft. (+5 DC; 2/day at 5th, 3/day at 9th)." },
+  { level = 2, name = "Sneak Attack +1d6", summary = "Stacks with existing Sneak Attack (+1d6 every even level through +5d6 at 10th)." },
+  { level = 3, name = "Impromptu Sneak Attack 1/day", summary = "Declare one melee or ranged attack to deny target its Dexterity bonus to AC (2/day at 7th)." },
+  { level = 10, name = "Sneak Attack +5d6", summary = "Total +5d6 prestige Sneak Attack dice." },
+]
+
+[[classes]]
+id = "Eldritch Knight"
+name = "Eldritch Knight"
+zh_name = "奥法骑士"
+description = "Full-BAB 10-level martial/arcane gish granting a 1st-level Fighter bonus feat and 9/10 arcane spellcasting progression."
+kind = "prestige"
+hit_die = 6
+max_level = 10
+attack = "full"
+fortitude = "good"
+reflex = "poor"
+will = "poor"
+skill_points = 2
+class_skills = ["Concentration", "Craft (Weaponsmithing)", "Decipher Script", "Jump", "Knowledge (Arcana)", "Knowledge (Nobility and Royalty)", "Ride", "Sense Motive", "Spellcraft", "Swim"]
+page = 187
+feat_pools = [
+  { id = "eldritch_knight_bonus", name = "Eldritch Knight Bonus Feat", levels = [1], allowed_types = ["Fighter"] }
+]
+advancement = [
+  { level = 2, scope = "arcane" },
+  { level = 3, scope = "arcane" },
+  { level = 4, scope = "arcane" },
+  { level = 5, scope = "arcane" },
+  { level = 6, scope = "arcane" },
+  { level = 7, scope = "arcane" },
+  { level = 8, scope = "arcane" },
+  { level = 9, scope = "arcane" },
+  { level = 10, scope = "arcane" },
+]
+features = [
+  { level = 1, name = "Bonus Feat", summary = "Select one Fighter combat bonus feat (no spellcasting advancement at 1st level)." },
+  { level = 2, name = "+1 Existing Arcane Spellcasting Class", summary = "Advances arcane spells per day, spells known, and caster level at levels 2–10." },
+]
+
+[[classes]]
+id = "Loremaster"
+name = "Loremaster"
+zh_name = "博学士"
+description = "10-level divination/knowledge prestige scholar advancing full spellcasting alongside Lore, Secrets, Bonus Languages, and Greater/True Lore."
+kind = "prestige"
+hit_die = 4
+max_level = 10
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 4
+class_skills = ["Appraise", "Concentration", "Craft (Alchemy)", "Decipher Script", "Gather Information", "Handle Animal", "Heal", "Knowledge (Arcana)", "Knowledge (History)", "Knowledge (Nature)", "Knowledge (Religion)", "Knowledge (The Planes)", "Perform (Oratory)", "Profession", "Speak Language", "Spellcraft", "Use Magic Device"]
+page = 191
+advancement = [
+  { level = 1, scope = "any" },
+  { level = 2, scope = "any" },
+  { level = 3, scope = "any" },
+  { level = 4, scope = "any" },
+  { level = 5, scope = "any" },
+  { level = 6, scope = "any" },
+  { level = 7, scope = "any" },
+  { level = 8, scope = "any" },
+  { level = 9, scope = "any" },
+  { level = 10, scope = "any" },
+]
+features = [
+  { level = 1, name = "Secret (1st)", summary = "Select one Secret from Table 6–9 (maximum index = Loremaster level + Int modifier); additional Secrets at 3, 5, 7, 9." },
+  { level = 2, name = "Lore", summary = "Bardic Knowledge-equivalent lore check (1d20 + Loremaster level + Int modifier)." },
+  { level = 4, name = "Bonus Language", summary = "Learn any new language (again at 8th level)." },
+  { level = 6, name = "Greater Lore", summary = "Understand magic items on inspection as Identify." },
+  { level = 10, name = "True Lore", summary = "Once per day gain knowledge as Legend Lore or Analyze Dweomer." },
+]
+
+[[classes]]
+id = "Mystic Theurge"
+name = "Mystic Theurge"
+zh_name = "秘术师"
+description = "Dual-progression 10-level prestige class advancing both an existing Arcane and an existing Divine spellcasting class at every single level."
+kind = "prestige"
+hit_die = 4
+max_level = 10
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = ["Concentration", "Craft (Alchemy)", "Decipher Script", "Knowledge (Arcana)", "Knowledge (Religion)", "Profession", "Sense Motive", "Spellcraft"]
+page = 192
+advancement = [
+  { level = 1, scope = "arcane" }, { level = 1, scope = "divine" },
+  { level = 2, scope = "arcane" }, { level = 2, scope = "divine" },
+  { level = 3, scope = "arcane" }, { level = 3, scope = "divine" },
+  { level = 4, scope = "arcane" }, { level = 4, scope = "divine" },
+  { level = 5, scope = "arcane" }, { level = 5, scope = "divine" },
+  { level = 6, scope = "arcane" }, { level = 6, scope = "divine" },
+  { level = 7, scope = "arcane" }, { level = 7, scope = "divine" },
+  { level = 8, scope = "arcane" }, { level = 8, scope = "divine" },
+  { level = 9, scope = "arcane" }, { level = 9, scope = "divine" },
+  { level = 10, scope = "arcane" }, { level = 10, scope = "divine" },
+]
+features = [
+  { level = 1, name = "Dual Spellcasting Advancement (+1 Arcane / +1 Divine)", summary = "Every Mystic Theurge level (1–10) advances spells per day, spells known, and caster level in both one arcane and one divine class." },
+]
+
+[[classes]]
+id = "Thaumaturgist"
+name = "Thaumaturgist"
+zh_name = "奇术师"
+description = "5-level planar summoner prestige class granting Augment Summoning, Extended Summoning, Contingent Conjuration, and Planar Cohort."
+kind = "prestige"
+hit_die = 4
+max_level = 5
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = ["Concentration", "Craft (Alchemy)", "Diplomacy", "Knowledge (Religion)", "Knowledge (The Planes)", "Profession", "Sense Motive", "Speak Language", "Spellcraft"]
+page = 196
+advancement = [
+  { level = 1, scope = "any" },
+  { level = 2, scope = "any" },
+  { level = 3, scope = "any" },
+  { level = 4, scope = "any" },
+  { level = 5, scope = "any" },
+]
+features = [
+  { level = 1, name = "Improved Ally", summary = "Diplomacy check reduces Planar Ally payment by 50% (and XP cost on long tasks)." },
+  { level = 2, name = "Augment Summoning", summary = "Gain Augment Summoning as a bonus feat (+4 enhancement Str and Con to summoned creatures)." },
+  { level = 3, name = "Extended Summoning", summary = "All Conjuration (Summoning) spells cast have doubled duration as if Extended without slot increase." },
+  { level = 4, name = "Contingent Conjuration", summary = "Prepare a summoning spell triggered automatically by a specified condition." },
+  { level = 5, name = "Planar Cohort", summary = "Bind a loyal outsider cohort via Lesser Planar Ally / Planar Ally / Greater Planar Ally." },
+]

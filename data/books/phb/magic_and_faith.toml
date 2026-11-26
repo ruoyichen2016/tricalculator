@@ -1,0 +1,179 @@
+format = "gladius.module"
+
+[[domains]]
+id = "Knowledge"
+name = "Knowledge"
+granted_power = "All Knowledge skills are class skills. You cast divinations at +1 caster level."
+spells = { "1" = "Detect Secret Doors", "2" = "Detect Thoughts", "3" = "Clairaudience/Clairvoyance", "4" = "Divination", "5" = "True Seeing", "6" = "Find the Path", "7" = "Legend Lore", "8" = "Discern Location", "9" = "Foresight" }
+page = 186
+
+[[domains]]
+id = "Magic"
+name = "Magic"
+granted_power = "Use spell completion and spell trigger items as a Wizard of half your Cleric level (minimum 1st)."
+spells = { "1" = "Magic Aura", "2" = "Identify", "3" = "Dispel Magic", "4" = "Imbue with Spell Ability", "5" = "Spell Resistance", "6" = "Antimagic Field", "7" = "Spell Turning", "8" = "Protection from Spells", "9" = "Mordenkainen's Disjunction" }
+page = 187
+
+[[domains]]
+id = "Sun"
+name = "Sun"
+granted_power = "Once per day perform a Greater Turning in place of a regular turning, destroying undead that would normally be turned."
+spells = { "1" = "Endure Elements", "2" = "Heat Metal", "3" = "Searing Light", "4" = "Fire Shield", "5" = "Flame Strike", "6" = "Fire Seeds", "7" = "Sunbeam", "8" = "Sunburst", "9" = "Prismatic Sphere" }
+page = 188
+
+[[domains]]
+id = "Travel"
+name = "Travel"
+granted_power = "For 1 round per Cleric level per day, act normally regardless of magical impediments to movement as Freedom of Movement. Survival is a class skill."
+spells = { "1" = "Longstrider", "2" = "Locate Object", "3" = "Fly", "4" = "Dimension Door", "5" = "Teleport", "6" = "Find the Path", "7" = "Greater Teleport", "8" = "Phase Door", "9" = "Astral Projection" }
+page = 188
+
+[[domains]]
+id = "War"
+name = "War"
+granted_power = "Free Martial Weapon Proficiency (if necessary) and Weapon Focus with the deity's favored weapon."
+spells = { "1" = "Magic Weapon", "2" = "Spiritual Weapon", "3" = "Magic Vestment", "4" = "Divine Power", "5" = "Flame Strike", "6" = "Blade Barrier", "7" = "Power Word Blind", "8" = "Power Word Stun", "9" = "Power Word Kill" }
+page = 189
+
+[[deities]]
+id = "Pelor"
+name = "Pelor"
+alignment = "NG"
+domains = ["Good", "Healing", "Strength", "Sun"]
+favored_weapon = "Heavy Mace"
+pantheon = "Core Greyhawk"
+page = 107
+
+[[deities]]
+id = "Heironeous"
+name = "Heironeous"
+alignment = "LG"
+domains = ["Good", "Law", "War"]
+favored_weapon = "Longsword"
+pantheon = "Core Greyhawk"
+page = 106
+
+[[deities]]
+id = "Wee Jas"
+name = "Wee Jas"
+alignment = "LN"
+domains = ["Death", "Law", "Magic"]
+favored_weapon = "Dagger"
+pantheon = "Core Greyhawk"
+page = 108
+
+[[deities]]
+id = "Boccob"
+name = "Boccob"
+alignment = "TN"
+domains = ["Knowledge", "Magic", "Trickery"]
+favored_weapon = "Quarterstaff"
+pantheon = "Core Greyhawk"
+page = 106
+
+[[spells]]
+id = "Magic Missile"
+name = "Magic Missile"
+school = "Evocation"
+descriptors = ["Force"]
+class_levels = { Wizard = 1, Sorcerer = 1 }
+summary = "1d4+1 force damage per missile (1 missile at CL 1, +1 per two CL beyond 1st, max 5 at CL 9); unerring."
+page = 251
+profile = { verbal = true, somatic = true, material_or_focus = false, range = "medium", hit_point_damage = true, variable_numeric_effect = true }
+
+[[spells]]
+id = "Mage Armor"
+name = "Mage Armor"
+school = "Conjuration"
+subschool = "Creation"
+descriptors = ["Force"]
+class_levels = { Wizard = 1, Sorcerer = 1 }
+summary = "Provides +4 armor bonus to AC (force effect, applies against incorporeal touch) for 1 hour/level."
+page = 249
+profile = { verbal = true, somatic = true, material_or_focus = true, range = "touch", spellguard_defensive = true, harmless_or_willing = true }
+
+[[spells]]
+id = "Haste"
+name = "Haste"
+school = "Transmutation"
+class_levels = { Bard = 3, Wizard = 3, Sorcerer = 3 }
+summary = "One creature/level gains +1 extra attack on full attack, +1 attack, +1 dodge to AC/Reflex, and +30 ft. enhancement to all speeds."
+page = 239
+supersedes = ["phb_30e:spell:Haste"]
+profile = { verbal = true, somatic = true, material_or_focus = true, range = "close", harmless_or_willing = true }
+
+[[spells]]
+id = "Fireball"
+name = "Fireball"
+school = "Evocation"
+descriptors = ["Fire"]
+class_levels = { Wizard = 3, Sorcerer = 3 }
+summary = "20-ft.-radius spread deals 1d6 fire damage per caster level (maximum 10d6), Reflex half."
+page = 231
+profile = { verbal = true, somatic = true, material_or_focus = true, range = "long", hit_point_damage = true, variable_numeric_effect = true }
+
+[[spells]]
+id = "Dimension Door"
+name = "Dimension Door"
+school = "Conjuration"
+subschool = "Teleportation"
+class_levels = { Bard = 4, Wizard = 4, Sorcerer = 4 }
+domains = ["Travel"]
+summary = "Instantly transfers caster and touched objects/willing creatures within Long range; caster cannot take further actions until next turn."
+page = 221
+profile = { verbal = true, somatic = false, material_or_focus = false, range = "long" }
+
+[[spells]]
+id = "Cure Light Wounds"
+name = "Cure Light Wounds"
+school = "Conjuration"
+subschool = "Healing"
+class_levels = { Bard = 1, Cleric = 1, Druid = 1, Paladin = 1, Ranger = 2 }
+summary = "Cures 1d8 + 1/level (max +5) hit points to a living creature, or deals equal positive energy damage to undead."
+page = 215
+profile = { verbal = true, somatic = true, material_or_focus = false, range = "touch", spellguard_defensive = true, variable_numeric_effect = true }
+
+[[spells]]
+id = "Divine Power"
+name = "Divine Power"
+school = "Evocation"
+class_levels = { Cleric = 4 }
+domains = ["War"]
+summary = "BAB becomes equal to character level, +6 enhancement bonus to Strength, and +1 temporary HP per caster level."
+page = 224
+profile = { verbal = true, somatic = true, material_or_focus = true, range = "personal", spellguard_defensive = true }
+
+[[spells]]
+id = "Righteous Might"
+name = "Righteous Might"
+school = "Transmutation"
+class_levels = { Cleric = 5 }
+summary = "Errata 2006-02: Size increases one category (+4 size Str, +2 size Con, +2 natural armor enhancement, DR 3/6/9 evil or good by CL)."
+page = 273
+profile = { verbal = true, somatic = true, material_or_focus = true, range = "personal", spellguard_defensive = true }
+
+[[equipment]]
+id = "Longsword"
+name = "Longsword"
+cost_gp = 15.0
+weight_lb = 4.0
+type_tags = ["Weapon", "Melee", "Martial", "Slashing"]
+damage = "1d8"
+crit_mult = "x2"
+crit_range = 2
+wield = "OneHanded"
+proficiency = "WEAPON|Longsword"
+page = 117
+
+[[equipment]]
+id = "Mithral Breastplate"
+name = "Mithral Breastplate"
+cost_gp = 4200.0
+weight_lb = 15.0
+armor_bonus = 5
+max_dex_bonus = 5
+armor_check_penalty = -1
+arcane_failure_percent = 15
+type_tags = ["Armor", "Light", "Mithral"]
+slot = "body"
+page = 123

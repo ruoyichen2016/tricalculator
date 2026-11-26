@@ -1,0 +1,197 @@
+format = "gladius.module"
+
+[[feats]]
+id = "Power Attack"
+name = "Power Attack"
+feat_types = ["General", "Fighter"]
+summary = "Subtract up to BAB from melee attack rolls for +1 damage per -1 (+2 damage per -1 with two-handed weapons; +0 with light weapons)."
+page = 98
+supersedes = ["phb_30e:feat:Power Attack"]
+
+[[feats]]
+id = "Cleave"
+name = "Cleave"
+feat_types = ["General", "Fighter"]
+summary = "Immediate extra melee attack at the same bonus when dropping an adjacent foe."
+page = 92
+
+[[feats]]
+id = "Combat Expertise"
+name = "Combat Expertise"
+feat_types = ["General", "Fighter"]
+summary = "Trade up to -5 attack penalty (not exceeding BAB) for an equal dodge bonus to AC until next turn."
+page = 92
+
+[[feats]]
+id = "Combat Reflexes"
+name = "Combat Reflexes"
+feat_types = ["General", "Fighter"]
+summary = "Make additional attacks of opportunity equal to Dexterity bonus and while flat-footed."
+page = 92
+
+[[feats]]
+id = "Deflect Arrows"
+name = "Deflect Arrows"
+feat_types = ["General", "Fighter"]
+summary = "Once per round with a free hand, deflect one ranged weapon attack that would hit."
+page = 93
+
+[[feats]]
+id = "Dodge"
+name = "Dodge"
+feat_types = ["General", "Fighter"]
+summary = "+1 dodge bonus to AC against a designated opponent."
+page = 93
+
+[[feats]]
+id = "Mobility"
+name = "Mobility"
+feat_types = ["General", "Fighter"]
+summary = "+4 dodge bonus to AC against attacks of opportunity provoked by moving through threatened squares."
+page = 98
+
+[[feats]]
+id = "Spring Attack"
+name = "Spring Attack"
+feat_types = ["General", "Fighter"]
+summary = "Move both before and after a single melee attack up to total speed without provoking AoO from the target."
+page = 100
+
+[[feats]]
+id = "Improved Grapple"
+name = "Improved Grapple"
+feat_types = ["General", "Fighter"]
+summary = "Do not provoke an AoO when initiating a grapple; +4 bonus on all grapple checks."
+page = 95
+
+[[feats]]
+id = "Improved Initiative"
+name = "Improved Initiative"
+feat_types = ["General", "Fighter"]
+summary = "+4 bonus on initiative checks."
+page = 96
+
+[[feats]]
+id = "Stunning Fist"
+name = "Stunning Fist"
+feat_types = ["General", "Fighter"]
+summary = "Force foe struck by unarmed attack to make Fort save (DC 10 + 1/2 char level + Wis) or be stunned 1 round."
+page = 101
+
+[[feats]]
+id = "Point Blank Shot"
+name = "Point Blank Shot"
+feat_types = ["General", "Fighter"]
+summary = "+1 bonus on ranged attack and damage rolls within 30 feet."
+page = 98
+
+[[feats]]
+id = "Precise Shot"
+name = "Precise Shot"
+feat_types = ["General", "Fighter"]
+summary = "Shoot or throw ranged weapons at an opponent engaged in melee without the -4 penalty."
+page = 98
+
+[[feats]]
+id = "Rapid Shot"
+name = "Rapid Shot"
+feat_types = ["General", "Fighter"]
+summary = "One extra ranged attack per full attack at highest bonus; all attacks take -2."
+page = 99
+
+[[feats]]
+id = "Two-Weapon Fighting"
+name = "Two-Weapon Fighting"
+feat_types = ["General", "Fighter"]
+summary = "Reduce two-weapon penalties by 2 primary and 6 off-hand (-2/-2 with light off-hand)."
+page = 102
+
+[[feats]]
+id = "Track"
+name = "Track"
+feat_types = ["General"]
+summary = "Use Survival checks to follow tracks across terrain."
+page = 101
+
+[[feats]]
+id = "Endurance"
+name = "Endurance"
+feat_types = ["General"]
+summary = "+4 bonus on checks/saves against nonlethal fatigue, starvation, suffocation, and sleep in light/medium armor."
+page = 93
+
+[[feats]]
+id = "Natural Spell"
+name = "Natural Spell"
+feat_types = ["General"]
+summary = "Complete verbal and somatic components and use material/focus melded into Wild Shape form."
+page = 98
+
+[[feats]]
+id = "Scribe Scroll"
+name = "Scribe Scroll"
+feat_types = ["ItemCreation", "Wizard"]
+summary = "Create a scroll of any known spell (base price: spell level x CL x 25 gp)."
+page = 99
+
+[[feats]]
+id = "Spell Focus"
+name = "Spell Focus"
+feat_types = ["General"]
+repeatable = true
+summary = "+1 to Difficulty Class for all saving throws against spells from one chosen school of magic."
+page = 100
+
+[[feats]]
+id = "Extend Spell"
+name = "Extend Spell"
+feat_types = ["Metamagic", "Wizard"]
+spell_rule = "extend"
+metamagic_cost = { slot_increase = 1, casting_only = false }
+summary = "An extended spell lasts twice as long as normal (+1 spell slot level)."
+page = 94
+
+[[feats]]
+id = "Empower Spell"
+name = "Empower Spell"
+feat_types = ["Metamagic", "Wizard"]
+spell_rule = "empower"
+metamagic_cost = { slot_increase = 2, casting_only = false }
+summary = "All variable, numeric effects of an empowered spell are increased by one-half (+2 spell slot levels)."
+page = 93
+
+[[feats]]
+id = "Maximize Spell"
+name = "Maximize Spell"
+feat_types = ["Metamagic", "Wizard"]
+spell_rule = "maximize"
+metamagic_cost = { slot_increase = 3, casting_only = false }
+summary = "All variable, numeric effects of a maximized spell are maximized (+3 spell slot levels)."
+page = 97
+
+[[feats]]
+id = "Quicken Spell"
+name = "Quicken Spell"
+feat_types = ["Metamagic", "Wizard"]
+spell_rule = "quicken"
+metamagic_cost = { slot_increase = 4, casting_only = false }
+summary = "Cast a quickened spell as a swift action without provoking AoO (+4 spell slot levels)."
+page = 98
+
+[[feats]]
+id = "Silent Spell"
+name = "Silent Spell"
+feat_types = ["Metamagic", "Wizard"]
+spell_rule = "silent"
+metamagic_cost = { slot_increase = 1, casting_only = false }
+summary = "Cast a spell without verbal components (+1 spell slot level; Bard spells cannot be silenced)."
+page = 100
+
+[[feats]]
+id = "Still Spell"
+name = "Still Spell"
+feat_types = ["Metamagic", "Wizard"]
+spell_rule = "still"
+metamagic_cost = { slot_increase = 1, casting_only = false }
+summary = "Cast a spell without somatic components (+1 spell slot level)."
+page = 101

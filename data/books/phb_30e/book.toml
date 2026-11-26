@@ -1,0 +1,122 @@
+format = "gladius.book"
+id = "phb_30e"
+title = "Player's Handbook - Core Rulebook I v.3.0"
+zh_title = "玩家手册 v.3.0"
+publisher = "Wizards of the Coast"
+edition = "3.0e"
+tier = "wotc_legacy"
+bahamut_pcc = "data/3e/wizards_of_the_coast/core/players_handbook/_players_handbook.pcc"
+
+# Retired 3.0e skills — preserved cleanly as edition variants under `supersede_to_variant`
+# without polluting canonical 3.5e skill tables!
+[[skills]]
+id = "Wilderness Lore"
+name = "Wilderness Lore"
+key_stat = "WIS"
+page = 76
+
+[[skills]]
+id = "Intuit Direction"
+name = "Intuit Direction"
+key_stat = "WIS"
+trained_only = true
+page = 70
+
+[[skills]]
+id = "Pick Pocket"
+name = "Pick Pocket"
+key_stat = "DEX"
+trained_only = true
+armor_check = true
+page = 71
+
+[[skills]]
+id = "Innuendo"
+name = "Innuendo"
+key_stat = "WIS"
+trained_only = true
+page = 69
+
+[[skills]]
+id = "Read Lips"
+name = "Read Lips"
+key_stat = "INT"
+trained_only = true
+page = 73
+
+[[skills]]
+id = "Animal Empathy"
+name = "Animal Empathy"
+key_stat = "CHA"
+trained_only = true
+page = 63
+
+[[skills]]
+id = "Scry"
+name = "Scry"
+key_stat = "INT"
+trained_only = true
+page = 73
+
+[[feats]]
+id = "Power Attack"
+name = "Power Attack"
+feat_types = ["General", "Fighter"]
+summary = "3.0e Original Printing: Subtract up to BAB from melee attack rolls for a flat +1 damage per -1 on all melee weapons (including light and two-handed)."
+page = 83
+
+[[spells]]
+id = "Haste"
+name = "Haste"
+school = "Transmutation"
+class_levels = { Bard = 3, Wizard = 3, Sorcerer = 3 }
+summary = "3.0e Original Printing: Single target gains +4 haste bonus to AC and one extra partial action each round (allowing a second spell per round!)."
+page = 212
+profile = { verbal = true, somatic = true, material_or_focus = true, range = "close", harmless_or_willing = true }
+
+[[classes]]
+id = "Ranger"
+name = "Ranger"
+zh_name = "巡林客 (3.0e 原版)"
+description = "3.0e Original Printing: d10 Hit Die, 4 skill points/level, front-loaded Track + virtual Ambidexterity & Two-Weapon Fighting at 1st level (no 6th/11th style scaling or Evasion)."
+kind = "base"
+hit_die = 10
+max_level = 20
+attack = "full"
+fortitude = "good"
+reflex = "poor"
+will = "poor"
+skill_points = 4
+class_skills = ["Animal Empathy", "Climb", "Concentration", "Craft (Weaponsmithing)", "Handle Animal", "Heal", "Hide", "Intuit Direction", "Jump", "Knowledge (Nature)", "Listen", "Move Silently", "Profession", "Ride", "Search", "Spot", "Swim", "Use Rope", "Wilderness Lore"]
+page = 45
+features = [
+  { level = 1, name = "Track & Virtual Two-Weapon / Ambidexterity", summary = "3.0e printing: d10 HD, poor Reflex save, Track feat, and virtual Ambidexterity + Two-Weapon Fighting in light or no armor at 1st level." },
+  { level = 1, name = "1st Favored Enemy (+1)", summary = "3.0e scaling: older favored enemies increment by +1 automatically whenever a new favored enemy is gained at 5th, 10th, 15th, and 20th." },
+  { level = 4, name = "Divine Spellcasting (Animal Friendship)", summary = "Prepares Ranger divine spells (gains Animal Companions via the 1st-level Animal Friendship spell rather than a 4th-level class feature)." },
+]
+[classes.casting]
+ability = "WIS"
+mode = "prepared"
+power = "divine"
+slots = [
+  { level = 4, slots = [0, 0] },
+  { level = 5, slots = [0, 0] },
+  { level = 6, slots = [0, 1] },
+  { level = 7, slots = [0, 1] },
+  { level = 8, slots = [0, 1, 0] },
+  { level = 9, slots = [0, 1, 0] },
+  { level = 10, slots = [0, 1, 1] },
+  { level = 11, slots = [0, 1, 1, 0] },
+  { level = 12, slots = [0, 1, 1, 1] },
+  { level = 13, slots = [0, 1, 1, 1] },
+  { level = 14, slots = [0, 2, 1, 1, 0] },
+  { level = 15, slots = [0, 2, 1, 1, 1] },
+  { level = 16, slots = [0, 2, 2, 1, 1] },
+  { level = 17, slots = [0, 2, 2, 2, 1] },
+  { level = 18, slots = [0, 3, 2, 2, 1] },
+  { level = 19, slots = [0, 3, 3, 3, 2] },
+  { level = 20, slots = [0, 3, 3, 3, 3] },
+]
+[classes.magic]
+prepared_entire_list = true
+first_spell_level = 1

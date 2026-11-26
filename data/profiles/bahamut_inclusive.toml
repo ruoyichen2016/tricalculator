@@ -1,0 +1,21 @@
+# Bahamut Inclusive Profile: enables Licensed Settings, Third-Party OGL, and Homebrew alongside Official WotC.
+
+format = "gladius.profile"
+id = "bahamut_inclusive"
+title = "Bahamut All-Inclusive (Official + 3rd-Party + Homebrew)"
+description = "Includes all WotC 3.5e/3.0e and Dragon Magazine books plus Licensed Settings, Third-Party OGL publishers, and Homebrew modules, each tagged with explicit publisher tier badges."
+ruleset = "dnd35"
+legacy_policy = "supersede_to_variant"
+include_tiers = [
+  "wotc_core",
+  "wotc_supplement",
+  "wotc_setting",
+  "wotc_legacy",
+  "dragon_magazine",
+  "licensed_setting",
+  "third_party",
+  "homebrew",
+]
+catalog = "../catalog/bahamut_sources.toml"
+conversion = "../conversions/edition_30_to_35.toml"
+books_dir = "../books"

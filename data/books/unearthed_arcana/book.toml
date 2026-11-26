@@ -1,0 +1,75 @@
+format = "gladius.book"
+id = "unearthed_arcana"
+title = "Unearthed Arcana (Complete)"
+zh_title = "发掘奥秘"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/unearthed_arcana/_unearthed_arcana.pcc"
+
+[[variants]]
+id = "ua:variant:cloistered_cleric"
+name = "Cloistered Cleric"
+target_class = "Cleric"
+kind = "class_variant"
+override_hit_die = 6
+override_attack = "half"
+override_skill_points = 6
+add_class_skills = [
+  "Decipher Script",
+  "Speak Language",
+  "Knowledge (Architecture and Engineering)",
+  "Knowledge (Dungeoneering)",
+  "Knowledge (Geography)",
+  "Knowledge (Local)",
+  "Knowledge (Nature)",
+  "Knowledge (Nobility and Royalty)",
+]
+replaces = ["Armor & Shield Proficiency"]
+grants = [
+  { level = 1, name = "Light Armor Proficiency Only", summary = "Loses medium/heavy armor and shield proficiency." },
+  { level = 1, name = "Bonus Knowledge Domain", summary = "Gains the Knowledge domain in addition to two regular domains." },
+  { level = 1, name = "Lore", summary = "Bardic Knowledge-equivalent check (1d20 + Cleric level + Int)." },
+]
+summary = "Scholarly Cleric patch (d6 HD, 1/2 BAB, 6 skill pts/lvl, all Knowledges, Lore, +Knowledge domain, light armor only) — modeled without cloning Cleric."
+page = 50
+
+[[variants]]
+id = "ua:variant:thug"
+name = "Thug (Urban Fighter)"
+target_class = "Fighter"
+kind = "class_variant"
+override_skill_points = 4
+add_class_skills = ["Bluff", "Gather Information", "Knowledge (Local)", "Sleight of Hand"]
+replaces = ["Bonus Feat"]
+grants = [
+  { level = 1, name = "Streetwise Skill Training", summary = "Trades 1st-level Fighter bonus feat and medium/heavy armor + shield proficiencies for 4 skill points/level and urban social skills." },
+]
+summary = "Trades medium/heavy armor, shields, and 1st-level Fighter Bonus Feat for 4 skill points/level and Bluff, Gather Information, Knowledge (Local), Sleight of Hand."
+page = 51
+
+[[variants]]
+id = "ua:variant:whirling_frenzy"
+name = "Whirling Frenzy"
+target_class = "Barbarian"
+kind = "acf"
+replaces = ["Rage 1/day", "Greater Rage", "Mighty Rage (6/day)"]
+grants = [
+  { level = 1, name = "Whirling Frenzy 1/day", summary = "+4 Str, +2 dodge to AC and Reflex saves, and 1 extra attack at highest BAB (-2 on all attacks in full attack) instead of standard Rage." },
+  { level = 11, name = "Greater Whirling Frenzy", summary = "Frenzy bonuses rise to +6 Str and +3 dodge to AC and Reflex saves." },
+  { level = 20, name = "Mighty Whirling Frenzy", summary = "Frenzy bonuses rise to +8 Str and +4 dodge to AC and Reflex saves." },
+]
+summary = "Replaces standard Rage progression with a speed-and-flurry frenzy (+Str, +Dodge AC/Reflex, extra full-attack strike)."
+page = 66
+
+[[variants]]
+id = "ua:variant:wilderness_rogue"
+name = "Wilderness Rogue"
+target_class = "Rogue"
+kind = "class_variant"
+add_class_skills = ["Handle Animal", "Knowledge (Geography)", "Knowledge (Nature)", "Ride", "Survival"]
+grants = [
+  { level = 7, name = "Woodland Stride (Optional Special Ability)", summary = "Adds Woodland Stride, Camouflage, and Hide in Plain Sight to the Rogue Special Ability pool." },
+]
+summary = "Trades urban social skills for wilderness survival skills and adds Ranger terrain abilities to Rogue Special Ability options."
+page = 56

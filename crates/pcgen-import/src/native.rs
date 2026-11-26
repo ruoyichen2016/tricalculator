@@ -184,13 +184,13 @@ pub enum NativeMechanics {
         sudden_rule: Option<pcgen_core::magic::SpellRule>,
     },
 }
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FeatChoice {
     pub category: String,
     pub types: Vec<String>,
 }
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ClassFeatPool {
     #[serde(default)]
@@ -202,19 +202,19 @@ pub struct ClassFeatPool {
     pub levels: Vec<u32>,
     pub allowed_types: Vec<String>,
 }
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CastingAdvance {
     pub level: u32,
     pub scope: AdvancementScope,
 }
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SpellSlotRow {
     pub level: u32,
     pub slots: Vec<u32>,
 }
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AdvancementScope {
     Arcane,
@@ -225,7 +225,7 @@ pub enum AdvancementScope {
     Any,
 }
 impl AdvancementScope {
-    fn name(&self) -> &'static str {
+    pub(crate) fn name(&self) -> &'static str {
         match self {
             Self::Arcane => "Arcane",
             Self::ArcanePrepared => "ArcanePrepared",
@@ -236,7 +236,7 @@ impl AdvancementScope {
         }
     }
 }
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NativeCasting {
     pub ability: String,
@@ -702,7 +702,7 @@ pub(crate) fn compile_database_with_base_loader(
     }
     Ok(pack)
 }
-fn power_name(power: SpellPowerType) -> &'static str {
+pub(crate) fn power_name(power: SpellPowerType) -> &'static str {
     match power {
         SpellPowerType::Arcane => "Arcane",
         SpellPowerType::Divine => "Divine",

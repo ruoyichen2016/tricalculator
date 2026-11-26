@@ -2149,6 +2149,67 @@ fn resolve_path(root: &Path, value: &str) -> PathBuf {
     }
 }
 
+pub(crate) fn resolve_rule_path(config: &WebConfig, value: &str) -> PathBuf {
+    let trimmed = value.trim();
+    if let Some(profile_rel) = match trimmed {
+        "wotc_official" => Some("data/profiles/wotc_official.toml"),
+        "wotc_canonical_35e" => Some("data/profiles/wotc_canonical_35e.toml"),
+        "bahamut_inclusive" => Some("data/profiles/bahamut_inclusive.toml"),
+        "rainbow-warweaver" => Some("data/rules/rainbow-warweaver.rules.json"),
+        _ => None,
+    } {
+        let candidate = config.cohort_root.join(profile_rel);
+        if candidate.exists() {
+            return candidate;
+        }
+        return config.data_root.join(profile_rel);
+    }
+
+    let path = Path::new(trimmed);
+    if path.is_absolute() {
+        return path.to_path_buf();
+    }
+    let in_data = config.data_root.join(path);
+    if in_data.exists() {
+        return in_data;
+    }
+    let in_cohort = config.cohort_root.join(path);
+    if in_cohort.exists() {
+        return in_cohort;
+    }
+    in_data
+}
+
+pub(crate) fn available_rule_profiles(config: &WebConfig) -> Vec<(String, String, String)> {
+    let mut out = vec![(
+        String::new(),
+        "data/rules/rainbow-warweaver.rules.json".to_string(),
+        "Native Stress & MinMax Suite (200 classes)".to_string(),
+    )];
+    for (slug, rel, label) in [
+        (
+            "wotc_official",
+            "data/profiles/wotc_official.toml",
+            "WotC Official 3.5e/3.0e + Dragon Magazine (RAW TOML)",
+        ),
+        (
+            "wotc_canonical_35e",
+            "data/profiles/wotc_canonical_35e.toml",
+            "WotC 3.5e Strict Canonical (Errata Only, TOML)",
+        ),
+        (
+            "bahamut_inclusive",
+            "data/profiles/bahamut_inclusive.toml",
+            "Bahamut All-Inclusive (Official + 3rd-Party + Homebrew, TOML)",
+        ),
+    ] {
+        if config.cohort_root.join(rel).exists() || config.data_root.join(rel).exists() {
+            out.push((slug.to_string(), rel.to_string(), label.to_string()));
+        }
+    }
+    out
+}
+
 /// Apply Web UI overrides on top of a parsed `.pcg` draft.
 pub fn apply_overrides(draft: &mut CharacterDraft, overrides: &DraftOverrides) {
     for (key, value) in &overrides.choices {
@@ -2289,7 +2350,7 @@ async fn magic_preview(
             .pcc
             .as_deref()
             .ok_or("Character has no rule database")?;
-        let engine = cached_engine(&state, &resolve_path(&state.config.data_root, pcc))?;
+        let engine = cached_engine(&state, &resolve_rule_path(&state.config, pcc))?;
         if let Some(target) = request.entry_class {
             serde_json::to_value(engine.class_entry(
                 &envelope.character,

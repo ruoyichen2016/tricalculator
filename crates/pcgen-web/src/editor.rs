@@ -132,13 +132,30 @@ fn render(
         ("alignment", "Alignment"),
         ("pcc", "Rule database"),
     ] {
+        let list_attr = if key == "pcc" {
+            " list=\"rule_databases\""
+        } else {
+            ""
+        };
         let _ = write!(
             out,
-            "<label>{label}<input name=\"{key}\" value=\"{}\" required></label>",
+            "<label>{label}<input name=\"{key}\" value=\"{}\"{list_attr} required></label>",
             escape(&values[key])
         );
     }
-    out.push_str("</div><div class=\"ability-score-grid\">");
+    out.push_str("</div><datalist id=\"rule_databases\">");
+    for (_, rel, label) in super::available_rule_profiles(&state.config) {
+        let _ = write!(
+            out,
+            "<option value=\"{}\">{}</option>",
+            escape(&rel),
+            escape(&label)
+        );
+    }
+    if state.config.data_root.join("data/_all_35e3e.pcc").exists() {
+        out.push_str("<option value=\"data/_all_35e3e.pcc\">Bahamut Raw PCC (Unfiltered Compatibility)</option>");
+    }
+    out.push_str("</datalist><div class=\"ability-score-grid\">");
     for key in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
         let _ = write!(
             out,
@@ -147,10 +164,7 @@ fn render(
         );
     }
     out.push_str("</div></section><section id=\"choices\"><h2>Character choices</h2><p class=\"muted\">Edit your levels, feats and resources using ordinary forms. Rules are evaluated when you save.</p>");
-    let engine = cached_engine(
-        state,
-        &resolve_path(&state.config.data_root, &values["pcc"]),
-    );
+    let engine = cached_engine(state, &super::resolve_rule_path(&state.config, &values["pcc"]));
     if let Err(error) = &engine {
         let _ = write!(out, "<p class=\"error\">{}</p>", escape(error));
     }
@@ -342,7 +356,7 @@ pub(super) async fn save(
         }
         draft = serde_json::from_value(value).map_err(|e| e.to_string())?;
         let pcc = fields.get("pcc").ok_or("Missing rule database")?;
-        let engine = cached_engine(&state, &resolve_path(&state.config.data_root, pcc))?;
+        let engine = cached_engine(&state, &super::resolve_rule_path(&state.config, pcc))?;
         let revision = fields
             .get("revision")
             .ok_or("Missing form revision")?

@@ -75,7 +75,8 @@ struct SnapshotHeader {
     compiler_fingerprint: String,
     canonical_entry: String,
     data_ref_env: String,
-    is_native_json: bool,
+    /// `0` = `.pcc`, `1` = `.json`, `2` = `.toml`
+    source_kind: u8,
     dependencies: Vec<DepStamp>,
     payload_checksum: u64,
 }
@@ -173,7 +174,7 @@ fn snapshot_file_path(cache_dir: &Path, canonical_entry: &Path) -> PathBuf {
 fn try_read_snapshot(
     cache_dir: &Path,
     canonical_entry: &Path,
-    is_native_json: bool,
+    source_kind: u8,
 ) -> Option<CachedLoad> {
     let file_path = snapshot_file_path(cache_dir, canonical_entry);
     let mut file = File::open(&file_path).ok()?;
@@ -193,7 +194,7 @@ fn try_read_snapshot(
     let header: SnapshotHeader = postcard::from_bytes(&header_bytes).ok()?;
 
     if header.compiler_fingerprint != COMPILER_FINGERPRINT
-        || header.is_native_json != is_native_json
+        || header.source_kind != source_kind
         || header.canonical_entry != canonical_entry.to_string_lossy()
         || header.data_ref_env != current_data_ref_env()
         || !dependencies_current(&header.dependencies)
@@ -220,7 +221,7 @@ fn try_read_snapshot(
 fn write_snapshot_atomic(
     cache_dir: &Path,
     canonical_entry: &Path,
-    is_native_json: bool,
+    source_kind: u8,
     dependencies: &[DepStamp],
     pack: &CompiledRulePack,
     report: &ImportReport,
@@ -234,7 +235,7 @@ fn write_snapshot_atomic(
         compiler_fingerprint: COMPILER_FINGERPRINT.to_string(),
         canonical_entry: canonical_entry.to_string_lossy().into_owned(),
         data_ref_env: current_data_ref_env(),
-        is_native_json,
+        source_kind,
         dependencies: dependencies.to_vec(),
         payload_checksum,
     };
@@ -320,7 +321,7 @@ pub fn compile_pcc_with_cache_dir(
     })?;
 
     if let Some(dir) = cache_dir {
-        if let Some(hit) = try_read_snapshot(dir, &canonical, false) {
+        if let Some(hit) = try_read_snapshot(dir, &canonical, 0) {
             return Ok(hit);
         }
     }
@@ -329,7 +330,7 @@ pub fn compile_pcc_with_cache_dir(
     let dependencies = collect_pcc_dependencies(&canonical)?;
     let (pack, report) = compile_pcc(&canonical)?;
     if let Some(dir) = cache_dir {
-        let _ = write_snapshot_atomic(dir, &canonical, false, &dependencies, &pack, &report);
+        let _ = write_snapshot_atomic(dir, &canonical, 0, &dependencies, &pack, &report);
     }
     Ok(CachedLoad {
         pack,
@@ -348,23 +349,55 @@ pub fn compile_pcc_cached(
     Ok((loaded.pack, loaded.report))
 }
 
-/// Loads either a `.pcc` campaign or a native `.rules.json` database using the binary
-/// snapshot cache (including two-tier base-campaign snapshot reuse on `.rules.json` edits).
+fn collect_toml_dependencies(canonical_toml: &Path) -> Result<Vec<DepStamp>, String> {
+    let paths = crate::books::collect_toml_paths(canonical_toml)?;
+    paths
+        .into_iter()
+        .map(|p| DepStamp::capture(&p).map_err(|e| format!("{}: {e}", p.display())))
+        .collect()
+}
+
+/// Loads a `.pcc` campaign, a native `.rules.json` database, or a modular RAW `.toml`
+/// campaign profile / book manifest using the binary snapshot cache.
 pub fn load_or_compile_rule_source(
     path: &Path,
     cache_dir: Option<&Path>,
 ) -> Result<CachedLoad, String> {
     let canonical = fs::canonicalize(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let is_native = canonical
+    let ext = canonical
         .extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("json"));
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase())
+        .unwrap_or_default();
 
-    if !is_native {
+    if ext == "toml" {
+        if let Some(dir) = cache_dir {
+            if let Some(hit) = try_read_snapshot(dir, &canonical, 2) {
+                return Ok(hit);
+            }
+        }
+        let dependencies = collect_toml_dependencies(&canonical)?;
+        let pack = crate::books::compile_toml_source_with_loader(&canonical, |base| {
+            load_or_compile_rule_source(base, cache_dir).map(|loaded| loaded.pack)
+        })?;
+        let report = ImportReport::default();
+        if let Some(dir) = cache_dir {
+            let _ = write_snapshot_atomic(dir, &canonical, 2, &dependencies, &pack, &report);
+        }
+        return Ok(CachedLoad {
+            pack,
+            report,
+            dependencies,
+            cache_hit: false,
+        });
+    }
+
+    if ext != "json" {
         return compile_pcc_with_cache_dir(&canonical, cache_dir).map_err(|e| e.to_string());
     }
 
     if let Some(dir) = cache_dir {
-        if let Some(hit) = try_read_snapshot(dir, &canonical, true) {
+        if let Some(hit) = try_read_snapshot(dir, &canonical, 1) {
             return Ok(hit);
         }
     }
@@ -377,7 +410,7 @@ pub fn load_or_compile_rule_source(
     })?;
     let report = ImportReport::default();
     if let Some(dir) = cache_dir {
-        let _ = write_snapshot_atomic(dir, &canonical, true, &dependencies, &pack, &report);
+        let _ = write_snapshot_atomic(dir, &canonical, 1, &dependencies, &pack, &report);
     }
     Ok(CachedLoad {
         pack,

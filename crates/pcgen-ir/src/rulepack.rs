@@ -260,6 +260,9 @@ pub fn lower_records(
             // Filled in by the `.pcc` loader, which is the only place that knows
             // the include graph; lowering sees records, not campaigns.
             campaigns: Vec::new(),
+            profile_title: None,
+            legacy_policy: Default::default(),
+            active_tiers: Vec::new(),
         },
         entities,
         coverage: coverage.clone(),
@@ -282,6 +285,10 @@ pub fn lower_records(
         stats: typed.stats,
         alignments: typed.alignments,
         progressions: typed.progressions,
+        books: Vec::new(),
+        edition_variants: Vec::new(),
+        entity_books: Default::default(),
+        entity_citations: Default::default(),
     };
     let report = ImportReport {
         coverage,

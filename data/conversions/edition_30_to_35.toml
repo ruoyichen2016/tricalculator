@@ -1,0 +1,83 @@
+# D&D 3.0e -> 3.5e Official Accessory Update Booklet conversion rules.
+# When a WotC 3.0e rulebook is loaded under `legacy_policy = "supersede_to_variant"`
+# (the default), retired 3.0e skill names in class skill lists and prerequisites are
+# normalized to their 3.5e RAW equivalents while preserving original 3.0e printings
+# as inspectable/selectable edition variants.
+
+format = "gladius.conversion"
+title = "D&D v.3.5 Accessory Update Booklet Conversion Rules"
+authority = "Wizards of the Coast Official 3.5e Update Booklet (2003)"
+
+[[skill_migrations]]
+legacy_name = "Wilderness Lore"
+canonical_name = "Survival"
+disposition = "renamed"
+notes = "PHB 3.5 p.83: Wilderness Lore is renamed Survival and absorbs Intuit Direction."
+
+[[skill_migrations]]
+legacy_name = "Intuit Direction"
+canonical_name = "Survival"
+disposition = "merged"
+notes = "Merged into Survival (DC 15 natural north check)."
+
+[[skill_migrations]]
+legacy_name = "Pick Pocket"
+canonical_name = "Sleight of Hand"
+disposition = "renamed"
+notes = "PHB 3.5 p.81: Pick Pocket is broadened into Sleight of Hand."
+
+[[skill_migrations]]
+legacy_name = "Innuendo"
+canonical_name = "Bluff"
+disposition = "merged"
+notes = "PHB 3.5 p.67: Secret message delivery is folded into Bluff (Sense Motive opposed)."
+
+[[skill_migrations]]
+legacy_name = "Read Lips"
+canonical_name = "Spot"
+disposition = "merged"
+notes = "PHB 3.5 p.83: Reading lips becomes a Spot task."
+
+[[skill_migrations]]
+legacy_name = "Alchemy"
+canonical_name = "Craft (Alchemy)"
+disposition = "merged"
+notes = "PHB 3.5 p.70: Alchemy becomes a Craft subskill requiring spellcaster status to craft."
+
+[[skill_migrations]]
+legacy_name = "Animal Empathy"
+canonical_name = ""
+disposition = "retired_to_feature"
+replacement_feature = "Wild Empathy"
+notes = "PHB 3.5 p.35/47: Replaced by the Druid/Ranger Wild Empathy class feature (1d20 + class level + Cha)."
+
+[[skill_migrations]]
+legacy_name = "Scry"
+canonical_name = ""
+disposition = "retired"
+notes = "PHB 3.5 p.274: Scry skill removed; scrying spells use standard Will saves and caster level checks."
+
+[[damage_reduction_migrations]]
+legacy_bypass = "+1"
+canonical_bypass = "magic"
+notes = "3.0e X/+1 converts to X/magic in 3.5e."
+
+[[damage_reduction_migrations]]
+legacy_bypass = "+2"
+canonical_bypass = "magic and silver_or_cold_iron"
+notes = "3.0e X/+2 converts by creature subtype (cold iron for fey/chaotic fiends, silver for devils/lycanthropes, or magic)."
+
+[[damage_reduction_migrations]]
+legacy_bypass = "+3"
+canonical_bypass = "adamantine_or_alignment"
+notes = "3.0e X/+3 converts to adamantine (constructs/earth) or alignment (outsiders)."
+
+[[damage_reduction_migrations]]
+legacy_bypass = "+4"
+canonical_bypass = "adamantine_and_alignment"
+notes = "3.0e X/+4 converts to combined material + alignment or magic + alignment."
+
+[[damage_reduction_migrations]]
+legacy_bypass = "+5"
+canonical_bypass = "epic"
+notes = "3.0e X/+5 converts to epic weapon bypass (effective enhancement +6 or Epic)."

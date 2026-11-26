@@ -45,9 +45,11 @@ pub use tokenizer::{tokenize_lst, RawLstLine, TagToken};
 pub mod character;
 pub use character::{advancement_from_class_levels, draft_from_pcg, pcg_from_draft};
 
+pub mod books;
 pub mod cache;
 pub mod native;
 
+pub use books::{compile_toml_source, collect_toml_paths};
 pub use cache::{
     compile_pcc_cached, compile_pcc_with_cache_dir, default_cache_dir, dependencies_current,
     load_or_compile_rule_source, CachedLoad, DepStamp, COMPILER_FINGERPRINT,
