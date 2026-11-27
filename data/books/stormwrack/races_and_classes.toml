@@ -1,0 +1,581 @@
+format = "gladius.module"
+
+# ==============================================================================
+# D&D 3.5e Stormwrack — Ch. 2 & Ch. 3: Playable Races, Subraces, Class Options &
+# Prestige Classes (pp. 34–80)
+#
+# Cross-Book Canonical Deduplication Note:
+#   - Aquatic Elf omitted (canonically defined in mm/races_playable.toml).
+#   - Aquatic Half-Elf omitted (canonically defined in unearthed_arcana).
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# Section 1: Maelstrom Playable Races & Subraces (6, pp. 34–45)
+# ------------------------------------------------------------------------------
+
+[[races]]
+id = "Aventi"
+name = "Aventi"
+size = "M"
+speed_feet = 30
+creature_type = "Humanoid"
+subtypes = ["Aquatic", "Human"]
+favored_class = "Any"
+bonus_first_level_feat = true
+playable = true
+playability = "playable"
+level_adjustment = 0
+effects = [
+  { phase = "race", action = { action = "modify", modifier = { target = "MOVEADD.Swim", operation = "add", value = { numerator = 30, denominator = 1 }, bonus_type = "Untyped", source = { source = "stormwrack", reason = "Aventi swim speed" } } }, source = { source = "stormwrack", reason = "Aventi swim speed" } },
+  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Swim", operation = "add", value = { numerator = 8, denominator = 1 }, bonus_type = "Racial", source = { source = "stormwrack", reason = "Aventi swim speed racial bonus" } } }, source = { source = "stormwrack", reason = "Aventi swim speed racial bonus" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Amphibious (Ex)" }, source = { source = "stormwrack", reason = "Aventi racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Human Blood (counts as human for race-related effects and items)" }, source = { source = "stormwrack", reason = "Aventi racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Water Spell Power (Ex: +1 caster level on [Water] spells)" }, source = { source = "stormwrack", reason = "Aventi racial trait" } },
+  { phase = "race", action = { action = "grant_tag", tag = "LANG|Common" }, source = { source = "stormwrack", reason = "Aventi automatic language" } },
+]
+summary = "Medium Humanoid (Aquatic, Human); speed 30 ft., swim 30 ft. (+8 racial Swim, always take 10, run straight); Amphibious (breathe water and air); Human Blood (counts as human); Water Spell Power (+1 CL on [Water] spells); 1 bonus feat at 1st level; Automatic Language: Common (Bonus: Aquan, Elven, Sahuagin); Favored Class: Any; LA +0."
+page = 34
+
+[[races]]
+id = "Darfellan"
+name = "Darfellan"
+size = "M"
+speed_feet = 20
+creature_type = "Humanoid"
+subtypes = ["Aquatic"]
+ability_adjustments = { STR = 2, DEX = -2 }
+favored_class = "Barbarian"
+playable = true
+playability = "playable"
+level_adjustment = 0
+effects = [
+  { phase = "race", action = { action = "modify", modifier = { target = "MOVEADD.Swim", operation = "add", value = { numerator = 40, denominator = 1 }, bonus_type = "Untyped", source = { source = "stormwrack", reason = "Darfellan swim speed" } } }, source = { source = "stormwrack", reason = "Darfellan swim speed" } },
+  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Swim", operation = "add", value = { numerator = 8, denominator = 1 }, bonus_type = "Racial", source = { source = "stormwrack", reason = "Darfellan swim speed racial bonus" } } }, source = { source = "stormwrack", reason = "Darfellan swim speed racial bonus" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Hold Breath (Ex: 8 x Con score rounds before drowning risk; breathes air)" }, source = { source = "stormwrack", reason = "Darfellan racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Natural Bite Attack (1d6 primary 1.5x Str, or secondary -5 with weapons)" }, source = { source = "stormwrack", reason = "Darfellan racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Echolocation (Ex: Blindsense 20 ft. underwater)" }, source = { source = "stormwrack", reason = "Darfellan racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Racial Hatred (+2 racial attack and damage rolls vs. sahuagin)" }, source = { source = "stormwrack", reason = "Darfellan racial trait" } },
+  { phase = "race", action = { action = "grant_tag", tag = "LANG|Darfellan" }, source = { source = "stormwrack", reason = "Darfellan automatic language" } },
+]
+summary = "Medium Humanoid (Aquatic, air-breathing); +2 Str, -2 Dex; speed 20 ft., swim 40 ft. (+8 racial Swim, always take 10, run straight); Hold Breath (8 x Con rounds); Natural Attack (bite 1d6); Echolocation (20-ft. underwater blindsense); Racial Hatred (+2 attack and damage vs. sahuagin); Automatic Language: Darfellan (Bonus: Aquan, Common); Favored Class: Barbarian; LA +0."
+page = 37
+
+[[races]]
+id = "Hadozee"
+name = "Hadozee"
+size = "M"
+speed_feet = 30
+creature_type = "Humanoid"
+ability_adjustments = { STR = -2, DEX = 2 }
+favored_class = "Rogue"
+playable = true
+playability = "playable"
+level_adjustment = 0
+effects = [
+  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Balance,Climb", operation = "add", value = { numerator = 4, denominator = 1 }, bonus_type = "Racial", source = { source = "stormwrack", reason = "Hadozee racial skill bonus" } } }, source = { source = "stormwrack", reason = "Hadozee racial skill bonus" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Gliding (Ex: 40 ft. average, 20 ft. forward per 5 ft. descent, negates falling damage)" }, source = { source = "stormwrack", reason = "Hadozee racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Natural Climber (retain Dex to AC while climbing; climb one-handed without penalty)" }, source = { source = "stormwrack", reason = "Hadozee racial trait" } },
+  { phase = "race", action = { action = "grant_tag", tag = "LANG|Common|Hadozee" }, source = { source = "stormwrack", reason = "Hadozee automatic languages" } },
+]
+summary = "Medium Humanoid (deck ape); +2 Dex, -2 Str; speed 30 ft.; Gliding (40 ft. average in light load, 20 ft. horizontal per 5 ft. descent, negates falling damage); +4 racial Balance and Climb, retain Dex bonus to AC while climbing, and climb unimpeded with one hand occupied; Automatic Languages: Common, Hadozee (Bonus: Aquan, Elven, Halfling); Favored Class: Rogue; LA +0."
+page = 41
+
+[[races]]
+id = "Seacliff Dwarf"
+name = "Seacliff Dwarf"
+size = "M"
+speed_feet = 20
+creature_type = "Humanoid"
+subtypes = ["Dwarf"]
+ability_adjustments = { CON = 2, CHA = -2 }
+favored_class = "Fighter"
+vision = ["Darkvision (60 ft.)"]
+playable = true
+playability = "playable"
+level_adjustment = 0
+effects = [
+  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Swim", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Racial", source = { source = "stormwrack", reason = "Seacliff Dwarf Strong Swimmers" } } }, source = { source = "stormwrack", reason = "Seacliff Dwarf Strong Swimmers" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Strong Swimmers (+2 Swim; double Con score [4x Con rounds] for holding breath)" }, source = { source = "stormwrack", reason = "Seacliff Dwarf racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Dwarven Stability, Poison/Spell Save +2, Giant Dodge +4 & Weapon Familiarity" }, source = { source = "stormwrack", reason = "Seacliff Dwarf racial traits" } },
+  { phase = "race", action = { action = "grant_tag", tag = "LANG|Common|Dwarven" }, source = { source = "stormwrack", reason = "Seacliff Dwarf automatic languages" } },
+]
+summary = "Medium Humanoid (Dwarf); +2 Con, -2 Cha; speed 20 ft. (unreduced by armor/load); Darkvision 60 ft.; Strong Swimmers (+2 racial Swim, double Con score [4 x Con rounds] for holding breath; replaces Stonecunning); retains Stability, +2 saves vs. poison and spells/SLAs, Weapon Familiarity (dwarven waraxe/urgosh), +1 attack vs. orcs/goblinoids, +4 dodge AC vs. giants, +2 Appraise/Craft (stone/metal); Favored Class: Fighter; LA +0."
+page = 44
+
+[[races]]
+id = "Wavecrest Gnome"
+name = "Wavecrest Gnome"
+size = "S"
+speed_feet = 20
+creature_type = "Humanoid"
+subtypes = ["Gnome"]
+ability_adjustments = { STR = -2, CON = 2 }
+favored_class = "Bard"
+vision = ["Low-light"]
+playable = true
+playability = "playable"
+level_adjustment = 0
+effects = [
+  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Listen,Craft (Alchemy)", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Racial", source = { source = "stormwrack", reason = "Wavecrest Gnome keen ears and alchemy" } } }, source = { source = "stormwrack", reason = "Wavecrest Gnome keen ears and alchemy" } },
+  { phase = "race", action = { action = "modify", modifier = { target = "DC.SCHOOL.Illusion", operation = "add", value = { numerator = 1, denominator = 1 }, bonus_type = "Untyped", source = { source = "stormwrack", reason = "Gnome illusion affinity" } } }, source = { source = "stormwrack", reason = "Gnome illusion affinity" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "+1 Racial Attack Bonus vs. Locathah and Sahuagin" }, source = { source = "stormwrack", reason = "Wavecrest Gnome racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Wavecrest Spell-Like Abilities (1/day speak with animals [sea birds]; Cha 10+: dancing lights, know direction, prestidigitation)" }, source = { source = "stormwrack", reason = "Wavecrest Gnome SLAs" } },
+  { phase = "race", action = { action = "grant_tag", tag = "LANG|Common|Gnome" }, source = { source = "stormwrack", reason = "Wavecrest Gnome automatic languages" } },
+]
+summary = "Small Humanoid (Gnome); +2 Con, -2 Str; speed 20 ft.; Low-light vision; +1 racial attack vs. locathah and sahuagin (replaces kobolds/goblinoids); SLAs (CL 1st): 1/day speak with animals (sea birds, 1 min) and (if Cha 10+) 1/day dancing lights, know direction, prestidigitation; retains +2 save vs. illusions, +1 Illusion DC, +4 dodge AC vs. giants, +2 Listen and Craft (Alchemy), Weapon Familiarity (gnome hooked hammer); Favored Class: Bard; LA +0."
+page = 44
+
+[[races]]
+id = "Shoal Halfling"
+name = "Shoal Halfling"
+size = "S"
+speed_feet = 20
+creature_type = "Humanoid"
+subtypes = ["Aquatic", "Halfling"]
+ability_adjustments = { STR = -2, DEX = 2 }
+favored_class = "Rogue"
+playable = true
+playability = "playable"
+level_adjustment = 0
+effects = [
+  { phase = "race", action = { action = "modify", modifier = { target = "MOVEADD.Swim", operation = "add", value = { numerator = 20, denominator = 1 }, bonus_type = "Untyped", source = { source = "stormwrack", reason = "Shoal Halfling swim speed" } } }, source = { source = "stormwrack", reason = "Shoal Halfling swim speed" } },
+  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Swim", operation = "add", value = { numerator = 8, denominator = 1 }, bonus_type = "Racial", source = { source = "stormwrack", reason = "Shoal Halfling swim speed racial bonus" } } }, source = { source = "stormwrack", reason = "Shoal Halfling swim speed racial bonus" } },
+  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Climb,Jump,Listen,Move Silently", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Racial", source = { source = "stormwrack", reason = "Shoal Halfling racial skills" } } }, source = { source = "stormwrack", reason = "Shoal Halfling racial skills" } },
+  { phase = "race", action = { action = "modify", modifier = { target = "SAVE.ALL", operation = "add", value = { numerator = 1, denominator = 1 }, bonus_type = "Racial", source = { source = "stormwrack", reason = "Halfling luck" } } }, source = { source = "stormwrack", reason = "Halfling luck" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Amphibious (Ex)" }, source = { source = "stormwrack", reason = "Shoal Halfling racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Fearless (+2 morale bonus on saving throws vs. fear)" }, source = { source = "stormwrack", reason = "Shoal Halfling racial trait" } },
+  { phase = "race", action = { action = "grant_tag", tag = "LANG|Common|Halfling" }, source = { source = "stormwrack", reason = "Shoal Halfling automatic languages" } },
+]
+summary = "Small Humanoid (Aquatic, Halfling); +2 Dex, -2 Str; speed 20 ft., swim 20 ft. (+8 racial Swim, always take 10, run straight); Amphibious (breathe water and air; loses +1 attack with thrown weapons and slings); retains +2 Climb, Jump, Listen, and Move Silently, +1 racial on all saves, and +2 morale vs. fear; Automatic Languages: Common, Halfling (Bonus: Aquan, Dwarven, Elven, Gnome); Favored Class: Rogue; LA +0."
+page = 45
+
+# ------------------------------------------------------------------------------
+# Section 2: Stormwrack Prestige Classes (7, pp. 52–80)
+# ------------------------------------------------------------------------------
+
+[[classes]]
+id = "Knight of the Pearl"
+name = "Knight of the Pearl"
+zh_name = "珍珠骑士"
+description = "5-level full-BAB d10 chivalric champion of the Order of the Pearl stacking Paladin Lay on Hands, Aura of Good, and Turn Undead while swimming unencumbered in heavy armor and channeling positive energy into Pearl Blade and underwater Freedom of Movement."
+kind = "prestige"
+hit_die = 10
+max_level = 5
+attack = "full"
+fortitude = "good"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = [
+  "Climb",
+  "TYPE.Craft",
+  "Diplomacy",
+  "Handle Animal",
+  "Intimidate",
+  "Jump",
+  "Knowledge (Religion)",
+  "TYPE.Profession",
+  "Ride",
+  "Swim",
+]
+page = 52
+requirements = [
+  { alignment = { allowed = ["LG"] } },
+  { total_bab = { min = 5 } },
+  { skill_ranks = { specs = [{ name = "Knowledge (Religion)", is_type = false, min_ranks = 5 }], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Extra Turning" }], excluded = [], min_count = 1 } },
+  { armor_prof = { categories = ["heavy"] } },
+  { weapon_prof = { names = ["type.martial", "throwing axe", "light hammer", "handaxe", "kukri", "light pick", "sap", "short sword", "battleaxe", "flail", "longsword", "heavy pick", "rapier", "scimitar", "trident", "warhammer", "falchion", "glaive", "greataxe", "greatclub", "heavy flail", "greatsword", "guisarme", "halberd", "lance", "ranseur", "scythe", "longbow", "shortbow", "cutlass", "aquatic longbow"] } },
+  { any = [
+    { special_ability = { prefixes = ["Turn Undead", "Turn or Rebuke Undead"], min_count = 1 } },
+    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Cleric", min_level = 1 } }, { kind = "class", value = { class_id = "Paladin", min_level = 4 } }], min_count = 1 } },
+  ] },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
+  { level = 1, name = "Blessed Soul", summary = "Ex: Knight of the Pearl levels stack with Paladin levels for Aura of Good and stack with Cleric/Paladin levels for Turn Undead checks and turn damage." },
+  { level = 1, name = "Lay on Hands", summary = "Su: Heal (class level x Cha bonus) HP per day (if Cha >= 12); stacks with Paladin levels for total Lay on Hands pool." },
+  { level = 2, name = "Buoyant Armor", summary = "Su: Attune one suit of armor (24-hr vigil) so you take no armor check penalty on Swim checks while wearing it." },
+  { level = 3, name = "Pearl's Blessing", summary = "Sp: Standard action expend 1 turn undead attempt to grant yourself or your special mount Water Breathing or Freedom of Movement (underwater only) for 10 min/class level." },
+  { level = 4, name = "Pearl Blade", summary = "Su: Swift action expend 1 turn undead attempt while underwater to imbue melee weapon with +2 sacred attack bonus and +2d6 damage (bypassing slashing/bludgeoning underwater penalties) for Cha mod rounds (min 1)." },
+  { level = 5, name = "Greater Pearl's Blessing", summary = "Sp: Expend 2 turn undead attempts to extend Pearl's Blessing (Water Breathing and underwater Freedom of Movement) to all allies within 10 ft. for 1 hour/class level." },
+]
+[classes.magic]
+entry_states = ["Accepted into the aventi Order of the Pearl"]
+
+[[classes]]
+id = "Legendary Captain"
+name = "Legendary Captain"
+zh_name = "传奇船长"
+description = "10-level naval commander prestige class gaining Great Captain, up to +10 Leadership score, Weather Gauge, Luck of the Wind rerolls, Uncanny Navigation, accelerated siege reloading, devastating broadside Rakes, and crew-wide morale surges."
+kind = "prestige"
+hit_die = 8
+max_level = 10
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "good"
+will = "poor"
+skill_points = 4
+class_skills = [
+  "Appraise",
+  "Balance",
+  "Bluff",
+  "Climb",
+  "TYPE.Craft",
+  "Diplomacy",
+  "Intimidate",
+  "Jump",
+  "Knowledge (Geography)",
+  "Knowledge (History)",
+  "Knowledge (Local)",
+  "Knowledge (Nobility and Royalty)",
+  "TYPE.Perform",
+  "Profession (Sailor)",
+  "Sense Motive",
+  "Swim",
+  "Use Rope",
+]
+page = 56
+requirements = [
+  { total_bab = { min = 4 } },
+  { skill_ranks = { specs = [{ name = "Profession (Sailor)", is_type = false, min_ranks = 8 }, { name = "Knowledge (Geography)", is_type = false, min_ranks = 5 }], min_count = 2 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Leadership" }], excluded = [], min_count = 1 } },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
+  { level = 1, name = "Great Captain", summary = "Gain Great Captain as a bonus feat (or Skill Focus [Profession (Sailor)] if you already possess Great Captain)." },
+  { level = 2, name = "Leadership +2 & Weather Gauge", summary = "Ex: +2 bonus to Leadership score; +2 bonus on Profession (Sailor) checks made to gain or hold the advantage in ship-to-ship combat." },
+  { level = 3, name = "Luck of the Wind 1/day & Uncanny Navigation", summary = "Su/Ex: 1/day reroll one Profession (Sailor) or ship-handling check; gain +4 insight bonus on Knowledge (Geography) navigation checks and never become lost at sea." },
+  { level = 4, name = "Leadership +4 & Wind at Your Back", summary = "Ex: Leadership bonus rises to +4; any vessel you command gains +10 ft. tactical speed (and +1 mph overland speed)." },
+  { level = 5, name = "Accelerated Firing & Steady Stance", summary = "Ex: Crew reloads shipboard siege weapons 1 full-round action faster (min 1); you ignore Balance and attack penalties from rolling decks and stormy seas." },
+  { level = 6, name = "Leadership +6 & Rake", summary = "Ex: Leadership bonus rises to +6; when raking an enemy vessel's bow or stern, your ship's direct-fire weapons deal +1 extra point of damage per damage die." },
+  { level = 7, name = "Greater Aid Another", summary = "Ex: When using Aid Another aboard your ship (including mass assistance via Great Captain), grant a +4 bonus instead of +2." },
+  { level = 8, name = "Leadership +8 & Fearsome Reputation", summary = "Ex: Leadership bonus rises to +8; gain +4 competence bonus on Intimidate and Diplomacy checks with sailors, pirates, and coastal authorities." },
+  { level = 9, name = "Splice the Main Brace", summary = "Su, 1/day full-round action: Rally all crew and allies aboard your ship with (class level + Cha mod) temporary HP and +2 morale on attacks, saves, and skill checks for 10 minutes." },
+  { level = 10, name = "Leadership +10 & Master and Commander", summary = "Ex/Su: Leadership bonus reaches +10; command a vessel in combat as a free action (1/round) and use Luck of the Wind 2/day." },
+]
+[classes.magic]
+bonus_feats = [
+  { level = 1, feat = "Great Captain" },
+]
+entry_states = ["Must be the captain or master of a seagoing vessel"]
+
+[[classes]]
+id = "Leviathan Hunter"
+name = "Leviathan Hunter"
+zh_name = "巨兽猎手"
+description = "5-level full-BAB d10 monster-slaying prestige class tracking and felling Huge or larger aberrations, animals, dragons, and magical beasts via Hunter's Insight, protective leviathan Trophies (+2/+4), Fell the Leviathan (+1d6/+2d6), Clever Wrestling, and Fear Immunity."
+kind = "prestige"
+hit_die = 10
+max_level = 5
+attack = "full"
+fortitude = "good"
+reflex = "poor"
+will = "poor"
+skill_points = 4
+class_skills = [
+  "Balance",
+  "Climb",
+  "TYPE.Craft",
+  "Handle Animal",
+  "Hide",
+  "Jump",
+  "Knowledge (Geography)",
+  "Knowledge (Nature)",
+  "Listen",
+  "Move Silently",
+  "TYPE.Profession",
+  "Spot",
+  "Survival",
+  "Swim",
+]
+page = 61
+requirements = [
+  { total_bab = { min = 5 } },
+  { skill_ranks = { specs = [{ name = "Knowledge (Nature)", is_type = false, min_ranks = 4 }], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Iron Will" }, { kind = "name", value = "Track" }], excluded = [], min_count = 2 } },
+  { any = [
+    { special_ability = { prefixes = ["Favored Enemy"], min_count = 1 } },
+    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Ranger", min_level = 1 } }], min_count = 1 } },
+  ] },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Proficient with the harpoon; gains no other weapon or armor proficiencies." },
+  { level = 1, name = "Hunter's Insight", summary = "Ex: Add (5 + class level) insight bonus on Knowledge checks to identify weaknesses of and Survival checks to track Huge or larger aberrations, animals, dragons, and magical beasts." },
+  { level = 1, name = "Trophy +2", summary = "Su: Harvest and preserve (24 hrs, 500 gp) a trophy from a slain Huge+ aberration, animal, dragon, or magical beast you helped kill to gain +2 competence bonus to AC and saving throws against all creatures of that specific species (max 1 worn trophy)." },
+  { level = 2, name = "Fell the Leviathan +1d6", summary = "Ex: Deal +1d6 bonus damage on melee attacks and ranged attacks within 30 ft. against Huge or larger aberrations, animals, dragons, and magical beasts (even creatures immune to critical hits)." },
+  { level = 3, name = "Clever Wrestling", summary = "Gain Clever Wrestling as a bonus feat even if you do not meet its prerequisites." },
+  { level = 4, name = "Fell the Leviathan +2d6", summary = "Bonus weapon damage against Huge or larger aberrations, animals, dragons, and magical beasts increases to +2d6." },
+  { level = 5, name = "Immunity to Fear & Trophy +4", summary = "Ex/Su: Gain complete immunity to all fear effects; worn Trophy competence bonus to AC and saving throws increases to +4." },
+]
+[classes.magic]
+bonus_feats = [
+  { level = 3, feat = "Clever Wrestling" },
+]
+proficiencies = [
+  { level = 1, weapon_groups = [], weapons = ["Harpoon"], armor = [], shields = [] },
+]
+
+[[classes]]
+id = "Scarlet Corsair"
+name = "Scarlet Corsair"
+zh_name = "猩红海盗"
+description = "10-level full-BAB d8 non-lawful pirate swashbuckler advancing +3d6 Sneak Attack, free-action Corsair's Feint, +2/+4 Sailor's Step shipboard dodge AC, 30-ft. mass demoralization via Scourge of the Seas, and Frightening Lunge."
+kind = "prestige"
+hit_die = 8
+max_level = 10
+attack = "full"
+fortitude = "poor"
+reflex = "good"
+will = "poor"
+skill_points = 4
+class_skills = [
+  "Appraise",
+  "Balance",
+  "Bluff",
+  "Climb",
+  "TYPE.Craft",
+  "Decipher Script",
+  "Diplomacy",
+  "Gather Information",
+  "Intimidate",
+  "Jump",
+  "Knowledge (Geography)",
+  "Knowledge (Local)",
+  "TYPE.Perform",
+  "Profession (Sailor)",
+  "Survival",
+  "Swim",
+  "Tumble",
+  "Use Rope",
+]
+effects = [
+  { phase = "class", action = { action = "modify_variable", names = ["SneakAttackDice"], expression = "floor((ClassLevel_scarlet_corsair+2)/4)", source = { source = "stormwrack", reason = "Scarlet Corsair Sneak Attack (+1d6 at L2, L6, L10)" } }, source = { source = "stormwrack", reason = "Scarlet Corsair Sneak Attack" } },
+]
+page = 65
+requirements = [
+  { alignment = { allowed = ["NG", "CG", "TN", "CN", "NE", "CE"] } },
+  { total_bab = { min = 5 } },
+  { skill_ranks = { specs = [{ name = "Bluff", is_type = false, min_ranks = 8 }, { name = "Intimidate", is_type = false, min_ranks = 8 }, { name = "Profession (Sailor)", is_type = false, min_ranks = 4 }], min_count = 3 } },
+  { special_ability = { prefixes = ["Sneak Attack"], min_count = 1 } },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
+  { level = 1, name = "Improved Feint", summary = "Gain Improved Feint as a bonus feat even if you lack Combat Expertise or Int 13." },
+  { level = 2, name = "Sneak Attack +1d6", summary = "Ex: Sneak Attack damage increases by +1d6 (stacks with other sources)." },
+  { level = 3, name = "Corsair's Feint (2d4 rounds)", summary = "Ex: Feint in combat as a free action instead of a move action; after using Corsair's Feint, wait 2d4 rounds before using it again." },
+  { level = 4, name = "Sailor's Step +2", summary = "Ex: Gain +2 dodge bonus to AC while aboard a ship and wearing light or no armor." },
+  { level = 5, name = "Scourge of the Seas", summary = "Ex: Intimidate demoralization affects all enemies within 30 ft. who can see and hear you and lasts Cha mod rounds (min 1; mind-affecting, non-stacking)." },
+  { level = 6, name = "Sneak Attack +2d6", summary = "Sneak Attack bonus increases to +2d6." },
+  { level = 7, name = "Corsair's Feint (1d4 rounds)", summary = "Cooldown between free-action Corsair's Feints drops to 1d4 rounds." },
+  { level = 8, name = "Sailor's Step +4", summary = "Shipboard dodge bonus to AC in light or no armor increases to +4." },
+  { level = 9, name = "Frightening Lunge", summary = "Ex: On a successful sneak attack, sacrifice 2d6 sneak attack damage to render the target shaken for 1 minute." },
+  { level = 10, name = "Sneak Attack +3d6", summary = "Sneak Attack bonus reaches +3d6." },
+]
+[classes.magic]
+bonus_feats = [
+  { level = 1, feat = "Improved Feint" },
+]
+entry_states = ["Established reputation as a fearsome pirate"]
+
+[[classes]]
+id = "Sea Witch"
+name = "Sea Witch"
+zh_name = "海女巫"
+description = "10-level chaotic arcane spellcaster advancing 9/10 arcane spellcasting while afflicting foes and vessels via Curse of the Sea Witch and Curse of the Albatross, empowering summoned sea horrors, conjuring mile-wide Maelstroms, and calling a Phantom Ship."
+kind = "prestige"
+hit_die = 4
+max_level = 10
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = [
+  "Concentration",
+  "TYPE.Craft",
+  "Decipher Script",
+  "Knowledge (Arcana)",
+  "Knowledge (Geography)",
+  "Knowledge (History)",
+  "Knowledge (Nature)",
+  "Knowledge (Religion)",
+  "TYPE.Profession",
+  "Spellcraft",
+  "Swim",
+]
+page = 69
+requirements = [
+  { alignment = { allowed = ["CG", "CN", "CE"] } },
+  { language = { names = ["Aquan"] } },
+  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 3 }], count = 1 } },
+  { any = [
+    { known_spell = { names = ["Summon Monster III"] } },
+    { known_spell = { names = ["Summon Monster IV"] } },
+    { known_spell = { names = ["Summon Monster V"] } },
+    { known_spell = { names = ["Summon Monster VI"] } },
+    { known_spell = { names = ["Summon Monster VII"] } },
+    { known_spell = { names = ["Summon Monster VIII"] } },
+    { known_spell = { names = ["Summon Monster IX"] } },
+  ] },
+  { any = [
+    { known_spell = { names = ["Control Water"] } },
+    { known_spell = { names = ["Control Weather"] } },
+    { known_spell = { names = ["Favorable Wind"] } },
+  ] },
+]
+advancement = [
+  { level = 2, scope = "arcane" },
+  { level = 3, scope = "arcane" },
+  { level = 4, scope = "arcane" },
+  { level = 5, scope = "arcane" },
+  { level = 6, scope = "arcane" },
+  { level = 7, scope = "arcane" },
+  { level = 8, scope = "arcane" },
+  { level = 9, scope = "arcane" },
+  { level = 10, scope = "arcane" },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
+  { level = 1, name = "Curse of the Sea Witch 1/day", summary = "Sp: Standard action within 60 ft. inflicts Bestow Curse (Will DC 10 + class level + primary casting ability mod negates); curse is suppressed whenever victim stays >1 mile from the sea for 1 hour." },
+  { level = 2, name = "Spellcasting", summary = "Advances spells per day, spells known, and caster level in an existing arcane spellcasting class at levels 2–10 (9/10)." },
+  { level = 2, name = "Call Maelstrom", summary = "Su, 1/day (10-min casting): Conjure a whirlpool (80-ft. radius, 3d6/round damage) within 1 mile in >=50-ft.-deep water lasting 1 hour/class level." },
+  { level = 3, name = "Curse of the Sea Witch 2/day", summary = "Curse of the Sea Witch usable 2/day." },
+  { level = 4, name = "Briny Deep Summoning", summary = "Ex: Aquatic creatures you summon with Summon Monster spells gain +4 enhancement to Str and Con and +2 resistance bonus on Will saves." },
+  { level = 5, name = "Curse of the Albatross", summary = "Su, 1/day: Curse a ship within 1 mile (Will save by captain negates) with foul winds (-50% speed) and -2 morale penalty on all crew checks/saves until broken." },
+  { level = 6, name = "Major Maelstrom", summary = "Su: Call Maelstrom can produce a major whirlpool (200-ft. radius, 6d6/round damage, traps Huge ships)." },
+  { level = 7, name = "Curse of the Sea Witch 3/day", summary = "Curse of the Sea Witch usable 3/day." },
+  { level = 8, name = "Sight of the Deep", summary = "Ex: Gain Darkvision 60 ft. (or +60 ft. to existing darkvision) and see twice as far underwater, ignoring penalties from murky water." },
+  { level = 9, name = "Greater Maelstrom", summary = "Su: Call Maelstrom can produce a greater whirlpool (400-ft. radius, 10d6/round damage) whose vortex base opens a portal to the Elemental Plane of Water." },
+  { level = 10, name = "Call Phantom Ship", summary = "Su: Summon a ghostly caravel or warship crewed by undead spectral sailors loyal to your command." },
+]
+
+[[classes]]
+id = "Stormcaster"
+name = "Stormcaster"
+zh_name = "唤雷师"
+description = "10-level non-lawful arcane or divine tempest mage advancing 9/10 spellcasting while boosting [Air], [Electricity], [Sonic], and [Water] spells by +2 CL, converting slots into stunning Thunderclaps, adding stunning Thunderbolts to lightning spells, and mastering wind and storm."
+kind = "prestige"
+hit_die = 4
+max_level = 10
+attack = "half"
+fortitude = "good"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = [
+  "Concentration",
+  "TYPE.Craft",
+  "Intimidate",
+  "Jump",
+  "Knowledge (Arcana)",
+  "Knowledge (Nature)",
+  "Listen",
+  "TYPE.Profession",
+  "Spellcraft",
+  "Survival",
+]
+page = 72
+requirements = [
+  { alignment = { allowed = ["NG", "CG", "TN", "CN", "NE", "CE"] } },
+  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 4 }, { name = "Knowledge (Nature)", is_type = false, min_ranks = 4 }], min_count = 2 } },
+  { known_spell = { names = ["Gust of Wind"] } },
+  { any = [
+    { known_spell = { names = ["Call Lightning"] } },
+    { known_spell = { names = ["Lightning Bolt"] } },
+  ] },
+]
+advancement = [
+  { level = 2, scope = "any" },
+  { level = 3, scope = "any" },
+  { level = 4, scope = "any" },
+  { level = 5, scope = "any" },
+  { level = 6, scope = "any" },
+  { level = 7, scope = "any" },
+  { level = 8, scope = "any" },
+  { level = 9, scope = "any" },
+  { level = 10, scope = "any" },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
+  { level = 1, name = "Storm Spell Power", summary = "Ex: Cast all spells with the [Air], [Electricity], [Sonic], or [Water] descriptor at +2 caster level." },
+  { level = 1, name = "Thunderclap", summary = "Su: Standard action sacrifice a prepared spell or spell slot to unleash a 30-ft.-radius sonic burst dealing 1d4 sonic damage/spell level and stunning damaged foes for 1 round (Fort DC 10 + spell level + casting stat mod halves damage and negates stun; self-immune)." },
+  { level = 2, name = "Spellcasting", summary = "Advances spells per day, spells known, and caster level in an existing arcane or divine spellcasting class at levels 2–10 (9/10)." },
+  { level = 2, name = "Resistance to Electricity 10", summary = "Ex: Gain resistance to electricity 10." },
+  { level = 3, name = "Shield of Winds 1/day", summary = "Sp: Immediate action surround your space with a Wind Wall effect for 1 round (1/day at L3, 2/day at L6, 3/day at L9)." },
+  { level = 4, name = "Eye of the Storm (Self)", summary = "Ex: Ignore ranged attack roll and Listen check penalties from high winds." },
+  { level = 5, name = "Thunderbolt", summary = "Ex: Any spell you cast that deals electricity damage also deals +1 sonic damage per spell level and stuns damaged creatures for 1 round (Fort save at the spell's DC negates stun)." },
+  { level = 6, name = "Shield of Winds 2/day", summary = "Shield of Winds usable 2/day." },
+  { level = 7, name = "Resistance to Sonic 10", summary = "Ex: Gain resistance to sonic 10." },
+  { level = 8, name = "Call Storm & Eye of the Storm (Allies 30 ft.)", summary = "Sp/Ex: 1/week cast Control Weather (windstorm, thunderstorm, or hurricane-force winds only, as a Druid); free action share Eye of the Storm with any number of allies within 30 ft." },
+  { level = 9, name = "Shield of Winds 3/day", summary = "Shield of Winds usable 3/day." },
+  { level = 10, name = "Lord of the Storm", summary = "Su: Electricity and sonic resistance rise to 30; gain immunity to being checked, knocked down, or blown away by natural or magical winds, plus +2 competence on saves vs. [Air] and [Water] spells." },
+]
+
+[[classes]]
+id = "Wavekeeper"
+name = "Wavekeeper"
+zh_name = "守浪者"
+description = "10-level neutral divine guardian of the primal seas advancing 9/10 divine spellcasting and aquatic animal companions while gaining a sea domain, amphibious breathing, Wave Master blasts, Current Mastery, Water Elemental Wild Shape, and Call of the Abyss."
+kind = "prestige"
+hit_die = 8
+max_level = 10
+attack = "three_quarter"
+fortitude = "good"
+reflex = "poor"
+will = "good"
+skill_points = 4
+class_skills = [
+  "Balance",
+  "Climb",
+  "Concentration",
+  "Handle Animal",
+  "Heal",
+  "Knowledge (Geography)",
+  "Knowledge (Nature)",
+  "Listen",
+  "TYPE.Profession",
+  "Spot",
+  "Survival",
+  "Swim",
+]
+page = 76
+requirements = [
+  { alignment = { allowed = ["NG", "LN", "TN", "CN", "NE"] } },
+  { total_bab = { min = 4 } },
+  { skill_ranks = { specs = [{ name = "Survival", is_type = false, min_ranks = 8 }, { name = "Swim", is_type = false, min_ranks = 5 }], min_count = 2 } },
+  { spell_type = { specs = [{ spell_type = "Divine", min_level = 1 }], count = 1 } },
+  { any = [
+    { special_ability = { prefixes = ["Animal Companion"], min_count = 1 } },
+    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Druid", min_level = 1 } }, { kind = "class", value = { class_id = "Ranger", min_level = 4 } }], min_count = 1 } },
+  ] },
+]
+advancement = [
+  { level = 2, scope = "divine" },
+  { level = 3, scope = "divine" },
+  { level = 4, scope = "divine" },
+  { level = 5, scope = "divine" },
+  { level = 6, scope = "divine" },
+  { level = 7, scope = "divine" },
+  { level = 8, scope = "divine" },
+  { level = 9, scope = "divine" },
+  { level = 10, scope = "divine" },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
+  { level = 1, name = "Masterful Swimmer", summary = "Ex: Gain a 20-ft. swim speed (+8 racial Swim, take 10, run straight), or increase an existing natural swim speed by +10 ft." },
+  { level = 1, name = "Mysteries of the Sea", summary = "Select one domain from Blackwater, Ocean, Storm, or Water: gain its granted power and add its spells to your divine spell list." },
+  { level = 2, name = "Spellcasting", summary = "Advances spells per day, spells known (if applicable), and caster level in an existing divine spellcasting class at levels 2–10 (9/10)." },
+  { level = 2, name = "Beast of the Sea", summary = "Ex: Add (Wavekeeper level - 1) to effective Druid level for your aquatic or swim-speed animal companion." },
+  { level = 2, name = "Wave Master", summary = "Su: Standard action within 30 ft. (requires water source) deals 1d6/class level nonlethal bludgeoning damage (Ref DC 10 + class level + Wis mod half) or performs a water bull rush at +(8 + class level), usable Wis mod/day (min 1)." },
+  { level = 3, name = "Mastery of Breath", summary = "Ex: Become permanently amphibious, breathing water and air interchangeably." },
+  { level = 4, name = "Voice of the Storm", summary = "Ex: Speak and cast verbal spells clearly underwater and through winds of any strength; allies within 60 ft. hear you without Listen penalties." },
+  { level = 5, name = "Current Mastery (10 ft.)", summary = "Su: Concentrate to alter water currents within 100 ft./level by up to 10 ft./round (1 mph), aiding or hindering vessels and swimmers." },
+  { level = 6, name = "Body of Water", summary = "Ex: Gain immunity to deep-ocean pressure damage and +4 bonus on Fortitude saves against inhaled/ingested aquatic toxins and cold water." },
+  { level = 7, name = "Wave Form 1/day", summary = "Su: Wild Shape into a Small, Medium, or Large Water Elemental 1/day for up to 1 hour/class level (or +1/day elemental Wild Shape if already possessed)." },
+  { level = 8, name = "Cleanse Water", summary = "Sp, 3/day: Purify up to 10 cu. ft./level of polluted, poisoned, or magically tainted water (dispelling Blackwater Taint/Dark Tide at CL = character level)." },
+  { level = 9, name = "Fog Sight", summary = "Ex: See normally through natural and magical fog, mist, rain, spray, and murky water (ignoring concealment from Obscuring Mist, Fog Cloud, and Turbidity)." },
+  { level = 10, name = "Call of the Abyss & Current Mastery (20 ft.)", summary = "Sp/Su: 1/day summon an Elder Water Elemental (CL 17th) from a large body of water for 1 min/level; Current Mastery shift increases to 20 ft./round (2 mph)." },
+]
+[classes.magic]
+entry_states = ["Animal companion must have the aquatic subtype or a natural swim speed"]

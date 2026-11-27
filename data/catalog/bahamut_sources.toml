@@ -612,7 +612,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/cityscape/_cityscape.pcc"
 lst_files = 9
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "complete_adventurer"
@@ -732,7 +732,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/drow_of_the_underdark/_drow_of_the_underdark.pcc"
 lst_files = 4
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "dungeon_masters_guide_2"
@@ -802,7 +802,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/frostburn/_frostburn.pcc"
 lst_files = 9
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "heroes_of_horror"
@@ -912,7 +912,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/races_of_destiny/_races_of_destiny.pcc"
 lst_files = 7
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "races_of_stone"
@@ -922,7 +922,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/races_of_stone/_races_of_stone.pcc"
 lst_files = 10
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "races_of_the_dragon"
@@ -932,7 +932,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/races_of_the_dragon/_races_of_the_dragon.pcc"
 lst_files = 10
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "races_of_the_wild"
@@ -942,7 +942,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/races_of_the_wild/_races_of_the_wild.pcc"
 lst_files = 9
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "sandstorm"
@@ -952,7 +952,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/sandstorm/_sandstorm.pcc"
 lst_files = 7
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "savage_species"
@@ -982,7 +982,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/stormwrack/_stormwrack.pcc"
 lst_files = 11
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "sword_fist"

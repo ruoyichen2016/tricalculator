@@ -59,6 +59,15 @@ fn wotc_official_profile_prioritizes_official_tiers_migrates_30e_and_preserves_v
         "heroes_of_horror",
         "book_of_exalted_deeds",
         "dungeonscape",
+        "races_of_stone",
+        "races_of_destiny",
+        "races_of_the_wild",
+        "races_of_the_dragon",
+        "frostburn",
+        "sandstorm",
+        "stormwrack",
+        "cityscape",
+        "drow_of_the_underdark",
     ] {
         assert!(
             pack.books.iter().any(|b| {
