@@ -77,6 +77,15 @@ fn wotc_official_profile_prioritizes_official_tiers_migrates_30e_and_preserves_v
         "dungeon_masters_guide_2",
         "epic_level_handbook",
         "fiend_folio",
+        "monster_manual_2",
+        "monster_manual_3",
+        "monster_manual_4",
+        "eberron_campaign_setting",
+        "races_of_eberron",
+        "secrets_of_sarlona",
+        "oriental_adventures",
+        "dragonlance",
+        "ghostwalk",
     ] {
         assert!(
             pack.books.iter().any(|b| {

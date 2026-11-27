@@ -268,7 +268,7 @@ tier = "wotc_setting"
 setting = "Dragonlance"
 bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/dragonlance/campaign/_dragonlance.pcc"
 lst_files = 12
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "towers_of_high_sorcery"
@@ -290,7 +290,7 @@ tier = "wotc_setting"
 setting = "Eberron"
 bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/eberron/campaign/_eberron_campaign_setting.pcc"
 lst_files = 11
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "races_of_eberron"
@@ -301,7 +301,7 @@ tier = "wotc_setting"
 setting = "Eberron"
 bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/eberron/races_of_eberron/_races_of_eberron.pcc"
 lst_files = 3
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "secrets_of_sarlona"
@@ -312,7 +312,7 @@ tier = "wotc_setting"
 setting = "Eberron"
 bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/eberron/secrets_of_sarlona/_secrets_of_sarlona.pcc"
 lst_files = 1
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "city_of_the_spider_queen"
@@ -510,7 +510,7 @@ tier = "wotc_setting"
 setting = "Ghostwalk"
 bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/ghostwalk/_ghostwalk.pcc"
 lst_files = 12
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "oriental_adventures"
@@ -521,7 +521,7 @@ tier = "wotc_setting"
 setting = "Oriental Adventures"
 bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/oriental_adventures/oriental_adventures/_oriental_adventures.pcc"
 lst_files = 9
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "core_books"
@@ -872,7 +872,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/monster_manual_2/_monster_manual_2.pcc"
 lst_files = 14
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "monster_manual_3"
@@ -882,7 +882,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/monster_manual_3/_monster_manual_3.pcc"
 lst_files = 8
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "monster_manual_4"
@@ -892,7 +892,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/monster_manual_4/monster_manual_4.pcc"
 lst_files = 2
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "players_handbook_2"
