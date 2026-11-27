@@ -164,7 +164,7 @@ edition = "3.5e"
 tier = "dragon_magazine"
 bahamut_pcc = "data/35e/paizo/dragon_magazine/311/dm311.pcc"
 lst_files = 1
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "dm313"
@@ -174,7 +174,7 @@ edition = "3.5e"
 tier = "dragon_magazine"
 bahamut_pcc = "data/35e/paizo/dragon_magazine/313/dm313.pcc"
 lst_files = 2
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "dm336"
@@ -184,7 +184,7 @@ edition = "3.5e"
 tier = "dragon_magazine"
 bahamut_pcc = "data/35e/paizo/dragon_magazine/336/dm336.pcc"
 lst_files = 4
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "dm358"
@@ -194,7 +194,7 @@ edition = "3.5e"
 tier = "dragon_magazine"
 bahamut_pcc = "data/35e/paizo/dragon_magazine/358/dm358.pcc"
 lst_files = 3
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "dragon_magazine"
@@ -602,7 +602,7 @@ edition = "3.0e_adapted"
 tier = "wotc_legacy"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/book_of_vile_darkness/_book_of_vile_darkness.pcc"
 lst_files = 13
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "cityscape"
@@ -1158,7 +1158,7 @@ edition = "3.0e"
 tier = "wotc_legacy"
 bahamut_pcc = "data/3e/wizards_of_the_coast/core/dungeon_masters_guide/_dungeon_masters_guide.pcc"
 lst_files = 9
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "mm_30e"
@@ -1168,7 +1168,7 @@ edition = "3.0e"
 tier = "wotc_legacy"
 bahamut_pcc = "data/3e/wizards_of_the_coast/core/monster_manual/_monster_manual.pcc"
 lst_files = 11
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "phb_30e"
@@ -1178,7 +1178,7 @@ edition = "3.0e"
 tier = "wotc_legacy"
 bahamut_pcc = "data/3e/wizards_of_the_coast/core/players_handbook/_players_handbook.pcc"
 lst_files = 15
-stage = "in_progress"
+stage = "rewritten"
 
 [[books]]
 id = "universal_rules_30e"

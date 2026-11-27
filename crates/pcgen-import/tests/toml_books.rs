@@ -102,6 +102,14 @@ fn wotc_official_profile_prioritizes_official_tiers_migrates_30e_and_preserves_v
         "spellbook_archive",
         "the_minds_eye",
         "dragon_compendium_1",
+        "dm311",
+        "dm313",
+        "dm336",
+        "dm358",
+        "phb_30e",
+        "dmg_30e",
+        "mm_30e",
+        "book_of_vile_darkness",
     ] {
         assert!(
             pack.books.iter().any(|b| {
@@ -110,16 +118,6 @@ fn wotc_official_profile_prioritizes_official_tiers_migrates_30e_and_preserves_v
                     && b.authored_entities > 0
             }),
             "expected Core/Compendium book {complete_id} to be RewriteStage::Rewritten with authored entities"
-        );
-    }
-    for partial_id in ["phb_30e"] {
-        assert!(
-            pack.books.iter().any(|b| {
-                b.id == partial_id
-                    && b.stage == RewriteStage::InProgress
-                    && b.authored_entities > 0
-            }),
-            "expected partial starter book {partial_id} to be RewriteStage::InProgress with authored entities"
         );
     }
     assert_eq!(
