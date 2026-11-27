@@ -1,0 +1,490 @@
+format = "gladius.module"
+
+# ==============================================================================
+# Tome of Battle — Chapter 5: Prestige Classes (pp. 95–130)
+# ==============================================================================
+
+[[classes]]
+id = "Bloodclaw Master"
+name = "Bloodclaw Master"
+zh_name = "血爪大师"
+description = "5-level feral Tiger Claw dual-wielder gaining tiger Shifting, full off-hand Strength damage, zero TWF penalty with daggers/Tiger Claw weapons, two-weapon Pouncing Strike, and Rending Claws."
+kind = "prestige"
+hit_die = 12
+max_level = 5
+attack = "three_quarter"
+fortitude = "good"
+reflex = "good"
+will = "poor"
+skill_points = 2
+class_skills = [
+  "Balance",
+  "Climb",
+  "Handle Animal",
+  "Hide",
+  "Jump",
+  "Knowledge (Nature)",
+  "Listen",
+  "Martial Lore",
+  "Move Silently",
+  "Spot",
+  "Survival",
+]
+requirements = [
+  { skill_ranks = { specs = [{ name = "Jump", is_type = false, min_ranks = 9 }], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Multiattack" }, { kind = "name", value = "Two-Weapon Fighting" }], excluded = [], min_count = 1 } },
+]
+page = 96
+features = [
+  { level = 1, name = "Shifting 1/day & Claws of the Beast", summary = "Req: Know 3 Tiger Claw maneuvers. Advances full Initiator Level (+1 Tiger Claw maneuver at 1st/3rd/5th, +1 readied at 3rd). Shifting (Su, free action, 1/day, Con mod + class level rounds): +2 Str and two 1d4 primary claws (+1/day at 3rd and 5th). Claws of the Beast: add full Str bonus to off-hand damage when dual-wielding daggers or Tiger Claw weapons." },
+  { level = 2, name = "Superior Two-Weapon Fighting & Tiger Claw Synergy (Stance)", summary = "Ignore -2 TWF attack penalty when dual-wielding daggers or Tiger Claw weapons; while in a Tiger Claw stance, choose +1 dodge AC or +10 ft. base speed." },
+  { level = 3, name = "Pouncing Strike, Low-Light Vision & Shifting 2/day", summary = "Expend 1 readied Tiger Claw strike to attack with both wielded weapons at highest BAB as a standard action or at the end of a charge; gain low-light vision and 2nd daily Shifting." },
+  { level = 4, name = "Tiger Claw Synergy (Strike)", summary = "+1 bonus on attack rolls made as part of any Tiger Claw strike." },
+  { level = 5, name = "Rending Claws, Scent & Shifting 3/day", summary = "While Shifting, expend 1 readied Tiger Claw boost when hitting the same foe with two daggers/Tiger Claw weapons in 1 round to deal +2d6 rend damage; gain Scent and 3rd daily Shifting." },
+]
+[classes.magic.martial]
+disciplines = ["Tiger Claw"]
+prestige = true
+[classes.magic.martial.levels]
+"1" = { known = 1, readied = 0, stances = 0 }
+"2" = { known = 0, readied = 0, stances = 0 }
+"3" = { known = 1, readied = 1, stances = 0 }
+"4" = { known = 0, readied = 0, stances = 0 }
+"5" = { known = 1, readied = 0, stances = 0 }
+
+[[classes]]
+id = "Bloodstorm Blade"
+name = "Bloodstorm Blade"
+zh_name = "血岚剑客"
+description = "10-level d12 full-BAB Iron Heart thrown-weapon specialist hurling melee weapons as melee strikes with instant free-action ricochets, multi-target rebounds, and Blade Storm."
+kind = "prestige"
+hit_die = 12
+max_level = 10
+attack = "full"
+fortitude = "good"
+reflex = "poor"
+will = "poor"
+skill_points = 4
+class_skills = [
+  "Balance",
+  "Concentration",
+  "Craft (Alchemy)",
+  "Craft (Armorsmithing)",
+  "Craft (Weaponsmithing)",
+  "Intimidate",
+  "Jump",
+  "Martial Lore",
+  "Spot",
+  "Tumble",
+]
+requirements = [
+  { skill_ranks = { specs = [{ name = "Balance", is_type = false, min_ranks = 8 }], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Point Blank Shot" }], excluded = [], min_count = 1 } },
+]
+feat_pools = [
+  { id = "bloodstorm_blade_bonus", name = "Bloodstorm Blade Fighter Bonus Feat", levels = [3, 6, 9], allowed_types = ["Fighter"], allowed_feats = [] },
+]
+page = 100
+features = [
+  { level = 1, name = "Throw Anything, Returning Attacks & Weapon Aptitude", summary = "Req: Know 1 Iron Heart strike and 1 Iron Heart stance. Gain Throw Anything as bonus feat. Expend 1 readied Iron Heart strike to grant thrown weapon returning property. Qualify for Fighter feats at Warblade + Bloodstorm Blade level - 2 and rebind weapon-specific feats with 1 hour practice." },
+  { level = 2, name = "Martial Throw & Thunderous Throw", summary = "Initiate single-creature Iron Heart strikes with thrown weapons; swift action treats thrown attacks this turn as melee attacks (using Str to hit, 1.5x Str two-handed, and Power Attack)." },
+  { level = 3, name = "Bonus Fighter Feat", summary = "Select a Fighter bonus feat (and at 6th and 9th)." },
+  { level = 4, name = "Lightning Ricochet", summary = "Thrown weapons bounce back immediately after each attack on your turn (catch as free action, enabling full attacks with one weapon)." },
+  { level = 5, name = "Blood Wind Ricochet", summary = "Full-round action expending 1 readied Iron Heart strike: full-attack separate targets with a thrown weapon, measuring range/cover from each previous target struck." },
+  { level = 6, name = "Bonus Fighter Feat", summary = "Second Fighter bonus feat." },
+  { level = 7, name = "Eye of the Storm", summary = "Forgo Iron Heart stance benefit (swift action, max 10-ft. move/turn): +4 dodge AC vs. ranged attacks, +2 competence Reflex, and swift melee counterattack vs. AoOs provoked by ranged attacks." },
+  { level = 8, name = "Blood Rain", summary = "Forgo Iron Heart stance benefit (swift action): living foes damaged by your thrown or melee attacks bleed for 3 HP/round until stance ends or healed (DC 15 Heal or magical healing)." },
+  { level = 9, name = "Bonus Fighter Feat", summary = "Third Fighter bonus feat." },
+  { level = 10, name = "Blade Storm", summary = "Full-round action expending 1 readied Iron Heart strike: make one thrown attack at highest BAB against every desired target in range." },
+]
+[classes.magic]
+bonus_feats = [
+  { level = 1, feat = "Throw Anything" },
+]
+
+[[classes]]
+id = "Deepstone Sentinel"
+name = "Deepstone Sentinel"
+zh_name = "深石卫士"
+description = "5-level dwarven Stone Dragon earth-shaper raising difficult-terrain pillars, dual-running Stone Dragon stances, petrifying foes' footing, and unleashing 60-ft. localized earthquakes."
+kind = "prestige"
+hit_die = 10
+max_level = 5
+attack = "three_quarter"
+fortitude = "good"
+reflex = "poor"
+will = "poor"
+skill_points = 2
+class_skills = [
+  "Balance",
+  "Concentration",
+  "Craft (Alchemy)",
+  "Craft (Armorsmithing)",
+  "Craft (Weaponsmithing)",
+  "Intimidate",
+  "Knowledge (Dungeoneering)",
+  "Listen",
+  "Martial Lore",
+  "Spot",
+]
+requirements = [
+  { race_matches = { specs = [{ kind = "name", value = "Dwarf" }, { kind = "subtype", value = "Dwarf" }], min_count = 1 } },
+  { total_bab = { min = 10 } },
+  { skill_ranks = { specs = [{ name = "Balance", is_type = false, min_ranks = 13 }], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Power Attack" }, { kind = "name", value = "Stone Power" }], excluded = [], min_count = 1 } },
+]
+page = 105
+features = [
+  { level = 1, name = "Mountain Fortress Stance & Passwall", summary = "Req: Know 2 Stone Dragon maneuvers and 1 Stone Dragon stance. Advances full Initiator Level (+1 Stone Dragon maneuver at 1st/3rd/5th, +1 readied at 3rd). Swift action forgoes Stone Dragon stance to raise 5-ft. rock pillar under your space and buckle adjacent squares into difficult terrain (DC 10 Balance to enter/leave or fall prone; ends if moving >5 ft.). Passwall SLA 1/day per class level (CL = class level)." },
+  { level = 2, name = "Crashing Mountain Juggernaut", summary = "Full-round action ending Mountain Fortress Stance: adjacent foes make DC 15 Balance checks (ignoring stability/extra legs) or fall prone, plus charge an enemy for +2d6 momentum damage." },
+  { level = 3, name = "Indomitable Redoubt", summary = "Maintain one additional Stone Dragon stance simultaneously while in Mountain Fortress Stance." },
+  { level = 4, name = "Stone Curse & Dragon's Tooth", summary = "Stone Curse (Su, immediate action on melee hit): Will DC 10 + 1/2 character level + Str mod or non-fly speeds drop to 0 ft. for 1 round. Dragon's Tooth (Su, standard action): raise a 5- or 10-ft. stone pillar within 60 ft. (Ref DC 10 + 1/2 character level + Str mod or knocked prone)." },
+  { level = 5, name = "Awaken the Stone Dragon", summary = "Su, 1/encounter swift action: 60-ft.-radius tremor deals 12d6 damage and knocks enemies prone (Ref DC 10 + 1/2 character level + Str mod for half damage and remain standing; stability does not apply)." },
+]
+[classes.magic.martial]
+disciplines = ["Stone Dragon"]
+prestige = true
+[classes.magic.martial.levels]
+"1" = { known = 1, readied = 0, stances = 0 }
+"2" = { known = 0, readied = 0, stances = 0 }
+"3" = { known = 1, readied = 1, stances = 0 }
+"4" = { known = 0, readied = 0, stances = 0 }
+"5" = { known = 1, readied = 0, stances = 0 }
+
+[[classes]]
+id = "Eternal Blade"
+name = "Eternal Blade"
+zh_name = "永恒剑咏"
+description = "10-level elven full-BAB martial paragon bonded to an ancestral Blade Guide granting Int-based combat insights, DR-bypassing Guided Strike, and immediate-turn Island in Time."
+kind = "prestige"
+hit_die = 10
+max_level = 10
+attack = "full"
+fortitude = "good"
+reflex = "poor"
+will = "poor"
+skill_points = 2
+class_skills = [
+  "Climb",
+  "Concentration",
+  "Diplomacy",
+  "Handle Animal",
+  "Intimidate",
+  "Jump",
+  "Martial Lore",
+  "Ride",
+  "Sense Motive",
+  "Tumble",
+]
+requirements = [
+  { race_matches = { specs = [{ kind = "name", value = "Elf" }, { kind = "subtype", value = "Elf" }], min_count = 1 } },
+  { total_bab = { min = 10 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Weapon Focus" }, { kind = "type", value = "WeaponFocus" }], excluded = [], min_count = 1 } },
+]
+page = 109
+features = [
+  { level = 1, name = "Blade Guide & Eternal Training 1/day", summary = "Req: Know 2 Devoted Spirit or Diamond Mind maneuvers. Advances full Initiator Level (+1 maneuver at odd levels, +1 readied at 3rd/6th/9th, +1 stance at 5th). Fine incorporeal spirit companion (AC 18, HP = yours, fly 30 ft. perfect; reforms in 1d6 rounds). Eternal Training 1/day (+1/day at 3rd/5th/7th/9th, max 1/encounter): gain +Int insight attack/damage vs. one creature type/subtype OR temporary knowledge of 1 Diamond Mind or Devoted Spirit maneuver for the encounter." },
+  { level = 2, name = "Guided Strike", summary = "Swift action: melee attacks against one chosen foe bypass all damage reduction for the rest of your turn." },
+  { level = 3, name = "Armored Uncanny Dodge & Eternal Training 2/day", summary = "Gain Uncanny Dodge (or Improved Uncanny Dodge if already possessed) even in medium or heavy armor while Blade Guide is active; 2/day Eternal Training." },
+  { level = 4, name = "Eternal Knowledge", summary = "Blade Guide makes Knowledge checks at +Eternal Blade level + Int mod in 2 chosen Knowledge skills (+1 skill at 6th, 8th, and 10th)." },
+  { level = 5, name = "Stance Known & Eternal Training 3/day", summary = "Learn 1 new stance from Devoted Spirit, Diamond Mind, Iron Heart, or White Raven; 3/day Eternal Training." },
+  { level = 6, name = "Defensive Insight", summary = "Swift action: gain +Int dodge bonus to AC against one chosen foe until start of your next turn." },
+  { level = 7, name = "Eternal Training 4/day", summary = "Fourth daily use of Eternal Training." },
+  { level = 8, name = "Tactical Insight", summary = "Swift action: foes you hit in melee this turn take a penalty to AC equal to your Int bonus against allies' attacks for 1 round." },
+  { level = 9, name = "Eternal Training 5/day", summary = "Fifth daily use of Eternal Training." },
+  { level = 10, name = "Island in Time", summary = "1/encounter take an entire extra turn as an immediate action without changing your initiative count." },
+]
+[classes.magic.martial]
+disciplines = ["Devoted Spirit", "Diamond Mind", "Iron Heart", "White Raven"]
+prestige = true
+[classes.magic.martial.levels]
+"1" = { known = 1, readied = 0, stances = 0 }
+"2" = { known = 0, readied = 0, stances = 0 }
+"3" = { known = 1, readied = 1, stances = 0 }
+"4" = { known = 0, readied = 0, stances = 0 }
+"5" = { known = 1, readied = 0, stances = 1 }
+"6" = { known = 0, readied = 1, stances = 0 }
+"7" = { known = 1, readied = 0, stances = 0 }
+"8" = { known = 0, readied = 0, stances = 0 }
+"9" = { known = 1, readied = 1, stances = 0 }
+"10" = { known = 0, readied = 0, stances = 0 }
+
+[[classes]]
+id = "Jade Phoenix Mage"
+name = "Jade Phoenix Mage"
+zh_name = "翠凰剑法师"
+description = "10-level reincarnated full-BAB arcane/martial adept blending 8/10 arcane spellcasting with Desert Wind and Devoted Spirit maneuvers, Arcane Wrath, Strike-fueled metamagic, and Emerald Immolation."
+kind = "prestige"
+hit_die = 6
+max_level = 10
+attack = "full"
+fortitude = "good"
+reflex = "poor"
+will = "poor"
+skill_points = 2
+class_skills = [
+  "Climb",
+  "Concentration",
+  "Diplomacy",
+  "Handle Animal",
+  "Intimidate",
+  "Jump",
+  "Martial Lore",
+  "Ride",
+  "Sense Motive",
+  "Tumble",
+]
+requirements = [
+  { alignment = { allowed = ["LG", "NG", "CG", "LN", "TN", "CN"] } },
+  { skill_ranks = { specs = [
+    { name = "Concentration", is_type = false, min_ranks = 9 },
+    { name = "Knowledge (Arcana)", is_type = false, min_ranks = 2 },
+    { name = "Knowledge (History)", is_type = false, min_ranks = 2 },
+    { name = "Knowledge (Religion)", is_type = false, min_ranks = 2 },
+  ], min_count = 4 } },
+  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 2 }], count = 1 } },
+]
+advancement = [
+  { level = 2, scope = "arcane" },
+  { level = 3, scope = "arcane" },
+  { level = 4, scope = "arcane" },
+  { level = 5, scope = "arcane" },
+  { level = 7, scope = "arcane" },
+  { level = 8, scope = "arcane" },
+  { level = 9, scope = "arcane" },
+  { level = 10, scope = "arcane" },
+]
+page = 113
+features = [
+  { level = 1, name = "Arcane Wrath & Rite of Waking", summary = "Req: Know 2 maneuvers (including 1 strike) and 1 stance. Advances full Initiator Level (+1 Desert Wind/Devoted Spirit maneuver at odd levels, +1 readied at 3rd/6th/9th, +1 stance at 5th) and 8/10 arcane casting (all levels except 1st and 6th). Arcane Wrath (Su, swift action): expend arcane spell/slot for +4 attack and +1d10 damage/spell level on 1 attack before next turn. Rite of Waking: +2 on all Knowledge checks (usable untrained) and +2 saves vs. death and fear." },
+  { level = 2, name = "Mystic Phoenix Stance", summary = "Swift action forgoes active stance benefit for +1 arcane CL, +2 dodge AC, and optional spell-slot burn for DR (2 x spell level)/evil (max DR 10/evil)." },
+  { level = 4, name = "Empowering Strike", summary = "1/encounter after hitting with a martial strike, empower 1 arcane spell cast before end of next turn without slot-level increase." },
+  { level = 6, name = "Firebird Stance & Jade Phoenix Master", summary = "Swift action forgoes active stance benefit for fire resistance 10, +3 CL on [Fire] spells, and optional spell-slot burn for a 10-ft. aura dealing 1d6/spell level half-fire/half-arcane damage for 1 min (Ref DC 14 + casting stat mod half). Can perform Rite of Waking and sense nearest Jade Phoenix mage." },
+  { level = 8, name = "Quickening Strike", summary = "1/encounter after hitting with a martial strike, quicken 1 arcane spell of <=5th level cast before end of next turn without slot-level increase." },
+  { level = 10, name = "Emerald Immolation", summary = "Su, 1/week: explode in 20-ft. radius for 20d6 half-fire/half-arcane damage (Ref DC 19 + casting stat mod half; failed extraplanar foes Will DC 19 + mod or dismissed), then reform 1d6 rounds later fully healed of all HP/ability damage/conditions (dazed 1 round)." },
+]
+[classes.magic.martial]
+disciplines = ["Desert Wind", "Devoted Spirit"]
+prestige = true
+[classes.magic.martial.levels]
+"1" = { known = 1, readied = 0, stances = 0 }
+"2" = { known = 0, readied = 0, stances = 0 }
+"3" = { known = 1, readied = 1, stances = 0 }
+"4" = { known = 0, readied = 0, stances = 0 }
+"5" = { known = 1, readied = 0, stances = 1 }
+"6" = { known = 0, readied = 1, stances = 0 }
+"7" = { known = 1, readied = 0, stances = 0 }
+"8" = { known = 0, readied = 0, stances = 0 }
+"9" = { known = 1, readied = 1, stances = 0 }
+"10" = { known = 0, readied = 0, stances = 0 }
+
+[[classes]]
+id = "Master of Nine"
+name = "Master of Nine"
+zh_name = "九流宗师"
+description = "5-level grandmaster of the Sublime Way unlocking maneuvers and stances from all nine disciplines, Dual Stance, +1 maneuver save DCs, Counter Stance, and Mastery of Nine."
+kind = "prestige"
+hit_die = 8
+max_level = 5
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 6
+class_skills = [
+  "Balance",
+  "Climb",
+  "Concentration",
+  "Craft (Alchemy)",
+  "Craft (Armorsmithing)",
+  "Craft (Weaponsmithing)",
+  "Diplomacy",
+  "Hide",
+  "Intimidate",
+  "Jump",
+  "Knowledge (History)",
+  "Knowledge (Local)",
+  "Martial Lore",
+  "Sense Motive",
+  "Swim",
+  "Tumble",
+]
+requirements = [
+  { skill_ranks = { specs = [
+    { name = "Balance", is_type = false, min_ranks = 10 },
+    { name = "Concentration", is_type = false, min_ranks = 10 },
+    { name = "Diplomacy", is_type = false, min_ranks = 10 },
+    { name = "Hide", is_type = false, min_ranks = 10 },
+    { name = "Intimidate", is_type = false, min_ranks = 10 },
+    { name = "Jump", is_type = false, min_ranks = 10 },
+    { name = "Sense Motive", is_type = false, min_ranks = 10 },
+    { name = "Tumble", is_type = false, min_ranks = 10 },
+  ], min_count = 4 } },
+  { ability_requirement = { category = "FEAT", wanted = [
+    { kind = "name", value = "Adaptive Style" },
+    { kind = "name", value = "Blind-Fight" },
+    { kind = "name", value = "Dodge" },
+    { kind = "name", value = "Improved Initiative" },
+    { kind = "name", value = "Improved Unarmed Strike" },
+  ], excluded = [], min_count = 5 } },
+]
+page = 118
+features = [
+  { level = 1, name = "Sublime Maneuvers (All Nine Disciplines)", summary = "Req: Know >=1 maneuver from 6 different disciplines (Desert Wind Dodge may substitute for Dodge). Advances full Initiator Level; gains +2 maneuvers known at odd levels, +1 at even levels, +1 readied at every level, and +1 stance at 2nd and 4th from any of the 9 disciplines." },
+  { level = 2, name = "Dual Stance", summary = "Maintain two stances from different disciplines simultaneously for up to 2 rounds per class level per day (divisible freely)." },
+  { level = 3, name = "Perfect Form", summary = "+1 to the save DC of all initiated martial maneuvers." },
+  { level = 4, name = "Counter Stance", summary = "May switch stances as a free part of initiating any counter maneuver, even off-turn." },
+  { level = 5, name = "Mastery of Nine", summary = "+2 bonus on attack rolls with all strike maneuvers, plus bonus damage on strikes equal to the number of distinct disciplines among maneuvers readied at the start of the day." },
+]
+[classes.magic.martial]
+disciplines = ["Desert Wind", "Devoted Spirit", "Diamond Mind", "Iron Heart", "Setting Sun", "Shadow Hand", "Stone Dragon", "Tiger Claw", "White Raven"]
+prestige = true
+[classes.magic.martial.levels]
+"1" = { known = 2, readied = 1, stances = 0 }
+"2" = { known = 1, readied = 1, stances = 1 }
+"3" = { known = 2, readied = 1, stances = 0 }
+"4" = { known = 1, readied = 1, stances = 1 }
+"5" = { known = 2, readied = 1, stances = 0 }
+
+[[classes]]
+id = "Ruby Knight Vindicator"
+name = "Ruby Knight Vindicator"
+zh_name = "红宝石骑士肃清者"
+description = "10-level divine/martial dual-progression champion of Wee Jas combining 8/10 divine spellcasting with Devoted Spirit, Shadow Hand, Stone Dragon, and White Raven initiating and Turn-fueled Divine Impetus."
+kind = "prestige"
+hit_die = 8
+max_level = 10
+attack = "full"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 4
+class_skills = [
+  "Balance",
+  "Concentration",
+  "Craft (Alchemy)",
+  "Craft (Armorsmithing)",
+  "Craft (Weaponsmithing)",
+  "Diplomacy",
+  "Heal",
+  "Hide",
+  "Intimidate",
+  "Jump",
+  "Knowledge (History)",
+  "Knowledge (Local)",
+  "Knowledge (Religion)",
+  "Martial Lore",
+  "Profession",
+  "Ride",
+  "Sense Motive",
+  "Spellcraft",
+]
+requirements = [
+  { deity = { names = ["Wee Jas"], min_count = 1 } },
+  { skill_ranks = { specs = [
+    { name = "Hide", is_type = false, min_ranks = 4 },
+    { name = "Intimidate", is_type = false, min_ranks = 4 },
+    { name = "Knowledge (Religion)", is_type = false, min_ranks = 8 },
+  ], min_count = 3 } },
+]
+advancement = [
+  { level = 2, scope = "divine" },
+  { level = 3, scope = "divine" },
+  { level = 4, scope = "divine" },
+  { level = 5, scope = "divine" },
+  { level = 7, scope = "divine" },
+  { level = 8, scope = "divine" },
+  { level = 9, scope = "divine" },
+  { level = 10, scope = "divine" },
+]
+page = 122
+features = [
+  { level = 1, name = "Martial Maneuvers (Devoted Spirit, Shadow Hand, Stone Dragon, White Raven)", summary = "Req: Turn or Rebuke Undead, 1 Devoted Spirit maneuver, and 1 Devoted Spirit stance. Advances full Initiator Level (+1 maneuver at even levels, +1 readied at 5th/9th, +1 stance at 1st/6th) and 8/10 divine casting (all levels except 1st and 6th). Paladins may multiclass freely." },
+  { level = 2, name = "Divine Recovery", summary = "Su, swift action: expend 1 Turn/Rebuke Undead attempt to recover 1 expended maneuver (immediately granted if Crusader)." },
+  { level = 5, name = "Armored Stealth", summary = "Take no armor check penalty on Hide checks." },
+  { level = 7, name = "Divine Impetus", summary = "Su: expend 1 Turn/Rebuke Undead attempt to gain 1 additional swift action this round." },
+  { level = 9, name = "Divine Fury", summary = "Su, free action: expend 1 Turn/Rebuke Undead attempt for +4 sacred (or profane if evil) bonus to attack and +1d10 damage on 1 martial strike this turn." },
+]
+[classes.magic.martial]
+disciplines = ["Devoted Spirit", "Shadow Hand", "Stone Dragon", "White Raven"]
+prestige = true
+[classes.magic.martial.levels]
+"1" = { known = 0, readied = 0, stances = 1 }
+"2" = { known = 1, readied = 0, stances = 0 }
+"3" = { known = 0, readied = 0, stances = 0 }
+"4" = { known = 1, readied = 0, stances = 0 }
+"5" = { known = 0, readied = 1, stances = 0 }
+"6" = { known = 1, readied = 0, stances = 1 }
+"7" = { known = 0, readied = 0, stances = 0 }
+"8" = { known = 1, readied = 0, stances = 0 }
+"9" = { known = 0, readied = 1, stances = 0 }
+"10" = { known = 1, readied = 0, stances = 0 }
+
+[[classes]]
+id = "Shadow Sun Ninja"
+name = "Shadow Sun Ninja"
+zh_name = "影日忍者"
+description = "10-level good-aligned Monk/Swordsage ascetic balancing Setting Sun and Shadow Hand ki to cycle negative-energy strikes into positive healing, blinding light bursts, and shadow form."
+kind = "prestige"
+hit_die = 8
+max_level = 10
+attack = "three_quarter"
+fortitude = "good"
+reflex = "good"
+will = "good"
+skill_points = 4
+class_skills = [
+  "Balance",
+  "Climb",
+  "Concentration",
+  "Craft (Alchemy)",
+  "Craft (Armorsmithing)",
+  "Craft (Weaponsmithing)",
+  "Diplomacy",
+  "Escape Artist",
+  "Hide",
+  "Jump",
+  "Knowledge (Arcana)",
+  "Knowledge (Religion)",
+  "Knowledge (The Planes)",
+  "Listen",
+  "Martial Lore",
+  "Move Silently",
+  "Perform (Oratory)",
+  "Perform (String Instruments)",
+  "Profession",
+  "Sense Motive",
+  "Spot",
+  "Swim",
+  "Tumble",
+]
+requirements = [
+  { alignment = { allowed = ["LG", "NG", "CG"] } },
+  { total_bab = { min = 3 } },
+  { skill_ranks = { specs = [{ name = "Hide", is_type = false, min_ranks = 8 }], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Improved Unarmed Strike" }], excluded = [], min_count = 1 } },
+]
+page = 126
+features = [
+  { level = 1, name = "Monk Abilities & Touch of the Shadow Sun", summary = "Req: Know 1 Setting Sun maneuver, 1 Shadow Hand maneuver, and >=1 2nd-level Setting Sun or Shadow Hand maneuver. Stacks with Monk for AC bonus, unarmed damage, speed, flurry penalty, and Stunning Fist uses/day. Touch of the Shadow Sun (Su): standard melee touch deals unarmed + Wis mod negative energy damage; next round discharge equal positive healing via standard touch (swift on willing target)." },
+  { level = 2, name = "Flame of the Shadow Sun", summary = "Su, immediate action: gain cold resistance 10 until start of next turn; if cold damage is reduced, hurl a 60-ft. ranged touch fire bolt for 2d6 fire damage as a swift action next turn." },
+  { level = 4, name = "Light within Darkness", summary = "Su: melee attack on the round after a successful Hide check forces foes within 60 ft. who failed to spot you to pass Fort DC 10 + 1/2 character level + Wis mod or be blinded 1 round." },
+  { level = 5, name = "Darkness within Light & Stance Known", summary = "Su: while willfully or magically blinded, ignore blindness penalties vs. blinded foes and gain +4 melee attack/damage and +2 Stunning Fist DC against them; learn 1 Setting Sun or Shadow Hand stance." },
+  { level = 7, name = "Void of the Shadow Sun", summary = "Su, swift action: +2 deflection AC until start of next turn; if hit anyway, unleash a 30-ft.-radius burst of 8d6 cold damage (Fort DC 10 + 1/2 character level + Wis mod half) as a standard action next round." },
+  { level = 8, name = "Child of Shadow and Light", summary = "Su, swift action forgoes Setting Sun/Shadow Hand stance benefit to project alternating 60-ft. bursts each round (9th-level light dazzling enemies vs. 9th-level total darkness)." },
+  { level = 10, name = "Balance of Light and Dark", summary = "Su, 1/day swift action (1 min): shadow form grants immunity to crits/mind-affecting/death/energy drain/poison, +8 Hide, +4 attack in darkness, negative energy heals, and unarmed hits optionally bestow 1 negative level (+5 HP healed each; take 1 Con damage per negative level bestowed at end, risking vampiric corruption at Con 0)." },
+]
+[classes.magic.martial]
+disciplines = ["Setting Sun", "Shadow Hand"]
+prestige = true
+[classes.magic.martial.levels]
+"1" = { known = 1, readied = 0, stances = 0 }
+"2" = { known = 0, readied = 0, stances = 0 }
+"3" = { known = 1, readied = 0, stances = 0 }
+"4" = { known = 0, readied = 0, stances = 0 }
+"5" = { known = 0, readied = 1, stances = 1 }
+"6" = { known = 1, readied = 0, stances = 0 }
+"7" = { known = 0, readied = 0, stances = 0 }
+"8" = { known = 0, readied = 0, stances = 0 }
+"9" = { known = 1, readied = 0, stances = 0 }
+"10" = { known = 0, readied = 1, stances = 0 }

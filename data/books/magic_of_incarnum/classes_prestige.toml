@@ -1,0 +1,783 @@
+format = "gladius.module"
+
+# ==============================================================================
+# Magic of Incarnum — Chapter 6: Prestige Classes (10, pp. 115–168)
+# & Chapter 3: Racial Substitution Levels (10, pp. 42–48)
+# ==============================================================================
+
+[[classes]]
+id = "Incandescent Champion"
+name = "Incandescent Champion"
+zh_name = "炽光冠军"
+description = "10-level good-aligned 3/4-BAB d10 martial incarnum prestige class channeling radiant essentia into melee damage, fast healing, shaken glances, Incarnum Overload capacity surges, incandescent rays/auras, and Outsider [Good, Native] transcendence."
+kind = "prestige"
+hit_die = 10
+max_level = 10
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = [
+  "Concentration",
+  "Craft",
+  "Heal",
+  "Intimidate",
+  "Knowledge (Arcana)",
+  "Knowledge (Religion)",
+  "Knowledge (The Planes)",
+  "Profession",
+  "Ride",
+]
+page = 115
+requirements = [
+  { alignment = { allowed = ["LG", "NG", "CG"] } },
+  { total_bab = { min = 6 } },
+  { skill_ranks = { specs = [{ name = "Concentration", is_type = false, min_ranks = 4 }], min_count = 1 } },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
+  { level = 1, name = "Essentia Pool", summary = "Adds 1 essentia at levels 1, 2, 3, 5, 6, 7, 9, and 10 (+8 total at 10th)." },
+  { level = 1, name = "Incandescent Strike", summary = "Su: Invest essentia to add +E melee damage on all melee attacks; hands shed bright light (as light) while essentia is invested." },
+  { level = 2, name = "Fast Healing", summary = "Su: Invest essentia to gain fast healing E for up to Incandescent Champion level rounds/day (also affects adjacent allies at 9th+ level)." },
+  { level = 3, name = "Unbearable Countenance", summary = "Su (Mind-Affecting, Fear): 1 move action, 30 ft., 1 foe becomes shaken for 1 round (Will DC 10 + invested essentia + Cha mod negates and grants 1-hour immunity)." },
+  { level = 4, name = "Incarnum Overload 1/day", summary = "Ex, free action for 1 round: Boost maximum essentia capacity of 1 soulmeld, incarnum feat, or essentia receptacle by +max(1, Cha mod) (2/day at 7th, 3/day at 10th)." },
+  { level = 5, name = "Incandescent Ray", summary = "Su, at will: 1 std ranged touch attack (60 ft.) dealing 1d8 damage per point of essentia invested in this ability." },
+  { level = 7, name = "Incarnum Overload 2/day", summary = "Second daily use of Incarnum Overload." },
+  { level = 8, name = "Incandescent Aura", summary = "Su: Shed daylight while essentia is invested; at start of your turn, designated adjacent foes take 1d6 damage per invested essentia (Will DC 10 + invested essentia + Cha mod half)." },
+  { level = 9, name = "Fast Healing (Allies)", summary = "Allies adjacent when you activate Fast Healing share the same fast healing rate and duration." },
+  { level = 10, name = "Incarnum Overload 3/day", summary = "Third daily use of Incarnum Overload." },
+  { level = 10, name = "Incandescent Transcendence", summary = "Su: Type becomes Outsider (Good, Native) and natural/wielded weapons overcome DR as good; 1/day 1 std become incorporeal luminous energy with Fly 60 ft. (perfect) for max(1, Cha mod) rounds (cannot attack/cast, aura remains active)." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 2, name = "Fast Healing", values = { rounds_per_day = "CLASSLEVEL" } },
+  { at_level = 4, name = "Incarnum Overload", values = { uses = "1+floor((CLASSLEVEL-4)/3)" } },
+]
+[classes.magic.incarnum]
+entry_essentia = 1
+investments = { "Incandescent Strike" = 1, "Fast Healing" = 2, "Unbearable Countenance" = 3, "Incandescent Ray" = 5, "Incandescent Aura" = 8 }
+[classes.magic.incarnum.levels]
+"1" = { essentia = 1 }
+"2" = { essentia = 2 }
+"3" = { essentia = 3 }
+"4" = { essentia = 3 }
+"5" = { essentia = 4 }
+"6" = { essentia = 5 }
+"7" = { essentia = 6 }
+"8" = { essentia = 6 }
+"9" = { essentia = 7 }
+"10" = { essentia = 8 }
+
+[[classes]]
+id = "Incarnum Blade"
+name = "Incarnum Blade"
+zh_name = "魂能剑客"
+description = "5-level full-BAB d10 martial prestige class shaping a personal weapon blademeld and binding it across all ten chakras without closing magic item body slots, culminating in Dual Chakra Binding."
+kind = "prestige"
+hit_die = 10
+max_level = 5
+attack = "full"
+fortitude = "good"
+reflex = "poor"
+will = "poor"
+skill_points = 2
+class_skills = [
+  "Climb",
+  "Concentration",
+  "Craft",
+  "Intimidate",
+  "Jump",
+  "Knowledge (Arcana)",
+  "Swim",
+]
+page = 121
+requirements = [
+  { alignment = { allowed = ["LG", "NG", "CG", "LN", "CN", "LE", "NE", "CE"] } },
+  { total_bab = { min = 5 } },
+  { skill_ranks = { specs = [{ name = "Concentration", is_type = false, min_ranks = 2 }], min_count = 1 } },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
+  { level = 1, name = "Shape Blademeld", summary = "Su: Shape a blademeld onto 1 melee weapon (counts as magic for DR, +5 hardness, +5 HP/class level, +class level on weapon saves)." },
+  { level = 1, name = "Blademeld Chakra Bind (Crown, Feet, Hands)", summary = "Su: Bind your blademeld without closing body slots — Crown: negate attacker +2 flanking bonus, +4 disarm/sunder defense & Sense Motive vs feint; Feet: +2 insight initiative & AoOs while flat-footed; Hands: +1 insight weapon damage." },
+  { level = 2, name = "Blademeld Chakra Bind (Arms, Brow, Shoulders)", summary = "Su: Unlock lesser blademeld binds — Arms: +4 insight to confirm critical threats; Brow: reroll concealment miss chance once (as Blind-Fight); Shoulders: 25% light fortification vs melee critical hits." },
+  { level = 3, name = "Blademeld Chakra Bind (Throat, Waist)", summary = "Su: Unlock greater blademeld binds — Throat: at-will 1 std 60-ft. battle shout, foes shaken 1 round (Will DC 10 + class lvl + Con mod); Waist: +10 insight vs bull rush/grapple/trip/overrun and retain Dex to AC when flat-footed." },
+  { level = 3, name = "Rebind Blademeld", summary = "Su, 1 + Con bonus/day (min 1): 1 std action (no AoO) switches which chakra(s) your blademeld is bound to." },
+  { level = 4, name = "Blademeld Chakra Bind (Heart)", summary = "Su: Heart bind grants +2 * character level bonus HP (max +40) while active." },
+  { level = 5, name = "Blademeld Chakra Bind (Soul)", summary = "Su: Soul bind aligns weapon to 1 matching alignment component (chaos/evil/good/law) for DR and deals +1d6 damage (stacks with bane/holy/etc.) vs foes with the opposed alignment subtype." },
+  { level = 5, name = "Dual Chakra Binding", summary = "Bind your blademeld to 2 chakras simultaneously (the second chakra must be from a lower Incarnum Blade tier than the first)." },
+]
+
+[[classes]]
+id = "Ironsoul Forgemaster"
+name = "Ironsoul Forgemaster"
+zh_name = "铁魂锻师"
+description = "10-level dwarven 3/4-BAB d8 artisan-warrior prestige class advancing 9/10 meldshaping while bonding self-crafted shields (energy resistance), armor (stacking DR/—), and weapons (+2E insight damage and daze)."
+kind = "prestige"
+hit_die = 8
+max_level = 10
+attack = "three_quarter"
+fortitude = "good"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = [
+  "Appraise",
+  "Concentration",
+  "Craft",
+  "Diplomacy",
+  "Knowledge (Arcana)",
+  "Knowledge (Dungeoneering)",
+  "Knowledge (Religion)",
+  "Profession",
+  "Sense Motive",
+  "Spellcraft",
+]
+page = 126
+requirements = [
+  { alignment = { allowed = ["LG", "NG", "CG", "LN", "TN", "CN"] } },
+  { race_matches = { specs = [{ kind = "name", value = "Dwarf" }, { kind = "pattern", value = "Dwarf%" }, { kind = "subtype", value = "Dwarf" }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Craft (Armorsmithing)", is_type = false, min_ranks = 8 }, { name = "Craft (Weaponsmithing)", is_type = false, min_ranks = 8 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 2 }], min_count = 1 } },
+]
+effects = [
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Ironsoul Forgemaster", min_level = 2 } }], min_count = 1 } }, action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "craft_magic_arms_and_armor" }, ignore_prerequisites = true }, source = { source = "Magic of Incarnum, p.127", reason = "Secrets of the Forge bonus feat" } },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
+  { level = 1, name = "Shield Bond", summary = "Su: Invest essentia in a self-crafted shield while wielding it for defense to gain resistance 5 * E to acid, cold, electricity, fire, and sonic." },
+  { level = 2, name = "Meldshaping", summary = "Advances meldshaper level, soulmelds shaped, chakra binds, and essentia pool in an existing meldshaping class at levels 2nd–10th (9/10)." },
+  { level = 2, name = "Secrets of the Forge", summary = "Ex: Gain Craft Magic Arms and Armor as a bonus feat; effective caster level for crafting magic arms and armor equals 3 * Ironsoul Forgemaster level (stacks with other CL)." },
+  { level = 3, name = "Forge Lore", summary = "Ex: +Ironsoul Forgemaster level insight bonus on Craft (Armorsmithing) and Craft (Weaponsmithing) checks." },
+  { level = 4, name = "Chakra Bind (Arms)", summary = "Unlock binding soulmelds and magic items to the arms chakra." },
+  { level = 5, name = "Armor Bond", summary = "Su: Invest essentia in self-crafted worn armor to gain DR E/— (stacks with inherent DR/— of the armor such as adamantine)." },
+  { level = 6, name = "Chakra Bind (Waist)", summary = "Unlock binding soulmelds and magic items to the waist chakra." },
+  { level = 8, name = "Chakra Bind (Shoulders)", summary = "Unlock binding soulmelds and magic items to the shoulders chakra." },
+  { level = 9, name = "Weapon Bond", summary = "Su: Invest essentia in a self-crafted wielded weapon for +2 * E insight bonus on weapon damage rolls; if E >= 1, living targets hit must make Fort DC 10 + E + Con mod or be dazed 1 round." },
+  { level = 10, name = "Chakra Bind (Heart)", summary = "Unlock binding soulmelds and magic items to the heart chakra." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 2, name = "Secrets of the Forge", values = { craft_cl = "3*CLASSLEVEL" } },
+  { at_level = 3, name = "Forge Lore", values = { craft_bonus = "CLASSLEVEL" } },
+]
+[classes.magic.incarnum]
+investments = { "Shield Bond" = 1, "Armor Bond" = 5, "Weapon Bond" = 9 }
+[classes.magic.incarnum.levels]
+"1" = { essentia = 0 }
+"2" = { essentia = 0 }
+"3" = { essentia = 0 }
+"4" = { essentia = 0 }
+"5" = { essentia = 0 }
+"6" = { essentia = 0 }
+"7" = { essentia = 0 }
+"8" = { essentia = 0 }
+"9" = { essentia = 0 }
+"10" = { essentia = 0 }
+
+[[classes]]
+id = "Necrocarnate"
+name = "Necrocarnate"
+zh_name = "死魂使"
+description = "13-level evil half-BAB d6 necrocarnum specialist advancing meldshaper level 13/13, unlocking all chakras through Soul, adding +4 soulmelds and +3 chakra binds, harvesting essentia from corpses/deaths, and commanding multiple necrocarnum zombies."
+kind = "prestige"
+hit_die = 6
+max_level = 13
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = [
+  "Bluff",
+  "Concentration",
+  "Craft",
+  "Intimidate",
+  "Knowledge (Arcana)",
+  "Knowledge (Religion)",
+  "Knowledge (The Planes)",
+  "Profession",
+  "Spellcraft",
+]
+page = 132
+requirements = [
+  { alignment = { allowed = ["LE", "NE", "CE"] } },
+  { skill_ranks = { specs = [
+    { name = "Knowledge (Arcana)", is_type = false, min_ranks = 5 },
+    { name = "Knowledge (Religion)", is_type = false, min_ranks = 5 },
+    { name = "Spellcraft", is_type = false, min_ranks = 10 },
+  ], min_count = 3 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Necrocarnum Acolyte" }], excluded = [], min_count = 1 } },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
+  { level = 1, name = "Improved Meldshaper Level", summary = "Increases meldshaper level in an existing meldshaping class at every Necrocarnate level (1st–13th)." },
+  { level = 1, name = "Harvest Soul", summary = "Su: 1-minute ritual (full-round action provoking AoO at 10th+) on a corpse dead <= 1 hr/lvl grants ceil(Necrocarnate level / 2) essentia for 24 hours (1 use/corpse)." },
+  { level = 2, name = "Necrocarnum Soulshield", summary = "Su, floor(Necrocarnate level / 2)/day: Gain profane bonus on all saves equal to the number of necrocarnum soulmelds currently shaped." },
+  { level = 3, name = "Chakra Binds (Arms, Brow, Shoulders)", summary = "Unlock binding soulmelds and magic items to lesser chakras (arms, brow, shoulders)." },
+  { level = 4, name = "Extra Chakra Bind (+1) & Extra Soulmeld (+1)", summary = "Increase maximum active chakra binds by +1 and maximum shaped soulmelds by +1." },
+  { level = 5, name = "Essentia Trap", summary = "Su, immediate action (1/round) within 100 ft. & line of sight within 1 round of a creature's death: Gain floor(dead creature's level / 2) essentia (investable immediately) until end of your next turn." },
+  { level = 6, name = "Necrocarnum Zombie Master", summary = "Ex: Take half normal HP damage (min 1) when animating a necrocarnum zombie via Necrocarnum Circlet." },
+  { level = 7, name = "Extra Soulmeld (+2)", summary = "Maximum shaped soulmelds increases by an additional +1 (+2 total)." },
+  { level = 8, name = "Chakra Binds (Throat, Waist) & Extra Chakra Bind (+2)", summary = "Unlock binding to greater chakras (throat, waist); maximum active chakra binds increases by an additional +1 (+2 total)." },
+  { level = 9, name = "Expanded Necrocarnum Meld Capacity (+1)", summary = "Ex: Essentia capacity of every necrocarnum soulmeld you shape increases by +1 (stacks with Incarnate Expanded Soulmeld Capacity)." },
+  { level = 10, name = "Extra Soulmeld (+3) & Rapid Harvest Soul", summary = "Maximum shaped soulmelds increases to +3 total; Harvest Soul ritual time drops to 1 full-round action (provokes AoO)." },
+  { level = 11, name = "Chakra Bind (Heart)", summary = "Unlock binding soulmelds and magic items to the heart chakra." },
+  { level = 12, name = "Extra Chakra Bind (+3)", summary = "Maximum active chakra binds increases to +3 total." },
+  { level = 13, name = "Chakra Bind (Soul), Extra Soulmeld (+4) & Twin Zombie Master", summary = "Unlock soul chakra binds; +4 total extra soulmelds; control up to 2 necrocarnum zombies simultaneously (each up to Necrocarnate level HD, with +E essentia pool from Necrocarnum Circlet)." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 1, name = "Harvest Soul", values = { essentia = "floor((CLASSLEVEL+1)/2)" } },
+  { at_level = 4, name = "Extra Soulmelds", values = { bonus = "1+floor((CLASSLEVEL-4)/3)" } },
+  { at_level = 4, name = "Extra Chakra Bind", values = { bonus = "floor(CLASSLEVEL/4)" } },
+]
+
+[[classes]]
+id = "Sapphire Hierarch"
+name = "Sapphire Hierarch"
+zh_name = "蓝玉教长"
+description = "10-level lawful Divine/Incarnum theurge prestige class advancing 10/10 divine spellcasting and 10/10 meldshaping, plus Smite Chaos, +4 saves vs chaos/transmutation, DR/adamantine, 25%/50% fortification, and Timeless Body."
+kind = "prestige"
+hit_die = 6
+max_level = 10
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = [
+  "Concentration",
+  "Craft",
+  "Diplomacy",
+  "Knowledge (Arcana)",
+  "Knowledge (Religion)",
+  "Knowledge (The Planes)",
+  "Profession",
+  "Sense Motive",
+  "Spellcraft",
+]
+page = 136
+requirements = [
+  { alignment = { allowed = ["LG", "LN", "LE"] } },
+  { domain = { names = ["Law"] } },
+  { skill_ranks = { specs = [
+    { name = "Knowledge (Arcana)", is_type = false, min_ranks = 4 },
+    { name = "Knowledge (Religion)", is_type = false, min_ranks = 4 },
+  ], min_count = 2 } },
+  { spell_type = { specs = [{ spell_type = "Divine", min_level = 2 }], count = 1 } },
+]
+effects = [
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Sapphire Hierarch", min_level = 3 } }], min_count = 1 } }, action = { action = "modify_formula", target = "DR.adamantine", expression = "floor(ClassLevel_sapphire_20hierarch/3)", source = { source = "Magic of Incarnum, p.137", reason = "Sapphire Hierarch Damage Reduction" } }, source = { source = "Magic of Incarnum, p.137", reason = "Sapphire Hierarch Damage Reduction" } },
+]
+advancement = [
+  { level = 1, scope = "divine" },
+  { level = 2, scope = "divine" },
+  { level = 3, scope = "divine" },
+  { level = 4, scope = "divine" },
+  { level = 5, scope = "divine" },
+  { level = 6, scope = "divine" },
+  { level = 7, scope = "divine" },
+  { level = 8, scope = "divine" },
+  { level = 9, scope = "divine" },
+  { level = 10, scope = "divine" },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
+  { level = 1, name = "Spellcasting & Meldshaping", summary = "Advances spells per day/known and CL in an existing divine spellcasting class AND meldshaper level, soulmelds, chakra binds, and essentia in an existing meldshaping class at every level (1st–10th)." },
+  { level = 1, name = "Consultation", summary = "Sp: Use commune (paying normal XP cost) in the presence of the Sapphire Eidolon 3 times per class level (1st–9th), or 1/month at 10th level." },
+  { level = 1, name = "Smite Chaos 1/day", summary = "Su: Add Cha bonus to 1 melee attack and +Sapphire Hierarch level damage against a chaotic creature (+1/day at 4th, 7th, and 10th; stacks with other Smite Chaos sources)." },
+  { level = 2, name = "Favored of the Eidolon", summary = "Ex: +4 sacred bonus on saving throws against chaotic effects and transmutation effects." },
+  { level = 3, name = "Damage Reduction 1/adamantine", summary = "Ex: Gain DR 1/adamantine (rises to 2/adamantine at 6th and 3/adamantine at 9th)." },
+  { level = 4, name = "Smite Chaos 2/day", summary = "Second daily use of Smite Chaos." },
+  { level = 5, name = "Sapphire Body (25%)", summary = "Ex: 25% chance to negate extra damage from critical hits and sneak attacks." },
+  { level = 6, name = "Damage Reduction 2/adamantine", summary = "Damage reduction improves to 2/adamantine." },
+  { level = 7, name = "Smite Chaos 3/day", summary = "Third daily use of Smite Chaos." },
+  { level = 8, name = "Timeless Body", summary = "Ex: Immune to magical aging and future physical ability score aging penalties." },
+  { level = 9, name = "Damage Reduction 3/adamantine", summary = "Damage reduction improves to 3/adamantine." },
+  { level = 10, name = "Smite Chaos 4/day & Sapphire Body (50%)", summary = "Fourth daily use of Smite Chaos; Sapphire Body fortification increases to 50%." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 1, name = "Smite Chaos", values = { uses = "1+floor((CLASSLEVEL-1)/3)" } },
+  { at_level = 3, name = "Damage Reduction", values = { dr_adamantine = "floor(CLASSLEVEL/3)" } },
+]
+
+[[classes]]
+id = "Soulcaster"
+name = "Soulcaster"
+zh_name = "魂咒师"
+description = "10-level Arcane/Incarnum theurge prestige class advancing 10/10 arcane spellcasting and 10/10 meldshaping, unlocking least and lesser chakra binds, investing essentia into arcane spells for +1/+2 CL & DC, and distilling highest-level spell slots into temporary essentia."
+kind = "prestige"
+hit_die = 4
+max_level = 10
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = [
+  "Concentration",
+  "Craft",
+  "Knowledge (Arcana)",
+  "Knowledge (Religion)",
+  "Knowledge (The Planes)",
+  "Profession",
+  "Spellcraft",
+]
+page = 142
+requirements = [
+  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 8 }], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Incarnum Spellshaping" }], excluded = [], min_count = 1 } },
+  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 2 }], count = 1 } },
+]
+advancement = [
+  { level = 1, scope = "arcane" },
+  { level = 2, scope = "arcane" },
+  { level = 3, scope = "arcane" },
+  { level = 4, scope = "arcane" },
+  { level = 5, scope = "arcane" },
+  { level = 6, scope = "arcane" },
+  { level = 7, scope = "arcane" },
+  { level = 8, scope = "arcane" },
+  { level = 9, scope = "arcane" },
+  { level = 10, scope = "arcane" },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
+  { level = 1, name = "Spellcasting & Meldshaping", summary = "Advances spells per day/known and CL in an existing arcane spellcasting class AND meldshaper level, soulmelds, chakra binds, and essentia in an existing meldshaping class at every level (1st–10th)." },
+  { level = 1, name = "Arcane Investment (+1 CL & DC)", summary = "Su: When shaping soulmelds, invest 1 essentia into each of up to Soulcaster level distinct arcane spells; casting an invested spell boosts its CL and save DC by +1 and returns the essentia to your pool." },
+  { level = 3, name = "Chakra Binds (Crown, Feet, Hands)", summary = "Unlock binding soulmelds and magic items to least chakras (crown, feet, hands)." },
+  { level = 7, name = "Arcane Investment (+2 CL & DC)", summary = "Invest up to 2 essentia in each chosen arcane spell (granting +2 CL and +2 save DC)." },
+  { level = 8, name = "Chakra Binds (Arms, Brow, Shoulders)", summary = "Unlock binding soulmelds and magic items to lesser chakras (arms, brow, shoulders)." },
+  { level = 10, name = "Magical Distillation", summary = "Su, free action (1/round): Sacrifice 1 uncast arcane spell or slot of the highest spell level you can currently cast to gain temporary essentia equal to that spell's level for 1 round." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 1, name = "Arcane Investment", values = { max_spells = "CLASSLEVEL", max_bonus = "if(CLASSLEVEL>=7,2,1)" } },
+]
+
+[[classes]]
+id = "Spinemeld Warrior"
+name = "Spinemeld Warrior"
+zh_name = "棘融武士"
+description = "10-level lawful Skarn full-BAB d10 martial prestige class dual-wielding arm spines with essentia enhancement, 2d6+1.5*Str Spine Rend, Soulborn-list meldshaping, Arms chakra binding, and adamantine spines."
+kind = "prestige"
+hit_die = 10
+max_level = 10
+attack = "full"
+fortitude = "good"
+reflex = "poor"
+will = "poor"
+skill_points = 2
+class_skills = [
+  "Climb",
+  "Craft",
+  "Diplomacy",
+  "Handle Animal",
+  "Intimidate",
+  "Jump",
+  "Knowledge (Nobility and Royalty)",
+  "Profession",
+  "Ride",
+  "Swim",
+]
+page = 147
+requirements = [
+  { alignment = { allowed = ["LG", "LN", "LE"] } },
+  { race_matches = { specs = [{ kind = "name", value = "Skarn" }, { kind = "pattern", value = "Skarn%" }], min_count = 1 } },
+  { total_bab = { min = 5 } },
+]
+effects = [
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Spinemeld Warrior", min_level = 1 } }], min_count = 1 } }, action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "two-weapon_fighting" }, ignore_prerequisites = true }, source = { source = "Magic of Incarnum, p.148", reason = "Spinemeld Warrior Two-Weapon Fighting" } },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
+  { level = 1, name = "Twin Spine Fighting", summary = "Ex: Attack with the arm spines on both arms as two light weapons (cannot be combined with other weapons)." },
+  { level = 1, name = "Two-Weapon Fighting", summary = "Gain Two-Weapon Fighting as a bonus feat (ignoring prerequisites), or another feat requiring Two-Weapon Fighting if you already possess it." },
+  { level = 2, name = "Noble Familiarity", summary = "Ex: +floor(class level / 2) competence bonus on Knowledge (Nobility and Royalty) checks, and +class level competence on Gather Information (DC 15 + item CL) to locate magic item sellers." },
+  { level = 2, name = "Spine Enhancement", summary = "Su: Swift action invest essentia into arm spines (special essentia capacity = floor(Spinemeld Warrior level / 2)) for +E enhancement bonus on spine attack and damage rolls." },
+  { level = 3, name = "Meldshaping", summary = "Shape soulmelds from the Soulborn list (1 at 3rd, 2 at 7th; max Con - 10); save DC = 10 + E + Con mod; ML = Spinemeld Warrior level." },
+  { level = 5, name = "Spine Rend", summary = "Ex: Hitting a single foe with a spine attack from each arm in the same round deals +2d6 + floor(1.5 * Str bonus) extra rend damage." },
+  { level = 7, name = "Chakra Bind (Arms)", summary = "Unlock binding 1 shaped soulmeld to the arms chakra." },
+  { level = 9, name = "Adamantine Spines", summary = "Ex: Arm spines overcome damage reduction and object hardness as adamantine." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 2, name = "Spine Enhancement", values = { spine_capacity = "floor(CLASSLEVEL/2)" } },
+]
+[classes.magic.incarnum]
+entry_essentia = 1
+investments = { "Spine Enhancement" = 2 }
+[classes.magic.incarnum.levels]
+"1" = { essentia = 0, soulmelds = 0, binds = 0, chakras = [] }
+"2" = { essentia = 0, soulmelds = 0, binds = 0, chakras = [] }
+"3" = { essentia = 0, soulmelds = 1, binds = 0, chakras = [] }
+"4" = { essentia = 1, soulmelds = 1, binds = 0, chakras = [] }
+"5" = { essentia = 1, soulmelds = 1, binds = 0, chakras = [] }
+"6" = { essentia = 1, soulmelds = 1, binds = 0, chakras = [] }
+"7" = { essentia = 1, soulmelds = 2, binds = 1, chakras = ["Arms"] }
+"8" = { essentia = 2, soulmelds = 2, binds = 1, chakras = ["Arms"] }
+"9" = { essentia = 2, soulmelds = 2, binds = 1, chakras = ["Arms"] }
+"10" = { essentia = 2, soulmelds = 2, binds = 1, chakras = ["Arms"] }
+
+[[classes]]
+id = "Totem Rager"
+name = "Totem Rager"
+zh_name = "图腾狂怒者"
+description = "10-level Barbarian/Totemist hybrid prestige class advancing 8/10 meldshaping while surging extra essentia into Cobalt Rage, granting Extra/Extended Rage, stacking DR/—, least & lesser chakra binds, and +1 Totem chakra capacity."
+kind = "prestige"
+hit_die = 10
+max_level = 10
+attack = "three_quarter"
+fortitude = "good"
+reflex = "good"
+will = "poor"
+skill_points = 4
+class_skills = [
+  "Climb",
+  "Concentration",
+  "Craft",
+  "Handle Animal",
+  "Intimidate",
+  "Jump",
+  "Knowledge (Arcana)",
+  "Knowledge (Nature)",
+  "Listen",
+  "Profession",
+  "Ride",
+  "Spot",
+  "Survival",
+  "Swim",
+]
+page = 153
+requirements = [
+  { total_bab = { min = 5 } },
+  { skill_ranks = { specs = [
+    { name = "Intimidate", is_type = false, min_ranks = 5 },
+    { name = "Survival", is_type = false, min_ranks = 8 },
+  ], min_count = 2 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Cobalt Rage" }], excluded = [], min_count = 1 } },
+]
+effects = [
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Totem Rager", min_level = 3 } }], min_count = 1 } }, action = { action = "modify_formula", target = "DR.-", expression = "if(ClassLevel_totem_20rager>=7,2,1)", source = { source = "Magic of Incarnum, p.154", reason = "Totem Rager Damage Reduction (stacks)" } }, source = { source = "Magic of Incarnum, p.154", reason = "Totem Rager Damage Reduction" } },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
+  { level = 1, name = "Totem Rage", summary = "Su: Cobalt Rage essentia capacity increases by +1; while raging with a soulmeld occupying your Totem chakra, gain max(1, floor(Totem Rager level / 2)) temporary essentia (investable immediately into Cobalt Rage as a free action)." },
+  { level = 1, name = "Wild Empathy", summary = "Ex: Totem Rager levels stack with Druid/Totemist levels for Wild Empathy checks." },
+  { level = 2, name = "Meldshaping", summary = "Advances meldshaper level, soulmelds shaped, chakra binds, and essentia pool in an existing meldshaping class at levels 2–5 and 7–10 (8/10)." },
+  { level = 2, name = "Extra Rage (+1/day)", summary = "Gain +1 daily use of Rage (+2/day total at 8th level)." },
+  { level = 3, name = "Damage Reduction 1/—", summary = "Ex: Gain DR 1/— (stacks with Barbarian DR/—; increases to DR 2/— at 7th level)." },
+  { level = 4, name = "Chakra Binds (Crown, Feet, Hands)", summary = "Unlock binding soulmelds and magic items to least chakras (crown, feet, hands)." },
+  { level = 5, name = "Extended Rage", summary = "Ex: Rage duration increases by +1 round per point of essentia invested in Cobalt Rage (does not stack with Extend Rage)." },
+  { level = 7, name = "Damage Reduction 2/—", summary = "Stacking DR/— increases to 2/—." },
+  { level = 8, name = "Extra Rage (+2/day)", summary = "Second extra daily use of Rage." },
+  { level = 9, name = "Chakra Binds (Arms, Brow, Shoulders)", summary = "Unlock binding soulmelds and magic items to lesser chakras (arms, brow, shoulders)." },
+  { level = 10, name = "Totem Chakra Bind (+1 Capacity)", summary = "Essentia capacity of any soulmeld bound to your Totem chakra increases by an additional +1 (stacking with Totemist's bonus)." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 1, name = "Totem Rage", values = { rage_essentia = "max(1,floor(CLASSLEVEL/2))" } },
+  { at_level = 2, name = "Extra Rage", values = { uses = "if(CLASSLEVEL>=8,2,1)" } },
+  { at_level = 3, name = "Damage Reduction", values = { dr_all = "if(CLASSLEVEL>=7,2,1)" } },
+]
+
+[[classes]]
+id = "Umbral Disciple"
+name = "Umbral Disciple"
+zh_name = "幽影门徒"
+description = "10-level stealth/martial 3/4-BAB d6 incarnum prestige class (allowing free Monk multiclassing) granting +7 essentia, +3d6 Sneak Attack, Hide in Plain Sight concealment, blindsight, Strength-damaging strikes, and shadow melee reach."
+kind = "prestige"
+hit_die = 6
+max_level = 10
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "good"
+will = "good"
+skill_points = 6
+class_skills = [
+  "Balance",
+  "Climb",
+  "Concentration",
+  "Craft",
+  "Diplomacy",
+  "Hide",
+  "Jump",
+  "Knowledge (Arcana)",
+  "Listen",
+  "Move Silently",
+  "Profession",
+  "Sense Motive",
+  "Spot",
+  "Tumble",
+]
+page = 157
+requirements = [
+  { skill_ranks = { specs = [
+    { name = "Concentration", is_type = false, min_ranks = 4 },
+    { name = "Hide", is_type = false, min_ranks = 8 },
+    { name = "Knowledge (Arcana)", is_type = false, min_ranks = 2 },
+    { name = "Listen", is_type = false, min_ranks = 8 },
+  ], min_count = 4 } },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies. Multiclass Note: Monks taking Umbral Disciple levels may continue advancing as Monks." },
+  { level = 1, name = "Essentia Pool", summary = "Adds +1 essentia at levels 1, 3, 5, 7, 8, 9, and 10 (+7 total at 10th)." },
+  { level = 1, name = "Sept Knowledge", summary = "+2 bonus on Knowledge and Gather Information checks within 24 hours of speaking to a sept member (+5 if visiting the sept's stronghold)." },
+  { level = 1, name = "Step of the Bodiless", summary = "Su: +2 * E enhancement bonus on Balance, Climb, Jump, and Tumble checks per invested essentia." },
+  { level = 2, name = "Sneak Attack +1d6", summary = "Ex: +1d6 precision damage when flanking or target denied Dex to AC (increases to +2d6 at 5th and +3d6 at 8th; stacks with other sources)." },
+  { level = 3, name = "Embrace of Shadow", summary = "Su: 10% * E concealment miss chance (does not stack with other miss chances); if miss chance >= 20% (2+ essentia), also gain Hide in Plain Sight (as Ranger)." },
+  { level = 5, name = "Sneak Attack +2d6", summary = "Sneak Attack increases to +2d6." },
+  { level = 7, name = "Sight of the Eyeless", summary = "Su: Gain blindsight out to 10 * E ft. per invested essentia." },
+  { level = 8, name = "Sneak Attack +3d6", summary = "Sneak Attack increases to +3d6." },
+  { level = 9, name = "Soulchilling Strike", summary = "Su: First successful melee attack each round deals E Strength damage (Fort DC 10 + E + Con mod negates) in addition to normal damage." },
+  { level = 10, name = "Kiss of the Shadows", summary = "Su: Melee reach increases by +5 * E ft. during your own turn (treated as adjacent for flanking/higher ground; threatened area returns to normal at end of turn)." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 2, name = "Sneak Attack", values = { dice = "floor((CLASSLEVEL+1)/3)" } },
+]
+[classes.magic.incarnum]
+entry_essentia = 1
+investments = { "Step of the Bodiless" = 1, "Embrace of Shadow" = 3, "Sight of the Eyeless" = 7, "Soulchilling Strike" = 9, "Kiss of the Shadows" = 10 }
+[classes.magic.incarnum.levels]
+"1" = { essentia = 1 }
+"2" = { essentia = 1 }
+"3" = { essentia = 2 }
+"4" = { essentia = 2 }
+"5" = { essentia = 3 }
+"6" = { essentia = 3 }
+"7" = { essentia = 4 }
+"8" = { essentia = 5 }
+"9" = { essentia = 6 }
+"10" = { essentia = 7 }
+
+[[classes]]
+id = "Witchborn Binder"
+name = "Witchborn Binder"
+zh_name = "缚巫猎手"
+description = "10-level anti-arcane 3/4-BAB d6 mage-hunter prestige class advancing 6/10 meldshaping (plus +2 bonus essentia) while wielding Meldshield save bonuses, Dispelling Orbs, dimensional-anchoring Mage Shackles, immediate counterspells, Spiritflay, and Grim Integument."
+kind = "prestige"
+hit_die = 6
+max_level = 10
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 4
+class_skills = [
+  "Concentration",
+  "Craft",
+  "Escape Artist",
+  "Knowledge (Arcana)",
+  "Knowledge (Religion)",
+  "Listen",
+  "Profession",
+  "Ride",
+  "Search",
+  "Sense Motive",
+  "Spellcraft",
+  "Spot",
+  "Survival",
+  "Use Rope",
+]
+page = 162
+requirements = [
+  { skill_ranks = { specs = [
+    { name = "Knowledge (Religion)", is_type = false, min_ranks = 4 },
+    { name = "Search", is_type = false, min_ranks = 4 },
+    { name = "Sense Motive", is_type = false, min_ranks = 2 },
+    { name = "Survival", is_type = false, min_ranks = 2 },
+    { name = "Use Rope", is_type = false, min_ranks = 2 },
+  ], min_count = 5 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Alertness" }, { kind = "name", value = "Track" }], excluded = [], min_count = 2 } },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional proficiencies. Special: Cannot possess arcane spellcasting levels (gaining any arcane class level removes all Witchborn Binder abilities)." },
+  { level = 1, name = "Meldshaping", summary = "Advances meldshaper level, soulmelds shaped, chakra binds, and essentia pool in an existing meldshaping class at levels 1, 3, 5, 7, 9, and 10 (6/10)." },
+  { level = 1, name = "Detect Magic", summary = "Sp: Use detect magic at will." },
+  { level = 1, name = "Meldshield", summary = "Su: +E insight bonus on all saving throws against spells and spell-like abilities per invested essentia." },
+  { level = 1, name = "Royal Purse", summary = "Withdraw 500 gp * Witchborn Binder level from royal treasuries once per class level (1st–9th), and 1/year at 10th level." },
+  { level = 2, name = "Essentia (+1)", summary = "Gain +1 bonus essentia (+2 total at 6th level)." },
+  { level = 2, name = "Dispelling Orb", summary = "Su: 1 std 30-ft. ranged touch attack delivers targeted dispel magic (CL = meldshaper level) with +E insight bonus on dispel checks (essentia returns after resolution)." },
+  { level = 4, name = "Mage Shackles", summary = "Su: 1 std melee touch (SR applies, CL = ML) binds 1 arcane/SLA user within 1 size category (entangled, dimensional anchor, Escape Artist DC 35, and requires CL check DC 10 + ML + E to cast arcane spells or SLAs; 1 active set)." },
+  { level = 6, name = "Essentia (+2) & Word of Abrogation", summary = "Su: +1 additional essentia (+2 total); ready action to counterspell a spell or SLA within 60 ft. via immediate-action check (1d20 + ML + E vs DC 11 + foe's CL)." },
+  { level = 8, name = "Spiritflay", summary = "Su: 1 std within 60 ft. against a creature with available arcane spells/slots or SLAs deals 1d8 * E damage and nauseates 1 round (Fort DC 10 + class level + Con mod halves damage and negates nausea)." },
+  { level = 10, name = "Grim Integument", summary = "Su, 1 + Con mod/day (min 1): Full-round action (provokes AoO, SR applies) encases foe within 30 ft. (Ref DC 10 + E + Con mod negates & 24-hr immunity); immobilizes with total cover/concealment (Str DC 20 + E, hardness 10*E, HP 20*E) and deals 1d6*E damage on arcane/SLA attempts (Fort half)." },
+]
+[classes.magic.incarnum]
+investments = { "Meldshield" = 1, "Dispelling Orb" = 2, "Mage Shackles" = 4, "Word of Abrogation" = 6, "Spiritflay" = 8, "Grim Integument" = 10 }
+[classes.magic.incarnum.levels]
+"1" = { essentia = 0 }
+"2" = { essentia = 1 }
+"3" = { essentia = 1 }
+"4" = { essentia = 1 }
+"5" = { essentia = 1 }
+"6" = { essentia = 2 }
+"7" = { essentia = 2 }
+"8" = { essentia = 2 }
+"9" = { essentia = 2 }
+"10" = { essentia = 2 }
+
+# ==============================================================================
+# Chapter 3: Racial Substitution Levels (10, pp. 42–48)
+# ==============================================================================
+
+[[variants]]
+id = "moi:sub:aasimar_incarnate"
+name = "Aasimar Incarnate"
+target_class = "Incarnate"
+kind = "substitution"
+replaces = ["Simple Weapon Proficiency (augmented)", "Incarnum Radiance 1/day", "Share Incarnum Radiance"]
+add_class_skills = ["Diplomacy"]
+override_hit_die = 8
+grants = [
+  { level = 1, name = "Martial Weapon", summary = "Gain Martial Weapon Proficiency and Weapon Focus with one chosen martial melee weapon." },
+  { level = 3, name = "Incarnum Radiance (Celestial)", summary = "During Incarnum Radiance, melee attacks count as good-aligned for overcoming DR, and a shaped Incarnate Weapon deals +1d6 damage vs creatures with the Evil subtype (replaces standard Good AC bonus)." },
+  { level = 7, name = "Share Incarnum Radiance (Nonevil Allies)", summary = "Share Incarnum Radiance extends to all nonevil allies within 30 ft. (rather than only good allies)." },
+]
+summary = "Req: Aasimar, Neutral Good. Uses d8 HD and adds Diplomacy on substitution levels (1st, 3rd, 7th), trading standard radiance for martial weapon focus and good-aligned/anti-evil radiance."
+page = 42
+
+[[variants]]
+id = "moi:sub:azurin_cleric"
+name = "Azurin Cleric"
+target_class = "Cleric"
+kind = "substitution"
+replaces = ["Turn or Rebuke Undead", "4th-level Cleric slot/feature", "9th-level Cleric spell slot (1 4th-level slot)"]
+add_class_skills = ["Knowledge (The Planes)"]
+spellcaster_advance = true
+grants = [
+  { level = 1, name = "Channel Incarnum", summary = "Su, 3 + Cha mod/day (free action, 1/round): Gain temporary bonus essentia (1 at 1st, +1 per 5 Cleric levels) and +1 essentia capacity for 1 round; counts as Turn/Rebuke Undead for qualifying for and powering Divine feats. Cannot cast spells opposing any component of your alignment." },
+  { level = 4, name = "Soultouched Weapon", summary = "Su: Invest essentia in a wielded deity-favored weapon (sacrifice 1 2nd-level spell slot/day or reduce spells/day) to deal +1d6 aligned damage vs opposed-alignment foes when E >= 1 (+E insight on confirm rolls)." },
+  { level = 9, name = "Distribute Incarnum", summary = "Su: Expend 1 Channel Incarnum attempt as a standard action to grant allies within 20 ft. temporary essentia equal to Cha mod (min 1) for 1 minute (reduces 5th-level daily spell slots by 1)." },
+]
+summary = "Req: Azurin, non-neutral alignment. Adds Knowledge (The Planes) and trades Turn/Rebuke Undead (and minor spell slots at 4th/9th) for Channel Incarnum (powers Divine feats), Soultouched Weapon, and Distribute Incarnum."
+page = 42
+
+[[variants]]
+id = "moi:sub:duskling_barbarian"
+name = "Duskling Barbarian"
+target_class = "Barbarian"
+kind = "substitution"
+replaces = ["Fast Movement", "Damage Reduction 1/—", "Greater Rage"]
+add_class_skills = ["Knowledge (The Planes)"]
+override_hit_die = 10
+grants = [
+  { level = 1, name = "Incarnum Speed", summary = "Ex: Invest essentia (in no, light, or medium armor and non-heavy load) to increase land speed by +5 * E ft. and gain Run while E >= 2." },
+  { level = 7, name = "Incarnum Defense", summary = "Su: Gain +1 essentia; invest essentia for DR E/magic and resistance 2 * E to cold, electricity, and fire (replaces Barbarian DR progression)." },
+  { level = 11, name = "Incarnum Rage", summary = "Ex: Gain +1 essentia; while raging, gain +2 temporary essentia and +1 essentia capacity in all receptacles (replaces Greater Rage increase, delaying Mighty Rage upgrade)." },
+]
+summary = "Req: Duskling. Uses d10 HD and adds Knowledge (The Planes) on substitution levels (1st, 7th, 11th), replacing Fast Movement, DR, and Greater Rage with essentia-scaled speed, DR/energy resist, and rage essentia."
+page = 43
+
+[[variants]]
+id = "moi:sub:dwarf_soulborn"
+name = "Dwarf Soulborn"
+target_class = "Soulborn"
+kind = "substitution"
+replaces = ["Smite Opposition 1/day", "Bonus Incarnum Feat (3rd)", "Share Incarnum Defense 1/day"]
+add_class_skills = ["Knowledge (Dungeoneering)"]
+override_hit_die = 12
+grants = [
+  { level = 1, name = "Warhammer Smite", summary = "Su: Smite Opposition deals +2 damage/Soulborn level (instead of +1/level) when delivered with a warhammer or dwarven urgosh hammer head, but applies only with hammers/axes/picks." },
+  { level = 3, name = "Stoneborn Insight", summary = "Ex: Gain +1 insight bonus on damage vs orcs, goblinoids, and giants and +1 insight on Appraise/Craft (stone or metal) per shaped soulmeld." },
+  { level = 9, name = "Dwarven Incarnum Defense", summary = "Su: Activate Share Incarnum Defense as a swift action targeting all non-opposed allies within 10 ft. (lasts 3 + Con mod rounds)." },
+]
+summary = "Req: Dwarf, Lawful Good. Uses d12 HD and adds Knowledge (Dungeoneering) at 1st, 3rd, and 9th levels, enhancing hammer smites, anti-orc/giant/goblinoid insight damage, and swift AoE Share Incarnum Defense."
+page = 44
+
+[[variants]]
+id = "moi:sub:elf_soulborn"
+name = "Elf Soulborn"
+target_class = "Soulborn"
+kind = "substitution"
+replaces = ["Smite Opposition 1/day", "Incarnum Defense", "Bonus Incarnum Feat (7th)"]
+add_class_skills = ["Search", "Spot"]
+grants = [
+  { level = 1, name = "Ranged Smite Opposition", summary = "Su: Deliver Smite Opposition with ranged longbow, shortbow, composite longbow, or composite shortbow attacks within 30 ft. (cannot deliver melee smites)." },
+  { level = 2, name = "Elven Incarnum Defense", summary = "Su: Gain immunity to enchantment (charm) spells and effects (replaces standard CG paralysis immunity)." },
+  { level = 7, name = "Vigilance of the Ancestors", summary = "Ex: While a soulmeld occupies your brow chakra, gain superior low-light vision (3x) and +2 insight on Search and Spot; if bound to brow, bow range increments increase by +50%." },
+]
+summary = "Req: Elf, Chaotic Good. Adds Search and Spot at 1st, 2nd, and 7th levels, converting Smite Opposition to bows within 30 ft., granting charm immunity, and boosting vision/bow range via brow soulmelds."
+page = 45
+
+[[variants]]
+id = "moi:sub:gnome_incarnate"
+name = "Gnome Incarnate"
+target_class = "Incarnate"
+kind = "substitution"
+replaces = ["Detect Opposition", "Chakra Bind (Crown) (augmented)", "Share Incarnum Radiance"]
+add_class_skills = ["Hide"]
+override_skill_points = 4
+grants = [
+  { level = 1, name = "Racial Defense", summary = "Ex: Gain +1 insight bonus on weapon damage vs kobolds, goblinoids, and giants per shaped soulmeld (+2/soulmeld if another gnome ally is within 30 ft.)." },
+  { level = 2, name = "Incarnum Detect Thoughts", summary = "Sp: Use detect thoughts 1/day (CL = ML, Will DC 12 + Wis mod) while a soulmeld is bound to your crown chakra (sacrifice 1 essentia from pool)." },
+  { level = 7, name = "Gnome Share Incarnum Radiance", summary = "Su: Allies affected by your Share Incarnum Radiance also gain +4 dodge bonus to AC against giants." },
+]
+summary = "Req: Gnome, Neutral Good. Grants 4 + Int skill points and Hide on substitution levels (1st, 2nd, 7th), adding anti-goblinoid/giant soulmeld damage, crown-bound detect thoughts, and shared giant-dodge radiance."
+page = 45
+
+[[variants]]
+id = "moi:sub:halfling_totemist"
+name = "Halfling Totemist"
+target_class = "Totemist"
+kind = "substitution"
+replaces = ["Wild Empathy", "Totem's Protection", "Rebind Totem Soulmeld 1/day"]
+add_class_skills = ["Climb", "Hide", "Jump", "Move Silently"]
+override_hit_die = 6
+grants = [
+  { level = 1, name = "Totem Low-Light Vision", summary = "Ex: Gain low-light vision whenever a soulmeld occupies your brow chakra." },
+  { level = 3, name = "Wild Vigor", summary = "Ex: Gain +2 bonus on Swim while a soulmeld occupies arms, +2 Jump while feet is occupied, and +2 Climb while hands is occupied." },
+  { level = 8, name = "Totem Fast Movement", summary = "Ex: +10 ft. land speed in no or light armor and non-heavy load (as Barbarian Fast Movement; delays Rebind Totem Soulmeld by 1 progression step)." },
+]
+summary = "Req: Halfling. Uses d6 HD and adds Climb, Hide, Jump, and Move Silently on substitution levels (1st, 3rd, 8th), trading Wild Empathy, Totem's Protection, and 1/day Rebind for low-light vision, athletic bonuses, and Fast Movement."
+page = 46
+
+[[variants]]
+id = "moi:sub:rilkan_rogue"
+name = "Rilkan Rogue"
+target_class = "Rogue"
+kind = "substitution"
+replaces = ["Sneak Attack +1d6", "Trap Sense +1", "Special Ability (10th)"]
+add_class_skills = ["Speak Language"]
+grants = [
+  { level = 1, name = "Improved Flanking", summary = "Ex: Gain +4 bonus on melee attack rolls when flanking instead of +2 (replaces 1st-level +1d6 Sneak Attack)." },
+  { level = 3, name = "Racial Bardic Knowledge & Bonus Incarnum Feat", summary = "Ex: Gain Bardic Knowledge (using Rogue level + Rilkan racial bonus) and 1 bonus Incarnum feat (replaces Trap Sense progression)." },
+  { level = 10, name = "Fortunate Reflexes", summary = "Ex, 1/day (+1/day per invested essentia, capacity 1): Reroll a failed Reflex saving throw before results are revealed." },
+]
+summary = "Req: Rilkan. Adds Speak Language at 1st, 3rd, and 10th Rogue levels, trading 1d6 Sneak Attack, Trap Sense, and 10th-level Special Ability for +4 flanking, Bardic Knowledge + bonus Incarnum feat, and Reflex rerolls."
+page = 47
+
+[[variants]]
+id = "moi:sub:skarn_monk"
+name = "Skarn Monk"
+target_class = "Monk"
+kind = "substitution"
+replaces = ["Unarmed Strike (modified)", "AC Bonus (+1 at 5th)", "Ki Strike (Lawful)"]
+add_class_skills = ["Intimidate"]
+grants = [
+  { level = 1, name = "Spine Strike", summary = "Ex: Deliver Monk unarmed strike damage progression, Flurry of Blows, and Stunning Fist through your racial arm spines (piercing damage; cannot make kick/other unarmed strikes)." },
+  { level = 5, name = "Defensive Insight", summary = "Su: Gain +1 essentia; invest essentia in Defensive Insight for +E insight bonus to AC in unarmored/unencumbered conditions (replaces Monk's +1/5 levels AC bonus increase, keeping Wis to AC)." },
+  { level = 10, name = "Monastic Meldshaping", summary = "Gain Shape Soulmeld as a bonus feat and unlock binding soulmelds to your arms chakra (replaces Ki Strike [Lawful])." },
+]
+summary = "Req: Skarn. Adds Intimidate at 1st, 5th, and 10th Monk levels, channeling Monk unarmed scaling/flurry into arm spines, replacing scaling AC bonus with essentia insight AC, and granting Shape Soulmeld + Arms chakra bind."
+page = 47
+
+[[variants]]
+id = "moi:sub:tiefling_incarnate"
+name = "Tiefling Incarnate"
+target_class = "Incarnate"
+kind = "substitution"
+replaces = ["Detect Opposition", "Incarnum Radiance 1/day", "Share Incarnum Radiance"]
+add_class_skills = ["Bluff", "Hide"]
+override_skill_points = 4
+grants = [
+  { level = 1, name = "See in Darkness", summary = "Su: See perfectly through darkness of any kind, including deeper darkness, while a soulmeld occupies your brow chakra." },
+  { level = 3, name = "Incarnum Radiance (Umbral)", summary = "Su: Activating Incarnum Radiance in shadowy illumination or darkness grants 20% concealment miss chance (replaces Evil melee damage bonus)." },
+  { level = 7, name = "Crown Telepathy", summary = "Su: Gain telepathy out to 100 ft. with any creature that has a language while a soulmeld is bound to your crown chakra." },
+]
+summary = "Req: Tiefling, Neutral Evil. Grants 4 + Int skill points and Bluff/Hide on substitution levels (1st, 3rd, 7th), trading Detect Opposition, Evil radiance damage, and Share Radiance for See in Darkness, 20% shadow concealment, and 100-ft. telepathy."
+page = 48

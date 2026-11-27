@@ -50,6 +50,15 @@ fn wotc_official_profile_prioritizes_official_tiers_migrates_30e_and_preserves_v
         "complete_scoundrel",
         "complete_warrior",
         "players_handbook_2",
+        "tome_of_battle",
+        "unearthed_arcana",
+        "expanded_psionics_handbook",
+        "magic_of_incarnum",
+        "tome_of_magic",
+        "dragon_magic",
+        "heroes_of_horror",
+        "book_of_exalted_deeds",
+        "dungeonscape",
     ] {
         assert!(
             pack.books.iter().any(|b| {
@@ -60,7 +69,7 @@ fn wotc_official_profile_prioritizes_official_tiers_migrates_30e_and_preserves_v
             "expected Core/Compendium book {complete_id} to be RewriteStage::Rewritten with authored entities"
         );
     }
-    for partial_id in ["tome_of_battle", "unearthed_arcana", "phb_30e"] {
+    for partial_id in ["phb_30e"] {
         assert!(
             pack.books.iter().any(|b| {
                 b.id == partial_id

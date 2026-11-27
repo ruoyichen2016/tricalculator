@@ -1,0 +1,284 @@
+format = "gladius.module"
+
+# ==============================================================================
+# Expanded Psionics Handbook Base Classes (Chapter 2, pp. 19–32 + 2006-02 Errata)
+# ==============================================================================
+
+[[classes]]
+id = "Psion"
+name = "Psion"
+zh_name = "心灵术士"
+description = "20-level Intelligence-based scholarly psionic manifester specializing in one of six Disciplines (Egoist, Kineticist, Nomad, Seer, Shaper, Telepath), mastering up to 36 powers across 1st–9th level and gaining 5 bonus psionic feats."
+kind = "base"
+psionic = true
+hit_die = 4
+max_level = 20
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = [
+  "Concentration",
+  "Craft",
+  "Knowledge (Arcana)",
+  "Knowledge (Architecture and Engineering)",
+  "Knowledge (Dungeoneering)",
+  "Knowledge (Geography)",
+  "Knowledge (History)",
+  "Knowledge (Local)",
+  "Knowledge (Nature)",
+  "Knowledge (Nobility and Royalty)",
+  "Knowledge (Psionics)",
+  "Knowledge (Religion)",
+  "Knowledge (The Planes)",
+  "Profession",
+  "Psicraft",
+]
+page = 19
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "PsiCrystalLVL", expression = "0" }, source = { source = "expanded_psionics_handbook", reason = "Psicrystal owner psionic class level" } },
+  { phase = "class", action = { action = "modify_variable", names = ["PsiCrystalLVL"], expression = "ClassLevel_psion", source = { source = "expanded_psionics_handbook", reason = "Psion levels stack for Psicrystal" } }, source = { source = "expanded_psionics_handbook", reason = "Psion Psicrystal progression" } },
+]
+feat_pools = [
+  { id = "PsionBonusFeat", name = "Psion Bonus Feat", levels = [1, 5, 10, 15, 20], allowed_types = ["Psionic", "Metapsionic", "ItemCreation", "PsionicItemCreation"] },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Proficient with club, dagger, heavy crossbow, light crossbow, quarterstaff, and shortspear; no armor or shield proficiency." },
+  { level = 1, name = "Discipline", summary = "Choose one of six psionic disciplines permanently at 1st level, unlocking its exclusive discipline power list and bonus class skills: Egoist (Psychometabolism: Autohypnosis, Balance, Heal), Kineticist (Psychokinesis: Autohypnosis, Disable Device, Intimidate), Nomad (Psychoportation: Climb, Jump, Ride, Survival, Swim), Seer (Clairsentience: Gather Information, Listen, Spot), Shaper (Metacreativity: Bluff, Disguise, Use Psionic Device), or Telepath (Telepathy: Bluff, Diplomacy, Gather Information, Sense Motive)." },
+  { level = 1, name = "Power Points/Day & Powers Known", summary = "Int-based psionic manifesting from the Psion/Wilder list and chosen Discipline list (base PP 2 at 1st to 343 at 20th plus Int bonus PP; save DC 10 + power level + Int mod; min Int 10 + power level; 3 powers known at 1st up to 36 at 20th; max power level 1st at 1st, +1 every odd level to 9th at 17th)." },
+  { level = 1, name = "Bonus Feat (1st)", summary = "Select a psionic feat, metapsionic feat, or psionic item creation feat." },
+  { level = 5, name = "Bonus Feat (5th)", summary = "Select a psionic feat, metapsionic feat, or psionic item creation feat." },
+  { level = 10, name = "Bonus Feat (10th)", summary = "Select a psionic feat, metapsionic feat, or psionic item creation feat." },
+  { level = 15, name = "Bonus Feat (15th)", summary = "Select a psionic feat, metapsionic feat, or psionic item creation feat." },
+  { level = 20, name = "Bonus Feat (20th)", summary = "Select a psionic feat, metapsionic feat, or psionic item creation feat." },
+]
+[classes.magic]
+proficiencies = [
+  { level = 1, weapon_groups = [], weapons = ["Club", "Dagger", "Heavy Crossbow", "Light Crossbow", "Quarterstaff", "Shortspear"], armor = [], shields = [] },
+]
+choices = [
+  { key = "Psion.Discipline", label = "Psionic Discipline", at_level = 1, options = [
+    { value = "Egoist", alignments = [], class_skills = ["Autohypnosis", "Balance", "Heal"] },
+    { value = "Kineticist", alignments = [], class_skills = ["Autohypnosis", "Disable Device", "Intimidate"] },
+    { value = "Nomad", alignments = [], class_skills = ["Climb", "Jump", "Ride", "Survival", "Swim"] },
+    { value = "Seer", alignments = [], class_skills = ["Gather Information", "Listen", "Spot"] },
+    { value = "Shaper", alignments = [], class_skills = ["Bluff", "Disguise", "Use Psionic Device"] },
+    { value = "Telepath", alignments = [], class_skills = ["Bluff", "Diplomacy", "Gather Information", "Sense Motive"] },
+  ] },
+]
+[classes.magic.psionic]
+ability = "INT"
+repertoire_mode = "known_list"
+power_points_by_level = { "1" = 2, "2" = 6, "3" = 11, "4" = 17, "5" = 25, "6" = 35, "7" = 46, "8" = 58, "9" = 72, "10" = 88, "11" = 106, "12" = 126, "13" = 147, "14" = 170, "15" = 195, "16" = 221, "17" = 250, "18" = 280, "19" = 311, "20" = 343 }
+powers_known_by_level = { "1" = 3, "2" = 5, "3" = 7, "4" = 9, "5" = 11, "6" = 13, "7" = 15, "8" = 17, "9" = 19, "10" = 21, "11" = 22, "12" = 24, "13" = 25, "14" = 27, "15" = 28, "16" = 30, "17" = 31, "18" = 33, "19" = 34, "20" = 36 }
+max_power_level_by_level = { "1" = 1, "2" = 1, "3" = 2, "4" = 2, "5" = 3, "6" = 3, "7" = 4, "8" = 4, "9" = 5, "10" = 5, "11" = 6, "12" = 6, "13" = 7, "14" = 7, "15" = 8, "16" = 8, "17" = 9, "18" = 9, "19" = 9, "20" = 9 }
+
+[[classes]]
+id = "Psychic Warrior"
+name = "Psychic Warrior"
+zh_name = "心灵武士"
+description = "20-level martial psionic combatant blending full weapon and armor proficiency, 8 bonus fighter/psionic feats, and Wisdom-based 1st–6th-level manifesting."
+kind = "base"
+psionic = true
+hit_die = 8
+max_level = 20
+attack = "three_quarter"
+fortitude = "good"
+reflex = "poor"
+will = "poor"
+skill_points = 2
+class_skills = [
+  "Autohypnosis",
+  "Climb",
+  "Concentration",
+  "Craft",
+  "Jump",
+  "Knowledge (Psionics)",
+  "Profession",
+  "Ride",
+  "Search",
+  "Swim",
+]
+page = 24
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "PsiCrystalLVL", expression = "0" }, source = { source = "expanded_psionics_handbook", reason = "Psicrystal owner psionic class level" } },
+  { phase = "class", action = { action = "modify_variable", names = ["PsiCrystalLVL"], expression = "ClassLevel_psychic_warrior", source = { source = "expanded_psionics_handbook", reason = "Psychic Warrior levels stack for Psicrystal" } }, source = { source = "expanded_psionics_handbook", reason = "Psychic Warrior Psicrystal progression" } },
+]
+feat_pools = [
+  { id = "PsychicWarriorBonusFeat", name = "Psychic Warrior Bonus Feat", levels = [1, 2, 5, 8, 11, 14, 17, 20], allowed_types = ["Fighter", "Psionic", "Metapsionic"] },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Proficient with all simple and martial weapons, light/medium/heavy armor, and shields (except tower shields)." },
+  { level = 1, name = "Power Points/Day & Powers Known", summary = "Wis-based psionic manifesting from the Psychic Warrior list (0 base PP at 1st [gains bonus PP from high Wis, race, or feats], rising from 1 at 2nd to 127 at 20th; 1 power known/level up to 20 at 20th; max power level 1st at 1st, +1 every 3 levels to 6th at 16th)." },
+  { level = 1, name = "Bonus Feat (1st)", summary = "Select a fighter bonus feat or psionic feat." },
+  { level = 2, name = "Bonus Feat (2nd)", summary = "Select a fighter bonus feat or psionic feat." },
+  { level = 5, name = "Bonus Feat (5th)", summary = "Select a fighter bonus feat or psionic feat." },
+  { level = 8, name = "Bonus Feat (8th)", summary = "Select a fighter bonus feat or psionic feat." },
+  { level = 11, name = "Bonus Feat (11th)", summary = "Select a fighter bonus feat or psionic feat." },
+  { level = 14, name = "Bonus Feat (14th)", summary = "Select a fighter bonus feat or psionic feat." },
+  { level = 17, name = "Bonus Feat (17th)", summary = "Select a fighter bonus feat or psionic feat." },
+  { level = 20, name = "Bonus Feat (20th)", summary = "Select a fighter bonus feat or psionic feat." },
+]
+[classes.magic]
+proficiencies = [
+  { level = 1, weapon_groups = ["Simple", "Martial"], weapons = [], armor = ["light", "medium", "heavy"], shields = ["buckler", "light", "heavy"] },
+]
+[classes.magic.psionic]
+ability = "WIS"
+repertoire_mode = "known_list"
+power_points_by_level = { "1" = 0, "2" = 1, "3" = 3, "4" = 5, "5" = 7, "6" = 11, "7" = 15, "8" = 19, "9" = 23, "10" = 27, "11" = 35, "12" = 43, "13" = 51, "14" = 59, "15" = 67, "16" = 79, "17" = 91, "18" = 103, "19" = 115, "20" = 127 }
+powers_known_by_level = { "1" = 1, "2" = 2, "3" = 3, "4" = 4, "5" = 5, "6" = 6, "7" = 7, "8" = 8, "9" = 9, "10" = 10, "11" = 11, "12" = 12, "13" = 13, "14" = 14, "15" = 15, "16" = 16, "17" = 17, "18" = 18, "19" = 19, "20" = 20 }
+max_power_level_by_level = { "1" = 1, "2" = 1, "3" = 1, "4" = 2, "5" = 2, "6" = 2, "7" = 3, "8" = 3, "9" = 3, "10" = 4, "11" = 4, "12" = 4, "13" = 5, "14" = 5, "15" = 5, "16" = 6, "17" = 6, "18" = 6, "19" = 6, "20" = 6 }
+
+[[classes]]
+id = "Soulknife"
+name = "Soulknife"
+zh_name = "魂刃武士"
+description = "20-level psionic blade warrior shaping semisolid psychic energy into a customizable Mind Blade (+1 to +5 enhancement plus +1 to +4 weapon special abilities), augmented by Psychic Strike (+1d8 to +5d8), Bladewind, and Knife to the Soul."
+kind = "base"
+psionic = true
+hit_die = 10
+max_level = 20
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "good"
+will = "good"
+skill_points = 4
+class_skills = [
+  "Autohypnosis",
+  "Climb",
+  "Concentration",
+  "Craft",
+  "Hide",
+  "Jump",
+  "Knowledge (Psionics)",
+  "Listen",
+  "Move Silently",
+  "Profession",
+  "Spot",
+  "Tumble",
+]
+page = 26
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "PsiCrystalLVL", expression = "0" }, source = { source = "expanded_psionics_handbook", reason = "Psicrystal owner psionic class level" } },
+  { phase = "class", action = { action = "modify_variable", names = ["PsiCrystalLVL"], expression = "ClassLevel_soulknife", source = { source = "expanded_psionics_handbook", reason = "Soulknife levels stack for Psicrystal" } }, source = { source = "expanded_psionics_handbook", reason = "Soulknife Psicrystal progression" } },
+  { phase = "class", action = { action = "grant_special_ability", name = "Mind Blade" }, source = { source = "expanded_psionics_handbook", reason = "Soulknife 1st-level Mind Blade" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Soulknife", min_level = 2 } }], min_count = 1 } }, action = { action = "grant_special_ability", name = "Throw Mind Blade" }, source = { source = "expanded_psionics_handbook", reason = "Soulknife 2nd-level Throw Mind Blade" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Soulknife", min_level = 3 } }], min_count = 1 } }, action = { action = "grant_special_ability", name = "Psychic Strike" }, source = { source = "expanded_psionics_handbook", reason = "Soulknife 3rd-level Psychic Strike" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Soulknife", min_level = 5 } }], min_count = 1 } }, action = { action = "grant_special_ability", name = "Shape Mind Blade" }, source = { source = "expanded_psionics_handbook", reason = "Soulknife 5th-level Shape Mind Blade" } },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Proficient with all simple weapons, own mind blade (regardless of form), light armor, and shields (except tower shields)." },
+  { level = 1, name = "Mind Blade", summary = "Move action: materialize a semisolid blade of psychic energy equivalent to a sized short sword (Medium 1d6, 19–20/x2; hardness 10, 10 hp; counts as magic vs. DR; DC 20 Will to sustain in null psionics) (Su)." },
+  { level = 1, name = "Weapon Focus (Mind Blade) & Wild Talent", summary = "Gain Weapon Focus (mind blade) and Wild Talent (+2 power points) as bonus feats." },
+  { level = 2, name = "Throw Mind Blade", summary = "Throw mind blade as a ranged weapon with a 30-ft. range increment (dissipates after resolving attack) (Ex)." },
+  { level = 3, name = "Psychic Strike +1d8", summary = "Move action: imbue mind blade so next hit against a living, non-mindless creature deals +1d8 damage (mind-affecting; +1d8 every 4 levels thereafter) (Su)." },
+  { level = 4, name = "+1 Mind Blade", summary = "Mind blade gains a +1 enhancement bonus on attack and damage rolls (+1 every 4 levels up to +5 at 20th) (Su)." },
+  { level = 5, name = "Free Draw & Shape Mind Blade", summary = "Materialize mind blade as a free action (1/round); spend a full-round action to reshape mind blade into a longsword (1d8), bastard sword (1d10, two-handed unless possessing Exotic Weapon Proficiency), or two identical short swords (1d6/1d6, each at -1 cumulative enhancement bonus) (Su)." },
+  { level = 6, name = "Mind Blade Enhancement +1 & Speed of Thought", summary = "Assign +1 equivalent weapon special abilities (Defending, Keen, Lucky, Mighty Cleaving, Psychokinetic, Sundering, Vicious; 8 hours concentration to reassign) (Su); gain Speed of Thought as a bonus feat." },
+  { level = 7, name = "Psychic Strike +2d8", summary = "Psychic Strike bonus damage increases to +2d8." },
+  { level = 8, name = "+2 Mind Blade", summary = "Mind blade enhancement bonus increases to +2." },
+  { level = 9, name = "Bladewind & Greater Weapon Focus (Mind Blade)", summary = "Full-attack action: fragment mind blade to make one melee attack at highest bonus against each threatened opponent (Su); gain Greater Weapon Focus (mind blade) as a bonus feat." },
+  { level = 10, name = "Mind Blade Enhancement +2", summary = "Special ability budget rises to +2 (adds Collision, Mindcrusher, Psychokinetic Burst, Suppression, Wounding)." },
+  { level = 11, name = "Psychic Strike +3d8", summary = "Psychic Strike bonus damage increases to +3d8." },
+  { level = 12, name = "+3 Mind Blade", summary = "Mind blade enhancement bonus increases to +3." },
+  { level = 13, name = "Knife to the Soul", summary = "When executing a Psychic Strike, trade 1, 2, or 3 dice of Psychic Strike damage to deal 1, 2, or 3 points of Intelligence, Wisdom, or Charisma damage instead (Su)." },
+  { level = 14, name = "Mind Blade Enhancement +3", summary = "Special ability budget rises to +3 (adds Bodyfeeder, Mindfeeder, Soulbreaker)." },
+  { level = 15, name = "Psychic Strike +4d8", summary = "Psychic Strike bonus damage increases to +4d8." },
+  { level = 16, name = "+4 Mind Blade", summary = "Mind blade enhancement bonus increases to +4." },
+  { level = 17, name = "Multiple Throw", summary = "Throw any number of mind blades per round up to allowed iterative attacks (Ex)." },
+  { level = 18, name = "Mind Blade Enhancement +4", summary = "Special ability budget rises to +4 equivalent." },
+  { level = 19, name = "Psychic Strike +5d8", summary = "Psychic Strike bonus damage increases to +5d8." },
+  { level = 20, name = "+5 Mind Blade", summary = "Mind blade enhancement bonus increases to +5." },
+]
+[classes.magic]
+proficiencies = [
+  { level = 1, weapon_groups = ["Simple"], weapons = ["Mind Blade"], armor = ["light"], shields = ["buckler", "light", "heavy"] },
+]
+bonus_feats = [
+  { level = 1, feat = "Wild Talent" },
+  { level = 6, feat = "Speed of Thought" },
+]
+feature_values = [
+  { at_level = 1, name = "Mind Blade", values = { enhancement = "floor(CLASSLEVEL/4)" }, classification = { kind = "supernatural", source = "XPH p.27" } },
+  { at_level = 3, name = "Psychic Strike", values = { dice_d8 = "floor((CLASSLEVEL+1)/4)" }, classification = { kind = "supernatural", source = "XPH p.28" } },
+  { at_level = 6, name = "Mind Blade Enhancement", values = { special_ability_plus = "floor((CLASSLEVEL-2)/4)" }, classification = { kind = "supernatural", source = "XPH p.28" } },
+]
+
+[[classes]]
+id = "Wilder"
+name = "Wilder"
+zh_name = "狂野者"
+description = "20-level Charisma-based passionate psionic manifester channeling raw emotional Wild Surges (+1 to +6 ML) at risk of Psychic Enervation, backed by Elude Touch (+Cha to touch AC), Surging Euphoria, and Volatile Mind."
+kind = "base"
+psionic = true
+hit_die = 6
+max_level = 20
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 4
+class_skills = [
+  "Autohypnosis",
+  "Balance",
+  "Bluff",
+  "Climb",
+  "Concentration",
+  "Craft",
+  "Escape Artist",
+  "Intimidate",
+  "Jump",
+  "Knowledge (Psionics)",
+  "Listen",
+  "Profession",
+  "Psicraft",
+  "Sense Motive",
+  "Spot",
+  "Swim",
+  "Tumble",
+]
+page = 29
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "PsiCrystalLVL", expression = "0" }, source = { source = "expanded_psionics_handbook", reason = "Psicrystal owner psionic class level" } },
+  { phase = "class", action = { action = "modify_variable", names = ["PsiCrystalLVL"], expression = "ClassLevel_wilder", source = { source = "expanded_psionics_handbook", reason = "Wilder levels stack for Psicrystal" } }, source = { source = "expanded_psionics_handbook", reason = "Wilder Psicrystal progression" } },
+  { phase = "class", action = { action = "grant_special_ability", name = "Wild Surge" }, source = { source = "expanded_psionics_handbook", reason = "Wilder 1st-level Wild Surge" } },
+  { phase = "class", action = { action = "grant_special_ability", name = "Psychic Enervation" }, source = { source = "expanded_psionics_handbook", reason = "Wilder 1st-level Psychic Enervation" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Wilder", min_level = 4 } }], min_count = 1 } }, action = { action = "grant_special_ability", name = "Surging Euphoria" }, source = { source = "expanded_psionics_handbook", reason = "Wilder 4th-level Surging Euphoria" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Wilder", min_level = 5 } }], min_count = 1 } }, action = { action = "grant_special_ability", name = "Volatile Mind" }, source = { source = "expanded_psionics_handbook", reason = "Wilder 5th-level Volatile Mind" } },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Proficient with all simple weapons, light armor, and shields (except tower shields)." },
+  { level = 1, name = "Power Points/Day & Powers Known", summary = "Cha-based psionic manifesting from the Psion/Wilder power list (base PP 2 at 1st to 343 at 20th plus Cha bonus PP; 1 power known at 1st, 2 at 2nd, +1 every even level to 11 at 20th; max power level 1st at 1st, 2nd at 4th, +1 every even level to 9th at 18th)." },
+  { level = 1, name = "Wild Surge +1 & Psychic Enervation", summary = "Free action when manifesting: boost ML by +1 (paying 1 fewer PP toward augmentation; cannot combine with Overchannel) (Su). Each Wild Surge incurs a 5% chance per +1 invoked of Psychic Enervation: dazed until end of next turn and lose PP equal to Wilder class level (2006-02 Errata) (Ex)." },
+  { level = 2, name = "Elude Touch", summary = "Gain a bonus to touch AC equal to Charisma bonus (if positive), capped so touch AC never exceeds normal AC (Ex)." },
+  { level = 3, name = "Wild Surge +2", summary = "Maximum Wild Surge boost increases to +2 (up to 10% enervation risk)." },
+  { level = 4, name = "Surging Euphoria +1", summary = "On a Wild Surge that does not trigger Psychic Enervation, gain +1 morale bonus on attack rolls, damage rolls, and saving throws for rounds equal to Wild Surge intensity (Ex)." },
+  { level = 5, name = "Volatile Mind (1 Power Point)", summary = "Telepathy powers manifested against you cost +1 extra power point (forced into standard PP cap; suppress or resume as a free action) (Ex)." },
+  { level = 7, name = "Wild Surge +3", summary = "Maximum Wild Surge boost increases to +3 (up to 15% enervation risk)." },
+  { level = 9, name = "Volatile Mind (2 Power Points)", summary = "Telepathy surcharge against you increases to +2 power points." },
+  { level = 11, name = "Wild Surge +4", summary = "Maximum Wild Surge boost increases to +4 (up to 20% enervation risk)." },
+  { level = 12, name = "Surging Euphoria +2", summary = "Surging Euphoria morale bonus increases to +2." },
+  { level = 13, name = "Volatile Mind (3 Power Points)", summary = "Telepathy surcharge against you increases to +3 power points." },
+  { level = 15, name = "Wild Surge +5", summary = "Maximum Wild Surge boost increases to +5 (up to 25% enervation risk)." },
+  { level = 17, name = "Volatile Mind (4 Power Points)", summary = "Telepathy surcharge against you increases to +4 power points." },
+  { level = 19, name = "Wild Surge +6", summary = "Maximum Wild Surge boost increases to +6 (up to 30% enervation risk)." },
+  { level = 20, name = "Surging Euphoria +3", summary = "Surging Euphoria morale bonus increases to +3." },
+]
+[classes.magic]
+proficiencies = [
+  { level = 1, weapon_groups = ["Simple"], weapons = [], armor = ["light"], shields = ["buckler", "light", "heavy"] },
+]
+feature_values = [
+  { at_level = 1, name = "Wild Surge", values = { max_boost = "1 + floor((CLASSLEVEL+1)/4)" }, classification = { kind = "supernatural", source = "XPH p.30" } },
+  { at_level = 2, name = "Elude Touch", values = { touch_ac_bonus = "max(CHA,0)" }, classification = { kind = "extraordinary", source = "XPH p.30" } },
+  { at_level = 4, name = "Surging Euphoria", values = { morale_bonus = "floor((CLASSLEVEL+4)/8)" }, classification = { kind = "extraordinary", source = "XPH p.31" } },
+  { at_level = 5, name = "Volatile Mind", values = { extra_pp_cost = "floor((CLASSLEVEL-1)/4)" }, classification = { kind = "extraordinary", source = "XPH p.31" } },
+]
+[classes.magic.psionic]
+ability = "CHA"
+repertoire_mode = "known_list"
+power_points_by_level = { "1" = 2, "2" = 6, "3" = 11, "4" = 17, "5" = 25, "6" = 35, "7" = 46, "8" = 58, "9" = 72, "10" = 88, "11" = 106, "12" = 126, "13" = 147, "14" = 170, "15" = 195, "16" = 221, "17" = 250, "18" = 280, "19" = 311, "20" = 343 }
+powers_known_by_level = { "1" = 1, "2" = 2, "3" = 2, "4" = 3, "5" = 3, "6" = 4, "7" = 4, "8" = 5, "9" = 5, "10" = 6, "11" = 6, "12" = 7, "13" = 7, "14" = 8, "15" = 8, "16" = 9, "17" = 9, "18" = 10, "19" = 10, "20" = 11 }
+max_power_level_by_level = { "1" = 1, "2" = 1, "3" = 1, "4" = 2, "5" = 2, "6" = 3, "7" = 3, "8" = 4, "9" = 4, "10" = 5, "11" = 5, "12" = 6, "13" = 6, "14" = 7, "15" = 7, "16" = 8, "17" = 8, "18" = 9, "19" = 9, "20" = 9 }

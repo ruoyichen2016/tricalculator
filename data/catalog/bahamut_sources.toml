@@ -592,7 +592,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/book_of_exalted_deeds/_book_of_exalted_deeds.pcc"
 lst_files = 13
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "book_of_vile_darkness"
@@ -722,7 +722,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/dragon_magic/_dragon_magic.pcc"
 lst_files = 9
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "drow_of_the_underdark"
@@ -752,7 +752,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/dungeonscape/_dungeonscape.pcc"
 lst_files = 10
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "epic_level_handbook"
@@ -772,7 +772,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/expanded_psionics_handbook/_expanded_psionics_handbook.pcc"
 lst_files = 15
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "fiend_folio"
@@ -812,7 +812,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/heroes_of_horror/_heroes_of_horror.pcc"
 lst_files = 13
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "libris_mortis"
@@ -852,7 +852,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/magic_of_incarnum/_magic_of_incarnum.pcc"
 lst_files = 9
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "miniatures"
@@ -1002,7 +1002,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/tome_of_battle/_tome_of_battle.pcc"
 lst_files = 8
-stage = "in_progress"
+stage = "rewritten"
 
 [[books]]
 id = "tome_of_magic"
@@ -1012,7 +1012,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/tome_of_magic/_tome_of_magic.pcc"
 lst_files = 11
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "unearthed_arcana"
@@ -1022,7 +1022,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/unearthed_arcana/_unearthed_arcana.pcc"
 lst_files = 13
-stage = "in_progress"
+stage = "rewritten"
 
 [[books]]
 id = "weapons_of_legacy"

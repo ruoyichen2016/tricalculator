@@ -1,15 +1,12 @@
-use pcgen_core::domain::{AttackProgression, EquipmentDefinition, EquipmentModifierDefinition, RaceDefinition, RacePlayability, SaveProgression, TemplateDefinition, TemplateKind};
-use pcgen_core::incarnum::{IncarnumClass, IncarnumLevel, SoulmeldDefinition};
-use pcgen_core::magic::ClassMagic;
-use pcgen_core::pact_binding::{PactBindingClass, VestigeDefinition};
-use pcgen_core::psionics::{PowerDefinition, PsionicClass, PsionicRepertoireMode};
-use pcgen_core::shadow_magic::{MysteryDefinition, MysteryGrade, ShadowMagicClass};
-use pcgen_core::truenaming::{TruenamingClass, UtteranceDefinition, UtteranceLexicon};
-use pcgen_core::warlock::{InvocationClass, InvocationDefinition, InvocationGrade};
+use pcgen_core::domain::{
+    EquipmentDefinition, EquipmentModifierDefinition, RaceDefinition, RacePlayability,
+    TemplateDefinition, TemplateKind,
+};
+use pcgen_core::truenaming::UtteranceLexicon;
+use pcgen_core::warlock::{InvocationDefinition, InvocationGrade};
 use pcgen_core::{
-    AdvancementFrame, AdvancementLane, ClassDefinition, ClassProgression, CompanionBonus,
-    CompanionModDefinition, CompiledEntity, Effect, EffectAction, EffectPhase, EntityCategory,
-    EntityId, LaneId, Modifier, Provenance,
+    AdvancementFrame, AdvancementLane, CompanionBonus, CompanionModDefinition, CompiledEntity,
+    Effect, EffectAction, EffectPhase, EntityCategory, EntityId, LaneId, Modifier, Provenance,
 };
 use pcgen_engine::incarnum::IncarnumLoadout;
 use pcgen_engine::{CharacterDraft, DraftCompanion, Engine};
@@ -118,6 +115,8 @@ fn non_playable_race_and_racial_hd_and_template_type_override() {
     ghost.traits.subtypes = vec!["Incorporeal".into()];
     ghost.ability_adjustments.insert("CHA".into(), 4);
     pack.templates.insert("Ghost".into(), ghost);
+    pack.entities
+        .retain(|e| !(e.category == EntityCategory::Template && e.name == "Ghost"));
     pack.entities.push(CompiledEntity {
         id: EntityId::new("dnd35", "dmg", "template", "Ghost"),
         category: EntityCategory::Template,
@@ -221,145 +220,9 @@ fn equipment_modifiers_companion_mods_and_r3_subsystems_evaluate() {
     }];
     pack.companion_mods.insert("Psicrystal_1".into(), vec![cm]);
 
-    // Psionics: Psion class with declarative ClassMagic.psionic + [[powers]]
-    let mut psion = ClassDefinition::new("Psion", "Psion");
-    psion.hit_die = "d4".into();
-    psion.max_level = 20;
-    psion.is_psionic = true;
-    psion.attack_progression = AttackProgression::Half;
-    psion.will = SaveProgression::Good;
-    psion.skill_points_per_level = 2;
-    pack.progressions
-        .insert("Psion".into(), ClassProgression::from_class(&psion));
-    pack.classes.insert("Psion".into(), psion);
-    let mut psion_magic = ClassMagic::default();
-    psion_magic.psionic = Some(PsionicClass {
-        ability: "INT".into(),
-        power_points_by_level: BTreeMap::from([("1".into(), 2), ("2".into(), 6)]),
-        powers_known_by_level: BTreeMap::from([("1".into(), 3), ("2".into(), 5)]),
-        max_power_level_by_level: BTreeMap::from([("1".into(), 1), ("2".into(), 1)]),
-        manifester_level_offset: 0,
-        bonus_pp_wild_talent: false,
-        repertoire_mode: PsionicRepertoireMode::Discipline,
-    });
-    pack.entities.push(CompiledEntity {
-        id: EntityId::new("dnd35", "xph", "class", "Psion"),
-        category: EntityCategory::Class,
-        name: "Psion".into(),
-        type_tags: vec!["Base".into(), "PC".into()],
-        effects: Vec::new(),
-        requirements: Vec::new(),
-        legacy_tags: Vec::new(),
-        unsupported_tags: Vec::new(),
-        source: "XPH".into(),
-        ability_category: None,
-        temporary_value: None,
-        facts: BTreeMap::new(),
-        traits: Default::default(),
-        metadata: pcgen_core::EntityMetadata {
-            class_magic: Some(psion_magic),
-            ..Default::default()
-        },
-    });
-    pack.powers.insert(
-        "Mind Thrust".into(),
-        PowerDefinition {
-            id: "Mind Thrust".into(),
-            name: "Mind Thrust".into(),
-            discipline: "Telepathy".into(),
-            classes: BTreeMap::from([("Psion".into(), 1)]),
-            power_points: 1,
-            ..Default::default()
-        },
-    );
-
-    // Incarnum: SoulmeldDefinition in pack.soulmelds + Incarnate class
-    let mut incarnate = ClassDefinition::new("Incarnate", "Incarnate");
-    incarnate.hit_die = "d6".into();
-    incarnate.max_level = 20;
-    pack.progressions
-        .insert("Incarnate".into(), ClassProgression::from_class(&incarnate));
-    pack.classes.insert("Incarnate".into(), incarnate);
-    let mut inc_magic = ClassMagic::default();
-    inc_magic.incarnum = Some(IncarnumClass {
-        entry_essentia: 0,
-        levels: BTreeMap::from([(
-            "2".into(),
-            IncarnumLevel {
-                essentia: 2,
-                soulmelds: 2,
-                binds: 1,
-                chakras: vec!["Crown".into(), "Totem".into()],
-                totem_capacity_bonus: 0,
-            },
-        )]),
-        investments: BTreeMap::new(),
-    });
-    pack.entities.push(CompiledEntity {
-        id: EntityId::new("dnd35", "moi", "class", "Incarnate"),
-        category: EntityCategory::Class,
-        name: "Incarnate".into(),
-        type_tags: vec!["Base".into(), "PC".into()],
-        effects: Vec::new(),
-        requirements: Vec::new(),
-        legacy_tags: Vec::new(),
-        unsupported_tags: Vec::new(),
-        source: "MoI".into(),
-        ability_category: None,
-        temporary_value: None,
-        facts: BTreeMap::new(),
-        traits: Default::default(),
-        metadata: pcgen_core::EntityMetadata {
-            class_magic: Some(inc_magic),
-            ..Default::default()
-        },
-    });
-    pack.soulmelds.insert(
-        "Crystal Helm".into(),
-        SoulmeldDefinition {
-            id: "Crystal Helm".into(),
-            name: "Crystal Helm".into(),
-            classes: vec!["Incarnate".into()],
-            chakras: vec!["Crown".into(), "Totem".into()],
-            essentia_effect: "+1 deflection AC per essentia".into(),
-            ..Default::default()
-        },
-    );
-
-    // Invocations: InvocationDefinition + Warlock
-    let mut warlock = ClassDefinition::new("Warlock", "Warlock");
-    warlock.hit_die = "d6".into();
-    warlock.max_level = 20;
-    pack.progressions
-        .insert("Warlock".into(), ClassProgression::from_class(&warlock));
-    pack.classes.insert("Warlock".into(), warlock);
-    let mut warlock_magic = ClassMagic::default();
-    warlock_magic.invocations = Some(InvocationClass {
-        ability: Some("CHA".into()),
-        known_by_level: BTreeMap::from([("1".into(), 1)]),
-        max_grade_by_level: BTreeMap::from([("1".into(), InvocationGrade::Least)]),
-        eldritch_blast_dice_by_level: BTreeMap::from([("1".into(), 1)]),
-        breath_weapon_dice_by_level: BTreeMap::new(),
-    });
-    pack.entities.push(CompiledEntity {
-        id: EntityId::new("dnd35", "car", "class", "Warlock"),
-        category: EntityCategory::Class,
-        name: "Warlock".into(),
-        type_tags: vec!["Base".into(), "PC".into()],
-        effects: Vec::new(),
-        requirements: Vec::new(),
-        legacy_tags: Vec::new(),
-        unsupported_tags: Vec::new(),
-        source: "CAr".into(),
-        ability_category: None,
-        temporary_value: None,
-        facts: BTreeMap::new(),
-        traits: Default::default(),
-        metadata: pcgen_core::EntityMetadata {
-            class_magic: Some(warlock_magic),
-            ..Default::default()
-        },
-    });
+    // Psion (XPH), Incarnate + Crystal Helm (MoI), Warlock (CAr), and Vestiges/Mysteries/Utterances (ToM)
+    // are now provided natively by the authored wotc_official books; add one custom invocation to verify
+    // dynamic pack extension alongside real authored classes.
     pack.invocations.insert(
         "Dragon Breath".into(),
         InvocationDefinition {
@@ -379,47 +242,6 @@ fn equipment_modifiers_companion_mods_and_r3_subsystems_evaluate() {
         },
     );
 
-    // Pact Binding, Shadow Magic, Truenaming
-    let mut binder_magic = ClassMagic::default();
-    binder_magic.pact_binding = Some(PactBindingClass::default());
-    let mut shadow_magic = ClassMagic::default();
-    shadow_magic.shadow_magic = Some(ShadowMagicClass::default());
-    let mut truenamer_magic = ClassMagic::default();
-    truenamer_magic.truenaming = Some(TruenamingClass::default());
-
-    pack.vestiges.insert(
-        "Aym".into(),
-        VestigeDefinition {
-            id: "Aym".into(),
-            name: "Aym".into(),
-            level: 1,
-            binding_dc: 15,
-            ..Default::default()
-        },
-    );
-    pack.mysteries.insert(
-        "Steel Shadows".into(),
-        MysteryDefinition {
-            id: "Steel Shadows".into(),
-            name: "Steel Shadows".into(),
-            grade: MysteryGrade::Apprentice,
-            level: 1,
-            classes: vec!["Shadowcaster".into()],
-            ..Default::default()
-        },
-    );
-    pack.utterances.insert(
-        "Universal Aptitude".into(),
-        UtteranceDefinition {
-            id: "Universal Aptitude".into(),
-            name: "Universal Aptitude".into(),
-            lexicon: UtteranceLexicon::EvolvingMind,
-            level: 1,
-            classes: vec!["Truenamer".into()],
-            ..Default::default()
-        },
-    );
-
     let engine = Engine::new(pack);
 
     // Test Equipment Modifiers + Companion + Psionics
@@ -430,6 +252,7 @@ fn equipment_modifiers_companion_mods_and_r3_subsystems_evaluate() {
         name: "Psion".into(),
         race_id: "Human".into(),
         alignment: "TN".into(),
+        choices: BTreeMap::from([("Psion.Discipline".into(), "Telepath".into())]),
         stats,
         equipment: vec!["Breastplate".into()],
         equipment_modifiers: BTreeMap::from([(
@@ -458,12 +281,15 @@ fn equipment_modifiers_companion_mods_and_r3_subsystems_evaluate() {
     assert_eq!(snap.companions[0].armor_class_bonus, 2);
     assert_eq!(snap.power_points.get("Psion").copied(), Some(8));
     assert_eq!(snap.manifester_levels.get("Psion").copied(), Some(2));
-    assert_eq!(
-        snap.powers_known.get("Psion").map(|v| v.as_slice()),
-        Some(&["Mind Thrust".to_string()][..])
+    assert!(
+        snap.powers_known
+            .get("Psion")
+            .is_some_and(|v| v.iter().any(|p| p == "Mind Thrust") && v.len() >= 35),
+        "expected Mind Thrust and full authored L1 Psion power list, got {:?}",
+        snap.powers_known.get("Psion")
     );
 
-    // Test Incarnum dynamic soulmeld lookup
+    // Test Incarnum dynamic soulmeld lookup on both authored Incarnate and Totemist
     let inc_draft = CharacterDraft {
         id: "inc".into(),
         name: "Incarnate".into(),
@@ -480,11 +306,34 @@ fn equipment_modifiers_companion_mods_and_r3_subsystems_evaluate() {
         &inc_draft,
         &IncarnumLoadout {
             shaped: vec!["Crystal Helm".into()],
-            binds: BTreeMap::from([("Crystal Helm".into(), "Totem".into())]),
+            binds: BTreeMap::new(),
             investments: BTreeMap::from([("Crystal Helm".into(), 1)]),
         },
     );
     assert!(inc_snap.errors.is_empty(), "{:?}", inc_snap.errors);
+
+    let tot_draft = CharacterDraft {
+        id: "tot".into(),
+        name: "Totemist".into(),
+        race_id: "Human".into(),
+        alignment: "TN".into(),
+        stats: base_stats(14),
+        advancement: vec![
+            AdvancementFrame::single(1, "Totemist", 1, 8, 0),
+            AdvancementFrame::single(2, "Totemist", 2, 8, 0),
+        ],
+        ..Default::default()
+    };
+    let tot_snap = engine.incarnum_snapshot(
+        &tot_draft,
+        &IncarnumLoadout {
+            shaped: vec!["Blink Shirt".into()],
+            binds: BTreeMap::from([("Blink Shirt".into(), "Totem".into())]),
+            investments: BTreeMap::from([("Blink Shirt".into(), 2)]),
+        },
+    );
+    assert!(tot_snap.errors.is_empty(), "{:?}", tot_snap.errors);
+    assert!(tot_snap.effects.blink_move_action);
 
     // Test Invocation dynamic pack lookup
     let warlock_draft = CharacterDraft {
@@ -504,14 +353,18 @@ fn equipment_modifiers_companion_mods_and_r3_subsystems_evaluate() {
         vec!["Dragon Breath".to_string()]
     );
 
-    // Test Vestige / Mystery / Utterance queries
-    assert_eq!(engine.available_vestiges(Some(1)).len(), 1);
-    assert_eq!(engine.available_mysteries(Some("Shadowcaster"), Some(1)).len(), 1);
-    assert_eq!(
-        engine
-            .available_utterances(Some("Truenamer"), Some(UtteranceLexicon::EvolvingMind), Some(1))
-            .len(),
-        1
+    // Test Vestige / Mystery / Utterance queries against full authored Tome of Magic + Dungeonscape
+    let l1_vestiges = engine.available_vestiges(Some(1));
+    assert!(l1_vestiges.len() >= 5 && l1_vestiges.iter().any(|v| v.id == "Aym"));
+    let l1_mysteries = engine.available_mysteries(Some("Shadowcaster"), Some(1));
+    assert!(l1_mysteries.len() >= 7 && l1_mysteries.iter().any(|m| m.id == "Steel Shadows"));
+    let l1_utterances = engine.available_utterances(
+        Some("Truenamer"),
+        Some(UtteranceLexicon::EvolvingMind),
+        Some(1),
+    );
+    assert!(
+        l1_utterances.len() >= 5 && l1_utterances.iter().any(|u| u.id == "Universal Aptitude")
     );
 }
 

@@ -1,0 +1,258 @@
+format = "gladius.module"
+
+# ==============================================================================
+# Tome of Battle — Chapter 1: Base Classes & Class Adaptations (pp. 8–26) + 2007-03 Errata
+# ==============================================================================
+
+[[classes]]
+id = "Crusader"
+name = "Crusader"
+zh_name = "圣战者"
+description = "Devoted d10 full-BAB martial champion channeling Devoted Spirit, Stone Dragon, and White Raven through divine inspiration, Steely Resolve delayed damage, Furious Counterstrike, Indomitable Soul, Smite, and Mettle."
+kind = "base"
+hit_die = 10
+max_level = 20
+attack = "full"
+fortitude = "good"
+reflex = "poor"
+will = "poor"
+skill_points = 4
+class_skills = [
+  "Balance",
+  "Concentration",
+  "Craft (Alchemy)",
+  "Craft (Armorsmithing)",
+  "Craft (Weaponsmithing)",
+  "Diplomacy",
+  "Intimidate",
+  "Jump",
+  "Knowledge (History)",
+  "Knowledge (Religion)",
+  "Martial Lore",
+  "Ride",
+]
+requirements = [
+  { alignment = { allowed = ["LG", "NG", "CG", "LN", "CN", "LE", "NE", "CE"] } },
+]
+page = 8
+features = [
+  { level = 1, anchor = "steely_resolve", name = "Steely Resolve 5 & Furious Counterstrike", summary = "Proficient with simple/martial weapons, all armor, and all shields (including tower shields). Delayed damage pool absorbs up to 5 HP damage until end of Crusader's next turn (healing may apply to HP, pool, or split). Furious Counterstrike grants +1 attack/damage per 5 delayed damage (1–9 = +1, +1 per +5 up to +6 at 30) until end of turn. Begins encounter with 2 randomly granted readied maneuvers (+1 withheld granted at end of each turn; auto-refreshes all readied maneuvers when none remain withheld)." },
+  { level = 2, anchor = "indomitable_soul", name = "Indomitable Soul", summary = "Add Charisma bonus (if positive) to Will saves (does not stack with Paladin Divine Grace)." },
+  { level = 3, anchor = "zealous_surge", name = "Zealous Surge", summary = "1/day reroll one saving throw before learning whether it succeeded (no action; must keep second roll)." },
+  { level = 4, name = "Steely Resolve 10 & Maneuver Exchange", summary = "Delayed damage pool capacity increases to 10; may swap 1 known maneuver at 4th and every even Crusader level." },
+  { level = 6, anchor = "smite", name = "Smite 1/day", summary = "1/day on one melee attack: add Charisma bonus (if positive) to attack roll and +Crusader level to damage." },
+  { level = 8, name = "Steely Resolve 15", summary = "Delayed damage pool capacity increases to 15." },
+  { level = 10, anchor = "diehard", name = "Diehard & 3 Granted Maneuvers", summary = "Gain Diehard as a bonus feat; initial granted maneuvers per encounter/refresh increase to 3." },
+  { level = 12, name = "Steely Resolve 20", summary = "Delayed damage pool capacity increases to 20." },
+  { level = 13, anchor = "mettle", name = "Mettle", summary = "Negate partial effects on passed Fortitude or Will saves while conscious (Table 1-1, p.10)." },
+  { level = 16, name = "Steely Resolve 25", summary = "Delayed damage pool capacity increases to 25." },
+  { level = 18, name = "Smite 2/day", summary = "Gain a second daily use of Smite." },
+  { level = 20, name = "Steely Resolve 30 & 4 Granted Maneuvers", summary = "Delayed damage pool capacity reaches 30 (Furious Counterstrike up to +6); initial granted maneuvers increase to 4." },
+]
+[classes.magic]
+proficiencies = [
+  { level = 1, weapon_groups = ["Simple", "Martial"], weapons = [], armor = ["light", "medium", "heavy"], shields = ["buckler", "light", "heavy", "tower"] },
+]
+bonus_feats = [
+  { level = 10, feat = "Diehard" },
+]
+[classes.magic.martial]
+disciplines = ["Devoted Spirit", "Stone Dragon", "White Raven"]
+prestige = false
+[classes.magic.martial.levels]
+"1" = { known = 5, readied = 5, stances = 1, granted = 2 }
+"2" = { known = 5, readied = 5, stances = 2, granted = 2 }
+"3" = { known = 6, readied = 5, stances = 2, granted = 2 }
+"4" = { known = 6, readied = 5, stances = 2, granted = 2 }
+"5" = { known = 7, readied = 5, stances = 2, granted = 2 }
+"6" = { known = 7, readied = 5, stances = 2, granted = 2 }
+"7" = { known = 8, readied = 5, stances = 2, granted = 2 }
+"8" = { known = 8, readied = 5, stances = 3, granted = 2 }
+"9" = { known = 9, readied = 5, stances = 3, granted = 2 }
+"10" = { known = 9, readied = 6, stances = 3, granted = 3 }
+"11" = { known = 10, readied = 6, stances = 3, granted = 3 }
+"12" = { known = 10, readied = 6, stances = 3, granted = 3 }
+"13" = { known = 11, readied = 6, stances = 3, granted = 3 }
+"14" = { known = 11, readied = 6, stances = 4, granted = 3 }
+"15" = { known = 12, readied = 6, stances = 4, granted = 3 }
+"16" = { known = 12, readied = 6, stances = 4, granted = 3 }
+"17" = { known = 13, readied = 6, stances = 4, granted = 3 }
+"18" = { known = 13, readied = 6, stances = 4, granted = 3 }
+"19" = { known = 14, readied = 6, stances = 4, granted = 3 }
+"20" = { known = 14, readied = 7, stances = 4, granted = 4 }
+
+[[classes]]
+id = "Swordsage"
+name = "Swordsage"
+zh_name = "剑圣"
+description = "Mystical martial adept mastering six disciplines (Desert Wind, Diamond Mind, Setting Sun, Shadow Hand, Stone Dragon, Tiger Claw) with Quick to Act, Discipline Focus, and Wisdom to light-armor AC."
+kind = "base"
+hit_die = 8
+max_level = 20
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "good"
+will = "good"
+skill_points = 6
+class_skills = [
+  "Balance",
+  "Climb",
+  "Concentration",
+  "Craft (Alchemy)",
+  "Craft (Armorsmithing)",
+  "Craft (Weaponsmithing)",
+  "Heal",
+  "Hide",
+  "Intimidate",
+  "Jump",
+  "Knowledge (History)",
+  "Knowledge (Local)",
+  "Knowledge (Nature)",
+  "Knowledge (Nobility and Royalty)",
+  "Listen",
+  "Martial Lore",
+  "Move Silently",
+  "Profession",
+  "Ride",
+  "Sense Motive",
+  "Swim",
+  "Tumble",
+]
+page = 15
+features = [
+  { level = 1, anchor = "light_armor_proficiency", name = "Quick to Act +1 & Discipline Focus (Weapon Focus)", summary = "Proficient with simple weapons, martial melee weapons (including thrown melee), and light armor (no shields). +1 bonus on initiative; gain Weapon Focus with all associated weapons of one chosen Swordsage discipline; full-round meditation recovers 1 expended maneuver." },
+  { level = 2, anchor = "ac_bonus", name = "AC Bonus (Wisdom in Light Armor)", summary = "Add Wisdom bonus (if positive) to AC while wearing light armor, unencumbered, and carrying no shield (does not stack with Monk AC bonus)." },
+  { level = 4, name = "Discipline Focus (Insightful Strike, 1st) & Maneuver Exchange", summary = "Add Wisdom modifier to damage rolls on strikes of one chosen Swordsage discipline; may swap 1 known maneuver at 4th and every even Swordsage level." },
+  { level = 5, name = "Quick to Act +2", summary = "Initiative bonus increases to +2." },
+  { level = 7, anchor = "sense_magic", name = "Sense Magic", summary = "Spend 10 minutes examining a weapon or suit of armor and roll 1d20 + Swordsage level (DC 10 + item CL) to identify its magical properties as identify." },
+  { level = 8, name = "Discipline Focus (Defensive Stance, 1st)", summary = "+2 bonus on saving throws while maintaining a stance of one chosen Swordsage discipline." },
+  { level = 9, anchor = "evasion", name = "Evasion", summary = "Take no damage instead of half on passed Reflex saves (light or no armor)." },
+  { level = 10, name = "Quick to Act +3", summary = "Initiative bonus increases to +3." },
+  { level = 12, name = "Discipline Focus (Insightful Strike, 2nd)", summary = "Select a second Swordsage discipline for Insightful Strike (+Wis mod damage on strikes)." },
+  { level = 15, name = "Quick to Act +4", summary = "Initiative bonus increases to +4." },
+  { level = 16, name = "Discipline Focus (Defensive Stance, 2nd)", summary = "Select a second Swordsage discipline for Defensive Stance (+2 saves while in stance)." },
+  { level = 17, anchor = "improved_evasion", name = "Improved Evasion", summary = "Take no damage on passed Reflex saves and half damage on failed Reflex saves." },
+  { level = 20, anchor = "dual_boost", name = "Quick to Act +5 & Dual Boost 3/day", summary = "Initiative bonus reaches +5; 3/day initiate two boost maneuvers simultaneously with a single swift action." },
+]
+[classes.magic]
+proficiencies = [
+  { level = 1, weapon_groups = ["Simple"], weapons = ["Throwing Axe", "Light Hammer", "Handaxe", "Kukri", "Light Pick", "Sap", "Short Sword", "Battleaxe", "Flail", "Longsword", "Heavy Pick", "Rapier", "Scimitar", "Trident", "Warhammer", "Falchion", "Glaive", "Greataxe", "Greatclub", "Heavy Flail", "Greatsword", "Guisarme", "Halberd", "Lance", "Ranseur", "Scythe"], armor = ["light"], shields = [] },
+]
+[classes.magic.martial]
+disciplines = ["Desert Wind", "Diamond Mind", "Setting Sun", "Shadow Hand", "Stone Dragon", "Tiger Claw"]
+prestige = false
+[classes.magic.martial.levels]
+"1" = { known = 6, readied = 4, stances = 1 }
+"2" = { known = 7, readied = 4, stances = 2 }
+"3" = { known = 8, readied = 5, stances = 2 }
+"4" = { known = 9, readied = 5, stances = 2 }
+"5" = { known = 10, readied = 6, stances = 3 }
+"6" = { known = 11, readied = 6, stances = 3 }
+"7" = { known = 12, readied = 6, stances = 3 }
+"8" = { known = 13, readied = 7, stances = 3 }
+"9" = { known = 14, readied = 7, stances = 4 }
+"10" = { known = 15, readied = 8, stances = 4 }
+"11" = { known = 16, readied = 8, stances = 4 }
+"12" = { known = 17, readied = 8, stances = 4 }
+"13" = { known = 18, readied = 9, stances = 4 }
+"14" = { known = 19, readied = 9, stances = 5 }
+"15" = { known = 20, readied = 10, stances = 5 }
+"16" = { known = 21, readied = 10, stances = 5 }
+"17" = { known = 22, readied = 10, stances = 5 }
+"18" = { known = 23, readied = 11, stances = 5 }
+"19" = { known = 24, readied = 11, stances = 5 }
+"20" = { known = 25, readied = 12, stances = 6 }
+
+[[classes]]
+id = "Warblade"
+name = "Warblade"
+zh_name = "战剑士"
+description = "d12 full-BAB martial virtuoso adding Intelligence insight bonuses to Reflex saves, critical confirmations, flanking damage, combat maneuvers, and AoOs while recovering all expended maneuvers with a swift flourish plus melee attack."
+kind = "base"
+hit_die = 12
+max_level = 20
+attack = "full"
+fortitude = "good"
+reflex = "poor"
+will = "poor"
+skill_points = 4
+class_skills = [
+  "Balance",
+  "Climb",
+  "Concentration",
+  "Craft (Alchemy)",
+  "Craft (Armorsmithing)",
+  "Craft (Weaponsmithing)",
+  "Diplomacy",
+  "Intimidate",
+  "Jump",
+  "Knowledge (History)",
+  "Knowledge (Local)",
+  "Martial Lore",
+  "Swim",
+  "Tumble",
+]
+feat_pools = [
+  { id = "warblade_bonus", name = "Warblade Bonus Feat", levels = [5, 9, 13, 17], allowed_types = [], allowed_feats = ["Acrobatic", "Agile", "Athletic", "Blade Meditation", "Blind-Fight", "Combat Reflexes", "Diehard", "Endurance", "Great Fortitude", "Improved Initiative", "Iron Will", "Ironheart Aura", "Lightning Reflexes", "Quick Draw", "Run", "Stone Power", "Tiger Blooded", "Unnerving Calm", "White Raven Defense"] },
+]
+page = 20
+features = [
+  { level = 1, anchor = "battle_clarity", name = "Battle Clarity (Reflex Saves) & Weapon Aptitude", summary = "Proficient with simple/martial melee weapons (including thrown melee), light/medium armor, and non-tower shields. Add Int bonus (max Warblade level) as insight bonus on Reflex saves while not flat-footed. Qualify for Fighter-level feats as Fighter = Warblade level - 2; 1 hour morning practice rebinds weapon-specific feats. Recover all expended maneuvers with a swift action followed by a melee attack or standard-action weapon flourish." },
+  { level = 2, anchor = "uncanny_dodge", name = "Uncanny Dodge", summary = "Retain Dexterity bonus to AC while flat-footed or struck by invisible attackers." },
+  { level = 3, anchor = "battle_ardor", name = "Battle Ardor (Critical Confirmation)", summary = "Add Int bonus (if positive) as an insight bonus on rolls to confirm critical hits." },
+  { level = 4, name = "Maneuver Exchange", summary = "Swap 1 known maneuver at 4th and every even Warblade level." },
+  { level = 5, anchor = "bonus_feat_5", name = "Bonus Feat", summary = "Select a feat from the Warblade bonus feat list." },
+  { level = 6, anchor = "improved_uncanny_dodge", name = "Improved Uncanny Dodge", summary = "Cannot be flanked except by a Rogue at least 4 levels higher." },
+  { level = 7, anchor = "battle_cunning", name = "Battle Cunning (Damage)", summary = "Add Int bonus (if positive) as an insight bonus on melee damage against flat-footed or flanked foes." },
+  { level = 9, anchor = "bonus_feat_9", name = "Bonus Feat", summary = "Second Warblade bonus feat." },
+  { level = 11, anchor = "battle_skill", name = "Battle Skill (Opposed Checks)", summary = "Add Int bonus (if positive) as an insight bonus on bull rush, disarm, feint, overrun, sunder, and trip checks." },
+  { level = 13, anchor = "bonus_feat_13", name = "Bonus Feat", summary = "Third Warblade bonus feat." },
+  { level = 15, anchor = "battle_mastery", name = "Battle Mastery (Attacks of Opportunity)", summary = "Add Int bonus (if positive) as an insight bonus on melee attack and damage rolls for attacks of opportunity." },
+  { level = 17, anchor = "bonus_feat_17", name = "Bonus Feat", summary = "Fourth Warblade bonus feat." },
+  { level = 20, anchor = "stance_mastery", name = "Stance Mastery", summary = "Maintain two known martial stances simultaneously (swift action initiates or switches one or both)." },
+]
+[classes.magic]
+proficiencies = [
+  { level = 1, weapon_groups = ["Simple"], weapons = ["Throwing Axe", "Light Hammer", "Handaxe", "Kukri", "Light Pick", "Sap", "Light Shield", "Spiked Armor", "Light Spiked Shield", "Short Sword", "Battleaxe", "Flail", "Longsword", "Heavy Pick", "Rapier", "Scimitar", "Heavy Shield", "Heavy Spiked Shield", "Trident", "Warhammer", "Falchion", "Glaive", "Greataxe", "Greatclub", "Heavy Flail", "Greatsword", "Guisarme", "Halberd", "Lance", "Ranseur", "Scythe"], armor = ["light", "medium"], shields = ["buckler", "light", "heavy"] },
+]
+[classes.magic.martial]
+disciplines = ["Diamond Mind", "Iron Heart", "Stone Dragon", "Tiger Claw", "White Raven"]
+prestige = false
+[classes.magic.martial.levels]
+"1" = { known = 3, readied = 3, stances = 1 }
+"2" = { known = 4, readied = 3, stances = 1 }
+"3" = { known = 5, readied = 3, stances = 1 }
+"4" = { known = 5, readied = 4, stances = 2 }
+"5" = { known = 6, readied = 4, stances = 2 }
+"6" = { known = 6, readied = 4, stances = 2 }
+"7" = { known = 7, readied = 4, stances = 2 }
+"8" = { known = 7, readied = 4, stances = 2 }
+"9" = { known = 8, readied = 4, stances = 2 }
+"10" = { known = 8, readied = 5, stances = 3 }
+"11" = { known = 9, readied = 5, stances = 3 }
+"12" = { known = 9, readied = 5, stances = 3 }
+"13" = { known = 10, readied = 5, stances = 3 }
+"14" = { known = 10, readied = 5, stances = 3 }
+"15" = { known = 11, readied = 6, stances = 3 }
+"16" = { known = 11, readied = 6, stances = 4 }
+"17" = { known = 12, readied = 6, stances = 4 }
+"18" = { known = 12, readied = 6, stances = 4 }
+"19" = { known = 13, readied = 6, stances = 4 }
+"20" = { known = 13, readied = 7, stances = 4 }
+
+# ==============================================================================
+# Adaptation Variants (p. 20)
+# ==============================================================================
+
+[[variants]]
+id = "tob:variant:unarmed_swordsage"
+name = "Unarmed Swordsage"
+target_class = "Swordsage"
+kind = "class_variant"
+replaces = ["light_armor_proficiency"]
+grants = [
+  { level = 1, name = "Monk Unarmed Strike Progression", summary = "Lose light armor proficiency; gain Improved Unarmed Strike and Monk unarmed strike damage progression (1d6 at 1st, 1d8 at 4th, 1d10 at 8th, 2d6 at 12th, 2d8 at 16th, 2d10 at 20th for Medium)." },
+  { level = 2, name = "Unarmored AC Bonus", summary = "Swordsage Wisdom AC Bonus applies while unarmored, unencumbered, and carrying no shield." },
+]
+summary = "Official Swordsage adaptation (ToB p.20): trades light armor proficiency for Monk unarmed strike progression and unarmored Wisdom to AC."
+page = 20

@@ -1,0 +1,611 @@
+format = "gladius.module"
+
+# ==============================================================================
+# Expanded Psionics Handbook Prestige Classes (Chapter 7, pp. 140–156 + 2006-02 Errata)
+# ==============================================================================
+
+[[classes]]
+id = "Cerebremancer"
+name = "Cerebremancer"
+zh_name = "脑法双修者"
+description = "10-level dual-progression arcane/psionic theurge advancing both arcane spellcasting (10/10) and psionic manifesting (10/10) at every class level."
+kind = "prestige"
+psionic = true
+hit_die = 4
+max_level = 10
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = [
+  "Concentration",
+  "Craft",
+  "Decipher Script",
+  "Knowledge (Arcana)",
+  "Knowledge (Psionics)",
+  "Profession",
+  "Psicraft",
+  "Spellcraft",
+]
+page = 141
+effects = [
+  { phase = "class", action = { action = "modify_variable", names = ["PsiCrystalLVL"], expression = "ClassLevel_cerebremancer", source = { source = "expanded_psionics_handbook", reason = "Cerebremancer levels stack for Psicrystal" } }, source = { source = "expanded_psionics_handbook", reason = "Cerebremancer Psicrystal progression" } },
+]
+requirements = [
+  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 6 }, { name = "Knowledge (Psionics)", is_type = false, min_ranks = 6 }], min_count = 2 } },
+  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 2 }], count = 1 } },
+  { spell_type = { specs = [{ spell_type = "Psionic", min_level = 2 }], count = 1 } },
+]
+advancement = [
+  { level = 1, scope = "arcane" },
+  { level = 1, scope = "psionic" },
+  { level = 2, scope = "arcane" },
+  { level = 2, scope = "psionic" },
+  { level = 3, scope = "arcane" },
+  { level = 3, scope = "psionic" },
+  { level = 4, scope = "arcane" },
+  { level = 4, scope = "psionic" },
+  { level = 5, scope = "arcane" },
+  { level = 5, scope = "psionic" },
+  { level = 6, scope = "arcane" },
+  { level = 6, scope = "psionic" },
+  { level = 7, scope = "arcane" },
+  { level = 7, scope = "psionic" },
+  { level = 8, scope = "arcane" },
+  { level = 8, scope = "psionic" },
+  { level = 9, scope = "arcane" },
+  { level = 9, scope = "psionic" },
+  { level = 10, scope = "arcane" },
+  { level = 10, scope = "psionic" },
+]
+features = [
+  { level = 1, name = "Spells per Day / Powers Known (+1 Arcane & +1 Psionic)", summary = "At every level (1st–10th), gain +1 level of an existing arcane spellcasting class (spells/day, spells known if spontaneous, and caster level) and +1 level of an existing psionic manifesting class (power points/day, powers known, and manifester level)." },
+]
+
+[[classes]]
+id = "Elocator"
+name = "Elocator"
+zh_name = "空间行者"
+description = "10-level spatial skirmisher advancing psionic manifesting (7/10) while defying gravity with Scorn Earth, Opportunistic Strike (+2/+4/+6), Flanker, Transporter, Capricious Step, Dimension Spring Attack, and Accelerated Action."
+kind = "prestige"
+psionic = true
+hit_die = 6
+max_level = 10
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "good"
+will = "good"
+skill_points = 6
+class_skills = [
+  "Autohypnosis",
+  "Balance",
+  "Climb",
+  "Concentration",
+  "Craft",
+  "Disable Device",
+  "Escape Artist",
+  "Gather Information",
+  "Hide",
+  "Jump",
+  "Knowledge (Local)",
+  "Knowledge (Psionics)",
+  "Listen",
+  "Move Silently",
+  "Open Lock",
+  "Perform",
+  "Profession",
+  "Psicraft",
+  "Search",
+  "Sense Motive",
+  "Sleight of Hand",
+  "Spot",
+  "Swim",
+  "Tumble",
+  "Use Psionic Device",
+  "Use Rope",
+]
+page = 142
+effects = [
+  { phase = "class", action = { action = "modify_variable", names = ["PsiCrystalLVL"], expression = "ClassLevel_elocator", source = { source = "expanded_psionics_handbook", reason = "Elocator levels stack for Psicrystal" } }, source = { source = "expanded_psionics_handbook", reason = "Elocator Psicrystal progression" } },
+]
+requirements = [
+  { total_bab = { min = 3 } },
+  { skill_ranks = { specs = [{ name = "Concentration", is_type = false, min_ranks = 8 }], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Mobility" }], excluded = [], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Spring Attack" }], excluded = [], min_count = 1 } },
+  { spell_type = { specs = [{ spell_type = "Psionic", min_level = 1 }], count = 1 } },
+]
+advancement = [
+  { level = 1, scope = "psionic" },
+  { level = 3, scope = "psionic" },
+  { level = 4, scope = "psionic" },
+  { level = 6, scope = "psionic" },
+  { level = 7, scope = "psionic" },
+  { level = 9, scope = "psionic" },
+  { level = 10, scope = "psionic" },
+]
+features = [
+  { level = 1, name = "Scorn Earth, Sidestep Charge & Manifesting", summary = "Float 1 ft. above solid or liquid surfaces at normal speed (ignoring surface hazards) or move horizontally/vertically through open air at 10 ft./round (Su); gain Sidestep Charge as a bonus feat; advance existing manifesting class at levels 1, 3, 4, 6, 7, 9, and 10." },
+  { level = 2, name = "Opportunistic Strike +2", summary = "Gain +2 competence bonus on attack and damage rolls on your first melee attack each round against an opponent struck in melee by another character since your last action (Ex)." },
+  { level = 3, name = "Dimension Step 1/day", summary = "Standard action 1/day: use Psionic Dimension Door as a psi-like ability (ML = Elocator level) (Ps)." },
+  { level = 4, name = "Flanker", summary = "Designate any adjacent square at the start of your turn as the square from which flanking is determined until your next turn (including your own square) (Ex)." },
+  { level = 5, name = "Opportunistic Strike +4", summary = "Opportunistic Strike competence bonus increases to +4." },
+  { level = 6, name = "Transporter", summary = "Add Psionic Teleport and Psionic Plane Shift to powers known as 3rd-level powers (5 PP each; or use each 1/day as a PLA if unable to manifest 3rd-level powers) (Ex)." },
+  { level = 7, name = "Capricious Step", summary = "Take up to two 5-ft. steps during any round in which you perform no other movement (Ex)." },
+  { level = 8, name = "Opportunistic Strike +6", summary = "Opportunistic Strike competence bonus increases to +6." },
+  { level = 9, name = "Dimension Spring Attack", summary = "Expend daily Dimension Step use to execute a Spring Attack via teleportation from up to 60 ft. away, teleporting adjacent, striking, and teleporting up to 60 ft. total (Su)." },
+  { level = 10, name = "Accelerated Action (5 rounds/day)", summary = "Free action up to 5 rounds/day: choose each round to gain +30 ft. speed, 1 extra move action, or 1 extra attack at highest BAB on a full attack (+2 dodge to AC, attack, and Reflex saves) (Su)." },
+]
+[classes.magic]
+bonus_feats = [
+  { level = 1, feat = "Sidestep Charge" },
+]
+feature_values = [
+  { at_level = 2, name = "Opportunistic Strike", values = { competence_bonus = "2 * floor((CLASSLEVEL+1)/3)" }, classification = { kind = "extraordinary", source = "XPH p.143" } },
+  { at_level = 3, name = "Dimension Step", values = {}, daily_uses = "1", classification = { kind = "psi_like", source = "XPH p.143" } },
+  { at_level = 10, name = "Accelerated Action", values = { max_rounds_per_day = "5" }, daily_uses = "5", classification = { kind = "supernatural", source = "XPH p.144" } },
+]
+
+[[classes]]
+id = "Fist of Zuoken"
+name = "Fist of Zuoken"
+zh_name = "佐肯之拳"
+description = "10-level ascetic psionic monk devoted to Zuoken, stacking with Monk unarmed damage, AC bonus, and unarmored speed while unlocking standalone Wisdom-based 1st–5th-level Psychic Warrior manifesting and 2 bonus psionic feats."
+kind = "prestige"
+psionic = true
+hit_die = 6
+max_level = 10
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "good"
+will = "good"
+skill_points = 4
+class_skills = [
+  "Autohypnosis",
+  "Concentration",
+  "Craft",
+  "Escape Artist",
+  "Hide",
+  "Jump",
+  "Knowledge (Psionics)",
+  "Knowledge (Religion)",
+  "Listen",
+  "Move Silently",
+  "Psicraft",
+  "Sense Motive",
+  "Spot",
+  "Tumble",
+]
+page = 144
+effects = [
+  { phase = "class", action = { action = "modify_variable", names = ["PsiCrystalLVL"], expression = "ClassLevel_fist_of_zuoken", source = { source = "expanded_psionics_handbook", reason = "Fist of Zuoken levels stack for Psicrystal" } }, source = { source = "expanded_psionics_handbook", reason = "Fist of Zuoken Psicrystal progression" } },
+]
+requirements = [
+  { total_bab = { min = 4 } },
+  { skill_ranks = { specs = [{ name = "Concentration", is_type = false, min_ranks = 9 }], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Wild Talent" }], excluded = [], min_count = 1 } },
+  { special_ability = { prefixes = ["Still Mind"], min_count = 1 } },
+]
+feat_pools = [
+  { id = "FistOfZuokenBonusFeat", name = "Fist of Zuoken Bonus Feat", levels = [5, 10], allowed_types = ["Psionic", "Metapsionic"] },
+]
+features = [
+  { level = 1, name = "Monk Abilities", summary = "Fist of Zuoken levels stack with Monk levels for unarmed strike damage, unarmored AC bonus, and unarmored speed bonus (entry requires worshipping Zuoken); may freely multiclass back into Monk." },
+  { level = 1, name = "Power Points/Day & Powers Known", summary = "Wis-based psionic manifesting from the Psychic Warrior power list (base PP 1 at 1st to 71 at 10th plus Wis bonus PP; 1 power known/level up to 10 at 10th; max power level 1st at 1st, 2nd at 3rd, 3rd at 5th, 4th at 7th, 5th at 9th)." },
+  { level = 5, name = "Bonus Psionic Feat (5th)", summary = "Select a psionic or metapsionic feat." },
+  { level = 10, name = "Bonus Psionic Feat (10th)", summary = "Select a psionic or metapsionic feat." },
+]
+[classes.magic]
+[classes.magic.psionic]
+ability = "WIS"
+repertoire_mode = "known_list"
+power_points_by_level = { "1" = 1, "2" = 3, "3" = 6, "4" = 10, "5" = 15, "6" = 23, "7" = 31, "8" = 43, "9" = 55, "10" = 71 }
+powers_known_by_level = { "1" = 1, "2" = 2, "3" = 3, "4" = 4, "5" = 5, "6" = 6, "7" = 7, "8" = 8, "9" = 9, "10" = 10 }
+max_power_level_by_level = { "1" = 1, "2" = 1, "3" = 2, "4" = 2, "5" = 3, "6" = 3, "7" = 4, "8" = 4, "9" = 5, "10" = 5 }
+
+[[classes]]
+id = "Illithid Slayer"
+name = "Illithid Slayer"
+zh_name = "夺心魔猎手"
+description = "10-level full-BAB mind-flayer hunter advancing psionic manifesting (9/10) while gaining Favored Enemy (Illithid +2 to +8), Brain Nausea, Lucid Buffer, Cerebral Blind, Breach Power Resistance, Cerebral Immunity, and Blast Feedback."
+kind = "prestige"
+psionic = true
+hit_die = 8
+max_level = 10
+attack = "full"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 4
+class_skills = [
+  "Bluff",
+  "Concentration",
+  "Knowledge (Dungeoneering)",
+  "Listen",
+  "Psicraft",
+  "Sense Motive",
+  "Spot",
+  "Survival",
+]
+page = 146
+effects = [
+  { phase = "class", action = { action = "modify_variable", names = ["PsiCrystalLVL"], expression = "ClassLevel_illithid_slayer", source = { source = "expanded_psionics_handbook", reason = "Illithid Slayer levels stack for Psicrystal" } }, source = { source = "expanded_psionics_handbook", reason = "Illithid Slayer Psicrystal progression" } },
+]
+requirements = [
+  { total_bab = { min = 4 } },
+  { skill_ranks = { specs = [{ name = "Knowledge (Dungeoneering)", is_type = false, min_ranks = 4 }], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Track" }], excluded = [], min_count = 1 } },
+]
+advancement = [
+  { level = 2, scope = "psionic" },
+  { level = 3, scope = "psionic" },
+  { level = 4, scope = "psionic" },
+  { level = 5, scope = "psionic" },
+  { level = 6, scope = "psionic" },
+  { level = 7, scope = "psionic" },
+  { level = 8, scope = "psionic" },
+  { level = 9, scope = "psionic" },
+  { level = 10, scope = "psionic" },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Proficient with all simple and martial weapons and with light, medium, and heavy armor (entry requires PP reserve >= 1 and having defeated an illithid)." },
+  { level = 1, name = "Favored Enemy (Illithid) +2 & Illithid Sense", summary = "Gain +2 bonus on Bluff, Listen, Sense Motive, Spot, Survival, and weapon damage rolls against mind flayers (Ex); standard action detects presence and number of illithids within 60 ft. (Su)." },
+  { level = 2, name = "Brain Nausea & Manifesting (+1 Existing Class)", summary = "Any creature attempting to eat your brain must pass Will DC 15 + CL or abort the attempt and become nauseated for 1d4 rounds (Su); advance existing psionic manifesting class at levels 2–10." },
+  { level = 3, name = "Lucid Buffer", summary = "+4 competence bonus on saving throws against all compulsions and mind-affecting effects (Ex)." },
+  { level = 4, name = "Favored Enemy (Illithid) +4", summary = "Favored Enemy bonus against mind flayers increases to +4." },
+  { level = 6, name = "Cerebral Blind", summary = "While psionically focused, immune to all devices, powers, and spells that detect, influence, or read emotions or thoughts, or discern location — even Wish, Miracle, Metafaculty, or Reality Revision used to detect/locate (2006-02 Errata) (Su)." },
+  { level = 7, name = "Favored Enemy (Illithid) +6", summary = "Favored Enemy bonus against mind flayers increases to +6." },
+  { level = 8, name = "Breach Power Resistance", summary = "Expend psionic focus on a successful weapon hit to reduce the struck creature's power resistance by 10 until the start of your next turn (does not stack) (Su)." },
+  { level = 9, name = "Cerebral Immunity", summary = "While psionically focused, immune to all mind-affecting spells, powers, and effects as Mind Blank (2006-02 Errata) (Su)." },
+  { level = 10, name = "Blast Feedback & Favored Enemy (Illithid) +8", summary = "On a successful Will save against Mind Blast, the attacker must make a Will save against its own DC or be stunned for the normal duration (Su); Favored Enemy bonus rises to +8." },
+]
+[classes.magic]
+proficiencies = [
+  { level = 1, weapon_groups = ["Simple", "Martial"], weapons = [], armor = ["light", "medium", "heavy"], shields = [] },
+]
+feature_values = [
+  { at_level = 1, name = "Favored Enemy (Illithid)", values = { bonus = "2 + 2 * floor((CLASSLEVEL-1)/3)" }, classification = { kind = "extraordinary", source = "XPH p.146" } },
+  { at_level = 2, name = "Brain Nausea", values = { save_dc = "15 + CLASSLEVEL" }, classification = { kind = "supernatural", source = "XPH p.147" } },
+  { at_level = 3, name = "Lucid Buffer", values = { competence_save_bonus = "4" }, classification = { kind = "extraordinary", source = "XPH p.147" } },
+]
+
+[[classes]]
+id = "Metamind"
+name = "Metamind"
+zh_name = "元心灵师"
+description = "10-level reservoir specialist advancing psionic manifesting (5/10) while unlocking Free Manifesting (1st–5th-level powers 3/day each), a Cognizance Psicrystal (5–11 PP), and the 1-minute unlimited-PP Font of Power."
+kind = "prestige"
+psionic = true
+hit_die = 4
+max_level = 10
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = [
+  "Autohypnosis",
+  "Bluff",
+  "Concentration",
+  "Craft",
+  "Disguise",
+  "Knowledge (Psionics)",
+  "Knowledge (The Planes)",
+  "Psicraft",
+  "Sense Motive",
+]
+page = 148
+effects = [
+  { phase = "class", action = { action = "modify_variable", names = ["PsiCrystalLVL"], expression = "ClassLevel_metamind", source = { source = "expanded_psionics_handbook", reason = "Metamind levels stack for Psicrystal" } }, source = { source = "expanded_psionics_handbook", reason = "Metamind Psicrystal progression" } },
+]
+requirements = [
+  { skill_ranks = { specs = [{ name = "Knowledge (Psionics)", is_type = false, min_ranks = 8 }, { name = "Psicraft", is_type = false, min_ranks = 4 }], min_count = 2 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Psicrystal Affinity" }], excluded = [], min_count = 1 } },
+  { spell_type = { specs = [{ spell_type = "Psionic", min_level = 2 }], count = 1 } },
+]
+advancement = [
+  { level = 2, scope = "psionic" },
+  { level = 4, scope = "psionic" },
+  { level = 6, scope = "psionic" },
+  { level = 8, scope = "psionic" },
+  { level = 10, scope = "psionic" },
+]
+features = [
+  { level = 1, name = "Free Manifesting (1st-Level Power, 3/day)", summary = "Manifest any known 1st-level power at base unaugmented cost without spending power points up to 3/day (entry requires ML 4th) (Ps)." },
+  { level = 2, name = "Cognizance Psicrystal (5 PP) & Manifesting (+1 Existing Class)", summary = "Store up to 5 power points in your psicrystal as a cognizance crystal (Ex); advance existing psionic manifesting class at even levels (2, 4, 6, 8, 10)." },
+  { level = 3, name = "Free Manifesting (2nd-Level Power, 3/day)", summary = "Also manifest any known 2nd-level power unaugmented for free up to 3/day (in addition to 1st-level 3/day)." },
+  { level = 4, name = "Cognizance Psicrystal (7 PP)", summary = "Psicrystal storage capacity increases to 7 power points." },
+  { level = 5, name = "Free Manifesting (3rd-Level Power, 3/day)", summary = "Also manifest any known 3rd-level power unaugmented for free up to 3/day." },
+  { level = 6, name = "Cognizance Psicrystal (9 PP)", summary = "Psicrystal storage capacity increases to 9 power points." },
+  { level = 7, name = "Free Manifesting (4th-Level Power, 3/day)", summary = "Also manifest any known 4th-level power unaugmented for free up to 3/day." },
+  { level = 8, name = "Cognizance Psicrystal (11 PP)", summary = "Psicrystal storage capacity increases to 11 power points." },
+  { level = 9, name = "Free Manifesting (5th-Level Power, 3/day)", summary = "Also manifest any known 5th-level power unaugmented for free up to 3/day." },
+  { level = 10, name = "Font of Power 1/day", summary = "Standard action 1/day: for 1 minute (10 rounds), manifest any known powers (including augmentations up to normal ML limit) without expending any power points (Ps)." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 1, name = "Free Manifesting", values = { max_free_power_level = "floor((CLASSLEVEL+1)/2)", uses_per_tier = "3" }, classification = { kind = "psi_like", source = "XPH p.148" } },
+  { at_level = 2, name = "Cognizance Psicrystal", values = { capacity_pp = "3 + 2 * floor(CLASSLEVEL/2)" }, classification = { kind = "extraordinary", source = "XPH p.149" } },
+  { at_level = 10, name = "Font of Power", values = { duration_rounds = "10" }, daily_uses = "1", classification = { kind = "psi_like", source = "XPH p.149" } },
+]
+
+[[classes]]
+id = "Psion Uncarnate"
+name = "Psion Uncarnate"
+zh_name = "无形灵师"
+description = "10-level transcendant manifester advancing psionic manifesting (6/10) while shedding physical flesh via Shed Body, Incorporeal Touch (1d6–3d6), Assume Equipment, Telekinetic Force, Uncarnate Bridge, and permanent Uncarnate incorporeality."
+kind = "prestige"
+psionic = true
+hit_die = 4
+max_level = 10
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = [
+  "Autohypnosis",
+  "Bluff",
+  "Concentration",
+  "Craft",
+  "Disguise",
+  "Knowledge (Psionics)",
+  "Knowledge (The Planes)",
+  "Psicraft",
+  "Sense Motive",
+]
+page = 150
+effects = [
+  { phase = "class", action = { action = "modify_variable", names = ["PsiCrystalLVL"], expression = "ClassLevel_psion_uncarnate", source = { source = "expanded_psionics_handbook", reason = "Psion Uncarnate levels stack for Psicrystal" } }, source = { source = "expanded_psionics_handbook", reason = "Psion Uncarnate Psicrystal progression" } },
+]
+requirements = [
+  { skill_ranks = { specs = [{ name = "Knowledge (Psionics)", is_type = false, min_ranks = 8 }, { name = "Psicraft", is_type = false, min_ranks = 8 }], min_count = 2 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Psionic Body" }], excluded = [], min_count = 1 } },
+  { spell_type = { specs = [{ spell_type = "Psionic", min_level = 3 }], count = 1 } },
+]
+advancement = [
+  { level = 2, scope = "psionic" },
+  { level = 3, scope = "psionic" },
+  { level = 5, scope = "psionic" },
+  { level = 6, scope = "psionic" },
+  { level = 8, scope = "psionic" },
+  { level = 9, scope = "psionic" },
+]
+features = [
+  { level = 1, name = "Shed Body (1/day) & Matter-Bound", summary = "Standard action 1/day: become incorporeal for 1 minute (gain Cha deflection bonus to AC [min +1], fly at land speed [perfect]) (Su); while incorporeal, cannot move more than 60 ft. from solid or liquid matter (Ex)." },
+  { level = 2, name = "Incorporeal Touch (1d6), Uncarnate Armor & Manifesting", summary = "Melee incorporeal touch deals 1d6 armor-ignoring damage (at will while incorporeal, up to 3/day while corporeal) (Su); armor and Inertial Armor bonuses continue to apply while incorporeal (Su); advance existing psionic manifesting class at levels 2, 3, 5, 6, 8, and 9." },
+  { level = 3, name = "Assume Equipment", summary = "Up to CL worn/carried items shift into incorporeality with you and retain full functionality (Su)." },
+  { level = 4, name = "Assume Likeness", summary = "Alter visual appearance while incorporeal to resemble any Small, Medium, or Large creature (+10 circumstance bonus on Disguise checks) (Su)." },
+  { level = 5, name = "Incorporeal Touch (2d6)", summary = "Incorporeal Touch damage increases to 2d6." },
+  { level = 6, name = "Shed Body (2/day)", summary = "Shed Body becomes usable twice per day." },
+  { level = 7, name = "Telekinetic Force", summary = "Use Telekinetic Force as a psi-like ability (save DC 14 + highest Int/Wis/Cha mod) 1/round while incorporeal or 3/day while corporeal (Ps)." },
+  { level = 8, name = "Uncarnate Bridge", summary = "Standard action: teleport between two solid/liquid surfaces within line of sight at will while incorporeal (provoking AoOs) or 1/day while corporeal (Su)." },
+  { level = 9, name = "Incorporeal Touch (3d6)", summary = "Incorporeal Touch damage increases to 3d6." },
+  { level = 10, name = "Uncarnate", summary = "Permanently gain the Incorporeal subtype (keeping equipment incorporeal via Assume Equipment); may become corporeal for up to 1 minute/day as a standard action (Ex)." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 1, name = "Shed Body", values = { duration_rounds = "10" }, daily_uses = "1 + if(CLASSLEVEL>=6,1,0)", classification = { kind = "supernatural", source = "XPH p.150" } },
+  { at_level = 2, name = "Incorporeal Touch", values = { dice_d6 = "1 + if(CLASSLEVEL>=5,1,0) + if(CLASSLEVEL>=9,1,0)" }, classification = { kind = "supernatural", source = "XPH p.151" } },
+]
+
+[[classes]]
+id = "Psionic Fist"
+name = "Psionic Fist"
+zh_name = "心灵拳僧"
+description = "10-level secular psionic monk (XPH adaptation of Fist of Zuoken) stacking with Monk unarmed damage, AC bonus, and unarmored speed while unlocking standalone Wisdom-based 1st–5th-level Psychic Warrior manifesting and 2 bonus psionic feats."
+kind = "prestige"
+psionic = true
+hit_die = 6
+max_level = 10
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "good"
+will = "good"
+skill_points = 4
+class_skills = [
+  "Autohypnosis",
+  "Concentration",
+  "Craft",
+  "Escape Artist",
+  "Hide",
+  "Jump",
+  "Knowledge (Psionics)",
+  "Listen",
+  "Move Silently",
+  "Psicraft",
+  "Sense Motive",
+  "Spot",
+  "Tumble",
+]
+page = 145
+effects = [
+  { phase = "class", action = { action = "modify_variable", names = ["PsiCrystalLVL"], expression = "ClassLevel_psionic_fist", source = { source = "expanded_psionics_handbook", reason = "Psionic Fist levels stack for Psicrystal" } }, source = { source = "expanded_psionics_handbook", reason = "Psionic Fist Psicrystal progression" } },
+]
+requirements = [
+  { total_bab = { min = 4 } },
+  { skill_ranks = { specs = [{ name = "Concentration", is_type = false, min_ranks = 9 }], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Wild Talent" }], excluded = [], min_count = 1 } },
+  { special_ability = { prefixes = ["Still Mind"], min_count = 1 } },
+]
+feat_pools = [
+  { id = "PsionicFistBonusFeat", name = "Psionic Fist Bonus Feat", levels = [5, 10], allowed_types = ["Psionic", "Metapsionic"] },
+]
+features = [
+  { level = 1, name = "Monk Abilities", summary = "Psionic Fist levels stack with Monk levels for unarmed strike damage, unarmored AC bonus, and unarmored speed bonus; may freely multiclass back into Monk." },
+  { level = 1, name = "Power Points/Day & Powers Known", summary = "Wis-based psionic manifesting from the Psychic Warrior power list (base PP 1 at 1st to 71 at 10th plus Wis bonus PP; 1 power known/level up to 10 at 10th; max power level 1st at 1st, 2nd at 3rd, 3rd at 5th, 4th at 7th, 5th at 9th)." },
+  { level = 5, name = "Bonus Psionic Feat (5th)", summary = "Select a psionic or metapsionic feat." },
+  { level = 10, name = "Bonus Psionic Feat (10th)", summary = "Select a psionic or metapsionic feat." },
+]
+[classes.magic]
+[classes.magic.psionic]
+ability = "WIS"
+repertoire_mode = "known_list"
+power_points_by_level = { "1" = 1, "2" = 3, "3" = 6, "4" = 10, "5" = 15, "6" = 23, "7" = 31, "8" = 43, "9" = 55, "10" = 71 }
+powers_known_by_level = { "1" = 1, "2" = 2, "3" = 3, "4" = 4, "5" = 5, "6" = 6, "7" = 7, "8" = 8, "9" = 9, "10" = 10 }
+max_power_level_by_level = { "1" = 1, "2" = 1, "3" = 2, "4" = 2, "5" = 3, "6" = 3, "7" = 4, "8" = 4, "9" = 5, "10" = 5 }
+
+[[classes]]
+id = "Pyrokineticist"
+name = "Pyrokineticist"
+zh_name = "控火师"
+description = "10-level chaotic psionic fire-shaper wielding a 15-ft. Fire Lash, Hand/Weapon Afire (+2d6/+4d6 fire), Bolt of Fire (1d6–10d6), Firewalk, Nimbus, Heat Death, and Conflagration."
+kind = "prestige"
+psionic = true
+hit_die = 8
+max_level = 10
+attack = "three_quarter"
+fortitude = "good"
+reflex = "good"
+will = "poor"
+skill_points = 2
+class_skills = [
+  "Climb",
+  "Concentration",
+  "Craft",
+  "Intimidate",
+  "Jump",
+  "Psicraft",
+]
+page = 151
+effects = [
+  { phase = "class", action = { action = "modify_variable", names = ["PsiCrystalLVL"], expression = "ClassLevel_pyrokineticist", source = { source = "expanded_psionics_handbook", reason = "Pyrokineticist levels stack for Psicrystal" } }, source = { source = "expanded_psionics_handbook", reason = "Pyrokineticist Psicrystal progression" } },
+]
+requirements = [
+  { alignment = { allowed = ["CG", "CN", "CE"] } },
+  { skill_ranks = { specs = [{ name = "Concentration", is_type = false, min_ranks = 8 }, { name = "Craft (Alchemy)", is_type = false, min_ranks = 1 }, { name = "Knowledge (Psionics)", is_type = false, min_ranks = 2 }], min_count = 3 } },
+]
+features = [
+  { level = 1, name = "Fire Lash", summary = "Move action (entry requires PP reserve >= 1 and having set fire to a structure just to watch it burn): manifest a 15-ft. whip of fire (ranged touch attack within 15 ft., deals 1d8 fire damage, proficient; usable with Weapon Finesse, Weapon Focus [whip], and disarm/trip attempts) (Ps)." },
+  { level = 2, name = "Fire Adaptation & Hand Afire (+2d6)", summary = "Gain +4 bonus on saves against fire/heat and resistance to fire 10 (Ex); move action wreathes hands in flame so unarmed attacks deal +2d6 fire damage (Ps)." },
+  { level = 3, name = "Bolt of Fire", summary = "Standard action at will: launch a 60-ft. ranged touch bolt dealing 1d6 fire damage per Pyrokineticist level (Ps)." },
+  { level = 4, name = "Weapon Afire (+2d6)", summary = "Move action: wreathe any held melee, thrown, or projectile weapon (and its ammunition) in flame for +2d6 fire damage on hit (Ps)." },
+  { level = 5, name = "Nimbus 1/day", summary = "Move action 1/day for up to CL minutes: sheathe body in flames granting +4 Charisma, DR 5/magic, and 2d6 fire damage to creatures striking you unarmed or touched by your melee touch attack (Ps)." },
+  { level = 6, name = "Firewalk", summary = "Free action (costs 1 PP per round): walk through air at normal land speed leaving fiery footprints (Ps)." },
+  { level = 7, name = "Fear No Fire", summary = "Save bonus against fire/heat rises to +8 and resistance to fire increases to 20 (Ex)." },
+  { level = 8, name = "Greater Weapon Afire (+4d6)", summary = "Hand Afire, Weapon Afire, and Fire Lash fire damage increase to +4d6 (Fire Lash deals 4d6 instead of 1d8) (Ps)." },
+  { level = 9, name = "Heat Death", summary = "Full-round action + expend psionic focus (30 ft., 1 living non-fire creature): target makes Fortitude save (DC 14 + Cha mod) or dies from internal boiling (4d8 fire damage on successful save) (Ps)." },
+  { level = 10, name = "Conflagration 1/day", summary = "Standard action 1/day: 30-ft.-radius burst centered on you deals 15d6 fire damage (Reflex DC 15 + Cha mod half; any creature failing Reflex must also pass Fortitude DC 15 + Cha mod or die) (Ps)." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 2, name = "Fire Resistance", values = { resistance = "if(CLASSLEVEL>=7, 20, 10)", save_bonus = "if(CLASSLEVEL>=7, 8, 4)" }, classification = { kind = "extraordinary", source = "XPH p.152" } },
+  { at_level = 3, name = "Bolt of Fire", values = { dice_d6 = "CLASSLEVEL" }, classification = { kind = "psi_like", source = "XPH p.152" } },
+  { at_level = 5, name = "Nimbus", values = { max_minutes = "CLASSLEVEL" }, daily_uses = "1", classification = { kind = "psi_like", source = "XPH p.152" } },
+  { at_level = 10, name = "Conflagration", values = { dice_d6 = "15" }, daily_uses = "1", classification = { kind = "psi_like", source = "XPH p.153" } },
+]
+
+[[classes]]
+id = "Thrallherd"
+name = "Thrallherd"
+zh_name = "奴群牧者"
+description = "10-level telepathic puppetmaster advancing psionic manifesting (8/10) while replacing Leadership with fanatical Thralls and Believers, reduced-cost Psionic Charm/Dominate, and Twofold Master."
+kind = "prestige"
+psionic = true
+hit_die = 4
+max_level = 10
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = [
+  "Autohypnosis",
+  "Bluff",
+  "Concentration",
+  "Craft",
+  "Diplomacy",
+  "Knowledge (Psionics)",
+  "Psicraft",
+  "Sense Motive",
+]
+page = 153
+effects = [
+  { phase = "class", action = { action = "modify_variable", names = ["PsiCrystalLVL"], expression = "ClassLevel_thrallherd", source = { source = "expanded_psionics_handbook", reason = "Thrallherd levels stack for Psicrystal" } }, source = { source = "expanded_psionics_handbook", reason = "Thrallherd Psicrystal progression" } },
+]
+requirements = [
+  { skill_ranks = { specs = [{ name = "Diplomacy", is_type = false, min_ranks = 4 }, { name = "Knowledge (Psionics)", is_type = false, min_ranks = 8 }], min_count = 2 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Inquisitor" }], excluded = [], min_count = 1 } },
+  { spell_type = { specs = [{ spell_type = "Psionic", min_level = 1 }], count = 1 } },
+]
+advancement = [
+  { level = 2, scope = "psionic" },
+  { level = 3, scope = "psionic" },
+  { level = 4, scope = "psionic" },
+  { level = 5, scope = "psionic" },
+  { level = 6, scope = "psionic" },
+  { level = 7, scope = "psionic" },
+  { level = 8, scope = "psionic" },
+  { level = 9, scope = "psionic" },
+]
+features = [
+  { level = 1, name = "Thrallherd", summary = "Replaces Leadership feat (entry requires knowing Mindlink; forfeits Leadership): attract a devoted thrall (cohort) and believers (followers) using Leadership score = character level + Cha mod + Thrallherd level; slain thralls/believers are replaced within 24 hours without score penalties (Ex)." },
+  { level = 2, name = "Powers Known (+1 Existing Manifesting Class)", summary = "Advance power points/day, powers known, and manifester level in an existing psionic class at levels 2–9 (8/10)." },
+  { level = 3, name = "Psionic Charm", summary = "Add Psionic Charm to powers known (or learn another 1st-level Telepath power if already known); once per day reduce augmentation PP cost of Psionic Charm by Thrallherd level (Ex)." },
+  { level = 5, name = "Psionic Dominate", summary = "Add Psionic Dominate to powers known (or learn another 4th-level Telepath power if already known); once per day reduce augmentation PP cost of Psionic Dominate by Thrallherd level (Ex)." },
+  { level = 7, name = "Greater Dominate", summary = "Spend 0 extra PP to ignore the +2PP creature-type augmentation surcharge when manifesting Psionic Dominate (Ex)." },
+  { level = 9, name = "Superior Dominate", summary = "Spend 0 extra PP to extend Psionic Dominate's duration to 1 day/level without paying its duration augmentation cost (Ex)." },
+  { level = 10, name = "Twofold Master", summary = "Recruit and maintain a second thrall of maximum level equal to character level - 2 (Ex)." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 1, name = "Thrallherd", values = { thralls = "1 + if(CLASSLEVEL>=10,1,0)" }, classification = { kind = "extraordinary", source = "XPH p.154" } },
+]
+
+[[classes]]
+id = "War Mind"
+name = "War Mind"
+zh_name = "战意宗师"
+description = "10-level full-BAB nonchaotic psionic tactician unlocking standalone Wisdom-based 1st–5th-level Psychic Warrior manifesting alongside Chains of Personal Superiority (+2/+4 Str & Con), Defensive Posture (+2/+4 AC), Overwhelming Force (+10d6), Enduring Body (DR 1/— to 3/—), and Sweeping Strike."
+kind = "prestige"
+psionic = true
+hit_die = 10
+max_level = 10
+attack = "full"
+fortitude = "good"
+reflex = "good"
+will = "poor"
+skill_points = 2
+class_skills = [
+  "Autohypnosis",
+  "Concentration",
+  "Intimidate",
+  "Knowledge (History)",
+  "Knowledge (Psionics)",
+  "Psicraft",
+]
+page = 155
+effects = [
+  { phase = "class", action = { action = "modify_variable", names = ["PsiCrystalLVL"], expression = "ClassLevel_war_mind", source = { source = "expanded_psionics_handbook", reason = "War Mind levels stack for Psicrystal" } }, source = { source = "expanded_psionics_handbook", reason = "War Mind Psicrystal progression" } },
+]
+requirements = [
+  { not = { alignment = { allowed = ["CG", "CN", "CE"] } } },
+  { total_bab = { min = 3 } },
+  { skill_ranks = { specs = [{ name = "Knowledge (History)", is_type = false, min_ranks = 2 }, { name = "Knowledge (Psionics)", is_type = false, min_ranks = 8 }], min_count = 2 } },
+]
+features = [
+  { level = 1, name = "Power Points/Day & Powers Known", summary = "Wis-based psionic manifesting from the Psychic Warrior power list (entry requires PP reserve >= 1; base PP 2 at 1st to 70 at 10th plus Wis bonus PP; 1 power known at 1st, 2 at 2nd, +1 every even level to 6 at 10th; max power level 1st at 1st, 2nd at 4th, 3rd at 6th, 4th at 8th, 5th at 10th)." },
+  { level = 1, name = "Chain of Personal Superiority +2 (3/day)", summary = "Free action 3/day: gain +2 insight bonus to Strength and Constitution for 1 minute (Ex)." },
+  { level = 2, name = "Chain of Defensive Posture +2 (3/day)", summary = "Free action 3/day: gain +2 insight bonus to AC for 1 minute (Ex)." },
+  { level = 3, name = "Enduring Body (DR 1/—)", summary = "Gain damage reduction 1/— (Ex)." },
+  { level = 5, name = "Sweeping Strike", summary = "Each melee attack you make can also strike an adjacent square you threaten that is adjacent to your primary target, applying the same attack roll against both foes (excludes AoOs/Cleave if you moved >5 ft. this round) (Ex)." },
+  { level = 6, name = "Enduring Body (DR 2/—)", summary = "Damage reduction increases to 2/—." },
+  { level = 7, name = "Chain of Personal Superiority +4", summary = "Chain of Personal Superiority insight bonus to Str and Con increases to +4." },
+  { level = 8, name = "Chain of Defensive Posture +4", summary = "Chain of Defensive Posture insight bonus to AC increases to +4." },
+  { level = 9, name = "Enduring Body (DR 3/—)", summary = "Damage reduction increases to 3/—." },
+  { level = 10, name = "Chain of Overwhelming Force 1/day", summary = "Free action 1/day: deal +10d6 damage on one melee attack (expended even if the attack misses) (Su)." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 1, name = "Chain of Personal Superiority", values = { insight_bonus = "if(CLASSLEVEL>=7, 4, 2)", duration_rounds = "10" }, daily_uses = "3", classification = { kind = "extraordinary", source = "XPH p.156" } },
+  { at_level = 2, name = "Chain of Defensive Posture", values = { insight_ac_bonus = "if(CLASSLEVEL>=8, 4, 2)", duration_rounds = "10" }, daily_uses = "3", classification = { kind = "extraordinary", source = "XPH p.156" } },
+  { at_level = 3, name = "Enduring Body", values = { dr = "floor(CLASSLEVEL/3)" }, classification = { kind = "extraordinary", source = "XPH p.156" } },
+  { at_level = 10, name = "Chain of Overwhelming Force", values = { bonus_dice_d6 = "10" }, daily_uses = "1", classification = { kind = "supernatural", source = "XPH p.156" } },
+]
+[classes.magic.psionic]
+ability = "WIS"
+repertoire_mode = "known_list"
+power_points_by_level = { "1" = 2, "2" = 5, "3" = 9, "4" = 14, "5" = 20, "6" = 28, "7" = 37, "8" = 47, "9" = 58, "10" = 70 }
+powers_known_by_level = { "1" = 1, "2" = 2, "3" = 2, "4" = 3, "5" = 3, "6" = 4, "7" = 4, "8" = 5, "9" = 5, "10" = 6 }
+max_power_level_by_level = { "1" = 1, "2" = 1, "3" = 1, "4" = 2, "5" = 2, "6" = 3, "7" = 3, "8" = 4, "9" = 4, "10" = 5 }
