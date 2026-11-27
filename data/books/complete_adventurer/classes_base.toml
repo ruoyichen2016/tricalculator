@@ -1,0 +1,225 @@
+format = "gladius.module"
+
+# ==============================================================================
+# Complete Adventurer — Chapter 1: Base Classes (pp. 5–20 + 2005-08 Errata)
+# ==============================================================================
+
+[[classes]]
+id = "Ninja"
+name = "Ninja"
+zh_name = "忍者"
+description = "Unarmored ki-powered infiltrator with Wisdom AC bonus, Sudden Strike (+1d6 every odd level), Ghost Step, Poison Use, and Ethereal stealth powers."
+kind = "base"
+hit_die = 6
+max_level = 20
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "good"
+will = "poor"
+skill_points = 6
+class_skills = ["Balance", "Bluff", "Climb", "Concentration", "Craft", "Disable Device", "Disguise", "Escape Artist", "Gather Information", "Hide", "Jump", "Listen", "Move Silently", "Open Lock", "Search", "Sense Motive", "Sleight of Hand", "Spot", "Swim", "Tumble"]
+effects = [
+  { phase = "class", action = { action = "declare_variable", name = "SuddenStrikeDice", initial = { numerator = 0, denominator = 1 } }, source = { source = "CAdv p.8", reason = "Ninja Sudden Strike dice" } },
+  { phase = "class", action = { action = "modify_variable", names = ["SuddenStrikeDice"], expression = "floor((ClassLevel_ninja+1)/2)", source = { source = "CAdv p.8", reason = "Ninja Sudden Strike (+1d6 at 1st and every odd level)" } }, source = { source = "CAdv p.8", reason = "Ninja Sudden Strike" } },
+  { phase = "class", action = { action = "grant_special_ability", name = "Trapfinding" }, source = { source = "CAdv p.8", reason = "Ninja Trapfinding" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Ninja", min_level = 12 } }], min_count = 1 } }, action = { action = "grant_special_ability", name = "Evasion" }, source = { source = "CAdv p.9", reason = "Ninja Evasion" } },
+]
+page = 5
+features = [
+  { level = 1, anchor = "ac_bonus", name = "AC Bonus", summary = "Unarmored & unencumbered (no armor, no shield, light load): add Wis bonus (if positive) + floor(Ninja level / 5) to AC (+1 at L5, +2 at L10, +3 at L15, +4 at L20); does not stack with Monk AC bonus." },
+  { level = 1, anchor = "ki_power", name = "Ki Power", summary = "Daily ki pool = floor(Ninja level / 2) + Wis bonus (min 1 if Wis >= 12); +2 Will saves while at least 1 daily ki use remains; requires no armor and light load." },
+  { level = 1, anchor = "sudden_strike", name = "Sudden Strike +1d6", summary = "+1d6 precision damage (+1d6 every odd Ninja level to +10d6 at L19) when target is denied Dex bonus to AC (ranged <= 30 ft.; flanking alone does not qualify)." },
+  { level = 1, anchor = "trapfinding", name = "Trapfinding", summary = "Use Search for traps with DC > 20 and Disable Device to disarm magic traps (DC 25 + spell level)." },
+  { level = 2, anchor = "ghost_step", name = "Ghost Step (Invisible)", summary = "Swift action, spend 1 ki: become invisible (as invisibility) for 1 round." },
+  { level = 3, anchor = "poison_use", name = "Poison Use & Sudden Strike +2d6", summary = "No risk of accidental self-poisoning when applying poison to a weapon; Sudden Strike rises to +2d6." },
+  { level = 4, anchor = "great_leap", name = "Great Leap", summary = "Unarmored/light load (Su): always make Jump checks as if with a running start and the Run feat (+4 bonus)." },
+  { level = 5, name = "AC Bonus (+1) & Sudden Strike +3d6", summary = "Unarmored AC bonus rises to +1; Sudden Strike rises to +3d6." },
+  { level = 6, anchor = "acrobatics", name = "Acrobatics +2 & Ki Dodge", summary = "+2 bonus on Climb, Jump, and Tumble (+4 at L12, +6 at L18); spend 1 ki (swift action, unarmored/light load) to gain 20% concealment for 1 round." },
+  { level = 7, anchor = "speed_climb", name = "Speed Climb & Sudden Strike +4d6", summary = "Scramble up or down walls/slopes up to 1x speed as a move action with one free hand and no accelerated Climb penalty (must begin and end turn on horizontal surface); Sudden Strike +4d6." },
+  { level = 8, anchor = "ghost_strike", name = "Ghost Strike", summary = "Move action, spend 1 ki: next melee attack before end of next turn hits incorporeal or ethereal foes normally." },
+  { level = 9, anchor = "improved_poison_use", name = "Improved Poison Use & Sudden Strike +5d6", summary = "Apply poison to a weapon as a move action (instead of standard action); Sudden Strike rises to +5d6." },
+  { level = 10, name = "AC Bonus (+2) & Ghost Step (Ethereal)", summary = "Unarmored AC bonus rises to +2; Ghost Step may turn Ninja ethereal (instead of invisible) for 1 round." },
+  { level = 11, name = "Sudden Strike +6d6", summary = "Sudden Strike rises to +6d6." },
+  { level = 12, anchor = "evasion", name = "Acrobatics +4 & Evasion", summary = "Acrobatics rises to +4; take 0 damage on passed Reflex-half saves (unarmored, light load)." },
+  { level = 13, name = "Sudden Strike +7d6", summary = "Sudden Strike rises to +7d6." },
+  { level = 14, anchor = "ghost_mind", name = "Ghost Mind", summary = "Scrying spells fail to detect Ninja unless caster passes a caster level check (DC 20 + Ninja level)." },
+  { level = 15, name = "AC Bonus (+3) & Sudden Strike +8d6", summary = "Unarmored AC bonus rises to +3; Sudden Strike rises to +8d6." },
+  { level = 16, anchor = "ghost_sight", name = "Ghost Sight", summary = "See invisible and ethereal creatures within normal visual range." },
+  { level = 17, name = "Sudden Strike +9d6", summary = "Sudden Strike rises to +9d6." },
+  { level = 18, name = "Acrobatics +6 & Greater Ki Dodge", summary = "Acrobatics rises to +6; Ki Dodge concealment miss chance increases to 50%." },
+  { level = 19, name = "Sudden Strike +10d6", summary = "Sudden Strike reaches +10d6." },
+  { level = 20, anchor = "ghost_walk", name = "AC Bonus (+4) & Ghost Walk", summary = "Unarmored AC bonus reaches +4; standard action, spend 2 ki: become ethereal (as etherealness) for 1 round/Ninja level." },
+]
+[classes.magic]
+proficiencies = [
+  { level = 1, weapon_groups = ["Simple"], weapons = ["Hand Crossbow", "Kama", "Kukri", "Nunchaku", "Sai", "Shortbow", "Short Sword", "Shuriken", "Siangham"], armor = [], shields = [] },
+]
+feature_values = [
+  { at_level = 1, name = "Ki Power", values = { uses = "floor(CLASSLEVEL/2)+max(WIS,0)" }, classification = { kind = "supernatural", source = "CAdv p.8" } },
+  { at_level = 1, name = "Sudden Strike", values = { dice_d6 = "floor((CLASSLEVEL+1)/2)" }, classification = { kind = "extraordinary", source = "CAdv p.8" } },
+  { at_level = 6, name = "Acrobatics", values = { skill_bonus = "floor(CLASSLEVEL/6)*2" }, classification = { kind = "extraordinary", source = "CAdv p.8" } },
+]
+
+[[classes]]
+id = "Scout"
+name = "Scout"
+zh_name = "斥候"
+description = "Mobile wilderness/dungeon skirmisher (8 skill pts/lvl) gaining Skirmish damage and AC after moving 10+ ft., Battle Fortitude, Fast Movement, Blindsense, and Blindsight."
+kind = "base"
+hit_die = 8
+max_level = 20
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "good"
+will = "poor"
+skill_points = 8
+class_skills = ["Balance", "Climb", "Craft", "Disable Device", "Escape Artist", "Hide", "Jump", "Knowledge (Dungeoneering)", "Knowledge (Geography)", "Knowledge (Nature)", "Listen", "Move Silently", "Ride", "Search", "Sense Motive", "Speak Language", "Spot", "Survival", "Swim", "Tumble", "Use Rope"]
+effects = [
+  { phase = "class", action = { action = "declare_variable", name = "SkirmishDice", initial = { numerator = 0, denominator = 1 } }, source = { source = "CAdv p.12", reason = "Scout Skirmish dice" } },
+  { phase = "class", action = { action = "modify_variable", names = ["SkirmishDice"], expression = "1+floor((ClassLevel_scout-1)/4)", source = { source = "CAdv p.12", reason = "Scout Skirmish (+1d6 at L1, +1d6 every 4 levels)" } }, source = { source = "CAdv p.12", reason = "Scout Skirmish" } },
+  { phase = "class", action = { action = "declare_variable", name = "UncannyDodgeFlankingLevel", initial = { numerator = 0, denominator = 1 } }, source = { source = "CAdv p.12", reason = "Scout Uncanny Dodge flanking threshold" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Scout", min_level = 2 } }], min_count = 1 } }, action = { action = "modify_variable", names = ["UncannyDodgeFlankingLevel"], expression = "ClassLevel_scout", source = { source = "CAdv p.12", reason = "Scout Uncanny Dodge" } }, source = { source = "CAdv p.12", reason = "Scout Uncanny Dodge" } },
+  { phase = "class", action = { action = "grant_special_ability", name = "Trapfinding" }, source = { source = "CAdv p.12", reason = "Scout Trapfinding" } },
+  { phase = "class", action = { action = "grant_special_ability", name = "Skirmish" }, source = { source = "CAdv p.12", reason = "Scout Skirmish" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Scout", min_level = 2 } }], min_count = 1 } }, action = { action = "grant_special_ability", name = "Uncanny Dodge" }, source = { source = "CAdv p.12", reason = "Scout Uncanny Dodge" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Scout", min_level = 5 } }], min_count = 1 } }, action = { action = "grant_special_ability", name = "Evasion" }, source = { source = "CAdv p.13", reason = "Scout Evasion" } },
+]
+feat_pools = [
+  { id = "scout_bonus", name = "Scout Bonus Feat", levels = [4, 8, 12, 16, 20], allowed_types = ["General", "Fighter"], allowed_feats = ["Acrobatic", "Agile", "Alertness", "Athletic", "Blind-Fight", "Brachiation", "Combat Expertise", "Danger Sense", "Dodge", "Endurance", "Far Shot", "Great Fortitude", "Hear the Unseen", "Improved Initiative", "Improved Swimming", "Iron Will", "Lightning Reflexes", "Mobility", "Point Blank Shot", "Precise Shot", "Quick Draw", "Quick Reconnoiter", "Rapid Reload", "Shot on the Run", "Skill Focus", "Spring Attack", "Track"] },
+]
+page = 10
+features = [
+  { level = 1, anchor = "skirmish", name = "Skirmish (+1d6)", summary = "Errata 2005-08: after moving >= 10 ft. from start-of-turn position (unmounted, light/no armor, light load), gain +1d6 precision damage (ranged <= 30 ft.) until next turn; Disable Device added to class skills." },
+  { level = 1, anchor = "trapfinding", name = "Trapfinding", summary = "Use Search for traps with DC > 20 and Disable Device to disarm magic traps (DC 25 + spell level)." },
+  { level = 2, anchor = "battle_fortitude", name = "Battle Fortitude +1 & Uncanny Dodge", summary = "+1 competence bonus on Fortitude saves and initiative checks (light/no armor, light load; +2 at L11, +3 at L20); retain Dex bonus to AC when flat-footed." },
+  { level = 3, anchor = "fast_movement", name = "Fast Movement +10 ft., Skirmish (+1d6, +1 AC) & Trackless Step", summary = "+10 ft. enhancement to land speed (+20 ft. at L11) and +1 competence AC on >= 10 ft. move (light/no armor, light load); leave no natural trail." },
+  { level = 4, anchor = "bonus_feat_4", name = "Bonus Feat", summary = "Select a bonus feat from the Scout bonus feat list (must meet prerequisites; again at L8, L12, L16, L20)." },
+  { level = 5, anchor = "evasion", name = "Evasion & Skirmish (+2d6, +1 AC)", summary = "Take 0 damage on passed Reflex-half saves in light or no armor; Skirmish damage rises to +2d6." },
+  { level = 6, anchor = "flawless_stride", name = "Flawless Stride", summary = "Move through any sort of terrain that slows movement (undergrowth, rubble, bog) at normal speed without damage or impairment (light/no armor, light load)." },
+  { level = 7, name = "Skirmish (+2d6, +2 AC)", summary = "Skirmish competence AC bonus rises to +2." },
+  { level = 8, anchor = "camouflage", name = "Bonus Feat & Camouflage", summary = "Second Scout bonus feat; use Hide in any natural terrain without cover or concealment (light/no armor, light load)." },
+  { level = 9, name = "Skirmish (+3d6, +2 AC)", summary = "Skirmish precision damage rises to +3d6." },
+  { level = 10, anchor = "blindsense", name = "Blindsense 30 ft.", summary = "Pinpoint creatures within 30 ft. with line of effect without needing sight." },
+  { level = 11, name = "Battle Fortitude +2, Fast Movement +20 ft. & Skirmish (+3d6, +3 AC)", summary = "Battle Fortitude rises to +2, Fast Movement rises to +20 ft., and Skirmish AC rises to +3." },
+  { level = 12, anchor = "bonus_feat_12", name = "Bonus Feat", summary = "Third Scout bonus feat." },
+  { level = 13, name = "Skirmish (+4d6, +3 AC)", summary = "Skirmish precision damage rises to +4d6." },
+  { level = 14, anchor = "hide_in_plain_sight", name = "Hide in Plain Sight", summary = "Use Hide in any natural terrain even while being observed (light/no armor, light load)." },
+  { level = 15, name = "Skirmish (+4d6, +4 AC)", summary = "Skirmish competence AC bonus rises to +4." },
+  { level = 16, anchor = "bonus_feat_16", name = "Bonus Feat", summary = "Fourth Scout bonus feat." },
+  { level = 17, name = "Skirmish (+5d6, +4 AC)", summary = "Skirmish precision damage reaches +5d6." },
+  { level = 18, anchor = "free_movement", name = "Free Movement", summary = "Continuous extraordinary freedom of movement while wearing light or no armor and carrying no more than a light load." },
+  { level = 19, name = "Skirmish (+5d6, +5 AC)", summary = "Skirmish competence AC bonus reaches +5." },
+  { level = 20, anchor = "blindsight", name = "Battle Fortitude +3, Blindsight 30 ft. & Bonus Feat", summary = "Battle Fortitude reaches +3; gain 30-ft. Blindsight; fifth Scout bonus feat." },
+]
+[classes.magic]
+proficiencies = [
+  { level = 1, weapon_groups = ["Simple"], weapons = ["Handaxe", "Throwing Axe", "Short Sword", "Shortbow"], armor = ["light"], shields = [] },
+]
+feature_values = [
+  { at_level = 1, name = "Skirmish", values = { dice_d6 = "1+floor((CLASSLEVEL-1)/4)", ac_bonus = "if(CLASSLEVEL>=3,1+floor((CLASSLEVEL-3)/4),0)" }, classification = { kind = "extraordinary", source = "CAdv p.12" } },
+  { at_level = 2, name = "Battle Fortitude", values = { bonus = "if(CLASSLEVEL>=20,3,if(CLASSLEVEL>=11,2,1))" }, classification = { kind = "extraordinary", source = "CAdv p.12" } },
+  { at_level = 3, name = "Fast Movement", values = { speed_feet = "if(CLASSLEVEL>=11,20,10)" }, classification = { kind = "extraordinary", source = "CAdv p.12" } },
+]
+
+[[classes]]
+id = "Spellthief"
+name = "Spellthief"
+zh_name = "盗法者"
+description = "Arcane infiltrator sacrificing Sneak Attack dice to steal spells, active spell effects, energy resistance, SLAs, and SR, plus 1st–4th-level spontaneous arcane casting."
+kind = "base"
+hit_die = 6
+max_level = 20
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 6
+class_skills = ["Appraise", "Bluff", "Concentration", "Craft", "Decipher Script", "Disable Device", "Escape Artist", "Gather Information", "Hide", "Jump", "Knowledge (Arcana)", "Knowledge (Local)", "Listen", "Move Silently", "Open Lock", "Search", "Speak Language", "Spellcraft", "Spot", "Swim", "Tumble", "Use Magic Device"]
+effects = [
+  { phase = "class", action = { action = "declare_variable", name = "SneakAttackDice", initial = { numerator = 0, denominator = 1 } }, source = { source = "CAdv p.15", reason = "Spellthief Sneak Attack dice" } },
+  { phase = "class", action = { action = "modify_variable", names = ["SneakAttackDice"], expression = "1+floor((ClassLevel_spellthief-1)/4)", source = { source = "CAdv p.15", reason = "Spellthief Sneak Attack (+1d6 at L1 and every 4 levels)" } }, source = { source = "CAdv p.15", reason = "Spellthief Sneak Attack" } },
+  { phase = "class", action = { action = "grant_special_ability", name = "Trapfinding" }, source = { source = "CAdv p.16", reason = "Spellthief Trapfinding" } },
+]
+page = 13
+features = [
+  { level = 1, anchor = "sneak_attack", name = "Sneak Attack +1d6", summary = "+1d6 precision damage (+2d6 L5, +3d6 L9, +4d6 L13, +5d6 L17); stacks with other Sneak Attack sources." },
+  { level = 1, anchor = "steal_spell", name = "Steal Spell (0 or 1st)", summary = "Forgo 1d6 Sneak Attack (or touch willing caster) to steal one prepared spell or spontaneous slot up to max level (0–1st at L1, +1 max level every even level to 9th at L18); store up to Spellthief level total spell levels for 1 hour and cast using victim's CL/save DC." },
+  { level = 1, anchor = "trapfinding", name = "Trapfinding", summary = "Use Search for traps with DC > 20 and Disable Device to disarm magic traps (DC 25 + spell level)." },
+  { level = 2, anchor = "detect_magic", name = "Detect Magic, Spellgrace +1 & Steal Spell Effect", summary = "Detect magic (Sp) Cha mod/day (min 1, CL = class level); +1 competence on saves vs. spells (+2 at L11, +3 at L20); forgo 1d6 Sneak Attack to siphon an active spell effect (original CL <= class level + Cha mod) for up to 1 min./level." },
+  { level = 3, anchor = "steal_energy_resistance", name = "Steal Energy Resistance 10", summary = "Forgo 1d6 Sneak Attack to siphon 10 points of acid/cold/electricity/fire/sonic resistance for 1 minute (20 at L11, 30 at L19)." },
+  { level = 4, anchor = "spells", name = "Spells & Steal Spell (2nd)", summary = "Spontaneous Cha-based arcane spells (1st–4th level, CL = 1/2 Spellthief level, light-armor casting without ASF) chosen from Sorcerer/Wizard Abjuration, Divination, Enchantment, Illusion, and Transmutation; Steal Spell reaches 2nd level." },
+  { level = 5, anchor = "steal_sla", name = "Sneak Attack +2d6 & Steal Spell-Like Ability", summary = "Sneak Attack rises to +2d6; forgo 1d6 Sneak Attack to steal a spell-like ability of effective level <= floor(class level / 3) for 1 minute (1 use)." },
+  { level = 6, name = "Steal Spell (3rd)", summary = "Maximum stolen spell level increases to 3rd." },
+  { level = 7, anchor = "absorb_spell", name = "Absorb Spell", summary = "On passing a save against a spell targeting you, roll 1d20 + class level vs. DC 10 + enemy CL to negate self effect and store its spell energy as if stolen." },
+  { level = 8, name = "Steal Spell (4th)", summary = "Maximum stolen spell level increases to 4th." },
+  { level = 9, anchor = "arcane_sight", name = "Arcane Sight & Sneak Attack +3d6", summary = "Swift action arcane sight (Sp) Cha mod/day (min 1, 1 min./level); Sneak Attack rises to +3d6." },
+  { level = 10, name = "Steal Spell (5th)", summary = "Maximum stolen spell level increases to 5th." },
+  { level = 11, name = "Spellgrace +2 & Steal Energy Resistance 20", summary = "Spellgrace rises to +2; Steal Energy Resistance rises to 20." },
+  { level = 12, name = "Steal Spell (6th)", summary = "Maximum stolen spell level increases to 6th." },
+  { level = 13, anchor = "discover_spells", name = "Discover Spells & Sneak Attack +4d6", summary = "Stealing a spell reveals all other spells of that same level known or prepared by the target; Sneak Attack rises to +4d6." },
+  { level = 14, name = "Steal Spell (7th)", summary = "Maximum stolen spell level increases to 7th." },
+  { level = 15, anchor = "steal_sr", name = "Steal Spell Resistance", summary = "Forgo 3d6 Sneak Attack to reduce target's SR by 5 and gain SR = min(target SR, 5 + class level) for Cha mod + 3 rounds." },
+  { level = 16, name = "Steal Spell (8th)", summary = "Maximum stolen spell level increases to 8th." },
+  { level = 17, name = "Sneak Attack +5d6", summary = "Sneak Attack reaches +5d6." },
+  { level = 18, name = "Steal Spell (9th)", summary = "Maximum stolen spell level reaches 9th." },
+  { level = 19, name = "Steal Energy Resistance 30", summary = "Steal Energy Resistance reaches 30." },
+  { level = 20, name = "Absorb Spell (Immediate Casting) & Spellgrace +3", summary = "Cast a newly absorbed spell immediately as a free action; Spellgrace reaches +3." },
+]
+[classes.casting]
+ability = "CHA"
+mode = "spontaneous"
+power = "arcane"
+slots = [
+  { level = 4, slots = [0, 0] },
+  { level = 5, slots = [0, 0] },
+  { level = 6, slots = [0, 1] },
+  { level = 7, slots = [0, 1] },
+  { level = 8, slots = [0, 1, 0] },
+  { level = 9, slots = [0, 1, 0] },
+  { level = 10, slots = [0, 1, 1] },
+  { level = 11, slots = [0, 1, 1, 0] },
+  { level = 12, slots = [0, 1, 1, 1] },
+  { level = 13, slots = [0, 1, 1, 1] },
+  { level = 14, slots = [0, 2, 1, 1, 0] },
+  { level = 15, slots = [0, 2, 1, 1, 1] },
+  { level = 16, slots = [0, 2, 2, 1, 1] },
+  { level = 17, slots = [0, 2, 2, 2, 1] },
+  { level = 18, slots = [0, 3, 2, 2, 1] },
+  { level = 19, slots = [0, 3, 3, 3, 2] },
+  { level = 20, slots = [0, 3, 3, 3, 3] },
+]
+known = [
+  { level = 4, slots = [0, 2] },
+  { level = 5, slots = [0, 2] },
+  { level = 6, slots = [0, 3] },
+  { level = 7, slots = [0, 3] },
+  { level = 8, slots = [0, 4, 2] },
+  { level = 9, slots = [0, 4, 2] },
+  { level = 10, slots = [0, 4, 3] },
+  { level = 11, slots = [0, 4, 3, 2] },
+  { level = 12, slots = [0, 4, 4, 3] },
+  { level = 13, slots = [0, 4, 4, 3] },
+  { level = 14, slots = [0, 4, 4, 4, 2] },
+  { level = 15, slots = [0, 4, 4, 4, 3] },
+  { level = 16, slots = [0, 4, 4, 4, 3] },
+  { level = 17, slots = [0, 5, 4, 4, 4] },
+  { level = 18, slots = [0, 5, 5, 4, 4] },
+  { level = 19, slots = [0, 5, 5, 5, 4] },
+  { level = 20, slots = [0, 5, 5, 5, 5] },
+]
+[classes.magic]
+first_spell_level = 1
+caster_level_formula = "if(CASTINGLEVEL>=4,floor(CASTINGLEVEL/2),0)"
+armored_casting = { light_from_level = 4, medium_from_level = 99, light_shield = false }
+list_access = [
+  { target_class = "Spellthief", power = "arcane", max_spell_level = 4, at_level = 4, list = "Wizard", divine_unless_on = [], schools = ["Abjuration", "Divination", "Enchantment", "Illusion", "Transmutation"] },
+  { target_class = "Spellthief", power = "arcane", max_spell_level = 4, at_level = 4, list = "Sorcerer", divine_unless_on = [], schools = ["Abjuration", "Divination", "Enchantment", "Illusion", "Transmutation"] },
+]
+proficiencies = [
+  { level = 1, weapon_groups = ["Simple"], weapons = [], armor = ["light"], shields = [] },
+]
+feature_values = [
+  { at_level = 1, name = "Sneak Attack", values = { dice_d6 = "1+floor((CLASSLEVEL-1)/4)" }, classification = { kind = "extraordinary", source = "CAdv p.15" } },
+  { at_level = 1, name = "Steal Spell", values = { max_spell_level = "max(1,floor(CLASSLEVEL/2))", max_stored_levels = "CLASSLEVEL" }, classification = { kind = "supernatural", source = "CAdv p.16" } },
+  { at_level = 2, name = "Spellgrace", values = { save_bonus = "if(CLASSLEVEL>=20,3,if(CLASSLEVEL>=11,2,1))" }, classification = { kind = "supernatural", source = "CAdv p.16" } },
+]

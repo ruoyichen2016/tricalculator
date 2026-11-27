@@ -1,0 +1,504 @@
+format = "gladius.module"
+
+# ==============================================================================
+# Complete Psionic Prestige Classes (Chapter 2, pp. 17–47)
+# ==============================================================================
+
+[[classes]]
+id = "Anarchic Initiate"
+name = "Anarchic Initiate"
+zh_name = "无政府启蒙者"
+description = "10-level chaotic wild-surge manifester advancing full psionic manifesting (10/10) while infusing surges with Limbo's randomness via Chaotic Surge, Anarchic Grace, Wild Surge (+1/+2), and Chaotic Breaches."
+kind = "prestige"
+psionic = true
+hit_die = 6
+max_level = 10
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 4
+class_skills = [
+  "Autohypnosis",
+  "Bluff",
+  "Concentration",
+  "Diplomacy",
+  "Intimidate",
+  "Knowledge (Psionics)",
+  "Knowledge (The Planes)",
+  "Listen",
+  "Psicraft",
+  "Sense Motive",
+  "Spot",
+]
+page = 17
+requirements = [
+  { alignment = { allowed = ["CG", "CN", "CE"] } },
+  { skill_ranks = { specs = [{ name = "Knowledge (Psionics)", is_type = false, min_ranks = 8 }, { name = "Knowledge (The Planes)", is_type = false, min_ranks = 8 }], min_count = 2 } },
+  { any = [
+    { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Overchannel" }], excluded = [], min_count = 1 } },
+    { special_ability = { prefixes = ["Wild Surge"], min_count = 1 } },
+  ] },
+]
+advancement = [
+  { level = 1, scope = "psionic" },
+  { level = 2, scope = "psionic" },
+  { level = 3, scope = "psionic" },
+  { level = 4, scope = "psionic" },
+  { level = 5, scope = "psionic" },
+  { level = 6, scope = "psionic" },
+  { level = 7, scope = "psionic" },
+  { level = 8, scope = "psionic" },
+  { level = 9, scope = "psionic" },
+  { level = 10, scope = "psionic" },
+]
+features = [
+  { level = 1, name = "Powers Known (+1 Existing Manifesting Class)", summary = "Advances power points/day, manifester level, and powers known in an existing psionic class at every level (1–10)." },
+  { level = 1, name = "Chaotic Surge", summary = "When using Wild Surge or Overchannel, optionally roll d% to alter variable numeric effects: 01–15 half (-50%), 16–45 normal, 46–75 empowered (+50%), 76–100 maximized (Su)." },
+  { level = 2, name = "Anarchic Grace 1/day", summary = "Free action for CL rounds: gain 20% miss chance against all attacks (not pierced by True Seeing), then become enervated when it ends (Su)." },
+  { level = 3, name = "Wild Surge +1 & Psychic Enervation", summary = "Increase existing Wild Surge by +1 (or gain Wilder's Wild Surge +1 and Psychic Enervation if lacking it)." },
+  { level = 4, name = "Clarity of Confusion", summary = "+2 insight bonus on saving throws against compulsion effects and [Lawful] effects (Su)." },
+  { level = 6, name = "Chaotic Breach (Minor)", summary = "Standard action (CL/day, 100 ft., 20-ft.-radius spread, forms in 1d4 rounds, lasts CL rounds): all other casters/manifesters inside check ML/CL vs. DC 10 + 1/2 CL + power/spell level or trigger Wild Magic table (Su)." },
+  { level = 7, name = "Wild Surge +2", summary = "Wild Surge bonus from Anarchic Initiate increases to +2." },
+  { level = 8, name = "Postpone Enervation", summary = "Gain Postpone Enervation as a bonus feat." },
+  { level = 10, name = "Chaotic Breach (Complete) 1/day", summary = "Standard action (forms in 1d4 rounds, lasts CL rounds): open a 10-ft.-radius portal to Limbo inside a 50-ft.-radius planar breach, or target one creature (Will DC 10 + 1/2 CL + Cha mod or hurled into Limbo) (Su)." },
+]
+[classes.magic]
+bonus_feats = [
+  { level = 8, feat = "Postpone Enervation" },
+]
+feature_values = [
+  { at_level = 2, name = "Anarchic Grace", values = { miss_chance_percent = "20", duration_rounds = "CLASSLEVEL" }, daily_uses = "1", classification = { kind = "supernatural", source = "CPsi p.18" } },
+  { at_level = 3, name = "Wild Surge", values = { bonus = "1 + if(CLASSLEVEL>=7,1,0)" }, classification = { kind = "supernatural", source = "CPsi p.18" } },
+  { at_level = 4, name = "Clarity of Confusion", values = { save_bonus = "2" }, classification = { kind = "supernatural", source = "CPsi p.19" } },
+  { at_level = 6, name = "Chaotic Breach (Minor)", values = { radius_feet = "20", duration_rounds = "CLASSLEVEL" }, daily_uses = "CLASSLEVEL", classification = { kind = "supernatural", source = "CPsi p.19" } },
+  { at_level = 10, name = "Chaotic Breach (Complete)", values = { portal_radius_feet = "10", spread_radius_feet = "50" }, daily_uses = "1", classification = { kind = "supernatural", source = "CPsi p.19" } },
+]
+
+[[classes]]
+id = "Ebon Saint"
+name = "Ebon Saint"
+zh_name = "乌檀圣徒"
+description = "5-level covert psionic infiltrator advancing psionic manifesting (4/5) with studied Dire Strikes, Dire Augments (Thought Theft, Mind Interrogation, Steal Form, Disappear from the Mind), Shadowfriend, and Sneak Attack."
+kind = "prestige"
+psionic = true
+hit_die = 6
+max_level = 5
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "good"
+will = "good"
+skill_points = 4
+class_skills = [
+  "Bluff",
+  "Climb",
+  "Concentration",
+  "Disguise",
+  "Escape Artist",
+  "Hide",
+  "Intimidate",
+  "Jump",
+  "Listen",
+  "Move Silently",
+  "Psicraft",
+  "Search",
+  "Sense Motive",
+  "Sleight of Hand",
+  "Spot",
+  "Swim",
+  "Tumble",
+]
+page = 22
+requirements = [
+  { skill_ranks = { specs = [{ name = "Bluff", is_type = false, min_ranks = 8 }, { name = "Disguise", is_type = false, min_ranks = 8 }, { name = "Hide", is_type = false, min_ranks = 8 }, { name = "Move Silently", is_type = false, min_ranks = 8 }], min_count = 4 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Combat Expertise" }], excluded = [], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Improved Feint" }], excluded = [], min_count = 1 } },
+  { any = [
+    { variable = { name = "SneakAttackDice", min = 1 } },
+    { variable = { name = "PsionicSneakAttackDice", min = 1 } },
+    { special_ability = { prefixes = ["Sneak Attack", "Psionic Sneak Attack"], min_count = 1 } },
+  ] },
+]
+advancement = [
+  { level = 2, scope = "psionic" },
+  { level = 3, scope = "psionic" },
+  { level = 4, scope = "psionic" },
+  { level = 5, scope = "psionic" },
+]
+features = [
+  { level = 1, name = "Dire Strike", summary = "Study a conscious target 1 round and land a sneak attack within 3 rounds to gain +CL attack and +max(1, floor(CL/2)) dodge AC against that foe for the encounter, enabling Dire Augments (Ex)." },
+  { level = 1, name = "Dire Augments", summary = "Swift action (3 + CL uses/day; max PP spent <= character level): apply dire augments to a Dire Strike (combine 2 augments at 3rd level, 3 augments at 5th level)." },
+  { level = 1, name = "Shadowfriend", summary = "While psionically focused, gain enhancement bonus = Ebon Saint level on Hide and Move Silently checks (Ex)." },
+  { level = 2, name = "Powers Known (+1 Existing Manifesting Class)", summary = "Advances power points/day, manifester level, and powers known in an existing psionic class at levels 2, 3, 4, and 5." },
+  { level = 2, name = "Thought Theft (Dire Augment)", summary = "Spend 3 PP on a Dire Strike (Will DC 10 + 1/2 character level + Int mod + 1/2 extra PP): learn general awareness of traps, enemies, and hazards within 50 ft. known to the victim (Su)." },
+  { level = 3, name = "Mind Interrogation (Dire Augment) & Sneak Attack +1d6", summary = "Spend 4 PP on a damaging Dire Strike to learn the answer to 1 mental question known by the victim (Su); gain +1d6 Sneak Attack or Psionic Sneak Attack (Ex)." },
+  { level = 4, name = "Steal Form (Dire Augment)", summary = "Spend 5 PP on a Dire Strike to assume the victim's form as Alter Self (full-round action, up to 50 min total over 24 hours; store up to 5 forms/day) (Su)." },
+  { level = 5, name = "Disappear from the Mind (Dire Augment)", summary = "Spend 5 PP on a nonlethal Dire Strike (Will DC 10 + 1/2 character level + Int mod): erase presence as Cloud Mind and, after breaking line of sight within 1 round for 1 minute, erase the victim's memory of the encounter (Su)." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 1, name = "Dire Strike", values = { attack_bonus = "CLASSLEVEL", dodge_ac = "max(1, floor(CLASSLEVEL/2))" }, classification = { kind = "extraordinary", source = "CPsi p.23" } },
+  { at_level = 1, name = "Dire Augments", values = { max_simultaneous = "1 + if(CLASSLEVEL>=3,1,0) + if(CLASSLEVEL>=5,1,0)" }, daily_uses = "3 + CLASSLEVEL", classification = { kind = "supernatural", source = "CPsi p.23" } },
+  { at_level = 1, name = "Shadowfriend", values = { stealth_bonus = "CLASSLEVEL" }, classification = { kind = "extraordinary", source = "CPsi p.23" } },
+]
+
+[[classes]]
+id = "Ectopic Adept"
+name = "Ectopic Adept"
+zh_name = "星质行家"
+description = "5-level astral construct sculptor advancing psionic manifesting (4/5) with +2d6 construct temporary hp, 2 bonus Ectopic Form feats, standard-action Rapid Creation, and simultaneous Double Creation."
+kind = "prestige"
+psionic = true
+hit_die = 4
+max_level = 5
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = [
+  "Bluff",
+  "Concentration",
+  "Craft (Sculpting)",
+  "Disguise",
+  "Knowledge (Arcana)",
+  "Knowledge (Architecture and Engineering)",
+  "Knowledge (Dungeoneering)",
+  "Knowledge (Geography)",
+  "Knowledge (History)",
+  "Knowledge (Local)",
+  "Knowledge (Nature)",
+  "Knowledge (Nobility and Royalty)",
+  "Knowledge (Psionics)",
+  "Knowledge (Religion)",
+  "Knowledge (The Planes)",
+  "Profession",
+  "Psicraft",
+  "Use Psionic Device",
+]
+page = 26
+requirements = [
+  { skill_ranks = { specs = [{ name = "Psicraft", is_type = false, min_ranks = 8 }], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Skill Focus (Craft (Sculpting))" }], excluded = [], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "type", value = "Ectopic Form" }, { kind = "name", value = "Ectopic Form" }], excluded = [], min_count = 1 } },
+]
+feat_pools = [
+  { id = "EctopicAdeptBonusFeat", name = "Ectopic Adept Bonus Feat", levels = [2, 4], allowed_types = ["Ectopic Form"], allowed_feats = ["Ectopic Form"] },
+]
+advancement = [
+  { level = 2, scope = "psionic" },
+  { level = 3, scope = "psionic" },
+  { level = 4, scope = "psionic" },
+  { level = 5, scope = "psionic" },
+]
+features = [
+  { level = 1, name = "Resilient Construct", summary = "Astral constructs you manifest gain +2d6 temporary hit points for their duration (requires Craft (Sculpting) ranks >= manifester level; entry also requires knowing Astral Construct) (Su)." },
+  { level = 2, name = "Manifesting (+1 Existing Class) & Bonus Ectopic Form (1st)", summary = "Advances manifesting in an existing psionic class at levels 2–5; gain Ectopic Form as a bonus feat at 2nd level." },
+  { level = 3, name = "Rapid Creation", summary = "Manifest Astral Construct as a standard action (instead of 1 round) up to CL/day while Craft (Sculpting) ranks >= ML (Ex)." },
+  { level = 4, name = "Bonus Ectopic Form (2nd)", summary = "Gain a second bonus Ectopic Form feat." },
+  { level = 5, name = "Double Creation 1/day", summary = "Once per day while Craft (Sculpting) ranks >= ML, manifest a second Astral Construct without dismissing an existing active construct (Su)." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 1, name = "Resilient Construct", values = { temp_hp_dice = "2d6" }, classification = { kind = "supernatural", source = "CPsi p.27" } },
+  { at_level = 3, name = "Rapid Creation", values = { action = "standard" }, daily_uses = "CLASSLEVEL", classification = { kind = "extraordinary", source = "CPsi p.27" } },
+  { at_level = 5, name = "Double Creation", values = { max_constructs = "2" }, daily_uses = "1", classification = { kind = "supernatural", source = "CPsi p.27" } },
+]
+
+[[classes]]
+id = "Flayerspawn Psychic"
+name = "Flayerspawn Psychic"
+zh_name = "夺心裔灵能者"
+description = "10-level illithid-blooded telepath advancing psionic manifesting (6/10) while gaining 3 bonus Illithid Heritage feats and expanding Illithid Blast up to 6/day in a 60-ft. cone stunning for 3d4 rounds."
+kind = "prestige"
+psionic = true
+hit_die = 6
+max_level = 10
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = [
+  "Bluff",
+  "Concentration",
+  "Disguise",
+  "Hide",
+  "Intimidate",
+  "Knowledge (Arcana)",
+  "Knowledge (Architecture and Engineering)",
+  "Knowledge (Dungeoneering)",
+  "Knowledge (Geography)",
+  "Knowledge (History)",
+  "Knowledge (Local)",
+  "Knowledge (Nature)",
+  "Knowledge (Nobility and Royalty)",
+  "Knowledge (Psionics)",
+  "Knowledge (Religion)",
+  "Knowledge (The Planes)",
+  "Listen",
+  "Move Silently",
+  "Psicraft",
+  "Sense Motive",
+  "Spot",
+  "Use Psionic Device",
+]
+page = 30
+requirements = [
+  { skill_ranks = { specs = [{ name = "Knowledge (Psionics)", is_type = false, min_ranks = 8 }], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Illithid Heritage" }], excluded = [], min_count = 1 } },
+  { has_tag = { tag = "LANG|Undercommon" } },
+]
+feat_pools = [
+  { id = "FlayerspawnIllithidFeat", name = "Flayerspawn Illithid Feat", levels = [2, 4, 8], allowed_types = ["Illithid Heritage"] },
+]
+advancement = [
+  { level = 2, scope = "psionic" },
+  { level = 4, scope = "psionic" },
+  { level = 5, scope = "psionic" },
+  { level = 7, scope = "psionic" },
+  { level = 9, scope = "psionic" },
+  { level = 10, scope = "psionic" },
+]
+features = [
+  { level = 1, name = "Illithid Blast (15-ft. Cone, Stun 1d4 Rounds)", summary = "Gain Illithid Blast as a bonus feat (entry also requires ability to manifest Psionic Charm); usable 1 + floor(CL/2) times/day (1/day at 1st, +1/day at 3rd, 5th, 7th, 9th; spend focus + PP, Will DC 10 + 1/2 HD + Cha mod) (Su)." },
+  { level = 2, name = "Manifesting & Bonus Illithid Feat (1st)", summary = "Advances manifesting in an existing psionic class at levels 2, 4, 5, 7, 9, and 10; select a bonus Illithid Heritage feat at 2nd level." },
+  { level = 3, name = "Illithid Blast 2/day", summary = "Illithid Blast daily uses increase to 2/day (plus any base feat use)." },
+  { level = 4, name = "Bonus Illithid Feat (2nd)", summary = "Select a second bonus Illithid Heritage feat." },
+  { level = 5, name = "Illithid Blast 3/day", summary = "Illithid Blast daily uses increase to 3/day." },
+  { level = 6, name = "Illithid Blast (30-ft. Cone, Stun 2d4 Rounds)", summary = "Illithid Blast expands to a 30-ft. cone and stuns failed targets for 2d4 rounds." },
+  { level = 7, name = "Illithid Blast 4/day", summary = "Illithid Blast daily uses increase to 4/day." },
+  { level = 8, name = "Bonus Illithid Feat (3rd)", summary = "Select a third bonus Illithid Heritage feat." },
+  { level = 9, name = "Illithid Blast 5/day", summary = "Illithid Blast daily uses increase to 5/day." },
+  { level = 10, name = "Illithid Blast (60-ft. Cone, Stun 3d4 Rounds)", summary = "Illithid Blast expands to a 60-ft. cone and stuns failed targets for 3d4 rounds." },
+]
+[classes.magic]
+bonus_feats = [
+  { level = 1, feat = "Illithid Blast" },
+]
+feature_values = [
+  { at_level = 1, name = "Illithid Blast", values = { cone_feet = "15 + if(CLASSLEVEL>=6,15,0) + if(CLASSLEVEL>=10,30,0)", stun_dice_d4 = "1 + if(CLASSLEVEL>=6,1,0) + if(CLASSLEVEL>=10,1,0)" }, daily_uses = "1 + floor((CLASSLEVEL-1)/2)", classification = { kind = "supernatural", source = "CPsi p.30" } },
+]
+
+[[classes]]
+id = "Illumine Soul"
+name = "Illumine Soul"
+zh_name = "辉魂剑士"
+description = "5-level non-evil Soulknife prestige class linking the mind blade to the Positive Energy Plane to strike undead with Psychic Strike (+2d8), add Undead Bane, fire Positive Energy Rays, and trigger emergency Positive Energy Healing."
+kind = "prestige"
+psionic = true
+hit_die = 10
+max_level = 5
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 4
+class_skills = [
+  "Autohypnosis",
+  "Climb",
+  "Concentration",
+  "Craft",
+  "Heal",
+  "Hide",
+  "Jump",
+  "Knowledge (Psionics)",
+  "Knowledge (Religion)",
+  "Listen",
+  "Move Silently",
+  "Profession",
+  "Spot",
+  "Tumble",
+]
+page = 33
+requirements = [
+  { not = { alignment = { allowed = ["LE", "NE", "CE"] } } },
+  { skill_ranks = { specs = [{ name = "Knowledge (Psionics)", is_type = false, min_ranks = 8 }, { name = "Knowledge (Religion)", is_type = false, min_ranks = 4 }], min_count = 2 } },
+  { special_ability = { prefixes = ["Mind Blade"], min_count = 1 } },
+  { special_ability = { prefixes = ["Psychic Strike"], min_count = 1 } },
+]
+features = [
+  { level = 1, name = "Improved Mind Blade", summary = "Illumine Soul levels stack with Soulknife levels for Mind Blade enhancement bonus and Mind Blade Enhancement special abilities, adding Ghost Touch to the selectable list (Ex)." },
+  { level = 1, name = "Positive Energy Conduit & Psychic Strike +1d8", summary = "Psychic Strike is charged with positive energy and deals full damage to mindless and intelligent undead; Psychic Strike damage increases by +1d8 (Su)." },
+  { level = 2, name = "Positive Energy Ray & Death Ward", summary = "Standard action (CL/day, 60-ft. ranged touch): deal 2d6/CL positive energy damage to an undead target (Ps). Also expend psionic focus for 1 minute of immunity to death effects, energy drain, and negative energy (Ps)." },
+  { level = 3, name = "Undead Mind Bane", summary = "Mind blade permanently gains the Undead Bane weapon special ability (+2 effective enhancement and +2d6 damage vs. undead) on top of other enhancements (Su)." },
+  { level = 4, name = "Positive Energy Healing 1/day & Psychic Strike +2d8", summary = "Once per 24 hours when reduced to <=0 hp, automatically heal 5d8+5 hp (preventing death if restored to -9 hp or higher) (Su); Psychic Strike increases by a second +1d8 (+2d8 total)." },
+  { level = 5, name = "Positive Energy Flare", summary = "Standard action + expend psionic focus: 30-ft.-radius burst deals 2d6/CL positive energy damage to all undead (Will DC 10 + CL + Cha mod half) (Ps)." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 1, name = "Psychic Strike", values = { extra_dice_d8 = "1 + if(CLASSLEVEL>=4,1,0)" }, classification = { kind = "supernatural", source = "CPsi p.33" } },
+  { at_level = 2, name = "Positive Energy Ray", values = { range_feet = "60", dice_d6 = "2 * CLASSLEVEL" }, daily_uses = "CLASSLEVEL", classification = { kind = "psi_like", source = "CPsi p.33" } },
+  { at_level = 4, name = "Positive Energy Healing", values = { heal = "5d8+5" }, daily_uses = "1", classification = { kind = "supernatural", source = "CPsi p.33" } },
+  { at_level = 5, name = "Positive Energy Flare", values = { radius_feet = "30", dice_d6 = "2 * CLASSLEVEL" }, classification = { kind = "psi_like", source = "CPsi p.33" } },
+]
+
+[[classes]]
+id = "Soulbow"
+name = "Soulbow"
+zh_name = "魂弓手"
+description = "10-level ranged Soulknife specialist projecting Wisdom-fueled semisolid Mind Arrows (110-ft. range increment, +1/+2 enhancement, +1 to +3 weapon abilities), 5 bonus archery feats, Close Combat Shot, and Phase Arrow."
+kind = "prestige"
+psionic = true
+hit_die = 10
+max_level = 10
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "good"
+will = "good"
+skill_points = 4
+class_skills = [
+  "Autohypnosis",
+  "Climb",
+  "Concentration",
+  "Craft",
+  "Hide",
+  "Jump",
+  "Knowledge (Psionics)",
+  "Listen",
+  "Move Silently",
+  "Profession",
+  "Spot",
+  "Tumble",
+]
+page = 36
+requirements = [
+  { skill_ranks = { specs = [{ name = "Autohypnosis", is_type = false, min_ranks = 8 }], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Point Blank Shot" }], excluded = [], min_count = 1 } },
+  { special_ability = { prefixes = ["Throw Mind Blade"], min_count = 1 } },
+]
+feat_pools = [
+  { id = "SoulbowBonusFeat", name = "Soulbow Bonus Feat", levels = [1, 3, 5, 7, 9], allowed_types = [], allowed_feats = ["Far Shot", "Precise Shot", "Psionic Shot", "Greater Psionic Shot", "Fell Shot", "Rapid Shot", "Manyshot", "Greater Manyshot", "Shot on the Run", "Improved Precise Shot", "Mounted Archery"] },
+]
+features = [
+  { level = 1, name = "Mind Arrow & Bonus Feat (1st)", summary = "Free action with 1 free hand: project composite-longbow-equivalent Mind Arrows (Medium 1d8, x3, 110 ft., magic vs. DR, adds Wis mod to damage, supports Psychic Strike/Knife to the Soul; DC 20 Will in null psionics) (Su); gain 1st bonus archery feat." },
+  { level = 2, name = "Mind Arrow Enhancement +1", summary = "Imbue Mind Arrows with +1 equivalent ranged weapon special abilities (8 hours concentration to reassign) (Su)." },
+  { level = 3, name = "Mind Arrow +1 & Bonus Feat (2nd)", summary = "Mind Arrows gain a cumulative +1 enhancement bonus to attack and damage (stacking with Soulknife mind blade enhancement); gain 2nd bonus archery feat." },
+  { level = 4, name = "Close Combat Shot", summary = "Firing Mind Arrows in threatened squares does not provoke attacks of opportunity (Ex)." },
+  { level = 5, name = "Bonus Feat (3rd)", summary = "Gain 3rd bonus archery feat." },
+  { level = 6, name = "Mind Arrow Enhancement +2", summary = "Mind Arrow special ability budget increases to +2 equivalent." },
+  { level = 7, name = "Mind Arrow +2 & Bonus Feat (4th)", summary = "Mind Arrow enhancement bonus increases to +2; gain 4th bonus archery feat." },
+  { level = 8, name = "Phase Arrow", summary = "Full-attack action + expend psionic focus: fire one Mind Arrow in a straight line through nonmagical/nonpsionic barriers, ignoring cover, concealment, and armor/shield AC bonuses (Ps)." },
+  { level = 9, name = "Bonus Feat (5th)", summary = "Gain 5th bonus archery feat." },
+  { level = 10, name = "Mind Arrow Enhancement +3", summary = "Mind Arrow special ability budget increases to +3 equivalent." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 1, name = "Mind Arrow", values = { enhancement = "if(CLASSLEVEL>=3,1,0) + if(CLASSLEVEL>=7,1,0)" }, classification = { kind = "supernatural", source = "CPsi p.36" } },
+  { at_level = 2, name = "Mind Arrow Enhancement", values = { special_ability_plus = "floor((CLASSLEVEL+2)/4)" }, classification = { kind = "supernatural", source = "CPsi p.37" } },
+]
+
+[[classes]]
+id = "Storm Disciple"
+name = "Storm Disciple"
+zh_name = "风暴门徒"
+description = "5-level full-BAB chaotic tempest warrior-manifester advancing psionic manifesting (3/5) with an always-on Shocking Aura (5–15 ft.), Electricity Resistance (5/15), Stormwalker, and Thunderblade."
+kind = "prestige"
+psionic = true
+hit_die = 10
+max_level = 5
+attack = "full"
+fortitude = "good"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = [
+  "Concentration",
+  "Craft",
+  "Diplomacy",
+  "Heal",
+  "Intimidate",
+  "Knowledge (Religion)",
+  "Psicraft",
+  "Sense Motive",
+]
+page = 40
+requirements = [
+  { alignment = { allowed = ["CG", "CN", "CE"] } },
+  { total_bab = { min = 5 } },
+  { skill_ranks = { specs = [{ name = "Knowledge (Religion)", is_type = false, min_ranks = 8 }], min_count = 1 } },
+]
+advancement = [
+  { level = 2, scope = "psionic" },
+  { level = 3, scope = "psionic" },
+  { level = 4, scope = "psionic" },
+]
+features = [
+  { level = 1, name = "Shocking Aura (5 ft.)", summary = "Continuous 5-ft. aura (entry also requires Energy or Natural World mantle): you and allies within range deal +1 electricity damage on weapon damage rolls (Ex)." },
+  { level = 2, name = "Manifesting & Resistance to Electricity 5", summary = "Advances manifesting in an existing psionic class at levels 2, 3, and 4; gain electricity resistance 5 (Ex)." },
+  { level = 3, name = "Shocking Aura (10 ft.) & Stormwalker", summary = "Shocking Aura expands to 10 ft.; you and your mount move at normal speed unaffected by natural/magical/psionic winds, precipitation, waves, thunder, or natural lightning (Ex)." },
+  { level = 4, name = "Resistance to Electricity 15", summary = "Electricity resistance increases to 15 (Ex)." },
+  { level = 5, name = "Shocking Aura (15 ft.) & Thunderblade", summary = "Shocking Aura expands to 15 ft.; any wielded melee weapon gains the Thundering special ability (Su)." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 1, name = "Shocking Aura", values = { radius_feet = "5 * floor((CLASSLEVEL+1)/2)", bonus_electricity = "1" }, classification = { kind = "extraordinary", source = "CPsi p.40" } },
+  { at_level = 2, name = "Resistance to Electricity", values = { resistance = "if(CLASSLEVEL>=4, 15, 5)" }, classification = { kind = "extraordinary", source = "CPsi p.40" } },
+]
+
+[[classes]]
+id = "Zerth Cenobite"
+name = "Zerth Cenobite"
+zh_name = "泽斯修道士"
+description = "10-level temporal psionic monk advancing Monk unarmed damage, AC, and speed alongside Wisdom-based Psychic Warrior manifesting (1st–4th level) and time-stream mastery (Temporal Distillation, Backslip, Timeless Step, Temporal Strike, Timeless Body)."
+kind = "prestige"
+psionic = true
+hit_die = 8
+max_level = 10
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "good"
+will = "good"
+skill_points = 4
+class_skills = [
+  "Autohypnosis",
+  "Concentration",
+  "Craft",
+  "Escape Artist",
+  "Hide",
+  "Jump",
+  "Knowledge (Psionics)",
+  "Knowledge (Religion)",
+  "Listen",
+  "Move Silently",
+  "Psicraft",
+  "Sense Motive",
+  "Spot",
+  "Tumble",
+]
+page = 43
+requirements = [
+  { total_bab = { min = 4 } },
+  { skill_ranks = { specs = [{ name = "Concentration", is_type = false, min_ranks = 9 }], min_count = 1 } },
+  { special_ability = { prefixes = ["Still Mind"], min_count = 1 } },
+]
+features = [
+  { level = 1, name = "Power Points/Day & Powers Known", summary = "Wis-based psionic manifesting from the Psychic Warrior power list (entry requires PP reserve >= 2; base PP 1 at 1st to 27 at 10th; 1 power known/level up to 10 at 10th; max power level 1st at 1st, 2nd at 4th, 3rd at 7th, 4th at 10th)." },
+  { level = 1, name = "Monk Abilities", summary = "Zerth Cenobite levels stack with Monk levels for unarmed strike damage, unarmored AC bonus, and unarmored speed bonus; may freely multiclass back into Monk." },
+  { level = 1, name = "Temporal Distillation (Move Action) 1/day", summary = "Once per day gain 1 extra move action on your turn (Su)." },
+  { level = 2, name = "Backslip 1/day", summary = "Immediate action 1/day: reroll one roll you just made before success/failure is declared; must keep the reroll (Ps)." },
+  { level = 3, name = "Timeless Step 1/day", summary = "Standard action 1/day: vanish into the future for up to Wis mod rounds, reappearing in the closest unoccupied space with no time elapsed for you (Ps)." },
+  { level = 4, name = "Precognition 1/day", summary = "1/day apply +2 insight bonus to an attack roll, damage roll, saving throw, or skill check after rolling before outcome is known (Ps)." },
+  { level = 5, name = "Temporal Distillation (Standard Action)", summary = "Temporal Distillation upgrades to grant 1 extra standard action (or move action) 1/day." },
+  { level = 6, name = "Backslip 2/day", summary = "Backslip usable twice per day." },
+  { level = 7, name = "Precognition 2/day", summary = "Precognition usable twice per day." },
+  { level = 8, name = "Temporal Strike 1/day", summary = "Swift action after hitting with an unarmed strike 1/day: target makes Will save (DC 10 + 1/2 character level + Wis mod) or is hurled 10 rounds into the future (DC 15 Wis check each round on its turn to return early) (Ps)." },
+  { level = 9, name = "Precognitive Surge 1/day", summary = "Immediate action 1/day (declare before roll): gain insight bonus = Monk + Zerth Cenobite levels (max +25) on one attack, opposed check, save, or AC against one attack (Ps)." },
+  { level = 10, name = "Temporal Distillation (Full-Round Action) & Timeless Body 1/day", summary = "Temporal Distillation grants 1 extra full-round action 1/day; Timeless Body (standard action 1/day) renders you invulnerable to all attacks, powers, and helpful/harmful effects until end of your next turn (Ps)." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 1, name = "Temporal Distillation", values = { tier = "1 + floor(CLASSLEVEL/5)" }, daily_uses = "1", classification = { kind = "supernatural", source = "CPsi p.43" } },
+  { at_level = 2, name = "Backslip", values = {}, daily_uses = "1 + if(CLASSLEVEL>=6,1,0)", classification = { kind = "psi_like", source = "CPsi p.44" } },
+  { at_level = 3, name = "Timeless Step", values = { max_rounds = "max(WIS,0)" }, daily_uses = "1", classification = { kind = "psi_like", source = "CPsi p.44" } },
+  { at_level = 4, name = "Precognition", values = { insight_bonus = "2" }, daily_uses = "1 + if(CLASSLEVEL>=7,1,0)", classification = { kind = "psi_like", source = "CPsi p.44" } },
+  { at_level = 8, name = "Temporal Strike", values = { rounds_forward = "10" }, daily_uses = "1", classification = { kind = "psi_like", source = "CPsi p.44" } },
+  { at_level = 9, name = "Precognitive Surge", values = {}, daily_uses = "1", classification = { kind = "psi_like", source = "CPsi p.44" } },
+  { at_level = 10, name = "Timeless Body", values = {}, daily_uses = "1", classification = { kind = "psi_like", source = "CPsi p.44" } },
+]
+[classes.magic.psionic]
+ability = "WIS"
+repertoire_mode = "known_list"
+power_points_by_level = { "1" = 1, "2" = 2, "3" = 3, "4" = 5, "5" = 7, "6" = 11, "7" = 15, "8" = 19, "9" = 23, "10" = 27 }
+powers_known_by_level = { "1" = 1, "2" = 2, "3" = 3, "4" = 4, "5" = 5, "6" = 6, "7" = 7, "8" = 8, "9" = 9, "10" = 10 }
+max_power_level_by_level = { "1" = 1, "2" = 1, "3" = 1, "4" = 2, "5" = 2, "6" = 2, "7" = 3, "8" = 3, "9" = 3, "10" = 4 }

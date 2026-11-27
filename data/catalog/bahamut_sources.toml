@@ -622,7 +622,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/complete_adventurer/_complete_adventurer.pcc"
 lst_files = 11
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "complete_arcane"
@@ -632,7 +632,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/complete_arcane/_complete_arcane.pcc"
 lst_files = 13
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "complete_champion"
@@ -642,7 +642,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/complete_champion/_complete_champion.pcc"
 lst_files = 10
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "complete_divine"
@@ -652,7 +652,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/complete_divine/_complete_divine.pcc"
 lst_files = 12
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "complete_mage"
@@ -662,7 +662,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/complete_mage/_complete_mage.pcc"
 lst_files = 8
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "complete_psionic"
@@ -672,7 +672,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/complete_psionic/_complete_psionic.pcc"
 lst_files = 6
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "complete_scoundrel"
@@ -682,7 +682,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/complete_scoundrel/_complete_scoundrel.pcc"
 lst_files = 8
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "complete_warrior"
@@ -692,7 +692,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/complete_warrior/_complete_warrior.pcc"
 lst_files = 13
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "deites_and_demigods"
@@ -902,7 +902,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/players_handbook_2/_players_handbook_2.pcc"
 lst_files = 8
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "races_of_destiny"

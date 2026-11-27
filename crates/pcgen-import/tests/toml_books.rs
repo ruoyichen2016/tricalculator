@@ -41,6 +41,15 @@ fn wotc_official_profile_prioritizes_official_tiers_migrates_30e_and_preserves_v
         "mm",
         "spell_compendium",
         "magic_item_compendium",
+        "complete_adventurer",
+        "complete_arcane",
+        "complete_champion",
+        "complete_divine",
+        "complete_mage",
+        "complete_psionic",
+        "complete_scoundrel",
+        "complete_warrior",
+        "players_handbook_2",
     ] {
         assert!(
             pack.books.iter().any(|b| {

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Install the rolling executables using resource-bounded Cargo (`scripts/cargo-safe.sh`).
-# Set `GLADIUS_KEEP_TARGET=1` during iterative multi-step work to avoid wiping `target/`
-# and triggering multi-GB rebuild write amplification.
+# Build and install rolling binaries (`dist/bin/pcgen-web` & `dist/bin/pcgen-validate`).
+# Retains `target/` by default for fast normal rebuilds; pass `--clean` or `GLADIUS_CLEAN_TARGET=1`
+# only when explicitly reclaiming build cache disk space.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -13,10 +13,10 @@ mv -f dist/bin/.pcgen-validate.new dist/bin/pcgen-validate
 install -m755 target/release/pcgen-web dist/bin/.pcgen-web.new
 mv -f dist/bin/.pcgen-web.new dist/bin/pcgen-web
 
-if [[ "${GLADIUS_KEEP_TARGET:-0}" != "1" ]]; then
+if [[ "${1:-}" == "--clean" || "${GLADIUS_CLEAN_TARGET:-0}" == "1" ]]; then
     bash "$ROOT/scripts/cargo-safe.sh" clean --profile release
     bash "$ROOT/scripts/cargo-safe.sh" clean --profile dev
-    printf '%s\n' 'Installed dist/bin/pcgen-web & dist/bin/pcgen-validate (release); compiler caches removed.'
+    printf '%s\n' 'Installed dist/bin/pcgen-web & dist/bin/pcgen-validate (release); compiler caches cleaned.'
 else
-    printf '%s\n' 'Installed dist/bin/pcgen-web & dist/bin/pcgen-validate (release); target/ retained (GLADIUS_KEEP_TARGET=1).'
+    printf '%s\n' 'Installed dist/bin/pcgen-web & dist/bin/pcgen-validate (release).'
 fi

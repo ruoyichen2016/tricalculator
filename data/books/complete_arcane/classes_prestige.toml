@@ -1,0 +1,902 @@
+format = "gladius.module"
+
+# ==============================================================================
+# Complete Arcane Prestige-Prerequisite Craft & Profession Subskills (5)
+# ==============================================================================
+
+[[skills]]
+id = "Craft (Leatherworking)"
+name = "Craft (Leatherworking)"
+key_stat = "INT"
+type_tags = ["Craft"]
+page = 30
+
+[[skills]]
+id = "Craft (Metalworking)"
+name = "Craft (Metalworking)"
+key_stat = "INT"
+type_tags = ["Craft"]
+page = 30
+
+[[skills]]
+id = "Craft (Woodworking)"
+name = "Craft (Woodworking)"
+key_stat = "INT"
+type_tags = ["Craft"]
+page = 30
+
+[[skills]]
+id = "Profession (Astrologer)"
+name = "Profession (Astrologer)"
+key_stat = "WIS"
+trained_only = true
+type_tags = ["Profession"]
+page = 60
+
+[[skills]]
+id = "Profession (Gambler)"
+name = "Profession (Gambler)"
+key_stat = "WIS"
+trained_only = true
+type_tags = ["Profession"]
+page = 37
+
+# ==============================================================================
+# Complete Arcane Prestige Classes (19)
+# ==============================================================================
+
+[[classes]]
+id = "Acolyte of the Skin"
+name = "Acolyte of the Skin"
+zh_name = "魔皮侍僧"
+description = "10-level fiend-bonded caster prestige class fusing a living fiendish hide onto the body for natural armor, ability boosts, fire/cold resistance, fiendish glares, Outsider apotheosis, and half-rate spellcasting progression."
+kind = "prestige"
+hit_die = 8
+max_level = 10
+attack = "three_quarter"
+fortitude = "good"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = ["Concentration", "TYPE.Craft", "Intimidate", "Knowledge (Arcana)", "Knowledge (The Planes)", "TYPE.Profession", "Spellcraft"]
+page = 19
+requirements = [
+  { alignment = { allowed = ["LN", "LE", "TN", "NE", "CN", "CE"] } },
+  { skill_ranks = { specs = [{ name = "Knowledge (The Planes)", is_type = false, min_ranks = 6 }], min_count = 1 } },
+  { class_requirement = { specs = [{ kind = "spellcaster", value = { min_level = 5 } }, { kind = "class", value = { class_id = "Warlock", min_level = 5 } }], min_count = 1 } },
+]
+advancement = [
+  { level = 2, scope = "any" },
+  { level = 4, scope = "any" },
+  { level = 6, scope = "any" },
+  { level = 8, scope = "any" },
+  { level = 10, scope = "any" },
+]
+features = [
+  { level = 1, name = "Wear Fiend", summary = "Ritually bond a fiend's skin: +1 natural armor, +2 Dexterity, darkvision 60 ft., and poison 1/day (Sp, CL = class level)." },
+  { level = 2, name = "Flame Resistant", summary = "Gain fire resistance 10 (Ex) and +1 level of existing spellcasting class." },
+  { level = 3, name = "Fiendish Glare", summary = "1/day standard action 100-ft. gaze stuns 1 creature for 1 round and leaves it shaken for 1d6+1 rounds (Will DC 10 + class level + Cha mod negates stun)." },
+  { level = 4, name = "+1 Existing Spellcasting Class", summary = "Advances spells per day/spells known and caster level in an existing spellcasting class." },
+  { level = 5, name = "Skin Adaptation", summary = "Natural armor bonus rises to +2, gain +2 Constitution, darkvision extends to 120 ft., and poison usable 2/day." },
+  { level = 6, name = "Cold Resistant", summary = "Gain cold resistance 10 (Ex) and +1 level of existing spellcasting class." },
+  { level = 7, name = "Glare of the Pit", summary = "Fiendish Glare usable 2/day and deals 3d6 untyped damage (half on successful Will save)." },
+  { level = 8, name = "+1 Existing Spellcasting Class", summary = "Advances spells per day/spells known and caster level in an existing spellcasting class." },
+  { level = 9, name = "Summon Fiend", summary = "1/day summon a babau demon or bearded devil (barbazus) for 1 hour (Sp, CL = character level)." },
+  { level = 10, name = "Symbiosis", summary = "Become an Outsider (Native) with DR 10/good and +1 level of existing spellcasting class." },
+]
+
+[[classes]]
+id = "Alienist"
+name = "Alienist"
+zh_name = "异界召唤师"
+description = "10-level Far Realm summoner prestige class advancing full spellcasting, converting summoned creatures to pseudonatural forms, granting bonus metamagic secrets, pseudonatural familiar traits, and Outsider transcendence."
+kind = "prestige"
+hit_die = 4
+max_level = 10
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = ["Concentration", "Gather Information", "TYPE.Knowledge", "Listen", "TYPE.Profession", "Spellcraft", "Spot"]
+page = 21
+requirements = [
+  { alignment = { allowed = ["NG", "TN", "NE", "CG", "CN", "CE"] } },
+  { skill_ranks = { specs = [{ name = "Knowledge (The Planes)", is_type = false, min_ranks = 8 }], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Augment Summoning" }], excluded = [], min_count = 1 } },
+  { spell_school_sub = { specs = [{ subschool = "Summoning", min_level = 3 }], count = 1 } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "FamiliarLVL", expression = "0" }, source = { source = "CAr p.22", reason = "Alienist Familiar base level" } },
+  { phase = "class", action = { action = "modify_variable", names = ["FamiliarLVL"], expression = "ClassLevel_alienist", source = { source = "CAr p.22", reason = "Alienist Familiar progression" } }, source = { source = "CAr p.22", reason = "Alienist Familiar progression" } },
+]
+feat_pools = [
+  { id = "alienist_metamagic_secret", name = "Alienist Metamagic Secret", levels = [3, 7], allowed_types = ["Metamagic"] },
+]
+advancement = [
+  { level = 1, scope = "any" },
+  { level = 2, scope = "any" },
+  { level = 3, scope = "any" },
+  { level = 4, scope = "any" },
+  { level = 5, scope = "any" },
+  { level = 6, scope = "any" },
+  { level = 7, scope = "any" },
+  { level = 8, scope = "any" },
+  { level = 9, scope = "any" },
+  { level = 10, scope = "any" },
+]
+features = [
+  { level = 1, name = "Summon Alien & Familiar Abilities", summary = "Summon monster spells apply the Pseudonatural template instead of Celestial/Fiendish (cannot summon non-templatable creatures); Alienist levels stack for Familiar progression; +1 existing spellcasting class at every level (1–10)." },
+  { level = 2, name = "Alien Blessing", summary = "Gain +1 insight bonus on all saving throws, at the cost of a permanent -2 penalty to Wisdom." },
+  { level = 3, name = "Metamagic Secret", summary = "Select one Metamagic bonus feat." },
+  { level = 4, name = "Mad Certainty", summary = "-4 penalty on Bluff, Diplomacy, and Handle Animal with non-pseudonatural creatures; develop phobia imposing -2 on attacks, saves, and skill checks within 30 ft. of a chosen creature type." },
+  { level = 5, name = "Pseudonatural Familiar", summary = "Existing or newly called familiar gains the Pseudonatural template." },
+  { level = 6, name = "Extra Summoning", summary = "Gain one extra spell slot at your highest castable spell level, usable solely to prepare/cast a summon monster spell." },
+  { level = 7, name = "Metamagic Secret", summary = "Select a second Metamagic bonus feat." },
+  { level = 8, name = "Insane Certainty", summary = "Mad Certainty phobia penalty worsens to -4 on attacks, saves, and skill checks, and -6 on charisma-based interaction checks." },
+  { level = 9, name = "Timeless Body", summary = "Take no further aging ability penalties and cannot be magically aged." },
+  { level = 10, name = "Alien Transcendence", summary = "Become an Outsider (Native) with DR 10/magic, resistance to acid 10 and electricity 10, -4 Disguise penalty, and +2 Intimidate bonus when revealing unnatural anatomy." },
+]
+
+[[classes]]
+id = "Argent Savant"
+name = "Argent Savant"
+zh_name = "银辉学者"
+description = "5-level force-magic specialist prestige class enhancing force attack rolls, damage per die, force AC bonuses, force spell durations, force resistance, and explosive force unbinding."
+kind = "prestige"
+hit_die = 4
+max_level = 5
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = ["Concentration", "TYPE.Craft", "TYPE.Knowledge", "TYPE.Profession", "Spellcraft"]
+page = 24
+requirements = [
+  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 6 }, { name = "Spellcraft", is_type = false, min_ranks = 12 }], min_count = 2 } },
+  { spell_descriptor = { specs = [{ descriptor = "Force", min_level = 1 }], count = 5 } },
+  { spell_descriptor = { specs = [{ descriptor = "Force", min_level = 5 }], count = 1 } },
+]
+advancement = [
+  { level = 2, scope = "arcane" },
+  { level = 3, scope = "arcane" },
+  { level = 4, scope = "arcane" },
+  { level = 5, scope = "arcane" },
+]
+features = [
+  { level = 1, name = "Force Specialization", summary = "+2 bonus on attack rolls with [Force] spells and +1 damage per die (or +1 flat damage if dice-free) on damaging [Force] spells." },
+  { level = 2, name = "Force Armor", summary = "Increase armor or shield AC bonus granted by any [Force] spell you cast by +2; +1 existing arcane spellcasting class." },
+  { level = 3, name = "Enduring Force", summary = "All [Force] spells with a duration longer than instantaneous last twice as long (stacks additively with Extend Spell); +1 existing arcane spellcasting class." },
+  { level = 4, name = "Ablate Force", summary = "Subtract Argent Savant level from any force damage taken; dispelling a [Force] effect heals 1d4 hp per spell level dispelled; +1 existing arcane spellcasting class." },
+  { level = 5, name = "Unbind Force", summary = "1/day standard action detonate one [Force] spell/effect within 60 ft., dealing 1d6 force damage per spell level in a 20-ft. burst (Reflex DC 15 + spell level + Int/Cha mod half); +1 existing arcane spellcasting class." },
+]
+
+[[classes]]
+id = "Blood Magus"
+name = "Blood Magus"
+zh_name = "鲜血魔导师"
+description = "10-level hemomantic arcane prestige class fueling spells with self-inflicted blood sacrifice, skin-scar scrolls, bloodstream potions, blood homunculus, and living-conduit teleportation."
+kind = "prestige"
+hit_die = 6
+max_level = 10
+attack = "half"
+fortitude = "good"
+reflex = "poor"
+will = "poor"
+skill_points = 2
+class_skills = ["Bluff", "Concentration", "TYPE.Craft", "Heal", "Spellcraft"]
+page = 26
+requirements = [
+  { skill_ranks = { specs = [{ name = "Concentration", is_type = false, min_ranks = 4 }], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Great Fortitude" }], excluded = [], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Toughness" }], excluded = [], min_count = 1 } },
+  { class_requirement = { specs = [{ kind = "spellcaster", value = { kind = "Arcane", min_level = 5 } }], min_count = 1 } },
+]
+advancement = [
+  { level = 2, scope = "arcane" },
+  { level = 3, scope = "arcane" },
+  { level = 4, scope = "arcane" },
+  { level = 6, scope = "arcane" },
+  { level = 7, scope = "arcane" },
+  { level = 8, scope = "arcane" },
+  { level = 9, scope = "arcane" },
+  { level = 10, scope = "arcane" },
+]
+features = [
+  { level = 1, name = "Blood Component & Stanch", summary = "Inflict 1 hp self-damage as free action to replace <=1 gp material components (or 3 hp self-damage for +1 effective caster level); automatically stabilize when reduced to -1 to -9 hp." },
+  { level = 2, name = "Scarification (6 Spells)", summary = "Etch up to 6 prepared/known spells into own skin using Scribe Scroll rules without gold cost (2x XP cost, 1 hp self-damage to cast); +1 existing arcane class (Errata 2005-03-16: advances at 2–4 and 6–10)." },
+  { level = 3, name = "Death Knell", summary = "Use death knell 1/day (Sp, CL = class level); +1 existing arcane spellcasting class." },
+  { level = 4, name = "Blood Draught", summary = "Brew and suspend up to Con modifier potions (<=3rd level, half normal gold cost) inside own bloodstream, activating any stored draught as a swift action; +1 existing arcane class." },
+  { level = 5, name = "Homunculus", summary = "Craft a blood homunculus for 4 permanent hp (restored if destroyed, costing 2d10 damage) with no gold/feat cost (+1 HD per 2 Blood Magus levels)." },
+  { level = 6, name = "Awaken Blood", summary = "1/day after scoring a melee touch or weapon hit on a living creature, cause its blood to erupt for 10d6 damage (Fort DC 10 + class level + Con mod half); +1 existing arcane class." },
+  { level = 7, name = "Thicker Than Water", summary = "Gain DR 1/bludgeoning as thickened blood slows bleeding; +1 existing arcane spellcasting class." },
+  { level = 8, name = "Scarification (12 Spells)", summary = "Maximum etched skin-scar spells doubles to 12; +1 existing arcane spellcasting class." },
+  { level = 9, name = "Infusion", summary = "Gain Brew Potion as a bonus feat and store spells up to 5th level as Blood Draughts; +1 existing arcane spellcasting class." },
+  { level = 10, name = "Bloodwalk", summary = "1/day standard action step into an adjacent living creature and emerge from another living creature within 1,000 ft. + 100 ft./CL (optional burst exit deals 10d6 damage to exit host, Fort DC 10 + class level + Con mod half); +1 existing arcane class." },
+]
+
+[[classes]]
+id = "Effigy Master"
+name = "Effigy Master"
+zh_name = "机关兽大师"
+description = "5-level construct-artificer prestige class building clockwork Effigy creatures at reduced cost with enhanced combat bonuses, sensory scrying, and spell sharing."
+kind = "prestige"
+hit_die = 4
+max_level = 5
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = ["Concentration", "TYPE.Craft", "TYPE.Knowledge", "TYPE.Profession", "Spellcraft"]
+page = 30
+requirements = [
+  { skill_ranks = { specs = [{ name = "Craft (Leatherworking)", is_type = false, min_ranks = 10 }, { name = "Craft (Metalworking)", is_type = false, min_ranks = 10 }, { name = "Craft (Woodworking)", is_type = false, min_ranks = 10 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 5 }, { name = "Spellcraft", is_type = false, min_ranks = 5 }, { name = "Use Magic Device", is_type = false, min_ranks = 2 }], min_count = 3 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Craft Wondrous Item" }], excluded = [], min_count = 1 } },
+  { known_spell = { names = ["Simulacrum"] } },
+]
+advancement = [
+  { level = 2, scope = "any" },
+  { level = 3, scope = "any" },
+  { level = 4, scope = "any" },
+  { level = 5, scope = "any" },
+]
+features = [
+  { level = 1, name = "Craft Effigy", summary = "Create clockwork Effigy constructs (max HD = caster level + Effigy Master level) without needing Craft Construct." },
+  { level = 2, name = "+1 Existing Spellcasting Class", summary = "Advances spells per day/spells known and caster level in an existing spellcasting class." },
+  { level = 3, name = "Improved Effigy", summary = "Reduce Effigy gold and XP crafting costs by 10%; optionally pay +2,000 gp to grant an Effigy +2 bonus on attacks, damage, and saves; +1 existing spellcasting class." },
+  { level = 4, name = "+1 Existing Spellcasting Class", summary = "Advances spells per day/spells known and caster level in an existing spellcasting class." },
+  { level = 5, name = "Effigy Link", summary = "Bond with one created Effigy (10-min ritual): perceive through its senses within 1 mile, gain +2 circumstance AC when adjacent, and deliver personal/touch spells through it; +1 existing spellcasting class." },
+]
+
+[[classes]]
+id = "Elemental Savant"
+name = "Elemental Savant"
+zh_name = "元素学者"
+description = "10-level elemental specialist prestige class converting all energy spells to a chosen element (Air/Electricity, Earth/Acid, Fire/Fire, or Water/Cold), gaining spell penetration, save DC boosts, and full Elemental apotheosis."
+kind = "prestige"
+hit_die = 4
+max_level = 10
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = ["Concentration", "TYPE.Craft", "Knowledge (Arcana)", "Knowledge (The Planes)", "TYPE.Profession", "Spellcraft"]
+page = 32
+requirements = [
+  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 8 }, { name = "Knowledge (The Planes)", is_type = false, min_ranks = 4 }], min_count = 2 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Energy Substitution" }], excluded = [], min_count = 1 } },
+  { spellcasting_level = { level = 3, scope = "any" } },
+]
+advancement = [
+  { level = 1, scope = "any" },
+  { level = 2, scope = "any" },
+  { level = 3, scope = "any" },
+  { level = 4, scope = "any" },
+  { level = 6, scope = "any" },
+  { level = 7, scope = "any" },
+  { level = 8, scope = "any" },
+  { level = 9, scope = "any" },
+]
+features = [
+  { level = 1, name = "Elemental Specialty & Resistance 5", summary = "Choose Air (electricity), Earth (acid), Fire (fire), or Water (cold): energy-descriptor spells automatically deal chosen energy damage, and gain resistance 5 to chosen energy; +1 existing spellcasting class." },
+  { level = 2, name = "Immunity to Sleep", summary = "Gain immunity to magic sleep effects; +1 existing spellcasting class." },
+  { level = 3, name = "Energy Penetration +1", summary = "+1 competence bonus on caster level checks to overcome SR with spells of chosen energy; +1 existing spellcasting class." },
+  { level = 4, name = "Resistance to Energy 10", summary = "Chosen energy resistance rises to 10; +1 existing spellcasting class." },
+  { level = 5, name = "Energy Focus +1 & Immunity to Paralysis", summary = "+1 to save DCs of spells with chosen energy descriptor (stacks with Spell Focus) and immunity to paralysis." },
+  { level = 6, name = "Darkvision 60 ft.", summary = "Gain darkvision out to 60 ft. (or +30 ft. if already possessed); +1 existing spellcasting class." },
+  { level = 7, name = "Resistance to Energy 20", summary = "Chosen energy resistance rises to 20; +1 existing spellcasting class." },
+  { level = 8, name = "Energy Penetration +2", summary = "SR penetration bonus with chosen energy spells rises to +2; +1 existing spellcasting class." },
+  { level = 9, name = "Immunity to Poison", summary = "Gain immunity to all poisons; +1 existing spellcasting class." },
+  { level = 10, name = "Elemental Perfection & Energy Focus +2", summary = "Become an Elemental (immune to chosen energy, stunning, flanking, critical hits, and sneak attacks; gain fly/burrow/land/swim speed per element), and chosen energy save DC bonus rises to +2." },
+]
+
+[[classes]]
+id = "Enlightened Fist"
+name = "Enlightened Fist"
+zh_name = "明拳武僧"
+description = "10-level Monk/Arcane hybrid prestige class stacking unarmed strike, AC bonus, speed, and flurry of blows with 8/10 arcane spellcasting, channeling touch and ray spells through unarmed attacks."
+kind = "prestige"
+hit_die = 8
+max_level = 10
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "good"
+will = "good"
+skill_points = 4
+class_skills = ["Balance", "Climb", "Concentration", "TYPE.Craft", "Escape Artist", "Hide", "Jump", "Knowledge (Arcana)", "Knowledge (Religion)", "Listen", "Move Silently", "TYPE.Profession", "Spellcraft", "Spot", "Swim", "Tumble"]
+page = 34
+requirements = [
+  { skill_ranks = { specs = [{ name = "Concentration", is_type = false, min_ranks = 8 }, { name = "Knowledge (Arcana)", is_type = false, min_ranks = 5 }, { name = "Spellcraft", is_type = false, min_ranks = 5 }], min_count = 3 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Combat Casting" }, { kind = "name", value = "Improved Unarmed Strike" }, { kind = "name", value = "Stunning Fist" }], excluded = [], min_count = 3 } },
+  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 2 }], count = 1 } },
+]
+advancement = [
+  { level = 2, scope = "arcane" },
+  { level = 3, scope = "arcane" },
+  { level = 4, scope = "arcane" },
+  { level = 5, scope = "arcane" },
+  { level = 7, scope = "arcane" },
+  { level = 8, scope = "arcane" },
+  { level = 9, scope = "arcane" },
+  { level = 10, scope = "arcane" },
+]
+features = [
+  { level = 1, name = "Monk Abilities", summary = "Enlightened Fist levels stack with Monk levels for unarmed damage, unarmored AC bonus, unarmored speed bonus, and Stunning Fist daily uses (+1/day per level)." },
+  { level = 2, name = "Fist of Energy", summary = "Spend 1 Stunning Fist attempt as a free action to imbue unarmed strikes with +1d6 electricity or fire damage for 1 round; +1 existing arcane spellcasting class." },
+  { level = 3, name = "Arcane Fist", summary = "Spend 1 Stunning Fist attempt during a full attack to cast and deliver a <=1-std-action touch spell through an unarmed strike without provoking AoO; +1 existing arcane class." },
+  { level = 4, name = "+1 Existing Arcane Class", summary = "Advances spells per day/spells known and caster level in an existing arcane spellcasting class." },
+  { level = 5, name = "Arcane Rejuvenation", summary = "Standard action expend an arcane spell slot or prepared spell to heal 1d8 hit points per spell level expended (Su); +1 existing arcane class." },
+  { level = 6, name = "Bonus Ki Speed", summary = "Continues Monk unarmored speed and unarmed strike progression." },
+  { level = 7, name = "Hold Ray", summary = "Cast any <=7th-level ray spell as a melee touch spell (deliverable via Arcane Fist); +1 existing arcane spellcasting class." },
+  { level = 8, name = "Fist of Energy Burst", summary = "Fist of Energy adds +1d10 (+2d10 on x3) burst energy damage on critical hits; +1 existing arcane spellcasting class." },
+  { level = 9, name = "Diamond Soul", summary = "Gain spell resistance equal to 10 + Monk levels + Enlightened Fist levels; +1 existing arcane spellcasting class." },
+  { level = 10, name = "+1 Existing Arcane Class", summary = "Completes 8/10 arcane spellcasting and 10/10 Monk unarmed progression." },
+]
+
+[[classes]]
+id = "Fatespinner"
+name = "Fatespinner"
+zh_name = "织命师"
+description = "5-level probability-warping arcane prestige class shifting spell save DCs via daily Spin points, forcing immediate rerolls, stabilizing against death, and sealing a target's saving throw fate by +/-10."
+kind = "prestige"
+hit_die = 4
+max_level = 5
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = ["Appraise", "Concentration", "TYPE.Craft", "Knowledge (Arcana)", "TYPE.Profession", "Sleight of Hand", "Spellcraft"]
+page = 37
+requirements = [
+  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 10 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Profession (Gambler)", is_type = false, min_ranks = 5 }, { name = "Profession", is_type = true, min_ranks = 5 }], min_count = 1 } },
+  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 4 }], count = 1 } },
+]
+advancement = [
+  { level = 1, scope = "arcane" },
+  { level = 2, scope = "arcane" },
+  { level = 3, scope = "arcane" },
+  { level = 4, scope = "arcane" },
+]
+features = [
+  { level = 1, name = "Spin Fate", summary = "Gain daily Spin pool equal to Fatespinner level; increase a cast spell's save DC by spending Spin (up to spell level) or voluntarily lower a spell's save DC to replenish Spin; +1 existing arcane class." },
+  { level = 2, name = "Fickle Finger of Fate", summary = "1/day immediate action force any other creature within line of sight to reroll a just-made attack, save, or check; +1 existing arcane spellcasting class." },
+  { level = 3, name = "Spin Destiny", summary = "Spend Spin points as a free action to add +1 per point spent to own skill check, attack roll, or saving throw before rolling; +1 existing arcane class." },
+  { level = 4, name = "Deny Fate & Resist Fate", summary = "1/day automatically stabilize below 0 hp (Deny Fate) and 1/day reroll one of your own rolls (Resist Fate); +1 existing arcane spellcasting class." },
+  { level = 5, name = "Seal Fate", summary = "1/day free/standard action select one visible creature with HD <= character level to take a -10 penalty or +10 bonus on its next saving throw within 1 round (Su)." },
+]
+
+[[classes]]
+id = "Geometer"
+name = "Geometer"
+zh_name = "秘符几何师"
+description = "5-level sacred-geometry arcane prestige class advancing full 5/5 arcane spellcasting, condensing every spellbook entry to 1 page, crafting silent/still spellglyphs, and mastering glyphs and symbols."
+kind = "prestige"
+hit_die = 4
+max_level = 5
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = ["Concentration", "TYPE.Craft", "Decipher Script", "Disable Device", "TYPE.Knowledge", "Open Lock", "TYPE.Profession", "Search", "Speak Language", "Spellcraft"]
+page = 39
+requirements = [
+  { skill_ranks = { specs = [{ name = "Decipher Script", is_type = false, min_ranks = 9 }, { name = "Knowledge (Arcana)", is_type = false, min_ranks = 9 }, { name = "Search", is_type = false, min_ranks = 4 }, { name = "Spellcraft", is_type = false, min_ranks = 9 }], min_count = 4 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Scribe Scroll" }], excluded = [], min_count = 1 } },
+  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 3 }], count = 1 } },
+]
+advancement = [
+  { level = 1, scope = "arcane" },
+  { level = 2, scope = "arcane" },
+  { level = 3, scope = "arcane" },
+  { level = 4, scope = "arcane" },
+  { level = 5, scope = "arcane" },
+]
+features = [
+  { level = 1, name = "Glyph of Warding & Spellglyph", summary = "Add glyph of warding to spellbook as 3rd-level arcane spell; scribe prepared spells onto 25 gp/level spellglyph diagrams that cast as if Silent and Stilled; +1 existing arcane class at every level (1–5)." },
+  { level = 2, name = "Book of Geometry", summary = "Inscribe any arcane spell of any level onto a single spellbook page instead of 1 page per spell level." },
+  { level = 3, name = "Pass Sigil", summary = "1/day standard action radiate a 10-ft. aura for 1 min/level that suppresses all magical glyphs, runes, sigils, sepia snake sigils, and symbols without triggering them." },
+  { level = 4, name = "Sight of the Sigil", summary = "Automatically detect and read magical writings within 30 ft. (as read magic) and use Search to find magic traps as a Rogue." },
+  { level = 5, name = "Powerful Sigil", summary = "Add greater glyph of warding to spellbook as 6th-level arcane spell; material component costs of all glyph and symbol spells are halved." },
+]
+
+[[classes]]
+id = "Green Star Adept"
+name = "Green Star Adept"
+zh_name = "绿星修士"
+description = "10-level starmetal-transmuted martial/arcane prestige class adding full class level to arcane caster level, advancing 5/10 spell slots, and transforming into an adamantine-hard living Construct."
+kind = "prestige"
+hit_die = 8
+max_level = 10
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = ["Appraise", "Concentration", "TYPE.Craft", "Decipher Script", "Knowledge (Arcana)", "Knowledge (Architecture and Engineering)", "Knowledge (Geography)", "Knowledge (History)", "TYPE.Profession", "Spellcraft"]
+page = 41
+requirements = [
+  { total_bab = { min = 4 } },
+  { skill_ranks = { specs = [{ name = "Decipher Script", is_type = false, min_ranks = 2 }, { name = "Knowledge (Arcana)", is_type = false, min_ranks = 8 }, { name = "Knowledge (Architecture and Engineering)", is_type = false, min_ranks = 2 }], min_count = 3 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Combat Casting" }], excluded = [], min_count = 1 } },
+  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 1 }], count = 1 } },
+]
+advancement = [
+  { level = 2, scope = "arcane" },
+  { level = 4, scope = "arcane" },
+  { level = 6, scope = "arcane" },
+  { level = 8, scope = "arcane" },
+  { level = 10, scope = "arcane" },
+]
+features = [
+  { level = 1, name = "Improved Caster Level, DR 1/adamantine & Starmetal Rigor +1", summary = "All Green Star Adept levels add to existing arcane caster level (spells per day/known advance at even levels); gain DR 1/adamantine (+1 per class level, up to DR 10/adamantine at 10th), +1 Str, and +1 natural armor." },
+  { level = 2, name = "Unnatural Metabolism I & Slam", summary = "Gain natural slam attack (1d6 Medium), +2 resistance vs. poison/disease/mind-affecting, hold breath 2x longer, and +1 existing arcane spellcasting class." },
+  { level = 3, name = "Light Fortification (25%)", summary = "25% chance to negate critical hits and sneak attacks." },
+  { level = 4, name = "Starmetal Rigor +2", summary = "Cumulative +2 Str, -1 Dex, +2 natural armor, DR 4/adamantine, and +1 existing arcane spellcasting class." },
+  { level = 5, name = "Unnatural Metabolism II", summary = "No longer need food/water/sleep, immune to fatigue and exhaustion, +4 vs. poison/disease/mind-affecting." },
+  { level = 6, name = "Medium Fortification (50%)", summary = "50% chance to negate critical hits and sneak attacks; +1 existing arcane spellcasting class." },
+  { level = 7, name = "Starmetal Rigor +4 & Senses", summary = "Cumulative +4 Str, -2 Dex, +4 natural armor, low-light vision, and darkvision 60 ft." },
+  { level = 8, name = "Unnatural Metabolism III", summary = "No longer breathe, +6 vs. poison/disease/mind-affecting, and +1 existing arcane spellcasting class." },
+  { level = 9, name = "Heavy Fortification (75%)", summary = "75% chance to negate critical hits and sneak attacks." },
+  { level = 10, name = "Emerald Perfection", summary = "Become a Construct (Living Construct-free true Construct: Con —, bonus Construct hp by size, full Construct immunities, +6 Str, -3 Dex, +6 natural armor, DR 10/adamantine, self-repair 1 hp/level per hour), and +1 existing arcane class." },
+]
+
+[[classes]]
+id = "Initiate of the Sevenfold Veil"
+name = "Initiate of the Sevenfold Veil"
+zh_name = "七重纱幕秘徒"
+description = "7-level pinnacle abjuration prestige class advancing full 7/7 arcane spellcasting while unlocking the seven prismatic Veils as immediate, double, and kaleidoscopic supernatural wardings."
+kind = "prestige"
+hit_die = 4
+max_level = 7
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = ["Appraise", "Concentration", "TYPE.Craft", "Decipher Script", "TYPE.Knowledge", "TYPE.Profession", "Spellcraft"]
+page = 44
+requirements = [
+  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 12 }, { name = "Knowledge (Nature)", is_type = false, min_ranks = 4 }, { name = "Spellcraft", is_type = false, min_ranks = 12 }], min_count = 3 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Spell Focus (Abjuration)" }, { kind = "name", value = "Greater Spell Focus (Abjuration)" }, { kind = "name", value = "Skill Focus (Spellcraft)" }], excluded = [], min_count = 3 } },
+  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 4 }], count = 1 } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "SevenfoldVeilWardingsPerDay", expression = "floor((ClassLevel_initiate_20of_20the_20sevenfold_20veil+1)/2)" }, source = { source = "CAr p.45", reason = "Warding daily uses" } },
+  { phase = "class", action = { action = "define_variable", name = "UnimpeachableAbjurationBonus", expression = "ClassLevel_initiate_20of_20the_20sevenfold_20veil" }, source = { source = "CAr p.45", reason = "Abjuration dispel DC bonus" } },
+]
+advancement = [
+  { level = 1, scope = "arcane" },
+  { level = 2, scope = "arcane" },
+  { level = 3, scope = "arcane" },
+  { level = 4, scope = "arcane" },
+  { level = 5, scope = "arcane" },
+  { level = 6, scope = "arcane" },
+  { level = 7, scope = "arcane" },
+]
+features = [
+  { level = 1, name = "Warding 1/day, Unimpeachable Abjuration & Red Veil", summary = "Raise personal, area, or wall Warding (Su) 1/day; add class level to dispel DCs of your abjurations; Red Veil blocks nonmagical ranged weapons and deals 20 fire damage (40 vs. cold); +1 existing arcane class (1–7)." },
+  { level = 2, name = "Unanswerable Strike & Orange Veil", summary = "+4 competence bonus on dispel checks against abjurations; Orange Veil blocks magical ranged weapons and deals 40 acid damage." },
+  { level = 3, name = "Warding 2/day & Yellow Veil", summary = "Warding usable 2/day; Yellow Veil blocks gases, vapors, and petrification and deals 80 electricity damage." },
+  { level = 4, name = "Reactive Warding & Green Veil", summary = "Activate Warding as an immediate action; Green Veil blocks breath weapons and inflicts lethal poison (Fort negates, 1d6 Con/1d6 Con)." },
+  { level = 5, name = "Warding 3/day & Blue Veil", summary = "Warding usable 3/day; Blue Veil blocks divination and mental control and turns passers to stone (Fort negates)." },
+  { level = 6, name = "Double Warding & Indigo Veil", summary = "Manifest two chosen Veils simultaneously per Warding use; Indigo Veil blocks all spells and inflicts insanity (Will negates)." },
+  { level = 7, name = "Warding 4/day, Kaleidoscopic Doom & Violet Veil", summary = "Warding usable 4/day; Violet Veil destroys matter/effects and plane-shifts creatures (Will negates); Kaleidoscopic Doom 1/day converts every active spell on one target within 60 ft. into sequential prismatic Veil strikes." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 1, name = "Warding", values = { veils_unlocked = "CLASSLEVEL" }, daily_uses = "floor((CLASSLEVEL+1)/2)" },
+  { at_level = 1, name = "Unimpeachable Abjuration", values = { dispel_dc_bonus = "CLASSLEVEL", spellcraft_bonus = "floor(CLASSLEVEL/2)" } },
+]
+
+[[classes]]
+id = "Mage of the Arcane Order"
+name = "Mage of the Arcane Order"
+zh_name = "秘法会法师"
+description = "10-level guild wizard prestige class advancing full 10/10 arcane spellcasting while calling any 1st- to 9th-level Sorcerer/Wizard spell on demand from the Arcane Order's shared Spellpool."
+kind = "prestige"
+hit_die = 4
+max_level = 10
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = ["Concentration", "TYPE.Craft", "Decipher Script", "TYPE.Knowledge", "TYPE.Profession", "Speak Language", "Spellcraft"]
+page = 48
+requirements = [
+  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 8 }], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Cooperative Spell" }], excluded = [], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "type", value = "Metamagic" }], excluded = [], min_count = 2 } },
+  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 2 }], count = 1 } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "SpellpoolMaxSpellLevel", expression = "if(ClassLevel_mage_20of_20the_20arcane_20order>=7,9,if(ClassLevel_mage_20of_20the_20arcane_20order>=4,6,3))" }, source = { source = "CAr p.49", reason = "Spellpool maximum call spell level" } },
+]
+feat_pools = [
+  { id = "motao_bonus_metamagic", name = "Mage of the Arcane Order Bonus Metamagic Feat", levels = [2, 9], allowed_types = ["Metamagic"] },
+]
+advancement = [
+  { level = 1, scope = "arcane" },
+  { level = 2, scope = "arcane" },
+  { level = 3, scope = "arcane" },
+  { level = 4, scope = "arcane" },
+  { level = 5, scope = "arcane" },
+  { level = 6, scope = "arcane" },
+  { level = 7, scope = "arcane" },
+  { level = 8, scope = "arcane" },
+  { level = 9, scope = "arcane" },
+  { level = 10, scope = "arcane" },
+]
+features = [
+  { level = 1, name = "Guild Member & Spellpool I", summary = "Full-round action call any 1st- to 3rd-level Sorcerer/Wizard spell into an intentionally open spell slot (max daily levels = 1/2 CL, repay spell debt within CL days); +1 existing arcane class (1–10)." },
+  { level = 2, name = "Bonus Metamagic Feat", summary = "Gain one Metamagic bonus feat." },
+  { level = 3, name = "New Language", summary = "Learn one bonus language." },
+  { level = 4, name = "Spellpool II", summary = "Call Sorcerer/Wizard spells of up to 6th level from the Spellpool." },
+  { level = 6, name = "New Language", summary = "Learn a second bonus language." },
+  { level = 7, name = "Spellpool III", summary = "Call Sorcerer/Wizard spells of up to 9th level from the Spellpool." },
+  { level = 9, name = "Bonus Metamagic Feat", summary = "Gain a second Metamagic bonus feat." },
+  { level = 10, name = "Regent", summary = "Attain Regent rank: exempt from monthly guild dues and gain +2 circumstance bonus on Diplomacy and Intimidate checks with Arcane Order members." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 1, name = "Spellpool", values = { max_spell_level = "if(CLASSLEVEL>=7,9,if(CLASSLEVEL>=4,6,3))" } },
+]
+
+[[classes]]
+id = "Master Transmogrifist"
+name = "Master Transmogrifist"
+zh_name = "变形宗师"
+description = "10-level shapechanging transmutation prestige class mastering favored polymorph forms, free Extended durations, cross-form sensory and extraordinary trait borrowing, immediate reflexive shifts, and hybrid chimera forms."
+kind = "prestige"
+hit_die = 4
+max_level = 10
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = ["Bluff", "Concentration", "TYPE.Craft", "Disguise", "Knowledge (Arcana)", "TYPE.Profession", "Spellcraft"]
+page = 51
+requirements = [
+  { alignment = { allowed = ["NG", "TN", "NE", "CG", "CN", "CE"] } },
+  { skill_ranks = { specs = [{ name = "Bluff", is_type = false, min_ranks = 2 }, { name = "Disguise", is_type = false, min_ranks = 5 }], min_count = 2 } },
+  { known_spell = { names = ["Alter Self", "Polymorph"] } },
+]
+advancement = [
+  { level = 2, scope = "arcane" },
+  { level = 3, scope = "arcane" },
+  { level = 5, scope = "arcane" },
+  { level = 6, scope = "arcane" },
+  { level = 8, scope = "arcane" },
+  { level = 9, scope = "arcane" },
+]
+features = [
+  { level = 1, name = "Extended Change & Favored Shape", summary = "Shapechanging transmutations last twice as long (+0 slot); select 2 Favored Shapes (+1 at even levels, max 7 at 10th) and gain +2 CL when assuming them (give up 1 non-Transmutation school)." },
+  { level = 2, name = "Manifest Senses", summary = "Borrow a vision/scent/blindsense mode from another Favored Shape while polymorphed; +1 existing arcane spellcasting class." },
+  { level = 3, name = "Battle Mastery +1", summary = "+1 competence bonus on natural weapon attack rolls while in a Favored Shape (+2 at 6th, +3 at 9th); +1 existing arcane class." },
+  { level = 4, name = "Effortless Change", summary = "Cast alter self/polymorph/shapechange into a Favored Shape as a Stilled spell (+0 slot), or 1/day as a Quickened spell on a Concentration check (DC 15 + 2 x spell level)." },
+  { level = 5, name = "Shapechanger Subtype", summary = "Gain the (Shapechanger) subtype and revert from any transmutation form as a standard action; +1 existing arcane spellcasting class." },
+  { level = 6, name = "Battle Mastery +2", summary = "Favored Shape natural attack bonus rises to +2; +1 existing arcane spellcasting class." },
+  { level = 7, name = "Reflexive Change", summary = "1/day cast alter self, polymorph, or shapechange into a Favored Shape as an immediate action." },
+  { level = 8, name = "Manifest Qualities", summary = "Adopt one extraordinary special quality (such as fast healing, DR, or resistance) from another Favored Shape for 1 min/level; +1 existing arcane class." },
+  { level = 9, name = "Battle Mastery +3", summary = "Favored Shape natural attack bonus rises to +3; +1 existing arcane spellcasting class." },
+  { level = 10, name = "Infinite Variety", summary = "Combine physical attacks, movement modes, or qualities of a second creature onto a Favored Shape when polymorphing." },
+]
+
+[[classes]]
+id = "Mindbender"
+name = "Mindbender"
+zh_name = "控心师"
+description = "10-level telepathic enchantment prestige class granting 100-ft. telepathy at 1st level, social competence bonuses, eternal charms, mindreading, and permanent thrall domination."
+kind = "prestige"
+hit_die = 8
+max_level = 10
+attack = "half"
+fortitude = "good"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = ["Bluff", "Concentration", "Diplomacy", "Intimidate", "TYPE.Knowledge", "TYPE.Profession", "Sense Motive", "Spellcraft"]
+page = 54
+requirements = [
+  { alignment = { allowed = ["LN", "LE", "TN", "NE", "CN", "CE"] } },
+  { skill_ranks = { specs = [{ name = "Bluff", is_type = false, min_ranks = 4 }, { name = "Diplomacy", is_type = false, min_ranks = 4 }, { name = "Intimidate", is_type = false, min_ranks = 4 }, { name = "Sense Motive", is_type = false, min_ranks = 4 }], min_count = 4 } },
+  { any = [
+    { spell_type = { specs = [{ spell_type = "Arcane", min_level = 3 }], count = 1 } },
+    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Warlock", min_level = 6 } }], min_count = 1 } },
+  ] },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "TelepathyRangeFeet", expression = "if(ClassLevel_mindbender>=1,100,0)" }, source = { source = "CAr p.55", reason = "Mindbender Telepathy 100 ft." } },
+]
+advancement = [
+  { level = 1, scope = "arcane" },
+  { level = 3, scope = "arcane" },
+  { level = 5, scope = "arcane" },
+  { level = 7, scope = "arcane" },
+  { level = 9, scope = "arcane" },
+]
+features = [
+  { level = 1, name = "Telepathy (100 ft.)", summary = "Communicate telepathically with any creature within 100 ft. that has a language (Su); +1 existing arcane spellcasting class." },
+  { level = 2, name = "Push the Weak Mind 1/day & Skill Boost +2", summary = "Use suggestion 1/day over telepathy (2/day L5, 3/day L8; Will DC 13 + Cha/Int mod) and gain +2 competence on Bluff, Diplomacy, Intimidate, and Sense Motive (+2 every even level to +10 at 10th)." },
+  { level = 3, name = "Mindread 1/day", summary = "Probe surface thoughts as detect thoughts 1/day over telepathy (2/day L6, 3/day L9); +1 existing arcane spellcasting class." },
+  { level = 4, name = "Eternal Charm (1 Target) & Skill Boost +4", summary = "Use permanent charm monster on up to 1 creature at a time (2 at L6, 3 at L8, 4 at L10)." },
+  { level = 5, name = "Push the Weak Mind 2/day", summary = "Push the Weak Mind usable 2/day; +1 existing arcane spellcasting class." },
+  { level = 6, name = "Eternal Charm (2 Targets), Mindread 2/day & Skill Boost +6", summary = "Maintain up to 2 Eternally Charmed targets and use Mindread 2/day." },
+  { level = 7, name = "Dominate", summary = "1/day use dominate monster (24-hour duration) on a target within 100 ft.; +1 existing arcane spellcasting class." },
+  { level = 8, name = "Eternal Charm (3 Targets), Push the Weak Mind 3/day & Skill Boost +8", summary = "Maintain up to 3 Eternally Charmed targets and use Push the Weak Mind 3/day." },
+  { level = 9, name = "Mindread 3/day", summary = "Mindread usable 3/day; +1 existing arcane spellcasting class." },
+  { level = 10, name = "Thrall, Eternal Charm (4 Targets) & Skill Boost +10", summary = "Dominate duration becomes permanent on 1 Thrall at a time; social competence bonus reaches +10." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 1, name = "Telepathy", values = { range_feet = "100" } },
+  { at_level = 2, name = "Push the Weak Mind", values = {}, daily_uses = "if(CLASSLEVEL>=8,3,if(CLASSLEVEL>=5,2,1))" },
+  { at_level = 2, name = "Skill Boost", values = { competence_bonus = "2*floor(CLASSLEVEL/2)" } },
+  { at_level = 4, name = "Eternal Charm", values = { max_charmed = "floor((CLASSLEVEL-2)/2)" } },
+]
+
+[[classes]]
+id = "Seeker of the Song"
+name = "Seeker of the Song"
+zh_name = "寻歌者"
+description = "10-level primal bardic prestige class channeling elemental, dispelling, healing, planar, and antimagic Seeker Music refrains while combining two songs simultaneously and subvocalizing."
+kind = "prestige"
+hit_die = 6
+max_level = 10
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 4
+class_skills = ["Climb", "Concentration", "TYPE.Craft", "Diplomacy", "Jump", "Knowledge (Arcana)", "Listen", "TYPE.Perform", "TYPE.Profession", "Ride", "Sense Motive", "Spot", "Swim"]
+page = 56
+requirements = [
+  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 13 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Perform", is_type = true, min_ranks = 13 }], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Skill Focus" }, { kind = "name", value = "Skill Focus (Perform (Oratory))" }, { kind = "name", value = "Skill Focus (Perform (String Instruments))" }], excluded = [], min_count = 1 } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "SeekerOfTheSongMusicUses", expression = "ClassLevel_seeker_20of_20the_20song" }, source = { source = "CAr p.56", reason = "Seeker Music daily uses" } },
+  { phase = "class", action = { action = "define_variable", name = "SeekerOfTheSongCombineSongs", expression = "if(ClassLevel_seeker_20of_20the_20song>=2,1,0)" }, source = { source = "CAr p.56", reason = "Combine Songs" } },
+  { phase = "class", action = { action = "define_variable", name = "SeekerOfTheSongSubvocalize", expression = "if(ClassLevel_seeker_20of_20the_20song>=5,1,0)" }, source = { source = "CAr p.56", reason = "Subvocalize" } },
+]
+features = [
+  { level = 1, name = "Rapture of the Song, Seeker Music & Burning Melody", summary = "+2 insight AC and +2 morale saves while performing; +1 music use/level; Burning Melody grants allies fire resistance 15 (Refrain: 30-ft. cone of 4d6 + Seeker level fire damage, Reflex half)." },
+  { level = 2, name = "Combine Songs & Song of Unmaking", summary = "Maintain two Seeker/Bardic Music songs simultaneously; Song of Unmaking performs area or targeted dispel magic (up to +15) and damages constructs." },
+  { level = 3, name = "Dirge of Frozen Loss", summary = "Grant allies within 30 ft. cold resistance 15 (Refrain: 60-ft. ray dealing 3d6 + Seeker level cold damage)." },
+  { level = 4, name = "Song of Life", summary = "Grant immunity to poison and disease while singing (Refrain: heal 1 living ally as heal spell, 1 music use)." },
+  { level = 5, name = "Subvocalize & Hymn of Spelldeath", summary = "Initiate Bardic/Seeker Music as a swift action and perform silently; Hymn of Spelldeath grants allies SR 10 + Seeker level (Refrain: suppress one spell effect for 1d4 rounds)." },
+  { level = 6, name = "Anthem of Thunder and Pain", summary = "Grant allies electricity resistance 15 (Refrain: 60-ft. lightning/sonic bolt dealing 6d6 + Seeker level damage)." },
+  { level = 7, name = "Ballad of Agony Reborn", summary = "Redirect incoming spell/energy damage absorbed by allies into +1d6 bonus weapon damage (Refrain: 30-ft. cone reflecting stored energy)." },
+  { level = 8, name = "Aria of Everywhere", summary = "Spend Seeker Music to transport self and allies via dimension door or shadow walk." },
+  { level = 9, name = "Dirge of Songdeath", summary = "Grant sonic resistance 20 and block language-dependent/sonic effects within 30 ft. (Refrain: 30-ft. burst dealing 10d6 sonic damage + deafen)." },
+  { level = 10, name = "Note of Solitude", summary = "Spend 2 music uses to envelop one target within 60 ft. in silent temporal/antimagic isolation or inflict 15d6 sonic disruption (Fortitude partial)." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 1, name = "SeekerOfTheSongMusicUses", values = { value = "CLASSLEVEL" } },
+  { at_level = 1, name = "SeekerOfTheSongCombineSongs", values = { value = "if(CLASSLEVEL>=2,1,0)" } },
+  { at_level = 1, name = "SeekerOfTheSongSubvocalize", values = { value = "if(CLASSLEVEL>=5,1,0)" } },
+]
+
+[[classes]]
+id = "Sublime Chord"
+name = "Sublime Chord"
+zh_name = "天籁弦师"
+description = "10-level bardic high-arcana prestige class granting native 4th- to 9th-level spontaneous Charisma spellcasting drawn from both the Sorcerer/Wizard and Bard lists, armored light casting, and cosmic songs."
+kind = "prestige"
+hit_die = 6
+max_level = 10
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 4
+class_skills = ["Bluff", "Concentration", "TYPE.Craft", "Decipher Script", "Diplomacy", "TYPE.Knowledge", "Listen", "TYPE.Perform", "TYPE.Profession", "Search", "Speak Language", "Spellcraft", "Spot"]
+page = 60
+requirements = [
+  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 13 }, { name = "Listen", is_type = false, min_ranks = 13 }, { name = "Spellcraft", is_type = false, min_ranks = 6 }], min_count = 3 } },
+  { skill_ranks = { specs = [{ name = "Perform", is_type = true, min_ranks = 10 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Profession (Astrologer)", is_type = false, min_ranks = 6 }, { name = "Profession", is_type = true, min_ranks = 6 }], min_count = 1 } },
+  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 3 }], count = 1 } },
+]
+features = [
+  { level = 1, name = "Spells (4th–5th), Bardic Music & Bardic Lore", summary = "Cast 4th–9th level spontaneous arcane spells from Sorcerer/Wizard and Bard lists (CL = Sublime Chord level + one chosen prior arcane class level; no ASF in light armor); adds 1/2 level to Bardic Music uses and full level to Bardic Knowledge." },
+  { level = 2, name = "Song of Arcane Power", summary = "Spend 1 Bardic Music use (move action Perform check) to add +1 (DC 10), +2 (DC 20), or +4 (DC 30) to your next arcane spell's caster level." },
+  { level = 3, name = "Spells (6th)", summary = "Unlock 6th-level Sublime Chord spell slots and spells known." },
+  { level = 5, name = "Spells (7th)", summary = "Unlock 7th-level Sublime Chord spell slots and spells known." },
+  { level = 6, name = "Song of Timelessness", summary = "Spend 1 Bardic Music use to lock one creature within 60 ft. in a timeless stasis field while maintaining concentration up to 1 min/level (Will DC 10 + class level + Cha mod negates)." },
+  { level = 7, name = "Spells (8th)", summary = "Unlock 8th-level Sublime Chord spell slots and spells known." },
+  { level = 9, name = "Spells (9th)", summary = "Unlock 9th-level Sublime Chord spell slots and spells known." },
+  { level = 10, name = "Song of Cosmic Fire", summary = "Spend 1 Bardic Music use (full-round Perform check) to call a 20-ft.-radius spread within 100 ft. dealing fire damage equal to your Perform check result (Reflex DC 10 + class level + Cha mod half)." },
+]
+[classes.casting]
+ability = "CHA"
+mode = "spontaneous"
+power = "arcane"
+slots = [
+  { level = 1, slots = [0, 0, 0, 0, 2, 1] },
+  { level = 2, slots = [0, 0, 0, 0, 2, 2] },
+  { level = 3, slots = [0, 0, 0, 0, 3, 2, 1] },
+  { level = 4, slots = [0, 0, 0, 0, 3, 3, 2] },
+  { level = 5, slots = [0, 0, 0, 0, 3, 3, 2, 1] },
+  { level = 6, slots = [0, 0, 0, 0, 4, 3, 3, 2] },
+  { level = 7, slots = [0, 0, 0, 0, 4, 4, 3, 2, 1] },
+  { level = 8, slots = [0, 0, 0, 0, 4, 4, 3, 3, 2] },
+  { level = 9, slots = [0, 0, 0, 0, 4, 4, 4, 3, 2, 1] },
+  { level = 10, slots = [0, 0, 0, 0, 5, 4, 4, 3, 3, 2] },
+]
+known = [
+  { level = 1, slots = [0, 0, 0, 0, 3, 1] },
+  { level = 2, slots = [0, 0, 0, 0, 4, 2] },
+  { level = 3, slots = [0, 0, 0, 0, 4, 2, 1] },
+  { level = 4, slots = [0, 0, 0, 0, 4, 3, 2] },
+  { level = 5, slots = [0, 0, 0, 0, 4, 3, 2, 1] },
+  { level = 6, slots = [0, 0, 0, 0, 4, 4, 3, 2] },
+  { level = 7, slots = [0, 0, 0, 0, 4, 4, 3, 2, 1] },
+  { level = 8, slots = [0, 0, 0, 0, 4, 4, 4, 3, 2] },
+  { level = 9, slots = [0, 0, 0, 0, 4, 4, 4, 3, 2, 1] },
+  { level = 10, slots = [0, 0, 0, 0, 4, 4, 4, 4, 3, 2] },
+]
+[classes.magic]
+first_spell_level = 4
+armored_casting = { light_from_level = 1, medium_from_level = 99, light_shield = false }
+list_access = [
+  { at_level = 1, target_class = "Sublime Chord", list = "Wizard", max_spell_level = 9, divine_unless_on = [] },
+  { at_level = 1, target_class = "Sublime Chord", list = "Bard", max_spell_level = 6, divine_unless_on = [] },
+]
+
+[[classes]]
+id = "Suel Arcanamach"
+name = "Suel Arcanamach"
+zh_name = "苏尔奥武师"
+description = "10-level martial/arcane warrior prestige class gaining rapid 1st- to 5th-level spontaneous Charisma spells (Abjuration, Divination, Illusion, Transmutation), Tenacious Spells (+6 dispel DC), Extended self-buffs, and Dispelling Strikes."
+kind = "prestige"
+hit_die = 8
+max_level = 10
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "good"
+will = "good"
+skill_points = 4
+class_skills = ["Bluff", "Climb", "Concentration", "TYPE.Craft", "Disguise", "Escape Artist", "Hide", "Jump", "Knowledge (Arcana)", "Knowledge (History)", "Knowledge (The Planes)", "Listen", "Move Silently", "TYPE.Profession", "Search", "Spellcraft", "Spot", "Swim", "Tumble", "Use Rope"]
+page = 63
+requirements = [
+  { total_bab = { min = 6 } },
+  { skill_ranks = { specs = [{ name = "Concentration", is_type = false, min_ranks = 4 }, { name = "Jump", is_type = false, min_ranks = 4 }, { name = "Spellcraft", is_type = false, min_ranks = 4 }, { name = "Tumble", is_type = false, min_ranks = 4 }], min_count = 4 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Combat Casting" }, { kind = "name", value = "Iron Will" }], excluded = [], min_count = 2 } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "SuelArcanamachIgnoreSpellFailurePercent", expression = "5*(1+floor((ClassLevel_suel_20arcanamach-1)/3))" }, source = { source = "CAr p.64", reason = "Ignore Spell Failure Chance" } },
+  { phase = "class", action = { action = "define_variable", name = "SuelArcanamachTenaciousSpellsBonus", expression = "if(ClassLevel_suel_20arcanamach>=1,6,0)" }, source = { source = "CAr p.64", reason = "Tenacious Spells dispel DC bonus" } },
+  { phase = "class", action = { action = "define_variable", name = "SuelArcanamachExtendedSpellstrength", expression = "if(ClassLevel_suel_20arcanamach>=3,1,0)" }, source = { source = "CAr p.64", reason = "Extended Spellstrength" } },
+  { phase = "class", action = { action = "define_variable", name = "SuelArcanamachDispellingStrikeUses", expression = "if(ClassLevel_suel_20arcanamach>=2,1+floor((ClassLevel_suel_20arcanamach-2)/4),0)" }, source = { source = "CAr p.64", reason = "Dispelling Strike uses" } },
+]
+features = [
+  { level = 1, name = "Spells (1st–5th), Ignore Spell Failure 5% & Tenacious Spells", summary = "Spontaneously cast 1st–5th level Abjuration, Divination, Illusion, and Transmutation Sorcerer/Wizard spells; subtract 5% from armor/shield ASF; +6 to dispel DCs of your Suel Arcanamach spells." },
+  { level = 2, name = "Dispelling Strike 1/day", summary = "Declare before one melee attack: on hit, subject target to targeted greater dispel magic (check 1d20 + class level + 6, max +20)." },
+  { level = 3, name = "Extended Spellstrength", summary = "Any Suel Arcanamach spell you cast targeting yourself has its duration doubled as if Extended (+0 slot)." },
+  { level = 4, name = "Ignore Spell Failure 10%", summary = "Arcane spell failure reduction increases to 10%." },
+  { level = 6, name = "Dispelling Strike 2/day", summary = "Dispelling Strike usable 2/day." },
+  { level = 7, name = "Ignore Spell Failure 15%", summary = "Arcane spell failure reduction increases to 15%." },
+  { level = 10, name = "Ignore Spell Failure 20% & Dispelling Strike 3/day", summary = "Arcane spell failure reduction reaches 20% and Dispelling Strike reaches 3/day." },
+]
+[classes.casting]
+ability = "CHA"
+mode = "spontaneous"
+power = "arcane"
+slots = [
+  { level = 1, slots = [0, 1] },
+  { level = 2, slots = [0, 1, 0] },
+  { level = 3, slots = [0, 2, 1] },
+  { level = 4, slots = [0, 2, 2, 0] },
+  { level = 5, slots = [0, 3, 2, 1] },
+  { level = 6, slots = [0, 3, 3, 2, 0] },
+  { level = 7, slots = [0, 3, 3, 2, 1] },
+  { level = 8, slots = [0, 4, 3, 3, 2, 0] },
+  { level = 9, slots = [0, 4, 4, 3, 2, 1] },
+  { level = 10, slots = [0, 4, 4, 3, 3, 2] },
+]
+known = [
+  { level = 1, slots = [0, 1] },
+  { level = 2, slots = [0, 2, 1] },
+  { level = 3, slots = [0, 2, 2] },
+  { level = 4, slots = [0, 2, 2, 1] },
+  { level = 5, slots = [0, 3, 2, 2] },
+  { level = 6, slots = [0, 3, 3, 2, 1] },
+  { level = 7, slots = [0, 3, 3, 2, 2] },
+  { level = 8, slots = [0, 4, 3, 3, 2, 1] },
+  { level = 9, slots = [0, 4, 4, 3, 2, 2] },
+  { level = 10, slots = [0, 4, 4, 3, 3, 2] },
+]
+[classes.magic]
+first_spell_level = 1
+list_access = [
+  { at_level = 1, target_class = "Suel Arcanamach", list = "Wizard", schools = ["Abjuration", "Divination", "Illusion", "Transmutation"], max_spell_level = 5, divine_unless_on = [] },
+]
+
+[[classes]]
+id = "Wayfarer Guide"
+name = "Wayfarer Guide"
+zh_name = "远行向导"
+description = "3-level guild-teleportation prestige class expanding teleportation range, passenger/cargo capacity, bonus teleportation slots, and mishap-avoidance accuracy."
+kind = "prestige"
+hit_die = 6
+max_level = 3
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = ["Concentration", "TYPE.Craft", "TYPE.Knowledge", "TYPE.Profession", "Speak Language", "Spellcraft"]
+page = 65
+requirements = [
+  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 10 }, { name = "Knowledge (Geography)", is_type = false, min_ranks = 10 }], min_count = 2 } },
+  { known_spell = { names = ["Teleport"] } },
+]
+advancement = [
+  { level = 1, scope = "any" },
+  { level = 3, scope = "any" },
+]
+features = [
+  { level = 1, name = "Enhanced Capacity & Improved Range", summary = "Carry +50% weight and +1 additional Medium passenger on teleport spells, and increase teleport range to 150 miles/caster level; +1 existing spellcasting class." },
+  { level = 2, name = "Extra Teleportation", summary = "Gain one bonus 5th-level spell slot per day usable solely to prepare or cast teleport." },
+  { level = 3, name = "Enhanced Accuracy", summary = "Roll d% twice on teleport familiarity/mishap tables and choose the more favorable result; +1 existing spellcasting class." },
+]
+
+[[classes]]
+id = "Wild Mage"
+name = "Wild Mage"
+zh_name = "狂野法师"
+description = "10-level chaotic arcane prestige class advancing full 10/10 arcane spellcasting while rolling variable caster levels (-3 + 1d6), deflecting incoming spells randomly, and unleashing reckless dweomer surges."
+kind = "prestige"
+hit_die = 4
+max_level = 10
+attack = "half"
+fortitude = "poor"
+reflex = "good"
+will = "poor"
+skill_points = 2
+class_skills = ["Bluff", "Concentration", "TYPE.Craft", "Intimidate", "TYPE.Knowledge", "TYPE.Profession", "Spellcraft", "Use Magic Device"]
+page = 68
+requirements = [
+  { alignment = { allowed = ["CG", "CN", "CE"] } },
+  { skill_ranks = { specs = [{ name = "Knowledge (The Planes)", is_type = false, min_ranks = 4 }, { name = "Spellcraft", is_type = false, min_ranks = 8 }, { name = "Use Magic Device", is_type = false, min_ranks = 4 }], min_count = 3 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "type", value = "Metamagic" }], excluded = [], min_count = 1 } },
+  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 1 }], count = 1 } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "WildMageMagicPenalty", expression = "-3" }, source = { source = "CAr p.69", reason = "Wild Magic base CL penalty" } },
+  { phase = "class", action = { action = "define_variable", name = "WildMageMagicDice", expression = "1" }, source = { source = "CAr p.69", reason = "Wild Magic +1d6 CL die" } },
+  { phase = "class", action = { action = "define_variable", name = "WildMageRandomDeflectorUses", expression = "if(ClassLevel_wild_20mage>=2,1+floor((ClassLevel_wild_20mage-2)/3),0)" }, source = { source = "CAr p.69", reason = "Random Deflector uses" } },
+]
+advancement = [
+  { level = 1, scope = "arcane" },
+  { level = 2, scope = "arcane" },
+  { level = 3, scope = "arcane" },
+  { level = 4, scope = "arcane" },
+  { level = 5, scope = "arcane" },
+  { level = 6, scope = "arcane" },
+  { level = 7, scope = "arcane" },
+  { level = 8, scope = "arcane" },
+  { level = 9, scope = "arcane" },
+  { level = 10, scope = "arcane" },
+]
+features = [
+  { level = 1, name = "Wild Magic", summary = "Reduce base caster level by -3 for all spells, then add +1d6 to caster level separately on every spell cast; +1 existing arcane spellcasting class (1–10)." },
+  { level = 2, name = "Random Deflector 1/day", summary = "Immediate action redirect one incoming ranged attack, ranged touch attack, or single-target spell to a random legal target within 20 ft. (including self)." },
+  { level = 3, name = "Student of Chaos", summary = "Whenever activating a random-table magic item (such as rod of wonder or bag of tricks), roll twice and select either outcome." },
+  { level = 5, name = "Random Deflector 2/day", summary = "Random Deflector usable 2/day." },
+  { level = 6, name = "Chaotic Mind", summary = "Gain immunity to confusion and insanity effects and shield mind against alignment/thought detection (reveals random alignment each round)." },
+  { level = 8, name = "Random Deflector 3/day", summary = "Random Deflector usable 3/day." },
+  { level = 9, name = "Reckless Dweomer", summary = "Standard action expend any prepared spell or >=1st-level arcane spell slot to produce a random rod of wonder effect." },
+  { level = 10, name = "Wild Strike", summary = "1/day 60-ft. ranged touch ray envelopes target for 2d6 rounds: any spell or SLA used by target requires a caster level check (DC 15 + spell level) or triggers a rod of wonder surge instead." },
+]

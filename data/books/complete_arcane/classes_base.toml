@@ -1,0 +1,221 @@
+format = "gladius.module"
+
+[[classes]]
+id = "Warlock"
+name = "Warlock"
+zh_name = "魔契师"
+description = "At-will invocation caster wielding scaling Eldritch Blast (1d6 to 9d6), light-armor somatic casting, cold-iron damage reduction, Use Magic Device mastery, and fiendish resilience."
+kind = "base"
+hit_die = 6
+max_level = 20
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = [
+  "Bluff",
+  "Concentration",
+  "TYPE.Craft",
+  "Disguise",
+  "Intimidate",
+  "Jump",
+  "Knowledge (Arcana)",
+  "Knowledge (Religion)",
+  "Knowledge (The Planes)",
+  "TYPE.Profession",
+  "Sense Motive",
+  "Spellcraft",
+  "Use Magic Device",
+]
+requirements = [
+  { alignment = { allowed = ["LE", "NE", "CE", "CG", "CN"] } },
+]
+page = 5
+features = [
+  { level = 1, anchor = "warlock_proficiencies", name = "Weapon and Armor Proficiency", summary = "Proficient with all simple weapons and light armor; somatic invocations incur no arcane spell failure in light armor (medium/heavy armor and shields incur normal ASF)." },
+  { level = 1, anchor = "invocations", name = "Invocations (Least)", summary = "Use known spell-like invocations at will as a standard action with somatic components (save DC 10 + equivalent spell level + Cha mod); swap 1 known invocation at each new grade threshold (6th, 11th, 16th)." },
+  { level = 1, anchor = "eldritch_blast", name = "Eldritch Blast 1d6", summary = "At-will 60-ft. ranged touch ray dealing 1d6 untyped magical damage (SR applies; half damage to objects; Errata 2005-03-16: 1st-level spell equivalent unless raised by blast shape or essence)." },
+  { level = 2, name = "Detect Magic", summary = "Use detect magic at will (Sp, CL equals Warlock level)." },
+  { level = 3, name = "Damage Reduction 1/cold iron", summary = "Gain supernatural DR 1/cold iron." },
+  { level = 3, name = "Eldritch Blast 2d6", summary = "Eldritch Blast base damage increases to 2d6." },
+  { level = 4, name = "Deceive Item", summary = "May always take 10 on Use Magic Device checks, even while distracted or threatened." },
+  { level = 5, name = "Eldritch Blast 3d6", summary = "Eldritch Blast base damage increases to 3d6." },
+  { level = 6, name = "Lesser Invocations", summary = "Gain access to Lesser invocations and optionally replace one known Least invocation." },
+  { level = 7, name = "Damage Reduction 2/cold iron", summary = "Cold-iron damage reduction increases to DR 2/cold iron." },
+  { level = 7, name = "Eldritch Blast 4d6", summary = "Eldritch Blast base damage increases to 4d6." },
+  { level = 8, name = "Fiendish Resilience 1", summary = "1/day as a free action on own turn, gain fast healing 1 for 2 minutes (Su)." },
+  { level = 9, name = "Eldritch Blast 5d6", summary = "Eldritch Blast base damage increases to 5d6." },
+  { level = 10, name = "Energy Resistance 5", summary = "Permanently choose two energy types (acid, cold, electricity, fire, or sonic); gain resistance 5 to each (Su)." },
+  { level = 11, name = "Damage Reduction 3/cold iron", summary = "Cold-iron damage reduction increases to DR 3/cold iron." },
+  { level = 11, name = "Eldritch Blast 6d6", summary = "Eldritch Blast base damage increases to 6d6." },
+  { level = 11, name = "Greater Invocations", summary = "Gain access to Greater invocations and optionally replace one known Least or Lesser invocation." },
+  { level = 12, name = "Imbue Item", summary = "Substitute a Use Magic Device check (DC 15 + spell level for arcane, DC 25 + spell level for divine) for missing spell prerequisites when crafting magic items with possessed item creation feats (Su)." },
+  { level = 13, name = "Fiendish Resilience 2", summary = "Fiendish Resilience fast healing increases to 2 for 2 minutes." },
+  { level = 14, name = "Eldritch Blast 7d6", summary = "Eldritch Blast base damage increases to 7d6." },
+  { level = 15, name = "Damage Reduction 4/cold iron", summary = "Cold-iron damage reduction increases to DR 4/cold iron." },
+  { level = 16, name = "Dark Invocations", summary = "Gain access to Dark invocations and optionally replace one known lower-grade invocation." },
+  { level = 17, name = "Eldritch Blast 8d6", summary = "Eldritch Blast base damage increases to 8d6." },
+  { level = 18, name = "Fiendish Resilience 5", summary = "Fiendish Resilience fast healing increases to 5 for 2 minutes." },
+  { level = 19, name = "Damage Reduction 5/cold iron", summary = "Cold-iron damage reduction reaches DR 5/cold iron." },
+  { level = 20, name = "Eldritch Blast 9d6", summary = "Eldritch Blast base damage reaches 9d6." },
+  { level = 20, name = "Energy Resistance 10", summary = "Resistance to the two energy types chosen at 10th level increases to 10." },
+]
+[classes.magic]
+armored_casting = { light_from_level = 1, medium_from_level = 99, light_shield = false }
+proficiencies = [
+  { level = 1, weapon_groups = ["Simple"], weapons = [], armor = ["light"], shields = [] },
+]
+[classes.magic.invocations]
+ability = "CHA"
+known_by_level = { "1" = 1, "2" = 2, "3" = 2, "4" = 3, "5" = 3, "6" = 4, "7" = 4, "8" = 5, "9" = 5, "10" = 6, "11" = 7, "12" = 7, "13" = 8, "14" = 8, "15" = 9, "16" = 10, "17" = 10, "18" = 11, "19" = 11, "20" = 12 }
+max_grade_by_level = { "1" = "least", "2" = "least", "3" = "least", "4" = "least", "5" = "least", "6" = "lesser", "7" = "lesser", "8" = "lesser", "9" = "lesser", "10" = "lesser", "11" = "greater", "12" = "greater", "13" = "greater", "14" = "greater", "15" = "greater", "16" = "dark", "17" = "dark", "18" = "dark", "19" = "dark", "20" = "dark" }
+eldritch_blast_dice_by_level = { "1" = 1, "2" = 1, "3" = 2, "4" = 2, "5" = 3, "6" = 3, "7" = 4, "8" = 4, "9" = 5, "10" = 5, "11" = 6, "12" = 6, "13" = 6, "14" = 7, "15" = 7, "16" = 7, "17" = 8, "18" = 8, "19" = 8, "20" = 9 }
+
+[[classes]]
+id = "Warmage"
+name = "Warmage"
+zh_name = "战法师"
+description = "Fixed-list spontaneous arcane artillery caster knowing the entire Warmage spell list, adding Intelligence bonus via Warmage Edge, casting in light/medium armor and light shields, and gaining Sudden metamagic feats."
+kind = "base"
+hit_die = 6
+max_level = 20
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = [
+  "Concentration",
+  "TYPE.Craft",
+  "Intimidate",
+  "Knowledge (Arcana)",
+  "Knowledge (History)",
+  "TYPE.Profession",
+  "Spellcraft",
+]
+page = 10
+features = [
+  { level = 1, anchor = "armored_mage_light", name = "Armored Mage (Light)", summary = "Proficient with simple weapons, light armor, and light shields; ignore arcane spell failure from light armor and light shields when casting Warmage spells." },
+  { level = 1, anchor = "warmage_edge", name = "Warmage Edge", summary = "Add Intelligence bonus (if positive) to hit point damage dealt by Warmage spells (once per target per casting, or once per round for multi-round spells)." },
+  { level = 3, anchor = "advanced_learning_3", name = "Advanced Learning", summary = "Add one Sorcerer/Wizard Evocation spell up to highest castable level to the Warmage spell list." },
+  { level = 6, anchor = "advanced_learning_6", name = "Advanced Learning", summary = "Add a second Sorcerer/Wizard Evocation spell up to highest castable level to the Warmage spell list." },
+  { level = 7, name = "Sudden Empower", summary = "Gain Sudden Empower as a bonus feat (or another metamagic feat with met prerequisites if already possessed)." },
+  { level = 8, anchor = "armored_mage_medium", name = "Armored Mage (Medium)", summary = "Gain medium armor proficiency and ignore arcane spell failure from medium armor when casting Warmage spells." },
+  { level = 10, name = "Sudden Enlarge", summary = "Gain Sudden Enlarge as a bonus feat (or another metamagic feat if already possessed)." },
+  { level = 11, anchor = "advanced_learning_11", name = "Advanced Learning", summary = "Add a third Sorcerer/Wizard Evocation spell up to highest castable level to the Warmage spell list." },
+  { level = 15, name = "Sudden Widen", summary = "Gain Sudden Widen as a bonus feat (or another metamagic feat if already possessed)." },
+  { level = 16, anchor = "advanced_learning_16", name = "Advanced Learning", summary = "Add a fourth Sorcerer/Wizard Evocation spell up to highest castable level to the Warmage spell list." },
+  { level = 20, name = "Sudden Maximize", summary = "Gain Sudden Maximize as a bonus feat (or another metamagic feat if already possessed)." },
+]
+[classes.casting]
+ability = "CHA"
+mode = "spontaneous"
+power = "arcane"
+slots = [
+  { level = 1, slots = [5, 3] },
+  { level = 2, slots = [6, 4] },
+  { level = 3, slots = [6, 5] },
+  { level = 4, slots = [6, 6, 3] },
+  { level = 5, slots = [6, 6, 4] },
+  { level = 6, slots = [6, 6, 5, 3] },
+  { level = 7, slots = [6, 6, 6, 4] },
+  { level = 8, slots = [6, 6, 6, 5, 3] },
+  { level = 9, slots = [6, 6, 6, 6, 4] },
+  { level = 10, slots = [6, 6, 6, 6, 5, 3] },
+  { level = 11, slots = [6, 6, 6, 6, 6, 4] },
+  { level = 12, slots = [6, 6, 6, 6, 6, 5, 3] },
+  { level = 13, slots = [6, 6, 6, 6, 6, 6, 4] },
+  { level = 14, slots = [6, 6, 6, 6, 6, 6, 5, 3] },
+  { level = 15, slots = [6, 6, 6, 6, 6, 6, 6, 4] },
+  { level = 16, slots = [6, 6, 6, 6, 6, 6, 6, 5, 3] },
+  { level = 17, slots = [6, 6, 6, 6, 6, 6, 6, 6, 4] },
+  { level = 18, slots = [6, 6, 6, 6, 6, 6, 6, 6, 5, 3] },
+  { level = 19, slots = [6, 6, 6, 6, 6, 6, 6, 6, 6, 4] },
+  { level = 20, slots = [6, 6, 6, 6, 6, 6, 6, 6, 6, 5] },
+]
+[classes.magic]
+knows_entire_list = true
+edge_ability = "INT"
+armored_casting = { light_from_level = 1, medium_from_level = 8, light_shield = true }
+advanced_learning = { levels = [3, 6, 11, 16], lists = ["Wizard"], schools = ["Evocation"] }
+sudden_grants = [
+  { level = 7, feat = "Sudden Empower", rule = "empower" },
+  { level = 10, feat = "Sudden Enlarge", rule = "enlarge" },
+  { level = 15, feat = "Sudden Widen", rule = "widen" },
+  { level = 20, feat = "Sudden Maximize", rule = "maximize" },
+]
+proficiencies = [
+  { level = 1, weapon_groups = ["Simple"], weapons = [], armor = ["light"], shields = ["light"] },
+  { level = 8, weapon_groups = [], weapons = [], armor = ["medium"], shields = [] },
+]
+
+[[classes]]
+id = "Wu Jen"
+name = "Wu Jen"
+zh_name = "巫忍"
+description = "Prepared 9-level spellbook arcane caster bound by personal taboos, wielding Watchful Spirit initiative rerolls, Elemental Mastery (+2 CL/+2 save), and permanent zero-slot Spell Secrets."
+kind = "base"
+hit_die = 4
+max_level = 20
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = [
+  "Concentration",
+  "TYPE.Craft",
+  "TYPE.Knowledge",
+  "TYPE.Profession",
+  "Spellcraft",
+]
+requirements = [
+  { alignment = { allowed = ["NG", "TN", "NE", "CG", "CN", "CE"] } },
+]
+feat_pools = [
+  { id = "wu_jen_bonus_metamagic_1", name = "Wu Jen Bonus Metamagic Feat", levels = [1], allowed_types = ["Metamagic"] },
+]
+page = 14
+features = [
+  { level = 1, anchor = "wu_jen_proficiencies", name = "Weapon and Armor Proficiency", summary = "Proficient with all simple weapons; not proficient with any armor or shields." },
+  { level = 1, anchor = "watchful_spirit", name = "Watchful Spirit", summary = "1/day reroll an initiative check before order is revealed and keep the higher result (Ex)." },
+  { level = 1, anchor = "bonus_metamagic", name = "Bonus Metamagic Feat", summary = "Gain one Metamagic bonus feat at 1st level (must meet prerequisites)." },
+  { level = 1, anchor = "taboos", name = "Taboos", summary = "Adopt one personal taboo at 1st level plus one additional taboo per Spell Secret learned; violating any taboo prevents casting further Wu Jen spells for the rest of that day." },
+  { level = 3, anchor = "spell_secret_3", name = "Spell Secret", summary = "Permanently modify one known Wu Jen spell with Enlarge, Extend, Still, or Silent at +0 spell slot cost, and adopt one new taboo." },
+  { level = 6, anchor = "elemental_mastery", name = "Elemental Mastery", summary = "Choose one element (Earth, Fire, Metal, Water, or Wood): gain +2 caster level when casting spells of that element (including All-element spells) and +2 competence bonus on saves against them." },
+  { level = 9, anchor = "spell_secret_9", name = "Spell Secret", summary = "Gain a second permanent zero-slot Spell Secret and one additional taboo." },
+  { level = 12, anchor = "spell_secret_12", name = "Spell Secret", summary = "Gain a third permanent zero-slot Spell Secret and one additional taboo." },
+  { level = 15, anchor = "spell_secret_15", name = "Spell Secret", summary = "Gain a fourth permanent zero-slot Spell Secret and one additional taboo." },
+  { level = 18, anchor = "spell_secret_18", name = "Spell Secret", summary = "Gain a fifth permanent zero-slot Spell Secret and one additional taboo." },
+]
+[classes.casting]
+ability = "INT"
+mode = "prepared"
+power = "arcane"
+slots = [
+  { level = 1, slots = [3, 1] },
+  { level = 2, slots = [4, 2] },
+  { level = 3, slots = [4, 2, 1] },
+  { level = 4, slots = [4, 3, 2] },
+  { level = 5, slots = [4, 3, 2, 1] },
+  { level = 6, slots = [4, 3, 3, 2] },
+  { level = 7, slots = [4, 4, 3, 2, 1] },
+  { level = 8, slots = [4, 4, 3, 3, 2] },
+  { level = 9, slots = [4, 4, 4, 3, 2, 1] },
+  { level = 10, slots = [4, 4, 4, 3, 3, 2] },
+  { level = 11, slots = [4, 4, 4, 4, 3, 2, 1] },
+  { level = 12, slots = [4, 4, 4, 4, 3, 3, 2] },
+  { level = 13, slots = [4, 4, 4, 4, 4, 3, 2, 1] },
+  { level = 14, slots = [4, 4, 4, 4, 4, 3, 3, 2] },
+  { level = 15, slots = [4, 4, 4, 4, 4, 4, 3, 2, 1] },
+  { level = 16, slots = [4, 4, 4, 4, 4, 4, 3, 3, 2] },
+  { level = 17, slots = [4, 4, 4, 4, 4, 4, 4, 3, 2, 1] },
+  { level = 18, slots = [4, 4, 4, 4, 4, 4, 4, 3, 3, 2] },
+  { level = 19, slots = [4, 4, 4, 4, 4, 4, 4, 4, 3, 3] },
+  { level = 20, slots = [4, 4, 4, 4, 4, 4, 4, 4, 4, 4] },
+]
+[classes.magic]
+proficiencies = [
+  { level = 1, weapon_groups = ["Simple"], weapons = [], armor = [], shields = [] },
+]

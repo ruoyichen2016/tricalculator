@@ -1,0 +1,190 @@
+format = "gladius.module"
+
+# ==============================================================================
+# Complete Warrior — Chapter 1: Base Classes (pp. 5–12) + 2004-09 Errata
+# ==============================================================================
+
+[[classes]]
+id = "Hexblade"
+name = "Hexblade"
+zh_name = "咒剑士"
+description = "Nongood martial-arcane warrior combining full BAB, Hexblade's Curse, Cha-to-saves Arcane Resistance, Mettle, Aura of Unluck, familiar, and 1st–4th-level spontaneous arcane casting in light armor."
+kind = "base"
+hit_die = 10
+max_level = 20
+attack = "full"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = ["Bluff", "Concentration", "Craft", "Diplomacy", "Intimidate", "Knowledge (Arcana)", "Profession", "Ride", "Spellcraft"]
+requirements = [
+  { alignment = { allowed = ["LN", "TN", "CN", "LE", "NE", "CE"] } },
+]
+feat_pools = [
+  { id = "hexblade_bonus", name = "Hexblade Bonus Feat", levels = [5, 10, 15, 20], allowed_types = ["General", "Wizard"], allowed_feats = ["Combat Casting", "Spell Focus", "Greater Spell Focus", "Spell Penetration", "Greater Spell Penetration"] },
+]
+page = 5
+features = [
+  { level = 1, anchor = "hexblades_curse", name = "Hexblade's Curse 1/day & Armored Mage (Light)", summary = "Free action 1/day against visible foe within 60 ft. (Will DC 10 + 1/2 Hexblade level + Cha mod negates; 24-hr immunity on save): -2 on attacks, saves, ability/skill checks, and weapon damage for 1 hour (+1/day every 4 levels after 1st). No arcane spell failure for Hexblade spells in light armor (shields still incur ASF). Ex-Hexblades who turn good lose curses, Arcane Resistance, familiar, spells, and Aura of Unluck." },
+  { level = 2, anchor = "arcane_resistance", name = "Arcane Resistance", summary = "Add Charisma bonus (min +1) to saving throws against spells and spell-like effects." },
+  { level = 3, anchor = "mettle", name = "Mettle", summary = "Take no effect instead of reduced/partial effect on successful Fortitude or Will saves against Fortitude-partial or Will-partial attacks." },
+  { level = 4, anchor = "summon_familiar", name = "Summon Familiar & Arcane Spellcasting", summary = "Obtain a familiar (effective Sorcerer/Wizard level = Hexblade level - 3; 24 hrs, 100 gp); spontaneous Cha-based 1st–4th-level Hexblade spells (CL = 1/2 Hexblade level; spell swap at 12th, 15th, 18th)." },
+  { level = 5, anchor = "bonus_feat_5", name = "Bonus Feat & Hexblade's Curse 2/day", summary = "Select Combat Casting, Spell Focus/Greater Spell Focus (Enchantment, Necromancy, or Transmutation), or Spell Penetration/Greater Spell Penetration; 2nd daily curse." },
+  { level = 7, anchor = "greater_hexblades_curse", name = "Greater Hexblade's Curse", summary = "Hexblade's Curse penalty worsens from -2 to -4." },
+  { level = 9, name = "Hexblade's Curse 3/day", summary = "Third daily use of Hexblade's Curse." },
+  { level = 10, anchor = "bonus_feat_10", name = "Bonus Feat", summary = "Second Hexblade bonus feat." },
+  { level = 12, anchor = "aura_of_unluck", name = "Aura of Unluck 1/day", summary = "Free action 1/day: melee and ranged attacks against Hexblade suffer 20% concealment-like miss chance for 3 + Cha bonus rounds (+1/day at 16th and 20th)." },
+  { level = 13, name = "Hexblade's Curse 4/day", summary = "Fourth daily use of Hexblade's Curse." },
+  { level = 15, anchor = "bonus_feat_15", name = "Bonus Feat", summary = "Third Hexblade bonus feat." },
+  { level = 16, name = "Aura of Unluck 2/day", summary = "Second daily use of Aura of Unluck." },
+  { level = 17, name = "Hexblade's Curse 5/day", summary = "Fifth daily use of Hexblade's Curse." },
+  { level = 19, anchor = "dire_hexblades_curse", name = "Dire Hexblade's Curse", summary = "Hexblade's Curse penalty worsens from -4 to -6." },
+  { level = 20, anchor = "bonus_feat_20", name = "Bonus Feat & Aura of Unluck 3/day", summary = "Fourth Hexblade bonus feat and third daily use of Aura of Unluck." },
+]
+[classes.casting]
+ability = "CHA"
+mode = "spontaneous"
+power = "arcane"
+slots = [
+  { level = 4, slots = [0, 0] },
+  { level = 5, slots = [0, 0] },
+  { level = 6, slots = [0, 1] },
+  { level = 7, slots = [0, 1] },
+  { level = 8, slots = [0, 1, 0] },
+  { level = 9, slots = [0, 1, 0] },
+  { level = 10, slots = [0, 1, 1] },
+  { level = 11, slots = [0, 1, 1, 0] },
+  { level = 12, slots = [0, 1, 1, 1] },
+  { level = 13, slots = [0, 1, 1, 1] },
+  { level = 14, slots = [0, 2, 1, 1, 0] },
+  { level = 15, slots = [0, 2, 1, 1, 1] },
+  { level = 16, slots = [0, 2, 2, 1, 1] },
+  { level = 17, slots = [0, 2, 2, 2, 1] },
+  { level = 18, slots = [0, 3, 2, 2, 1] },
+  { level = 19, slots = [0, 3, 3, 3, 2] },
+  { level = 20, slots = [0, 3, 3, 3, 3] },
+]
+known = [
+  { level = 4, slots = [0, 2] },
+  { level = 5, slots = [0, 2] },
+  { level = 6, slots = [0, 3] },
+  { level = 7, slots = [0, 3] },
+  { level = 8, slots = [0, 4, 2] },
+  { level = 9, slots = [0, 4, 2] },
+  { level = 10, slots = [0, 4, 3] },
+  { level = 11, slots = [0, 4, 3, 2] },
+  { level = 12, slots = [0, 4, 4, 3] },
+  { level = 13, slots = [0, 4, 4, 3] },
+  { level = 14, slots = [0, 4, 4, 4, 2] },
+  { level = 15, slots = [0, 4, 4, 4, 3] },
+  { level = 16, slots = [0, 4, 4, 4, 3] },
+  { level = 17, slots = [0, 5, 4, 4, 4] },
+  { level = 18, slots = [0, 5, 5, 4, 4] },
+  { level = 19, slots = [0, 5, 5, 5, 4] },
+  { level = 20, slots = [0, 5, 5, 5, 5] },
+]
+[classes.magic]
+first_spell_level = 1
+caster_level_formula = "if(CASTINGLEVEL>=4,floor(CASTINGLEVEL/2),0)"
+armored_casting = { light_from_level = 1, medium_from_level = 99, light_shield = false }
+proficiencies = [
+  { level = 1, weapon_groups = ["Simple", "Martial"], weapons = [], armor = ["light"], shields = [] },
+]
+feature_values = [
+  { at_level = 1, name = "Hexblade's Curse", values = { save_dc = "10+floor(CLASSLEVEL/2)+CHA", penalty = "if(CLASSLEVEL>=19,-6,if(CLASSLEVEL>=7,-4,-2))" }, daily_uses = "1+floor((CLASSLEVEL-1)/4)", classification = { kind = "supernatural", source = "CW p.6" } },
+  { at_level = 2, name = "Arcane Resistance", values = { save_bonus = "max(CHA,1)" }, classification = { kind = "supernatural", source = "CW p.7" } },
+  { at_level = 12, name = "Aura of Unluck", values = { miss_chance_percent = "20", duration_rounds = "3+max(CHA,0)" }, daily_uses = "1+floor((CLASSLEVEL-12)/4)", classification = { kind = "supernatural", source = "CW p.7" } },
+]
+
+[[classes]]
+id = "Samurai"
+name = "Samurai"
+zh_name = "武士"
+description = "Lawful armored warrior fighting with paired katana and wakizashi (daisho), Kiai Smite, iaijutsu speed, and Intimidate staredowns culminating in Frightful Presence."
+kind = "base"
+hit_die = 10
+max_level = 20
+attack = "full"
+fortitude = "good"
+reflex = "poor"
+will = "poor"
+skill_points = 2
+class_skills = ["Concentration", "Craft", "Diplomacy", "Intimidate", "Knowledge (History)", "Knowledge (Nobility and Royalty)", "Ride", "Sense Motive"]
+requirements = [
+  { alignment = { allowed = ["LG", "LN", "LE"] } },
+]
+page = 8
+features = [
+  { level = 1, anchor = "daisho_proficiency", name = "Daisho Proficiency", summary = "Proficient with simple and martial weapons, bastard sword (katana) one-handed, and all armor (no shields); begins with masterwork bastard sword (katana) and masterwork short sword (wakizashi). Ex-Samurai who cease to be lawful or break code lose Kiai Smite, Staredown/Mass/Improved Staredown, and Frightful Presence." },
+  { level = 2, anchor = "two_swords_as_one", name = "Two Swords as One", summary = "Treated as having Two-Weapon Fighting when wielding katana and wakizashi (regardless of Dexterity or armor)." },
+  { level = 3, anchor = "kiai_smite", name = "Kiai Smite 1/day", summary = "Free action shout before melee attack: add Cha bonus (min +1) to next melee attack roll and damage roll (+1/day at 7th, 12th, 17th)." },
+  { level = 5, anchor = "iaijutsu_master", name = "Iaijutsu Master", summary = "Treated as having Quick Draw when drawing katana or wakizashi." },
+  { level = 6, anchor = "staredown", name = "Staredown", summary = "+4 bonus on Intimidate checks and can demoralize a single foe within 30 ft." },
+  { level = 7, name = "Kiai Smite 2/day", summary = "Second daily use of Kiai Smite." },
+  { level = 8, anchor = "improved_initiative", name = "Improved Initiative", summary = "Gain Improved Initiative as a bonus feat." },
+  { level = 10, anchor = "mass_staredown", name = "Mass Staredown", summary = "Standard action Intimidate check demoralizes all opponents within 30 ft." },
+  { level = 11, anchor = "improved_two_swords_as_one", name = "Improved Two Swords as One", summary = "Treated as having Improved Two-Weapon Fighting when wielding katana and wakizashi." },
+  { level = 12, name = "Kiai Smite 3/day", summary = "Third daily use of Kiai Smite." },
+  { level = 14, anchor = "improved_staredown", name = "Improved Staredown", summary = "Demoralize opponents within 30 ft. as a move action instead of a standard action." },
+  { level = 16, anchor = "greater_two_swords_as_one", name = "Greater Two Swords as One", summary = "Treated as having Greater Two-Weapon Fighting when wielding katana and wakizashi." },
+  { level = 17, name = "Kiai Smite 4/day", summary = "Fourth daily use of Kiai Smite." },
+  { level = 20, anchor = "frightful_presence", name = "Frightful Presence", summary = "Drawing blade forces opponents with fewer HD within 30 ft. to pass Will DC (20 + Cha mod) or be panicked (4 HD or fewer) or shaken (5–19 HD) for 4d6 rounds (24-hr immunity on save)." },
+]
+[classes.magic]
+proficiencies = [
+  { level = 1, weapon_groups = ["Simple", "Martial"], weapons = ["Bastard Sword"], armor = ["light", "medium", "heavy"], shields = [] },
+]
+bonus_feats = [
+  { level = 8, feat = "Improved Initiative" },
+]
+feature_values = [
+  { at_level = 3, name = "Kiai Smite", values = { bonus = "max(CHA,1)" }, daily_uses = "if(CLASSLEVEL>=17,4,if(CLASSLEVEL>=12,3,if(CLASSLEVEL>=7,2,1)))", classification = { kind = "extraordinary", source = "CW p.9" } },
+  { at_level = 6, name = "Staredown", values = { intimidate_bonus = "4", range_feet = "30" }, classification = { kind = "extraordinary", source = "CW p.10" } },
+  { at_level = 20, name = "Frightful Presence", values = { save_dc = "20+CHA", radius_feet = "30" }, classification = { kind = "extraordinary", source = "CW p.10" } },
+]
+
+[[classes]]
+id = "Swashbuckler"
+name = "Swashbuckler"
+zh_name = "游荡剑客"
+description = "Agile, lightly armored duelist combining full BAB, bonus Weapon Finesse, Int-to-damage Insightful Strike, scaling Grace and Dodge bonuses, Acrobatic Charge, and ability-damaging criticals."
+kind = "base"
+hit_die = 10
+max_level = 20
+attack = "full"
+fortitude = "good"
+reflex = "poor"
+will = "poor"
+skill_points = 4
+class_skills = ["Balance", "Bluff", "Climb", "Craft", "Diplomacy", "Escape Artist", "Jump", "Profession", "Sense Motive", "Swim", "Tumble", "Use Rope"]
+page = 11
+features = [
+  { level = 1, anchor = "weapon_finesse", name = "Weapon Finesse", summary = "Proficient with simple and martial weapons and light armor (no shields); gain Weapon Finesse as a bonus feat." },
+  { level = 2, anchor = "grace", name = "Grace +1", summary = "+1 competence bonus on Reflex saves while wearing no or light armor and carrying no medium/heavy load (+2 at 11th, +3 at 20th)." },
+  { level = 3, anchor = "insightful_strike", name = "Insightful Strike", summary = "Add Intelligence bonus (min +0), in addition to Strength, to damage rolls with any light or finesseable melee weapon while in no or light armor without medium/heavy load (creatures immune to critical hits are immune)." },
+  { level = 5, anchor = "dodge_bonus", name = "Dodge Bonus +1", summary = "+1 dodge bonus to AC against one designated melee opponent while in no or light armor without medium/heavy load (stacks with Dodge; +2 at 10th, +3 at 15th, +4 at 20th)." },
+  { level = 7, anchor = "acrobatic_charge", name = "Acrobatic Charge", summary = "Charge across difficult terrain or through allies' squares that normally slow or block movement." },
+  { level = 8, anchor = "improved_flanking", name = "Improved Flanking", summary = "Gain +4 bonus on attack rolls when flanking instead of +2." },
+  { level = 10, name = "Dodge Bonus +2", summary = "Swashbuckler melee dodge bonus rises to +2." },
+  { level = 11, anchor = "lucky", name = "Grace +2 & Lucky 1/day", summary = "Grace Reflex competence bonus rises to +2; 1/day reroll one failed attack roll, skill check, ability check, or saving throw (free action)." },
+  { level = 13, anchor = "acrobatic_skill_mastery", name = "Acrobatic Skill Mastery", summary = "Take 10 on Jump and Tumble checks even when rushed or threatened." },
+  { level = 14, anchor = "weakening_critical", name = "Weakening Critical", summary = "Critical hits against creatures vulnerable to critical hits also deal 2 points of Strength damage." },
+  { level = 15, name = "Dodge Bonus +3", summary = "Swashbuckler melee dodge bonus rises to +3." },
+  { level = 17, anchor = "slippery_mind", name = "Slippery Mind", summary = "Reroll a failed Will save against an enchantment spell or effect 1 round later at the same DC." },
+  { level = 19, anchor = "wounding_critical", name = "Wounding Critical", summary = "Critical hits against creatures vulnerable to critical hits also deal 2 points of Constitution damage (in addition to Weakening Critical)." },
+  { level = 20, name = "Dodge Bonus +4 & Grace +3", summary = "Swashbuckler melee dodge bonus reaches +4 and Grace Reflex bonus reaches +3." },
+]
+[classes.magic]
+proficiencies = [
+  { level = 1, weapon_groups = ["Simple", "Martial"], weapons = [], armor = ["light"], shields = [] },
+]
+bonus_feats = [
+  { level = 1, feat = "Weapon Finesse" },
+]
+feature_values = [
+  { at_level = 2, name = "Grace", values = { reflex_bonus = "if(CLASSLEVEL>=20,3,if(CLASSLEVEL>=11,2,1))" }, classification = { kind = "extraordinary", source = "CW p.12" } },
+  { at_level = 3, name = "Insightful Strike", values = { damage_bonus = "max(INT,0)" }, classification = { kind = "extraordinary", source = "CW p.12" } },
+  { at_level = 5, name = "Dodge Bonus", values = { dodge_ac = "floor(CLASSLEVEL/5)" }, classification = { kind = "extraordinary", source = "CW p.12" } },
+  { at_level = 11, name = "Lucky", values = { rerolls = "1" }, daily_uses = "1", classification = { kind = "extraordinary", source = "CW p.12" } },
+]

@@ -1,0 +1,528 @@
+format = "gladius.module"
+
+# Complete Mage — Chapter 3: Prestige Classes (pp. 50–86)
+# Genuine Complete Mage Prestige Classes (11):
+# Abjurant Champion, Eldritch Disciple, Eldritch Theurge, Enlightened Spirit,
+# Holy Scourge, Lyric Thaumaturge, Master Specialist, Nightmare Spinner,
+# Ultimate Magus, Unseen Seer, Wild Soul.
+
+[[classes]]
+id = "Abjurant Champion"
+name = "Abjurant Champion"
+zh_name = "防护冠军"
+description = "5-level full-BAB d10 martial/arcane prestige class advancing full arcane spellcasting while boosting abjuration AC spells, auto-extending and quickening abjurations, burning spell slots via Arcane Boost, and raising arcane CL to BAB."
+kind = "prestige"
+hit_die = 10
+max_level = 5
+attack = "full"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = ["Climb", "Concentration", "Craft", "Handle Animal", "Intimidate", "Jump", "Knowledge (Arcana)", "Ride", "Spellcraft", "Swim"]
+page = 50
+requirements = [
+  { total_bab = { min = 5 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Combat Casting" }], excluded = [], min_count = 1 } },
+  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 1 }], count = 1 } },
+  { spell_school = { specs = [{ school = "Abjuration", min_level = 1 }], count = 1 } },
+  { any = [
+    { weapon_prof = { names = ["type.martial", "throwing axe", "light hammer", "handaxe", "kukri", "light pick", "sap", "short sword", "battleaxe", "flail", "longsword", "heavy pick", "rapier", "scimitar", "trident", "warhammer", "falchion", "glaive", "greataxe", "greatclub", "heavy flail", "greatsword", "guisarme", "halberd", "lance", "ranseur", "scythe", "longbow", "shortbow"] } },
+    { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Martial Weapon Proficiency" }], excluded = [], min_count = 1 } },
+  ] },
+]
+advancement = [
+  { level = 1, scope = "arcane" },
+  { level = 2, scope = "arcane" },
+  { level = 3, scope = "arcane" },
+  { level = 4, scope = "arcane" },
+  { level = 5, scope = "arcane" },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
+  { level = 1, name = "Spellcasting", summary = "Advances spells per day, spells known (if applicable), and caster level in an existing arcane spellcasting class at every level (1st–5th)." },
+  { level = 1, name = "Abjurant Armor", summary = "Su (Errata 2007-02): Any abjuration spell you cast that grants an armor or shield bonus to AC increases that bonus by your Abjurant Champion level (does not apply to conjuration spells such as mage armor)." },
+  { level = 1, name = "Extended Abjuration", summary = "Su: Doubles the duration of abjuration spells you cast (as Extend Spell without increasing spell slot level or casting time)." },
+  { level = 2, name = "Swift Abjuration", summary = "Su: Cast abjuration spells up to ceil(class level / 2) level (1st at 2nd, 2nd at 3rd–4th, 3rd at 5th) as a swift action (as Quicken Spell without slot increase)." },
+  { level = 4, name = "Arcane Boost", summary = "Su: Swift action, expend an uncast arcane spell or slot of level S for 1 round to gain one insight bonus: +S attack, +2S weapon damage, +S AC, +S saves, or resistance 5*S to acid/cold/electricity/fire/sonic." },
+  { level = 5, name = "Martial Arcanist", summary = "Ex: Caster level in one chosen arcane class advanced by Abjurant Champion equals your total base attack bonus unless normal caster level is higher." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 1, name = "Abjurant Armor", values = { ac_bonus_increase = "CLASSLEVEL" }, classification = { kind = "supernatural", source = "Complete Mage p.50" } },
+  { at_level = 2, name = "Swift Abjuration", values = { max_spell_level = "floor((CLASSLEVEL+1)/2)" }, classification = { kind = "supernatural", source = "Complete Mage p.50" } },
+]
+
+[[classes]]
+id = "Eldritch Disciple"
+name = "Eldritch Disciple"
+zh_name = "魔契信徒"
+description = "10-level Warlock/Divine dual-progression prestige class advancing 10/10 invocations & eldritch blast, 9/10 divine spellcasting, undead turning, Gift of the Divine Patron, Eldritch Spellweave, and Timeless Body."
+kind = "prestige"
+hit_die = 8
+max_level = 10
+attack = "three_quarter"
+fortitude = "good"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = ["Bluff", "Concentration", "Craft", "Diplomacy", "Heal", "Intimidate", "Knowledge (Arcana)", "Knowledge (Nature)", "Knowledge (Religion)", "Knowledge (The Planes)", "Profession", "Sense Motive", "Spellcraft"]
+page = 53
+requirements = [
+  { skill_ranks = { specs = [{ name = "Knowledge (Religion)", is_type = false, min_ranks = 8 }, { name = "Knowledge (The Planes)", is_type = false, min_ranks = 4 }], min_count = 2 } },
+  { spell_type = { specs = [{ spell_type = "Divine", min_level = 2 }], count = 1 } },
+  { deity_alignment = { allowed = ["CG", "CN", "CE", "NE", "LE"] } },
+  { any = [
+    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Warlock", min_level = 1 } }, { kind = "class", value = { class_id = "Dragonfire Adept", min_level = 1 } }], min_count = 1 } },
+    { special_ability = { prefixes = ["Invocations", "Eldritch Blast"], min_count = 1 } },
+  ] },
+  { any = [
+    { special_ability = { prefixes = ["Turn Undead", "Rebuke Undead", "Turn or Rebuke Undead"], min_count = 1 } },
+    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Cleric", min_level = 1 } }, { kind = "class", value = { class_id = "Paladin", min_level = 4 } }], min_count = 1 } },
+  ] },
+]
+advancement = [
+  { level = 2, scope = "divine" },
+  { level = 3, scope = "divine" },
+  { level = 4, scope = "divine" },
+  { level = 5, scope = "divine" },
+  { level = 6, scope = "divine" },
+  { level = 7, scope = "divine" },
+  { level = 8, scope = "divine" },
+  { level = 9, scope = "divine" },
+  { level = 10, scope = "divine" },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
+  { level = 1, name = "Invocations", summary = "Advances invocations known, invocation caster level, and eldritch blast damage in an existing invocation-using class at every level (1st–10th)." },
+  { level = 1, name = "Turn/Rebuke Undead", summary = "Eldritch Disciple levels stack with existing turning classes to determine Turn or Rebuke Undead level." },
+  { level = 1, name = "Gift of the Divine Patron (1st)", summary = "Su: Choose 1 divine gift (expend 1 turn/rebuke attempt as a swift action): Corrupting Blast (-floor(lvl/2) min -1 next Will save), Damage Reduction (DR floor(lvl/2) min 1/cold iron, stacks, 3+Cha rds), Fearful Glare (30 ft. shaken 1 rd, Will DC 10+lvl+Cha), Fiendish Resistance (evil deity; acid/fire resist 10+lvl, stacks, 3+Cha rds), Healing Blast (non-evil deity; blast heals living targets or damages undead), Protective Aura (good deity; magic circle vs. evil, 3+Cha rds), Strength of Will (+floor(lvl/2) min +1 next save vs. mind-affecting), or Wild Frenzy (chaotic deity; +2 melee/blast hit & dmg, 2*lvl temp HP, 3+Cha rds)." },
+  { level = 2, name = "Spellcasting", summary = "Advances spells per day, spells known (if applicable), and caster level in an existing divine spellcasting class at levels 2nd–10th." },
+  { level = 4, name = "Gift of the Divine Patron (2nd)", summary = "Select a second Gift of the Divine Patron option." },
+  { level = 5, name = "Eldritch Spellweave", summary = "Su, 3 + Cha mod/day (min 1): Apply a known eldritch essence (except greatreach blast or spellblast) to a targeted or touch-attack divine spell of level >= essence level (increases casting time to 1 full-round action, or +1 full round if >=1 round; affects 1 target)." },
+  { level = 7, name = "Gift of the Divine Patron (3rd)", summary = "Select a third Gift of the Divine Patron option." },
+  { level = 10, name = "Gift of the Divine Patron (4th)", summary = "Select a fourth Gift of the Divine Patron option." },
+  { level = 10, name = "Timeless Body", summary = "Ex: Immune to magical aging and future physical ability penalties for aging." },
+]
+
+[[classes]]
+id = "Eldritch Theurge"
+name = "Eldritch Theurge"
+zh_name = "魔契秘术师"
+description = "10-level Warlock/Arcane dual-progression prestige class advancing 10/10 arcane spellcasting and 10/10 invocations & eldritch blast, plus stacking DR/cold iron, Fiendish Resilience, Spellblast, Eldritch Spellweave, and Greatreach Blast."
+kind = "prestige"
+hit_die = 4
+max_level = 10
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = ["Bluff", "Concentration", "Craft", "Intimidate", "Knowledge (Arcana)", "Knowledge (Religion)", "Knowledge (The Planes)", "Profession", "Sense Motive", "Spellcraft", "Use Magic Device"]
+page = 57
+requirements = [
+  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 8 }, { name = "Knowledge (The Planes)", is_type = false, min_ranks = 8 }], min_count = 2 } },
+  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 2 }], count = 1 } },
+  { any = [
+    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Warlock", min_level = 3 } }], min_count = 1 } },
+    { special_ability = { prefixes = ["Eldritch Blast 2d6", "Eldritch Blast 3d6", "Eldritch Blast 4d6", "Eldritch Blast 5d6", "Eldritch Blast"], min_count = 1 } },
+  ] },
+]
+effects = [
+  { phase = "class", action = { action = "modify_formula", target = "DR.cold iron", expression = "floor((ClassLevel_eldritch_20theurge+2)/3)", source = { source = "complete_mage", reason = "Eldritch Theurge Damage Reduction (stacks)" } }, source = { source = "complete_mage", reason = "Eldritch Theurge Damage Reduction" } },
+]
+advancement = [
+  { level = 1, scope = "arcane" },
+  { level = 2, scope = "arcane" },
+  { level = 3, scope = "arcane" },
+  { level = 4, scope = "arcane" },
+  { level = 5, scope = "arcane" },
+  { level = 6, scope = "arcane" },
+  { level = 7, scope = "arcane" },
+  { level = 8, scope = "arcane" },
+  { level = 9, scope = "arcane" },
+  { level = 10, scope = "arcane" },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
+  { level = 1, name = "Spellcasting & Invocations", summary = "Advances spells per day, spells known (if applicable), and CL in an existing arcane class AND invocations known, CL, and eldritch blast in an existing invocation-using class at every level (1st–10th)." },
+  { level = 1, name = "Damage Reduction 1/cold iron", summary = "Su: Gain DR 1/cold iron (stacks with other DR/cold iron); rises to 2/cold iron at 4th, 3/cold iron at 7th, and 4/cold iron at 10th." },
+  { level = 2, name = "Fiendish Resilience 1", summary = "Su, free action 1/day for 2 minutes: Gain fast healing 1 (stacks with other Fiendish Resilience sources)." },
+  { level = 3, name = "Spellblast", summary = "Sp (Lesser Eldritch Essence, equiv. 4th or spell level): Full-round action to place an arcane area spell (<=1 std casting time) on eldritch blast; on hit against primary target, centers area on a corner of target's space (lost on miss)." },
+  { level = 4, name = "Damage Reduction 2/cold iron", summary = "Class DR improves to 2/cold iron." },
+  { level = 5, name = "Eldritch Spellweave", summary = "Su, 3 + Cha mod/day (min 1): Apply a known eldritch essence (except greatreach blast or spellblast) to a targeted or touch-attack arcane spell of level >= essence level (casting time 1 full-round action, or +1 full round if >=1 round; affects 1 target)." },
+  { level = 7, name = "Damage Reduction 3/cold iron", summary = "Class DR improves to 3/cold iron." },
+  { level = 9, name = "Fiendish Resilience 2", summary = "Fiendish Resilience fast healing improves to 2." },
+  { level = 10, name = "Damage Reduction 4/cold iron & Greatreach Blast", summary = "Class DR reaches 4/cold iron. Learn Greatreach Blast (Greater Eldritch Essence, equiv. 5th or spell level): full-round action to deliver a touch-range arcane spell (<=1 std) via eldritch blast hit on primary target." },
+]
+
+[[classes]]
+id = "Enlightened Spirit"
+name = "Enlightened Spirit"
+zh_name = "启迪圣灵"
+description = "10-level good-aligned celestial invocation prestige class granting +5d6 eldritch blast, Spirit/Holy Blast, Aura of Courage & Menace, Spirit Armor, Celestial Flight, Tongues, Transform Magic, and constant Death Ward."
+kind = "prestige"
+hit_die = 6
+max_level = 10
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = ["Bluff", "Concentration", "Craft", "Diplomacy", "Disguise", "Intimidate", "Jump", "Knowledge (Arcana)", "Knowledge (Religion)", "Knowledge (The Planes)", "Profession", "Sense Motive", "Spellcraft", "Use Magic Device"]
+page = 60
+requirements = [
+  { alignment = { allowed = ["LG", "NG", "CG"] } },
+  { skill_ranks = { specs = [{ name = "Knowledge (The Planes)", is_type = false, min_ranks = 8 }], min_count = 1 } },
+  { any = [
+    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Warlock", min_level = 5 } }], min_count = 1 } },
+    { special_ability = { prefixes = ["Eldritch Blast 3d6", "Eldritch Blast 4d6", "Eldritch Blast 5d6", "Eldritch Blast"], min_count = 1 } },
+  ] },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies (stacks class levels with Warlock for invocation caster level only)." },
+  { level = 1, name = "Aura of Courage", summary = "Su: Immune to fear; allies within 10 ft. gain a +4 morale bonus on saves against fear." },
+  { level = 1, name = "Aura of Menace", summary = "Su: Hostile creatures within 5 ft. take -2 on attacks, AC, and saves for 24 hours or until they hit you (Will DC 10 + class level + Cha mod negates; 24-hour immunity once resisted or broken)." },
+  { level = 1, name = "Spirit Blast", summary = "Sp (Lesser Eldritch Essence, equiv. 4th): Eldritch blast deals +1 damage/die against undead and ignores incorporeal miss chance." },
+  { level = 2, name = "Eldritch Blast +1d6 & Spirit Armor +1", summary = "Eldritch blast increases by +1d6 every even level (+5d6 total at 10th); gain +1 sacred bonus to AC (+2 at 6th, +3 at 10th)." },
+  { level = 3, name = "Celestial Flight", summary = "Sp (Lesser Invocation, equiv. 3rd): Fly at base land speed with good maneuverability for 24 hours." },
+  { level = 4, name = "Eldritch Blast +2d6 & Tongues", summary = "Cumulative +2d6 eldritch blast; continuous tongues effect (Su, free action to suppress or resume)." },
+  { level = 5, name = "Energy Resistance 5 & Shape Invocation", summary = "Su: Gain resistance 5 to two chosen energy types from acid, cold, electricity, and fire. Sp: Learn any one least, lesser, or greater blast shape invocation." },
+  { level = 6, name = "Eldritch Blast +3d6 & Spirit Armor +2", summary = "Cumulative +3d6 eldritch blast; Spirit Armor sacred AC bonus rises to +2." },
+  { level = 7, name = "Holy Blast", summary = "Sp (Greater Eldritch Essence, equiv. 6th): Eldritch blast deals +1 damage/die to evil outsiders and subjects struck evil outsiders to dimensional anchor." },
+  { level = 8, name = "Eldritch Blast +4d6", summary = "Cumulative +4d6 eldritch blast." },
+  { level = 9, name = "Transform Magic", summary = "Sp (Greater Invocation, equiv. 6th): Melee touch targeted greater dispel magic (cannot target own invocations); you or an ally within 30 ft. heals 5 HP per spell level dispelled." },
+  { level = 10, name = "Eldritch Blast +5d6, Spirit Armor +3 & Death Ward", summary = "Cumulative +5d6 eldritch blast, +3 sacred AC, and continuous death ward immunity (Su) to death effects, energy drain, and negative energy." },
+]
+
+[[classes]]
+id = "Holy Scourge"
+name = "Holy Scourge"
+zh_name = "神圣天谴者"
+description = "5-level good-aligned arcane evoker prestige class advancing 4/5 arcane spellcasting with Righteous Evocation bonus divine damage, Arcane Smite, and Devoted Arcanist SR penetration against evil foes."
+kind = "prestige"
+hit_die = 6
+max_level = 5
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = ["Concentration", "Craft", "Knowledge (Arcana)", "Knowledge (Religion)", "Knowledge (The Planes)", "Profession", "Spellcraft"]
+page = 64
+requirements = [
+  { alignment = { allowed = ["LG", "NG", "CG"] } },
+  { skill_ranks = { specs = [{ name = "Knowledge (Religion)", is_type = false, min_ranks = 2 }], min_count = 1 } },
+  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 3 }], count = 1 } },
+  { spell_school = { specs = [{ school = "Evocation", min_level = 1 }], count = 3 } },
+]
+advancement = [
+  { level = 2, scope = "arcane" },
+  { level = 3, scope = "arcane" },
+  { level = 4, scope = "arcane" },
+  { level = 5, scope = "arcane" },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency & Code of Conduct", summary = "No new weapon or armor proficiencies. Must oppose evil without using evil methods or lose class features." },
+  { level = 1, name = "Dedicated Spellcaster", summary = "Ex: +1 caster level when casting [Good] spells; prohibited from casting [Evil] spells." },
+  { level = 1, name = "Righteous Evocation (+1/spell level)", summary = "Su: Evocation spells deal +1 divine damage per spell level to evil creatures damaged by the spell (ignores resistance/immunity)." },
+  { level = 2, name = "Spellcasting", summary = "Advances spells per day, spells known (if applicable), and caster level in an existing arcane spellcasting class at levels 2nd–5th." },
+  { level = 2, name = "Arcane Smite 1/day", summary = "Su: Apply Paladin-style smite evil (+Cha mod to attack, +Holy Scourge level to damage, adds [Good] descriptor) to an arcane spell requiring a melee or ranged attack roll." },
+  { level = 3, name = "Devoted Arcanist", summary = "Ex: Add Holy Scourge class level to caster level checks to overcome spell resistance of evil creatures with arcane spells." },
+  { level = 4, name = "Arcane Smite 2/day", summary = "Arcane Smite usable twice per day." },
+  { level = 5, name = "Righteous Evocation (+2/spell level)", summary = "Righteous Evocation bonus divine damage against evil creatures increases to +2 per spell level." },
+]
+
+[[classes]]
+id = "Lyric Thaumaturge"
+name = "Lyric Thaumaturge"
+zh_name = "抒情奇术师"
+description = "10-level Bard prestige class advancing 10/10 Bard spellcasting and Bardic Music uses while adding bonus spell slots (1st–6th), Sorcerer/Wizard Spell Secrets, Captivating Melody, and Sonic Might."
+kind = "prestige"
+hit_die = 6
+max_level = 10
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "good"
+will = "good"
+skill_points = 4
+class_skills = ["Bluff", "Concentration", "Craft", "Decipher Script", "Diplomacy", "Knowledge", "Perform", "Profession", "Sense Motive", "Spellcraft", "Use Magic Device"]
+page = 67
+requirements = [
+  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 6 }, { name = "Spellcraft", is_type = false, min_ranks = 6 }], min_count = 2 } },
+  { skill_ranks = { specs = [{ name = "Perform", is_type = true, min_ranks = 9 }], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Melodic Casting" }], excluded = [], min_count = 1 } },
+  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 2 }], count = 1 } },
+  { any = [
+    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Bard", min_level = 5 } }], min_count = 1 } },
+    { special_ability = { prefixes = ["Bardic Music"], min_count = 1 } },
+  ] },
+]
+advancement = [
+  { level = 1, scope = "arcane" },
+  { level = 2, scope = "arcane" },
+  { level = 3, scope = "arcane" },
+  { level = 4, scope = "arcane" },
+  { level = 5, scope = "arcane" },
+  { level = 6, scope = "arcane" },
+  { level = 7, scope = "arcane" },
+  { level = 8, scope = "arcane" },
+  { level = 9, scope = "arcane" },
+  { level = 10, scope = "arcane" },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
+  { level = 1, name = "Spellcasting & Bardic Music", summary = "Advances Bard spells per day, spells known, and caster level at every level (1st–10th), plus +1 daily Bardic Music use per Lyric Thaumaturge level." },
+  { level = 1, name = "Bonus Spell (1st & 2nd)", summary = "Gain +1 daily 1st-level and +1 daily 2nd-level Bard spell slot once able to cast those levels." },
+  { level = 2, name = "Captivating Melody", summary = "Gain Captivating Melody as a bonus feat." },
+  { level = 3, name = "Spell Secret (1st & 2nd)", summary = "Add one 1st-level and one 2nd-level Sorcerer/Wizard spell to your Bard spells known and class spell list." },
+  { level = 4, name = "Bonus Spell (3rd & 4th)", summary = "Gain +1 daily 3rd-level and +1 daily 4th-level Bard spell slot once able to cast those levels." },
+  { level = 5, name = "Sonic Might", summary = "Sp: Expend 1 Bardic Music use when casting a [Sonic] spell to add +1d6 sonic damage per spell level." },
+  { level = 6, name = "Spell Secret (3rd & 4th)", summary = "Add one 3rd-level and one 4th-level Sorcerer/Wizard spell to your Bard spells known and class spell list." },
+  { level = 7, name = "Bonus Spell (5th)", summary = "Gain +1 daily 5th-level Bard spell slot once able to cast 5th-level Bard spells." },
+  { level = 9, name = "Spell Secret (5th & 6th)", summary = "Add one 5th-level and one 6th-level Sorcerer/Wizard spell to your Bard spells known and class spell list." },
+  { level = 10, name = "Bonus Spell (6th)", summary = "Gain +1 daily 6th-level Bard spell slot once able to cast 6th-level Bard spells." },
+]
+[classes.magic]
+bonus_feats = [
+  { level = 2, feat = "Captivating Melody" },
+]
+
+[[classes]]
+id = "Master Specialist"
+name = "Master Specialist"
+zh_name = "学派宗师"
+description = "10-level Specialist Wizard prestige class advancing 10/10 Wizard spellcasting while granting Skill Focus (Spellcraft), Greater Spell Focus, Expanded Spellbook, +2 specialty CL, and Minor/Moderate/Major School Esoterica."
+kind = "prestige"
+hit_die = 4
+max_level = 10
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = ["Concentration", "Craft", "Decipher Script", "Knowledge", "Profession", "Spellcraft"]
+page = 70
+requirements = [
+  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 5 }, { name = "Spellcraft", is_type = false, min_ranks = 5 }], min_count = 2 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Spell Focus" }], excluded = [], min_count = 1 } },
+  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 2 }], count = 1 } },
+  { class_requirement = { specs = [{ kind = "class", value = { class_id = "Wizard", min_level = 3 } }], min_count = 1 } },
+]
+advancement = [
+  { level = 1, scope = "arcane_prepared" },
+  { level = 2, scope = "arcane_prepared" },
+  { level = 3, scope = "arcane_prepared" },
+  { level = 4, scope = "arcane_prepared" },
+  { level = 5, scope = "arcane_prepared" },
+  { level = 6, scope = "arcane_prepared" },
+  { level = 7, scope = "arcane_prepared" },
+  { level = 8, scope = "arcane_prepared" },
+  { level = 9, scope = "arcane_prepared" },
+  { level = 10, scope = "arcane_prepared" },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency & Spellcasting", summary = "No new proficiencies. Advances Wizard spells per day and caster level at every level (1st–10th)." },
+  { level = 1, name = "Skill Focus (Spellcraft)", summary = "Gain Skill Focus (Spellcraft) as a bonus feat." },
+  { level = 2, name = "Expanded Spellbook (1st)", summary = "Errata 2007-02: Add 1 Wizard spell of your specialty school of any castable level to your spellbook (and again at 5th and 8th)." },
+  { level = 3, name = "Greater Spell Focus", summary = "Gain Greater Spell Focus (specialty school) as a bonus feat." },
+  { level = 4, name = "Minor School Esoterica", summary = "Ex: Gain school benefit — Abjuration (+1/2 class lvl competence on dispel checks), Conjuration (summoned/called creatures gain +CL HP), Divination (concentration divinations linger +1/2 class lvl rounds), Enchantment (targets get no save bonus for threat/attack or opposing nature), Evocation (+1/2 class lvl Concentration when casting evocations), Illusion (+2 DC on Will disbelief illusions), Necromancy (undead allies <=60 ft. gain +class lvl turn resistance and saves for class lvl rounds), Transmutation (dispelled transmutations persist 1 extra round)." },
+  { level = 5, name = "Expanded Spellbook (2nd)", summary = "Add a second bonus specialty-school Wizard spell to your spellbook." },
+  { level = 6, name = "Caster Level Increase +1", summary = "Ex: +1 caster level when casting spells of your specialty school." },
+  { level = 7, name = "Moderate School Esoterica", summary = "Ex (Errata 2007-02: lasts spell level rounds unless noted on casting a specialty spell) — Abjuration (mettle-like negation on partial/half spell saves), Conjuration (+5 effective CL vs. dispel checks), Divination (uncanny dodge for spell duration), Enchantment (reroll failed Will vs. enchantment/mind-affecting), Evocation (resistance 20 to spell's energy descriptor), Illusion (concealment), Necromancy (immunity to ability damage/drain, energy drain, negative levels), Transmutation (reroll failed Fort vs. transmutations)." },
+  { level = 8, name = "Expanded Spellbook (3rd)", summary = "Add a third bonus specialty-school Wizard spell to your spellbook." },
+  { level = 9, name = "Caster Level Increase +2", summary = "Specialty-school caster level bonus increases to +2." },
+  { level = 10, name = "Major School Esoterica", summary = "Ex, 3/day — Abjuration (cast personal or self-centered emanation abjuration as touch), Conjuration (cast 1-std conjuration as swift action), Divination (gain true seeing 5 rounds on casting divination), Enchantment (target saving vs. enchantment saves again 1 round later at +5), Evocation (foes failing save take half initial damage again 1 round later), Illusion (cast illusion stilled, silent, and eschewing materials at +0 level/time), Necromancy (undead allies <=60 ft. gain fast healing 10 for 5 rounds), Transmutation (target saving vs. transmutation takes damage = spell level)." },
+]
+
+[[classes]]
+id = "Nightmare Spinner"
+name = "Nightmare Spinner"
+zh_name = "梦魇织者"
+description = "5-level illusion/fear arcane prestige class granting +1 illusion slot per spell level, fear immunity, Inspire Fear, Nightmare Phantasm, Spirit Chill nonlethal fear damage, Deadly Nightmare, and 4/5 arcane casting."
+kind = "prestige"
+hit_die = 4
+max_level = 5
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 4
+class_skills = ["Bluff", "Concentration", "Decipher Script", "Diplomacy", "Intimidate", "Knowledge", "Profession", "Search", "Sense Motive", "Spellcraft"]
+page = 74
+requirements = [
+  { skill_ranks = { specs = [{ name = "Bluff", is_type = false, min_ranks = 4 }, { name = "Intimidate", is_type = false, min_ranks = 4 }, { name = "Sense Motive", is_type = false, min_ranks = 4 }], min_count = 3 } },
+  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 3 }], count = 1 } },
+  { spell_descriptor = { specs = [{ descriptor = "Fear", min_level = 0 }], count = 1 } },
+  { spell_descriptor = { specs = [{ descriptor = "Mind-Affecting", min_level = 0 }], count = 1 } },
+  { spell_school = { specs = [{ school = "Illusion", min_level = 0 }], count = 1 } },
+]
+advancement = [
+  { level = 2, scope = "arcane" },
+  { level = 3, scope = "arcane" },
+  { level = 4, scope = "arcane" },
+  { level = 5, scope = "arcane" },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
+  { level = 1, name = "Bonus Spells", summary = "Ex: Prepare or spontaneously cast +1 extra Illusion spell per spell level each day (stacks with Illusionist specialist bonus slots)." },
+  { level = 1, name = "Immunity to Fear", summary = "Su: Immune to all fear effects." },
+  { level = 1, name = "Inspire Fear", summary = "Su, 3 + Cha mod/day, 1 std, 30 ft.: Living target is shaken for class level rounds (Will DC 10 + class level + Cha mod halves duration; does not stack)." },
+  { level = 2, name = "Spellcasting", summary = "Advances spells per day, spells known (if applicable), and caster level in an existing arcane spellcasting class at levels 2nd–5th." },
+  { level = 2, name = "Nightmare Phantasm", summary = "Su, 3 + Cha mod/day, free action when casting a figment or glamer: Adds phantasm quality; any foe attempting Will disbelief is shaken for 1 round (no save; max 1/24 hours per creature)." },
+  { level = 3, name = "Spirit Chill", summary = "Su: Any creature affected by a fear effect you cause also takes 1d6 nonlethal damage if shaken, 2d6 if frightened, or 3d6 if panicked." },
+  { level = 5, name = "Deadly Nightmare", summary = "Su, 3/day, 1 std, 30 ft. [Mind-Affecting, Fear, Death]: One living target with HD <= 2 * character level must pass Will DC 10 + class level + Cha mod or die of fright (panicked 1 round on successful save)." },
+]
+
+[[classes]]
+id = "Ultimate Magus"
+name = "Ultimate Magus"
+zh_name = "终极魔导"
+description = "10-level Prepared/Spontaneous Arcane dual-progression prestige class advancing both casting tracks at 7 levels and lowest-CL track at 3 levels, plus +4 Arcane Spell Power, Expanded Spell Knowledge, Augmented Casting, and 2 bonus Metamagic feats."
+kind = "prestige"
+hit_die = 4
+max_level = 10
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = ["Concentration", "Craft", "Decipher Script", "Knowledge", "Profession", "Spellcraft", "Use Magic Device"]
+page = 77
+requirements = [
+  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 4 }, { name = "Spellcraft", is_type = false, min_ranks = 8 }], min_count = 2 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "type", value = "Metamagic" }], excluded = [], min_count = 1 } },
+  { has_spellbook = {} },
+  { casting_type_is = { prepared = false } },
+  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 2 }], count = 1 } },
+]
+feat_pools = [
+  { id = "ultimate_magus_bonus", name = "Ultimate Magus Bonus Metamagic Feat", levels = [5, 9], allowed_types = ["Metamagic"] }
+]
+advancement = [
+  { level = 1, scope = "arcane" },
+  { level = 2, scope = "arcane_prepared" },
+  { level = 2, scope = "arcane_spontaneous" },
+  { level = 3, scope = "arcane_prepared" },
+  { level = 3, scope = "arcane_spontaneous" },
+  { level = 4, scope = "arcane" },
+  { level = 5, scope = "arcane_prepared" },
+  { level = 5, scope = "arcane_spontaneous" },
+  { level = 6, scope = "arcane_prepared" },
+  { level = 6, scope = "arcane_spontaneous" },
+  { level = 7, scope = "arcane" },
+  { level = 8, scope = "arcane_prepared" },
+  { level = 8, scope = "arcane_spontaneous" },
+  { level = 9, scope = "arcane_prepared" },
+  { level = 9, scope = "arcane_spontaneous" },
+  { level = 10, scope = "arcane_prepared" },
+  { level = 10, scope = "arcane_spontaneous" },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
+  { level = 1, name = "Spellcasting", summary = "At 1st, 4th, and 7th level, advances your existing arcane class with the lowest caster level (your choice on a tie). At 2nd, 3rd, 5th, 6th, 8th, 9th, and 10th level, advances BOTH an existing prepared spellbook arcane class and an existing spontaneous arcane class." },
+  { level = 1, name = "Arcane Spell Power +1", summary = "Ex: +1 caster level for all arcane spells (+2 at 4th, +3 at 7th, +4 at 10th)." },
+  { level = 2, name = "Expanded Spell Knowledge (1st)", summary = "Ex: Copy one spell from your spellbook into your spontaneous arcane spells known (max 1st-level at 2nd, 2nd-level at 4th, 3rd-level at 6th, 4th-level at 8th, 5th-level at 10th)." },
+  { level = 3, name = "Augmented Casting", summary = "Su, 3 + floor(class level / 2)/day: Sacrifice a spell/slot from one arcane class (slot level >= metamagic adjustment) to apply a known metamagic feat to an unaugmented spell of your other arcane class (max target spell level = floor(class level / 2))." },
+  { level = 4, name = "Arcane Spell Power +2 & Expanded Spell Knowledge (2nd)", summary = "Arcane CL bonus rises to +2; add up to a 2nd-level spellbook spell to spontaneous spells known." },
+  { level = 5, name = "Bonus Feat (1st)", summary = "Select a bonus Metamagic feat." },
+  { level = 6, name = "Expanded Spell Knowledge (3rd)", summary = "Add up to a 3rd-level spellbook spell to spontaneous spells known." },
+  { level = 7, name = "Arcane Spell Power +3", summary = "Arcane CL bonus rises to +3." },
+  { level = 8, name = "Expanded Spell Knowledge (4th)", summary = "Add up to a 4th-level spellbook spell to spontaneous spells known." },
+  { level = 9, name = "Bonus Feat (2nd)", summary = "Select a second bonus Metamagic feat." },
+  { level = 10, name = "Arcane Spell Power +4 & Expanded Spell Knowledge (5th)", summary = "Arcane CL bonus reaches +4; add up to a 5th-level spellbook spell to spontaneous spells known." },
+]
+
+[[classes]]
+id = "Unseen Seer"
+name = "Unseen Seer"
+zh_name = "无形先知"
+description = "10-level stealth/divination arcane prestige class with 3/4 BAB, 6 skill pts/lvl, 10/10 arcane spellcasting, +4d6 precision Damage Bonus, Silent Spell, off-list Divination Advanced Learning, Divination Spell Power, and Guarded Mind."
+kind = "prestige"
+hit_die = 4
+max_level = 10
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 6
+class_skills = ["Bluff", "Concentration", "Decipher Script", "Diplomacy", "Disguise", "Forgery", "Gather Information", "Hide", "Knowledge", "Listen", "Move Silently", "Profession", "Search", "Sense Motive", "Spellcraft", "Spot"]
+page = 81
+requirements = [
+  { skill_ranks = { specs = [{ name = "Hide", is_type = false, min_ranks = 8 }, { name = "Search", is_type = false, min_ranks = 8 }, { name = "Sense Motive", is_type = false, min_ranks = 4 }, { name = "Spellcraft", is_type = false, min_ranks = 4 }, { name = "Spot", is_type = false, min_ranks = 8 }], min_count = 5 } },
+  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 1 }], count = 1 } },
+  { spell_school = { specs = [{ school = "Divination", min_level = 1 }], count = 2 } },
+]
+advancement = [
+  { level = 1, scope = "arcane" },
+  { level = 2, scope = "arcane" },
+  { level = 3, scope = "arcane" },
+  { level = 4, scope = "arcane" },
+  { level = 5, scope = "arcane" },
+  { level = 6, scope = "arcane" },
+  { level = 7, scope = "arcane" },
+  { level = 8, scope = "arcane" },
+  { level = 9, scope = "arcane" },
+  { level = 10, scope = "arcane" },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency & Spellcasting", summary = "No new proficiencies. Advances spells per day, spells known (if applicable), and caster level in an existing arcane class at every level (1st–10th)." },
+  { level = 1, name = "Damage Bonus +1d6", summary = "Increases existing sneak attack, skirmish, or sudden strike damage by +1d6 (+2d6 at 4th, +3d6 at 7th, +4d6 at 10th; does not grant the base precision feature if absent)." },
+  { level = 2, name = "Advanced Learning (1st) & Silent Spell", summary = "Ex: Add 1 Divination spell from any class spell list (up to max castable arcane level) to your spellbook or spells known (and again at 5th and 8th). Gain Silent Spell as a bonus feat." },
+  { level = 3, name = "Divination Spell Power +1/-1", summary = "Ex: +1 caster level for arcane divination spells and -1 caster level for non-divination arcane spells (+2/-2 at 6th, +3/-3 at 9th)." },
+  { level = 4, name = "Damage Bonus +2d6", summary = "Precision damage increase rises to +2d6." },
+  { level = 5, name = "Advanced Learning (2nd) & Guarded Mind", summary = "Learn a 2nd off-list Divination spell. Su: Continuous nondetection with effective caster level equal to character level." },
+  { level = 6, name = "Divination Spell Power +2/-2", summary = "Arcane divination CL bonus rises to +2; non-divination arcane CL penalty becomes -2." },
+  { level = 7, name = "Damage Bonus +3d6", summary = "Precision damage increase rises to +3d6." },
+  { level = 8, name = "Advanced Learning (3rd)", summary = "Learn a 3rd off-list Divination spell." },
+  { level = 9, name = "Divination Spell Power +3/-3", summary = "Arcane divination CL bonus rises to +3; non-divination arcane CL penalty becomes -3." },
+  { level = 10, name = "Damage Bonus +4d6", summary = "Precision damage increase reaches +4d6." },
+]
+[classes.magic]
+bonus_feats = [
+  { level = 2, feat = "Silent Spell" },
+]
+advanced_learning = { levels = [2, 5, 8], lists = ["Bard", "Cleric", "Druid", "Paladin", "Ranger", "Sorcerer", "Wizard"], schools = ["Divination"] }
+
+[[classes]]
+id = "Wild Soul"
+name = "Wild Soul"
+zh_name = "荒野之魂"
+description = "10-level fey-aligned arcane prestige class advancing 9/10 arcane spellcasting while granting Seelie/Unseelie Spontaneous Spells (1st–9th), Summon Seelie Ally 3/day, and cumulative Seelie Bond buffs."
+kind = "prestige"
+hit_die = 4
+max_level = 10
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = ["Concentration", "Craft", "Diplomacy", "Knowledge (Arcana)", "Knowledge (Nature)", "Knowledge (The Planes)", "Spellcraft"]
+page = 84
+requirements = [
+  { not = { alignment = { allowed = ["LG", "LN", "LE"] } } },
+  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 8 }, { name = "Knowledge (Nature)", is_type = false, min_ranks = 4 }], min_count = 2 } },
+  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 2 }], count = 1 } },
+]
+advancement = [
+  { level = 2, scope = "arcane" },
+  { level = 3, scope = "arcane" },
+  { level = 4, scope = "arcane" },
+  { level = 5, scope = "arcane" },
+  { level = 6, scope = "arcane" },
+  { level = 7, scope = "arcane" },
+  { level = 8, scope = "arcane" },
+  { level = 9, scope = "arcane" },
+  { level = 10, scope = "arcane" },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
+  { level = 1, name = "Seelie Courtier", summary = "Ex: Choose Seelie (non-evil) or Unseelie (non-good) court; gain +Wild Soul level bonus on Bluff, Diplomacy, and Intimidate checks made to influence fey and magical beasts." },
+  { level = 1, name = "Spontaneous Spells", summary = "Sacrifice a prepared arcane spell or arcane slot to cast court spells of equal/lower unlocked tier (1st–3rd at L1, +1 tier/lvl to 9th at L7) — Seelie: 1 remove fear, 2 Tasha's hideous laughter, 3 invisibility sphere, 4 break enchantment, 5 baleful polymorph, 6 true seeing, 7 prismatic spray, 8 sympathy, 9 time stop; Unseelie: 1 lesser confusion, 2 detect thoughts, 3 poison, 4 bestow curse, 5 endless slumber, 6 mass suggestion, 7 waves of exhaustion, 8 horrid wilting, 9 wail of the banshee." },
+  { level = 2, name = "Spellcasting", summary = "Advances spells per day, spells known (if applicable), and caster level in an existing arcane class at levels 2nd–10th." },
+  { level = 2, name = "Summon Seelie Ally 3/day & Seelie Bond (Sleep Immunity)", summary = "Sp, 3/day (CL = character level): Summon fey/magical beast allies from court tiers (and add them to summon monster IV–VIII). Su: While a summoned court ally lives, gain immunity to magic and nonmagical sleep." },
+  { level = 4, name = "Seelie Bond (+2 Saves vs. Enchantment)", summary = "While Seelie Bond is active, gain an untyped +2 bonus on saves against enchantment spells and effects." },
+  { level = 6, name = "Seelie Bond (+10 ft. Land Speed)", summary = "While Seelie Bond is active, base land speed increases by +10 ft." },
+  { level = 8, name = "Seelie Bond (+1 Illusion DC)", summary = "While Seelie Bond is active, +1 save DC on illusion spells you cast." },
+  { level = 10, name = "Seelie Bond (+1 Enchantment DC)", summary = "While Seelie Bond is active, +1 save DC on enchantment spells you cast." },
+]

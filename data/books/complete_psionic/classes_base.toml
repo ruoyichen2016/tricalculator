@@ -1,0 +1,302 @@
+format = "gladius.module"
+
+# ==============================================================================
+# Complete Psionic Base Classes (Chapter 1, pp. 5–16) & Erudite (Chapter 6, pp. 153–156)
+# ==============================================================================
+
+[[classes]]
+id = "Ardent"
+name = "Ardent"
+zh_name = "热诚使"
+description = "20-level Wisdom-based philosophical psionic manifester who assumes 2 primary mantles at 1st level and 4 secondary mantles across levels 2–15, learning mantle powers up to 9th level gated by manifester level."
+kind = "base"
+psionic = true
+hit_die = 6
+max_level = 20
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = [
+  "Autohypnosis",
+  "Concentration",
+  "Craft",
+  "Diplomacy",
+  "Heal",
+  "Knowledge (Arcana)",
+  "Knowledge (Architecture and Engineering)",
+  "Knowledge (Dungeoneering)",
+  "Knowledge (Geography)",
+  "Knowledge (History)",
+  "Knowledge (Local)",
+  "Knowledge (Nature)",
+  "Knowledge (Nobility and Royalty)",
+  "Knowledge (Psionics)",
+  "Knowledge (Religion)",
+  "Knowledge (The Planes)",
+  "Profession",
+  "Psicraft",
+]
+page = 5
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Proficient with all simple weapons, light/medium/heavy armor, and shields (except tower shields)." },
+  { level = 1, name = "Power Points/Day & Powers Known", summary = "Wis-based psionic manifesting (base PP 2 at 1st to 343 at 20th; save DC 10 + power level + Wis mod; min Wis 10 + power level). Starts with two 1st-level mantle powers and learns +1 mantle power per class level (21 at 20th); can select any mantle power whose PP cost <= manifester level." },
+  { level = 1, name = "Assume Primary Psionic Mantles (2)", summary = "Select 2 primary psionic mantles from the 30 philosophical mantles (Chaos, Communication, Conflict, Consumption, Corruption and Madness, Creation, Death, Deception, Destruction, Elements, Energy, Evil, Fate, Force, Freedom, Good, Guardian, Justice, Knowledge, Law, Life, Light and Darkness, Magic, Mental Power, Natural World, Pain and Suffering, Physical Power, The Planes, Repose, Time); gain each chosen mantle's granted ability and power list access." },
+  { level = 2, name = "Assume Secondary Psionic Mantle (1st)", summary = "Assume 1st secondary psionic mantle (3 mantles total); total powers known in any secondary mantle cannot exceed powers known in either primary mantle." },
+  { level = 5, name = "Assume Secondary Psionic Mantle (2nd)", summary = "Assume 2nd secondary psionic mantle (4 mantles total)." },
+  { level = 10, name = "Assume Secondary Psionic Mantle (3rd)", summary = "Assume 3rd secondary psionic mantle (5 mantles total)." },
+  { level = 15, name = "Assume Secondary Psionic Mantle (4th)", summary = "Assume 4th secondary psionic mantle (6 mantles total)." },
+]
+[classes.magic]
+proficiencies = [
+  { level = 1, weapon_groups = ["Simple"], weapons = [], armor = ["light", "medium", "heavy"], shields = ["buckler", "light", "heavy"] },
+]
+feature_values = [
+  { at_level = 1, name = "Assume Psionic Mantle", values = { total_mantles = "2 + if(CLASSLEVEL>=2,1,0) + if(CLASSLEVEL>=5,1,0) + if(CLASSLEVEL>=10,1,0) + if(CLASSLEVEL>=15,1,0)" }, classification = { kind = "supernatural", source = "CPsi p.7" } },
+]
+[classes.magic.psionic]
+ability = "WIS"
+repertoire_mode = "mantle"
+power_points_by_level = { "1" = 2, "2" = 6, "3" = 11, "4" = 17, "5" = 25, "6" = 35, "7" = 46, "8" = 58, "9" = 72, "10" = 88, "11" = 106, "12" = 126, "13" = 147, "14" = 170, "15" = 195, "16" = 221, "17" = 250, "18" = 280, "19" = 311, "20" = 343 }
+powers_known_by_level = { "1" = 2, "2" = 3, "3" = 4, "4" = 5, "5" = 6, "6" = 7, "7" = 8, "8" = 9, "9" = 10, "10" = 11, "11" = 12, "12" = 13, "13" = 14, "14" = 15, "15" = 16, "16" = 17, "17" = 18, "18" = 19, "19" = 20, "20" = 21 }
+max_power_level_by_level = { "1" = 1, "2" = 1, "3" = 2, "4" = 2, "5" = 3, "6" = 3, "7" = 4, "8" = 4, "9" = 5, "10" = 5, "11" = 6, "12" = 6, "13" = 7, "14" = 7, "15" = 8, "16" = 8, "17" = 9, "18" = 9, "19" = 9, "20" = 9 }
+
+[[classes]]
+id = "Divine Mind"
+name = "Divine Mind"
+zh_name = "神圣心魂"
+description = "20-level martial/psionic champion of a deity projecting scaling Psychic Auras (5–50 ft., up to 3 active), Divine Grace (+Cha to saves), 3 deity-linked Psionic Mantles, and Wisdom-based manifesting (1st–6th level) from 5th level."
+kind = "base"
+psionic = true
+hit_die = 10
+max_level = 20
+attack = "three_quarter"
+fortitude = "good"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = [
+  "Autohypnosis",
+  "Climb",
+  "Concentration",
+  "Craft",
+  "Jump",
+  "Knowledge (Psionics)",
+  "Knowledge (Religion)",
+  "Profession",
+  "Psicraft",
+  "Ride",
+  "Swim",
+]
+page = 9
+effects = [
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Divine Mind", min_level = 4 } }], min_count = 1 } }, action = { action = "modify_formula", target = "SAVE.ALL", operation = "add", expression = "max(CHA, 0)", bonus_type = "Untyped", source = { source = "complete_psionic", reason = "Divine Mind Divine Grace (+Cha to saves)" } }, source = { source = "complete_psionic", reason = "Divine Mind Divine Grace" } },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Proficient with all simple and martial weapons, light/medium/heavy armor, and shields (except tower shields)." },
+  { level = 1, name = "Wild Talent", summary = "Gain Wild Talent as a bonus feat (+2 power points, enabling psionic focus and mantle abilities at 1st level)." },
+  { level = 1, name = "Psychic Aura (1 Active, 5 ft. -> 50 ft.)", summary = "Project a supernatural aura (radius = floor((CL+1)/2) * 5 ft., from 5 ft. at 1st to 50 ft. at 19th); choose Attack (+1 + floor(CL/5) morale to attack/damage), Defense (+1 + floor(CL/5) morale to AC), Perception (+2 + floor(CL/5) morale to Initiative/Listen/Spot), or an acquired Mantle's psychic aura (1 hour meditation to switch before 8th level)." },
+  { level = 1, name = "First Mantle", summary = "Adopt 1 psionic mantle assigned to patron deity (gain granted ability, psychic aura option, and item trigger access; alignment must remain within one step of deity)." },
+  { level = 4, name = "Divine Grace", summary = "Add Charisma bonus (if positive) to all Fortitude, Reflex, and Will saving throws (Su)." },
+  { level = 5, name = "Psionic Manifesting", summary = "Unlock Wisdom-based psionic manifesting from chosen mantles (ML = CL - 4; base PP 4 at 5th to 62 at 20th plus Wis bonus PP; 1st–6th-level powers, up to 9 powers known at 20th)." },
+  { level = 6, name = "Second Mantle", summary = "Adopt a 2nd psionic mantle from patron deity's list." },
+  { level = 8, name = "Change Aura (Standard Action)", summary = "Switch active psychic aura(s) as a standard action (Ex)." },
+  { level = 10, name = "Dual Psychic Aura", summary = "Maintain 2 psychic auras simultaneously." },
+  { level = 12, name = "Third Mantle", summary = "Adopt a 3rd and final psionic mantle from patron deity's list." },
+  { level = 14, name = "Change Aura (Move Action)", summary = "Switch active psychic aura(s) as a move action (Ex)." },
+  { level = 18, name = "Change Aura (Swift Action)", summary = "Switch active psychic aura(s) as a swift action (Ex)." },
+  { level = 20, name = "Triple Psychic Aura", summary = "Maintain 3 psychic auras simultaneously." },
+]
+[classes.magic]
+proficiencies = [
+  { level = 1, weapon_groups = ["Simple", "Martial"], weapons = [], armor = ["light", "medium", "heavy"], shields = ["buckler", "light", "heavy"] },
+]
+bonus_feats = [
+  { level = 1, feat = "Wild Talent" },
+]
+feature_values = [
+  { at_level = 1, name = "Psychic Aura", values = { radius_feet = "floor((CLASSLEVEL+1)/2)*5", active_auras = "1 + if(CLASSLEVEL>=10,1,0) + if(CLASSLEVEL>=20,1,0)", basic_bonus = "1 + floor(CLASSLEVEL/5)" }, classification = { kind = "supernatural", source = "CPsi p.10" } },
+  { at_level = 4, name = "Divine Grace", values = { save_bonus = "max(CHA,0)" }, classification = { kind = "supernatural", source = "CPsi p.12" } },
+  { at_level = 8, name = "Change Aura", values = { tier = "1 + if(CLASSLEVEL>=14,1,0) + if(CLASSLEVEL>=18,1,0)" }, classification = { kind = "extraordinary", source = "CPsi p.12" } },
+]
+[classes.magic.psionic]
+ability = "WIS"
+repertoire_mode = "mantle"
+manifester_level_offset = 4
+bonus_pp_wild_talent = true
+power_points_by_level = { "1" = 0, "2" = 0, "3" = 0, "4" = 0, "5" = 4, "6" = 6, "7" = 8, "8" = 10, "9" = 12, "10" = 14, "11" = 18, "12" = 22, "13" = 26, "14" = 30, "15" = 35, "16" = 40, "17" = 45, "18" = 50, "19" = 55, "20" = 62 }
+powers_known_by_level = { "1" = 0, "2" = 0, "3" = 0, "4" = 0, "5" = 1, "6" = 2, "7" = 2, "8" = 3, "9" = 3, "10" = 4, "11" = 4, "12" = 5, "13" = 5, "14" = 6, "15" = 6, "16" = 7, "17" = 7, "18" = 8, "19" = 8, "20" = 9 }
+max_power_level_by_level = { "1" = 0, "2" = 0, "3" = 0, "4" = 0, "5" = 1, "6" = 1, "7" = 1, "8" = 2, "9" = 2, "10" = 2, "11" = 3, "12" = 3, "13" = 3, "14" = 4, "15" = 4, "16" = 4, "17" = 5, "18" = 5, "19" = 5, "20" = 6 }
+
+[[classes]]
+id = "Lurk"
+name = "Lurk"
+zh_name = "潜伏者"
+description = "20-level stealth psionic skirmisher with Intelligence-based 1st–6th-level manifesting, swift-action Lurk Augments, focused Psionic Sneak Attack (+4d6), Initiative Boost (+Int), Evasion, and Slippery Mind."
+kind = "base"
+psionic = true
+hit_die = 6
+max_level = 20
+attack = "three_quarter"
+fortitude = "poor"
+reflex = "good"
+will = "good"
+skill_points = 4
+class_skills = [
+  "Autohypnosis",
+  "Bluff",
+  "Climb",
+  "Concentration",
+  "Craft",
+  "Disguise",
+  "Escape Artist",
+  "Hide",
+  "Jump",
+  "Knowledge (Psionics)",
+  "Listen",
+  "Move Silently",
+  "Profession",
+  "Psicraft",
+  "Sleight of Hand",
+  "Spot",
+  "Swim",
+  "Tumble",
+  "Use Psionic Device",
+]
+page = 13
+effects = [
+  { phase = "class", action = { action = "declare_variable", name = "PsionicSneakAttackDice", initial = { numerator = 0, denominator = 1 } }, source = { source = "complete_psionic", reason = "Lurk Psionic Sneak Attack dice" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Lurk", min_level = 2 } }], min_count = 1 } }, action = { action = "modify_variable", names = ["PsionicSneakAttackDice"], expression = "floor((ClassLevel_lurk+3)/5)", source = { source = "complete_psionic", reason = "Lurk Psionic Sneak Attack (+1d6 at 2, 7, 12, 17)" } }, source = { source = "complete_psionic", reason = "Lurk Psionic Sneak Attack" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Lurk", min_level = 6 } }], min_count = 1 } }, action = { action = "modify_formula", target = "COMBAT.INITIATIVE", operation = "add", expression = "max(INT, 0)", bonus_type = "Untyped", source = { source = "complete_psionic", reason = "Lurk Initiative Boost (+Int)" } }, source = { source = "complete_psionic", reason = "Lurk Initiative Boost" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Lurk", min_level = 9 } }], min_count = 1 } }, action = { action = "grant_special_ability", name = "Evasion" }, source = { source = "complete_psionic", reason = "Lurk 9th-level Evasion" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Lurk", min_level = 15 } }], min_count = 1 } }, action = { action = "grant_special_ability", name = "Slippery Mind" }, source = { source = "complete_psionic", reason = "Lurk 15th-level Slippery Mind" } },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Proficient with all simple and martial weapons, light armor, and shields (except tower shields)." },
+  { level = 1, name = "Power Points/Day & Powers Known", summary = "Int-based psionic manifesting from the Lurk power list (base PP 1 at 1st to 127 at 20th; 1 power known/level up to 20 at 20th; max power level 1st at 1st, +1 every 3 levels to 6th at 16th)." },
+  { level = 1, name = "Lurk Augment (1st-Level Tier)", summary = "Swift action (CL + Int mod uses/day; max PP spent = Lurk level; lasts 1 round or next melee attack): unlock Additional Sneak Attack (+1d6, +1d6/2 PP) and Unfocusing Strike (Will DC 10 + Int mod + 1/2 PP or lose psionic focus)." },
+  { level = 2, name = "Psionic Sneak Attack +1d6", summary = "Deal +1d6 precision damage while psionically focused when target is flanked or denied Dex to AC (stacks with Sneak Attack)." },
+  { level = 3, name = "Lurk Augment (3rd-Level Tier)", summary = "Unlock Solid Strike (+2 dmg, +1/PP) and Stunning Attack (Fort DC 10 + Int mod + 1/2 PP or stunned 1 round)." },
+  { level = 5, name = "Lurk Augment (5th-Level Tier)", summary = "Unlock Ignore Concealment (negate concealment/total concealment miss chance) and Mental Assault (2 Int or Wis dmg, +1/2 PP)." },
+  { level = 6, name = "Initiative Boost", summary = "Add Intelligence bonus (if positive) to initiative checks (Ex)." },
+  { level = 7, name = "Psionic Sneak Attack +2d6", summary = "Focused Psionic Sneak Attack increases to +2d6." },
+  { level = 8, name = "Lurk Augment (8th-Level Tier)", summary = "Unlock Deceptive Strike (deny target Dex to AC; beats Uncanny Dodge if Lurk level >= rogue level + 4) and Sneak Attack Undead." },
+  { level = 9, name = "Evasion", summary = "Take no damage instead of half on successful Reflex saves in light or no armor (Ex)." },
+  { level = 10, name = "Dual Lurk Augment", summary = "Apply 2 lurk augments in a single swift action (counts as 2 daily uses; combined PP <= ML)." },
+  { level = 11, name = "Lurk Augment (11th-Level Tier)", summary = "Unlock Ghost Touch, Power Drain (steal PP = 1/2 damage dealt until end of next turn), and Aligned Attack (good or evil vs. DR)." },
+  { level = 12, name = "Psionic Sneak Attack +3d6", summary = "Focused Psionic Sneak Attack increases to +3d6." },
+  { level = 14, name = "Lurk Augment (14th-Level Tier)", summary = "Unlock Sneak Attack Constructs and Stygian Weapon (1d4 negative levels for 1 round, +1 round/4 PP)." },
+  { level = 15, name = "Slippery Mind", summary = "Reroll a failed enchantment saving throw 1 round later at the same DC (Ex)." },
+  { level = 17, name = "Psionic Sneak Attack +4d6 & Lurk Augment (17th-Level Tier)", summary = "Psionic Sneak Attack rises to +4d6; unlock Planar Attack (+2d6 dmg vs. good or evil, +1d6/PP) and Synaptic Disconnect (Will DC 10 + Int mod + 1/2 PP or block spells/powers/SLAs/PLAs for 1 round)." },
+  { level = 18, name = "Triple Lurk Augment", summary = "Apply 3 lurk augments in a single swift action (counts as 3 daily uses; combined PP <= ML)." },
+  { level = 20, name = "Lurk Augment (20th-Level Tier: Greater Power Drain)", summary = "Unlock Greater Power Drain (steal PP equal to full damage dealt until end of next turn)." },
+]
+[classes.magic]
+proficiencies = [
+  { level = 1, weapon_groups = ["Simple", "Martial"], weapons = [], armor = ["light"], shields = ["buckler", "light", "heavy"] },
+]
+feature_values = [
+  { at_level = 1, name = "Lurk Augment", values = { max_simultaneous = "1 + if(CLASSLEVEL>=10,1,0) + if(CLASSLEVEL>=18,1,0)" }, daily_uses = "CLASSLEVEL + max(INT,0)", classification = { kind = "extraordinary", source = "CPsi p.14" } },
+  { at_level = 2, name = "Psionic Sneak Attack", values = { dice_d6 = "floor((CLASSLEVEL+3)/5)" }, classification = { kind = "extraordinary", source = "CPsi p.16" } },
+  { at_level = 6, name = "Initiative Boost", values = { bonus = "max(INT,0)" }, classification = { kind = "extraordinary", source = "CPsi p.16" } },
+]
+[classes.magic.psionic]
+ability = "INT"
+repertoire_mode = "known_list"
+power_points_by_level = { "1" = 1, "2" = 2, "3" = 3, "4" = 5, "5" = 7, "6" = 11, "7" = 15, "8" = 19, "9" = 23, "10" = 27, "11" = 35, "12" = 43, "13" = 51, "14" = 59, "15" = 67, "16" = 79, "17" = 91, "18" = 103, "19" = 115, "20" = 127 }
+powers_known_by_level = { "1" = 1, "2" = 2, "3" = 3, "4" = 4, "5" = 5, "6" = 6, "7" = 7, "8" = 8, "9" = 9, "10" = 10, "11" = 11, "12" = 12, "13" = 13, "14" = 14, "15" = 15, "16" = 16, "17" = 17, "18" = 18, "19" = 19, "20" = 20 }
+max_power_level_by_level = { "1" = 1, "2" = 1, "3" = 1, "4" = 2, "5" = 2, "6" = 2, "7" = 3, "8" = 3, "9" = 3, "10" = 4, "11" = 4, "12" = 4, "13" = 5, "14" = 5, "15" = 5, "16" = 6, "17" = 6, "18" = 6, "19" = 6, "20" = 6 }
+
+[[classes]]
+id = "Erudite"
+name = "Erudite"
+zh_name = "博学者"
+description = "20-level Intelligence-based scholarly psion variant building an expandable repertoire of psion/wilder powers (plus studied power stones and minds) while limited to 1–11 unique powers per day, granting Psicrystal Affinity and 5 bonus psionic feats."
+kind = "base"
+psionic = true
+hit_die = 4
+max_level = 20
+attack = "half"
+fortitude = "poor"
+reflex = "poor"
+will = "good"
+skill_points = 2
+class_skills = [
+  "Concentration",
+  "Craft",
+  "Decipher Script",
+  "Gather Information",
+  "Knowledge (Arcana)",
+  "Knowledge (Architecture and Engineering)",
+  "Knowledge (Dungeoneering)",
+  "Knowledge (Geography)",
+  "Knowledge (History)",
+  "Knowledge (Local)",
+  "Knowledge (Nature)",
+  "Knowledge (Nobility and Royalty)",
+  "Knowledge (Psionics)",
+  "Knowledge (Religion)",
+  "Knowledge (The Planes)",
+  "Profession",
+  "Psicraft",
+]
+page = 153
+feat_pools = [
+  { id = "EruditeBonusFeat", name = "Erudite Bonus Feat", levels = [1, 5, 10, 15, 20], allowed_types = ["Psionic", "Metapsionic", "ItemCreation", "PsionicItemCreation"] },
+]
+features = [
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Proficient with club, dagger, heavy crossbow, light crossbow, quarterstaff, and shortspear; no armor or shield proficiency." },
+  { level = 1, name = "Power Points/Day & Unique Powers per Day", summary = "Int-based manifesting (base PP 2 at 1st to 343 at 20th; save DC 10 + power level + Int mod). Can manifest a limited number of unique powers from repertoire per day (Table 6-6: 1 at 1st, 2 at 2nd–3rd, +1 every even level up to 11 unique powers/day at 20th), repeating those unique powers freely while PP remain." },
+  { level = 1, name = "Powers Discovered (Repertoire)", summary = "Begin with 2 + Int bonus 1st-level psion/wilder powers; discover +2 powers/level up to max power level (1st–9th), and record extra powers from power stones or willing/unconscious minds (Psicraft DC 15 + power level, 8 hours, 20 XP x power level; discipline-only powers require max power level >= power level + 1)." },
+  { level = 1, name = "Psicrystal Affinity", summary = "Gain Psicrystal Affinity as a bonus feat at 1st level." },
+  { level = 1, anchor = "erudite_bonus_feat_1", name = "Bonus Feat (1st)", summary = "Select a bonus Psionic, Metapsionic, or Psionic Item Creation feat." },
+  { level = 5, name = "Bonus Feat (5th)", summary = "Select a bonus Psionic, Metapsionic, or Psionic Item Creation feat." },
+  { level = 10, name = "Bonus Feat (10th)", summary = "Select a bonus Psionic, Metapsionic, or Psionic Item Creation feat." },
+  { level = 15, name = "Bonus Feat (15th)", summary = "Select a bonus Psionic, Metapsionic, or Psionic Item Creation feat." },
+  { level = 20, name = "Bonus Feat (20th)", summary = "Select a bonus Psionic, Metapsionic, or Psionic Item Creation feat." },
+]
+[classes.magic]
+proficiencies = [
+  { level = 1, weapon_groups = [], weapons = ["Club", "Dagger", "Heavy Crossbow", "Light Crossbow", "Quarterstaff", "Shortspear"], armor = [], shields = [] },
+]
+bonus_feats = [
+  { level = 1, feat = "Psicrystal Affinity" },
+]
+feature_values = [
+  { at_level = 1, name = "Unique Powers per Day", values = { unique_powers = "1 + floor(CLASSLEVEL/2)" }, classification = { kind = "extraordinary", source = "CPsi p.154" } },
+]
+[classes.magic.psionic]
+ability = "INT"
+repertoire_mode = "known_list"
+power_points_by_level = { "1" = 2, "2" = 6, "3" = 11, "4" = 17, "5" = 25, "6" = 35, "7" = 46, "8" = 58, "9" = 72, "10" = 88, "11" = 106, "12" = 126, "13" = 147, "14" = 170, "15" = 195, "16" = 221, "17" = 250, "18" = 280, "19" = 311, "20" = 343 }
+powers_known_by_level = { "1" = 2, "2" = 4, "3" = 6, "4" = 8, "5" = 10, "6" = 12, "7" = 14, "8" = 16, "9" = 18, "10" = 20, "11" = 22, "12" = 24, "13" = 26, "14" = 28, "15" = 30, "16" = 32, "17" = 34, "18" = 36, "19" = 38, "20" = 40 }
+max_power_level_by_level = { "1" = 1, "2" = 1, "3" = 2, "4" = 2, "5" = 3, "6" = 3, "7" = 4, "8" = 4, "9" = 5, "10" = 5, "11" = 6, "12" = 6, "13" = 7, "14" = 7, "15" = 8, "16" = 8, "17" = 9, "18" = 9, "19" = 9, "20" = 9 }
+
+# ==============================================================================
+# Erudite Optional Variants (Chapter 6, p. 156)
+# ==============================================================================
+
+[[variants]]
+id = "complete_psionic:variant:erudite_favored_discipline"
+name = "Favored Discipline"
+target_class = "Erudite"
+kind = "acf"
+replaces = ["Bonus Feat (1st)"]
+grants = [
+  { level = 1, name = "Favored Discipline", summary = "Choose one psion discipline; treat all powers on that discipline's restricted list as general psion/wilder powers (discoverable at normal max power level) and add that discipline's class skills to Erudite class skills." },
+]
+summary = "Sacrifices 1st-level Erudite Bonus Feat to treat one chosen psion discipline's powers as general psion/wilder powers and gain its class skills."
+page = 156
+
+[[variants]]
+id = "complete_psionic:variant:mantled_erudite"
+name = "Mantled Erudite"
+target_class = "Erudite"
+kind = "acf"
+replaces = ["Bonus Feat (1st)"]
+grants = [
+  { level = 1, name = "Subsidiary Mantle", summary = "Choose one psionic mantle; gain its granted ability and treat all powers in that mantle as general psion/wilder powers for repertoire discovery." },
+]
+summary = "Sacrifices 1st-level Erudite Bonus Feat to gain one psionic mantle's granted ability and add its powers to the general Erudite repertoire list."
+page = 156
