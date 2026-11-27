@@ -2494,7 +2494,7 @@ async fn toml_raw_profiles_governance_variants_and_character_build_work() {
     assert!(cleric_html.contains("Cloistered Cleric"));
     assert!(cleric_html.contains("Errata 2006-02"));
 
-    // 3. Bahamut Inclusive TOML profile opts in Green Ronin's Psychic with [3rd-Party] badge.
+    // 3. Bahamut Inclusive TOML profile opts in Licensed, 3rd-Party OGL, and Homebrew classes with tier badges.
     let inc_resp = router
         .clone()
         .oneshot(
@@ -2513,7 +2513,10 @@ async fn toml_raw_profiles_governance_variants_and_character_build_work() {
     )
     .unwrap();
     assert!(inc_html.contains("Psychic"));
+    assert!(inc_html.contains("Monster Hunter"));
+    assert!(inc_html.contains("Champion (Rich Burlew)"));
     assert!(inc_html.contains("[3rd-Party]"));
+    assert!(!inc_html.contains("<script"));
 
     // 4. Creating and advancing a character directly on the TOML RAW profile via /build works end-to-end.
     let post_resp = router

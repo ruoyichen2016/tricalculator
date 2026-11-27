@@ -210,9 +210,13 @@ fn wotc_official_profile_prioritizes_official_tiers_migrates_30e_and_preserves_v
 
 #[test]
 fn strict_canonical_and_inclusive_profiles_enforce_edition_and_third_party_boundaries() {
+    let official_path = workspace_root().join("data/profiles/wotc_official.toml");
     let strict_path = workspace_root().join("data/profiles/wotc_canonical_35e.toml");
     let inclusive_path = workspace_root().join("data/profiles/bahamut_inclusive.toml");
 
+    let official = load_or_compile_rule_source(&official_path, None)
+        .expect("compile official")
+        .pack;
     let strict = load_or_compile_rule_source(&strict_path, None).expect("compile strict").pack;
     assert!(strict.classes.contains_key("Ranger"));
     assert!(
@@ -229,13 +233,57 @@ fn strict_canonical_and_inclusive_profiles_enforce_edition_and_third_party_bound
         inclusive.classes.contains_key("Psychic"),
         "inclusive profile must opt in Green Ronin 3rd-party Psychic"
     );
-    assert!(inclusive.books.iter().any(|b| {
-        b.id == "the_psychics_handbook"
-            && b.tier == SourceTier::ThirdParty
-            && b.stage == RewriteStage::Rewritten
-            && b.authored_entities > 0
-            && b.active_in_profile
-    }));
+
+    let rewritten_count = inclusive
+        .books
+        .iter()
+        .filter(|b| b.stage == RewriteStage::Rewritten && b.authored_entities > 0)
+        .count();
+    assert_eq!(
+        rewritten_count, 105,
+        "all 105 distinct sourcebooks across all 8 SourceTiers must be RewriteStage::Rewritten"
+    );
+
+    for opt_in_id in [
+        "raveonloft_players_handbook",
+        "the_psychics_handbook",
+        "advanced_players_manual",
+        "complete_book_of_eldritch_might",
+        "book_of_days",
+        "the_book_of_fiends",
+        "armies_of_the_abyss_30e",
+        "chaositech",
+        "return_to_the_temple_of_elemental_evil",
+        "more_mighty_than_steel",
+        "fantasy_firearms",
+        "big_eyes_small_mouth",
+        "book_of_erotic_fantasy",
+        "world_of_warcraft",
+        "lightbringer_cleric",
+        "andy_collins",
+        "dln",
+        "homebrew_requests",
+        "krull",
+        "rich_burlew_homebrew",
+    ] {
+        assert!(
+            inclusive.books.iter().any(|b| {
+                b.id == opt_in_id
+                    && b.stage == RewriteStage::Rewritten
+                    && b.authored_entities > 0
+                    && b.active_in_profile
+            }),
+            "expected Licensed/OGL/Homebrew book {opt_in_id} to be rewritten and active in bahamut_inclusive"
+        );
+        assert!(
+            official.books.iter().any(|b| b.id == opt_in_id && !b.active_in_profile),
+            "expected {opt_in_id} to be isolated (inactive) in wotc_official"
+        );
+        assert!(
+            strict.books.iter().any(|b| b.id == opt_in_id && !b.active_in_profile),
+            "expected {opt_in_id} to be isolated (inactive) in wotc_canonical_35e"
+        );
+    }
 }
 
 #[test]

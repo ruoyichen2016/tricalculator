@@ -14,7 +14,7 @@ edition = "3.5e"
 tier = "homebrew"
 bahamut_pcc = "data/35e/custom/lightbringer_cleric/_lightbringer_cleric.pcc"
 lst_files = 2
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "advanced_players_manual"
@@ -34,7 +34,7 @@ edition = "3.5e"
 tier = "third_party"
 bahamut_pcc = "data/35e/green_ronin/hamunaptra/book_of_days/_book_of_days.pcc"
 lst_files = 2
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "the_book_of_fiends"
@@ -44,7 +44,7 @@ edition = "3.5e"
 tier = "third_party"
 bahamut_pcc = "data/35e/green_ronin/the_book_of_fiends/_the_book_of_fiends.pcc"
 lst_files = 4
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "the_psychics_handbook"
@@ -64,7 +64,7 @@ edition = "3.5e"
 tier = "third_party"
 bahamut_pcc = "data/35e/guardians_of_order/besm_revised/_big_eyes_small_mouth.pcc"
 lst_files = 6
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "andy_collins"
@@ -74,7 +74,7 @@ edition = "3.5e"
 tier = "homebrew"
 bahamut_pcc = "data/35e/homebrew/andy_collins/_andy_collins.pcc"
 lst_files = 5
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "dln"
@@ -84,7 +84,7 @@ edition = "3.5e"
 tier = "homebrew"
 bahamut_pcc = "data/35e/homebrew/dlnexus.com/_dln.pcc"
 lst_files = 3
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "homebrew_requests"
@@ -94,7 +94,7 @@ edition = "3.5e"
 tier = "homebrew"
 bahamut_pcc = "data/35e/homebrew/homebrew_requests/_homebrew_requests.pcc"
 lst_files = 2
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "krull"
@@ -104,7 +104,7 @@ edition = "3.5e"
 tier = "homebrew"
 bahamut_pcc = "data/35e/homebrew/michael_tresca/krull/_krull.pcc"
 lst_files = 6
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "rich_burlew_homebrew"
@@ -114,7 +114,7 @@ edition = "3.5e"
 tier = "homebrew"
 bahamut_pcc = "data/35e/homebrew/rich_burlew/_rich_burlew_homebrew.pcc"
 lst_files = 5
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "chaositech"
@@ -124,7 +124,7 @@ edition = "3.5e"
 tier = "third_party"
 bahamut_pcc = "data/35e/malhavoc_press/chaositech/_chaositech.pcc"
 lst_files = 2
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "complete_book_of_eldritch_might"
@@ -144,7 +144,7 @@ edition = "3.5e"
 tier = "third_party"
 bahamut_pcc = "data/35e/malhavoc_press/module/return_to_the_temple_of_elemental_evil/_return_to_the_temple_of_elemental_evil.pcc"
 lst_files = 4
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "dragon_compendium_1"
@@ -215,7 +215,7 @@ edition = "3.5e"
 tier = "third_party"
 bahamut_pcc = "data/35e/skortched_urf_studios/fantasy_firearms/_fantasy_firearms.pcc"
 lst_files = 5
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "more_mighty_than_steel"
@@ -225,7 +225,7 @@ edition = "3.5e"
 tier = "third_party"
 bahamut_pcc = "data/35e/skortched_urf_studios/more_mighty_than_steal/_more_mighty_than_steel.pcc"
 lst_files = 1
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "raveonloft_players_handbook"
@@ -247,7 +247,7 @@ tier = "third_party"
 setting = "Warcraft"
 bahamut_pcc = "data/35e/sword_and_sorcery/campaign_setting/world_of_warcraft/core/world_of_warcraft.pcc"
 lst_files = 13
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "book_of_erotic_fantasy"
@@ -257,7 +257,7 @@ edition = "3.5e"
 tier = "third_party"
 bahamut_pcc = "data/35e/valar_project/book_of_erotic_fantasy/_book_of_erotic_fantasy.pcc"
 lst_files = 11
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "dragonlance"
@@ -1072,7 +1072,7 @@ edition = "3.0e"
 tier = "third_party"
 bahamut_pcc = "data/3e/green_ronin/armies_of_the_abyss/_armies_of_the_abyss.pcc"
 lst_files = 5
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "krull_30e"
