@@ -24,7 +24,7 @@ edition = "3.5e"
 tier = "third_party"
 bahamut_pcc = "data/35e/green_ronin/advanced_player_manual/_advanced_players_manual.pcc"
 lst_files = 7
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "book_of_days"
@@ -54,7 +54,7 @@ edition = "3.5e"
 tier = "third_party"
 bahamut_pcc = "data/35e/green_ronin/the_psychics_handbook/_the_psychics_handbook.pcc"
 lst_files = 11
-stage = "in_progress"
+stage = "rewritten"
 
 [[books]]
 id = "big_eyes_small_mouth"
@@ -134,7 +134,7 @@ edition = "3.5e"
 tier = "third_party"
 bahamut_pcc = "data/35e/malhavoc_press/complete_book_of_eldritch_might/_complete_book_of_eldritch_might.pcc"
 lst_files = 3
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "return_to_the_temple_of_elemental_evil"
@@ -236,7 +236,7 @@ tier = "licensed_setting"
 setting = "Ravenloft"
 bahamut_pcc = "data/35e/sword_and_sorcery/campaign_setting/ravenloft/ravenloft_players_handbook/_raveonloft_players_handbook.pcc"
 lst_files = 11
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "world_of_warcraft"
@@ -323,7 +323,7 @@ tier = "wotc_legacy"
 setting = "Forgotten Realms"
 bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/_modules/city_of_the_spider_queen/_city_of_the_spider_queen.pcc"
 lst_files = 0
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "into_the_dragons_lair"
@@ -334,7 +334,7 @@ tier = "wotc_legacy"
 setting = "Forgotten Realms"
 bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/_modules/into_the_dragons_lair/_into_the_dragons_lair.pcc"
 lst_files = 5
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "pool_of_radiance"
@@ -345,7 +345,7 @@ tier = "wotc_legacy"
 setting = "Forgotten Realms"
 bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/_modules/pool_of_radiance_attack_on_myth_drannor/_pool_of_radiance.pcc"
 lst_files = 5
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "champions_of_ruin"
@@ -400,7 +400,7 @@ tier = "wotc_legacy"
 setting = "Forgotten Realms"
 bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/faiths_and_pantheons/_faiths_and_pantheons.pcc"
 lst_files = 5
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "lost_empires_of_faerun"
@@ -422,7 +422,7 @@ tier = "wotc_legacy"
 setting = "Forgotten Realms"
 bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/magic_of_faerun/_magic_of_faerun.pcc"
 lst_files = 8
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "monsters_of_faerun"
@@ -433,7 +433,7 @@ tier = "wotc_legacy"
 setting = "Forgotten Realms"
 bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/monsters_of_faerun/_monsters_of_faerun.pcc"
 lst_files = 9
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "players_guide_to_faerun"
@@ -582,7 +582,7 @@ edition = "3.0e_adapted"
 tier = "wotc_legacy"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/arms_and_equipment/_arms_and_equipment.pcc"
 lst_files = 4
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "book_of_exalted_deeds"
@@ -702,7 +702,7 @@ edition = "3.0e_adapted"
 tier = "wotc_legacy"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/deities_and_demigods/_deites_and_demigods.pcc"
 lst_files = 11
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "draconomicon"
@@ -962,7 +962,7 @@ edition = "3.0e_adapted"
 tier = "wotc_legacy"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/savage_species/_savage_species.pcc"
 lst_files = 6
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "spell_compendium"
@@ -992,7 +992,7 @@ edition = "3.0e"
 tier = "wotc_legacy"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/sword_and_fist/_sword_&_fist.pcc"
 lst_files = 6
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "tome_of_battle"
@@ -1198,7 +1198,7 @@ edition = "3.0e"
 tier = "wotc_legacy"
 bahamut_pcc = "data/3e/wizards_of_the_coast/supplement/manual_of_the_planes/_manual_of_the_planes.pcc"
 lst_files = 2
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "all_35e3e"

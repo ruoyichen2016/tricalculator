@@ -5,31 +5,11 @@ zh_title = "通灵者手册 (Green Ronin OGL)"
 publisher = "Green Ronin Publishing"
 edition = "3.5e"
 tier = "third_party"
+stage = "rewritten"
 bahamut_pcc = "data/35e/green_ronin/the_psychics_handbook/_the_psychics_handbook.pcc"
-
-[[feats]]
-id = "Psychic Ability"
-name = "Psychic Ability"
-feat_types = ["General", "Psychic"]
-summary = "Unlocks one basic psychic talent skill and strain-based mental channeling (Green Ronin OGL subsystem)."
-page = 19
-
-[[classes]]
-id = "Psychic"
-name = "Psychic"
-zh_name = "通灵师 (Green Ronin)"
-description = "Skill-and-strain-based OGL mentalist from Green Ronin's The Psychic's Handbook; isolated from WotC Official profiles by default and enabled in inclusive profiles."
-kind = "base"
-hit_die = 6
-max_level = 20
-attack = "half"
-fortitude = "good"
-reflex = "poor"
-will = "good"
-skill_points = 4
-class_skills = ["Autohypnosis", "Bluff", "Concentration", "Diplomacy", "Gather Information", "Intimidate", "Knowledge (Arcana)", "Profession", "Sense Motive"]
-page = 6
-features = [
-  { level = 1, name = "Psychic Ability (2 Bonus Talents)", summary = "Gain two bonus Psychic feats and strain tolerance anchored to Constitution." },
-  { level = 2, name = "Bonus Psychic Feat", summary = "Gain a bonus Psychic feat at 2nd level and every 3 levels thereafter (5, 8, 11, 14, 17, 20)." },
+includes = [
+  "classes.toml",
+  "skills.toml",
+  "feats.toml",
+  "equipment_and_templates.toml",
 ]

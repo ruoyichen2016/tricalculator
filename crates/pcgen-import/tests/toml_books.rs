@@ -110,6 +110,17 @@ fn wotc_official_profile_prioritizes_official_tiers_migrates_30e_and_preserves_v
         "dmg_30e",
         "mm_30e",
         "book_of_vile_darkness",
+        "savage_species",
+        "sword_fist",
+        "manual_of_the_planes_30e",
+        "arms_and_equipment",
+        "deites_and_demigods",
+        "faiths_and_pantheons",
+        "magic_of_faerun",
+        "monsters_of_faerun",
+        "city_of_the_spider_queen",
+        "into_the_dragons_lair",
+        "pool_of_radiance",
     ] {
         assert!(
             pack.books.iter().any(|b| {
@@ -221,7 +232,7 @@ fn strict_canonical_and_inclusive_profiles_enforce_edition_and_third_party_bound
     assert!(inclusive.books.iter().any(|b| {
         b.id == "the_psychics_handbook"
             && b.tier == SourceTier::ThirdParty
-            && b.stage == RewriteStage::InProgress
+            && b.stage == RewriteStage::Rewritten
             && b.authored_entities > 0
             && b.active_in_profile
     }));
