@@ -542,7 +542,7 @@ edition = "3.5e"
 tier = "wotc_core"
 bahamut_pcc = "data/35e/wizards_of_the_coast/core/dungeon_masters_guide/_dungeon_masters_guide.pcc"
 lst_files = 10
-stage = "in_progress"
+stage = "rewritten"
 
 [[books]]
 id = "mm"
@@ -552,7 +552,7 @@ edition = "3.5e"
 tier = "wotc_core"
 bahamut_pcc = "data/35e/wizards_of_the_coast/core/monster_manual/_monster_manual.pcc"
 lst_files = 11
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "phb"
@@ -562,7 +562,7 @@ edition = "3.5e"
 tier = "wotc_core"
 bahamut_pcc = "data/35e/wizards_of_the_coast/core/players_handbook/_players_handbook.pcc"
 lst_files = 17
-stage = "in_progress"
+stage = "rewritten"
 
 [[books]]
 id = "universal_rules"
@@ -842,7 +842,7 @@ edition = "3.5e"
 tier = "wotc_core"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/magic_item_compendium/_magic_item_compendium.pcc"
 lst_files = 5
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "magic_of_incarnum"
@@ -972,7 +972,7 @@ edition = "3.5e"
 tier = "wotc_core"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/spell_compendium/_spell_compendium.pcc"
 lst_files = 5
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "stormwrack"

@@ -35,11 +35,29 @@ fn wotc_official_profile_prioritizes_official_tiers_migrates_30e_and_preserves_v
         117,
         "all 117 Bahamut manifests must be catalogued"
     );
-    for partial_id in ["phb", "dmg", "tome_of_battle", "unearthed_arcana", "phb_30e"] {
+    for complete_id in [
+        "phb",
+        "dmg",
+        "mm",
+        "spell_compendium",
+        "magic_item_compendium",
+    ] {
         assert!(
-            pack.books
-                .iter()
-                .any(|b| b.id == partial_id && b.stage == RewriteStage::InProgress && b.authored_entities > 0),
+            pack.books.iter().any(|b| {
+                b.id == complete_id
+                    && b.stage == RewriteStage::Rewritten
+                    && b.authored_entities > 0
+            }),
+            "expected Core/Compendium book {complete_id} to be RewriteStage::Rewritten with authored entities"
+        );
+    }
+    for partial_id in ["tome_of_battle", "unearthed_arcana", "phb_30e"] {
+        assert!(
+            pack.books.iter().any(|b| {
+                b.id == partial_id
+                    && b.stage == RewriteStage::InProgress
+                    && b.authored_entities > 0
+            }),
             "expected partial starter book {partial_id} to be RewriteStage::InProgress with authored entities"
         );
     }

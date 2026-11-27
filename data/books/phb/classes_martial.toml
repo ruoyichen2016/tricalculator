@@ -13,7 +13,17 @@ fortitude = "good"
 reflex = "poor"
 will = "poor"
 skill_points = 4
-class_skills = ["Climb", "Craft (Weaponsmithing)", "Handle Animal", "Intimidate", "Jump", "Listen", "Ride", "Survival", "Swim"]
+class_skills = ["Climb", "Craft (Alchemy)", "Craft (Armorsmithing)", "Craft (Weaponsmithing)", "Handle Animal", "Intimidate", "Jump", "Listen", "Ride", "Survival", "Swim"]
+requirements = [
+  { alignment = { allowed = ["NG", "CG", "TN", "CN", "NE", "CE"] } },
+]
+effects = [
+  { phase = "class", action = { action = "declare_variable", name = "UncannyDodgeFlankingLevel", initial = { numerator = 0, denominator = 1 } }, source = { source = "PHB p.25", reason = "Barbarian Uncanny Dodge flanking level" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Barbarian", min_level = 2 } }], min_count = 1 } }, action = { action = "modify_variable", names = ["UncannyDodgeFlankingLevel"], expression = "ClassLevel_barbarian", source = { source = "PHB p.25", reason = "Barbarian Uncanny Dodge" } }, source = { source = "PHB p.25", reason = "Barbarian Uncanny Dodge" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Barbarian", min_level = 2 } }], min_count = 1 } }, action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "ability", key = "barbarian_~_uncanny_dodge" }, ignore_prerequisites = true }, source = { source = "PHB p.25", reason = "Barbarian Uncanny Dodge" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Barbarian", min_level = 5 } }], min_count = 1 } }, action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "ability", key = "barbarian_~_improved_uncanny_dodge" }, ignore_prerequisites = true }, source = { source = "PHB p.26", reason = "Barbarian Improved Uncanny Dodge" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Barbarian", min_level = 14 } }], min_count = 1 } }, action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "ability", key = "barbarian_~_indomitable_will" }, ignore_prerequisites = true }, source = { source = "PHB p.26", reason = "Barbarian Indomitable Will" } },
+]
 page = 24
 features = [
   { level = 1, anchor = "fast_movement", name = "Fast Movement", summary = "+10 ft. to land speed when wearing no or light/medium armor and not carrying a heavy load." },
@@ -22,15 +32,28 @@ features = [
   { level = 2, anchor = "uncanny_dodge", name = "Uncanny Dodge", summary = "Retains Dexterity bonus to AC when flat-footed or struck by an invisible attacker." },
   { level = 3, anchor = "trap_sense", name = "Trap Sense +1", summary = "+1 bonus on Reflex saves and dodge AC against traps (+1 every 3 levels)." },
   { level = 4, name = "Rage 2/day", summary = "Second daily use of Rage." },
-  { level = 5, anchor = "improved_uncanny_dodge", name = "Improved Uncanny Dodge", summary = "Cannot be flanked except by a Rogue of at least 4 levels higher." },
+  { level = 5, anchor = "improved_uncanny_dodge", name = "Improved Uncanny Dodge", summary = "Cannot be flanked except by a Rogue of at least 4 levels higher (Barbarian levels stack with Rogue levels)." },
+  { level = 6, name = "Trap Sense +2", summary = "+2 bonus on Reflex saves and dodge AC against traps." },
   { level = 7, anchor = "damage_reduction", name = "Damage Reduction 1/—", summary = "Subtract 1 from weapon/natural attack damage (+1 at levels 10, 13, 16, 19)." },
   { level = 8, name = "Rage 3/day", summary = "Third daily use of Rage." },
+  { level = 9, name = "Trap Sense +3", summary = "+3 bonus on Reflex saves and dodge AC against traps." },
+  { level = 10, name = "Damage Reduction 2/—", summary = "Damage reduction increases to 2/—." },
   { level = 11, anchor = "greater_rage", name = "Greater Rage", summary = "Rage bonuses increase to +6 Str, +6 Con, and +3 morale bonus on Will saves." },
   { level = 12, name = "Rage 4/day", summary = "Fourth daily use of Rage." },
-  { level = 14, name = "Indomitable Will", summary = "+4 bonus on Will saves to resist enchantment spells while in a rage." },
+  { level = 12, name = "Trap Sense +4", summary = "+4 bonus on Reflex saves and dodge AC against traps." },
+  { level = 13, name = "Damage Reduction 3/—", summary = "Damage reduction increases to 3/—." },
+  { level = 14, name = "Indomitable Will", summary = "+4 morale bonus on Will saves to resist enchantment spells while in a rage." },
+  { level = 15, name = "Trap Sense +5", summary = "+5 bonus on Reflex saves and dodge AC against traps." },
+  { level = 16, name = "Damage Reduction 4/—", summary = "Damage reduction increases to 4/—." },
   { level = 16, name = "Rage 5/day", summary = "Fifth daily use of Rage." },
   { level = 17, name = "Tireless Rage", summary = "No longer becomes fatigued at the end of a rage." },
+  { level = 18, name = "Trap Sense +6", summary = "+6 bonus on Reflex saves and dodge AC against traps." },
+  { level = 19, name = "Damage Reduction 5/—", summary = "Damage reduction increases to 5/—." },
   { level = 20, anchor = "mighty_rage", name = "Mighty Rage (6/day)", summary = "Rage bonuses increase to +8 Str, +8 Con, and +4 morale bonus on Will saves; 6/day." },
+]
+[classes.magic]
+proficiencies = [
+  { level = 1, weapon_groups = ["Simple", "Martial"], weapons = [], armor = ["light", "medium"], shields = ["buckler", "light", "heavy"] },
 ]
 
 [[classes]]
@@ -46,7 +69,7 @@ fortitude = "good"
 reflex = "poor"
 will = "poor"
 skill_points = 2
-class_skills = ["Climb", "Craft (Armorsmithing)", "Craft (Weaponsmithing)", "Handle Animal", "Intimidate", "Jump", "Ride", "Swim"]
+class_skills = ["Climb", "Craft (Alchemy)", "Craft (Armorsmithing)", "Craft (Weaponsmithing)", "Handle Animal", "Intimidate", "Jump", "Ride", "Swim"]
 page = 37
 feat_pools = [
   { id = "fighter_bonus", name = "Fighter Bonus Feat", levels = [1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20], allowed_types = ["Fighter"] }
@@ -64,6 +87,10 @@ features = [
   { level = 18, anchor = "bonus_feat_18", name = "Bonus Feat", summary = "Fighter combat bonus feat." },
   { level = 20, anchor = "bonus_feat_20", name = "Bonus Feat", summary = "Eleventh Fighter combat bonus feat." },
 ]
+[classes.magic]
+proficiencies = [
+  { level = 1, weapon_groups = ["Simple", "Martial"], weapons = [], armor = ["light", "medium", "heavy"], shields = ["buckler", "light", "heavy", "tower"] },
+]
 
 [[classes]]
 id = "Monk"
@@ -78,25 +105,60 @@ fortitude = "good"
 reflex = "good"
 will = "good"
 skill_points = 4
-class_skills = ["Balance", "Climb", "Concentration", "Craft (Weaponsmithing)", "Diplomacy", "Escape Artist", "Hide", "Jump", "Knowledge (Arcana)", "Knowledge (Religion)", "Listen", "Move Silently", "Perform (Oratory)", "Profession", "Sense Motive", "Spot", "Swim", "Tumble"]
+class_skills = ["Balance", "Climb", "Concentration", "Craft (Alchemy)", "Craft (Armorsmithing)", "Craft (Weaponsmithing)", "Diplomacy", "Escape Artist", "Hide", "Jump", "Knowledge (Arcana)", "Knowledge (Religion)", "Listen", "Move Silently", "Perform (Oratory)", "Perform (String Instruments)", "Profession", "Sense Motive", "Spot", "Swim", "Tumble"]
+requirements = [
+  { alignment = { allowed = ["LG", "LN", "LE"] } },
+]
+effects = [
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Monk", min_level = 3 } }], min_count = 1 } }, action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "ability", key = "monk_~_still_mind" }, ignore_prerequisites = true }, source = { source = "PHB p.41", reason = "Monk Still Mind" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Monk", min_level = 5 } }], min_count = 1 } }, action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "ability", key = "monk_~_purity_of_body" }, ignore_prerequisites = true }, source = { source = "PHB p.41", reason = "Monk Purity of Body" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Monk", min_level = 11 } }], min_count = 1 } }, action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "ability", key = "monk_~_diamond_body" }, ignore_prerequisites = true }, source = { source = "PHB p.41", reason = "Monk Diamond Body" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Monk", min_level = 17 } }], min_count = 1 } }, action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "ability", key = "monk_~_timeless_body" }, ignore_prerequisites = true }, source = { source = "PHB p.42", reason = "Monk Timeless Body" } },
+]
+feat_pools = [
+  { id = "monk_bonus_1", name = "Monk 1st-Level Bonus Feat", levels = [1], allowed_types = ["General", "Fighter"], allowed_feats = ["Improved Grapple", "Stunning Fist"] },
+  { id = "monk_bonus_2", name = "Monk 2nd-Level Bonus Feat", levels = [2], allowed_types = ["General", "Fighter"], allowed_feats = ["Combat Reflexes", "Deflect Arrows"] },
+  { id = "monk_bonus_6", name = "Monk 6th-Level Bonus Feat", levels = [6], allowed_types = ["General", "Fighter"], allowed_feats = ["Improved Disarm", "Improved Trip"] },
+]
 page = 39
 features = [
-  { level = 1, anchor = "monk_bonus_1", name = "Bonus Feat (Improved Grapple or Stunning Fist)", summary = "Choose Improved Grapple or Stunning Fist without needing prerequisites; Unarmed Strike (1d6) and Wisdom +0 AC bonus." },
-  { level = 1, anchor = "flurry_of_blows", name = "Flurry of Blows", summary = "One extra unarmed/special monk weapon attack on a full attack (-2 at L1–4, -1 at L5–8, +0 at L9+, two extra attacks at L11+)." },
-  { level = 2, anchor = "monk_bonus_2", name = "Bonus Feat (Combat Reflexes or Deflect Arrows) & Evasion", summary = "Choose Combat Reflexes or Deflect Arrows without prerequisites; take no damage on successful Reflex saves." },
-  { level = 3, anchor = "still_mind", name = "Fast Movement (+10 ft.) & Still Mind", summary = "+10 ft. unarmored enhancement bonus to speed (+10 ft. every 3 levels); +2 on saves vs. enchantment." },
-  { level = 4, anchor = "ki_strike", name = "Ki Strike (Magic) & Slow Fall (20 ft.)", summary = "Unarmed strikes count as magic weapons for DR (Lawful at 10th, Adamantine at 16th)." },
-  { level = 5, name = "Purity of Body", summary = "Immunity to all nonmagical diseases." },
+  { level = 1, anchor = "monk_bonus_1", name = "Bonus Feat (Improved Grapple or Stunning Fist)", summary = "Choose Improved Grapple or Stunning Fist without needing prerequisites; also gains Improved Unarmed Strike." },
+  { level = 1, anchor = "flurry_of_blows", name = "Flurry of Blows", summary = "One extra unarmed/special monk weapon attack on a full attack (-2 at L1-4, -1 at L5-8, +0 at L9+, two extra attacks at L11+)." },
+  { level = 1, name = "Unarmed Strike & AC Bonus", summary = "Unarmed Strike damage (Medium: 1d6 L1-3, 1d8 L4-7, 1d10 L8-11, 2d6 L12-15, 2d8 L16-19, 2d10 L20) and unarmored Wis bonus + floor(level/5) AC." },
+  { level = 2, anchor = "monk_bonus_2", name = "Bonus Feat (Combat Reflexes or Deflect Arrows)", summary = "Choose Combat Reflexes or Deflect Arrows without needing prerequisites." },
+  { level = 2, name = "Evasion", summary = "Take no damage on a successful Reflex save against half-damage effects." },
+  { level = 3, name = "Fast Movement (+10 ft.)", summary = "+10 ft. unarmored enhancement bonus to land speed when carrying no more than a light load (+10 ft. every 3 levels)." },
+  { level = 3, anchor = "still_mind", name = "Still Mind", summary = "+2 bonus on saving throws against spells and effects from the school of enchantment." },
+  { level = 4, anchor = "ki_strike", name = "Ki Strike (Magic)", summary = "Unarmed strikes are treated as magic weapons for overcoming damage reduction." },
+  { level = 4, name = "Slow Fall (20 ft.)", summary = "Reduce effective falling distance by 20 ft. when within arm's reach of a wall." },
+  { level = 5, name = "Purity of Body", summary = "Immunity to all diseases except supernatural and magical diseases; AC bonus rises to +1." },
   { level = 6, anchor = "monk_bonus_6", name = "Bonus Feat (Improved Disarm or Improved Trip)", summary = "Choose Improved Disarm or Improved Trip without needing prerequisites." },
+  { level = 6, name = "Fast Movement (+20 ft.) & Slow Fall (30 ft.)", summary = "Unarmored speed bonus increases to +20 ft.; Slow Fall distance increases to 30 ft." },
   { level = 7, name = "Wholeness of Body", summary = "Heal own hit points up to 2 x Monk level per day." },
-  { level = 9, name = "Improved Evasion", summary = "Take no damage on passed Reflex saves and only half damage on failed Reflex saves." },
-  { level = 11, name = "Diamond Body & Greater Flurry", summary = "Immunity to poisons of all kinds; second extra attack during Flurry of Blows." },
-  { level = 12, name = "Abundant Step", summary = "Slip between spaces as Dimension Door once per day (CL = 1/2 Monk level)." },
+  { level = 8, name = "Slow Fall (40 ft.)", summary = "Slow Fall distance increases to 40 ft." },
+  { level = 9, name = "Fast Movement (+30 ft.) & Improved Evasion", summary = "Unarmored speed bonus increases to +30 ft.; take no damage on passed Reflex saves and half on failed saves." },
+  { level = 10, name = "AC Bonus (+2), Ki Strike (Lawful) & Slow Fall (50 ft.)", summary = "Unarmed AC bonus rises to +2; unarmed strikes count as lawful; Slow Fall increases to 50 ft." },
+  { level = 11, name = "Diamond Body", summary = "Immunity to poisons of all kinds." },
+  { level = 11, name = "Greater Flurry", summary = "Gain a second extra attack at highest base attack bonus during Flurry of Blows." },
+  { level = 12, name = "Abundant Step", summary = "Slip magically between spaces as Dimension Door once per day (CL = 1/2 Monk level)." },
+  { level = 12, name = "Fast Movement (+40 ft.) & Slow Fall (60 ft.)", summary = "Unarmored speed bonus increases to +40 ft.; Slow Fall distance increases to 60 ft." },
   { level = 13, name = "Diamond Soul", summary = "Spell Resistance equal to Monk level + 10." },
+  { level = 14, name = "Slow Fall (70 ft.)", summary = "Slow Fall distance increases to 70 ft." },
+  { level = 15, name = "Fast Movement (+50 ft.) & AC Bonus (+3)", summary = "Unarmored speed bonus increases to +50 ft.; unarmed AC bonus rises to +3." },
   { level = 15, name = "Quivering Palm", summary = "1/week fatal vibration attack (Fort DC 10 + 1/2 Monk level + Wis)." },
-  { level = 17, name = "Timeless Body & Tongue of the Sun and Moon", summary = "No aging penalties; speak with any living creature." },
+  { level = 16, name = "Ki Strike (Adamantine) & Slow Fall (80 ft.)", summary = "Unarmed strikes count as adamantine for bypassing DR and hardness; Slow Fall increases to 80 ft." },
+  { level = 17, name = "Timeless Body", summary = "No longer takes ability penalties for aging and cannot be magically aged (bonuses still accrue; dies of old age)." },
+  { level = 17, name = "Tongue of the Sun and Moon", summary = "Speak with any living creature." },
+  { level = 18, name = "Fast Movement (+60 ft.) & Slow Fall (90 ft.)", summary = "Unarmored speed bonus increases to +60 ft.; Slow Fall distance increases to 90 ft." },
   { level = 19, name = "Empty Body", summary = "Assume ethereal state as Etherealness for 1 round per Monk level per day." },
-  { level = 20, name = "Perfect Self", summary = "Treated as Outsider (native) with DR 10/magic and 2d10 base unarmed damage." },
+  { level = 20, name = "AC Bonus (+4), Perfect Self & Slow Fall (Any Distance)", summary = "Unarmored AC bonus rises to +4; treated as Outsider (native) with DR 10/magic; Slow Fall works for any distance." },
+]
+[classes.magic]
+proficiencies = [
+  { level = 1, weapon_groups = [], weapons = ["Club", "Light Crossbow", "Heavy Crossbow", "Dagger", "Handaxe", "Javelin", "Kama", "Nunchaku", "Quarterstaff", "Sai", "Shuriken", "Siangham", "Sling"], armor = [], shields = [] },
+]
+bonus_feats = [
+  { level = 1, feat = "Improved Unarmed Strike" },
 ]
 
 [[classes]]
@@ -112,18 +174,39 @@ fortitude = "poor"
 reflex = "good"
 will = "poor"
 skill_points = 8
-class_skills = ["Appraise", "Balance", "Bluff", "Climb", "Craft (Alchemy)", "Decipher Script", "Diplomacy", "Disable Device", "Disguise", "Escape Artist", "Forgery", "Gather Information", "Hide", "Intimidate", "Jump", "Knowledge (Local)", "Listen", "Move Silently", "Open Lock", "Perform (Oratory)", "Profession", "Search", "Sense Motive", "Sleight of Hand", "Spot", "Swim", "Tumble", "Use Magic Device", "Use Rope"]
+class_skills = ["Appraise", "Balance", "Bluff", "Climb", "Craft (Alchemy)", "Craft (Armorsmithing)", "Craft (Weaponsmithing)", "Decipher Script", "Diplomacy", "Disable Device", "Disguise", "Escape Artist", "Forgery", "Gather Information", "Hide", "Intimidate", "Jump", "Knowledge (Local)", "Listen", "Move Silently", "Open Lock", "Perform (Oratory)", "Perform (String Instruments)", "Profession", "Search", "Sense Motive", "Sleight of Hand", "Spot", "Swim", "Tumble", "Use Magic Device", "Use Rope"]
+effects = [
+  { phase = "class", action = { action = "declare_variable", name = "UncannyDodgeFlankingLevel", initial = { numerator = 0, denominator = 1 } }, source = { source = "PHB p.50", reason = "Rogue Uncanny Dodge flanking level" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Rogue", min_level = 4 } }], min_count = 1 } }, action = { action = "modify_variable", names = ["UncannyDodgeFlankingLevel"], expression = "ClassLevel_rogue", source = { source = "PHB p.50", reason = "Rogue Uncanny Dodge" } }, source = { source = "PHB p.50", reason = "Rogue Uncanny Dodge" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Rogue", min_level = 1 } }], min_count = 1 } }, action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "ability", key = "rogue_~_trapfinding" }, ignore_prerequisites = true }, source = { source = "PHB p.50", reason = "Rogue Trapfinding" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Rogue", min_level = 4 } }], min_count = 1 } }, action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "ability", key = "rogue_~_uncanny_dodge" }, ignore_prerequisites = true }, source = { source = "PHB p.50", reason = "Rogue Uncanny Dodge" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Rogue", min_level = 8 } }], min_count = 1 } }, action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "ability", key = "rogue_~_improved_uncanny_dodge" }, ignore_prerequisites = true }, source = { source = "PHB p.50", reason = "Rogue Improved Uncanny Dodge" } },
+]
 page = 49
 features = [
-  { level = 1, anchor = "sneak_attack", name = "Sneak Attack +1d6 & Trapfinding", summary = "+1d6 precision damage against flanked or Dex-denied targets (+1d6 every odd level to +10d6 at L19); locate/disable DC 21+ traps." },
+  { level = 1, anchor = "sneak_attack", name = "Sneak Attack +1d6", summary = "+1d6 precision damage against flanked or Dex-denied targets (+1d6 every odd level to +10d6 at L19)." },
+  { level = 1, anchor = "trapfinding", name = "Trapfinding", summary = "Use Search to locate traps with DC > 20 and Disable Device to disarm magic traps (Errata 2006-02 includes Sap proficiency)." },
   { level = 2, anchor = "evasion", name = "Evasion", summary = "Take no damage on a successful Reflex save against half-damage effects in light or no armor." },
   { level = 3, anchor = "trap_sense", name = "Sneak Attack +2d6 & Trap Sense +1", summary = "+1 Reflex and dodge AC against traps (+1 every 3 levels)." },
   { level = 4, anchor = "uncanny_dodge", name = "Uncanny Dodge", summary = "Retains Dexterity bonus to AC even if flat-footed." },
+  { level = 5, name = "Sneak Attack +3d6", summary = "Sneak Attack increases to +3d6." },
+  { level = 6, name = "Trap Sense +2", summary = "+2 Reflex and dodge AC against traps." },
+  { level = 7, name = "Sneak Attack +4d6", summary = "Sneak Attack increases to +4d6." },
   { level = 8, anchor = "improved_uncanny_dodge", name = "Improved Uncanny Dodge", summary = "Cannot be flanked except by a Rogue at least 4 levels higher." },
+  { level = 9, name = "Sneak Attack +5d6 & Trap Sense +3", summary = "Sneak Attack increases to +5d6; Trap Sense rises to +3." },
   { level = 10, anchor = "special_ability_10", name = "Special Ability", summary = "Choose Crippling Strike, Defensive Roll, Improved Evasion, Opportunist, Skill Mastery, Slippery Mind, or a bonus feat (again at 13th, 16th, 19th)." },
-  { level = 13, anchor = "special_ability_13", name = "Special Ability & Sneak Attack +7d6", summary = "Second Rogue Special Ability." },
+  { level = 11, name = "Sneak Attack +6d6", summary = "Sneak Attack increases to +6d6." },
+  { level = 12, name = "Trap Sense +4", summary = "+4 Reflex and dodge AC against traps." },
+  { level = 13, anchor = "special_ability_13", name = "Special Ability & Sneak Attack +7d6", summary = "Second Rogue Special Ability and +7d6 Sneak Attack." },
+  { level = 15, name = "Sneak Attack +8d6 & Trap Sense +5", summary = "Sneak Attack increases to +8d6; Trap Sense rises to +5." },
   { level = 16, anchor = "special_ability_16", name = "Special Ability", summary = "Third Rogue Special Ability." },
+  { level = 17, name = "Sneak Attack +9d6", summary = "Sneak Attack increases to +9d6." },
+  { level = 18, name = "Trap Sense +6", summary = "+6 Reflex and dodge AC against traps." },
   { level = 19, anchor = "special_ability_19", name = "Special Ability & Sneak Attack +10d6", summary = "Fourth Rogue Special Ability and +10d6 Sneak Attack." },
+]
+[classes.magic]
+proficiencies = [
+  { level = 1, weapon_groups = ["Simple"], weapons = ["Hand Crossbow", "Rapier", "Sap", "Shortbow", "Short Sword"], armor = ["light"], shields = [] },
 ]
 
 [[classes]]
@@ -139,17 +222,27 @@ fortitude = "good"
 reflex = "poor"
 will = "poor"
 skill_points = 2
-class_skills = ["Concentration", "Craft (Armorsmithing)", "Craft (Weaponsmithing)", "Diplomacy", "Handle Animal", "Heal", "Knowledge (Nobility and Royalty)", "Knowledge (Religion)", "Profession", "Ride", "Sense Motive"]
+class_skills = ["Concentration", "Craft (Alchemy)", "Craft (Armorsmithing)", "Craft (Weaponsmithing)", "Diplomacy", "Handle Animal", "Heal", "Knowledge (Nobility and Royalty)", "Knowledge (Religion)", "Profession", "Ride", "Sense Motive"]
+requirements = [
+  { alignment = { allowed = ["LG"] } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "SpecialMountLVL", expression = "0" }, source = { source = "PHB p.44", reason = "Paladin Special Mount base level" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Paladin", min_level = 5 } }], min_count = 1 } }, action = { action = "modify_variable", names = ["SpecialMountLVL"], expression = "ClassLevel_paladin", source = { source = "PHB p.44", reason = "Paladin Special Mount" } }, source = { source = "PHB p.44", reason = "Paladin Special Mount" } },
+]
 page = 42
 features = [
-  { level = 1, anchor = "smite_evil", name = "Aura of Good, Detect Evil & Smite Evil 1/day", summary = "Detect Evil at will; Smite Evil adds +Cha to attack and +Paladin level to damage (additional uses at 5, 10, 15, 20)." },
+  { level = 1, anchor = "smite_evil", name = "Aura of Good, Detect Evil & Smite Evil 1/day", summary = "Detect Evil at will; Smite Evil adds +Cha (min +0) to attack and +Paladin level to damage (additional uses at 5, 10, 15, 20)." },
   { level = 2, anchor = "divine_grace", name = "Divine Grace & Lay on Hands", summary = "Add positive Charisma bonus to all saving throws; heal Paladin level x Cha bonus HP per day." },
   { level = 3, anchor = "aura_of_courage", name = "Aura of Courage & Divine Health", summary = "Immunity to fear (+4 morale save to allies within 10 ft.) and immunity to all diseases." },
   { level = 4, anchor = "turn_undead", name = "Turn Undead & Divine Spellcasting", summary = "Turn undead as a Cleric of (Paladin level - 3), 3 + Cha/day; prepares Paladin list spells (CL = 1/2 Paladin level)." },
-  { level = 5, anchor = "special_mount", name = "Special Mount & Smite Evil 2/day", summary = "Call an intelligent, magically bonded warhorse/mount from the celestial realms." },
+  { level = 5, anchor = "special_mount", name = "Special Mount & Smite Evil 2/day", summary = "Call an intelligent, magically bonded warhorse/mount (Errata 2006-02: spell-like ability equivalent to spell level floor(Paladin level / 3))." },
   { level = 6, anchor = "remove_disease", name = "Remove Disease 1/week", summary = "Produce a Remove Disease effect 1/week (+1/week every 3 levels)." },
+  { level = 9, name = "Remove Disease 2/week", summary = "Second weekly use of Remove Disease." },
   { level = 10, name = "Smite Evil 3/day", summary = "Third daily use of Smite Evil." },
-  { level = 15, name = "Smite Evil 4/day", summary = "Fourth daily use of Smite Evil." },
+  { level = 12, name = "Remove Disease 3/week", summary = "Third weekly use of Remove Disease." },
+  { level = 15, name = "Remove Disease 4/week & Smite Evil 4/day", summary = "Fourth weekly use of Remove Disease and fourth daily use of Smite Evil." },
+  { level = 18, name = "Remove Disease 5/week", summary = "Fifth weekly use of Remove Disease." },
   { level = 20, name = "Smite Evil 5/day", summary = "Fifth daily use of Smite Evil." },
 ]
 [classes.casting]
@@ -178,7 +271,12 @@ slots = [
 [classes.magic]
 prepared_entire_list = true
 first_spell_level = 1
+caster_level_formula = "if(CASTINGLEVEL>=4,floor(CASTINGLEVEL/2),0)"
 turning_from_level = 4
+turning_mode = "turn"
+proficiencies = [
+  { level = 1, weapon_groups = ["Simple", "Martial"], weapons = [], armor = ["light", "medium", "heavy"], shields = ["buckler", "light", "heavy"] },
+]
 
 [[classes]]
 id = "Ranger"
@@ -193,21 +291,31 @@ fortitude = "good"
 reflex = "good"
 will = "poor"
 skill_points = 6
-class_skills = ["Climb", "Concentration", "Craft (Weaponsmithing)", "Handle Animal", "Heal", "Hide", "Jump", "Knowledge (Dungeoneering)", "Knowledge (Geography)", "Knowledge (Nature)", "Listen", "Move Silently", "Profession", "Ride", "Search", "Spot", "Survival", "Swim", "Use Rope"]
+class_skills = ["Climb", "Concentration", "Craft (Alchemy)", "Craft (Armorsmithing)", "Craft (Weaponsmithing)", "Handle Animal", "Heal", "Hide", "Jump", "Knowledge (Dungeoneering)", "Knowledge (Geography)", "Knowledge (Nature)", "Listen", "Move Silently", "Profession", "Ride", "Search", "Spot", "Survival", "Swim", "Use Rope"]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "AnimalCompanionLVL", expression = "0" }, source = { source = "PHB p.48", reason = "Ranger Animal Companion base level" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Ranger", min_level = 4 } }], min_count = 1 } }, action = { action = "modify_variable", names = ["AnimalCompanionLVL"], expression = "floor(ClassLevel_ranger/2)", source = { source = "PHB p.48", reason = "Ranger Animal Companion" } }, source = { source = "PHB p.48", reason = "Ranger Animal Companion" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Ranger", min_level = 7 } }], min_count = 1 } }, action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "ability", key = "ranger_~_woodland_stride" }, ignore_prerequisites = true }, source = { source = "PHB p.48", reason = "Ranger Woodland Stride" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Ranger", min_level = 8 } }], min_count = 1 } }, action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "ability", key = "ranger_~_swift_tracker" }, ignore_prerequisites = true }, source = { source = "PHB p.48", reason = "Ranger Swift Tracker" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Ranger", min_level = 13 } }], min_count = 1 } }, action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "ability", key = "ranger_~_camouflage" }, ignore_prerequisites = true }, source = { source = "PHB p.48", reason = "Ranger Camouflage" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Ranger", min_level = 17 } }], min_count = 1 } }, action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "ability", key = "ranger_~_hide_in_plain_sight" }, ignore_prerequisites = true }, source = { source = "PHB p.48", reason = "Ranger Hide in Plain Sight" } },
+]
 page = 46
 supersedes = ["phb_30e:class:Ranger"]
 features = [
-  { level = 1, anchor = "favored_enemy_1", name = "1st Favored Enemy, Track & Wild Empathy", summary = "+2 Bluff/Listen/Sense Motive/Spot/Survival and weapon damage against chosen creature type; Track bonus feat; Wild Empathy check." },
-  { level = 2, anchor = "combat_style", name = "Combat Style (Archery or Two-Weapon)", summary = "Treated as having Rapid Shot or Two-Weapon Fighting in light/no armor without needing prerequisites." },
+  { level = 1, anchor = "favored_enemy_1", name = "1st Favored Enemy", summary = "+2 Bluff/Listen/Sense Motive/Spot/Survival and weapon damage against chosen creature type." },
+  { level = 1, anchor = "track", name = "Track", summary = "Gain Track as a bonus feat." },
+  { level = 1, anchor = "wild_empathy", name = "Wild Empathy", summary = "Improve the attitude of an animal (1d20 + Ranger level + Cha mod; -4 vs. magical beasts with Int 1-2)." },
+  { level = 2, anchor = "combat_style", name = "Combat Style (Archery or Two-Weapon)", summary = "Treated as having Rapid Shot or Two-Weapon Fighting in light or no armor without needing prerequisites." },
   { level = 3, anchor = "endurance", name = "Endurance", summary = "Gain Endurance as a bonus feat." },
   { level = 4, anchor = "animal_companion", name = "Animal Companion & Divine Spellcasting", summary = "Animal companion at effective Druid level = 1/2 Ranger level; Ranger spellcasting (CL = 1/2 Ranger level)." },
   { level = 5, anchor = "favored_enemy_2", name = "2nd Favored Enemy", summary = "Select a second favored enemy (+2) and boost one favored enemy (including the new one) by +2." },
-  { level = 6, anchor = "improved_combat_style", name = "Improved Combat Style", summary = "Treated as having Manyshot (Archery) or Improved Two-Weapon Fighting (Two-Weapon) in light/no armor." },
+  { level = 6, anchor = "improved_combat_style", name = "Improved Combat Style", summary = "Treated as having Manyshot (Archery) or Improved Two-Weapon Fighting (Two-Weapon) in light or no armor." },
   { level = 7, name = "Woodland Stride", summary = "Move through natural undergrowth at normal speed without taking damage." },
-  { level = 8, name = "Swift Tracker", summary = "Move at normal speed while following tracks without -5 penalty." },
+  { level = 8, name = "Swift Tracker", summary = "Move at normal speed while following tracks without -5 penalty (-10 at double speed instead of -20)." },
   { level = 9, anchor = "evasion", name = "Evasion", summary = "Take no damage on a successful Reflex save in light or no armor." },
   { level = 10, anchor = "favored_enemy_3", name = "3rd Favored Enemy", summary = "Select a third favored enemy (+2) and boost one favored enemy by +2." },
-  { level = 11, anchor = "combat_style_mastery", name = "Combat Style Mastery", summary = "Treated as having Improved Precise Shot or Greater Two-Weapon Fighting in light/no armor." },
+  { level = 11, anchor = "combat_style_mastery", name = "Combat Style Mastery", summary = "Treated as having Improved Precise Shot or Greater Two-Weapon Fighting in light or no armor." },
   { level = 13, name = "Camouflage", summary = "Use Hide in any sort of natural terrain even without cover or concealment." },
   { level = 15, anchor = "favored_enemy_4", name = "4th Favored Enemy", summary = "Select a fourth favored enemy (+2) and boost one favored enemy by +2." },
   { level = 17, name = "Hide in Plain Sight", summary = "Use Hide in any sort of natural terrain even while being observed." },
@@ -239,6 +347,10 @@ slots = [
 [classes.magic]
 prepared_entire_list = true
 first_spell_level = 1
+caster_level_formula = "if(CASTINGLEVEL>=4,floor(CASTINGLEVEL/2),0)"
+proficiencies = [
+  { level = 1, weapon_groups = ["Simple", "Martial"], weapons = [], armor = ["light"], shields = ["buckler", "light", "heavy"] },
+]
 bonus_feats = [
   { level = 1, feat = "Track" },
   { level = 3, feat = "Endurance" },

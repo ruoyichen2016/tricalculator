@@ -13,14 +13,17 @@ fortitude = "poor"
 reflex = "good"
 will = "good"
 skill_points = 6
-class_skills = ["Appraise", "Balance", "Bluff", "Climb", "Concentration", "Craft (Alchemy)", "Decipher Script", "Diplomacy", "Disguise", "Escape Artist", "Gather Information", "Hide", "Jump", "Knowledge (Arcana)", "Knowledge (History)", "Knowledge (Local)", "Knowledge (Nobility and Royalty)", "Listen", "Move Silently", "Perform (Oratory)", "Perform (String Instruments)", "Profession", "Sense Motive", "Sleight of Hand", "Speak Language", "Spellcraft", "Swim", "Tumble", "Use Magic Device"]
+class_skills = ["Appraise", "Balance", "Bluff", "Climb", "Concentration", "Craft (Alchemy)", "Craft (Armorsmithing)", "Craft (Weaponsmithing)", "Decipher Script", "Diplomacy", "Disguise", "Escape Artist", "Gather Information", "Hide", "Jump", "Knowledge (Arcana)", "Knowledge (Architecture and Engineering)", "Knowledge (Dungeoneering)", "Knowledge (Geography)", "Knowledge (History)", "Knowledge (Local)", "Knowledge (Nature)", "Knowledge (Nobility and Royalty)", "Knowledge (Religion)", "Knowledge (The Planes)", "Listen", "Move Silently", "Perform (Oratory)", "Perform (String Instruments)", "Profession", "Sense Motive", "Sleight of Hand", "Speak Language", "Spellcraft", "Swim", "Tumble", "Use Magic Device"]
+requirements = [
+  { alignment = { allowed = ["NG", "CG", "TN", "CN", "NE", "CE"] } },
+]
 page = 26
 features = [
-  { level = 1, anchor = "bardic_music", name = "Bardic Music, Bardic Knowledge, Countersong, Fascinate & Inspire Courage +1", summary = "1/day per Bard level music pool; Bardic Knowledge check (1d20 + Bard level + Int); no arcane spell failure in light armor." },
+  { level = 1, anchor = "bardic_music", name = "Bardic Music, Bardic Knowledge, Countersong, Fascinate & Inspire Courage +1", summary = "1/day per Bard level music pool; Bardic Knowledge check (1d20 + Bard level + Int); no arcane spell failure in light armor (shields still incur arcane spell failure)." },
   { level = 3, name = "Inspire Competence", summary = "Grant an ally +2 competence bonus on skill checks with a particular skill." },
   { level = 6, name = "Suggestion", summary = "Make a Suggestion (as spell) to a creature already fascinated." },
   { level = 8, name = "Inspire Courage +2", summary = "Morale bonus on charm/fear saves and attack/weapon damage rolls rises to +2." },
-  { level = 9, name = "Inspire Greatness", summary = "Grant +2 bonus HD (d10s), +2 competence attack, and +1 morale Fortitude." },
+  { level = 9, name = "Inspire Greatness", summary = "Grant +2 bonus HD (d10s), +2 competence attack, and +1 competence Fortitude." },
   { level = 12, name = "Song of Freedom", summary = "Produce an effect equivalent to Break Enchantment after 1 minute of uninterrupted music." },
   { level = 14, name = "Inspire Courage +3", summary = "Inspire Courage bonus rises to +3." },
   { level = 15, name = "Inspire Heroics", summary = "Grant +4 morale bonus on saving throws and +4 dodge bonus to AC." },
@@ -75,6 +78,11 @@ known = [
   { level = 19, slots = [6, 5, 5, 5, 5, 4, 4] },
   { level = 20, slots = [6, 5, 5, 5, 5, 5, 4] },
 ]
+[classes.magic]
+armored_casting = { light_from_level = 1, medium_from_level = 99, light_shield = false }
+proficiencies = [
+  { level = 1, weapon_groups = ["Simple"], weapons = ["Longsword", "Rapier", "Sap", "Short Sword", "Shortbow", "Whip"], armor = ["light"], shields = ["buckler", "light", "heavy"] },
+]
 
 [[classes]]
 id = "Cleric"
@@ -89,11 +97,11 @@ fortitude = "good"
 reflex = "poor"
 will = "good"
 skill_points = 2
-class_skills = ["Concentration", "Craft (Alchemy)", "Diplomacy", "Heal", "Knowledge (Arcana)", "Knowledge (History)", "Knowledge (Religion)", "Knowledge (The Planes)", "Profession", "Spellcraft"]
+class_skills = ["Concentration", "Craft (Alchemy)", "Craft (Armorsmithing)", "Craft (Weaponsmithing)", "Diplomacy", "Heal", "Knowledge (Arcana)", "Knowledge (History)", "Knowledge (Religion)", "Knowledge (The Planes)", "Profession", "Spellcraft"]
 page = 30
 features = [
   { level = 1, anchor = "proficiencies", name = "Armor & Shield Proficiency", summary = "Proficient with all simple weapons, all types of armor (light, medium, heavy), and shields (except tower shields)." },
-  { level = 1, anchor = "domains", name = "Aura, Two Domains & Spontaneous Casting", summary = "Choose two deity/ideal domains (+1 domain spell slot at each spell level 1–9 and two granted powers); spontaneously convert non-domain slots into Cure or Inflict spells." },
+  { level = 1, anchor = "domains", name = "Aura, Two Domains & Spontaneous Casting", summary = "Choose two deity/ideal domains (+1 domain spell slot at each spell level 1-9 and two granted powers); spontaneously convert non-domain slots into Cure or Inflict spells." },
   { level = 1, anchor = "turn_or_rebuke", name = "Turn or Rebuke Undead", summary = "Channel positive or negative energy 3 + Charisma modifier times per day (also fuels Divine Metamagic and Devotion feats)." },
 ]
 [classes.casting]
@@ -125,6 +133,9 @@ slots = [
 [classes.magic]
 prepared_entire_list = true
 turning_from_level = 1
+proficiencies = [
+  { level = 1, weapon_groups = ["Simple"], weapons = [], armor = ["light", "medium", "heavy"], shields = ["buckler", "light", "heavy"] },
+]
 
 [[classes]]
 id = "Druid"
@@ -139,18 +150,46 @@ fortitude = "good"
 reflex = "poor"
 will = "good"
 skill_points = 4
-class_skills = ["Concentration", "Craft (Alchemy)", "Diplomacy", "Handle Animal", "Heal", "Knowledge (Nature)", "Listen", "Profession", "Ride", "Spellcraft", "Spot", "Survival", "Swim"]
+class_skills = ["Concentration", "Craft (Alchemy)", "Craft (Armorsmithing)", "Craft (Weaponsmithing)", "Diplomacy", "Handle Animal", "Heal", "Knowledge (Nature)", "Listen", "Profession", "Ride", "Spellcraft", "Spot", "Survival", "Swim"]
+requirements = [
+  { alignment = { allowed = ["NG", "LN", "TN", "CN", "NE"] } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "AnimalCompanionLVL", expression = "0" }, source = { source = "PHB p.35", reason = "Druid Animal Companion base level" } },
+  { phase = "class", action = { action = "modify_variable", names = ["AnimalCompanionLVL"], expression = "ClassLevel_druid", source = { source = "PHB p.35", reason = "Druid Animal Companion" } }, source = { source = "PHB p.35", reason = "Druid Animal Companion" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Druid", min_level = 1 } }], min_count = 1 } }, action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "ability", key = "druid_~_nature_sense" }, ignore_prerequisites = true }, source = { source = "PHB p.35", reason = "Druid Nature Sense" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Druid", min_level = 2 } }], min_count = 1 } }, action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "ability", key = "druid_~_woodland_stride" }, ignore_prerequisites = true }, source = { source = "PHB p.35", reason = "Druid Woodland Stride" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Druid", min_level = 3 } }], min_count = 1 } }, action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "ability", key = "druid_~_trackless_step" }, ignore_prerequisites = true }, source = { source = "PHB p.35", reason = "Druid Trackless Step" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Druid", min_level = 4 } }], min_count = 1 } }, action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "ability", key = "druid_~_resist_nature's_lure" }, ignore_prerequisites = true }, source = { source = "PHB p.35", reason = "Druid Resist Nature's Lure" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Druid", min_level = 9 } }], min_count = 1 } }, action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "ability", key = "druid_~_venom_immunity" }, ignore_prerequisites = true }, source = { source = "PHB p.36", reason = "Druid Venom Immunity" } },
+  { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Druid", min_level = 15 } }], min_count = 1 } }, action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "ability", key = "druid_~_timeless_body" }, ignore_prerequisites = true }, source = { source = "PHB p.36", reason = "Druid Timeless Body" } },
+]
 page = 33
 features = [
-  { level = 1, anchor = "animal_companion", name = "Animal Companion, Nature Sense, Wild Empathy & Spontaneous Summoning", summary = "+2 Knowledge (Nature) and Survival; full-progression Animal Companion; convert prepared spells into Summon Nature's Ally." },
+  { level = 1, anchor = "animal_companion", name = "Animal Companion", summary = "Full-progression Animal Companion (Errata 2006-02: companion remains an animal, not a magical beast)." },
+  { level = 1, anchor = "nature_sense", name = "Nature Sense", summary = "+2 bonus on Knowledge (Nature) and Survival checks." },
+  { level = 1, anchor = "wild_empathy", name = "Wild Empathy", summary = "Improve the attitude of an animal (1d20 + Druid level + Cha mod; -4 vs. magical beasts with Int 1-2)." },
+  { level = 1, anchor = "spontaneous_casting", name = "Spontaneous Casting", summary = "Convert any prepared Druid spell into a Summon Nature's Ally spell of the same or lower level." },
+  { level = 1, anchor = "druidic", name = "Druidic", summary = "Secret Druid bonus language; teaching it to nondruids violates the Druid oath." },
+  { level = 1, anchor = "druid_proficiencies", name = "Weapon & Armor Proficiency (Nonmetal Oath)", summary = "Proficient with club, dagger, dart, quarterstaff, scimitar, sickle, shortspear, sling, spear, plus light and medium nonmetal armor and nonmetal shields (except tower shields). Wearing prohibited metal armor or shields strips spells and supernatural/spell-like abilities while worn and for 24 hours after." },
   { level = 2, name = "Woodland Stride", summary = "Move through natural undergrowth at normal speed." },
   { level = 3, name = "Trackless Step", summary = "Leave no trail in natural surroundings and cannot be tracked." },
   { level = 4, name = "Resist Nature's Lure", summary = "+4 bonus on saving throws against spell-like abilities of fey." },
-  { level = 5, anchor = "wild_shape", name = "Wild Shape (1/day, Small/Medium Animal)", summary = "Errata 2006-02 (Alternate Form): assume Small or Medium animal up to Druid HD for 1 hour/level (2/day L6, 3/day L7, Large L8, 4/day L10, Tiny L11, Plant L12, 5/day L14, Huge L15)." },
+  { level = 5, anchor = "wild_shape", name = "Wild Shape (1/day, Small/Medium Animal)", summary = "Errata 2006-02: functions like Alternate Form (MM p.305) and restores HP as a night's rest on each use; assume Small or Medium animal up to Druid HD for 1 hour/level (2/day L6, 3/day L7, Large L8, 4/day L10, Tiny L11, Plant L12, 5/day L14, Huge L15)." },
+  { level = 6, name = "Wild Shape (2/day)", summary = "Two daily uses of Wild Shape." },
+  { level = 7, name = "Wild Shape (3/day)", summary = "Three daily uses of Wild Shape." },
+  { level = 8, name = "Wild Shape (Large)", summary = "May assume Large animal forms with Wild Shape." },
   { level = 9, name = "Venom Immunity", summary = "Immunity to all poisons." },
-  { level = 13, name = "A Thousand Faces", summary = "Change appearance at will as Alter Self." },
-  { level = 15, name = "Timeless Body & Wild Shape (Huge)", summary = "Ignore physical ability score penalties for aging; Huge Wild Shape." },
-  { level = 16, name = "Wild Shape (Elemental 1/day)", summary = "Assume Small, Medium, or Large Air/Earth/Fire/Water Elemental form (2/day L18, 3/day & Huge Elemental L20)." },
+  { level = 10, name = "Wild Shape (4/day)", summary = "Four daily uses of Wild Shape." },
+  { level = 11, name = "Wild Shape (Tiny)", summary = "May assume Tiny animal forms with Wild Shape." },
+  { level = 12, name = "Wild Shape (Plant)", summary = "May assume Plant creature forms (Tiny to Large) with Wild Shape." },
+  { level = 13, name = "A Thousand Faces", summary = "Change appearance at will as Alter Self while in normal form." },
+  { level = 14, name = "Wild Shape (5/day)", summary = "Five daily uses of Wild Shape." },
+  { level = 15, name = "Timeless Body", summary = "No longer takes ability penalties for aging and cannot be magically aged (bonuses still accrue; dies of old age)." },
+  { level = 15, name = "Wild Shape (Huge)", summary = "May assume Huge animal forms with Wild Shape." },
+  { level = 16, name = "Wild Shape (Elemental 1/day)", summary = "Assume Small, Medium, or Large Air/Earth/Fire/Water Elemental form once per day (gains elemental Ex, Su, and Sp abilities)." },
+  { level = 18, name = "Wild Shape (6/day & Elemental 2/day)", summary = "Six daily Animal/Plant Wild Shapes and two daily Elemental Wild Shapes." },
+  { level = 20, name = "Wild Shape (Elemental 3/day, Huge)", summary = "Three daily Elemental Wild Shapes; may assume Huge Elemental forms." },
 ]
 [classes.casting]
 ability = "WIS"
@@ -180,6 +219,9 @@ slots = [
 ]
 [classes.magic]
 prepared_entire_list = true
+proficiencies = [
+  { level = 1, weapon_groups = [], weapons = ["Club", "Dagger", "Dart", "Quarterstaff", "Scimitar", "Sickle", "Shortspear", "Sling", "Spear"], armor = ["light", "medium"], shields = ["buckler", "light", "heavy"] },
+]
 
 [[classes]]
 id = "Sorcerer"
@@ -194,10 +236,14 @@ fortitude = "poor"
 reflex = "poor"
 will = "good"
 skill_points = 2
-class_skills = ["Bluff", "Concentration", "Craft (Alchemy)", "Knowledge (Arcana)", "Profession", "Spellcraft"]
+class_skills = ["Bluff", "Concentration", "Craft (Alchemy)", "Craft (Armorsmithing)", "Craft (Weaponsmithing)", "Knowledge (Arcana)", "Profession", "Spellcraft"]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "FamiliarLVL", expression = "0" }, source = { source = "PHB p.52", reason = "Sorcerer Summon Familiar base level" } },
+  { phase = "class", action = { action = "modify_variable", names = ["FamiliarLVL"], expression = "ClassLevel_sorcerer", source = { source = "PHB p.52", reason = "Sorcerer Summon Familiar" } }, source = { source = "PHB p.52", reason = "Sorcerer Summon Familiar" } },
+]
 page = 51
 features = [
-  { level = 1, anchor = "familiar", name = "Summon Familiar & Spontaneous Arcane Casting", summary = "Cast Sorcerer/Wizard spells spontaneously without prior preparation; call a magical Familiar." },
+  { level = 1, anchor = "familiar", name = "Summon Familiar & Spontaneous Arcane Casting", summary = "Cast Sorcerer/Wizard spells spontaneously without prior preparation; call a magical Familiar (stacks with Wizard levels)." },
   { level = 4, anchor = "spell_swap", name = "Known Spell Exchange", summary = "At 4th level and every even Sorcerer level thereafter (6, 8, ..., 20), replace one known spell at least 2 levels below highest castable spell level." },
 ]
 [classes.casting]
@@ -248,6 +294,10 @@ known = [
   { level = 19, slots = [9, 5, 5, 4, 4, 4, 3, 3, 3, 2] },
   { level = 20, slots = [9, 5, 5, 4, 4, 4, 3, 3, 3, 3] },
 ]
+[classes.magic]
+proficiencies = [
+  { level = 1, weapon_groups = ["Simple"], weapons = [], armor = [], shields = [] },
+]
 
 [[classes]]
 id = "Wizard"
@@ -262,7 +312,11 @@ fortitude = "poor"
 reflex = "poor"
 will = "good"
 skill_points = 2
-class_skills = ["Concentration", "Craft (Alchemy)", "Decipher Script", "Knowledge (Arcana)", "Knowledge (Architecture and Engineering)", "Knowledge (Dungeoneering)", "Knowledge (Geography)", "Knowledge (History)", "Knowledge (Local)", "Knowledge (Nature)", "Knowledge (Nobility and Royalty)", "Knowledge (Religion)", "Knowledge (The Planes)", "Profession", "Spellcraft"]
+class_skills = ["Concentration", "Craft (Alchemy)", "Craft (Armorsmithing)", "Craft (Weaponsmithing)", "Decipher Script", "Knowledge (Arcana)", "Knowledge (Architecture and Engineering)", "Knowledge (Dungeoneering)", "Knowledge (Geography)", "Knowledge (History)", "Knowledge (Local)", "Knowledge (Nature)", "Knowledge (Nobility and Royalty)", "Knowledge (Religion)", "Knowledge (The Planes)", "Profession", "Spellcraft"]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "FamiliarLVL", expression = "0" }, source = { source = "PHB p.55", reason = "Wizard Summon Familiar base level" } },
+  { phase = "class", action = { action = "modify_variable", names = ["FamiliarLVL"], expression = "ClassLevel_wizard", source = { source = "PHB p.55", reason = "Wizard Summon Familiar" } }, source = { source = "PHB p.55", reason = "Wizard Summon Familiar" } },
+]
 page = 55
 feat_pools = [
   { id = "wizard_bonus", name = "Wizard Bonus Feat", levels = [5, 10, 15, 20], allowed_types = ["Metamagic", "ItemCreation", "Wizard"] }
@@ -303,4 +357,7 @@ slots = [
 [classes.magic]
 bonus_feats = [
   { level = 1, feat = "Scribe Scroll" }
+]
+proficiencies = [
+  { level = 1, weapon_groups = [], weapons = ["Club", "Dagger", "Heavy Crossbow", "Light Crossbow", "Quarterstaff"], armor = [], shields = [] },
 ]
