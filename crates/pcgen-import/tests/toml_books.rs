@@ -68,6 +68,15 @@ fn wotc_official_profile_prioritizes_official_tiers_migrates_30e_and_preserves_v
         "stormwrack",
         "cityscape",
         "drow_of_the_underdark",
+        "libris_mortis",
+        "lords_of_madness",
+        "draconomicon",
+        "fiendish_codex_ii",
+        "miniatures",
+        "weapons_of_legacy",
+        "dungeon_masters_guide_2",
+        "epic_level_handbook",
+        "fiend_folio",
     ] {
         assert!(
             pack.books.iter().any(|b| {

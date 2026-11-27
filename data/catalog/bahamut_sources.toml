@@ -712,7 +712,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/draconomicon/_draconomicon.pcc"
 lst_files = 12
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "dragon_magic"
@@ -742,7 +742,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/dungeon_masters_guide_2/_dungeon_masters_guide_2.pcc"
 lst_files = 4
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "dungeonscape"
@@ -762,7 +762,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/epic_level_handbook/_epic_level_handbook.pcc"
 lst_files = 12
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "expanded_psionics_handbook"
@@ -782,7 +782,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/fiend_folio/_fiend_folio.pcc"
 lst_files = 6
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "fiendish_codex_ii"
@@ -792,7 +792,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/fiendish_codex_ii/_fiendish_codex_ii.pcc"
 lst_files = 8
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "frostburn"
@@ -822,7 +822,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/libris_mortis/_libris_mortis.pcc"
 lst_files = 12
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "lords_of_madness"
@@ -832,7 +832,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/lords_of_madness/_lords_of_madness.pcc"
 lst_files = 14
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "magic_item_compendium"
@@ -862,7 +862,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/miniatures_handbook/_miniatures.pcc"
 lst_files = 4
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "monster_manual_2"
@@ -1032,7 +1032,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/weapons_of_legacy/_weapons_of_legacy.pcc"
 lst_files = 6
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "fey_feature"
