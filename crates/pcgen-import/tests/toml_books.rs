@@ -86,6 +86,14 @@ fn wotc_official_profile_prioritizes_official_tiers_migrates_30e_and_preserves_v
         "oriental_adventures",
         "dragonlance",
         "ghostwalk",
+        "towers_of_high_sorcery",
+        "frcs",
+        "players_guide_to_faerun",
+        "races_of_faerun",
+        "unapproachable_east",
+        "underdark",
+        "shining_south",
+        "lost_empires_of_faerun",
     ] {
         assert!(
             pack.books.iter().any(|b| {

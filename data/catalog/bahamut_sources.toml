@@ -279,7 +279,7 @@ tier = "wotc_setting"
 setting = "Dragonlance"
 bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/dragonlance/towers_of_high_sorcery/_towers_of_high_sorcery.pcc"
 lst_files = 3
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "eberron_campaign_setting"
@@ -411,7 +411,7 @@ tier = "wotc_setting"
 setting = "Forgotten Realms"
 bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/lost_empires_of_faerun/_lost_empires_of_faerun.pcc"
 lst_files = 11
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "magic_of_faerun"
@@ -444,7 +444,7 @@ tier = "wotc_setting"
 setting = "Forgotten Realms"
 bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/players_guide_to_faerun/_players_guide_to_faerun.pcc"
 lst_files = 14
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "frcs"
@@ -455,7 +455,7 @@ tier = "wotc_setting"
 setting = "Forgotten Realms"
 bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/players_guide_to_faerun/frcs/_frcs.pcc"
 lst_files = 10
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "races_of_faerun"
@@ -466,7 +466,7 @@ tier = "wotc_setting"
 setting = "Forgotten Realms"
 bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/races_of_faerun/_races_of_faerun.pcc"
 lst_files = 12
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "shining_south"
@@ -477,7 +477,7 @@ tier = "wotc_setting"
 setting = "Forgotten Realms"
 bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/shining_south/_shining_south.pcc"
 lst_files = 6
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "unapproachable_east"
@@ -488,7 +488,7 @@ tier = "wotc_setting"
 setting = "Forgotten Realms"
 bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/unapproachable_east/_unapproachable_east.pcc"
 lst_files = 12
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "underdark"
@@ -499,7 +499,7 @@ tier = "wotc_setting"
 setting = "Forgotten Realms"
 bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/underdark/_underdark.pcc"
 lst_files = 12
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "ghostwalk"
