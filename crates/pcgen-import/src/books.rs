@@ -1525,7 +1525,7 @@ pub fn validate_catalog_parity(
     Ok(())
 }
 
-fn read_book_manifest_with_modules(book_toml: &Path) -> Result<(BookManifestFile, Vec<PathBuf>), String> {
+pub fn read_book_manifest_with_modules(book_toml: &Path) -> Result<(BookManifestFile, Vec<PathBuf>), String> {
     let raw = fs::read_to_string(book_toml).map_err(|e| format!("{}: {e}", book_toml.display()))?;
     let mut book: BookManifestFile =
         toml::from_str(&raw).map_err(|e| format!("{}: {e}", book_toml.display()))?;
@@ -1576,7 +1576,7 @@ fn read_book_manifest_with_modules(book_toml: &Path) -> Result<(BookManifestFile
     Ok((book, deps))
 }
 
-fn discover_book_manifests(books_dir: &Path) -> Result<Vec<PathBuf>, String> {
+pub fn discover_book_manifests(books_dir: &Path) -> Result<Vec<PathBuf>, String> {
     if !books_dir.exists() {
         return Ok(Vec::new());
     }
