@@ -154,7 +154,7 @@ edition = "3.5e"
 tier = "dragon_magazine"
 bahamut_pcc = "data/35e/paizo/dragon_compendium_vol_1/_dragon_compendium_1.pcc"
 lst_files = 5
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "dm311"
@@ -356,7 +356,7 @@ tier = "wotc_setting"
 setting = "Forgotten Realms"
 bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/champions_of_ruin/_champions_of_ruin.pcc"
 lst_files = 8
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "champions_of_valor"
@@ -367,7 +367,7 @@ tier = "wotc_setting"
 setting = "Forgotten Realms"
 bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/champions_of_valor/_champions_of_valor.pcc"
 lst_files = 7
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "city_of_splendors_waterdeep"
@@ -378,7 +378,7 @@ tier = "wotc_setting"
 setting = "Forgotten Realms"
 bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/city_of_splendors_waterdeep/_city_of_splendors_waterdeep.pcc"
 lst_files = 7
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "we_city_of_wyrmshadows"
@@ -389,7 +389,7 @@ tier = "wotc_setting"
 setting = "Forgotten Realms"
 bahamut_pcc = "data/35e/wizards_of_the_coast/campaign_settings/forgotten_realms/dragons_of_faerun/we_city_of_wyrmshadows/_we_city_of_wyrmshadows.pcc"
 lst_files = 3
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "faiths_and_pantheons"
@@ -1042,7 +1042,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/web/fey_feature/_fey_feature.pcc"
 lst_files = 7
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "spellbook_archive"
@@ -1052,7 +1052,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/web/spellbook_archive/_spellbook_archive.pcc"
 lst_files = 4
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "the_minds_eye"
@@ -1062,7 +1062,7 @@ edition = "3.5e"
 tier = "wotc_supplement"
 bahamut_pcc = "data/35e/wizards_of_the_coast/web/the_minds_eye/_the_minds_eye.pcc"
 lst_files = 7
-stage = "indexed"
+stage = "rewritten"
 
 [[books]]
 id = "armies_of_the_abyss_30e"

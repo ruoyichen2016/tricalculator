@@ -94,6 +94,14 @@ fn wotc_official_profile_prioritizes_official_tiers_migrates_30e_and_preserves_v
         "underdark",
         "shining_south",
         "lost_empires_of_faerun",
+        "champions_of_ruin",
+        "champions_of_valor",
+        "city_of_splendors_waterdeep",
+        "we_city_of_wyrmshadows",
+        "fey_feature",
+        "spellbook_archive",
+        "the_minds_eye",
+        "dragon_compendium_1",
     ] {
         assert!(
             pack.books.iter().any(|b| {
