@@ -63,6 +63,11 @@ fn main() {
             collect_files(&src_dir, &format!("{label}/src"), &mut files);
         }
     }
+    let cargo_lock = manifest_dir.join("../../Cargo.lock");
+    if cargo_lock.exists() {
+        println!("cargo:rerun-if-changed={}", cargo_lock.display());
+        files.push(("Cargo.lock".to_string(), cargo_lock));
+    }
     files.sort_by(|a, b| a.0.cmp(&b.0));
 
     let mut h1: u64 = 0xcbf2_9ce4_8422_2325;

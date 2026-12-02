@@ -1661,16 +1661,10 @@ pub fn collect_toml_paths(entry_toml: &Path) -> Result<Vec<PathBuf>, String> {
             let profile: CampaignProfileFile =
                 toml::from_str(&text).map_err(|e| format!("{}: {e}", entry_toml.display()))?;
             if let Some(cat_rel) = &profile.catalog {
-                let p = resolve_rel(entry_toml, cat_rel);
-                if p.exists() {
-                    paths.insert(p);
-                }
+                paths.insert(resolve_rel(entry_toml, cat_rel));
             }
             if let Some(conv_rel) = &profile.conversion {
-                let p = resolve_rel(entry_toml, conv_rel);
-                if p.exists() {
-                    paths.insert(p);
-                }
+                paths.insert(resolve_rel(entry_toml, conv_rel));
             }
             if let Some(base_rel) = &profile.base_campaign {
                 let base_path = resolve_rel(entry_toml, base_rel);
@@ -1688,9 +1682,23 @@ pub fn collect_toml_paths(entry_toml: &Path) -> Result<Vec<PathBuf>, String> {
                         paths.insert(file.path);
                         paths.extend(file.data_files.into_iter().map(|df| df.resolved_path));
                     }
+                } else {
+                    paths.insert(base_path);
                 }
             }
             let books_dir = resolve_rel(entry_toml, &profile.books_dir);
+            paths.insert(books_dir.clone());
+            if books_dir.is_dir() {
+                if let Ok(entries) = fs::read_dir(&books_dir) {
+                    for entry in entries.flatten() {
+                        let child = entry.path();
+                        if child.is_dir() {
+                            paths.insert(child.join("book.toml"));
+                            paths.insert(child);
+                        }
+                    }
+                }
+            }
             for book_toml in discover_book_manifests(&books_dir)? {
                 let (_, deps) = read_book_manifest_with_modules(&book_toml)?;
                 paths.extend(deps);

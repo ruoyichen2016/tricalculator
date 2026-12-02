@@ -32,10 +32,13 @@ static TEMP_SEQ: AtomicU64 = AtomicU64::new(1);
 /// Deterministic 128-bit source fingerprint of the compiler & schema crates.
 pub const COMPILER_FINGERPRINT: &str = env!("GLADIUS_COMPILER_FINGERPRINT");
 
-/// Metadata stamp of one source file participating in a compiled rule pack.
+/// Metadata stamp of one source file, directory, or probed absent path participating
+/// in a compiled rule pack.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DepStamp {
     pub path: String,
+    pub exists: bool,
+    pub is_dir: bool,
     pub length: u64,
     pub modified_secs: i64,
     pub modified_nanos: u32,
@@ -43,7 +46,20 @@ pub struct DepStamp {
 
 impl DepStamp {
     pub fn capture(path: &Path) -> Result<Self, std::io::Error> {
-        let meta = fs::metadata(path)?;
+        let meta = match fs::metadata(path) {
+            Ok(meta) => meta,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                return Ok(Self {
+                    path: path.to_string_lossy().into_owned(),
+                    exists: false,
+                    is_dir: false,
+                    length: 0,
+                    modified_secs: 0,
+                    modified_nanos: 0,
+                });
+            }
+            Err(err) => return Err(err),
+        };
         let modified = meta.modified()?;
         let (modified_secs, modified_nanos) = match modified.duration_since(UNIX_EPOCH) {
             Ok(dur) => (dur.as_secs() as i64, dur.subsec_nanos()),
@@ -52,9 +68,17 @@ impl DepStamp {
                 (-(dur.as_secs() as i64), dur.subsec_nanos())
             }
         };
+        let is_dir = meta.is_dir();
+        let length = if is_dir {
+            directory_listing_hash(path)?
+        } else {
+            meta.len()
+        };
         Ok(Self {
             path: path.to_string_lossy().into_owned(),
-            length: meta.len(),
+            exists: true,
+            is_dir,
+            length,
             modified_secs,
             modified_nanos,
         })
@@ -63,6 +87,25 @@ impl DepStamp {
     pub fn is_current(&self) -> bool {
         Self::capture(Path::new(&self.path)).ok().as_ref() == Some(self)
     }
+}
+
+fn directory_listing_hash(dir: &Path) -> Result<u64, std::io::Error> {
+    let mut names = Vec::new();
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        names.push(entry.file_name().to_string_lossy().into_owned());
+    }
+    names.sort();
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for name in names {
+        for &b in name.as_bytes() {
+            hash ^= u64::from(b);
+            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        hash ^= 0xff;
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    Ok(hash)
 }
 
 /// Checks whether every recorded dependency file still matches its captured size and mtime.
@@ -279,6 +322,9 @@ fn collect_pcc_dependencies(canonical_pcc: &Path) -> Result<Vec<DepStamp>, Impor
     for file in graph.files {
         paths.insert(file.path);
         paths.extend(file.data_files.into_iter().map(|df| df.resolved_path));
+    }
+    for ancestor in canonical_pcc.ancestors().skip(1) {
+        paths.insert(ancestor.join(".pcgen-rust-testdata"));
     }
     paths
         .into_iter()
@@ -538,5 +584,74 @@ mod tests {
         assert_eq!(cold.pack, warm.pack);
 
         let _ = fs::remove_dir_all(&cache_dir);
+    }
+
+    #[test]
+    fn toml_snapshot_invalidates_when_new_book_or_optional_file_is_added() {
+        let work = temp_dir("toml-add-book");
+        let books_dir = work.join("books");
+        let book1_dir = books_dir.join("book1");
+        let cache_dir = work.join("cache");
+        fs::create_dir_all(&book1_dir).unwrap();
+
+        let profile_path = work.join("profile.toml");
+        fs::write(
+            &profile_path,
+            r#"format = "gladius.profile"
+id = "test-profile"
+title = "Test Profile"
+books_dir = "books"
+include_tiers = ["wotc_core"]
+"#,
+        )
+        .unwrap();
+
+        fs::write(
+            book1_dir.join("book.toml"),
+            r#"format = "gladius.book"
+id = "book1"
+title = "Book One"
+edition = "3.5e"
+tier = "wotc_core"
+publisher = "Test"
+"#,
+        )
+        .unwrap();
+
+        let cold = load_or_compile_rule_source(&profile_path, Some(&cache_dir))
+            .expect("cold toml compile");
+        assert!(!cold.cache_hit);
+
+        let warm =
+            load_or_compile_rule_source(&profile_path, Some(&cache_dir)).expect("warm toml load");
+        assert!(warm.cache_hit);
+
+        // Add a brand-new book directory + book.toml; the snapshot must invalidate immediately.
+        let book2_dir = books_dir.join("book2");
+        fs::create_dir_all(&book2_dir).unwrap();
+        fs::write(
+            book2_dir.join("book.toml"),
+            r#"format = "gladius.book"
+id = "book2"
+title = "Book Two"
+edition = "3.5e"
+tier = "wotc_core"
+publisher = "Test"
+"#,
+        )
+        .unwrap();
+
+        let after_add = load_or_compile_rule_source(&profile_path, Some(&cache_dir))
+            .expect("recompile after adding book");
+        assert!(
+            !after_add.cache_hit,
+            "adding a new book directory must invalidate the TOML snapshot cache"
+        );
+        assert!(
+            !dependencies_current(&warm.dependencies),
+            "in-memory RuleStore dependency check must also detect the new book"
+        );
+
+        let _ = fs::remove_dir_all(&work);
     }
 }

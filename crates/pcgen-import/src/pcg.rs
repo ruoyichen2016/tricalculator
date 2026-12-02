@@ -483,7 +483,7 @@ fn extract_template_choices(value: &str) -> Vec<(String, Option<String>)> {
                 }
                 _ => {}
             }
-            if segment_start[cursor..].starts_with("NAME:") && depth == 0 {
+            if depth == 0 && bytes[cursor..].starts_with(b"NAME:") {
                 segment_end = cursor;
                 break;
             }
@@ -983,5 +983,18 @@ GESTALTJSON:[{\"character_level\":1,\"lanes\":[{\"lane_id\":\"a\",\"class_id\":\
         assert_eq!(draft.deity.as_deref(), Some("Haela Brightaxe"));
         assert_eq!(draft.domains, vec!["Chaos", "Luck"]);
         assert_eq!(draft.deity_domains, vec!["Chaos", "Good", "Luck", "War"]);
+    }
+
+    #[test]
+    fn parses_non_ascii_template_names_and_applied_to() {
+        let text = "CHARACTERNAME:红龙法师\nTEMPLATESAPPLIED:[NAME:半龙模板|APPLIEDTO:烈焰之刃|CHOSENTEMPLATE:[NAME:Éclat Wing]]\n";
+        let draft = parse_pcg_draft_str(text).unwrap();
+        assert_eq!(draft.name, "红龙法师");
+        assert!(draft.templates.iter().any(|name| name == "半龙模板"));
+        assert!(draft.templates.iter().any(|name| name == "Éclat Wing"));
+        assert_eq!(
+            draft.choices.get("半龙模板").map(String::as_str),
+            Some("烈焰之刃")
+        );
     }
 }
