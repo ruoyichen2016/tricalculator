@@ -3,11 +3,13 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+DATA_ROOT = Path(os.environ.get("PCGEN_TESTDATA_DIR", ROOT.parent / "raw" / "pcgen-master"))
 
 
 def run(*args: str) -> None:
@@ -50,6 +52,17 @@ def check_licensing() -> None:
 
 def main() -> int:
     check_licensing()
+    for name in ("run-web.sh", "run-web.bat"):
+        if not (ROOT / "scripts" / name).exists():
+            raise SystemExit(f"missing launcher: {name}")
+    if not DATA_ROOT.is_dir():
+        if os.environ.get("PCGEN_REQUIRE_DATA"):
+            raise SystemExit(f"PCGEN_REQUIRE_DATA is set but {DATA_ROOT} does not exist")
+        # The pack dry-runs read the PCGen snapshot; CI without data checks
+        # licensing and launchers only (the full-data job runs the rest).
+        print(f"skipping pack dry-runs: no PCGen data at {DATA_ROOT}")
+        print("package tooling dry-run OK (licensing/launchers only)")
+        return 0
     for pack in ("rsrd35", "srd30"):
         run(
             str(ROOT / "scripts" / "package_datapack.py"),
@@ -65,9 +78,6 @@ def main() -> int:
         "rsrd35",
         "--dry-run",
     )
-    for name in ("run-web.sh", "run-web.bat"):
-        if not (ROOT / "scripts" / name).exists():
-            raise SystemExit(f"missing launcher: {name}")
     print("package tooling dry-run OK")
     return 0
 

@@ -95,3 +95,7 @@ jobs:
       - name: Test (all, including data-dependent)
         working-directory: pcgen-rust
         run: cargo test --workspace --no-fail-fast
+
+      - name: Package tooling dry-run (with data)
+        working-directory: pcgen-rust
+        run: python3 scripts/test_package.py
