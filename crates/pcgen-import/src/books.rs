@@ -1933,6 +1933,7 @@ fn empty_d20_pack(
         vestiges: BTreeMap::new(),
         mysteries: BTreeMap::new(),
         utterances: BTreeMap::new(),
+        runtime_cache: Default::default(),
     };
     seed_standard_d20_frame(&mut pack);
     pack

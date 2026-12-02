@@ -1496,17 +1496,22 @@ impl Engine {
                         next.abilities.retain(|(_, f)| f != name);
                         next.feat_acquired_at.remove(name);
                     }
-                    let level = next.advancement.len() as i32;
-                    let midpoint = 500 * level * level;
+                    let level = i32::try_from(next.advancement.len()).unwrap_or(i32::MAX);
+                    let midpoint = 500i32.saturating_mul(level).saturating_mul(level);
                     let previous: i32 = next
                         .advancement
                         .iter()
-                        .take(next.advancement.len() - 1)
+                        .take(next.advancement.len().saturating_sub(1))
                         .flat_map(|f| &f.lanes)
-                        .map(|l| l.experience_gained)
-                        .sum();
-                    next.advancement.last_mut().unwrap().lanes[0].experience_gained =
-                        midpoint - previous;
+                        .fold(0i32, |acc, l| acc.saturating_add(l.experience_gained));
+                    let last_lane = next
+                        .advancement
+                        .last_mut()
+                        .and_then(|frame| frame.lanes.first_mut())
+                        .ok_or_else(|| {
+                            "Remaining advancement frame has no class lane".to_string()
+                        })?;
+                    last_lane.experience_gained = midpoint.saturating_sub(previous);
                     let learning_prefix = format!("{}.AdvancedLearning.", lane.class_id);
                     next.choices.retain(|key, _| {
                         key.strip_prefix(&learning_prefix)

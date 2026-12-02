@@ -295,6 +295,7 @@ pub fn lower_records(
         vestiges: Default::default(),
         mysteries: Default::default(),
         utterances: Default::default(),
+        runtime_cache: Default::default(),
     };
     let report = ImportReport {
         coverage,

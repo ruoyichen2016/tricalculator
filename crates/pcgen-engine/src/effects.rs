@@ -12,7 +12,7 @@ use pcgen_core::{ChoiceKind, EntityCategory};
 use pcgen_core::{CompiledEntity, EffectAction, EntityId, ModifierOperation, Predicate};
 use pcgen_formula::{Value as FormulaValue, VariableResolver};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::Arc;
 
 pub(crate) struct PackEffectIndex {
     pub class_traits: Arc<BTreeMap<String, ClassTraits>>,
@@ -249,32 +249,37 @@ impl PackEffectIndex {
     }
 }
 
+fn pack_index_signature(pack: &CompiledRulePack) -> u64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut mix = |bytes: &[u8]| {
+        for &b in bytes {
+            hash ^= u64::from(b);
+            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        hash ^= 0xff;
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    };
+    mix(pack.header.rules_fingerprint.as_bytes());
+    mix(&(pack.entities.len() as u64).to_le_bytes());
+    mix(&(pack.classes.len() as u64).to_le_bytes());
+    mix(&(pack.skills.len() as u64).to_le_bytes());
+    mix(&(pack.abilities.len() as u64).to_le_bytes());
+    mix(&(pack.ability_categories.len() as u64).to_le_bytes());
+    mix(&(pack.equipment.len() as u64).to_le_bytes());
+    if let Some(first) = pack.entities.first() {
+        mix(first.id.key.as_bytes());
+        mix(first.name.as_bytes());
+    }
+    if let Some(last) = pack.entities.last() {
+        mix(last.id.key.as_bytes());
+        mix(last.name.as_bytes());
+    }
+    hash
+}
+
 pub(crate) fn pack_effect_index(pack: &CompiledRulePack) -> Arc<PackEffectIndex> {
-    type CacheKey = (usize, usize, usize, usize, String);
-    static CACHE: OnceLock<Mutex<HashMap<CacheKey, Arc<PackEffectIndex>>>> = OnceLock::new();
-    let first_key = pack
-        .entities
-        .first()
-        .map(|e| e.id.key.clone())
-        .unwrap_or_default();
-    let key = (
-        pack.entities.as_ptr() as usize,
-        pack.entities.len(),
-        pack.classes.len(),
-        pack.skills.len(),
-        first_key,
-    );
-    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    if let Some(found) = cache.lock().unwrap().get(&key).cloned() {
-        return found;
-    }
-    let built = Arc::new(PackEffectIndex::build(pack));
-    let mut guard = cache.lock().unwrap();
-    if guard.len() > 16 {
-        guard.clear();
-    }
-    guard.insert(key, built.clone());
-    built
+    let signature = pack_index_signature(pack);
+    pack.get_or_build_runtime_cache(signature, PackEffectIndex::build)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -4017,5 +4022,37 @@ mod tests {
             &draft,
             &state
         ));
+    }
+
+    #[test]
+    fn pack_effect_index_never_returns_stale_data_across_clone_or_reload() {
+        let (mut pack_a, _) = pcgen_ir::lower_records(Some("35e".into()), Vec::new(), &[]);
+        pack_a.classes.insert(
+            "Fighter".into(),
+            pcgen_core::domain::ClassDefinition::new("Fighter", "Fighter"),
+        );
+        let first_idx = pack_effect_index(&pack_a);
+        assert!(Arc::ptr_eq(&first_idx, &pack_effect_index(&pack_a)));
+
+        // Clone and modify a class trait in-place without changing entity/class/skill counts
+        // or the first entity key. The cloned pack must rebuild its own index.
+        let mut pack_b = pack_a.clone();
+        if let Some(class_def) = pack_b.classes.get_mut("Fighter") {
+            class_def.type_tags.push("ReloadProbeTag".to_string());
+        }
+        let idx_b = pack_effect_index(&pack_b);
+        assert!(!Arc::ptr_eq(&first_idx, &idx_b));
+        assert!(idx_b
+            .class_traits
+            .values()
+            .any(|t| t.type_tags.iter().any(|tag| tag == "reloadprobetag")));
+
+        // In-place mutation of pack_a that changes its signature also invalidates its cache.
+        pack_a.skills.insert(
+            "ProbeSkill".into(),
+            pcgen_core::domain::SkillDefinition::new("ProbeSkill", "ProbeSkill"),
+        );
+        let idx_a_after = pack_effect_index(&pack_a);
+        assert!(!Arc::ptr_eq(&first_idx, &idx_a_after));
     }
 }

@@ -15,7 +15,40 @@ use crate::{
     VariantDefinition,
 };
 use serde::{Deserialize, Serialize};
+use std::any::Any;
 use std::collections::BTreeMap;
+use std::sync::{Arc, RwLock};
+
+/// Per-pack opaque runtime cache slot (e.g. `pcgen-engine`'s `PackEffectIndex`).
+///
+/// Not serialized, ignored by `PartialEq`, and cleared on `Clone` so every
+/// freshly compiled, reloaded, or cloned pack starts with an empty cache and
+/// can never return a stale index for a previously dropped pack at the same
+/// memory address.
+#[derive(Default)]
+pub struct RuntimeCacheSlot {
+    inner: RwLock<Option<(u64, Arc<dyn Any + Send + Sync>)>>,
+}
+
+impl std::fmt::Debug for RuntimeCacheSlot {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RuntimeCacheSlot").finish_non_exhaustive()
+    }
+}
+
+impl Clone for RuntimeCacheSlot {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+
+impl PartialEq for RuntimeCacheSlot {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for RuntimeCacheSlot {}
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CompiledPackHeader {
@@ -159,6 +192,42 @@ pub struct CompiledRulePack {
     /// Truenaming utterance definitions (`[[utterances]]` in RAW TOML).
     #[serde(default)]
     pub utterances: BTreeMap<String, crate::truenaming::UtteranceDefinition>,
+    /// Opaque runtime cache (not persisted) used by engines for derived pack indexes.
+    #[serde(skip)]
+    pub runtime_cache: RuntimeCacheSlot,
+}
+
+impl CompiledRulePack {
+    /// Fetch or lazily build a derived runtime cache stored on this pack instance.
+    pub fn get_or_build_runtime_cache<T, F>(&self, signature: u64, build: F) -> Arc<T>
+    where
+        T: Send + Sync + 'static,
+        F: FnOnce(&Self) -> T,
+    {
+        {
+            let guard = self
+                .runtime_cache
+                .inner
+                .read()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            if let Some((cached_sig, cached)) = guard.as_ref() {
+                if *cached_sig == signature {
+                    if let Ok(typed) = Arc::clone(cached).downcast::<T>() {
+                        return typed;
+                    }
+                }
+            }
+        }
+        let built = Arc::new(build(self));
+        let erased: Arc<dyn Any + Send + Sync> = Arc::clone(&built) as Arc<dyn Any + Send + Sync>;
+        let mut guard = self
+            .runtime_cache
+            .inner
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        *guard = Some((signature, erased));
+        built
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

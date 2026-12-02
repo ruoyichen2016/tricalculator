@@ -57,7 +57,9 @@ pub mod social;
 pub use books::{
     BookSummary, EditionVariantRecord, LegacyPolicy, RewriteStage, SourceCitation, SourceTier,
 };
-pub use pack::{CampaignSource, CompiledPackHeader, CompiledRulePack, ImportReport};
+pub use pack::{
+    CampaignSource, CompiledPackHeader, CompiledRulePack, ImportReport, RuntimeCacheSlot,
+};
 pub mod gestalt;
 pub mod identity;
 pub mod progression;
