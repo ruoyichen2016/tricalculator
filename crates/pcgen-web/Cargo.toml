@@ -23,3 +23,6 @@ pcgen-output = { path = "../pcgen-output" }
 [[bin]]
 name = "pcgen-web"
 path = "src/main.rs"
+
+[lints]
+workspace = true

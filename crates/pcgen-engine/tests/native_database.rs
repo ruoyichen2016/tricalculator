@@ -4,6 +4,10 @@ use pcgen_engine::{CharacterDraft, Engine};
 use std::{collections::BTreeMap, path::Path};
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn rainbow_native_progression_uses_one_casting_track() {
     let path =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/rules/rainbow-warweaver.rules.json");
@@ -410,6 +414,10 @@ fn rainbow_native_progression_uses_one_casting_track() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn full_class_level_boundaries() {
     use pcgen_core::magic::{CastRequest, ClassActionRequest, SpellRule};
     let path =
@@ -517,6 +525,10 @@ fn full_class_level_boundaries() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn class_awards_air_resources_and_spell_control_transitions() {
     use pcgen_core::class_play::*;
     let path =
@@ -755,6 +767,10 @@ fn class_awards_air_resources_and_spell_control_transitions() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn single_class_resource_lifecycles_and_high_level_spell_list() {
     use pcgen_core::magic::*;
     let path =
@@ -1051,6 +1067,10 @@ fn seed_scene(d: &mut CharacterDraft, allies: u32) {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn named_tapestry_geometry_and_spell_trigger_rules() {
     use pcgen_core::{class_play::*, magic::*};
     use pcgen_engine::targeting::distance;
@@ -1325,6 +1345,10 @@ fn named_tapestry_geometry_and_spell_trigger_rules() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn shared_staff_metamagic_and_initial_defenses() {
     use pcgen_core::{class_play::*, magic::*};
     let path =
@@ -1550,6 +1574,10 @@ fn shared_staff_metamagic_and_initial_defenses() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn ongoing_energy_defenses_and_hp() {
     use pcgen_core::{class_play::*, magic::*};
     let path =

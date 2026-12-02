@@ -21,3 +21,6 @@ libc = "0.2"
 [[bin]]
 name = "pcgen"
 path = "src/main.rs"
+
+[lints]
+workspace = true

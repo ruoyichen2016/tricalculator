@@ -2,6 +2,10 @@ use pcgen_core::AdvancementFrame;
 use pcgen_engine::{incarnum::*, incarnum_case::IncarnumCase, CharacterDraft, Engine};
 use std::{collections::BTreeMap, path::Path};
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn all_class_levels_before_warforged_extremes() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let e = Engine::new(

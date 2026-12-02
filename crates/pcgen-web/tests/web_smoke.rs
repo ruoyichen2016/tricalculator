@@ -1576,6 +1576,10 @@ fn project_classes(character: &serde_json::Value) -> serde_json::Value {
 }
 
 #[tokio::test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 async fn html_workbench_routes_render_zero_js_and_support_gui_workflows() {
     let workspace_root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let config = WebConfig {
@@ -1730,6 +1734,10 @@ async fn html_workbench_routes_render_zero_js_and_support_gui_workflows() {
 }
 
 #[tokio::test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 async fn wave6_classes_and_case_reports_render_from_native_rules() {
     let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let router = app(WebConfig {
@@ -1820,6 +1828,10 @@ async fn wave6_classes_and_case_reports_render_from_native_rules() {
 }
 
 #[tokio::test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 async fn wave7_cases_classes_and_pending_rulings_render() {
     let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let router = app(WebConfig {
@@ -1922,6 +1934,10 @@ async fn wave7_cases_classes_and_pending_rulings_render() {
 }
 
 #[tokio::test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 async fn wave8_cases_and_full_class_tables_render() {
     let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let router = app(WebConfig {
@@ -2020,6 +2036,10 @@ async fn wave8_cases_and_full_class_tables_render() {
 }
 
 #[tokio::test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 async fn wave9_cases_and_full_class_tables_render() {
     let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let router = app(WebConfig {
@@ -2121,6 +2141,10 @@ async fn wave9_cases_and_full_class_tables_render() {
 }
 
 #[tokio::test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 async fn wave10_cases_and_full_class_tables_render() {
     let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let router = app(WebConfig {
@@ -2214,6 +2238,10 @@ async fn wave10_cases_and_full_class_tables_render() {
 }
 
 #[tokio::test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 async fn wave11_cases_and_full_class_tables_render() {
     let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let router = app(WebConfig {
@@ -2319,6 +2347,10 @@ async fn wave11_cases_and_full_class_tables_render() {
 }
 
 #[tokio::test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 async fn wave12_cases_and_full_class_tables_render() {
     let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let router = app(WebConfig {
@@ -2424,6 +2456,10 @@ async fn wave12_cases_and_full_class_tables_render() {
 }
 
 #[tokio::test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 async fn wave13_cases_and_full_class_tables_render() {
     let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let router = app(WebConfig {
@@ -2526,6 +2562,10 @@ async fn wave13_cases_and_full_class_tables_render() {
 }
 
 #[tokio::test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 async fn ui_scale_assets_and_layout_hygiene_contracts() {
     let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let characters_root = temp_characters_root("ui-hygiene");
@@ -2744,6 +2784,10 @@ async fn ui_scale_assets_and_layout_hygiene_contracts() {
 }
 
 #[tokio::test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 async fn prg_post_redirect_get_contracts_across_all_html_forms() {
     let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let characters_root = temp_characters_root("prg-contracts");

@@ -57,6 +57,19 @@ edition = "2021"
 license = "LGPL-2.1"
 repository = "https://github.com/pcgen/PCGen"
 
+# Single source of truth for the lint policy (was duplicated in check.sh and
+# ci.yml).  CI runs `cargo clippy --workspace --all-targets -- -D warnings`.
+[workspace.lints.clippy]
+too_many_arguments = "allow"
+large_enum_variant = "allow"
+manual_div_ceil = "allow"
+needless_return_with_question_mark = "allow"
+needless_borrow = "allow"
+unnecessary_get_then_check = "allow"
+useless_vec = "allow"
+collapsible_if = "allow"
+field_reassign_with_default = "allow"
+
 [workspace.dependencies]
 anyhow = "1"
 axum = "0.8"

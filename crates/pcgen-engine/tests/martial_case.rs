@@ -2,6 +2,10 @@ use pcgen_core::AdvancementFrame;
 use pcgen_engine::{martial::MartialAction, martial_case::MartialCase, CharacterDraft, Engine};
 use std::{collections::HashMap, path::Path};
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn complete_class_rows_then_shadow_pounce_extremes() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let engine = Engine::new(

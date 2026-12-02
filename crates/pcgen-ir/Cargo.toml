@@ -12,3 +12,6 @@ pcgen-core = { path = "../pcgen-core" }
 pcgen-formula = { path = "../pcgen-formula" }
 serde_json.workspace = true
 indexmap.workspace = true
+
+[lints]
+workspace = true

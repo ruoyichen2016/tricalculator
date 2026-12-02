@@ -23,6 +23,10 @@ fn character(class: &str, levels: u32) -> CharacterDraft {
     d
 }
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn all_class_levels_before_joker_extremes() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let e = Engine::new(

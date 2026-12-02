@@ -149,6 +149,10 @@ fn feats_follow_character_level_not_class_level() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn raw_gestalt_skill_awards_and_base_save_requirements() {
     let engine = rsrd().expect("local raw RSRD must compile");
     // Human INT 14: Rogue gives (8 + 2 + 1) * 4, then 11.

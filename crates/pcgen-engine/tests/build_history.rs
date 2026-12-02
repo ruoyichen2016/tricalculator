@@ -4,6 +4,10 @@ use pcgen_core::{
 use pcgen_engine::{CharacterDraft, Engine};
 use std::{collections::BTreeMap, path::Path};
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn chronology_projection_and_atomic_operation_boundaries() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let e = Engine::new(
@@ -247,6 +251,10 @@ fn chronology_projection_and_atomic_operation_boundaries() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn gestalt_npc_dual_prestige_generates_npc_tag_and_preserves_evaluation() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let e = Engine::new(

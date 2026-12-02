@@ -15,3 +15,6 @@ thiserror.workspace = true
 
 [dev-dependencies]
 pcgen-engine = { path = "../pcgen-engine" }
+
+[lints]
+workspace = true

@@ -7,3 +7,6 @@ description = "Small formula language used by PCGen data and characters."
 
 [dependencies]
 serde.workspace = true
+
+[lints]
+workspace = true

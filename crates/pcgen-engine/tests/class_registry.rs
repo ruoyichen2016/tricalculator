@@ -53,6 +53,10 @@ fn prepared(d: &mut CharacterDraft, class: &str, spell: &str, n: u32) {
     });
 }
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn core_class_source_table_numeric_audit() {
     // Revised SRD class tables, levels 1-20; explicit sequences are independent
     // of the LST import and the engine's progression formula implementation.
@@ -100,6 +104,10 @@ fn core_class_source_table_numeric_audit() {
     }
 }
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn class_matrix_and_fixed_list_replacements() {
     let e = engine();
     let core = [
@@ -260,6 +268,10 @@ fn class_matrix_and_fixed_list_replacements() {
     }
 }
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn casting_modes_zero_base_slots_and_cloaked_casting() {
     let e = engine();
     for (class, spell) in [("Paladin", "Bless Weapon"), ("Ranger", "Entangle")] {
@@ -379,6 +391,10 @@ fn scene(d: &mut CharacterDraft) {
     }
 }
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn phb2_source_rules_and_daunting_duration_ruling() {
     use pcgen_core::class_play::{FeatureDurationRuling, FeatureRequest};
     use pcgen_core::tactics::TacticalFacts;
@@ -500,6 +516,10 @@ fn phb2_source_rules_and_daunting_duration_ruling() {
     );
 }
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn executable_single_class_actions_are_atomic() {
     use pcgen_core::class_play::*;
     let e = engine();
@@ -625,6 +645,10 @@ fn executable_single_class_actions_are_atomic() {
     assert!(beg.class_play.encounter.feints.is_empty());
 }
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn phb2_classes_and_prestige_entry_use_shared_rules() {
     use pcgen_core::magic::{ArmorContext, ArmorWeight, ShieldWeight};
     let e = engine();
@@ -754,6 +778,10 @@ fn phb2_classes_and_prestige_entry_use_shared_rules() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn single_class_raw_necromancy_persistent_afflictions_and_atomic_touch() {
     use pcgen_core::{class_play::*, necromancy::*};
     let e = engine();
@@ -853,6 +881,10 @@ fn single_class_raw_necromancy_persistent_afflictions_and_atomic_touch() {
     assert_eq!(d.class_play.health["foe"].maximum, 55);
 }
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn single_class_raw_necromancy_control_pools_creation_and_lich_rerolls() {
     use pcgen_core::{class_play::*, necromancy::*};
     let e = engine();
@@ -918,6 +950,10 @@ fn single_class_raw_necromancy_control_pools_creation_and_lich_rerolls() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn single_class_raw_breath_mitigation_and_negative_level_loss() {
     use pcgen_core::{class_play::*, magic::Energy, necromancy::*};
     let e = engine();
@@ -999,6 +1035,10 @@ fn single_class_raw_breath_mitigation_and_negative_level_loss() {
     );
 }
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn single_class_raw_channeling_and_knight_challenges() {
     use pcgen_core::{class_play::*, tactics::*};
     let e = engine();
@@ -1158,6 +1198,10 @@ fn single_class_raw_channeling_and_knight_challenges() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn duskblade_nonenergy_and_physical_dr() {
     use pcgen_core::{class_play::*, combat::*, tactics::*};
     let e = engine();
@@ -1431,6 +1475,10 @@ fn duskblade_nonenergy_and_physical_dr() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn duskblade_charge_lifecycle() {
     use pcgen_core::{class_play::*, combat::*, tactics::*};
     let e = engine();
@@ -1713,6 +1761,10 @@ fn duskblade_charge_lifecycle() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn core_evasion_paralysis_breath_damage() {
     use pcgen_core::{
         class_play::*,
@@ -1770,6 +1822,10 @@ fn core_evasion_paralysis_breath_damage() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn core_evasion_uses_imported_grants_and_current_armor() {
     use pcgen_core::class_play::*;
     let e = engine();
@@ -1828,6 +1884,10 @@ fn core_evasion_uses_imported_grants_and_current_armor() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn core_enchantment_save_bonuses_are_conditional() {
     use pcgen_core::{class_play::RageState, magic::SaveKind};
     let e = engine();
@@ -1891,6 +1951,10 @@ fn core_enchantment_save_bonuses_are_conditional() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn core_still_mind_changes_spell_save_outcome() {
     use pcgen_core::{class_play::*, magic::*};
     let e = engine();
@@ -1935,6 +1999,10 @@ fn core_still_mind_changes_spell_save_outcome() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn core_class_dr_formulas_reach_encounter_rules() {
     use pcgen_core::combat::WeaponTrait;
     let e = engine();
@@ -1961,6 +2029,10 @@ fn core_class_dr_formulas_reach_encounter_rules() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn core_diamond_soul_uses_current_class_level_and_highest_sr() {
     let e = engine();
     for (level, expected) in [(12, 0), (13, 23), (20, 30)] {
@@ -1993,6 +2065,10 @@ fn core_diamond_soul_uses_current_class_level_and_highest_sr() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn core_trap_sense_milestones_and_multiclass_stacking() {
     let e = engine();
     for class in ["Barbarian", "Rogue"] {
@@ -2026,6 +2102,10 @@ fn core_trap_sense_milestones_and_multiclass_stacking() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn core_trap_reflex_bonus_and_trap_spell_resistance() {
     use pcgen_core::class_play::*;
     let e = engine();
@@ -2092,6 +2172,10 @@ fn core_trap_reflex_bonus_and_trap_spell_resistance() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn core_slow_fall_progression_and_atomic_damage() {
     let e = engine();
     for (level, reduction) in [
@@ -2160,6 +2244,10 @@ fn core_slow_fall_progression_and_atomic_damage() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn core_class_affliction_immunity_respects_disease_origin() {
     use pcgen_core::class_play::BodyImmunity;
     use pcgen_engine::necromancy::DiseaseOrigin;
@@ -2199,6 +2287,10 @@ fn core_class_affliction_immunity_respects_disease_origin() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn core_ranger_styles_respect_choice_tier_and_armor() {
     let e = engine();
     for (style, feats) in [
@@ -2243,6 +2335,10 @@ fn core_ranger_styles_respect_choice_tier_and_armor() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn core_ranger_style_changes_actual_offhand_routine() {
     use pcgen_engine::incarnum::*;
     let e = engine();
@@ -2284,6 +2380,10 @@ fn core_ranger_style_changes_actual_offhand_routine() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn core_positive_turning_and_religion_synergy() {
     use pcgen_core::necromancy::AfflictedActor;
     let e = engine();
@@ -2353,6 +2453,10 @@ fn core_positive_turning_and_religion_synergy() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn core_turning_ends_only_when_caster_approaches() {
     use pcgen_core::necromancy::AfflictedActor;
     let e = engine();
@@ -2409,6 +2513,10 @@ fn core_turning_ends_only_when_caster_approaches() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn core_rogue_sneak_attack_progression_and_eligibility() {
     use pcgen_engine::incarnum::*;
     let e = engine();
@@ -2454,6 +2562,10 @@ fn core_rogue_sneak_attack_progression_and_eligibility() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn core_rogue_special_ability_pool_and_improved_evasion() {
     use pcgen_core::class_play::Evasion;
     let e = engine();
@@ -2501,6 +2613,10 @@ fn core_rogue_special_ability_pool_and_improved_evasion() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn core_rogue_skill_mastery_is_repeatable_but_spends_each_slot() {
     let e = engine();
     for (level, ability, available) in [
@@ -2526,6 +2642,10 @@ fn core_rogue_skill_mastery_is_repeatable_but_spends_each_slot() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn core_skill_mastery_choices_and_stressed_weaving() {
     use pcgen_core::magic::ClassActionRequest;
     let e = engine();
@@ -2581,6 +2701,10 @@ fn core_skill_mastery_choices_and_stressed_weaving() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn core_bardic_knowledge_uses_ranks_and_has_no_automatic_success() {
     use pcgen_engine::bard::BardicKnowledgeRequest;
     let e = engine();
@@ -2638,6 +2762,10 @@ fn core_bardic_knowledge_uses_ranks_and_has_no_automatic_success() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn core_wild_empathy_updates_attitudes_atomically() {
     use pcgen_core::social::*;
     let e = engine();
@@ -2727,6 +2855,10 @@ fn core_wild_empathy_updates_attitudes_atomically() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn core_ranger_endurance_is_a_level_three_bonus_grant() {
     let e = engine();
     for (level, granted) in [(1, false), (2, false), (3, true), (4, true), (20, true)] {
@@ -2749,6 +2881,10 @@ fn core_ranger_endurance_is_a_level_three_bonus_grant() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn core_endurance_armor_sleep_preserves_existing_fatigue() {
     let e = engine();
     for (level, armor, fatigued) in [
@@ -2803,6 +2939,10 @@ fn core_endurance_armor_sleep_preserves_existing_fatigue() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn core_armor_fatigue_rest_and_exhaustion_are_source_scoped() {
     use pcgen_core::class_play::EncounterCondition;
     let e = engine();
@@ -2854,6 +2994,10 @@ fn core_armor_fatigue_rest_and_exhaustion_are_source_scoped() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn core_endurance_environmental_checks_are_conditional() {
     use pcgen_core::environment::*;
     let e = engine();
@@ -2928,6 +3072,10 @@ fn core_endurance_environmental_checks_are_conditional() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn core_druid_nature_sense_reaches_skill_totals_once() {
     // SRD Druid / Nature Sense: +2 Knowledge (nature) and Survival.
     // Compare identical ranks and scores against another class to isolate the
@@ -2972,6 +3120,10 @@ fn core_druid_nature_sense_reaches_skill_totals_once() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn core_resist_natures_lure_uses_frozen_sla_origin() {
     use pcgen_core::{class_play::*, magic::*};
     let e = engine();
@@ -3050,6 +3202,10 @@ fn core_resist_natures_lure_uses_frozen_sla_origin() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn expanded_base_and_prestige_classes_audit() {
     let e = engine();
 
@@ -3310,6 +3466,10 @@ fn expanded_base_and_prestige_classes_audit() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn minmax_builds_and_full_classes_audit() {
     let e = engine();
 
@@ -4711,6 +4871,10 @@ fn minmax_builds_and_full_classes_audit() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn wave4_entry_choices_and_subsystem_tracks_are_bounded() {
     use pcgen_engine::minmax_cases::MinMaxBuildCase;
     let e = engine();
@@ -4773,6 +4937,10 @@ fn wave4_entry_choices_and_subsystem_tracks_are_bounded() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn wave5_build_values_and_casting_tracks() {
     let e = engine();
     {
@@ -4932,6 +5100,10 @@ fn wave5_build_values_and_casting_tracks() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn wave5_marshal_grant_and_feature_thresholds() {
     let e = engine();
     let mut d = character("Marshal", 1);
@@ -5050,6 +5222,10 @@ fn wave5_marshal_grant_and_feature_thresholds() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn wave5_advancement_and_entry_boundaries() {
     let e = engine();
     for (name, levels, scopes) in [
@@ -5119,6 +5295,10 @@ fn wave5_advancement_and_entry_boundaries() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn wave6_feature_thresholds_and_advancement_tracks() {
     let e = engine();
     for (class, variable, milestones) in [
@@ -5310,6 +5490,10 @@ fn wave6_feature_thresholds_and_advancement_tracks() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn wave6_erudite_manifesting_and_recorded_repertoire() {
     let e = engine();
     let expected = [
@@ -5392,6 +5576,10 @@ fn wave6_erudite_manifesting_and_recorded_repertoire() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn wave6_sources_prerequisites_and_boundaries() {
     use pcgen_core::build::DecisionStatus;
     let e = engine();
@@ -5561,6 +5749,10 @@ fn wave6_sources_prerequisites_and_boundaries() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn wave7_feature_thresholds_and_casting_schedules() {
     let e = engine();
     for (class, variable, milestones) in [
@@ -5809,6 +6001,10 @@ fn wave7_feature_thresholds_and_casting_schedules() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn wave7_entry_boundaries_and_music_progression_are_explicit() {
     use pcgen_core::build::DecisionStatus;
     let e = engine();
@@ -5942,6 +6138,10 @@ fn wave7_entry_boundaries_and_music_progression_are_explicit() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn wave8_build_values_and_entry_evidence() {
     use pcgen_core::build::DecisionStatus;
     use pcgen_engine::minmax_cases::MinMaxBuildCase;
@@ -6350,6 +6550,10 @@ fn wave8_build_values_and_entry_evidence() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn wave8_feature_thresholds_and_advancement_tracks() {
     let e = engine();
     for (class, variable, milestones) in [
@@ -6584,6 +6788,10 @@ fn wave8_feature_thresholds_and_advancement_tracks() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn wave8_native_sources_uniqueness_and_grade_boundaries() {
     use pcgen_engine::minmax_cases::MinMaxBuildCase;
     let e = engine();
@@ -6690,6 +6898,10 @@ fn wave8_native_sources_uniqueness_and_grade_boundaries() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn wave8_bonus_feat_pool_records_reject_unavailable_or_ineligible_rewards() {
     use pcgen_core::build::Acquisition;
     use pcgen_engine::minmax_cases::MinMaxBuildCase;
@@ -6757,6 +6969,10 @@ fn wave8_bonus_feat_pool_records_reject_unavailable_or_ineligible_rewards() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn wave9_build_values_and_historical_entries() {
     use pcgen_core::build::DecisionStatus;
     use pcgen_engine::minmax_cases::MinMaxBuildCase;
@@ -7257,6 +7473,10 @@ fn wave9_build_values_and_historical_entries() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn wave9_feature_thresholds_and_advancement_tracks() {
     let e = engine();
     for (class, variable, milestones) in [
@@ -7514,6 +7734,10 @@ fn wave9_feature_thresholds_and_advancement_tracks() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn wave9_sources_feat_values_and_historical_boundaries() {
     use pcgen_engine::minmax_cases::MinMaxBuildCase;
     let e = engine();
@@ -7655,6 +7879,10 @@ fn wave9_sources_feat_values_and_historical_boundaries() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn wave9_authorized_flaw_and_divine_philosophy_are_source_scoped() {
     use pcgen_core::build::{Acquisition, DecisionStatus};
     use pcgen_engine::minmax_cases::MinMaxBuildCase;
@@ -7731,6 +7959,10 @@ fn wave9_authorized_flaw_and_divine_philosophy_are_source_scoped() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn wave10_build_values_and_historical_entries() {
     use pcgen_core::build::DecisionStatus;
     use pcgen_engine::minmax_cases::MinMaxBuildCase;
@@ -8218,6 +8450,10 @@ fn wave10_build_values_and_historical_entries() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn wave10_feature_thresholds_and_casting_schedules() {
     let e = engine();
     for (class, variable, milestones) in [
@@ -8456,6 +8692,10 @@ fn wave10_feature_thresholds_and_casting_schedules() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn wave10_sources_grants_essentia_and_entry_boundaries() {
     use pcgen_engine::minmax_cases::MinMaxBuildCase;
     let e = engine();
@@ -8626,6 +8866,10 @@ fn wave10_sources_grants_essentia_and_entry_boundaries() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn all_seventy_eight_minmax_reports_and_recorded_history_frames_remain_auditable() {
     use pcgen_core::build::{Acquisition, BuildEvent, BuildHistory};
     use pcgen_engine::minmax_cases::MinMaxBuildCase;
@@ -8667,6 +8911,10 @@ fn all_seventy_eight_minmax_reports_and_recorded_history_frames_remain_auditable
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn wave11_build_values_and_historical_entries() {
     use pcgen_core::build::DecisionStatus;
     use pcgen_engine::minmax_cases::MinMaxBuildCase;
@@ -9113,6 +9361,10 @@ fn wave11_build_values_and_historical_entries() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn wave11_feature_thresholds_and_casting_schedules() {
     let e = engine();
     for (class, variable, milestones) in [
@@ -9362,6 +9614,10 @@ fn wave11_feature_thresholds_and_casting_schedules() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn wave11_sources_essentia_and_prerequisite_boundaries() {
     use pcgen_engine::minmax_cases::MinMaxBuildCase;
     let e = engine();
@@ -9585,6 +9841,10 @@ fn wave11_sources_essentia_and_prerequisite_boundaries() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn wave12_build_values_and_historical_entries() {
     use pcgen_core::build::DecisionStatus;
     use pcgen_engine::minmax_cases::MinMaxBuildCase;
@@ -10080,6 +10340,10 @@ fn wave12_build_values_and_historical_entries() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn wave12_feature_thresholds_and_advancement_schedules() {
     let e = engine();
     for (class, variable, milestones) in [
@@ -10356,6 +10620,10 @@ fn wave12_feature_thresholds_and_advancement_schedules() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn wave12_additive_utterances_sources_and_feat_boundaries() {
     use pcgen_engine::minmax_cases::MinMaxBuildCase;
     let e = engine();
@@ -10616,6 +10884,10 @@ fn wave12_additive_utterances_sources_and_feat_boundaries() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn wave13_build_values_and_historical_entries() {
     use pcgen_core::build::DecisionStatus;
     use pcgen_engine::minmax_cases::MinMaxBuildCase;
@@ -11158,6 +11430,10 @@ fn wave13_build_values_and_historical_entries() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn wave13_feature_thresholds_and_advancement_schedules() {
     let e = engine();
     for (class, variable, milestones) in [
@@ -11395,6 +11671,10 @@ fn wave13_feature_thresholds_and_advancement_schedules() {
 }
 
 #[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
 fn wave13_sources_feats_and_psionic_grade_boundaries() {
     use pcgen_engine::minmax_cases::MinMaxBuildCase;
     let e = engine();
