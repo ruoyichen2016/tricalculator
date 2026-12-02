@@ -16,10 +16,56 @@ pub use creation::{
 
 use pcgen_engine::CharacterDraft;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 use thiserror::Error;
+
+static TEMP_SEQ: AtomicU64 = AtomicU64::new(1);
+
+fn repository_lock_for(root: &Path) -> Arc<Mutex<()>> {
+    static LOCKS: OnceLock<Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>> = OnceLock::new();
+    let canonical = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    let table = LOCKS.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut guard = table.lock().unwrap_or_else(|p| p.into_inner());
+    guard
+        .entry(canonical)
+        .or_insert_with(|| Arc::new(Mutex::new(())))
+        .clone()
+}
+
+fn write_file_atomic(target: &Path, bytes: &[u8]) -> Result<(), BuilderError> {
+    if let Some(parent) = target.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let pid = std::process::id();
+    let seq = TEMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let stem = target
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("character");
+    let temporary = target.with_file_name(format!(".{stem}.{pid}.{seq}.tmp"));
+    let write_res = (|| -> std::io::Result<()> {
+        let mut file = fs::File::create(&temporary)?;
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        fs::rename(&temporary, target)?;
+        if let Some(parent) = target.parent() {
+            if let Ok(dir) = fs::File::open(parent) {
+                let _ = dir.sync_all();
+            }
+        }
+        Ok(())
+    })();
+    if let Err(err) = write_res {
+        let _ = fs::remove_file(&temporary);
+        return Err(err.into());
+    }
+    Ok(())
+}
 
 /// Current native save schema.
 pub const SAVE_SCHEMA: u32 = 2;
@@ -377,31 +423,32 @@ impl CharacterRepository {
         &self.root
     }
 
-    pub fn save(&self, envelope: &NativeSaveEnvelope) -> Result<(), BuilderError> {
+    fn lock_root(&self) -> Result<Arc<Mutex<()>>, BuilderError> {
         fs::create_dir_all(&self.root)?;
+        Ok(repository_lock_for(&self.root))
+    }
+
+    pub fn save(&self, envelope: &NativeSaveEnvelope) -> Result<(), BuilderError> {
+        let lock = self.lock_root()?;
+        let _guard = lock.lock().unwrap_or_else(|p| p.into_inner());
         let id = sanitize_id(&envelope.character.id)?;
         let final_path = self.path_for(&id)?;
-        if let Some(parent) = final_path.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        let temporary = final_path.with_file_name(format!(".{id}.json.tmp"));
         let bytes = serde_json::to_vec_pretty(envelope)?;
-        fs::write(&temporary, bytes)?;
         if final_path.exists() {
-            // Push the previous version onto the undo stack so `undo` can step
-            // back through every saved revision.
+            // Push the previous version onto the undo stack atomically before replacing
+            // the live file so a crash never leaves the character missing.
+            let existing = fs::read(&final_path)?;
             let history = self.character_history_dir(&id);
             fs::create_dir_all(&history)?;
             let next = self.next_history_index(&history)?;
-            fs::copy(&final_path, history.join(format!("{next:06}.json")))?;
-            fs::remove_file(&final_path)?;
+            write_file_atomic(&history.join(format!("{next:06}.json")), &existing)?;
         }
+        write_file_atomic(&final_path, &bytes)?;
         // A fresh write invalidates any redo history.
         let redo = self.character_redo_dir(&id);
         if redo.exists() {
             let _ = fs::remove_dir_all(&redo);
         }
-        fs::rename(&temporary, &final_path)?;
         Ok(())
     }
 
@@ -412,16 +459,12 @@ impl CharacterRepository {
             .character
             .refresh_build_projection()
             .map_err(BuilderError::DerivedUnavailable)?;
-        let envelope = &projected;
-        fs::create_dir_all(&self.root)?;
-        let id = sanitize_id(&envelope.character.id)?;
+        let lock = self.lock_root()?;
+        let _guard = lock.lock().unwrap_or_else(|p| p.into_inner());
+        let id = sanitize_id(&projected.character.id)?;
         let path = self.path_for(&id)?;
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        let temporary = path.with_file_name(format!(".{id}.json.tmp"));
-        fs::write(&temporary, serde_json::to_vec_pretty(envelope)?)?;
-        fs::rename(temporary, path)?;
+        let bytes = serde_json::to_vec_pretty(&projected)?;
+        write_file_atomic(&path, &bytes)?;
         Ok(())
     }
 
@@ -450,8 +493,8 @@ impl CharacterRepository {
         Ok(entries)
     }
 
-    /// Write `bytes` as the live version, moving the current one into `push_dir`
-    /// when it exists.
+    /// Write `bytes` as the live version atomically, saving the current one into
+    /// `push_dir` when it exists.
     fn swap_live_version(
         &self,
         id: &str,
@@ -461,14 +504,13 @@ impl CharacterRepository {
         let current = self.path_for(id)?;
         if let Some(dir) = push_dir {
             if current.exists() {
+                let existing = fs::read(&current)?;
                 fs::create_dir_all(dir)?;
                 let next = self.next_history_index(dir)?;
-                fs::copy(&current, dir.join(format!("{next:06}.json")))?;
+                write_file_atomic(&dir.join(format!("{next:06}.json")), &existing)?;
             }
         }
-        let temporary = current.with_file_name(format!(".{}.tmp", id));
-        fs::write(&temporary, bytes)?;
-        fs::rename(&temporary, &current)?;
+        write_file_atomic(&current, bytes)?;
         Ok(())
     }
 
@@ -548,6 +590,8 @@ impl CharacterRepository {
         id: &str,
         index: usize,
     ) -> Result<NativeSaveEnvelope, BuilderError> {
+        let lock = self.lock_root()?;
+        let _guard = lock.lock().unwrap_or_else(|p| p.into_inner());
         let id = sanitize_id(id)?;
         if index == 0 {
             return Err(BuilderError::NotFound(id));
@@ -566,9 +610,13 @@ impl CharacterRepository {
             (redo_entries[redo_index - 1].clone(), redo_dir)
         };
         let bytes = fs::read(&source)?;
-        let envelope: NativeSaveEnvelope = serde_json::from_slice(&bytes)?;
-        fs::remove_file(&source)?;
+        let mut envelope: NativeSaveEnvelope = serde_json::from_slice(&bytes)?;
+        envelope
+            .character
+            .refresh_build_projection()
+            .map_err(BuilderError::DerivedUnavailable)?;
         self.swap_live_version(&id, &bytes, Some(&push_dir))?;
+        fs::remove_file(&source)?;
         Ok(envelope)
     }
 
@@ -590,11 +638,30 @@ impl CharacterRepository {
         Ok(self.history_depth(id)? > 0)
     }
 
+    /// Inspect the next `undo` revision of `id` without modifying disk state.
+    pub fn peek_undo(&self, id: &str) -> Result<NativeSaveEnvelope, BuilderError> {
+        let id = sanitize_id(id)?;
+        let dir = self.character_history_dir(&id);
+        let entries = self.snapshot_entries(&dir)?;
+        let Some(backup) = entries.last() else {
+            return Err(BuilderError::NotFound(id));
+        };
+        let previous_bytes = fs::read(backup)?;
+        let mut envelope: NativeSaveEnvelope = serde_json::from_slice(&previous_bytes)?;
+        envelope
+            .character
+            .refresh_build_projection()
+            .map_err(BuilderError::DerivedUnavailable)?;
+        Ok(envelope)
+    }
+
     /// Restore the previous saved revision of `id`.
     ///
     /// Each call pops the newest undo entry and records the version it replaced
     /// on the redo stack, so `redo` can step forward again.
     pub fn undo(&self, id: &str) -> Result<NativeSaveEnvelope, BuilderError> {
+        let lock = self.lock_root()?;
+        let _guard = lock.lock().unwrap_or_else(|p| p.into_inner());
         let id = sanitize_id(id)?;
         let dir = self.character_history_dir(&id);
         let entries = self.snapshot_entries(&dir)?;
@@ -602,10 +669,14 @@ impl CharacterRepository {
             return Err(BuilderError::NotFound(id));
         };
         let previous_bytes = fs::read(&backup)?;
-        let envelope: NativeSaveEnvelope = serde_json::from_slice(&previous_bytes)?;
-        fs::remove_file(&backup)?;
+        let mut envelope: NativeSaveEnvelope = serde_json::from_slice(&previous_bytes)?;
+        envelope
+            .character
+            .refresh_build_projection()
+            .map_err(BuilderError::DerivedUnavailable)?;
         let redo = self.character_redo_dir(&id);
         self.swap_live_version(&id, &previous_bytes, Some(&redo))?;
+        fs::remove_file(&backup)?;
         Ok(envelope)
     }
 
@@ -620,8 +691,27 @@ impl CharacterRepository {
         Ok(self.snapshot_entries(&self.character_redo_dir(&id))?.len())
     }
 
+    /// Inspect the next `redo` revision of `id` without modifying disk state.
+    pub fn peek_redo(&self, id: &str) -> Result<NativeSaveEnvelope, BuilderError> {
+        let id = sanitize_id(id)?;
+        let redo = self.character_redo_dir(&id);
+        let entries = self.snapshot_entries(&redo)?;
+        let Some(entry) = entries.last() else {
+            return Err(BuilderError::NotFound(id));
+        };
+        let bytes = fs::read(entry)?;
+        let mut envelope: NativeSaveEnvelope = serde_json::from_slice(&bytes)?;
+        envelope
+            .character
+            .refresh_build_projection()
+            .map_err(BuilderError::DerivedUnavailable)?;
+        Ok(envelope)
+    }
+
     /// Re-apply the most recently undone revision.
     pub fn redo(&self, id: &str) -> Result<NativeSaveEnvelope, BuilderError> {
+        let lock = self.lock_root()?;
+        let _guard = lock.lock().unwrap_or_else(|p| p.into_inner());
         let id = sanitize_id(id)?;
         let redo = self.character_redo_dir(&id);
         let entries = self.snapshot_entries(&redo)?;
@@ -629,10 +719,14 @@ impl CharacterRepository {
             return Err(BuilderError::NotFound(id));
         };
         let bytes = fs::read(&entry)?;
-        let envelope: NativeSaveEnvelope = serde_json::from_slice(&bytes)?;
-        fs::remove_file(&entry)?;
+        let mut envelope: NativeSaveEnvelope = serde_json::from_slice(&bytes)?;
+        envelope
+            .character
+            .refresh_build_projection()
+            .map_err(BuilderError::DerivedUnavailable)?;
         let history = self.character_history_dir(&id);
         self.swap_live_version(&id, &bytes, Some(&history))?;
+        fs::remove_file(&entry)?;
         Ok(envelope)
     }
 
@@ -684,11 +778,22 @@ impl CharacterRepository {
     }
 
     pub fn delete(&self, id: &str) -> Result<(), BuilderError> {
-        let path = self.path_for(id)?;
+        let lock = self.lock_root()?;
+        let _guard = lock.lock().unwrap_or_else(|p| p.into_inner());
+        let sanitized = sanitize_id(id)?;
+        let path = self.path_for(&sanitized)?;
         if !path.exists() {
             return Err(BuilderError::NotFound(id.to_string()));
         }
         fs::remove_file(path)?;
+        let history = self.character_history_dir(&sanitized);
+        if history.exists() {
+            let _ = fs::remove_dir_all(history);
+        }
+        let redo = self.character_redo_dir(&sanitized);
+        if redo.exists() {
+            let _ = fs::remove_dir_all(redo);
+        }
         Ok(())
     }
 
@@ -742,7 +847,11 @@ pub fn sanitize_id(value: &str) -> Result<String, BuilderError> {
             }
         })
         .collect();
-    if sanitized == "." || sanitized == ".." {
+    if sanitized == "."
+        || sanitized == ".."
+        || sanitized.starts_with('.')
+        || sanitized.ends_with(".redo")
+    {
         return Err(BuilderError::InvalidId(trimmed.to_string()));
     }
     Ok(sanitized)
@@ -752,14 +861,20 @@ pub fn sanitize_id(value: &str) -> Result<String, BuilderError> {
 mod tests {
     use super::*;
     use pcgen_import::PcgClassLevel as DraftClassLevel;
+    use std::sync::atomic::AtomicU64;
     use std::time::{SystemTime, UNIX_EPOCH};
 
     fn temp_root() -> PathBuf {
+        static TEST_SEQ: AtomicU64 = AtomicU64::new(1);
         let stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map(|duration| duration.as_nanos())
             .unwrap_or(0);
-        std::env::temp_dir().join(format!("pcgen-builder-test-{stamp}"))
+        let seq = TEST_SEQ.fetch_add(1, Ordering::Relaxed);
+        std::env::temp_dir().join(format!(
+            "pcgen-builder-test-{stamp}-{}-{seq}",
+            std::process::id()
+        ))
     }
 
     fn sample_character(id: &str, name: &str, level: u32) -> CharacterDraft {
@@ -1138,5 +1253,87 @@ mod tests {
         assert_eq!(sanitize_id("hello world").unwrap(), "hello_world");
         assert!(sanitize_id("").is_err());
         assert!(sanitize_id("..").is_err());
+        assert!(sanitize_id(".hidden").is_err());
+        assert!(sanitize_id("hero.redo").is_err());
+    }
+
+    #[test]
+    fn peek_undo_and_peek_redo_do_not_mutate_disk() {
+        let root = temp_root();
+        let repository = CharacterRepository::new(&root);
+        for level in 1..=2 {
+            repository
+                .save(&NativeSaveEnvelope::new(
+                    sample_character("hero", "Hero", level),
+                    "fp",
+                    None,
+                ))
+                .unwrap();
+        }
+        let preview_undo = repository.peek_undo("hero").unwrap();
+        assert_eq!(preview_undo.character.total_level(), 1);
+        // Live file and undo/redo depths must remain untouched.
+        assert_eq!(repository.load("hero").unwrap().character.total_level(), 2);
+        assert_eq!(repository.history_depth("hero").unwrap(), 1);
+        assert_eq!(repository.redo_depth("hero").unwrap(), 0);
+
+        repository.undo("hero").unwrap();
+        let preview_redo = repository.peek_redo("hero").unwrap();
+        assert_eq!(preview_redo.character.total_level(), 2);
+        assert_eq!(repository.load("hero").unwrap().character.total_level(), 1);
+        assert_eq!(repository.redo_depth("hero").unwrap(), 1);
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn delete_removes_undo_and_redo_history() {
+        let root = temp_root();
+        let repository = CharacterRepository::new(&root);
+        for level in 1..=3 {
+            repository
+                .save(&NativeSaveEnvelope::new(
+                    sample_character("hero", "Hero", level),
+                    "fp",
+                    None,
+                ))
+                .unwrap();
+        }
+        repository.undo("hero").unwrap();
+        assert!(repository.history_depth("hero").unwrap() > 0);
+        assert!(repository.redo_depth("hero").unwrap() > 0);
+
+        repository.delete("hero").unwrap();
+        assert_eq!(repository.history_depth("hero").unwrap(), 0);
+        assert_eq!(repository.redo_depth("hero").unwrap(), 0);
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn concurrent_saves_are_serialized_and_never_corrupt() {
+        let root = temp_root();
+        let mut handles = Vec::new();
+        for thread_id in 0..4u32 {
+            let root = root.clone();
+            handles.push(std::thread::spawn(move || {
+                let repo = CharacterRepository::new(&root);
+                for step in 1..=5u32 {
+                    let env = NativeSaveEnvelope::new(
+                        sample_character("shared", &format!("T{thread_id}-{step}"), step),
+                        "fp",
+                        None,
+                    );
+                    repo.save(&env).unwrap();
+                }
+            }));
+        }
+        for handle in handles {
+            handle.join().unwrap();
+        }
+        let repo = CharacterRepository::new(&root);
+        let loaded = repo.load("shared").unwrap();
+        assert_eq!(loaded.character.id, "shared");
+        // 20 total saves => 1 live + 19 history entries, zero lost or collided writes.
+        assert_eq!(repo.history_depth("shared").unwrap(), 19);
+        let _ = fs::remove_dir_all(root);
     }
 }

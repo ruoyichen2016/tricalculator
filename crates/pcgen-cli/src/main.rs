@@ -504,22 +504,35 @@ fn parse_key_value_pairs(values: &[String]) -> Result<Vec<(String, String)>> {
     Ok(out)
 }
 
-fn parse_spells(values: &[String]) -> Vec<CreateSpell> {
-    values
-        .iter()
-        .map(|value| {
-            let (name, level) = match value.split_once('=') {
-                Some((name, raw)) => (name.trim(), raw.trim().parse::<u32>().unwrap_or(0)),
-                None => (value.trim(), 0),
-            };
-            CreateSpell {
-                name: name.to_string(),
-                level,
-                times_memorized: 1,
-                book: None,
+fn parse_spells(values: &[String]) -> Result<Vec<CreateSpell>> {
+    let mut out = Vec::with_capacity(values.len());
+    for value in values {
+        let (name, level) = match value.split_once('=') {
+            Some((name, raw)) => {
+                let parsed = raw
+                    .trim()
+                    .parse::<u32>()
+                    .with_context(|| format!("invalid spell level in {value:?}"))?;
+                (name.trim(), parsed)
             }
-        })
-        .collect()
+            None => (value.trim(), 0),
+        };
+        if name.is_empty() {
+            bail!("empty spell name in {value:?}");
+        }
+        out.push(CreateSpell {
+            name: name.to_string(),
+            level,
+            times_memorized: 1,
+            book: None,
+        });
+    }
+    Ok(out)
+}
+
+fn parse_output_format(name: &str) -> Result<OutputFormat> {
+    OutputFormat::from_name(name)
+        .ok_or_else(|| anyhow::anyhow!("unsupported output format: {name:?}"))
 }
 
 /// Restore the default `SIGPIPE` behaviour on Unix so that piping output into
@@ -1056,7 +1069,7 @@ fn main() -> Result<()> {
             let (pack, _) = compile_pcc_cached(&pcc)
                 .with_context(|| format!("failed to import {}", pcc.display()))?;
             let snapshot = Engine::new(pack).evaluate(&draft_from_pcg(draft));
-            let output_format = OutputFormat::from_name(&format).unwrap_or(OutputFormat::Json);
+            let output_format = parse_output_format(&format)?;
             if summary && output_format == OutputFormat::Text {
                 print!("{}", render_text(&snapshot));
             } else {
@@ -1073,7 +1086,7 @@ fn main() -> Result<()> {
             } else {
                 demo_engine().evaluate(&draft_from_pcg(draft))
             };
-            let output_format = OutputFormat::from_name(&format).unwrap_or(OutputFormat::Text);
+            let output_format = parse_output_format(&format)?;
             print!("{}", render(&snapshot, output_format)?);
         }
         Command::EvaluatePcg { pcg, format } => {
@@ -1135,7 +1148,7 @@ fn main() -> Result<()> {
                 point_buy_budget: point_buy,
                 skills: parse_skill_pairs(&skills)?,
                 abilities: parse_key_value_pairs(&abilities)?,
-                spells: parse_spells(&spells),
+                spells: parse_spells(&spells)?,
                 equipment,
                 equipment_budget: equipment_budget.or(class_gold),
                 advancement: Vec::new(),
@@ -1155,7 +1168,7 @@ fn main() -> Result<()> {
                 println!("{}", path.display());
             } else {
                 let snapshot = Engine::new(pack).evaluate(&draft);
-                let output_format = OutputFormat::from_name(&format).unwrap_or(OutputFormat::Json);
+                let output_format = parse_output_format(&format)?;
                 print!("{}", render(&snapshot, output_format)?);
             }
         }
@@ -1184,6 +1197,18 @@ fn main() -> Result<()> {
                 .with_context(|| format!("failed to read {}", draft.display()))?;
             let mut envelope: NativeSaveEnvelope = serde_json::from_str(&text)
                 .with_context(|| format!("failed to parse {}", draft.display()))?;
+            if envelope.schema != pcgen_builder::SAVE_SCHEMA {
+                bail!(
+                    "{}: unsupported save schema {} (supported: {})",
+                    draft.display(),
+                    envelope.schema,
+                    pcgen_builder::SAVE_SCHEMA
+                );
+            }
+            envelope
+                .character
+                .refresh_build_projection()
+                .map_err(|error| anyhow::anyhow!("invalid build history: {error}"))?;
             let (pack, _) = compile_pcc_cached(&pcc)
                 .with_context(|| format!("failed to import {}", pcc.display()))?;
             let request = LevelUpRequest {
@@ -1191,7 +1216,7 @@ fn main() -> Result<()> {
                 hp_gained: hp,
                 skills: parse_skill_pairs(&skills)?,
                 abilities: parse_key_value_pairs(&abilities)?,
-                spells: parse_spells(&spells),
+                spells: parse_spells(&spells)?,
                 templates,
                 replace_templates,
                 archetype,
@@ -1244,10 +1269,11 @@ fn main() -> Result<()> {
             if !repository.can_undo(&id)? {
                 bail!("no previous version for character: {id}");
             }
-            let restored = repository.undo(&id)?;
             if dry_run {
-                println!("{}", serde_json::to_string_pretty(&restored)?);
+                let preview = repository.peek_undo(&id)?;
+                println!("{}", serde_json::to_string_pretty(&preview)?);
             } else {
+                let restored = repository.undo(&id)?;
                 let remaining = repository.history_depth(&id).unwrap_or(0);
                 println!(
                     "restored {} to level {} ({} more step(s) available)",
@@ -1270,10 +1296,11 @@ fn main() -> Result<()> {
             if !repository.can_redo(&id)? {
                 bail!("nothing to redo for character: {id}");
             }
-            let reapplied = repository.redo(&id)?;
             if dry_run {
-                println!("{}", serde_json::to_string_pretty(&reapplied)?);
+                let preview = repository.peek_redo(&id)?;
+                println!("{}", serde_json::to_string_pretty(&preview)?);
             } else {
+                let reapplied = repository.redo(&id)?;
                 let remaining = repository.redo_depth(&id).unwrap_or(0);
                 println!(
                     "re-applied {} at level {} ({} more redo step(s) available)",
@@ -1410,6 +1437,12 @@ fn main() -> Result<()> {
             for warning in report.warnings() {
                 eprintln!("warning: {warning}");
             }
+            if !report.is_compatible() {
+                bail!(
+                    "bundle contains incompatible save schema for character(s): {}",
+                    report.unsupported.join(", ")
+                );
+            }
             for envelope in &envelopes {
                 repository.save(envelope)?;
                 imported += 1;
@@ -1474,4 +1507,29 @@ fn top_counts(
     entries.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
     entries.truncate(limit);
     entries
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_spells_rejects_non_numeric_level_and_empty_name() {
+        let ok = parse_spells(&["Fireball=3".to_string(), "Detect Magic".to_string()]).unwrap();
+        assert_eq!(ok.len(), 2);
+        assert_eq!(ok[0].name, "Fireball");
+        assert_eq!(ok[0].level, 3);
+        assert_eq!(ok[1].name, "Detect Magic");
+        assert_eq!(ok[1].level, 0);
+
+        assert!(parse_spells(&["Fireball=three".to_string()]).is_err());
+        assert!(parse_spells(&["=2".to_string()]).is_err());
+    }
+
+    #[test]
+    fn parse_output_format_rejects_unknown_format() {
+        assert_eq!(parse_output_format("json").unwrap(), OutputFormat::Json);
+        assert_eq!(parse_output_format("text").unwrap(), OutputFormat::Text);
+        assert!(parse_output_format("jsno").is_err());
+    }
 }
