@@ -22,6 +22,7 @@ fn mini_config() -> WebConfig {
         data_root: fixtures_root(),
         cohort_root: std::path::PathBuf::from("."),
         characters_root: temp_characters_root("mini"),
+        allowed_hosts: Vec::new(),
     }
 }
 
@@ -30,6 +31,7 @@ fn character_config(label: &str) -> WebConfig {
         data_root: fixtures_root(),
         cohort_root: std::path::PathBuf::from("."),
         characters_root: temp_characters_root(label),
+        allowed_hosts: Vec::new(),
     }
 }
 
@@ -83,6 +85,7 @@ async fn curated_endpoint_lists_cases() {
         data_root,
         cohort_root: std::path::PathBuf::from("."),
         characters_root: temp_characters_root("curated"),
+        allowed_hosts: Vec::new(),
     })
     .oneshot(
         Request::builder()
@@ -177,6 +180,7 @@ async fn curated_response_includes_ability_candidates() {
         data_root,
         cohort_root: std::path::PathBuf::from("."),
         characters_root: temp_characters_root("curated"),
+        allowed_hosts: Vec::new(),
     })
     .oneshot(
         Request::builder()
@@ -1578,6 +1582,7 @@ async fn html_workbench_routes_render_zero_js_and_support_gui_workflows() {
         data_root: workspace_root.clone(),
         cohort_root: workspace_root,
         characters_root: temp_characters_root("gui-workflows"),
+        allowed_hosts: Vec::new(),
     };
     let characters_root = config.characters_root.clone();
     let app = app(config);
@@ -1731,6 +1736,7 @@ async fn wave6_classes_and_case_reports_render_from_native_rules() {
         data_root: workspace.clone(),
         cohort_root: workspace,
         characters_root: temp_characters_root("wave6"),
+        allowed_hosts: Vec::new(),
     });
     for (id, feature) in [
         (
@@ -1820,6 +1826,7 @@ async fn wave7_cases_classes_and_pending_rulings_render() {
         data_root: workspace.clone(),
         cohort_root: workspace,
         characters_root: temp_characters_root("wave7"),
+        allowed_hosts: Vec::new(),
     });
     for (id, feature) in [
         (
@@ -1921,6 +1928,7 @@ async fn wave8_cases_and_full_class_tables_render() {
         data_root: workspace.clone(),
         cohort_root: workspace,
         characters_root: temp_characters_root("wave8"),
+        allowed_hosts: Vec::new(),
     });
     for (id, feature) in [
         (
@@ -2018,6 +2026,7 @@ async fn wave9_cases_and_full_class_tables_render() {
         data_root: workspace.clone(),
         cohort_root: workspace,
         characters_root: temp_characters_root("wave9"),
+        allowed_hosts: Vec::new(),
     });
     for (id, feature) in [
         (
@@ -2118,6 +2127,7 @@ async fn wave10_cases_and_full_class_tables_render() {
         data_root: workspace.clone(),
         cohort_root: workspace,
         characters_root: temp_characters_root("wave10"),
+        allowed_hosts: Vec::new(),
     });
     for (id, feature) in [
         ("shadow-adept-wyrm-wizard", "ShadowAdeptDefenseFeatCount"),
@@ -2210,6 +2220,7 @@ async fn wave11_cases_and_full_class_tables_render() {
         data_root: workspace.clone(),
         cohort_root: workspace,
         characters_root: temp_characters_root("wave11"),
+        allowed_hosts: Vec::new(),
     });
     for (id, feature) in [
         (
@@ -2314,6 +2325,7 @@ async fn wave12_cases_and_full_class_tables_render() {
         data_root: workspace.clone(),
         cohort_root: workspace,
         characters_root: temp_characters_root("wave12"),
+        allowed_hosts: Vec::new(),
     });
     for (id, feature) in [
         (
@@ -2418,6 +2430,7 @@ async fn wave13_cases_and_full_class_tables_render() {
         data_root: workspace.clone(),
         cohort_root: workspace,
         characters_root: temp_characters_root("wave13"),
+        allowed_hosts: Vec::new(),
     });
     for (id, feature) in [
         (
@@ -2520,6 +2533,7 @@ async fn ui_scale_assets_and_layout_hygiene_contracts() {
         data_root: workspace.clone(),
         cohort_root: workspace,
         characters_root: characters_root.clone(),
+        allowed_hosts: Vec::new(),
     });
 
     // 1. Static CSS & favicon assets are served with caching headers; HTML links external stylesheet.
@@ -2737,6 +2751,7 @@ async fn prg_post_redirect_get_contracts_across_all_html_forms() {
         data_root: workspace.clone(),
         cohort_root: workspace.clone(),
         characters_root: characters_root.clone(),
+        allowed_hosts: Vec::new(),
     });
 
     async fn post_and_follow(
@@ -2930,6 +2945,7 @@ async fn toml_raw_profiles_governance_variants_and_character_build_work() {
         data_root: workspace.clone(),
         cohort_root: workspace,
         characters_root: characters_root.clone(),
+        allowed_hosts: Vec::new(),
     });
 
     // 1. WotC Official TOML profile renders source governance, RAW classes, 3.0e variants, and isolates 3rd-party.
@@ -3125,6 +3141,7 @@ skill_points = 2
         data_root: data_root.clone(),
         cohort_root: data_root.clone(),
         characters_root: characters_root.clone(),
+        allowed_hosts: Vec::new(),
     });
 
     // 1. POST /build (op=create) rejects NonPlayable race for PC without saving.
@@ -3382,6 +3399,78 @@ async fn web_security_blocks_path_traversal_and_cross_origin_requests() {
         .await
         .unwrap();
     assert_eq!(same_origin.status(), StatusCode::OK);
+
+    let _ = std::fs::remove_dir_all(characters_root);
+}
+
+#[tokio::test]
+async fn allowed_hosts_open_non_loopback_access_without_disabling_csrf() {
+    let mut config = character_config("allowed-hosts");
+    config.allowed_hosts = vec!["172.20.10.5".to_string()];
+    let characters_root = config.characters_root.clone();
+    let router = app(config);
+
+    // An allowed WSL/LAN address can load pages.
+    let page = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/health")
+                .header("host", "172.20.10.5:8787")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(page.status(), StatusCode::OK);
+
+    // A same-origin POST from that address is accepted.
+    let post = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/recalculate")
+                .header("host", "172.20.10.5:8787")
+                .header("origin", "http://172.20.10.5:8787")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    r#"{"pcc":"campaign-mini/mini.pcc","pcg":"campaign-mini/mini_character.pcg"}"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(post.status(), StatusCode::OK);
+
+    // Other hosts and cross-origin posts are still rejected.
+    let other = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/health")
+                .header("host", "evil.example")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(other.status(), StatusCode::FORBIDDEN);
+    let cross = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/recalculate")
+                .header("host", "172.20.10.5:8787")
+                .header("origin", "http://evil.example")
+                .header("content-type", "application/json")
+                .body(Body::from("{}"))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(cross.status(), StatusCode::FORBIDDEN);
 
     let _ = std::fs::remove_dir_all(characters_root);
 }

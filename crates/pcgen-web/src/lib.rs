@@ -33,6 +33,10 @@ pub struct WebConfig {
     pub cohort_root: PathBuf,
     /// Directory holding native character saves.
     pub characters_root: PathBuf,
+    /// Extra host names / IPs (besides loopback) accepted in `Host`, `Origin`
+    /// and `Referer` headers, e.g. a WSL or LAN address.  `*` accepts any host.
+    /// The server has no authentication: only list hosts on trusted networks.
+    pub allowed_hosts: Vec<String>,
 }
 
 impl Default for WebConfig {
@@ -41,6 +45,7 @@ impl Default for WebConfig {
             data_root: PathBuf::from("."),
             cohort_root: PathBuf::from("."),
             characters_root: PathBuf::from("characters"),
+            allowed_hosts: Vec::new(),
         }
     }
 }
@@ -582,24 +587,52 @@ fn build_router(config: WebConfig, warmup: bool) -> Router {
             "/api/characters/{id}/history/{index}/restore",
             post(restore_character_version),
         )
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            local_csrf_and_host_guard,
+        ))
         .with_state(state)
-        .layer(axum::middleware::from_fn(local_csrf_and_host_guard))
+}
+
+/// Extract the host part of a `Host` header / URL authority (`host`, `host:port`,
+/// `[v6]`, `[v6]:port`).  Returns `None` for malformed values.
+fn host_part(host_port: &str) -> Option<&str> {
+    let trimmed = host_port.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if let Some(rest) = trimmed.strip_prefix('[') {
+        return match rest.split_once(']') {
+            Some((bracketed, suffix)) if suffix.is_empty() || suffix.starts_with(':') => {
+                Some(bracketed)
+            }
+            _ => None,
+        };
+    }
+    let host = trimmed.split(':').next().unwrap_or("");
+    (!host.is_empty()).then_some(host)
 }
 
 fn is_loopback_host(host_port: &str) -> bool {
-    let trimmed = host_port.trim();
-    if trimmed.is_empty() {
-        return false;
+    host_part(host_port).is_some_and(|host| {
+        host.eq_ignore_ascii_case("localhost") || host == "127.0.0.1" || host == "::1"
+    })
+}
+
+/// Loopback is always allowed; other hosts only when listed in
+/// [`WebConfig::allowed_hosts`] (`*` allows any host name).
+fn is_allowed_host(config: &WebConfig, host_port: &str) -> bool {
+    if is_loopback_host(host_port) {
+        return true;
     }
-    let host = if let Some(rest) = trimmed.strip_prefix('[') {
-        match rest.split_once(']') {
-            Some((bracketed, suffix)) if suffix.is_empty() || suffix.starts_with(':') => bracketed,
-            _ => return false,
-        }
-    } else {
-        trimmed.split(':').next().unwrap_or("")
+    let Some(host) = host_part(host_port) else {
+        return false;
     };
-    host.eq_ignore_ascii_case("localhost") || host == "127.0.0.1" || host == "::1"
+    config.allowed_hosts.iter().any(|allowed| {
+        let allowed = allowed.trim();
+        allowed == "*"
+            || host_part(allowed).is_some_and(|candidate| candidate.eq_ignore_ascii_case(host))
+    })
 }
 
 fn origin_host_port(url: &str) -> Option<&str> {
@@ -613,19 +646,26 @@ fn origin_host_port(url: &str) -> Option<&str> {
     Some(authority)
 }
 
+/// Reject DNS-rebinding (unknown `Host`) and cross-site state-changing requests.
+///
+/// The server has no authentication, so the browser's same-origin signals are
+/// the only CSRF defence: a POST must come from the page's own origin, and that
+/// origin must be a host the operator allowed.
 async fn local_csrf_and_host_guard(
+    State(state): State<AppState>,
     request: axum::extract::Request,
     next: axum::middleware::Next,
 ) -> axum::response::Response {
+    let config = &state.config;
     let headers = request.headers();
     let host_header = headers
         .get(axum::http::header::HOST)
         .and_then(|v| v.to_str().ok());
     if let Some(host) = host_header {
-        if !is_loopback_host(host) {
+        if !is_allowed_host(config, host) {
             return api_error(
                 StatusCode::FORBIDDEN,
-                "rejected request for non-loopback Host header",
+                "rejected request for a Host that is not loopback or in --allow-host",
             );
         }
     }
@@ -650,41 +690,26 @@ async fn local_csrf_and_host_guard(
                 );
             }
         }
-        if let Some(origin) = headers
+        let source = headers
             .get(axum::http::header::ORIGIN)
+            .or_else(|| headers.get(axum::http::header::REFERER))
             .and_then(|v| v.to_str().ok())
-            .map(str::trim)
-        {
-            let Some(authority) = origin_host_port(origin) else {
+            .map(str::trim);
+        if let Some(source) = source {
+            let Some(authority) = origin_host_port(source) else {
                 return api_error(
                     StatusCode::FORBIDDEN,
-                    "invalid or cross-origin request rejected",
+                    "invalid Origin/Referer header rejected",
                 );
             };
-            if !is_loopback_host(authority) {
+            if !is_allowed_host(config, authority) {
                 return api_error(StatusCode::FORBIDDEN, "cross-origin request rejected");
-            }
-            if let Some(host) = host_header {
-                if !authority.eq_ignore_ascii_case(host.trim()) {
-                    return api_error(StatusCode::FORBIDDEN, "mismatched Origin and Host rejected");
-                }
-            }
-        } else if let Some(referer) = headers
-            .get(axum::http::header::REFERER)
-            .and_then(|v| v.to_str().ok())
-            .map(str::trim)
-        {
-            let Some(authority) = origin_host_port(referer) else {
-                return api_error(StatusCode::FORBIDDEN, "invalid Referer header rejected");
-            };
-            if !is_loopback_host(authority) {
-                return api_error(StatusCode::FORBIDDEN, "cross-origin Referer rejected");
             }
             if let Some(host) = host_header {
                 if !authority.eq_ignore_ascii_case(host.trim()) {
                     return api_error(
                         StatusCode::FORBIDDEN,
-                        "mismatched Referer and Host rejected",
+                        "mismatched Origin/Referer and Host rejected",
                     );
                 }
             }
