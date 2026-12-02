@@ -2063,7 +2063,7 @@ impl Engine {
         let caster = dispel
             .caster_actor
             .as_deref()
-            .unwrap_or_else(|| match &dispel.origin {
+            .unwrap_or(match &dispel.origin {
                 pcgen_core::class_play::EffectOrigin::Spell => "self",
                 pcgen_core::class_play::EffectOrigin::SpellLike { actor_id, .. } => {
                     actor_id.as_str()

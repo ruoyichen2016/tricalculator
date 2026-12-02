@@ -705,7 +705,7 @@ impl Engine {
             .get(target)
             .ok_or("Register source spell resources first")?;
         let now = d.class_play.encounter.seconds;
-        let maximum = (level / 2).max(1).min(9);
+        let maximum = (level / 2).clamp(1, 9);
         let eligible: Vec<_> = match &ledger.resources {
             SpellResources::Prepared { spells } => spells
                 .iter()

@@ -3,7 +3,16 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-export CARGO_HOME="${CARGO_HOME:-$ROOT/.cargo-home}"
+if [[ -d "${HOME:-}/.cargo/bin" ]]; then
+    export PATH="${HOME}/.cargo/bin:$PATH"
+fi
+if [[ -z "${CARGO_HOME:-}" ]]; then
+    if [[ -d "${HOME:-}/.cargo/registry" ]]; then
+        export CARGO_HOME="${HOME}/.cargo"
+    elif [[ -d "$ROOT/.cargo-home/registry" ]]; then
+        export CARGO_HOME="$ROOT/.cargo-home"
+    fi
+fi
 export PYTHONDONTWRITEBYTECODE=1
 
 echo "==> [1/5] Checking code formatting..."

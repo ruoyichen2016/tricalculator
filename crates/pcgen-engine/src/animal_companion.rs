@@ -269,7 +269,7 @@ impl Engine {
             .base_profile
             .as_ref()
             .ok_or("Record the companion's base profile first")?;
-        if hit_dice % 4 != 0
+        if !hit_dice.is_multiple_of(4)
             || hit_dice <= base.hit_dice
             || hit_dice > base.hit_dice + growth.bonus_hit_dice
         {

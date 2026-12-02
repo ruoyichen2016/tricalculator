@@ -73,8 +73,7 @@ impl Engine {
         let level = d.level_in_class("Dragon Shaman");
         if level == 0
             || mentor_level <= level
-            || mentor_level < 6
-            || mentor_level > 1000
+            || !(6..=1000).contains(&mentor_level)
             || mentor == "self"
             || source.trim().is_empty()
             || source.len() > 1000

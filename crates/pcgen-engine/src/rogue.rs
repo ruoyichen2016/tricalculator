@@ -408,15 +408,10 @@ impl Engine {
         let familiar_resistance = crate::augment_familiar::resistance_delta(d, "self", retry.save)?;
         let spirit_resistance =
             self.spirit_blessing_save_delta(d, "self", retry.save, cast.caster_spirit)?;
-        let source = cast
-            .caster_actor
-            .as_deref()
-            .unwrap_or_else(|| match &cast.origin {
-                pcgen_core::class_play::EffectOrigin::Spell => "self",
-                pcgen_core::class_play::EffectOrigin::SpellLike { actor_id, .. } => {
-                    actor_id.as_str()
-                }
-            });
+        let source = cast.caster_actor.as_deref().unwrap_or(match &cast.origin {
+            pcgen_core::class_play::EffectOrigin::Spell => "self",
+            pcgen_core::class_play::EffectOrigin::SpellLike { actor_id, .. } => actor_id.as_str(),
+        });
         let alignment_resistance =
             crate::divine_mind::alignment_save_delta(d, "self", source, retry.save)?;
         let psychic_aura =

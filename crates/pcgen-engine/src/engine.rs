@@ -2950,10 +2950,7 @@ impl Engine {
             .class(&entry.class_id)
             .and_then(|class| parse_hit_die(&class.hit_die));
         let template_rule = self.template_hit_die_override(draft);
-        let die = match template_rule
-            .clone()
-            .or_else(|| self.hit_die_override(draft, &entry.class_id))
-        {
+        let die = match template_rule.or_else(|| self.hit_die_override(draft, &entry.class_id)) {
             Some(rule) => rule.apply(class_die),
             None => self
                 .class(&entry.class_id)
@@ -2972,7 +2969,7 @@ impl Engine {
                     )
                     .into_iter()
                     .filter_map(|v| v.override_hit_die)
-                    .last()
+                    .next_back()
                     .map(|hd| hd as i32)
                     .or(die)
                 } else {
@@ -3011,7 +3008,7 @@ impl Engine {
         if let Some(hd) = crate::progression::active_class_archetypes(&self.pack, draft, class_id)
             .into_iter()
             .filter_map(|v| v.override_hit_die)
-            .last()
+            .next_back()
         {
             return Some(HitDieRule::Fixed(hd as i32));
         }

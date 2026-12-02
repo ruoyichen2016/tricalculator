@@ -450,7 +450,6 @@ dependencies = [
  "pcgen-core",
  "pcgen-engine",
  "pcgen-import",
- "pcgen-ir",
  "pcgen-output",
  "pcgen-transpile",
  "serde_json",
@@ -461,6 +460,7 @@ name = "pcgen-core"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "serde_json",
  "thiserror",
 ]
 
@@ -481,9 +481,7 @@ dependencies = [
 name = "pcgen-formula"
 version = "0.1.0"
 dependencies = [
- "anyhow",
  "serde",
- "thiserror",
 ]
 
 [[package]]

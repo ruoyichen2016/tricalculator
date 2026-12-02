@@ -454,13 +454,10 @@ impl Engine {
                 );
             }
         }
-        let source = cast
-            .caster_actor
-            .as_deref()
-            .unwrap_or_else(|| match &cast.origin {
-                EffectOrigin::Spell => "self",
-                EffectOrigin::SpellLike { actor_id, .. } => actor_id.as_str(),
-            });
+        let source = cast.caster_actor.as_deref().unwrap_or(match &cast.origin {
+            EffectOrigin::Spell => "self",
+            EffectOrigin::SpellLike { actor_id, .. } => actor_id.as_str(),
+        });
         self.require_familiar_spell_target(d, &cast.spell, source, &r.target)?;
         let touch_origin = d
             .class_play

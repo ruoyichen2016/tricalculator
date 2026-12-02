@@ -82,7 +82,7 @@ impl Engine {
         {
             return Err("Area spell cannot be absorbed".into());
         }
-        if request.spell_level > (level / 2).max(1).min(9) {
+        if request.spell_level > (level / 2).clamp(1, 9) {
             return Err("Spell level exceeds Steal Spell's current maximum".into());
         }
         let total = i64::from(request.die) + i64::from(level);

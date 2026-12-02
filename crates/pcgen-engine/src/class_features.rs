@@ -2168,13 +2168,12 @@ pub(crate) fn validate_class_choices(pack: &CompiledRulePack, d: &CharacterDraft
                             && !o
                                 .alignments
                                 .iter()
-                                .any(|a| a.eq_ignore_ascii_case(&d.alignment)) =>
-                    {
+                                .any(|a| a.eq_ignore_ascii_case(&d.alignment))
                         // Ex-Dragon Shaman is a playable class-standing state,
                         // not malformed data that invalidates unrelated classes.
-                        if !level.class_id.eq_ignore_ascii_case("Dragon Shaman") {
-                            errors.push(format!("{}: alignment incompatible with {}; class powers unavailable until its required restoration",level.class_id,o.value));
-                        }
+                        && !level.class_id.eq_ignore_ascii_case("Dragon Shaman") =>
+                    {
+                        errors.push(format!("{}: alignment incompatible with {}; class powers unavailable until its required restoration",level.class_id,o.value));
                     }
                     _ => {}
                 }

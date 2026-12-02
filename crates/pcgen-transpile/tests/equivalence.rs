@@ -12,21 +12,30 @@ use pcgen_transpile::{read_pack, write_pack};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-fn rsrd_pcc() -> PathBuf {
-    PathBuf::from(
-        "/home/ursa/worksphere/gladius/raw/pcgen-master/data/35e/wizards_of_the_coast/rsrd/basics/_rsrd_basics.pcc",
-    )
+fn rsrd_pcc() -> Option<PathBuf> {
+    const REL: &str = "data/35e/wizards_of_the_coast/rsrd/basics/_rsrd_basics.pcc";
+    let mut candidates = Vec::new();
+    if let Ok(dir) = std::env::var("PCGEN_TESTDATA_DIR") {
+        candidates.push(PathBuf::from(dir).join(REL));
+    }
+    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    candidates.push(manifest.join("../../../raw/pcgen-master").join(REL));
+    candidates.push(manifest.join("../../raw/pcgen-master").join(REL));
+    if let Some(found) = candidates.into_iter().find(|p| p.exists()) {
+        return Some(found);
+    }
+    if std::env::var_os("PCGEN_REQUIRE_DATA").is_some() {
+        panic!("RSRD testdata not found (set PCGEN_TESTDATA_DIR)");
+    }
+    None
 }
 
 /// Compile the pack directly, and compile-write-read it.
 fn both_paths() -> Option<(CompiledRulePack, CompiledRulePack, usize)> {
-    let pcc = rsrd_pcc();
-    if !pcc.exists() {
-        return None;
-    }
-    let loaded = pcgen_import::load_pcc(&pcc).ok()?;
+    let pcc = rsrd_pcc()?;
+    let loaded = pcgen_import::load_pcc(&pcc).expect("load RSRD pcc");
     let patched = pcgen_import::apply_record_patches(&loaded.records);
-    let (direct, _) = pcgen_import::compile_pcc(&pcc).ok()?;
+    let (direct, _) = pcgen_import::compile_pcc(&pcc).expect("compile RSRD pcc");
 
     // Unique per call: these tests run in parallel, and a directory keyed only
     // on the process id let one delete the other's files mid-write.
@@ -191,11 +200,10 @@ fn engine_output_is_unchanged() {
 /// A pack directory is human-reviewable: one record per line, one file per kind.
 #[test]
 fn pack_is_reviewable() {
-    let pcc = rsrd_pcc();
-    if !pcc.exists() {
+    let Some(pcc) = rsrd_pcc() else {
         eprintln!("skipping: RSRD data not available");
         return;
-    }
+    };
     let loaded = pcgen_import::load_pcc(&pcc).unwrap();
     let patched = pcgen_import::apply_record_patches(&loaded.records);
     let (pack, _) = pcgen_import::compile_pcc(&pcc).unwrap();
@@ -235,11 +243,9 @@ fn domain_spells_survive_without_the_duplicate() {
     // uses lowercase. So the duplicate also carried a misspelling.
     //
     // The duplicate is gone; this asserts the data it duplicated is still here.
-    let pcc = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../raw/pcgen-master/data/35e/wizards_of_the_coast/rsrd/basics/_rsrd_basics.pcc");
-    if !pcc.exists() {
+    let Some(pcc) = rsrd_pcc() else {
         return;
-    }
+    };
     let (pack, _) = pcgen_import::compile_pcc(&pcc).expect("compile");
 
     let war = pack.domains.get("War").expect("War domain");

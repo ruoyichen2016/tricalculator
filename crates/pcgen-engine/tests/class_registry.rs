@@ -6664,7 +6664,8 @@ fn wave8_native_sources_uniqueness_and_grade_boundaries() {
         .character(15);
     let history = draft.build_history.as_ref().unwrap();
     let prior = draft.build_at(15, history.events.len()).unwrap();
-    for omitted_level in [5] {
+    {
+        let omitted_level = 5;
         let mut missing = prior.clone();
         missing.spells.retain(|spell| spell.level != omitted_level);
         let report = e.class_entry(&missing, "Archmage", None).unwrap();

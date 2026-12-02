@@ -192,7 +192,7 @@ impl Engine {
         if x.unsigned_abs() > 10000
             || y.unsigned_abs() > 10000
             || path_feet == 0
-            || path_feet % 5 != 0
+            || !path_feet.is_multiple_of(5)
             || u64::from(path_feet) < direct
         {
             return Err("Supply a positive five-foot-grid path at least as long as the destination displacement".into());

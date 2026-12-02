@@ -385,6 +385,35 @@ impl Engine {
     }
 }
 
+fn validate_empathy_time(r: &WildEmpathyRequest) -> Result<(), String> {
+    if !(1..=86400).contains(&r.interaction_seconds) {
+        return Err("Record actual completed interaction from 1 to 86400 seconds".into());
+    }
+    if r.timing_source
+        .as_ref()
+        .is_some_and(|source| source.trim().is_empty() || source.len() > 1000)
+    {
+        return Err("Timing adjudication needs a bounded nonempty actual source".into());
+    }
+    if r.interaction_seconds < 60 && r.timing_source.is_none() {
+        return Err("Wild Empathy normally takes one minute; a shorter actual interaction needs an explicit source-supported timing adjudication".into());
+    }
+    Ok(())
+}
+
+impl Engine {
+    pub fn require_wild_empathy_history_edit(
+        &self,
+        before: &CharacterDraft,
+        after: &CharacterDraft,
+    ) -> Result<(), String> {
+        if before.class_play.wild_empathy_outcomes != after.class_play.wild_empathy_outcomes {
+            return Err("Ordinary editing cannot create, erase or rewrite actual Wild Empathy outcomes, timing sources or spent benefits; use the native interaction operation".into());
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -414,34 +443,5 @@ mod tests {
         ] {
             assert_eq!(attitude_after(initial, die), expected);
         }
-    }
-}
-
-fn validate_empathy_time(r: &WildEmpathyRequest) -> Result<(), String> {
-    if !(1..=86400).contains(&r.interaction_seconds) {
-        return Err("Record actual completed interaction from 1 to 86400 seconds".into());
-    }
-    if r.timing_source
-        .as_ref()
-        .is_some_and(|source| source.trim().is_empty() || source.len() > 1000)
-    {
-        return Err("Timing adjudication needs a bounded nonempty actual source".into());
-    }
-    if r.interaction_seconds < 60 && r.timing_source.is_none() {
-        return Err("Wild Empathy normally takes one minute; a shorter actual interaction needs an explicit source-supported timing adjudication".into());
-    }
-    Ok(())
-}
-
-impl Engine {
-    pub fn require_wild_empathy_history_edit(
-        &self,
-        before: &CharacterDraft,
-        after: &CharacterDraft,
-    ) -> Result<(), String> {
-        if before.class_play.wild_empathy_outcomes != after.class_play.wild_empathy_outcomes {
-            return Err("Ordinary editing cannot create, erase or rewrite actual Wild Empathy outcomes, timing sources or spent benefits; use the native interaction operation".into());
-        }
-        Ok(())
     }
 }

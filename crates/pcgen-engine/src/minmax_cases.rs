@@ -231,7 +231,7 @@ impl MinMaxBuildCase {
                 }
                 ("uncanny-legacy-hellfire", "Hellfire Warlock", _)
                 | ("uncanny-legacy-hellfire", "Uncanny Trickster", 2 | 3)
-                | ("uncanny-legacy-hellfire", "Legacy Champion", 2 | 3 | 4 | 5 | 6) => {
+                | ("uncanny-legacy-hellfire", "Legacy Champion", 2..=6) => {
                     frame.lanes[0].advances.push("Warlock".into());
                 }
                 ("dweomerkeeper-supernatural-spell", "Mystic Theurge", _) => {

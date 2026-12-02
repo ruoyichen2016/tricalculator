@@ -600,7 +600,7 @@ pub(super) async fn page(
                         let _ = write!(out, "; {} randomly granted", row.granted);
                     }
                 } else {
-                    out.push_str("—");
+                    out.push('—');
                 }
                 out.push_str("</td>");
             }
@@ -621,7 +621,7 @@ pub(super) async fn page(
                         );
                     }
                 } else {
-                    out.push_str("—");
+                    out.push('—');
                 }
                 out.push_str("</td>");
             }
@@ -640,7 +640,7 @@ pub(super) async fn page(
                         max_p.unwrap_or(0)
                     );
                 } else {
-                    out.push_str("—");
+                    out.push('—');
                 }
                 out.push_str("</td>");
             }
@@ -655,7 +655,7 @@ pub(super) async fn page(
                         .unwrap_or_else(|| "Least".into());
                     let _ = write!(out, "{known} known ({grade})");
                 } else {
-                    out.push_str("—");
+                    out.push('—');
                 }
                 out.push_str("</td>");
             }
@@ -670,7 +670,7 @@ pub(super) async fn page(
                         .unwrap_or(1);
                     let _ = write!(out, "Max L{max_v}; {sim} bound");
                 } else {
-                    out.push_str("—");
+                    out.push('—');
                 }
                 out.push_str("</td>");
             }
@@ -685,7 +685,7 @@ pub(super) async fn page(
                         .unwrap_or(1);
                     let _ = write!(out, "{known} mysteries (max L{max_m})");
                 } else {
-                    out.push_str("—");
+                    out.push('—');
                 }
                 out.push_str("</td>");
             }
@@ -710,7 +710,7 @@ pub(super) async fn page(
                 if em + ct + pm > 0 {
                     let _ = write!(out, "EM {em} / CT {ct} / PM {pm}");
                 } else {
-                    out.push_str("—");
+                    out.push('—');
                 }
                 out.push_str("</td>");
             }

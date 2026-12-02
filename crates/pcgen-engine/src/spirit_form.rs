@@ -147,7 +147,7 @@ impl Engine {
         if r.x.unsigned_abs() > 10000
             || r.y.unsigned_abs() > 10000
             || r.path_feet == 0
-            || r.path_feet % 5 != 0
+            || !r.path_feet.is_multiple_of(5)
             || u64::from(r.path_feet) < distance
             || r.largest_crossed_object_space > actor.space
         {

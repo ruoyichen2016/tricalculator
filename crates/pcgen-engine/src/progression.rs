@@ -88,7 +88,7 @@ pub(crate) fn effective_attack_progression(
     active_class_archetypes(pack, draft, class_id)
         .into_iter()
         .filter_map(|v| v.override_attack)
-        .last()
+        .next_back()
 }
 
 pub(crate) fn variant_adjusted_progression(

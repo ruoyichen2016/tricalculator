@@ -15,16 +15,36 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
-export CARGO_HOME="${CARGO_HOME:-$ROOT/.cargo-home}"
+if [[ -d "${HOME:-}/.cargo/bin" ]]; then
+    export PATH="${HOME}/.cargo/bin:$PATH"
+fi
+if [[ -z "${CARGO_HOME:-}" ]]; then
+    if [[ -d "${HOME:-}/.cargo/registry" ]]; then
+        export CARGO_HOME="${HOME}/.cargo"
+    elif [[ -d "$ROOT/.cargo-home/registry" ]]; then
+        export CARGO_HOME="$ROOT/.cargo-home"
+    fi
+fi
+
+TREE_FLAGS=()
+if [[ -z "${CI:-}" ]]; then
+    TREE_FLAGS+=(--offline)
+fi
 
 failures=0
 
 check_absent() {
     local crate="$1" forbidden="$2"
     local tree
-    tree="$(cargo tree --offline -p "$crate" -e normal --prefix none 2>/dev/null || true)"
+    if ! tree="$(cargo tree "${TREE_FLAGS[@]}" -p "$crate" -e normal --prefix none 2>&1)"; then
+        echo "FAIL  $crate: cargo tree failed:"
+        echo "$tree" | head -10
+        failures=$((failures + 1))
+        return 0
+    fi
     if [[ -z "$tree" ]]; then
-        echo "SKIP  $crate: cargo tree produced no output"
+        echo "FAIL  $crate: cargo tree produced no output"
+        failures=$((failures + 1))
         return 0
     fi
     if grep -q "^${forbidden} " <<< "$tree"; then
@@ -38,7 +58,12 @@ check_absent() {
 check_present() {
     local crate="$1" required="$2"
     local tree
-    tree="$(cargo tree --offline -p "$crate" -e normal --prefix none 2>/dev/null || true)"
+    if ! tree="$(cargo tree "${TREE_FLAGS[@]}" -p "$crate" -e normal --prefix none 2>&1)"; then
+        echo "FAIL  $crate: cargo tree failed:"
+        echo "$tree" | head -10
+        failures=$((failures + 1))
+        return 0
+    fi
     if grep -q "^${required} " <<< "$tree"; then
         echo "OK    $crate production tree contains $required"
     else

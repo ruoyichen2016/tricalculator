@@ -646,7 +646,9 @@ impl Engine {
                 additional_points_per_bonus,
             } => {
                 if additional_points_per_bonus == 0
-                    || request.additional_points % additional_points_per_bonus != 0
+                    || !request
+                        .additional_points
+                        .is_multiple_of(additional_points_per_bonus)
                 {
                     return Err("Force Screen augmentation requires complete increments of four additional power points".into());
                 }

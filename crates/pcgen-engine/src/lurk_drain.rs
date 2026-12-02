@@ -294,7 +294,7 @@ impl Engine {
         points: u32,
         source: &str,
     ) -> Result<PlayResult, String> {
-        if points % 4 != 0 {
+        if !points.is_multiple_of(4) {
             return Err(
                 "Stygian Weapon duration enhancement requires complete four-PP increments".into(),
             );

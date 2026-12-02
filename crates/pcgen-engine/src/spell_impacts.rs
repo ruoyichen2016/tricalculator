@@ -101,13 +101,10 @@ impl Engine {
                 if cast.duration_multiplier != 1 {
                     return Err("Legacy Augment Familiar duration multipliers require source-specific reconciliation; do not silently double a concentration tail".into());
                 }
-                let caster = cast
-                    .caster_actor
-                    .as_deref()
-                    .unwrap_or_else(|| match &cast.origin {
-                        EffectOrigin::Spell => "self",
-                        EffectOrigin::SpellLike { actor_id, .. } => actor_id.as_str(),
-                    });
+                let caster = cast.caster_actor.as_deref().unwrap_or(match &cast.origin {
+                    EffectOrigin::Spell => "self",
+                    EffectOrigin::SpellLike { actor_id, .. } => actor_id.as_str(),
+                });
                 if caster != "self" {
                     return Err("External Augment Familiar concentration requires its caster's actual action ledger".into());
                 }
@@ -291,7 +288,7 @@ impl Engine {
                 } else if s.actors[target].living()
                     && !crate::combat::immune(s, target, BodyImmunity::EnergyDrain)
                 {
-                    let seconds = u64::from(cast.caster_level.max(1).min(15) as u32) * 3600;
+                    let seconds = u64::from(cast.caster_level.clamp(1, 15) as u32) * 3600;
                     crate::necromancy::apply_timed_negative_levels(
                         self, draft, s, casting, target, count, seconds, facts,
                     )?;
@@ -335,13 +332,10 @@ impl Engine {
                 let n = damage
                     .ok_or("Vampiric damage unavailable")?
                     .min((victim_hp_before + 10).max(0));
-                let recipient =
-                    cast.caster_actor
-                        .as_deref()
-                        .unwrap_or_else(|| match &cast.origin {
-                            EffectOrigin::Spell => "self",
-                            EffectOrigin::SpellLike { actor_id, .. } => actor_id.as_str(),
-                        });
+                let recipient = cast.caster_actor.as_deref().unwrap_or(match &cast.origin {
+                    EffectOrigin::Spell => "self",
+                    EffectOrigin::SpellLike { actor_id, .. } => actor_id.as_str(),
+                });
                 let expires = s
                     .encounter
                     .seconds

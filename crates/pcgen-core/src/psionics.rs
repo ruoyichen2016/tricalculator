@@ -148,6 +148,17 @@ pub fn total_power_points(
         + misc_bonus
 }
 
+/// CPsi Table 1–3 capacities; these do not grant individual powers.
+pub fn divine_mind_power_limits(class_level: u32) -> (u32, u32, u32) {
+    if !(5..=20).contains(&class_level) {
+        return (0, 0, 0);
+    }
+    let index = (class_level - 1) as usize;
+    let known = [0, 0, 0, 0, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9][index];
+    let maximum = 1 + (class_level - 5) / 3;
+    (class_level - 4, known, maximum)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -171,15 +182,4 @@ mod tests {
         assert_eq!(ability_bonus_power_points(4, 5), 10);
         assert_eq!(total_power_points("Psion", 5, 4, 2), 37);
     }
-}
-
-/// CPsi Table 1–3 capacities; these do not grant individual powers.
-pub fn divine_mind_power_limits(class_level: u32) -> (u32, u32, u32) {
-    if class_level < 5 || class_level > 20 {
-        return (0, 0, 0);
-    }
-    let index = (class_level - 1) as usize;
-    let known = [0, 0, 0, 0, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9][index];
-    let maximum = 1 + (class_level - 5) / 3;
-    (class_level - 4, known, maximum)
 }

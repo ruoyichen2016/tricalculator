@@ -19,13 +19,10 @@ pub(crate) fn penetration_power(
     cast: &pcgen_core::class_play::CastEffect,
     target: &str,
 ) -> Result<i32, String> {
-    let source = cast
-        .caster_actor
-        .as_deref()
-        .unwrap_or_else(|| match &cast.origin {
-            pcgen_core::class_play::EffectOrigin::Spell => "self",
-            pcgen_core::class_play::EffectOrigin::SpellLike { actor_id, .. } => actor_id.as_str(),
-        });
+    let source = cast.caster_actor.as_deref().unwrap_or(match &cast.origin {
+        pcgen_core::class_play::EffectOrigin::Spell => "self",
+        pcgen_core::class_play::EffectOrigin::SpellLike { actor_id, .. } => actor_id.as_str(),
+    });
     if source != "self"
         || cast.source_class.is_none()
         || !d.class_play.tactics.wounded_in_melee.contains(target)
@@ -147,15 +144,12 @@ impl Engine {
             let Some(cast) = state.cast_effects.get(casting) else {
                 continue;
             };
-            let source = cast
-                .caster_actor
-                .as_deref()
-                .unwrap_or_else(|| match &cast.origin {
-                    pcgen_core::class_play::EffectOrigin::Spell => "self",
-                    pcgen_core::class_play::EffectOrigin::SpellLike { actor_id, .. } => {
-                        actor_id.as_str()
-                    }
-                });
+            let source = cast.caster_actor.as_deref().unwrap_or(match &cast.origin {
+                pcgen_core::class_play::EffectOrigin::Spell => "self",
+                pcgen_core::class_play::EffectOrigin::SpellLike { actor_id, .. } => {
+                    actor_id.as_str()
+                }
+            });
             let mut scoped = cast.clone();
             scope_cloaked_casting(&mut scoped, target);
             if source == "self"
@@ -231,15 +225,10 @@ impl Engine {
         {
             return Err("This casting already has its one SR result or ignores SR".into());
         }
-        let source = cast
-            .caster_actor
-            .as_deref()
-            .unwrap_or_else(|| match &cast.origin {
-                pcgen_core::class_play::EffectOrigin::Spell => "self",
-                pcgen_core::class_play::EffectOrigin::SpellLike { actor_id, .. } => {
-                    actor_id.as_str()
-                }
-            });
+        let source = cast.caster_actor.as_deref().unwrap_or(match &cast.origin {
+            pcgen_core::class_play::EffectOrigin::Spell => "self",
+            pcgen_core::class_play::EffectOrigin::SpellLike { actor_id, .. } => actor_id.as_str(),
+        });
         if source == target {
             return Err("A creature's own spell or ability does not check against its SR".into());
         }

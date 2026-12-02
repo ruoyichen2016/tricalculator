@@ -355,15 +355,10 @@ impl Engine {
         });
         // A caller can confirm additional restrictions, but cannot override
         // intrinsic recipient requirements already represented by native data.
-        let original_caster = cast
-            .caster_actor
-            .as_deref()
-            .unwrap_or_else(|| match &cast.origin {
-                pcgen_core::class_play::EffectOrigin::Spell => "self",
-                pcgen_core::class_play::EffectOrigin::SpellLike { actor_id, .. } => {
-                    actor_id.as_str()
-                }
-            });
+        let original_caster = cast.caster_actor.as_deref().unwrap_or(match &cast.origin {
+            pcgen_core::class_play::EffectOrigin::Spell => "self",
+            pcgen_core::class_play::EffectOrigin::SpellLike { actor_id, .. } => actor_id.as_str(),
+        });
         let familiar_eligible =
             self.familiar_spell_target_eligible(d, &definition.name, original_caster, "self");
         let gained =

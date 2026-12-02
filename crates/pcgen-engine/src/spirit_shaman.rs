@@ -2330,8 +2330,7 @@ impl Engine {
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
         let level = d.level_in_class("Spirit Shaman");
-        if level < 2
-            || level > 20
+        if !(2..=20).contains(&level)
             || suppressed
             || weaken_rounds > level / 3
             || weaken_rounds > 0 && level < 16

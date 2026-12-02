@@ -270,7 +270,7 @@ pub enum TomlDamageReduction {
 }
 
 impl TomlDamageReduction {
-    fn into_damage_reduction(&self) -> DamageReduction {
+    fn to_damage_reduction(&self) -> DamageReduction {
         match self {
             Self::Simple(value) => DamageReduction {
                 value: value.clone(),
@@ -2464,30 +2464,30 @@ impl<'a> MigrationTables<'a> {
                     .as_ref()
                     .and_then(|c| self.migrate_predicate(c, book_edition, legacy_policy));
             }
-            EffectAction::Choose { spec } => {
-                if spec.len() >= 6 && spec[..6].eq_ignore_ascii_case("SKILL|") {
-                    let parts: Vec<&str> = spec[6..].split('|').collect();
-                    let mut mapped = Vec::new();
-                    let mut seen = BTreeSet::new();
-                    for part in parts {
-                        let name = part.trim();
-                        if name.is_empty() {
-                            continue;
-                        }
-                        let next = match self.skill_map.get(&name.to_ascii_lowercase()) {
-                            Some(Some(canonical)) => canonical.clone(),
-                            Some(None) => continue,
-                            None => name.to_string(),
-                        };
-                        if seen.insert(next.to_ascii_lowercase()) {
-                            mapped.push(next);
-                        }
+            EffectAction::Choose { spec }
+                if spec.len() >= 6 && spec[..6].eq_ignore_ascii_case("SKILL|") =>
+            {
+                let parts: Vec<&str> = spec[6..].split('|').collect();
+                let mut mapped = Vec::new();
+                let mut seen = BTreeSet::new();
+                for part in parts {
+                    let name = part.trim();
+                    if name.is_empty() {
+                        continue;
                     }
-                    if mapped.is_empty() {
-                        return None;
+                    let next = match self.skill_map.get(&name.to_ascii_lowercase()) {
+                        Some(Some(canonical)) => canonical.clone(),
+                        Some(None) => continue,
+                        None => name.to_string(),
+                    };
+                    if seen.insert(next.to_ascii_lowercase()) {
+                        mapped.push(next);
                     }
-                    *spec = format!("SKILL|{}", mapped.join("|"));
                 }
+                if mapped.is_empty() {
+                    return None;
+                }
+                *spec = format!("SKILL|{}", mapped.join("|"));
             }
             _ => {}
         }
@@ -2773,7 +2773,7 @@ fn compile_books_into_pack(
                 .iter()
                 .map(|dr| {
                     migrations.migrate_damage_reduction(
-                        &dr.into_damage_reduction(),
+                        &dr.to_damage_reduction(),
                         &book.edition,
                         legacy_policy,
                     )
@@ -2998,7 +2998,7 @@ fn compile_books_into_pack(
                 .iter()
                 .map(|dr| {
                     migrations.migrate_damage_reduction(
-                        &dr.into_damage_reduction(),
+                        &dr.to_damage_reduction(),
                         &book.edition,
                         legacy_policy,
                     )
@@ -3096,7 +3096,7 @@ fn compile_books_into_pack(
                 .iter()
                 .map(|dr| {
                     migrations.migrate_damage_reduction(
-                        &dr.into_damage_reduction(),
+                        &dr.to_damage_reduction(),
                         &book.edition,
                         legacy_policy,
                     )
@@ -3171,7 +3171,7 @@ fn compile_books_into_pack(
                 .iter()
                 .map(|dr| {
                     migrations.migrate_damage_reduction(
-                        &dr.into_damage_reduction(),
+                        &dr.to_damage_reduction(),
                         &book.edition,
                         legacy_policy,
                     )

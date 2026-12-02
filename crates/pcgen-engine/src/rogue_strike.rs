@@ -1174,7 +1174,7 @@ impl Engine {
         source: &str,
     ) -> Result<PlayResult, String> {
         let ability = ability.to_ascii_uppercase();
-        if !["INT", "WIS"].contains(&ability.as_str()) || mental_points % 2 != 0 {
+        if !["INT", "WIS"].contains(&ability.as_str()) || !mental_points.is_multiple_of(2) {
             return Err("Choose INT or WIS and complete two-PP Mental Assault increments".into());
         }
         if solid_points > d.level_in_class("Lurk") || mental_points > d.level_in_class("Lurk") {
@@ -1238,7 +1238,7 @@ impl Engine {
         source: &str,
     ) -> Result<PlayResult, String> {
         let ability = ability.to_ascii_uppercase();
-        if !["INT", "WIS"].contains(&ability.as_str()) || points % 2 != 0 {
+        if !["INT", "WIS"].contains(&ability.as_str()) || !points.is_multiple_of(2) {
             return Err("Mental Assault chooses INT or WIS at activation and uses complete two-PP augmentation increments".into());
         }
         let mut state = self.pay_lurk_augment(d, points, 5, 1, source)?;
