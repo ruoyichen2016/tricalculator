@@ -216,7 +216,7 @@ fn render(state: &AppState, query: &PageQuery, result: &str) -> String {
             } else {
                 query.pcc.clone()
             };
-            let engine = cached_engine(state, &resolve_path(&state.config.data_root, &pcc));
+            let engine = cached_engine(state, &super::resolve_rule_path(&state.config, &pcc));
             match engine {
                 Ok(e) => (Some(e), pcc),
                 Err(e) => {
@@ -559,8 +559,12 @@ fn render(state: &AppState, query: &PageQuery, result: &str) -> String {
             "<p><a href=\"/editor?pcc={}\">Open character editor with this rule database</a></p>",
             url(&pcc)
         );
-        let path = resolve_path(&state.config.data_root, &pcc);
-        if path.extension().is_some_and(|e| e == "json") {
+        let path = super::ensure_confined_path(
+            &state.config,
+            super::resolve_rule_path(&state.config, &pcc),
+        )
+        .ok();
+        if let Some(path) = path.filter(|p| p.extension().is_some_and(|e| e == "json")) {
             match pcgen_import::native::read_database(&path) {
                 Ok(db) => {
                     out.push_str("<details><summary>Source references</summary><ul>");

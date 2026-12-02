@@ -860,7 +860,7 @@ pub(super) async fn save(
             };
             draft.refresh_build_projection()?;
             draft.class_play.revision = 1;
-            let pcc_str = pcc_path.to_string_lossy().into_owned();
+            let pcc_str = super::relativize_rule_path(&state.config, &pcc_path);
             let env = NativeSaveEnvelope::new(
                 draft,
                 engine.pack.header.rules_fingerprint.clone(),

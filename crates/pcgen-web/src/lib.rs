@@ -399,6 +399,9 @@ pub struct LevelUpFromRequest {
     /// When true, compute the level-up and return the result without saving.
     #[serde(default)]
     pub preview: bool,
+    /// Optional optimistic-concurrency revision guard.
+    #[serde(default)]
+    pub revision: Option<u64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -580,16 +583,146 @@ fn build_router(config: WebConfig, warmup: bool) -> Router {
             post(restore_character_version),
         )
         .with_state(state)
+        .layer(axum::middleware::from_fn(local_csrf_and_host_guard))
+}
+
+fn is_loopback_host(host_port: &str) -> bool {
+    let trimmed = host_port.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    let host = if let Some(rest) = trimmed.strip_prefix('[') {
+        match rest.split_once(']') {
+            Some((bracketed, suffix)) if suffix.is_empty() || suffix.starts_with(':') => bracketed,
+            _ => return false,
+        }
+    } else {
+        trimmed.split(':').next().unwrap_or("")
+    };
+    host.eq_ignore_ascii_case("localhost") || host == "127.0.0.1" || host == "::1"
+}
+
+fn origin_host_port(url: &str) -> Option<&str> {
+    let rest = url
+        .strip_prefix("http://")
+        .or_else(|| url.strip_prefix("https://"))?;
+    let authority = rest.split('/').next()?;
+    if authority.is_empty() || authority.contains('@') {
+        return None;
+    }
+    Some(authority)
+}
+
+async fn local_csrf_and_host_guard(
+    request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    let headers = request.headers();
+    let host_header = headers
+        .get(axum::http::header::HOST)
+        .and_then(|v| v.to_str().ok());
+    if let Some(host) = host_header {
+        if !is_loopback_host(host) {
+            return api_error(
+                StatusCode::FORBIDDEN,
+                "rejected request for non-loopback Host header",
+            );
+        }
+    }
+    if matches!(
+        *request.method(),
+        axum::http::Method::POST
+            | axum::http::Method::PUT
+            | axum::http::Method::PATCH
+            | axum::http::Method::DELETE
+    ) {
+        if let Some(sec_fetch_site) = headers
+            .get("sec-fetch-site")
+            .and_then(|v| v.to_str().ok())
+            .map(str::trim)
+        {
+            if !sec_fetch_site.eq_ignore_ascii_case("same-origin")
+                && !sec_fetch_site.eq_ignore_ascii_case("none")
+            {
+                return api_error(
+                    StatusCode::FORBIDDEN,
+                    "cross-site state-changing request rejected",
+                );
+            }
+        }
+        if let Some(origin) = headers
+            .get(axum::http::header::ORIGIN)
+            .and_then(|v| v.to_str().ok())
+            .map(str::trim)
+        {
+            let Some(authority) = origin_host_port(origin) else {
+                return api_error(
+                    StatusCode::FORBIDDEN,
+                    "invalid or cross-origin request rejected",
+                );
+            };
+            if !is_loopback_host(authority) {
+                return api_error(StatusCode::FORBIDDEN, "cross-origin request rejected");
+            }
+            if let Some(host) = host_header {
+                if !authority.eq_ignore_ascii_case(host.trim()) {
+                    return api_error(StatusCode::FORBIDDEN, "mismatched Origin and Host rejected");
+                }
+            }
+        } else if let Some(referer) = headers
+            .get(axum::http::header::REFERER)
+            .and_then(|v| v.to_str().ok())
+            .map(str::trim)
+        {
+            let Some(authority) = origin_host_port(referer) else {
+                return api_error(StatusCode::FORBIDDEN, "invalid Referer header rejected");
+            };
+            if !is_loopback_host(authority) {
+                return api_error(StatusCode::FORBIDDEN, "cross-origin Referer rejected");
+            }
+            if let Some(host) = host_header {
+                if !authority.eq_ignore_ascii_case(host.trim()) {
+                    return api_error(
+                        StatusCode::FORBIDDEN,
+                        "mismatched Referer and Host rejected",
+                    );
+                }
+            }
+        }
+    }
+    next.run(request).await
+}
+
+pub(crate) fn ensure_confined_path(
+    config: &WebConfig,
+    candidate: PathBuf,
+) -> Result<PathBuf, String> {
+    let canonical = std::fs::canonicalize(&candidate)
+        .map_err(|_| "requested rule or data file was not found".to_string())?;
+    let mut allowed = Vec::new();
+    for root in [&config.data_root, &config.cohort_root] {
+        if let Ok(canon_root) = std::fs::canonicalize(root) {
+            if !allowed.contains(&canon_root) {
+                allowed.push(canon_root);
+            }
+        }
+    }
+    if allowed.iter().any(|root| canonical.starts_with(root)) {
+        Ok(canonical)
+    } else {
+        Err("requested path is outside allowed data and cohort roots".to_string())
+    }
 }
 
 fn cached_engine(state: &AppState, pcc_path: &Path) -> Result<Arc<Engine>, String> {
-    state.pack_cache.load(pcc_path)
+    let confined = ensure_confined_path(&state.config, pcc_path.to_path_buf())?;
+    state.pack_cache.load(&confined)
 }
 
 async fn load_engine(state: &AppState, path: &Path) -> Result<Arc<Engine>, String> {
+    let confined = ensure_confined_path(&state.config, path.to_path_buf())?;
     let store = state.pack_cache.clone();
-    let path = path.to_path_buf();
-    tokio::task::spawn_blocking(move || store.load(&path))
+    tokio::task::spawn_blocking(move || store.load(&confined))
         .await
         .map_err(|error| error.to_string())?
 }
@@ -655,6 +788,7 @@ async fn delete_bundle(
     State(state): State<AppState>,
     Json(payload): Json<BundleDeletePayload>,
 ) -> impl IntoResponse {
+    let _guard = state.mutation_lock.lock().await;
     let mut deleted = Vec::new();
     let mut missing = Vec::new();
     for id in &payload.ids {
@@ -691,6 +825,7 @@ async fn import_bundle(
             ),
         );
     }
+    let _guard = state.mutation_lock.lock().await;
     let warnings = report.warnings();
     let mut imported = Vec::new();
     for envelope in &payload.characters {
@@ -789,7 +924,7 @@ async fn characters(
 
 /// Evaluate a native save and build the response returned when opening a
 /// character or applying a level-up.
-fn evaluate_envelope(state: &AppState, envelope: NativeSaveEnvelope) -> CharacterDetail {
+async fn evaluate_envelope(state: &AppState, envelope: NativeSaveEnvelope) -> CharacterDetail {
     let undo_depth = state
         .repository
         .history_depth(&envelope.character.id)
@@ -800,8 +935,8 @@ fn evaluate_envelope(state: &AppState, envelope: NativeSaveEnvelope) -> Characte
         .unwrap_or(0);
     let (snapshot, html, error) = match envelope.pcc.as_deref() {
         Some(pcc) => {
-            let pcc_path = resolve_path(&state.config.data_root, pcc);
-            match cached_engine(state, &pcc_path) {
+            let pcc_path = resolve_rule_path(&state.config, pcc);
+            match load_engine(state, &pcc_path).await {
                 Ok(engine) => {
                     let evaluated = engine.evaluate(&envelope.character);
                     let snapshot = render_json(&evaluated)
@@ -834,7 +969,11 @@ async fn character(
     AxumPath(id): AxumPath<String>,
 ) -> impl IntoResponse {
     match state.repository.load(&id) {
-        Ok(envelope) => (StatusCode::OK, Json(evaluate_envelope(&state, envelope))).into_response(),
+        Ok(envelope) => (
+            StatusCode::OK,
+            Json(evaluate_envelope(&state, envelope).await),
+        )
+            .into_response(),
         Err(BuilderError::NotFound(_)) => {
             api_error(StatusCode::NOT_FOUND, format!("character not found: {id}"))
         }
@@ -909,14 +1048,7 @@ async fn level_up_character(
     AxumPath(id): AxumPath<String>,
     Json(body): Json<LevelUpFromRequest>,
 ) -> impl IntoResponse {
-    let mut envelope = match state.repository.load(&id) {
-        Ok(envelope) => envelope,
-        Err(BuilderError::NotFound(_)) => {
-            return api_error(StatusCode::NOT_FOUND, format!("character not found: {id}"))
-        }
-        Err(error) => return api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
-    };
-    let pcc_path = resolve_path(&state.config.data_root, &body.pcc);
+    let pcc_path = resolve_rule_path(&state.config, &body.pcc);
     let engine = match load_engine(&state, &pcc_path).await {
         Ok(engine) => engine,
         Err(error) => return api_error(StatusCode::BAD_REQUEST, error),
@@ -925,6 +1057,13 @@ async fn level_up_character(
     let mut request = body.request;
     map_level_up_request(pack, &mut request);
     if body.preview {
+        let envelope = match state.repository.load(&id) {
+            Ok(envelope) => envelope,
+            Err(BuilderError::NotFound(_)) => {
+                return api_error(StatusCode::NOT_FOUND, format!("character not found: {id}"))
+            }
+            Err(error) => return api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
+        };
         let preview = match preview_level_up(pack, &envelope.character, &request, None) {
             Ok(preview) => preview,
             Err(error) => return api_error(StatusCode::BAD_REQUEST, error.to_string()),
@@ -946,19 +1085,41 @@ async fn level_up_character(
         )
             .into_response();
     }
-    if let Err(error) = level_up_draft(pack, &mut envelope.character, &request) {
-        return api_error(StatusCode::BAD_REQUEST, error.to_string());
-    }
-    envelope.pcc = Some(relativize(
-        &state.config.data_root,
-        &pcc_path.to_string_lossy(),
-    ));
-    envelope.rules_fingerprint = engine.pack.header.rules_fingerprint.clone();
-    envelope.data_ref = engine.pack.header.data_ref.clone();
-    if let Err(error) = state.repository.save(&envelope) {
-        return api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string());
-    }
-    (StatusCode::OK, Json(evaluate_envelope(&state, envelope))).into_response()
+    let envelope = {
+        let _guard = state.mutation_lock.lock().await;
+        let mut envelope = match state.repository.load(&id) {
+            Ok(envelope) => envelope,
+            Err(BuilderError::NotFound(_)) => {
+                return api_error(StatusCode::NOT_FOUND, format!("character not found: {id}"))
+            }
+            Err(error) => return api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
+        };
+        if let Some(expected_rev) = body.revision {
+            if expected_rev != envelope.character.class_play.revision {
+                return api_error(
+                    StatusCode::CONFLICT,
+                    "stale revision: reload character before applying level-up",
+                );
+            }
+        }
+        if let Err(error) = level_up_draft(pack, &mut envelope.character, &request) {
+            return api_error(StatusCode::BAD_REQUEST, error.to_string());
+        }
+        envelope.character.class_play.revision =
+            envelope.character.class_play.revision.saturating_add(1);
+        envelope.pcc = Some(relativize_rule_path(&state.config, &pcc_path));
+        envelope.rules_fingerprint = engine.pack.header.rules_fingerprint.clone();
+        envelope.data_ref = engine.pack.header.data_ref.clone();
+        if let Err(error) = state.repository.save(&envelope) {
+            return api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string());
+        }
+        envelope
+    };
+    (
+        StatusCode::OK,
+        Json(evaluate_envelope(&state, envelope).await),
+    )
+        .into_response()
 }
 
 /// Re-apply the most recently undone revision of a character.
@@ -966,8 +1127,16 @@ async fn redo_character(
     State(state): State<AppState>,
     AxumPath(id): AxumPath<String>,
 ) -> impl IntoResponse {
-    match state.repository.redo(&id) {
-        Ok(envelope) => (StatusCode::OK, Json(evaluate_envelope(&state, envelope))).into_response(),
+    let result = {
+        let _guard = state.mutation_lock.lock().await;
+        state.repository.redo(&id)
+    };
+    match result {
+        Ok(envelope) => (
+            StatusCode::OK,
+            Json(evaluate_envelope(&state, envelope).await),
+        )
+            .into_response(),
         Err(BuilderError::NotFound(_)) => api_error(
             StatusCode::NOT_FOUND,
             format!("nothing to redo for character: {id}"),
@@ -1014,8 +1183,16 @@ async fn restore_character_version(
     State(state): State<AppState>,
     AxumPath((id, index)): AxumPath<(String, usize)>,
 ) -> impl IntoResponse {
-    match state.repository.restore_version(&id, index) {
-        Ok(envelope) => (StatusCode::OK, Json(evaluate_envelope(&state, envelope))).into_response(),
+    let result = {
+        let _guard = state.mutation_lock.lock().await;
+        state.repository.restore_version(&id, index)
+    };
+    match result {
+        Ok(envelope) => (
+            StatusCode::OK,
+            Json(evaluate_envelope(&state, envelope).await),
+        )
+            .into_response(),
         Err(BuilderError::NotFound(_)) => api_error(
             StatusCode::NOT_FOUND,
             format!("no revision {index} for character: {id}"),
@@ -1029,8 +1206,16 @@ async fn undo_character(
     State(state): State<AppState>,
     AxumPath(id): AxumPath<String>,
 ) -> impl IntoResponse {
-    match state.repository.undo(&id) {
-        Ok(envelope) => (StatusCode::OK, Json(evaluate_envelope(&state, envelope))).into_response(),
+    let result = {
+        let _guard = state.mutation_lock.lock().await;
+        state.repository.undo(&id)
+    };
+    match result {
+        Ok(envelope) => (
+            StatusCode::OK,
+            Json(evaluate_envelope(&state, envelope).await),
+        )
+            .into_response(),
         Err(BuilderError::NotFound(_)) => api_error(
             StatusCode::NOT_FOUND,
             format!("no previous version for character: {id}"),
@@ -1051,6 +1236,7 @@ async fn delete_character(
     State(state): State<AppState>,
     AxumPath(id): AxumPath<String>,
 ) -> impl IntoResponse {
+    let _guard = state.mutation_lock.lock().await;
     match state.repository.delete(&id) {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(BuilderError::NotFound(_)) => {
@@ -1064,8 +1250,14 @@ async fn create_character(
     State(state): State<AppState>,
     Json(request): Json<CreateCharacterRequest>,
 ) -> impl IntoResponse {
-    let pcc_path = resolve_path(&state.config.data_root, &request.pcc);
-    let pcg_path = resolve_path(&state.config.data_root, &request.pcg);
+    let pcc_path = resolve_rule_path(&state.config, &request.pcc);
+    let pcg_path = match ensure_confined_path(
+        &state.config,
+        resolve_path(&state.config.data_root, &request.pcg),
+    ) {
+        Ok(path) => path,
+        Err(error) => return api_error(StatusCode::BAD_REQUEST, error),
+    };
     let engine = match load_engine(&state, &pcc_path).await {
         Ok(engine) => engine,
         Err(error) => return api_error(StatusCode::BAD_REQUEST, error),
@@ -1087,7 +1279,7 @@ async fn create_character(
     if let Some(name) = request.name {
         draft.name = name;
     }
-    let pcc_relative = relativize(&state.config.data_root, &pcc_path.to_string_lossy());
+    let pcc_relative = relativize_rule_path(&state.config, &pcc_path);
     let envelope = NativeSaveEnvelope::new(
         draft,
         engine.pack.header.rules_fingerprint.clone(),
@@ -1095,6 +1287,7 @@ async fn create_character(
     )
     .with_pcc(Some(pcc_relative));
     let summary = summary_for(&envelope);
+    let _guard = state.mutation_lock.lock().await;
     match state.repository.save(&envelope) {
         Ok(()) => (StatusCode::CREATED, Json(summary)).into_response(),
         Err(error) => api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
@@ -1240,24 +1433,37 @@ fn campaign_candidates(
 
 fn relativize(root: &Path, path: &str) -> String {
     let path = Path::new(path);
-    path.strip_prefix(root)
-        .map(|relative| relative.to_string_lossy().replace('\\', "/"))
-        .unwrap_or_else(|_| path.to_string_lossy().to_string())
+    if let Ok(relative) = path.strip_prefix(root) {
+        return relative.to_string_lossy().replace('\\', "/");
+    }
+    if let (Ok(canon_root), Ok(canon_path)) =
+        (std::fs::canonicalize(root), std::fs::canonicalize(path))
+    {
+        if let Ok(relative) = canon_path.strip_prefix(&canon_root) {
+            return relative.to_string_lossy().replace('\\', "/");
+        }
+    }
+    path.to_string_lossy().to_string()
+}
+
+pub(crate) fn relativize_rule_path(config: &WebConfig, path: &Path) -> String {
+    let raw = path.to_string_lossy();
+    let from_data = relativize(&config.data_root, &raw);
+    if from_data != raw {
+        return from_data;
+    }
+    relativize(&config.cohort_root, &raw)
 }
 
 async fn recalculate(
     State(state): State<AppState>,
     Json(request): Json<RecalculateRequest>,
 ) -> impl IntoResponse {
-    match run_recalculate(&state, &request) {
-        Ok(response) => (StatusCode::OK, Json(response)).into_response(),
-        Err(error) => (
-            StatusCode::BAD_REQUEST,
-            Json(ApiError {
-                error: error.to_string(),
-            }),
-        )
-            .into_response(),
+    let res = tokio::task::spawn_blocking(move || run_recalculate(&state, &request)).await;
+    match res {
+        Ok(Ok(response)) => (StatusCode::OK, Json(response)).into_response(),
+        Ok(Err(error)) => api_error(StatusCode::BAD_REQUEST, error.to_string()),
+        Err(error) => api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
     }
 }
 
@@ -1265,21 +1471,21 @@ async fn export(
     State(state): State<AppState>,
     Json(request): Json<ExportRequest>,
 ) -> impl IntoResponse {
-    match run_export(&state, &request) {
-        Ok(response) => (StatusCode::OK, Json(response)).into_response(),
-        Err(error) => (
-            StatusCode::BAD_REQUEST,
-            Json(ApiError {
-                error: error.to_string(),
-            }),
-        )
-            .into_response(),
+    let res = tokio::task::spawn_blocking(move || run_export(&state, &request)).await;
+    match res {
+        Ok(Ok(response)) => (StatusCode::OK, Json(response)).into_response(),
+        Ok(Err(error)) => api_error(StatusCode::BAD_REQUEST, error.to_string()),
+        Err(error) => api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
     }
 }
 
 fn run_export(state: &AppState, request: &ExportRequest) -> anyhow::Result<ExportResponse> {
-    let pcc = resolve_path(&state.config.data_root, &request.pcc);
-    let pcg = resolve_path(&state.config.data_root, &request.pcg);
+    let pcc = resolve_rule_path(&state.config, &request.pcc);
+    let pcg = ensure_confined_path(
+        &state.config,
+        resolve_path(&state.config.data_root, &request.pcg),
+    )
+    .map_err(anyhow::Error::msg)?;
     let engine = cached_engine(state, &pcc).map_err(anyhow::Error::msg)?;
     let mut draft = draft_from_pcg(parse_pcg_draft_file(&pcg)?);
     apply_overrides(&mut draft, &request.overrides);
@@ -1303,8 +1509,12 @@ fn run_recalculate(
     state: &AppState,
     request: &RecalculateRequest,
 ) -> anyhow::Result<RecalculateResponse> {
-    let pcc = resolve_path(&state.config.data_root, &request.pcc);
-    let pcg = resolve_path(&state.config.data_root, &request.pcg);
+    let pcc = resolve_rule_path(&state.config, &request.pcc);
+    let pcg = ensure_confined_path(
+        &state.config,
+        resolve_path(&state.config.data_root, &request.pcg),
+    )
+    .map_err(anyhow::Error::msg)?;
     let engine = cached_engine(state, &pcc).map_err(anyhow::Error::msg)?;
     let mut draft = draft_from_pcg(parse_pcg_draft_file(&pcg)?);
     apply_overrides(&mut draft, &request.overrides);
@@ -2116,7 +2326,7 @@ async fn create_character_from_request(
     State(state): State<AppState>,
     Json(body): Json<CreateFromRequest>,
 ) -> impl IntoResponse {
-    let pcc_path = resolve_path(&state.config.data_root, &body.pcc);
+    let pcc_path = resolve_rule_path(&state.config, &body.pcc);
     let engine = match load_engine(&state, &pcc_path).await {
         Ok(engine) => engine,
         Err(error) => return api_error(StatusCode::BAD_REQUEST, error),
@@ -2128,7 +2338,7 @@ async fn create_character_from_request(
         Ok(draft) => draft,
         Err(error) => return api_error(StatusCode::BAD_REQUEST, error.to_string()),
     };
-    let pcc_relative = relativize(&state.config.data_root, &pcc_path.to_string_lossy());
+    let pcc_relative = relativize_rule_path(&state.config, &pcc_path);
     let envelope = NativeSaveEnvelope::new(
         draft,
         engine.pack.header.rules_fingerprint.clone(),
@@ -2136,6 +2346,7 @@ async fn create_character_from_request(
     )
     .with_pcc(Some(pcc_relative));
     let summary = summary_for(&envelope);
+    let _guard = state.mutation_lock.lock().await;
     match state.repository.save(&envelope) {
         Ok(()) => (StatusCode::CREATED, Json(summary)).into_response(),
         Err(error) => api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),

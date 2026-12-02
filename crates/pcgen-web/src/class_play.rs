@@ -555,10 +555,26 @@ pub(super) async fn commit(
     State(state): State<AppState>,
     Form(fields): Form<BTreeMap<String, String>>,
 ) -> axum::response::Response {
-    let _guard = state.mutation_lock.lock().await;
     let id = fields.get("id").cloned().unwrap_or_default();
+    // Pre-resolve and load the rule engine off the async executor and before acquiring
+    // `mutation_lock` so cold compilations never stall concurrent handlers.
+    let preloaded = match state.repository.load(&id) {
+        Ok(env) => match env.pcc.as_deref() {
+            Some(pcc) => {
+                let resolved = super::resolve_rule_path(&state.config, pcc);
+                load_engine(&state, &resolved)
+                    .await
+                    .map(|engine| (resolved, engine))
+            }
+            None => Err("Missing rules".into()),
+        },
+        Err(e) => Err(e.to_string()),
+    };
+    let _guard = state.mutation_lock.lock().await;
     let result = (|| -> Result<String, String> {
+        let (preloaded_path, preloaded_engine) = preloaded?;
         let mut env = state.repository.load(&id).map_err(|e| e.to_string())?;
+        env.character.refresh_build_projection()?;
         let revision = value(&fields, "revision")?
             .parse::<u64>()
             .map_err(|_| "Invalid revision")?;
@@ -567,13 +583,13 @@ pub(super) async fn commit(
                 "Stale or already submitted form. Reload before performing another action.".into(),
             );
         }
-        let engine = cached_engine(
-            &state,
-            &resolve_path(
-                &state.config.data_root,
-                env.pcc.as_deref().ok_or("Missing rules")?,
-            ),
-        )?;
+        let current_pcc = env.pcc.as_deref().ok_or("Missing rules")?;
+        let current_path = super::resolve_rule_path(&state.config, current_pcc);
+        let engine = if current_path == preloaded_path {
+            preloaded_engine
+        } else {
+            cached_engine(&state, &current_path)?
+        };
         let facts = if value(&fields, "op")? == "magic_mantle_umd_reconcile" {
             env.character = engine.reconcile_magic_mantle_umd(
                 &env.character,

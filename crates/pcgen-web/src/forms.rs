@@ -168,9 +168,11 @@ pub(super) fn invocation_dispel_inputs(
 pub(super) fn input(out: &mut String, label: &str, name: &str, value: &str, kind: &str) {
     let _ = write!(
         out,
-        "<label>{}<input name=\"{name}\" value=\"{}\" type=\"{kind}\"></label>",
+        "<label>{}<input name=\"{}\" value=\"{}\" type=\"{}\"></label>",
         escape(label),
-        escape(value)
+        escape(name),
+        escape(value),
+        escape(kind)
     );
 }
 pub(super) fn input_list(
@@ -183,9 +185,11 @@ pub(super) fn input_list(
 ) {
     let _ = write!(
         out,
-        "<label>{}<input name=\"{name}\" value=\"{}\" type=\"{kind}\" list=\"{}\"></label>",
+        "<label>{}<input name=\"{}\" value=\"{}\" type=\"{}\" list=\"{}\"></label>",
         escape(label),
+        escape(name),
         escape(value),
+        escape(kind),
         escape(list_id)
     );
 }
@@ -209,7 +213,12 @@ pub(super) fn checked(out: &mut String, label: &str, name: &str, selected: bool)
     );
 }
 pub(super) fn begin(out: &mut String, id: &str, rev: u64, op: &str) {
-    let _=write!(out,"<form method=\"post\" action=\"/class-play\"><input type=\"hidden\" name=\"id\" value=\"{}\"><input type=\"hidden\" name=\"revision\" value=\"{rev}\"><input type=\"hidden\" name=\"op\" value=\"{op}\">",escape(id));
+    let _ = write!(
+        out,
+        "<form method=\"post\" action=\"/class-play\"><input type=\"hidden\" name=\"id\" value=\"{}\"><input type=\"hidden\" name=\"revision\" value=\"{rev}\"><input type=\"hidden\" name=\"op\" value=\"{}\">",
+        escape(id),
+        escape(op)
+    );
 }
 pub(super) fn value<'a>(f: &'a BTreeMap<String, String>, key: &str) -> Result<&'a str, String> {
     f.get(key)

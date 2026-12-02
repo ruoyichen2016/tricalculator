@@ -3280,3 +3280,108 @@ skill_points = 2
     let _ = std::fs::remove_dir_all(data_root);
     let _ = std::fs::remove_dir_all(characters_root);
 }
+
+#[tokio::test]
+async fn web_security_blocks_path_traversal_and_cross_origin_requests() {
+    let config = character_config("security-guards");
+    let characters_root = config.characters_root.clone();
+    let router = app(config);
+
+    // 1. Absolute path / traversal outside data_root and cohort_root is rejected.
+    let traversal = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/recalculate")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    r#"{"pcc":"/etc/passwd","pcg":"campaign-mini/mini_character.pcg"}"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(traversal.status(), StatusCode::BAD_REQUEST);
+    let body = String::from_utf8(
+        axum::body::to_bytes(traversal.into_body(), usize::MAX)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(
+        !body.contains("/etc/passwd"),
+        "must not echo host path: {body}"
+    );
+
+    // 2. Non-loopback Host header (DNS rebinding) is rejected with 403.
+    let dns_rebind = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/health")
+                .header("host", "evil.example:8787")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(dns_rebind.status(), StatusCode::FORBIDDEN);
+
+    // 3. Cross-origin POST form submission is rejected with 403.
+    let cross_origin = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/build")
+                .header("host", "127.0.0.1:8787")
+                .header("origin", "https://evil.example")
+                .header("content-type", "application/x-www-form-urlencoded")
+                .body(Body::from("op=create&id=evil"))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(cross_origin.status(), StatusCode::FORBIDDEN);
+
+    // 4. Cross-site Sec-Fetch-Site is rejected with 403.
+    let cross_site = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/build")
+                .header("host", "127.0.0.1:8787")
+                .header("sec-fetch-site", "cross-site")
+                .header("content-type", "application/x-www-form-urlencoded")
+                .body(Body::from("op=create&id=evil"))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(cross_site.status(), StatusCode::FORBIDDEN);
+
+    // 5. Same-origin loopback POST is allowed.
+    let same_origin = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/recalculate")
+                .header("host", "127.0.0.1:8787")
+                .header("origin", "http://127.0.0.1:8787")
+                .header("sec-fetch-site", "same-origin")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    r#"{"pcc":"campaign-mini/mini.pcc","pcg":"campaign-mini/mini_character.pcg"}"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(same_origin.status(), StatusCode::OK);
+
+    let _ = std::fs::remove_dir_all(characters_root);
+}

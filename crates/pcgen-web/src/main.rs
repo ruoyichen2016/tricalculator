@@ -76,10 +76,16 @@ async fn main() {
             std::process::exit(2);
         }
     };
-    let addr: SocketAddr = std::env::var("PCGEN_WEB_ADDR")
-        .ok()
-        .and_then(|value| value.parse().ok())
-        .unwrap_or_else(|| SocketAddr::from(([127, 0, 0, 1], 8787)));
+    let addr: SocketAddr = match std::env::var("PCGEN_WEB_ADDR") {
+        Ok(value) if !value.trim().is_empty() => match value.trim().parse() {
+            Ok(addr) => addr,
+            Err(error) => {
+                eprintln!("error: invalid PCGEN_WEB_ADDR {value:?}: {error}");
+                std::process::exit(2);
+            }
+        },
+        _ => SocketAddr::from(([127, 0, 0, 1], 8787)),
+    };
     let router: Router = app_with_warmup(config);
     let listener = tokio::net::TcpListener::bind(addr)
         .await
