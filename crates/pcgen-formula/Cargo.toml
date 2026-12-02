@@ -6,6 +6,4 @@ license.workspace = true
 description = "Small formula language used by PCGen data and characters."
 
 [dependencies]
-anyhow.workspace = true
-thiserror.workspace = true
 serde.workspace = true

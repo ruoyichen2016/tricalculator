@@ -156,8 +156,19 @@ pub struct Formula {
     pub expr: Expr,
 }
 
+/// Safety limits to prevent stack exhaustion or excessive allocation on untrusted inputs.
+const MAX_FORMULA_LEN: usize = 64 * 1024;
+const MAX_PARSE_DEPTH: usize = 128;
+const MAX_EVAL_DEPTH: usize = 256;
+
 impl Formula {
     pub fn parse(source: &str) -> Result<Self, FormulaError> {
+        if source.len() > MAX_FORMULA_LEN {
+            return Err(FormulaError::new(
+                format!("formula exceeds maximum length of {MAX_FORMULA_LEN} bytes"),
+                source.len(),
+            ));
+        }
         let tokens = Lexer::new(source).tokenize()?;
         let mut parser = Parser::new(tokens);
         let expr = parser.parse_expression()?;
@@ -169,7 +180,7 @@ impl Formula {
     }
 
     pub fn eval<V: VariableResolver + ?Sized>(&self, variables: &V) -> Result<Value, FormulaError> {
-        eval_expr(&self.expr, variables)
+        eval_expr(&self.expr, variables, 0)
     }
 
     pub fn eval_f64<V: VariableResolver + ?Sized>(
@@ -508,6 +519,7 @@ impl<'a> Lexer<'a> {
 struct Parser {
     tokens: Vec<Token>,
     position: usize,
+    depth: usize,
 }
 
 impl Parser {
@@ -515,11 +527,25 @@ impl Parser {
         Self {
             tokens,
             position: 0,
+            depth: 0,
         }
     }
 
+    fn with_depth(
+        &mut self,
+        parse: impl FnOnce(&mut Self) -> Result<Expr, FormulaError>,
+    ) -> Result<Expr, FormulaError> {
+        if self.depth >= MAX_PARSE_DEPTH {
+            return Err(self.error("formula nesting exceeds maximum depth"));
+        }
+        self.depth += 1;
+        let result = parse(self);
+        self.depth -= 1;
+        result
+    }
+
     fn parse_expression(&mut self) -> Result<Expr, FormulaError> {
-        self.parse_or()
+        self.with_depth(Self::parse_or)
     }
 
     fn parse_or(&mut self) -> Result<Expr, FormulaError> {
@@ -640,17 +666,17 @@ impl Parser {
 
     fn parse_unary(&mut self) -> Result<Expr, FormulaError> {
         if self.match_token(&Token::Minus) {
-            let expr = self.parse_unary()?;
+            let expr = self.with_depth(Self::parse_unary)?;
             return Ok(Expr::Unary {
                 op: UnaryOp::Minus,
                 expr: Box::new(expr),
             });
         }
         if self.match_token(&Token::Plus) {
-            return self.parse_unary();
+            return self.with_depth(Self::parse_unary);
         }
         if self.match_token(&Token::Not) {
-            let expr = self.parse_unary()?;
+            let expr = self.with_depth(Self::parse_unary)?;
             return Ok(Expr::Unary {
                 op: UnaryOp::Not,
                 expr: Box::new(expr),
@@ -662,7 +688,7 @@ impl Parser {
     fn parse_power(&mut self) -> Result<Expr, FormulaError> {
         let left = self.parse_primary()?;
         if self.match_token(&Token::Caret) {
-            let right = self.parse_unary()?;
+            let right = self.with_depth(Self::parse_unary)?;
             return Ok(Expr::Binary {
                 op: BinaryOp::Power,
                 left: Box::new(left),
@@ -751,18 +777,29 @@ impl Parser {
 fn eval_expr<V: VariableResolver + ?Sized>(
     expr: &Expr,
     variables: &V,
+    depth: usize,
 ) -> Result<Value, FormulaError> {
+    if depth >= MAX_EVAL_DEPTH {
+        return Err(FormulaError::new(
+            "formula evaluation exceeds maximum depth",
+            0,
+        ));
+    }
+    let next_depth = depth + 1;
     match expr {
         Expr::Literal(value) => Ok(value.clone()),
         Expr::Variable(name) => variables
             .resolve(name)
             .ok_or_else(|| FormulaError::new(format!("unknown variable '{name}'"), 0)),
         Expr::Unary { op, expr } => {
-            let value = eval_expr(expr, variables)?;
+            let value = eval_expr(expr, variables, next_depth)?;
             match op {
                 UnaryOp::Plus => Ok(value),
                 UnaryOp::Minus => match value {
-                    Value::Int(value) => Ok(Value::Int(-value)),
+                    Value::Int(value) => value
+                        .checked_neg()
+                        .map(Value::Int)
+                        .ok_or_else(|| FormulaError::new("integer overflow", 0)),
                     Value::Float(value) => Ok(Value::Float(-value)),
                     other => Err(FormulaError::new(
                         format!("unary minus cannot be applied to {}", other.type_name()),
@@ -774,26 +811,30 @@ fn eval_expr<V: VariableResolver + ?Sized>(
         }
         Expr::Binary { op, left, right } => {
             if *op == BinaryOp::And {
-                let left = eval_expr(left, variables)?;
+                let left = eval_expr(left, variables, next_depth)?;
                 return if !left.is_truthy() {
                     Ok(Value::Bool(false))
                 } else {
-                    Ok(Value::Bool(eval_expr(right, variables)?.is_truthy()))
+                    Ok(Value::Bool(
+                        eval_expr(right, variables, next_depth)?.is_truthy(),
+                    ))
                 };
             }
             if *op == BinaryOp::Or {
-                let left = eval_expr(left, variables)?;
+                let left = eval_expr(left, variables, next_depth)?;
                 return if left.is_truthy() {
                     Ok(Value::Bool(true))
                 } else {
-                    Ok(Value::Bool(eval_expr(right, variables)?.is_truthy()))
+                    Ok(Value::Bool(
+                        eval_expr(right, variables, next_depth)?.is_truthy(),
+                    ))
                 };
             }
-            let left = eval_expr(left, variables)?;
-            let right = eval_expr(right, variables)?;
+            let left = eval_expr(left, variables, next_depth)?;
+            let right = eval_expr(right, variables, next_depth)?;
             eval_binary(*op, left, right)
         }
-        Expr::Call { name, args } => eval_call(name, args, variables),
+        Expr::Call { name, args } => eval_call(name, args, variables, next_depth),
     }
 }
 
@@ -801,6 +842,7 @@ fn eval_call<V: VariableResolver + ?Sized>(
     name: &str,
     args: &[Expr],
     variables: &V,
+    depth: usize,
 ) -> Result<Value, FormulaError> {
     let lowered = name.to_ascii_lowercase();
     // Only the chosen branch is a dependency of this evaluation.
@@ -808,14 +850,17 @@ fn eval_call<V: VariableResolver + ?Sized>(
         if args.len() != 3 {
             return Err(FormulaError::new("if expects three arguments", 0));
         }
-        let branch = if eval_expr(&args[0], variables)?.is_truthy() {
+        let branch = if eval_expr(&args[0], variables, depth)?.is_truthy() {
             1
         } else {
             2
         };
-        return eval_expr(&args[branch], variables);
+        return eval_expr(&args[branch], variables, depth);
     }
-    let values: Result<Vec<_>, _> = args.iter().map(|arg| eval_expr(arg, variables)).collect();
+    let values: Result<Vec<_>, _> = args
+        .iter()
+        .map(|arg| eval_expr(arg, variables, depth))
+        .collect();
     let values = values?;
     match lowered.as_str() {
         "min" => {
@@ -851,7 +896,10 @@ fn eval_call<V: VariableResolver + ?Sized>(
                 .first()
                 .ok_or_else(|| FormulaError::new("abs expects one argument", 0))?;
             match value {
-                Value::Int(value) => Ok(Value::Int(value.abs())),
+                Value::Int(value) => value
+                    .checked_abs()
+                    .map(Value::Int)
+                    .ok_or_else(|| FormulaError::new("integer overflow", 0)),
                 other => Ok(Value::Float(other.as_f64().abs())),
             }
         }
@@ -883,16 +931,19 @@ fn eval_call<V: VariableResolver + ?Sized>(
 fn eval_binary(op: BinaryOp, left: Value, right: Value) -> Result<Value, FormulaError> {
     use BinaryOp::*;
     match op {
-        Add => numeric_op(left, right, |a, b| a + b, |a, b| a + b),
-        Subtract => numeric_op(left, right, |a, b| a - b, |a, b| a - b),
-        Multiply => numeric_op(left, right, |a, b| a * b, |a, b| a * b),
+        Add => numeric_op(left, right, i64::checked_add, |a, b| a + b),
+        Subtract => numeric_op(left, right, i64::checked_sub, |a, b| a - b),
+        Multiply => numeric_op(left, right, i64::checked_mul, |a, b| a * b),
         Divide => {
             let divisor = right.as_f64();
             if divisor == 0.0 {
                 return Err(FormulaError::new("division by zero", 0));
             }
             match (&left, &right) {
-                (Value::Int(a), Value::Int(b)) if *b != 0 => Ok(Value::Int(a / b)),
+                (Value::Int(a), Value::Int(b)) if *b != 0 => a
+                    .checked_div(*b)
+                    .map(Value::Int)
+                    .ok_or_else(|| FormulaError::new("integer overflow", 0)),
                 _ => Ok(Value::Float(left.as_f64() / divisor)),
             }
         }
@@ -901,7 +952,10 @@ fn eval_binary(op: BinaryOp, left: Value, right: Value) -> Result<Value, Formula
             if divisor == 0 {
                 return Err(FormulaError::new("modulo by zero", 0));
             }
-            Ok(Value::Int(left.as_i64() % divisor))
+            left.as_i64()
+                .checked_rem(divisor)
+                .map(Value::Int)
+                .ok_or_else(|| FormulaError::new("integer overflow", 0))
         }
         Power => Ok(Value::Float(left.as_f64().powf(right.as_f64()))),
         Less => Ok(Value::Bool(compare(&left, &right)? < 0)),
@@ -917,11 +971,13 @@ fn eval_binary(op: BinaryOp, left: Value, right: Value) -> Result<Value, Formula
 fn numeric_op(
     left: Value,
     right: Value,
-    int_op: impl Fn(i64, i64) -> i64,
+    int_op: impl Fn(i64, i64) -> Option<i64>,
     float_op: impl Fn(f64, f64) -> f64,
 ) -> Result<Value, FormulaError> {
     match (&left, &right) {
-        (Value::Int(a), Value::Int(b)) => Ok(Value::Int(int_op(*a, *b))),
+        (Value::Int(a), Value::Int(b)) => int_op(*a, *b)
+            .map(Value::Int)
+            .ok_or_else(|| FormulaError::new("integer overflow", 0)),
         (Value::Bool(_), Value::Bool(_)) => Err(FormulaError::new(
             "arithmetic on booleans is not supported",
             0,
@@ -1069,5 +1125,35 @@ mod tests {
         assert!(Formula::parse("1 +").is_err());
         assert!(evaluate("MISSING + 1", &()).is_err());
         assert!(evaluate("1 / 0", &()).is_err());
+    }
+
+    #[test]
+    fn integer_overflow_returns_error_instead_of_panicking() {
+        let context = HashMap::from([
+            ("MIN".to_string(), Value::Int(i64::MIN)),
+            ("MAX".to_string(), Value::Int(i64::MAX)),
+        ]);
+        assert!(evaluate("MAX + 1", &context).is_err());
+        assert!(evaluate("MIN - 1", &context).is_err());
+        assert!(evaluate("MAX * 2", &context).is_err());
+        assert!(evaluate("MIN / -1", &context).is_err());
+        assert!(evaluate("MIN % -1", &context).is_err());
+        assert!(evaluate("-MIN", &context).is_err());
+        assert!(evaluate("abs(MIN)", &context).is_err());
+    }
+
+    #[test]
+    fn deep_nesting_and_oversized_formula_are_rejected() {
+        let parens = format!("{}1{}", "(".repeat(256), ")".repeat(256));
+        assert!(Formula::parse(&parens).is_err());
+
+        let unaries = format!("{}1", "-".repeat(256));
+        assert!(Formula::parse(&unaries).is_err());
+
+        let powers = format!("{}2", "2^".repeat(256));
+        assert!(Formula::parse(&powers).is_err());
+
+        let huge = "1+".repeat(MAX_FORMULA_LEN);
+        assert!(Formula::parse(&huge).is_err());
     }
 }

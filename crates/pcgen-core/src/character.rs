@@ -330,6 +330,10 @@ impl Default for CharacterDraft {
     }
 }
 
+/// Upper bound on per-level hit-point slots allocated by [`CharacterDraft::class_levels`]
+/// so malformed or adversarial save files with huge `class_level` values cannot exhaust memory.
+pub const MAX_TRACKED_CLASS_LEVEL: u32 = 1_000;
+
 impl CharacterDraft {
     pub fn total_level(&self) -> u32 {
         self.advancement.len() as u32
@@ -363,12 +367,15 @@ impl CharacterDraft {
                         experience_gained: 0,
                     });
                 entry.level = entry.level.max(lane.class_level);
-                entry.hit_points_by_level.resize(entry.level as usize, None);
-                if lane.class_level > 0 {
+                let tracked_len = entry.level.min(MAX_TRACKED_CLASS_LEVEL) as usize;
+                entry.hit_points_by_level.resize(tracked_len, None);
+                if lane.class_level > 0 && (lane.class_level as usize) <= tracked_len {
                     entry.hit_points_by_level[lane.class_level as usize - 1] =
                         lane.hit_points_gained;
                 }
-                entry.experience_gained += lane.experience_gained;
+                entry.experience_gained = entry
+                    .experience_gained
+                    .saturating_add(lane.experience_gained);
             }
         }
         classes.into_values().collect()
@@ -440,4 +447,43 @@ pub struct DivineMindPower {
     pub acquisition_class_level: u32,
     pub character_level: u32,
     pub source: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::advancement::{AdvancementFrame, AdvancementLane, LaneId};
+
+    #[test]
+    fn class_levels_caps_hp_allocation_and_saturates_xp() {
+        let mut draft = CharacterDraft::default();
+        draft.advancement.push(AdvancementFrame {
+            character_level: 1,
+            lanes: vec![AdvancementLane::new(
+                LaneId::primary(),
+                "Fighter",
+                u32::MAX,
+                10,
+                i32::MAX,
+            )],
+        });
+        draft.advancement.push(AdvancementFrame {
+            character_level: 2,
+            lanes: vec![AdvancementLane::new(
+                LaneId::primary(),
+                "Fighter",
+                1,
+                8,
+                1_000,
+            )],
+        });
+        let levels = draft.class_levels();
+        assert_eq!(levels.len(), 1);
+        assert_eq!(
+            levels[0].hit_points_by_level.len(),
+            MAX_TRACKED_CLASS_LEVEL as usize
+        );
+        assert_eq!(levels[0].hit_points_by_level[0], Some(8));
+        assert_eq!(levels[0].experience_gained, i32::MAX);
+    }
 }
