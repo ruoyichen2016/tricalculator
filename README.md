@@ -70,6 +70,23 @@ cargo run -p pcgen-web -- --data-root ../raw/pcgen-master --cohort-root .
 # 浏览器打开 http://127.0.0.1:8787
 ```
 
+### Web 访问与安全
+
+服务没有登录认证，因此默认只接受回环地址（`localhost` / `127.0.0.1` / `::1`）
+作为 `Host`；状态修改请求必须同源（防 CSRF 与 DNS 重绑定）。需要从其他地址
+打开时（例如 Windows 浏览器访问 WSL 的 IP、局域网主机名）显式放行：
+
+```bash
+PCGEN_WEB_ADDR=0.0.0.0:8787 cargo run -p pcgen-web -- \
+  --data-root ../raw/pcgen-master --cohort-root . --allow-host 172.20.10.5
+# 或：PCGEN_WEB_ALLOWED_HOSTS=172.20.10.5,mypc.lan
+# `--allow-host '*'` 放行任意主机名（仅限可信网络）
+```
+
+- 绑定到具体的非回环 IP 时，该 IP 自动放行；绑定 `0.0.0.0` 时需显式 `--allow-host`。
+- 请求中的 `pcc` / `pcg` 路径必须位于 `--data-root` 或 `--cohort-root` 之内。
+- `POST /api/characters/{id}/level-up` 可带可选 `revision`；与存档不符时返回 409。
+
 GUI 主导航为 **Character → Build → Spellcasting → Encounter → Rules → Cases**，全部使用英文静态普通表单。
 
 - `/build` 按等级记录取得顺序；没有历史的角色显示 Missing Evidence，不从最终专长反推资格。
@@ -121,14 +138,16 @@ HTML 角色卡。角色卡区域提供打印友好的单页布局（`@media prin
 原生角色面板支持导入 / 打开 / 删除，以及升级：选择职业、
 可填 HP、并用模板搜索选择器追加生物模板，升级后立即回写存档并刷新快照。
 
-一键开发检查（数据缺失时会明确切换到 no-data smoke）：
+完整开发检查（fmt → 架构护栏 → clippy → 全部测试 → 打包 smoke）：
 
 ```bash
 bash scripts/check.sh
 ```
 
-CI 分为 `no-data`（push / PR）与 `full-data`（nightly / 手动，抓取固定 PCGen
-commit 并执行字段级差分）两个 job。细节见 [`docs/TESTING.md`](docs/TESTING.md)。
+需要 `../raw/pcgen-master` 的测试在没有该数据时显示为 *ignored*（不会失败）。
+CI 分为 `no-data`（push / PR）与 `full-data`（手动触发 / 每周，稀疏检出
+`PCGen/pcgen` 到 `../raw/pcgen-master` 并以 `PCGEN_REQUIRE_DATA=1` 运行全部测试）
+两个 job。细节见 [`docs/TESTING.md`](docs/TESTING.md)。
 
 ## M9 打包发布
 
@@ -186,8 +205,10 @@ POST /api/characters/{id}/level-up   # { pcc, request, preview? }
 POST /api/characters/{id}/undo       # 无请求体；还原上一次写入前的版本
 ```
 
-每次写入前，旧版本会按序号压入 `<characters-root>/.history/<id>/`；
-`undo` 弹出最新一份并还原，`redo` 反向重做；任何新的写入都会清空 redo 栈。CLI 等价命令：
+通过 JSON API / CLI 写入时，旧版本会按序号压入 `<characters-root>/.history/<id>/`；
+`undo` 弹出最新一份并还原，`redo` 反向重做；任何新的写入都会清空 redo 栈；删除角色会一并删除其历史。
+（HTML 表单走滚动替换，不产生历史文件，见 ARCHITECTURE.md 的 Persistence 一节。）
+写入使用临时文件 + fsync + 原子 rename。CLI 与 Web 之间没有跨进程锁，不要同时对同一目录写入。CLI 等价命令：
 
 ```bash
 cargo run -p pcgen-cli -- undo hero.json            # 还原
@@ -235,6 +256,10 @@ target/debug/pcgen list-variants --pcc <pcc> --class Fighter
 无 RSRD 数据时 gate 显式 SKIP（退出码 2）。
 
 ## 当前状态
+
+> 下列清单是历史累积记录。其中提到的 coverage gate、broad oracle、archive
+> differential、Java XML 差分等门禁脚本已在提交 `f5682c1` 中删除，目前不再执行；
+> 现行测试分层见 [`docs/TESTING.md`](docs/TESTING.md)。
 
 当前实现是架构骨架加核心切片，已经包含：
 
@@ -367,7 +392,7 @@ Open `/classes` for full class-level reference tables, `/editor` for the static
 character studio, `/class-play` for committed casting, class resources, tapestry, Air and spell-control actions, and
 `/` for casting previews. These pages use ordinary HTML
 forms and do not request browser scripts. The editor overwrites the current
-character; it does not create backup/history copies. Feat, skill, spell, equipment and class-choice inputs use ordinary form rows.
+character; HTML forms do not create backup/history copies (the JSON API/CLI undo stack is separate). Feat, skill, spell, equipment and class-choice inputs use ordinary form rows.
 Noncleric Air-domain effective levels require an explicit table ruling; the
 resource pool itself is implemented. See `ARCHITECTURE.md` for model boundaries.
 

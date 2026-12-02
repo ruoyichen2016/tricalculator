@@ -78,6 +78,9 @@ PCGEN_DATA_ROOT=.../data/packs/srd30 ./run-web.sh
 ## 6. 故障排查
 
 - 端口 8787 被占用：设置 `PCGEN_WEB_ADDR=127.0.0.1:8788`；
+- 从其他地址（WSL IP、局域网）访问返回 403：服务默认只接受回环 Host，
+  用 `PCGEN_WEB_ADDR=0.0.0.0:8787` 加 `--allow-host <IP或主机名>`
+  （或 `PCGEN_WEB_ALLOWED_HOSTS=a,b`）显式放行；服务无认证，仅限可信网络；
 - 启动后浏览器没自动打开：手动访问 `http://127.0.0.1:8787`；
 - 找不到数据包：设置 `PCGEN_DATA_ROOT`；
 - 找不到二进制：先运行 `cargo build --release -p pcgen-web`。

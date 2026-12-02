@@ -1,6 +1,6 @@
 # Gladius architecture
 
-Gladius is a rolling D&D 3.5 rules workbench. Local raw and accompanying rule prose are the semantic authority. Imported machine tags are evidence, not an oracle when they contradict the feature text. There is no native-save migration, backup branch, default full test suite or full rules gate.
+Gladius is a rolling D&D 3.5 rules workbench. Local raw and accompanying rule prose are the semantic authority. Imported machine tags are evidence, not an oracle when they contradict the feature text. There is no native-save migration or backup branch. Day-to-day verification is targeted tests; CI runs the full in-repo suite and an optional full-data job (see `docs/TESTING.md`).
 
 The central question is: **what acquired rule allows this character to perform this operation at this time?** Numerical availability, chronological qualification and encounter execution are separate answers.
 
@@ -100,7 +100,20 @@ All pages are English server-rendered HTML with ordinary GET/POST forms. No Java
 
 `/editor` creates/configures characters without an acquisition history. Once history is active, it directs editing to Build rather than overwriting derived final choices. `/workbench` retains advanced casting proofs and specialized previews; it is not the primary navigation. `/martial`, `/incarnum` and `/joker` remain isolated experiment forms reached from Cases. A successful experiment does not repair the original case or save character resources.
 
-New mutating forms use a shared mutation lock, current revision checks and rolling replacement without history backup files. Controls show acquired metamagic options; advanced exceptional proofs remain in the advanced workbench. Starting inputs and events are ordinary fields, not JSON editors. The shared page shell, stylesheet, escaping and semantic tables/details remain in `web::ui` and `web::forms`.
+New mutating forms use the shared mutation lock, current revision checks and rolling replacement (`CharacterRepository::replace_current`) without history files. The JSON API and CLI use `CharacterRepository::save`, which keeps an undo/redo stack under `<characters>/.history/` (see Persistence below). Controls show acquired metamagic options; advanced exceptional proofs remain in the advanced workbench. Starting inputs and events are ordinary fields, not JSON editors. The shared page shell, stylesheet, escaping and semantic tables/details remain in `web::ui` and `web::forms`.
+
+## Saving throws
+
+Every save resolver uses one unconditional total, `Engine::effective_save_bonus` (`feature_resolution::save_bonus` plus temporary contexts): the recorded save, condition penalties (shaken/frightened/panicked, sickened), curses (Hexblade, Cursed Blow), Dark Companion, the unconditional morale component, familiar resistance, Divine Grace / Time-aura deltas, knight code, Scout and mount adjustments. Saves against a spell or spell-like effect add `SpellSaveAdjustments::over_save_bonus` (`engine::spell_saves`): class spell defenses, Spellgrace, Arcane Resistance, Elemental Mastery, Resist Nature's Lure, psychic aura, the morale excess (Courage/Devotion, non-stacking) and the excess of the highest resistance increase over familiar resistance. Call sites add only context-specific terms (trap sense, Fate). Do not re-sum these terms locally; extend the shared helper instead.
+
+## Persistence and local security
+
+- `CharacterRepository` writes through a temporary file, `fsync` and atomic `rename`; history entries are removed only after the swap succeeds. Writes are serialized per repository root inside one process. The CLI and the Web server do not lock against each other, so do not run both against the same characters directory concurrently.
+- Two write paths exist by design: HTML forms use rolling replacement without history; `save` (JSON API, CLI) pushes the previous version to `.history/<id>/` and clears `.history/<id>.redo/`. `delete` removes the character and its history. `undo`/`redo --dry-run` only preview.
+- Character ids may not start with `.` or end with `.redo`.
+- The Web server has no authentication. It accepts loopback `Host` headers only, unless extra hosts are listed with `--allow-host` / `PCGEN_WEB_ALLOWED_HOSTS` (a concrete non-loopback bind IP is accepted automatically). State-changing requests must be same-origin (`Origin`/`Referer` host equals `Host`, and `Sec-Fetch-Site` is not cross-site).
+- Rule and `.pcg` paths from requests are canonicalized and must stay under `--data-root` or `--cohort-root`; errors do not echo host paths.
+- JSON level-up accepts an optional `revision`; a stale value returns 409. Successful level-ups bump `class_play.revision`, so open HTML forms become stale.
 
 ## Implementation coverage
 
@@ -110,4 +123,4 @@ See `docs/SHADOW_POUNCE_AUDIT.md`, `docs/WARFORGED_UMBRAL_AUDIT.md` and `docs/JO
 
 ## Validation and delivery
 
-Use the smallest relevant checks: `build_history`, the three existing case tests, and the selected Rainbow/War Weaver regression when shared casting changes. HTTP workflow checks cover history creation/reordering, invalid-input rollback, current-resource previews, successful casting, stale submissions and the rule/case pages. Build the Web executable, update `dist/bin/pcgen-web` by rolling replacement and run `cargo clean --profile dev`. Do not run the full gate by default.
+Use the smallest relevant checks: `build_history`, the three existing case tests, the spell-save parity test, and the selected Rainbow/War Weaver regression when shared casting changes. Tests that need `../raw/pcgen-master` are marked `cfg_attr(not(pcgen_testdata), ignore)` and show as ignored where the snapshot is absent. HTTP workflow checks cover history creation/reordering, invalid-input rollback, current-resource previews, successful casting, stale submissions and the rule/case pages. Build the Web executable, update `dist/bin/pcgen-web` by rolling replacement and run `cargo clean --profile dev`. Do not run the full workspace suite by default during iteration; CI runs it (`docs/TESTING.md`).
