@@ -1597,7 +1597,10 @@ async fn html_workbench_routes_render_zero_js_and_support_gui_workflows() {
         .await
         .unwrap();
     assert_eq!(post_response.status(), StatusCode::SEE_OTHER);
-    let location = post_response.headers()["location"].to_str().unwrap().to_string();
+    let location = post_response.headers()["location"]
+        .to_str()
+        .unwrap()
+        .to_string();
     assert!(location.starts_with("/build?id=studio-hero&level=1&flash="));
     let response = app
         .clone()
@@ -1730,22 +1733,43 @@ async fn wave6_classes_and_case_reports_render_from_native_rules() {
         characters_root: temp_characters_root("wave6"),
     });
     for (id, feature) in [
-        ("sublime-fochlucan-lyrist", "FochlucanLyristBardicMusicAdvance"),
+        (
+            "sublime-fochlucan-lyrist",
+            "FochlucanLyristBardicMusicAdvance",
+        ),
         ("dragonfire-snowflake-bard", "LyricThaumaturgeSpellSecrets"),
         ("noctumancer-shadow-lord", "ShadowcasterMysteryLevel"),
         ("spell-to-power-erudite", "EruditeUniquePowersPerDay"),
         ("hulking-bloodstorm-hurler", "BladeStormHitAll"),
-        ("uncanny-legacy-hellfire", "20d6 only under the stated DM ruling"),
+        (
+            "uncanny-legacy-hellfire",
+            "20d6 only under the stated DM ruling",
+        ),
     ] {
-        let response = router.clone().oneshot(Request::builder()
-            .uri(format!("/cases?case={id}"))
-            .body(Body::empty()).unwrap()).await.unwrap();
+        let response = router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/cases?case={id}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::OK, "{id}");
-        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
         let html = String::from_utf8(bytes.to_vec()).unwrap();
-        assert!(html.contains("Original acquisition audit"), "{id} must produce a report");
+        assert!(
+            html.contains("Original acquisition audit"),
+            "{id} must produce a report"
+        );
         assert!(html.contains(feature), "{id} feature claim");
-        assert!(html.contains("Boundary:"), "{id} adjudication remains visible");
+        assert!(
+            html.contains("Boundary:"),
+            "{id} adjudication remains visible"
+        );
         assert!(!html.contains("<script"));
     }
     for (class, maximum, feature) in [
@@ -1756,18 +1780,34 @@ async fn wave6_classes_and_case_reports_render_from_native_rules() {
         ("Geomancer", 10, "GeomancerDriftStage"),
         ("Lyric%20Thaumaturge", 10, "LyricThaumaturgeSpellSecrets"),
         ("Fochlucan%20Lyrist", 10, "FochlucanUnboundActive"),
-        ("Legacy%20Champion", 10, "LegacyChampionEffectiveClassAdvance"),
+        (
+            "Legacy%20Champion",
+            10,
+            "LegacyChampionEffectiveClassAdvance",
+        ),
         ("Uncanny%20Trickster", 3, "UncannyTricksterBonusTricks"),
         ("Hulking%20Hurler", 3, "OverburdenedHeaveActive"),
     ] {
-        let response = router.clone().oneshot(Request::builder()
-            .uri(format!("/classes?class={class}"))
-            .body(Body::empty()).unwrap()).await.unwrap();
+        let response = router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/classes?class={class}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::OK, "{class}");
-        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
         let html = String::from_utf8(bytes.to_vec()).unwrap();
         assert!(html.contains(&format!("Max L{maximum}")), "{class} maximum");
-        assert!(html.contains(&format!("<tr><td>{maximum}</td>")), "{class} last row");
+        assert!(
+            html.contains(&format!("<tr><td>{maximum}</td>")),
+            "{class} last row"
+        );
         assert!(html.contains(feature), "{class} feature formulas");
         assert!(html.contains("Boundary:"), "{class} coverage limit");
     }
@@ -1777,20 +1817,38 @@ async fn wave6_classes_and_case_reports_render_from_native_rules() {
 async fn wave7_cases_classes_and_pending_rulings_render() {
     let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let router = app(WebConfig {
-        data_root: workspace.clone(), cohort_root: workspace,
+        data_root: workspace.clone(),
+        cohort_root: workspace,
         characters_root: temp_characters_root("wave7"),
     });
     for (id, feature) in [
-        ("dweomerkeeper-supernatural-spell", "DweomerkeeperSupernaturalSpellUses"),
+        (
+            "dweomerkeeper-supernatural-spell",
+            "DweomerkeeperSupernaturalSpellUses",
+        ),
         ("suel-arcanamach-virtuoso", "VirtuosoPerformanceUses"),
         ("shadow-pouncer-shadowlord", "Strict entry rejected"),
-        ("supermount-halfling-outrider", "BeastmasterEffectiveDruidLevel"),
+        (
+            "supermount-halfling-outrider",
+            "BeastmasterEffectiveDruidLevel",
+        ),
         ("sand-shaper-dry-lich", "WalkerDryLichApotheosis"),
         ("thrallherd-mind-controller", "ThrallherdSuperiorDominate"),
     ] {
-        let response = router.clone().oneshot(Request::builder().uri(format!("/cases?case={id}")).body(Body::empty()).unwrap()).await.unwrap();
+        let response = router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/cases?case={id}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
-        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
         let html = String::from_utf8(bytes.to_vec()).unwrap();
         assert!(html.contains("Original acquisition audit"), "{id}");
         assert!(html.contains(feature), "{id}");
@@ -1808,24 +1866,47 @@ async fn wave7_cases_classes_and_pending_rulings_render() {
         assert!(!html.contains("<script"));
     }
     for (class, max, feature) in [
-        ("Dweomerkeeper",10,"DweomerkeeperSupernaturalSpellUses"),
-        ("Suel%20Arcanamach",10,"SuelArcanamachDispellingStrikeUses"),
-        ("Virtuoso",10,"VirtuosoRevealSecrets"),
-        ("Master%20Thrower",5,"MasterThrowerWeakSpotTouchAttack"),
-        ("Telflammar%20Shadowlord",6,"ShadowlordDeathAttackDice"),
-        ("Crinti%20Shadow%20Marauder",5,"CrintiSuddenStrikeDice"),
-        ("Halfling%20Outrider",10,"HalflingOutriderFullMountedAttack"),
-        ("Sand%20Shaper",10,"SandShaperDesertSlumber"),
-        ("Walker%20in%20the%20Waste",10,"WalkerDryLichApotheosis"),
-        ("Thrallherd",10,"ThrallherdSuperiorDominate"),
-        ("Beastmaster",10,"BeastmasterEffectiveDruidLevel"),
-        ("Wild%20Plains%20Outrider",3,"WildPlainsOutriderMountedFullAttack"),
-        ("Whisperknife",10,"WhisperknifeRangedFlank"),
-        ("Seeker%20of%20the%20Song",10,"SeekerOfTheSongMusicUses"),
+        ("Dweomerkeeper", 10, "DweomerkeeperSupernaturalSpellUses"),
+        (
+            "Suel%20Arcanamach",
+            10,
+            "SuelArcanamachDispellingStrikeUses",
+        ),
+        ("Virtuoso", 10, "VirtuosoRevealSecrets"),
+        ("Master%20Thrower", 5, "MasterThrowerWeakSpotTouchAttack"),
+        ("Telflammar%20Shadowlord", 6, "ShadowlordDeathAttackDice"),
+        ("Crinti%20Shadow%20Marauder", 5, "CrintiSuddenStrikeDice"),
+        (
+            "Halfling%20Outrider",
+            10,
+            "HalflingOutriderFullMountedAttack",
+        ),
+        ("Sand%20Shaper", 10, "SandShaperDesertSlumber"),
+        ("Walker%20in%20the%20Waste", 10, "WalkerDryLichApotheosis"),
+        ("Thrallherd", 10, "ThrallherdSuperiorDominate"),
+        ("Beastmaster", 10, "BeastmasterEffectiveDruidLevel"),
+        (
+            "Wild%20Plains%20Outrider",
+            3,
+            "WildPlainsOutriderMountedFullAttack",
+        ),
+        ("Whisperknife", 10, "WhisperknifeRangedFlank"),
+        ("Seeker%20of%20the%20Song", 10, "SeekerOfTheSongMusicUses"),
     ] {
-        let response = router.clone().oneshot(Request::builder().uri(format!("/classes?class={class}")).body(Body::empty()).unwrap()).await.unwrap();
+        let response = router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/classes?class={class}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
-        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
         let html = String::from_utf8(bytes.to_vec()).unwrap();
         assert!(html.contains(&format!("Max L{max}")), "{class}");
         assert!(html.contains(&format!("<tr><td>{max}</td>")), "{class}");
@@ -1836,100 +1917,233 @@ async fn wave7_cases_classes_and_pending_rulings_render() {
 #[tokio::test]
 async fn wave8_cases_and_full_class_tables_render() {
     let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let router = app(WebConfig { data_root: workspace.clone(), cohort_root: workspace, characters_root: temp_characters_root("wave8") });
+    let router = app(WebConfig {
+        data_root: workspace.clone(),
+        cohort_root: workspace,
+        characters_root: temp_characters_root("wave8"),
+    });
     for (id, feature) in [
-        ("arcane-hierophant-theurge", "ArcaneHierophantCompanionFamiliarLevel"),
+        (
+            "arcane-hierophant-theurge",
+            "ArcaneHierophantCompanionFamiliarLevel",
+        ),
         ("frost-mage-cryomancer", "FrostMageNaturalArmorBonus"),
         ("wild-fatespinner-savant", "WildMageRandomDeflectorUses"),
-        ("revenant-tempest-whirlwind", "ExoticWeaponMasterStuntsKnown"),
-        ("anarchic-constructor-savant", "AnarchicInitiateWildSurgeBonus"),
-        ("warmind-sweeping-slayer", "WarMindChainOfPersonalSuperiorityBonus"),
+        (
+            "revenant-tempest-whirlwind",
+            "ExoticWeaponMasterStuntsKnown",
+        ),
+        (
+            "anarchic-constructor-savant",
+            "AnarchicInitiateWildSurgeBonus",
+        ),
+        (
+            "warmind-sweeping-slayer",
+            "WarMindChainOfPersonalSuperiorityBonus",
+        ),
     ] {
-        let response = router.clone().oneshot(Request::builder().uri(format!("/cases?case={id}")).body(Body::empty()).unwrap()).await.unwrap();
+        let response = router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/cases?case={id}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
-        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
         let html = String::from_utf8(bytes.to_vec()).unwrap();
         assert!(html.contains("Original acquisition audit"), "{id}");
         assert!(html.contains(feature) && html.contains("Boundary:"), "{id}");
         assert!(!html.contains("<script"));
     }
     for (class, max, feature) in [
-        ("Arcane%20Hierophant", 10, "ArcaneHierophantCompanionFamiliarLevel"),
+        (
+            "Arcane%20Hierophant",
+            10,
+            "ArcaneHierophantCompanionFamiliarLevel",
+        ),
         ("Frost%20Mage", 10, "FrostMageNaturalArmorBonus"),
         ("Fatespinner", 5, "FatespinnerSpinPool"),
         ("Wild%20Mage", 10, "WildMageMagicPenalty"),
         ("Revenant%20Blade", 5, "RevenantBladeAncestralGuidanceFeats"),
-        ("Exotic%20Weapon%20Master", 3, "ExoticWeaponMasterStuntsKnown"),
+        (
+            "Exotic%20Weapon%20Master",
+            3,
+            "ExoticWeaponMasterStuntsKnown",
+        ),
         ("Tempest", 5, "TempestDefenseACBonus"),
         ("Anarchic%20Initiate", 10, "AnarchicInitiateWildSurgeBonus"),
-        ("Constructor", 10, "ConstructorAdvancedConstructionMenuBChoices"),
+        (
+            "Constructor",
+            10,
+            "ConstructorAdvancedConstructionMenuBChoices",
+        ),
         ("War%20Mind", 10, "WarMindChainOfPersonalSuperiorityBonus"),
     ] {
-        let response = router.clone().oneshot(Request::builder().uri(format!("/classes?class={class}")).body(Body::empty()).unwrap()).await.unwrap();
+        let response = router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/classes?class={class}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
-        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
         let html = String::from_utf8(bytes.to_vec()).unwrap();
-        assert!(html.contains(&format!("Max L{max}")) && html.contains(&format!("<tr><td>{max}</td>")), "{class}");
-        assert!(html.contains(feature) && html.contains("Boundary:"), "{class}");
+        assert!(
+            html.contains(&format!("Max L{max}")) && html.contains(&format!("<tr><td>{max}</td>")),
+            "{class}"
+        );
+        assert!(
+            html.contains(feature) && html.contains("Boundary:"),
+            "{class}"
+        );
     }
 }
 
 #[tokio::test]
 async fn wave9_cases_and_full_class_tables_render() {
     let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let router = app(WebConfig { data_root: workspace.clone(), cohort_root: workspace, characters_root: temp_characters_root("wave9") });
+    let router = app(WebConfig {
+        data_root: workspace.clone(),
+        cohort_root: workspace,
+        characters_root: temp_characters_root("wave9"),
+    });
     for (id, feature) in [
-        ("enlightened-fist-carmendine", "EnlightenedFistMonkProgressionLevel"),
-        ("tashalatora-zuoken-monk", "FistOfZuokenMonkProgressionLevel"),
-        ("runescarred-natures-warrior", "NaturesWarriorWildShapeAdvance"),
+        (
+            "enlightened-fist-carmendine",
+            "EnlightenedFistMonkProgressionLevel",
+        ),
+        (
+            "tashalatora-zuoken-monk",
+            "FistOfZuokenMonkProgressionLevel",
+        ),
+        (
+            "runescarred-natures-warrior",
+            "NaturesWarriorWildShapeAdvance",
+        ),
         ("bone-knight-templar", "PiousTemplarMettleActive"),
-        ("geometer-elemental-savant", "ElementalSavantResistanceAmount"),
-        ("invisible-scarlet-corsair", "InvisibleBladeDaggerSneakAttackDice"),
+        (
+            "geometer-elemental-savant",
+            "ElementalSavantResistanceAmount",
+        ),
+        (
+            "invisible-scarlet-corsair",
+            "InvisibleBladeDaggerSneakAttackDice",
+        ),
     ] {
-        let response = router.clone().oneshot(Request::builder().uri(format!("/cases?case={id}")).body(Body::empty()).unwrap()).await.unwrap();
+        let response = router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/cases?case={id}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
-        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
         let html = String::from_utf8(bytes.to_vec()).unwrap();
         assert!(html.contains("Original acquisition audit"), "{id}");
         assert!(html.contains(feature) && html.contains("Boundary:"), "{id}");
         assert!(!html.contains("<script"));
     }
     for (class, max, feature) in [
-        ("Enlightened%20Fist", 10, "EnlightenedFistMonkProgressionLevel"),
+        (
+            "Enlightened%20Fist",
+            10,
+            "EnlightenedFistMonkProgressionLevel",
+        ),
         ("Fist%20of%20Zuoken", 10, "FistOfZuokenMonkProgressionLevel"),
-        ("Runescarred%20Berserker", 10, "RunescarredBerserkerMaxRunescars"),
+        (
+            "Runescarred%20Berserker",
+            10,
+            "RunescarredBerserkerMaxRunescars",
+        ),
         ("Nature%27s%20Warrior", 5, "NaturesWarriorWildShapeAdvance"),
         ("Bone%20Knight", 10, "BoneKnightBonecraftArmorReduction"),
         ("Pious%20Templar", 10, "PiousTemplarMettleActive"),
         ("Elemental%20Savant", 10, "ElementalSavantResistanceAmount"),
         ("Geometer", 5, "GeometerSpellglyphSinglePage"),
-        ("Invisible%20Blade", 5, "InvisibleBladeDaggerSneakAttackDice"),
+        (
+            "Invisible%20Blade",
+            5,
+            "InvisibleBladeDaggerSneakAttackDice",
+        ),
         ("Scarlet%20Corsair", 10, "ScarletCorsairSneakAttackDice"),
     ] {
-        let response = router.clone().oneshot(Request::builder().uri(format!("/classes?class={class}")).body(Body::empty()).unwrap()).await.unwrap();
+        let response = router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/classes?class={class}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
-        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
         let html = String::from_utf8(bytes.to_vec()).unwrap();
-        assert!(html.contains(&format!("Max L{max}")) && html.contains(&format!("<tr><td>{max}</td>")), "{class}");
-        assert!(html.contains(feature) && html.contains("Boundary:"), "{class}");
+        assert!(
+            html.contains(&format!("Max L{max}")) && html.contains(&format!("<tr><td>{max}</td>")),
+            "{class}"
+        );
+        assert!(
+            html.contains(feature) && html.contains("Boundary:"),
+            "{class}"
+        );
     }
 }
 
 #[tokio::test]
 async fn wave10_cases_and_full_class_tables_render() {
     let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let router = app(WebConfig { data_root: workspace.clone(), cohort_root: workspace, characters_root: temp_characters_root("wave10") });
+    let router = app(WebConfig {
+        data_root: workspace.clone(),
+        cohort_root: workspace,
+        characters_root: temp_characters_root("wave10"),
+    });
     for (id, feature) in [
         ("shadow-adept-wyrm-wizard", "ShadowAdeptDefenseFeatCount"),
         ("stormlord-hammer-moradin", "StormlordEnhancedJavelinsBonus"),
         ("frostrager-totem-rager", "FrostragerOneTwoPunchExtraAttack"),
         ("cragtop-bow-initiate", "OrderOfTheBowRangedPrecisionDice"),
-        ("nightsong-exemplar-infiltrator", "NightsongEnforcerSneakAttackDice"),
+        (
+            "nightsong-exemplar-infiltrator",
+            "NightsongEnforcerSneakAttackDice",
+        ),
         ("midnight-wyrm-savant", "WyrmWizardSpellResearchCount"),
     ] {
-        let response = router.clone().oneshot(Request::builder().uri(format!("/cases?case={id}")).body(Body::empty()).unwrap()).await.unwrap();
+        let response = router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/cases?case={id}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
-        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
         let html = String::from_utf8(bytes.to_vec()).unwrap();
         assert!(html.contains("Original acquisition audit"), "{id}");
         assert!(html.contains(feature) && html.contains("Boundary:"), "{id}");
@@ -1939,143 +2153,362 @@ async fn wave10_cases_and_full_class_tables_render() {
         ("Shadow%20Adept", 10, "ShadowAdeptDefenseFeatCount"),
         ("Wyrm%20Wizard", 10, "WyrmWizardSpellResearchCount"),
         ("Stormlord", 10, "StormlordEnhancedJavelinsBonus"),
-        ("Hammer%20of%20Moradin", 10, "HammerOfMoradinHammerReturnActive"),
+        (
+            "Hammer%20of%20Moradin",
+            10,
+            "HammerOfMoradinHammerReturnActive",
+        ),
         ("Frostrager", 5, "FrostragerOneTwoPunchExtraAttack"),
         ("Totem%20Rager", 10, "TotemRagerCobaltRageBonusEssentia"),
-        ("Order%20of%20the%20Bow%20Initiate", 10, "OrderOfTheBowRangedPrecisionDice"),
-        ("Cragtop%20Archer", 5, "CragtopArcherMountainSightPenaltyDivisor"),
-        ("Nightsong%20Enforcer", 10, "NightsongEnforcerSneakAttackDice"),
+        (
+            "Order%20of%20the%20Bow%20Initiate",
+            10,
+            "OrderOfTheBowRangedPrecisionDice",
+        ),
+        (
+            "Cragtop%20Archer",
+            5,
+            "CragtopArcherMountainSightPenaltyDivisor",
+        ),
+        (
+            "Nightsong%20Enforcer",
+            10,
+            "NightsongEnforcerSneakAttackDice",
+        ),
         ("Exemplar", 10, "ExemplarSkillArtistryCount"),
     ] {
-        let response = router.clone().oneshot(Request::builder().uri(format!("/classes?class={class}")).body(Body::empty()).unwrap()).await.unwrap();
+        let response = router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/classes?class={class}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
-        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
         let html = String::from_utf8(bytes.to_vec()).unwrap();
-        assert!(html.contains(&format!("Max L{max}")) && html.contains(&format!("<tr><td>{max}</td>")), "{class}");
-        assert!(html.contains(feature) && html.contains("Boundary:"), "{class}");
+        assert!(
+            html.contains(&format!("Max L{max}")) && html.contains(&format!("<tr><td>{max}</td>")),
+            "{class}"
+        );
+        assert!(
+            html.contains(feature) && html.contains("Boundary:"),
+            "{class}"
+        );
     }
 }
 
 #[tokio::test]
 async fn wave11_cases_and_full_class_tables_render() {
     let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let router = app(WebConfig { data_root: workspace.clone(), cohort_root: workspace, characters_root: temp_characters_root("wave11") });
+    let router = app(WebConfig {
+        data_root: workspace.clone(),
+        cohort_root: workspace,
+        characters_root: temp_characters_root("wave11"),
+    });
     for (id, feature) in [
-        ("sapphire-forgemaster-hierarch", "SapphireHierarchSmiteChaosUses"),
-        ("soulcaster-blood-magus", "SoulcasterArcaneInvestmentBonusDC"),
-        ("sacred-fist-tattooed-monk", "SacredFistMonkProgressionLevel"),
-        ("knight-phantom-cavalier", "KnightPhantomPhantomSteedAspectTier"),
+        (
+            "sapphire-forgemaster-hierarch",
+            "SapphireHierarchSmiteChaosUses",
+        ),
+        (
+            "soulcaster-blood-magus",
+            "SoulcasterArcaneInvestmentBonusDC",
+        ),
+        (
+            "sacred-fist-tattooed-monk",
+            "SacredFistMonkProgressionLevel",
+        ),
+        (
+            "knight-phantom-cavalier",
+            "KnightPhantomPhantomSteedAspectTier",
+        ),
         ("hospitaler-cavalier-champion", "HospitalerBonusFeats"),
-        ("blood-magus-skin-acolyte", "BloodMagusBloodComponentCasterLevelBonus"),
+        (
+            "blood-magus-skin-acolyte",
+            "BloodMagusBloodComponentCasterLevelBonus",
+        ),
     ] {
-        let response = router.clone().oneshot(Request::builder().uri(format!("/cases?case={id}")).body(Body::empty()).unwrap()).await.unwrap();
+        let response = router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/cases?case={id}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
-        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
         let html = String::from_utf8(bytes.to_vec()).unwrap();
         assert!(html.contains("Original acquisition audit"), "{id}");
         assert!(html.contains(feature) && html.contains("Boundary:"), "{id}");
         assert!(!html.contains("<script"));
     }
     for (class, max, feature) in [
-        ("Ironsoul%20Forgemaster", 10, "IronsoulForgemasterSecretsOfTheForgeBonus"),
+        (
+            "Ironsoul%20Forgemaster",
+            10,
+            "IronsoulForgemasterSecretsOfTheForgeBonus",
+        ),
         ("Sapphire%20Hierarch", 10, "SapphireHierarchSmiteChaosUses"),
         ("Soulcaster", 10, "SoulcasterArcaneInvestmentBonusDC"),
         ("Sacred%20Fist", 10, "SacredFistMonkProgressionLevel"),
         ("Tattooed%20Monk", 10, "TattooedMonkProgressionLevel"),
-        ("Knight%20Phantom", 10, "KnightPhantomPhantomSteedAspectTier"),
+        (
+            "Knight%20Phantom",
+            10,
+            "KnightPhantomPhantomSteedAspectTier",
+        ),
         ("Hospitaler", 10, "HospitalerBonusFeats"),
         ("Cavalier", 10, "CavalierDeadlyChargeUses"),
-        ("Blood%20Magus", 10, "BloodMagusBloodComponentCasterLevelBonus"),
-        ("Acolyte%20of%20the%20Skin", 10, "AcolyteOfTheSkinNaturalArmorBonus"),
+        (
+            "Blood%20Magus",
+            10,
+            "BloodMagusBloodComponentCasterLevelBonus",
+        ),
+        (
+            "Acolyte%20of%20the%20Skin",
+            10,
+            "AcolyteOfTheSkinNaturalArmorBonus",
+        ),
     ] {
-        let response = router.clone().oneshot(Request::builder().uri(format!("/classes?class={class}")).body(Body::empty()).unwrap()).await.unwrap();
+        let response = router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/classes?class={class}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
-        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
         let html = String::from_utf8(bytes.to_vec()).unwrap();
-        assert!(html.contains(&format!("Max L{max}")) && html.contains(&format!("<tr><td>{max}</td>")), "{class}");
-        assert!(html.contains(feature) && html.contains("Boundary:"), "{class}");
+        assert!(
+            html.contains(&format!("Max L{max}")) && html.contains(&format!("<tr><td>{max}</td>")),
+            "{class}"
+        );
+        assert!(
+            html.contains(feature) && html.contains("Boundary:"),
+            "{class}"
+        );
     }
 }
 
 #[tokio::test]
 async fn wave12_cases_and_full_class_tables_render() {
     let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let router = app(WebConfig { data_root: workspace.clone(), cohort_root: workspace, characters_root: temp_characters_root("wave12") });
+    let router = app(WebConfig {
+        data_root: workspace.clone(),
+        cohort_root: workspace,
+        characters_root: temp_characters_root("wave12"),
+    });
     for (id, feature) in [
-        ("green-star-silver-pyromancer", "GreenStarAdeptSavvyCasterLevelBonus"),
-        ("stormcaster-wavekeeper-tempest", "StormcasterThunderclapStunActive"),
-        ("dread-pirate-legendary-captain", "DreadPirateSeamanshipBonus"),
+        (
+            "green-star-silver-pyromancer",
+            "GreenStarAdeptSavvyCasterLevelBonus",
+        ),
+        (
+            "stormcaster-wavekeeper-tempest",
+            "StormcasterThunderclapStunActive",
+        ),
+        (
+            "dread-pirate-legendary-captain",
+            "DreadPirateSeamanshipBonus",
+        ),
         ("bloodhound-dark-hunter", "BloodhoundMaxMarksCount"),
-        ("brimstone-fiendbinder-truenamer", "TruenamerEvolvingMindKnown"),
-        ("fiendbinder-brimstone-overlord", "TruenamerEvolvingMindKnown"),
+        (
+            "brimstone-fiendbinder-truenamer",
+            "TruenamerEvolvingMindKnown",
+        ),
+        (
+            "fiendbinder-brimstone-overlord",
+            "TruenamerEvolvingMindKnown",
+        ),
     ] {
-        let response = router.clone().oneshot(Request::builder().uri(format!("/cases?case={id}")).body(Body::empty()).unwrap()).await.unwrap();
+        let response = router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/cases?case={id}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
-        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
         let html = String::from_utf8(bytes.to_vec()).unwrap();
         assert!(html.contains("Original acquisition audit"), "{id}");
         assert!(html.contains(feature) && html.contains("Boundary:"), "{id}");
         assert!(!html.contains("<script"));
     }
     for (class, max, feature) in [
-        ("Green%20Star%20Adept", 10, "GreenStarAdeptSavvyCasterLevelBonus"),
-        ("Silver%20Pyromancer", 5, "SilverPyromancerSacredFlameCasterLevelBonus"),
+        (
+            "Green%20Star%20Adept",
+            10,
+            "GreenStarAdeptSavvyCasterLevelBonus",
+        ),
+        (
+            "Silver%20Pyromancer",
+            5,
+            "SilverPyromancerSacredFlameCasterLevelBonus",
+        ),
         ("Stormcaster", 10, "StormcasterThunderclapStunActive"),
         ("Wavekeeper", 10, "WavekeeperChosenWatersBonus"),
         ("Dread%20Pirate", 10, "DreadPirateSeamanshipBonus"),
-        ("Legendary%20Captain", 10, "LegendaryCaptainLeadershipScoreBonus"),
+        (
+            "Legendary%20Captain",
+            10,
+            "LegendaryCaptainLeadershipScoreBonus",
+        ),
         ("Bloodhound", 10, "BloodhoundMaxMarksCount"),
         ("Dark%20Hunter", 5, "DarkHunterStonecraftBonus"),
-        ("Brimstone%20Speaker", 10, "BrimstoneSpeakerDelightOfBrimstoneFireDice"),
+        (
+            "Brimstone%20Speaker",
+            10,
+            "BrimstoneSpeakerDelightOfBrimstoneFireDice",
+        ),
         ("Fiendbinder", 10, "FiendbinderBindFiendMaxCR"),
     ] {
-        let response = router.clone().oneshot(Request::builder().uri(format!("/classes?class={class}")).body(Body::empty()).unwrap()).await.unwrap();
+        let response = router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/classes?class={class}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
-        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
         let html = String::from_utf8(bytes.to_vec()).unwrap();
-        assert!(html.contains(&format!("Max L{max}")) && html.contains(&format!("<tr><td>{max}</td>")), "{class}");
-        assert!(html.contains(feature) && html.contains("Boundary:"), "{class}");
+        assert!(
+            html.contains(&format!("Max L{max}")) && html.contains(&format!("<tr><td>{max}</td>")),
+            "{class}"
+        );
+        assert!(
+            html.contains(feature) && html.contains("Boundary:"),
+            "{class}"
+        );
     }
 }
 
 #[tokio::test]
 async fn wave13_cases_and_full_class_tables_render() {
     let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let router = app(WebConfig { data_root: workspace.clone(), cohort_root: workspace, characters_root: temp_characters_root("wave13") });
+    let router = app(WebConfig {
+        data_root: workspace.clone(),
+        cohort_root: workspace,
+        characters_root: temp_characters_root("wave13"),
+    });
     for (id, feature) in [
-        ("shining-blade-exorcist", "ExorcistSilverFlameWeaponOfGoodTier"),
-        ("windwalker-darkwood-stalker", "WindwalkerAirAndColdResistance"),
-        ("alchemist-savant-exorcist", "AlchemistSavantEfficientAlchemyFactor"),
-        ("flayerspawn-ectopic-adept", "FlayerspawnPsychicIllithidBonusFeats"),
+        (
+            "shining-blade-exorcist",
+            "ExorcistSilverFlameWeaponOfGoodTier",
+        ),
+        (
+            "windwalker-darkwood-stalker",
+            "WindwalkerAirAndColdResistance",
+        ),
+        (
+            "alchemist-savant-exorcist",
+            "AlchemistSavantEfficientAlchemyFactor",
+        ),
+        (
+            "flayerspawn-ectopic-adept",
+            "FlayerspawnPsychicIllithidBonusFeats",
+        ),
         ("quori-mindhunter-ectopic", "QuoriMindhunterQuoriDreadBonus"),
         ("mindspy-master-inquisitive", "MasterInquisitiveBonusFeats"),
     ] {
-        let response = router.clone().oneshot(Request::builder().uri(format!("/cases?case={id}")).body(Body::empty()).unwrap()).await.unwrap();
+        let response = router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/cases?case={id}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
-        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
         let html = String::from_utf8(bytes.to_vec()).unwrap();
         assert!(html.contains("Original acquisition audit"), "{id}");
         assert!(html.contains(feature) && html.contains("Boundary:"), "{id}");
         assert!(!html.contains("<script"));
     }
     for (class, max, feature) in [
-        ("Shining%20Blade%20of%20Heironeous", 10, "ShiningBladeShockBladeDailyUses"),
+        (
+            "Shining%20Blade%20of%20Heironeous",
+            10,
+            "ShiningBladeShockBladeDailyUses",
+        ),
         ("Windwalker", 10, "WindwalkerAirAndColdResistance"),
-        ("Exorcist%20of%20the%20Silver%20Flame", 10, "ExorcistSilverFlameWeaponOfGoodTier"),
-        ("Alchemist%20Savant", 5, "AlchemistSavantEfficientAlchemyFactor"),
-        ("Flayerspawn%20Psychic", 10, "FlayerspawnPsychicIllithidBonusFeats"),
+        (
+            "Exorcist%20of%20the%20Silver%20Flame",
+            10,
+            "ExorcistSilverFlameWeaponOfGoodTier",
+        ),
+        (
+            "Alchemist%20Savant",
+            5,
+            "AlchemistSavantEfficientAlchemyFactor",
+        ),
+        (
+            "Flayerspawn%20Psychic",
+            10,
+            "FlayerspawnPsychicIllithidBonusFeats",
+        ),
         ("Ectopic%20Adept", 5, "EctopicAdeptResilientCreationHPBonus"),
         ("Quori%20Mindhunter", 5, "QuoriMindhunterQuoriDreadBonus"),
         ("Darkwood%20Stalker", 10, "DarkwoodStalkerAncientFoeBonus"),
         ("Mindspy", 5, "MindspyCombatTelepathyBonus"),
         ("Master%20Inquisitive", 5, "MasterInquisitiveBonusFeats"),
     ] {
-        let response = router.clone().oneshot(Request::builder().uri(format!("/classes?class={class}")).body(Body::empty()).unwrap()).await.unwrap();
+        let response = router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/classes?class={class}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
-        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
         let html = String::from_utf8(bytes.to_vec()).unwrap();
-        assert!(html.contains(&format!("Max L{max}")) && html.contains(&format!("<tr><td>{max}</td>")), "{class}");
-        assert!(html.contains(feature) && html.contains("Boundary:"), "{class}");
+        assert!(
+            html.contains(&format!("Max L{max}")) && html.contains(&format!("<tr><td>{max}</td>")),
+            "{class}"
+        );
+        assert!(
+            html.contains(feature) && html.contains("Boundary:"),
+            "{class}"
+        );
     }
 }
 
@@ -2110,9 +2543,13 @@ async fn ui_scale_assets_and_layout_hygiene_contracts() {
         .oneshot(Request::builder().uri("/").body(Body::empty()).unwrap())
         .await
         .unwrap();
-    let home_html =
-        String::from_utf8(axum::body::to_bytes(home.into_body(), usize::MAX).await.unwrap().to_vec())
-            .unwrap();
+    let home_html = String::from_utf8(
+        axum::body::to_bytes(home.into_body(), usize::MAX)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
     assert!(home_html.contains(r#"<link rel="stylesheet" href="/assets/workbench.css">"#));
     assert!(!home_html.contains("<style>"));
     assert!(!home_html.contains("/classes?id=\""));
@@ -2120,7 +2557,12 @@ async fn ui_scale_assets_and_layout_hygiene_contracts() {
     // 2. /classes default renders lightweight directory (< 120 KB), while single class omits empty columns.
     let classes_dir = router
         .clone()
-        .oneshot(Request::builder().uri("/classes").body(Body::empty()).unwrap())
+        .oneshot(
+            Request::builder()
+                .uri("/classes")
+                .body(Body::empty())
+                .unwrap(),
+        )
         .await
         .unwrap();
     let classes_dir_bytes = axum::body::to_bytes(classes_dir.into_body(), usize::MAX)
@@ -2194,14 +2636,22 @@ async fn ui_scale_assets_and_layout_hygiene_contracts() {
     .unwrap();
     let report_pos = case_html.find("id=\"case-report\"").unwrap();
     let dir_pos = case_html.find("id=\"case-directory\"").unwrap();
-    assert!(report_pos < dir_pos, "selected case report must precede directory");
+    assert!(
+        report_pos < dir_pos,
+        "selected case report must precede directory"
+    );
     assert!(!case_html.contains("effective casting {"));
 
     // 4. /build defaults to Fighter (Base Class) and badges clean build as Satisfied;
     //    /class-play has zero dead section-nav anchors.
     let build_empty = router
         .clone()
-        .oneshot(Request::builder().uri("/build").body(Body::empty()).unwrap())
+        .oneshot(
+            Request::builder()
+                .uri("/build")
+                .body(Body::empty())
+                .unwrap(),
+        )
         .await
         .unwrap();
     let build_empty_html = String::from_utf8(
@@ -2227,7 +2677,10 @@ async fn ui_scale_assets_and_layout_hygiene_contracts() {
         .await
         .unwrap();
     assert_eq!(post_created.status(), StatusCode::SEE_OTHER);
-    let created_loc = post_created.headers()["location"].to_str().unwrap().to_string();
+    let created_loc = post_created.headers()["location"]
+        .to_str()
+        .unwrap()
+        .to_string();
     let created = router
         .clone()
         .oneshot(
@@ -2267,7 +2720,10 @@ async fn ui_scale_assets_and_layout_hygiene_contracts() {
     .unwrap();
     assert!(play_html.contains("id=\"skills-and-field\""));
     assert!(play_html.contains("id=\"tactical-actions\""));
-    assert!(!play_html.contains("id=\"air\""), "Fighter should not render Air domain card in default view");
+    assert!(
+        !play_html.contains("id=\"air\""),
+        "Fighter should not render Air domain card in default view"
+    );
     assert!(!play_html.contains("<script"));
 
     let _ = std::fs::remove_dir_all(characters_root);
@@ -2337,7 +2793,12 @@ async fn prg_post_redirect_get_contracts_across_all_html_forms() {
 
     let reload_resp = router
         .clone()
-        .oneshot(Request::builder().uri(&bad_loc).body(Body::empty()).unwrap())
+        .oneshot(
+            Request::builder()
+                .uri(&bad_loc)
+                .body(Body::empty())
+                .unwrap(),
+        )
         .await
         .unwrap();
     let reload_html = String::from_utf8(
@@ -2374,7 +2835,9 @@ async fn prg_post_redirect_get_contracts_across_all_html_forms() {
         "id=prg-mage&track=Warmage&spell=Magic+Missile&revision=2&op=preview",
     )
     .await;
-    assert!(sc_loc.starts_with("/spellcasting?id=prg-mage&track=Warmage&spell=Magic%20Missile&flash="));
+    assert!(
+        sc_loc.starts_with("/spellcasting?id=prg-mage&track=Warmage&spell=Magic%20Missile&flash=")
+    );
     assert!(sc_html.contains("Preview only. No resources spent."));
     assert!(sc_html.contains("id=\"result\""));
 
@@ -2425,14 +2888,35 @@ async fn prg_post_redirect_get_contracts_across_all_html_forms() {
 
     // 6. Read-only stress replays (/martial, /incarnum, /joker) redirect 303 to bookmarkable GET URLs.
     for (uri, form, expected) in [
-        ("/martial", "id=prg-mage&resistance=5&distance=40", "Shadow pounce"),
-        ("/incarnum", "id=prg-mage&bind=Blink+Shirt&action=full&distance=20&spent=0", "Incarnum stress replay"),
-        ("/joker", "id=prg-mage&class_level=4&spell_level=6&allies=4&chosen=1&spell_hp=0&spell_duration=0", "temporary HP"),
+        (
+            "/martial",
+            "id=prg-mage&resistance=5&distance=40",
+            "Shadow pounce",
+        ),
+        (
+            "/incarnum",
+            "id=prg-mage&bind=Blink+Shirt&action=full&distance=20&spent=0",
+            "Incarnum stress replay",
+        ),
+        (
+            "/joker",
+            "id=prg-mage&class_level=4&spell_level=6&allies=4&chosen=1&spell_hp=0&spell_duration=0",
+            "temporary HP",
+        ),
     ] {
         let (loc, html) = post_and_follow(&router, uri, form).await;
-        assert!(loc.starts_with(&format!("{uri}?")), "{uri} redirect location `{loc}`");
-        assert!(loc.contains("submitted=1"), "{uri} redirect must carry submitted=1");
-        assert!(html.contains(expected), "{uri} redirected page missing `{expected}`");
+        assert!(
+            loc.starts_with(&format!("{uri}?")),
+            "{uri} redirect location `{loc}`"
+        );
+        assert!(
+            loc.contains("submitted=1"),
+            "{uri} redirect must carry submitted=1"
+        );
+        assert!(
+            html.contains(expected),
+            "{uri} redirected page missing `{expected}`"
+        );
     }
 
     let _ = std::fs::remove_dir_all(characters_root);
@@ -2470,7 +2954,10 @@ async fn toml_raw_profiles_governance_variants_and_character_build_work() {
     assert!(html.contains("WotC Official 3.5e/3.0e + Dragon Magazine (RAW)"));
     assert!(html.contains("Ruby Knight Vindicator"));
     assert!(html.contains("Ranger (3.0e)"));
-    assert!(!html.contains(">Psychic<"), "3rd-party Psychic must be isolated out of wotc_official");
+    assert!(
+        !html.contains(">Psychic<"),
+        "3rd-party Psychic must be isolated out of wotc_official"
+    );
     assert!(!html.contains("<script"));
 
     // 2. Cleric class detail in wotc_official displays anchor-based Cloistered Cleric ACF; Ranger shows 3.0e printing.
@@ -2534,7 +3021,10 @@ async fn toml_raw_profiles_governance_variants_and_character_build_work() {
         .await
         .unwrap();
     assert_eq!(post_resp.status(), StatusCode::SEE_OTHER);
-    let loc = post_resp.headers()["location"].to_str().unwrap().to_string();
+    let loc = post_resp.headers()["location"]
+        .to_str()
+        .unwrap()
+        .to_string();
     let follow_resp = router
         .clone()
         .oneshot(
@@ -2654,7 +3144,10 @@ skill_points = 2
         .unwrap();
     assert_eq!(resp.status(), StatusCode::SEE_OTHER);
     let loc = resp.headers()["location"].to_str().unwrap().to_string();
-    assert!(loc.starts_with("/build?flash="), "unexpected redirect: {loc}");
+    assert!(
+        loc.starts_with("/build?flash="),
+        "unexpected redirect: {loc}"
+    );
     let follow = router
         .clone()
         .oneshot(Request::builder().uri(&loc).body(Body::empty()).unwrap())
@@ -2777,7 +3270,10 @@ skill_points = 2
             .to_vec(),
     )
     .unwrap();
-    assert!(build_html.contains("Validation diagnostics"), "{build_html}");
+    assert!(
+        build_html.contains("Validation diagnostics"),
+        "{build_html}"
+    );
     assert!(build_html.contains("non-playable"), "{build_html}");
     assert!(!build_html.contains("<script"));
 

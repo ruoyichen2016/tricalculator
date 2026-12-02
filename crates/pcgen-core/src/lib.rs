@@ -6,36 +6,36 @@
 //! vocabulary; it deliberately contains no PCGen `.lst` parsing.
 
 pub mod advancement;
+pub mod algorithms;
 pub mod ambush;
 pub mod ambush_hinder;
-pub mod sensory_ambush;
-pub mod painful_strike;
-pub mod weaken_heart;
-pub mod ordinary_casting;
-pub mod repose;
+pub mod ardent;
+pub mod class_grant;
+pub mod consumption_aura;
 pub mod consumption_mantle;
-pub mod pain_mantle;
+pub mod corruption_aura;
+pub mod dragon_aura;
+pub mod druid;
 pub mod fate_granted;
-pub mod loyal_death;
+pub mod fear;
+pub mod hexblade;
 pub mod knight_defeat;
 pub mod knight_tumble;
-pub mod magic_mantle;
-pub mod corruption_aura;
-pub mod consumption_aura;
-pub mod native_powers;
-pub mod ardent;
+pub mod loyal_death;
 pub mod lurk;
-pub mod sunder;
-pub mod druid;
-pub mod dragon_aura;
-pub mod fear;
-pub mod samurai;
-pub mod spirit_shaman;
-pub mod hexblade;
-pub mod warlock;
+pub mod magic_mantle;
 pub mod movement;
-pub mod algorithms;
-pub mod class_grant;
+pub mod native_powers;
+pub mod ordinary_casting;
+pub mod pain_mantle;
+pub mod painful_strike;
+pub mod repose;
+pub mod samurai;
+pub mod sensory_ambush;
+pub mod spirit_shaman;
+pub mod sunder;
+pub mod warlock;
+pub mod weaken_heart;
 
 pub use class_grant::{ClassGrant, GrantMode};
 pub use rules::{
@@ -44,8 +44,8 @@ pub use rules::{
     ProhibitedSpell, ProhibitionTarget, RaceSpec, SaveSpec, SkillRequirement, SkillSpec,
     SpellDescriptorSpec, SpellSchoolSpec, SpellSchoolSubSpec, SpellTypeSpec, VisionSpec,
 };
-pub mod domain;
 pub mod books;
+pub mod domain;
 pub mod environment;
 pub mod equipment;
 pub mod faith;
@@ -79,15 +79,6 @@ pub use domain::{
     SaveProgression, SizeDefinition, SkillDefinition, SpellDefinition, SpellPowerType,
     StatDefinition, TemplateDefinition, TemplateKind, TypedDefinitions,
 };
-pub use incarnum::SoulmeldDefinition;
-pub use pact_binding::{PactBindingClass, VestigeDefinition};
-pub use psionics::{
-    ability_bonus_power_points, base_power_points, total_power_points, PowerDefinition,
-    PsionicClass, PsionicRepertoireMode,
-};
-pub use shadow_magic::{MysteryDefinition, MysteryGrade, ShadowMagicClass};
-pub use truenaming::{TruenamingClass, UtteranceDefinition, UtteranceLexicon};
-pub use warlock::{InvocationClass, InvocationDefinition};
 pub use faith::{evaluate_faith, FaithDecision};
 pub use fingerprint::{
     hash_parts, rules_fingerprint, stable_fingerprint, BuildProvenance, RuleFingerprintInput,
@@ -98,7 +89,13 @@ pub use gestalt::{
     IncrementalGestaltUpdate, MergeMode, PrestigeSlotCost,
 };
 pub use identity::EntityId;
+pub use incarnum::SoulmeldDefinition;
+pub use pact_binding::{PactBindingClass, VestigeDefinition};
 pub use progression::SaveKind;
+pub use psionics::{
+    ability_bonus_power_points, base_power_points, total_power_points, PowerDefinition,
+    PsionicClass, PsionicRepertoireMode,
+};
 pub use rational::{Rational, RationalError};
 pub use rules::{
     normalize_size, size_at_least, size_at_most, size_rank, AlternateWeaponProfile,
@@ -106,11 +103,14 @@ pub use rules::{
     EffectPhase, EntityMetadata, Explanation, Modifier, ModifierOperation, Predicate, Provenance,
     RuleCoverage, StackPolicyKind, TemporaryValue, SIZE_ORDER,
 };
+pub use shadow_magic::{MysteryDefinition, MysteryGrade, ShadowMagicClass};
 pub use tagclass::{
     bucket_for_unsupported, classify as classify_tag, is_allowlisted, TagBucket, TagClass,
 };
+pub use truenaming::{TruenamingClass, UtteranceDefinition, UtteranceLexicon};
 pub use variants::{feature_match_key, feature_name, line_owner, ReplaceTarget, VariantDefinition};
 pub use vocab::{ChoiceKind, EntityCategory};
+pub use warlock::{InvocationClass, InvocationDefinition};
 
 pub mod character;
 pub use character::{

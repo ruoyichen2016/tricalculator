@@ -74,8 +74,12 @@ impl Engine {
         crate::combat::require_attention(d)?;
         crate::combat::require_confusion_spell_allowed(d)?;
         self.require_shape_trigger_item(d)?;
-        if crate::combat::condition(&d.class_play,"self","fascinated") {return Err("Cannot take this action while fascinated".into());}
-        if crate::bard::music_performing(d) {return Err("Cannot cast or activate this item while performing bardic music".into());}
+        if crate::combat::condition(&d.class_play, "self", "fascinated") {
+            return Err("Cannot take this action while fascinated".into());
+        }
+        if crate::bard::music_performing(d) {
+            return Err("Cannot cast or activate this item while performing bardic music".into());
+        }
         if d.class_play.encounter.rage.is_some() {
             return Err("Cannot activate spell-trigger items while raging".into());
         }
@@ -96,14 +100,33 @@ impl Engine {
             .ok_or("Item spell level is not defined on the creation spell list")?;
         self.validate_trigger_item(item)?;
         let effective_level = power.heightened_level.unwrap_or(level);
-        let magic_domain_level=if item.casting_track.eq_ignore_ascii_case("Wizard") {self.magic_domain_device_wizard_level(d)} else {None};
-        let magic_domain_trigger=magic_domain_level.is_some() && metamagic.is_empty() && spell.class_levels.keys().any(|class|class.eq_ignore_ascii_case("Wizard"));
-        if magic_domain_trigger {
-            if crate::magic::native_prohibited_schools(&self.pack,d)?.iter().chain(crate::wizard_specialization::choices(d)?.1.iter()).any(|school|school.eq_ignore_ascii_case(&spell.school)) {return Err("A native prohibited school blocks this Magic-domain device activation")?;}
+        let magic_domain_level = if item.casting_track.eq_ignore_ascii_case("Wizard") {
+            self.magic_domain_device_wizard_level(d)
         } else {
-            let catalog=self.spell_catalog(d,&item.casting_track)?;
+            None
+        };
+        let magic_domain_trigger = magic_domain_level.is_some()
+            && metamagic.is_empty()
+            && spell
+                .class_levels
+                .keys()
+                .any(|class| class.eq_ignore_ascii_case("Wizard"));
+        if magic_domain_trigger {
+            if crate::magic::native_prohibited_schools(&self.pack, d)?
+                .iter()
+                .chain(crate::wizard_specialization::choices(d)?.1.iter())
+                .any(|school| school.eq_ignore_ascii_case(&spell.school))
+            {
+                return Err(
+                    "A native prohibited school blocks this Magic-domain device activation",
+                )?;
+            }
+        } else {
+            let catalog = self.spell_catalog(d, &item.casting_track)?;
             let access=catalog.iter().find(|access|access.spell.eq_ignore_ascii_case(&spell.name)).ok_or("Spell is not on the selected user's class list (Use Magic Device is not assumed)")?;
-            if access.prohibited {return Err("Focused Studies / prohibited school blocks activation".into());}
+            if access.prohibited {
+                return Err("Focused Studies / prohibited school blocks activation".into());
+            }
         }
         // Known spell, current slots and minimum casting ability are not spell-trigger prerequisites.
         let snap = self.evaluate(d);
@@ -116,11 +139,16 @@ impl Engine {
             .values()
             .find(|c| c.id.eq_ignore_ascii_case(&item.casting_track))
             .ok_or("Unknown casting track")?;
-        let real_cl=snap.caster_levels.get(&class.id).copied();
-        let own_cl=if magic_domain_trigger {
-            let virtual_cl=(magic_domain_level.ok_or("Magic-domain device level unavailable")? as i32-crate::necromancy::negative_levels(&d.class_play,"self")).max(0);
+        let real_cl = snap.caster_levels.get(&class.id).copied();
+        let own_cl = if magic_domain_trigger {
+            let virtual_cl = (magic_domain_level.ok_or("Magic-domain device level unavailable")?
+                as i32
+                - crate::necromancy::negative_levels(&d.class_play, "self"))
+            .max(0);
             virtual_cl.max(real_cl.unwrap_or(0))
-        } else {real_cl.ok_or("Caster level unavailable")?};
+        } else {
+            real_cl.ok_or("Caster level unavailable")?
+        };
         let mut cl = item.caster_level as i32;
         let mut dc = 10 + effective_level as i32 + (effective_level as i32 / 2);
         let mut edge = Some(0);
@@ -147,7 +175,7 @@ impl Engine {
                 .and_then(|m| m.edge_ability.as_ref())
             {
                 edge = match spell.profile.hit_point_damage {
-                    Some(true) => Some(crate::warmage::edge(self,d,&snap,&class.id,ability)?),
+                    Some(true) => Some(crate::warmage::edge(self, d, &snap, &class.id, ability)?),
                     Some(false) => Some(0),
                     None => None,
                 };

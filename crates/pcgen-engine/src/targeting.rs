@@ -9,14 +9,37 @@ pub struct TargetResolution {
 }
 impl Engine {
     /// CW p.116: ownership is separate from creature type or willingness.
-    pub(crate) fn familiar_spell_target_eligible(&self,d:&CharacterDraft,spell:&str,caster:&str,target:&str)->bool {
-        let requires_familiar=self.pack.spells.values().find(|entry|entry.name.eq_ignore_ascii_case(spell) || entry.id.eq_ignore_ascii_case(spell))
-            .is_some_and(|entry|entry.name.eq_ignore_ascii_case("Augment Familiar"));
-        !requires_familiar || caster!=target && d.class_play.tactics.encounter_familiars.get(target)
-            .is_some_and(|(master,source)|master==caster && !source.trim().is_empty())
+    pub(crate) fn familiar_spell_target_eligible(
+        &self,
+        d: &CharacterDraft,
+        spell: &str,
+        caster: &str,
+        target: &str,
+    ) -> bool {
+        let requires_familiar = self
+            .pack
+            .spells
+            .values()
+            .find(|entry| {
+                entry.name.eq_ignore_ascii_case(spell) || entry.id.eq_ignore_ascii_case(spell)
+            })
+            .is_some_and(|entry| entry.name.eq_ignore_ascii_case("Augment Familiar"));
+        !requires_familiar
+            || caster != target
+                && d.class_play
+                    .tactics
+                    .encounter_familiars
+                    .get(target)
+                    .is_some_and(|(master, source)| master == caster && !source.trim().is_empty())
     }
-    pub(crate) fn require_familiar_spell_target(&self,d:&CharacterDraft,spell:&str,caster:&str,target:&str)->Result<(),String> {
-        if !self.familiar_spell_target_eligible(d,spell,caster,target) {
+    pub(crate) fn require_familiar_spell_target(
+        &self,
+        d: &CharacterDraft,
+        spell: &str,
+        caster: &str,
+        target: &str,
+    ) -> Result<(), String> {
+        if !self.familiar_spell_target_eligible(d, spell, caster, target) {
             return Err("Augment Familiar requires the actual caster's own sourced encounter familiar; willingness, alliance, animal type or another master's familiar does not establish ownership".into());
         }
         Ok(())
@@ -35,14 +58,50 @@ pub fn distance(a: &SceneActor, b: &SceneActor) -> u32 {
 }
 /// Resolve approach only for the actor that caused the recorded turning.
 /// Endpoints do not describe intermediate squares of a longer route.
-pub(crate) fn end_turning_on_approach(state:&mut ClassPlay,origin:&str,before:&SceneActor,after:&SceneActor) {
-    let ended:Vec<String>=state.encounter.conditions.iter().filter(|effect|effect.source=="Turn Undead" && effect.name=="turned")
-        .filter(|effect|state.necromancy.turning_sources.get(&effect.target).map(|record|record.origin.as_str()).unwrap_or("self")==origin)
-        .filter(|effect|crate::monk_actions::actor_plane(state,origin)==crate::monk_actions::actor_plane(state,&effect.target))
-        .filter_map(|effect|state.actors.get(&effect.target).filter(|target|distance(after,target)<=10 && distance(after,target)<distance(before,target)).map(|_|effect.target.clone()))
+pub(crate) fn end_turning_on_approach(
+    state: &mut ClassPlay,
+    origin: &str,
+    before: &SceneActor,
+    after: &SceneActor,
+) {
+    let ended: Vec<String> = state
+        .encounter
+        .conditions
+        .iter()
+        .filter(|effect| effect.source == "Turn Undead" && effect.name == "turned")
+        .filter(|effect| {
+            state
+                .necromancy
+                .turning_sources
+                .get(&effect.target)
+                .map(|record| record.origin.as_str())
+                .unwrap_or("self")
+                == origin
+        })
+        .filter(|effect| {
+            crate::monk_actions::actor_plane(state, origin)
+                == crate::monk_actions::actor_plane(state, &effect.target)
+        })
+        .filter_map(|effect| {
+            state
+                .actors
+                .get(&effect.target)
+                .filter(|target| {
+                    distance(after, target) <= 10
+                        && distance(after, target) < distance(before, target)
+                })
+                .map(|_| effect.target.clone())
+        })
         .collect();
-    state.encounter.conditions.retain(|effect|!(effect.source=="Turn Undead" && effect.name=="turned" && ended.contains(&effect.target)));
-    for target in ended {state.necromancy.turning_sources.remove(&target);state.necromancy.turning_checks.remove(&target);}
+    state.encounter.conditions.retain(|effect| {
+        !(effect.source == "Turn Undead"
+            && effect.name == "turned"
+            && ended.contains(&effect.target))
+    });
+    for target in ended {
+        state.necromancy.turning_sources.remove(&target);
+        state.necromancy.turning_checks.remove(&target);
+    }
 }
 
 pub fn range_feet(
@@ -73,16 +132,25 @@ fn unique(ids: &[String]) -> Result<(), String> {
     Ok(())
 }
 impl Engine {
-    pub(crate) fn exceeds_spell_target_size(&self,d:&CharacterDraft,target:&str,rule:Option<&TargetingRule>)->Result<bool,String> {
-        let Some(maximum)=rule.and_then(|rule|rule.maximum_size) else {return Ok(false);};
-        let rank=if target=="self" {
-            let snapshot=self.evaluate(d);
-            if !snapshot.is_available() {return Err(snapshot.diagnostics.join("; "));}
+    pub(crate) fn exceeds_spell_target_size(
+        &self,
+        d: &CharacterDraft,
+        target: &str,
+        rule: Option<&TargetingRule>,
+    ) -> Result<bool, String> {
+        let Some(maximum) = rule.and_then(|rule| rule.maximum_size) else {
+            return Ok(false);
+        };
+        let rank = if target == "self" {
+            let snapshot = self.evaluate(d);
+            if !snapshot.is_available() {
+                return Err(snapshot.diagnostics.join("; "));
+            }
             snapshot.size_rank
         } else {
             *d.class_play.tactics.actor_size_categories.get(target).ok_or("Record the recipient's actual size category before resolving this size-limited spell")? as usize
         };
-        Ok(rank>maximum as usize)
+        Ok(rank > maximum as usize)
     }
     pub fn save_scene_actor(
         &self,
@@ -133,10 +201,14 @@ impl Engine {
         let mut state = d.class_play.clone();
         // An undead approaching its turner does not end the effect.
         crate::dragon_aura::refresh(&mut state);
-        if let Some(previous)=state.actors.get(id).cloned() {
-            end_turning_on_approach(&mut state,id,&previous,&actor);
+        if let Some(previous) = state.actors.get(id).cloned() {
+            end_turning_on_approach(&mut state, id, &previous, &actor);
         }
-        if state.actors.get(id).is_some_and(|previous|previous.body!=actor.body || previous.creature_type!=actor.creature_type || previous.space!=actor.space) {
+        if state.actors.get(id).is_some_and(|previous| {
+            previous.body != actor.body
+                || previous.creature_type != actor.creature_type
+                || previous.space != actor.space
+        }) {
             state.tactics.actor_size_categories.remove(id);
         }
         state.actors.insert(id.into(), actor);
@@ -242,8 +314,8 @@ impl Engine {
                 continue;
             }
             let dist = distance(caster, a);
-            let magical_type=self.magical_creature_type(d,id)?;
-            let oversized=self.exceeds_spell_target_size(d,id,Some(rule))?;
+            let magical_type = self.magical_creature_type(d, id)?;
+            let oversized = self.exceeds_spell_target_size(d, id, Some(rule))?;
             let reason = if a.body == TargetBody::Object || a.dead {
                 Some("objects cannot receive tapestry spells")
             } else if rule.requires_willing && !a.willing() {
@@ -255,7 +327,10 @@ impl Engine {
             } else if rule.allied_only && id != "self" && !a.allied {
                 Some("spell requires an allied creature")
             } else if !rule.creature_types.is_empty()
-                && !rule.creature_types.iter().any(|kind|kind.eq_ignore_ascii_case(&magical_type))
+                && !rule
+                    .creature_types
+                    .iter()
+                    .any(|kind| kind.eq_ignore_ascii_case(&magical_type))
             {
                 Some("creature type excluded by this spell")
             } else if id != "self"

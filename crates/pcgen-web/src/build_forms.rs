@@ -218,11 +218,7 @@ fn render_create_form(
     out.push_str("</details>");
 }
 
-fn render(
-    state: &AppState,
-    q: &QueryForm,
-    flash: Option<&super::flash::FlashEntry>,
-) -> String {
+fn render(state: &AppState, q: &QueryForm, flash: Option<&super::flash::FlashEntry>) -> String {
     let anchors: &[(&str, &str)] = if q.id.is_empty() {
         &[]
     } else {
@@ -295,7 +291,10 @@ fn render(
             ),
             (&format!("/class-play?id={}", url(&q.id)), "Encounter desk"),
             ("/build", "New character +"),
-            (&format!("/editor?id={}", url(&q.id)), "Flat character studio"),
+            (
+                &format!("/editor?id={}", url(&q.id)),
+                "Flat character studio",
+            ),
         ],
     );
 
@@ -786,11 +785,9 @@ pub(super) async fn save(
                 .map(|s| s.trim())
                 .filter(|s| !s.is_empty())
                 .unwrap_or("data/rules/rainbow-warweaver.rules.json");
-            let pcc_path = std::path::absolute(super::resolve_rule_path(
-                &state.config,
-                requested_pcc,
-            ))
-            .map_err(|e| e.to_string())?;
+            let pcc_path =
+                std::path::absolute(super::resolve_rule_path(&state.config, requested_pcc))
+                    .map_err(|e| e.to_string())?;
             let engine = cached_engine(&state, &pcc_path)?;
             let mut stats = BTreeMap::new();
             for key in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
@@ -913,7 +910,7 @@ pub(super) async fn save(
 
     let result = (|| -> Result<(), String> {
         let (mut env, engine) = character_context::load(&state, &q.id)?;
-        let previous_character=env.character.clone();
+        let previous_character = env.character.clone();
         let d = &mut env.character;
         let revision = get("revision")?
             .parse::<u64>()
@@ -971,9 +968,11 @@ pub(super) async fn save(
                     return Err("This form edits single-lane builds; gestalt history requires a separate lane editor".into());
                 }
                 let class = get("class")?;
-                if q.level>d.total_level() {
-                    engine.require_class_advancement(d,class)?;
-                    if let Some(secondary)=lane2_class {engine.require_class_advancement(d,secondary)?;}
+                if q.level > d.total_level() {
+                    engine.require_class_advancement(d, class)?;
+                    if let Some(secondary) = lane2_class {
+                        engine.require_class_advancement(d, secondary)?;
+                    }
                 }
                 let def = engine.pack.classes.get(class).ok_or("Unknown class")?;
                 let hp = get("hp")?.parse::<i32>().map_err(|_| "Invalid HP roll")?;
@@ -1118,35 +1117,35 @@ pub(super) async fn save(
             }
         }
         d.refresh_build_projection()?;
-        engine.require_beguiler_learning_choice_edit(&previous_character,d)?;
-        engine.require_warmage_learning_choice_edit(&previous_character,d)?;
-        engine.require_warlock_energy_choice_edit(&previous_character,d)?;
-        engine.require_favored_soul_choice_edit(&previous_character,d)?;
-        engine.require_warlock_imbue_history_edit(&previous_character,d)?;
-        engine.require_scout_battle_baseline_edit(&previous_character,d)?;
-        engine.require_lurk_augment_edit(&previous_character,d)?;
-        engine.require_warmage_sudden_choice_edit(&previous_character,d)?;
-        engine.require_wu_jen_secret_choice_edit(&previous_character,d)?;
-        engine.require_divine_mind_patron_edit(&previous_character,d)?;
-        engine.require_cleric_faith_edit(&previous_character,d)?;
-        engine.require_ardent_acquisition_edit(&previous_character,d)?;
-        engine.require_magic_skill_reconciliation_edit(&previous_character,d)?;
-        engine.require_pain_mantle_edit(&previous_character,d)?;
-        engine.require_fate_mantle_edit(&previous_character,d)?;
-        engine.require_loyal_death_edit(&previous_character,d)?;
-        engine.require_draconic_adaptation_history_edit(&previous_character,d)?;
-        engine.require_trap_weapon_history_edit(&previous_character,d)?;
-        engine.require_woodland_movement_edit(&previous_character,d)?;
-        engine.require_core_ranger_style_edit(&previous_character,d)?;
-        engine.require_skill_mastery_edit(&previous_character,d)?;
-        engine.require_literacy_skill_edit(&previous_character,d)?;
-        engine.require_wild_empathy_history_edit(&previous_character,d)?;
-        engine.require_turning_focus_history_edit(&previous_character,d)?;
-        engine.require_core_spontaneous_history_edit(&previous_character,d)?;
-        engine.require_wizard_book_history_edit(&previous_character,d)?;
-        engine.require_ability_recovery_edit(&previous_character,d)?;
-        engine.require_magical_type_precedence_edit(&previous_character,d)?;
-        engine.require_bard_suggestion_history_edit(&previous_character,d)?;
+        engine.require_beguiler_learning_choice_edit(&previous_character, d)?;
+        engine.require_warmage_learning_choice_edit(&previous_character, d)?;
+        engine.require_warlock_energy_choice_edit(&previous_character, d)?;
+        engine.require_favored_soul_choice_edit(&previous_character, d)?;
+        engine.require_warlock_imbue_history_edit(&previous_character, d)?;
+        engine.require_scout_battle_baseline_edit(&previous_character, d)?;
+        engine.require_lurk_augment_edit(&previous_character, d)?;
+        engine.require_warmage_sudden_choice_edit(&previous_character, d)?;
+        engine.require_wu_jen_secret_choice_edit(&previous_character, d)?;
+        engine.require_divine_mind_patron_edit(&previous_character, d)?;
+        engine.require_cleric_faith_edit(&previous_character, d)?;
+        engine.require_ardent_acquisition_edit(&previous_character, d)?;
+        engine.require_magic_skill_reconciliation_edit(&previous_character, d)?;
+        engine.require_pain_mantle_edit(&previous_character, d)?;
+        engine.require_fate_mantle_edit(&previous_character, d)?;
+        engine.require_loyal_death_edit(&previous_character, d)?;
+        engine.require_draconic_adaptation_history_edit(&previous_character, d)?;
+        engine.require_trap_weapon_history_edit(&previous_character, d)?;
+        engine.require_woodland_movement_edit(&previous_character, d)?;
+        engine.require_core_ranger_style_edit(&previous_character, d)?;
+        engine.require_skill_mastery_edit(&previous_character, d)?;
+        engine.require_literacy_skill_edit(&previous_character, d)?;
+        engine.require_wild_empathy_history_edit(&previous_character, d)?;
+        engine.require_turning_focus_history_edit(&previous_character, d)?;
+        engine.require_core_spontaneous_history_edit(&previous_character, d)?;
+        engine.require_wizard_book_history_edit(&previous_character, d)?;
+        engine.require_ability_recovery_edit(&previous_character, d)?;
+        engine.require_magical_type_precedence_edit(&previous_character, d)?;
+        engine.require_bard_suggestion_history_edit(&previous_character, d)?;
         d.class_play.revision = d
             .class_play
             .revision
@@ -1178,7 +1177,14 @@ pub(super) async fn save(
         "/build",
         [
             ("id", q.id.as_str()),
-            ("level", if q.id.is_empty() { "" } else { level_s.as_str() }),
+            (
+                "level",
+                if q.id.is_empty() {
+                    ""
+                } else {
+                    level_s.as_str()
+                },
+            ),
             ("flash", tok_s.as_str()),
         ],
     ))

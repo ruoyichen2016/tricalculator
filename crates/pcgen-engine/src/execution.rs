@@ -78,9 +78,16 @@ impl Engine {
         spell: &str,
         copies: u32,
     ) -> Result<CharacterDraft, String> {
-        self.prepare_spell_from_source(d,track,spell,copies,false)
+        self.prepare_spell_from_source(d, track, spell, copies, false)
     }
-    pub(crate) fn prepare_spell_from_source(&self,d:&CharacterDraft,track:&str,spell:&str,copies:u32,borrowed_book:bool)->Result<CharacterDraft,String> {
+    pub(crate) fn prepare_spell_from_source(
+        &self,
+        d: &CharacterDraft,
+        track: &str,
+        spell: &str,
+        copies: u32,
+        borrowed_book: bool,
+    ) -> Result<CharacterDraft, String> {
         let mut current = d.materialized()?;
         let class = self
             .pack
@@ -90,7 +97,9 @@ impl Engine {
         if class.id.eq_ignore_ascii_case("Paladin") && !crate::paladin::active(&current) {
             return Err("A fallen or non-lawful-good Paladin cannot prepare Paladin spells before appropriate atonement".into());
         }
-        if class.id.eq_ignore_ascii_case("Druid") && !crate::druid_actions::druid_abilities_available(&current) {
+        if class.id.eq_ignore_ascii_case("Druid")
+            && !crate::druid_actions::druid_abilities_available(&current)
+        {
             return Err("The current alignment or unresolved Druid loss prevents preparation of Druid spells".into());
         }
         if class.casting_type != pcgen_core::CastingType::Prepared {
@@ -108,22 +117,61 @@ impl Engine {
                     .into(),
             );
         }
-        if class.id.eq_ignore_ascii_case("Cleric") && (current.class_play.cleric_domain_slots_spent.values().any(|spent|*spent>0) || current.class_play.resources.prepared_spent.iter().any(|(key,spent)|key.starts_with("cleric|") && *spent>0)) {return Err("Recover Cleric spells before changing preparations after ordinary or domain expenditure")?;}
-        if class.id.eq_ignore_ascii_case("Cleric") && !current.class_play.cleric_preparation_kinds.is_empty() {return Err("Current preparation origins are already bound; ordinary preparation edits cannot invalidate their recorded slot identities. Complete spell recovery before a new preparation cycle")?;}
+        if class.id.eq_ignore_ascii_case("Cleric")
+            && (current
+                .class_play
+                .cleric_domain_slots_spent
+                .values()
+                .any(|spent| *spent > 0)
+                || current
+                    .class_play
+                    .resources
+                    .prepared_spent
+                    .iter()
+                    .any(|(key, spent)| key.starts_with("cleric|") && *spent > 0))
+        {
+            return Err("Recover Cleric spells before changing preparations after ordinary or domain expenditure")?;
+        }
+        if class.id.eq_ignore_ascii_case("Cleric")
+            && !current.class_play.cleric_preparation_kinds.is_empty()
+        {
+            return Err("Current preparation origins are already bound; ordinary preparation edits cannot invalidate their recorded slot identities. Complete spell recovery before a new preparation cycle")?;
+        }
         let list = self.spell_catalog(&current, track)?;
         let selected = list
             .iter()
             .find(|s| s.spell.eq_ignore_ascii_case(spell) && s.known && !s.prohibited)
             .ok_or("Spell is not available for preparation on this track")?;
-        if copies>0 && class.id.eq_ignore_ascii_case("Cleric") {
-            let definition=self.pack.spells.values().find(|spell|spell.name.eq_ignore_ascii_case(&selected.spell)).ok_or("Cleric spell definition unavailable")?;
-            self.require_cleric_spell_alignment(&current,&definition.descriptors)?;
+        if copies > 0 && class.id.eq_ignore_ascii_case("Cleric") {
+            let definition = self
+                .pack
+                .spells
+                .values()
+                .find(|spell| spell.name.eq_ignore_ascii_case(&selected.spell))
+                .ok_or("Cleric spell definition unavailable")?;
+            self.require_cleric_spell_alignment(&current, &definition.descriptors)?;
         }
-        if copies>0 && class.id.eq_ignore_ascii_case("Wu Jen") && !selected.spell.eq_ignore_ascii_case("Read Magic") {
-            let available=current.spells.iter().any(|entry|entry.name.eq_ignore_ascii_case(&selected.spell)
-                && entry.class_id.as_deref().is_some_and(|id|id.eq_ignore_ascii_case("Wu Jen"))
-                && entry.book.as_deref().is_some_and(|book|current.class_play.wu_jen_book_access.get(&book.trim().to_ascii_lowercase()).is_some_and(|access|access.available)));
-            if !available && !borrowed_book {return Err("Wu Jen preparation requires an available recorded book containing this spell; confirm book access first. Read Magic may be prepared from memory".into());}
+        if copies > 0
+            && class.id.eq_ignore_ascii_case("Wu Jen")
+            && !selected.spell.eq_ignore_ascii_case("Read Magic")
+        {
+            let available = current.spells.iter().any(|entry| {
+                entry.name.eq_ignore_ascii_case(&selected.spell)
+                    && entry
+                        .class_id
+                        .as_deref()
+                        .is_some_and(|id| id.eq_ignore_ascii_case("Wu Jen"))
+                    && entry.book.as_deref().is_some_and(|book| {
+                        current
+                            .class_play
+                            .wu_jen_book_access
+                            .get(&book.trim().to_ascii_lowercase())
+                            .is_some_and(|access| access.available)
+                    })
+            });
+            if !available && !borrowed_book {
+                return Err("Wu Jen preparation requires an available recorded book containing this spell; confirm book access first. Read Magic may be prepared from memory".into());
+            }
         }
         let mut errors = Vec::new();
         let tracks = crate::magic::casting_levels(&self.pack, &current, &mut errors);

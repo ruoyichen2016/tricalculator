@@ -282,12 +282,7 @@ fn collect_pcc_dependencies(canonical_pcc: &Path) -> Result<Vec<DepStamp>, Impor
     }
     paths
         .into_iter()
-        .map(|p| {
-            DepStamp::capture(&p).map_err(|source| ImportError::Io {
-                path: p,
-                source,
-            })
-        })
+        .map(|p| DepStamp::capture(&p).map_err(|source| ImportError::Io { path: p, source }))
         .collect()
 }
 
@@ -445,8 +440,14 @@ mod tests {
 
         let warm = compile_pcc_with_cache_dir(&pcc, Some(&cache_dir)).expect("warm load");
         assert!(warm.cache_hit);
-        assert_eq!(cold.pack, warm.pack, "cached CompiledRulePack must equal fresh compilation");
-        assert_eq!(cold.report, warm.report, "cached ImportReport must equal fresh compilation");
+        assert_eq!(
+            cold.pack, warm.pack,
+            "cached CompiledRulePack must equal fresh compilation"
+        );
+        assert_eq!(
+            cold.report, warm.report,
+            "cached ImportReport must equal fresh compilation"
+        );
 
         // Corrupt the payload bytes and verify transparent fallback & self-healing.
         let canonical = fs::canonicalize(&pcc).unwrap();
@@ -457,7 +458,10 @@ mod tests {
         fs::write(&snap_path, &bytes).unwrap();
 
         let healed = compile_pcc_with_cache_dir(&pcc, Some(&cache_dir)).expect("healed compile");
-        assert!(!healed.cache_hit, "corrupt payload must miss and recompile transparently");
+        assert!(
+            !healed.cache_hit,
+            "corrupt payload must miss and recompile transparently"
+        );
         assert_eq!(cold.pack, healed.pack);
 
         let warm_again =
@@ -474,8 +478,8 @@ mod tests {
         let cache_dir = work.join("cache");
         fs::create_dir_all(&data_dir).unwrap();
 
-        let src_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../tests/fixtures/campaign-mini");
+        let src_dir =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/campaign-mini");
         for entry in fs::read_dir(&src_dir).unwrap() {
             let entry = entry.unwrap();
             if entry.path().is_file() {

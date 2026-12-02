@@ -368,11 +368,33 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
         }
         out.push_str("<button>Resolve this negative level</button></form></article>");
     }
-    begin(out,id,d.class_play.revision,"necro_focus");
-    input(out,"Actual holy/unholy symbol identity","symbol","","text");
-    input(out,"Current presentation/access source","source","","text");
-    checked(out,"Symbol is actually presented for this current attempt","presented",false);
-    checked(out,"Actual physical presentation or loss of access confirmed","actual_focus",false);
+    begin(out, id, d.class_play.revision, "necro_focus");
+    input(
+        out,
+        "Actual holy/unholy symbol identity",
+        "symbol",
+        "",
+        "text",
+    );
+    input(
+        out,
+        "Current presentation/access source",
+        "source",
+        "",
+        "text",
+    );
+    checked(
+        out,
+        "Symbol is actually presented for this current attempt",
+        "presented",
+        false,
+    );
+    checked(
+        out,
+        "Actual physical presentation or loss of access confirmed",
+        "actual_focus",
+        false,
+    );
     out.push_str("<button>Record current divine-symbol presentation</button></form><p>Record presentation at the current encounter time before undead turning, bolstering or dispel turning. Advance time or record lost access when circumstances change.</p>");
     if let Some(turning) = e.evaluate(d).turning {
         let action = match turning.mode {
@@ -389,42 +411,79 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
             let _ = write!(out, "<button>{label}</button></form>");
         }
     }
-    if e.evaluate(d).turning.is_some_and(|turning|turning.mode==pcgen_engine::TurningMode::Rebuke) {
-        begin(out,id,d.class_play.revision,"necro_dispel_turning");
-        input(out,"Dispel turning check d20","roll","","number");
-        input(out,"Turning damage d6 #1","die1","","number");
-        input(out,"Turning damage d6 #2","die2","","number");
+    if e.evaluate(d)
+        .turning
+        .is_some_and(|turning| turning.mode == pcgen_engine::TurningMode::Rebuke)
+    {
+        begin(out, id, d.class_play.revision, "necro_dispel_turning");
+        input(out, "Dispel turning check d20", "roll", "", "number");
+        input(out, "Turning damage d6 #1", "die1", "", "number");
+        input(out, "Turning damage d6 #2", "die2", "", "number");
         out.push_str("<p>Only recorded ongoing turning with its original check can be dispelled.</p><button>Dispel turning (standard action)</button></form>");
-        begin(out,id,d.class_play.revision,"necro_bolster");
-        input(out,"Bolstering check d20","roll","","number");
-        for (target,actor) in &d.class_play.actors {
-            if actor.body==pcgen_core::class_play::TargetBody::Undead && !actor.dead {checked(out,&format!("Bolster {target}"),&format!("bolster_{target}"),false);}
+        begin(out, id, d.class_play.revision, "necro_bolster");
+        input(out, "Bolstering check d20", "roll", "", "number");
+        for (target, actor) in &d.class_play.actors {
+            if actor.body == pcgen_core::class_play::TargetBody::Undead && !actor.dead {
+                checked(
+                    out,
+                    &format!("Bolster {target}"),
+                    &format!("bolster_{target}"),
+                    false,
+                );
+            }
         }
-        checked(out,"The affected recipient allocation has been adjudicated from the source rules","recipients_adjudicated",false);
+        checked(
+            out,
+            "The affected recipient allocation has been adjudicated from the source rules",
+            "recipients_adjudicated",
+            false,
+        );
         out.push_str("<button>Bolster undead (standard action)</button></form>");
     }
-    begin(out,id,d.class_play.revision,"necro_external_turning");
-    input(out,"Original turning actor ID","origin","","text");
-    input(out,"Turned undead ID","target","","text");
-    input(out,"Original total turning check","original_check","","number");
-    input(out,"Seconds remaining (1-60)","remaining","","number");
-    input(out,"Resolved event source","source","","text");
+    begin(out, id, d.class_play.revision, "necro_external_turning");
+    input(out, "Original turning actor ID", "origin", "", "text");
+    input(out, "Turned undead ID", "target", "", "text");
+    input(
+        out,
+        "Original total turning check",
+        "original_check",
+        "",
+        "number",
+    );
+    input(out, "Seconds remaining (1-60)", "remaining", "", "number");
+    input(out, "Resolved event source", "source", "", "text");
     out.push_str("<button>Record externally resolved turning</button></form>");
     match e.rebuking_command_capacity(d) {
-        Ok((used,capacity))=>{let _=write!(out,"<p>Rebuking command pool: {used}/{capacity} effective HD. Existing commands are retained until explicitly relinquished; no automatic release is selected.</p>");if used>capacity {let _=write!(out,"<p>Command capacity exceeded by {} HD. Resolve actual relinquishment below before acquiring additional commands.</p>",used-capacity);}},
-        Err(error)=>{let _=write!(out,"<p>Command capacity unavailable: {}</p>",escape(&error));},
+        Ok((used, capacity)) => {
+            let _=write!(out,"<p>Rebuking command pool: {used}/{capacity} effective HD. Existing commands are retained until explicitly relinquished; no automatic release is selected.</p>");
+            if used > capacity {
+                let _=write!(out,"<p>Command capacity exceeded by {} HD. Resolve actual relinquishment below before acquiring additional commands.</p>",used-capacity);
+            }
+        }
+        Err(error) => {
+            let _ = write!(
+                out,
+                "<p>Command capacity unavailable: {}</p>",
+                escape(&error)
+            );
+        }
     }
     for (target, hd) in &d.class_play.necromancy.commands {
         let _ = write!(out, "<p>{}: commanded ({hd} HD)</p>", escape(target));
         begin(out, id, d.class_play.revision, "necro_release");
         hidden(out, "target", target);
         out.push_str("<button>Relinquish command</button></form>");
-        if let Some(order)=d.class_play.necromancy.mental_orders.get(target) {
-            let _=write!(out,"<p>Last mental order at second {}: {}</p>",order.issued_seconds,escape(&order.instruction));
+        if let Some(order) = d.class_play.necromancy.mental_orders.get(target) {
+            let _ = write!(
+                out,
+                "<p>Last mental order at second {}: {}</p>",
+                order.issued_seconds,
+                escape(&order.instruction)
+            );
         }
-        begin(out,id,d.class_play.revision,"necro_order");
-        hidden(out,"target",target);
-        input(out,"Mental instruction","order","","text");
+        begin(out, id, d.class_play.revision, "necro_order");
+        hidden(out, "target", target);
+        input(out, "Mental instruction", "order", "", "text");
         out.push_str("<button>Issue mental order (standard action)</button></form>");
     }
     out.push_str("</section>");
@@ -537,10 +596,36 @@ pub(super) fn execute(
         "necro_recover" => {
             e.recover_ability_damage(d, value(f, "target")?, f.contains_key("bed_rest"))
         }
-        "necro_bolster"=>e.bolster_undead(d,number(f,"roll")?,&f.keys().filter_map(|key|key.strip_prefix("bolster_").map(str::to_owned)).collect::<Vec<_>>(),f.contains_key("recipients_adjudicated")),
-        "necro_focus"=>e.record_turning_focus(d,value(f,"symbol")?,f.contains_key("presented"),value(f,"source")?,f.contains_key("actual_focus")),
-        "necro_external_turning"=>e.record_external_undead_turning(d,value(f,"origin")?,value(f,"target")?,value(f,"original_check")?.parse().map_err(|_|"Invalid original turning check")?,number(f,"remaining")?,value(f,"source")?),
-        "necro_dispel_turning"=>e.dispel_undead_turning(d,number(f,"roll")?,[number(f,"die1")?,number(f,"die2")?]),
+        "necro_bolster" => e.bolster_undead(
+            d,
+            number(f, "roll")?,
+            &f.keys()
+                .filter_map(|key| key.strip_prefix("bolster_").map(str::to_owned))
+                .collect::<Vec<_>>(),
+            f.contains_key("recipients_adjudicated"),
+        ),
+        "necro_focus" => e.record_turning_focus(
+            d,
+            value(f, "symbol")?,
+            f.contains_key("presented"),
+            value(f, "source")?,
+            f.contains_key("actual_focus"),
+        ),
+        "necro_external_turning" => e.record_external_undead_turning(
+            d,
+            value(f, "origin")?,
+            value(f, "target")?,
+            value(f, "original_check")?
+                .parse()
+                .map_err(|_| "Invalid original turning check")?,
+            number(f, "remaining")?,
+            value(f, "source")?,
+        ),
+        "necro_dispel_turning" => e.dispel_undead_turning(
+            d,
+            number(f, "roll")?,
+            [number(f, "die1")?, number(f, "die2")?],
+        ),
         "necro_turn" => e.turn_undead(
             d,
             number(f, "roll")?,

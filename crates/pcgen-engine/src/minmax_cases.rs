@@ -136,8 +136,7 @@ impl MinMaxBuildCase {
                 *entry += 1;
                 *entry
             };
-            let mut frame =
-                AdvancementFrame::single(idx as u32 + 1, class_name, class_lvl, 0, 0);
+            let mut frame = AdvancementFrame::single(idx as u32 + 1, class_name, class_lvl, 0, 0);
             match (self.id.as_str(), class_name.as_str(), class_lvl) {
                 ("sorcadin", "Spellsword", 1)
                 | ("sorcadin", "Abjurant Champion", _)
@@ -197,7 +196,11 @@ impl MinMaxBuildCase {
                 | ("malconvoker-summoner", "Malconvoker", 2..=9) => {
                     frame.lanes[0].advances.push("Wizard".into());
                 }
-                ("dweomerkeeper-cheater", "Divine Oracle" | "Sacred Exorcist" | "Dweomerkeeper", _) => {
+                (
+                    "dweomerkeeper-cheater",
+                    "Divine Oracle" | "Sacred Exorcist" | "Dweomerkeeper",
+                    _,
+                ) => {
                     frame.lanes[0].advances.push("Cleric".into());
                 }
                 ("spelldancer-persister", "Spelldancer" | "Incantatrix", _)
@@ -205,14 +208,20 @@ impl MinMaxBuildCase {
                     frame.lanes[0].advances.push("Wizard".into());
                 }
                 ("ordained-holy-warrior", "Ordained Champion", 2 | 3 | 5)
-                | ("ordained-holy-warrior", "Ruby Knight Vindicator", 2 | 3 | 4 | 5 | 7 | 8 | 9 | 10) => {
+                | (
+                    "ordained-holy-warrior",
+                    "Ruby Knight Vindicator",
+                    2 | 3 | 4 | 5 | 7 | 8 | 9 | 10,
+                ) => {
                     frame.lanes[0].advances.push("Cleric".into());
                 }
                 ("thrallherd-overlord", "Thrallherd", 2..=9) => {
                     frame.lanes[0].advances.push("Psion".into());
                 }
                 ("sublime-fochlucan-lyrist", "Fochlucan Lyrist", _) => {
-                    frame.lanes[0].advances.extend(["Sublime Chord".into(), "Druid".into()]);
+                    frame.lanes[0]
+                        .advances
+                        .extend(["Sublime Chord".into(), "Druid".into()]);
                 }
                 ("dragonfire-snowflake-bard", "Lyric Thaumaturge", _) => {
                     frame.lanes[0].advances.push("Bard".into());
@@ -226,7 +235,9 @@ impl MinMaxBuildCase {
                     frame.lanes[0].advances.push("Warlock".into());
                 }
                 ("dweomerkeeper-supernatural-spell", "Mystic Theurge", _) => {
-                    frame.lanes[0].advances.extend(["Wizard".into(), "Cleric".into()]);
+                    frame.lanes[0]
+                        .advances
+                        .extend(["Wizard".into(), "Cleric".into()]);
                 }
                 ("dweomerkeeper-supernatural-spell", "Dweomerkeeper", _) => {
                     frame.lanes[0].advances.push("Cleric".into());
@@ -248,7 +259,9 @@ impl MinMaxBuildCase {
                     frame.lanes[0].advances.push("Psion".into());
                 }
                 ("arcane-hierophant-theurge", "Mystic Theurge" | "Arcane Hierophant", _) => {
-                    frame.lanes[0].advances.extend(["Wizard".into(), "Druid".into()]);
+                    frame.lanes[0]
+                        .advances
+                        .extend(["Wizard".into(), "Druid".into()]);
                 }
                 ("frost-mage-cryomancer", "Frost Mage" | "Archmage", _)
                 | ("wild-fatespinner-savant", "Wild Mage", _)
@@ -329,13 +342,27 @@ impl MinMaxBuildCase {
         }
         if !self.acquisition_events.is_empty() {
             use pcgen_core::build::{Acquisition, BuildEvent, BuildHistory};
-            let mut events: Vec<_> = self.feats.iter().filter(|(level, _)| *level <= through)
-                .map(|(level, name)| BuildEvent { level: *level, action: Acquisition::Feat { name: name.clone() } }).collect();
-            events.extend(self.acquisition_events.iter().filter(|event| event.level <= through).cloned());
+            let mut events: Vec<_> = self
+                .feats
+                .iter()
+                .filter(|(level, _)| *level <= through)
+                .map(|(level, name)| BuildEvent {
+                    level: *level,
+                    action: Acquisition::Feat { name: name.clone() },
+                })
+                .collect();
+            events.extend(
+                self.acquisition_events
+                    .iter()
+                    .filter(|event| event.level <= through)
+                    .cloned(),
+            );
             events.sort_by_key(|event| event.level);
             draft.build_history = Some(BuildHistory {
-                initial_stats: self.stats.clone(), initial_alignment: self.alignment.clone(),
-                recorded_through: 0, events,
+                initial_stats: self.stats.clone(),
+                initial_alignment: self.alignment.clone(),
+                recorded_through: 0,
+                events,
             });
         }
         draft
@@ -362,14 +389,26 @@ impl Engine {
         };
         let mut strict_entry_failures = Vec::new();
         for decision in &mut acquisition.decisions {
-            if decision.status != pcgen_core::build::DecisionStatus::Failed { continue; }
+            if decision.status != pcgen_core::build::DecisionStatus::Failed {
+                continue;
+            }
             if let Some(ruling) = case.entry_rulings.iter().find(|ruling| {
-                ruling.level == decision.level && ruling.class_id == decision.subject
+                ruling.level == decision.level
+                    && ruling.class_id == decision.subject
                     && decision.explanation == ruling.requirement_contains
             }) {
-                strict_entry_failures.push((format!("Strict entry rejected: {} level {}", decision.subject, decision.level), decision.explanation.clone()));
+                strict_entry_failures.push((
+                    format!(
+                        "Strict entry rejected: {} level {}",
+                        decision.subject, decision.level
+                    ),
+                    decision.explanation.clone(),
+                ));
                 decision.status = pcgen_core::build::DecisionStatus::NeedsRuling;
-                decision.explanation = format!("{}; pending ruling (not satisfied): {}", decision.explanation, ruling.note);
+                decision.explanation = format!(
+                    "{}; pending ruling (not satisfied): {}",
+                    decision.explanation, ruling.note
+                );
             }
         }
         let snap = self.evaluate(&draft);
@@ -1805,12 +1844,22 @@ impl Engine {
                 explanation: format!("Pending entry evidence (not satisfied): {}", evidence.note),
                 source: None,
             });
-            claims.push((format!("Pending entry evidence: {} level {}", evidence.class_id, evidence.level), evidence.note.clone()));
+            claims.push((
+                format!(
+                    "Pending entry evidence: {} level {}",
+                    evidence.class_id, evidence.level
+                ),
+                evidence.note.clone(),
+            ));
             assumptions.push(format!("Pending entry ruling: {}", evidence.note));
         }
         if !strict_entry_failures.is_empty() {
             claims.extend(strict_entry_failures);
-            assumptions.extend(case.entry_rulings.iter().map(|ruling| format!("Pending entry ruling: {}", ruling.note)));
+            assumptions.extend(
+                case.entry_rulings
+                    .iter()
+                    .map(|ruling| format!("Pending entry ruling: {}", ruling.note)),
+            );
         }
         Ok(MinMaxCaseReport {
             id: case.id,

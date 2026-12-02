@@ -60,9 +60,18 @@ fn cloistered_cleric_and_thug_variant_overrides_apply_in_engine() {
     };
     let cleric_snap = engine.evaluate(&cleric_draft);
     assert!(cleric_snap.is_available(), "{:?}", cleric_snap.diagnostics);
-    assert_eq!(cleric_snap.hit_points, 16, "Cloistered Cleric uses d6 HD (avg 4)");
-    assert_eq!(cleric_snap.base_attack_bonus, 2, "Cloistered Cleric uses Half BAB");
-    assert_eq!(cleric_snap.skill_points, 49, "Cloistered Cleric uses 6 skill pts/lvl");
+    assert_eq!(
+        cleric_snap.hit_points, 16,
+        "Cloistered Cleric uses d6 HD (avg 4)"
+    );
+    assert_eq!(
+        cleric_snap.base_attack_bonus, 2,
+        "Cloistered Cleric uses Half BAB"
+    );
+    assert_eq!(
+        cleric_snap.skill_points, 49,
+        "Cloistered Cleric uses 6 skill pts/lvl"
+    );
 
     // Level 1 Elf Thug Fighter (10 INT, 10 CON):
     // Hit die d10 -> avg 6 HP
@@ -86,7 +95,10 @@ fn cloistered_cleric_and_thug_variant_overrides_apply_in_engine() {
     assert!(thug_snap.is_available(), "{:?}", thug_snap.diagnostics);
     assert_eq!(thug_snap.hit_points, 5, "Elf -2 CON gives 6 - 1 = 5 HP");
     assert_eq!(thug_snap.base_attack_bonus, 1);
-    assert_eq!(thug_snap.skill_points, 16, "Thug overrides Fighter 2 -> 4 skill pts/lvl");
+    assert_eq!(
+        thug_snap.skill_points, 16,
+        "Thug overrides Fighter 2 -> 4 skill pts/lvl"
+    );
 }
 
 #[test]
@@ -175,8 +187,15 @@ fn non_playable_race_and_racial_hd_and_template_type_override() {
     assert!(liz_snap.is_available(), "{:?}", liz_snap.diagnostics);
     assert_eq!(liz_snap.creature_type.as_deref(), Some("undead"));
     assert_eq!(liz_snap.stats.get("CHA").copied(), Some(14));
-    assert_eq!(liz_snap.hit_points, 16, "2 RHD (2*5=10) + Fighter 1 (6) = 16 HP");
-    assert_eq!(engine.effective_character_level(&liz_draft), 9, "1 + 2 RHD + 1 race LA + 5 template LA");
+    assert_eq!(
+        liz_snap.hit_points, 16,
+        "2 RHD (2*5=10) + Fighter 1 (6) = 16 HP"
+    );
+    assert_eq!(
+        engine.effective_character_level(&liz_draft),
+        9,
+        "1 + 2 RHD + 1 race LA + 5 template LA"
+    );
 
     liz_draft.templates.clear();
     assert_eq!(engine.effective_character_level(&liz_draft), 4);
@@ -200,11 +219,13 @@ fn equipment_modifiers_companion_mods_and_r3_subsystems_evaluate() {
     mithral.max_dex_bonus_delta = Some(2);
     mithral.armor_check_penalty_delta = Some(3);
     mithral.arcane_failure_delta = Some(-10);
-    pack.equipment_modifiers.insert("MithralArmor".into(), mithral);
+    pack.equipment_modifiers
+        .insert("MithralArmor".into(), mithral);
 
     let mut plus1 = EquipmentModifierDefinition::new("EnhancementPlus1", "+1 Armor");
     plus1.plus = Some(1);
-    pack.equipment_modifiers.insert("EnhancementPlus1".into(), plus1);
+    pack.equipment_modifiers
+        .insert("EnhancementPlus1".into(), plus1);
 
     // CompanionMod with race_names & master_level fallback
     let mut cm = CompanionModDefinition::new("Psicrystal_1", "Psicrystal");
@@ -276,7 +297,11 @@ fn equipment_modifiers_companion_mods_and_r3_subsystems_evaluate() {
     // Base AC 10 + armor 6 + min(DEX +5, max_dex 3+2=5) = 21
     assert_eq!(snap.armor_class, 21);
     assert_eq!(snap.equipment[0].armor_check_penalty, -1, "-4 + 3 = -1");
-    assert_eq!(snap.equipment[0].arcane_failure_percent, Some(15), "25 - 10 = 15");
+    assert_eq!(
+        snap.equipment[0].arcane_failure_percent,
+        Some(15),
+        "25 - 10 = 15"
+    );
     assert_eq!(snap.companions.len(), 1);
     assert_eq!(snap.companions[0].armor_class_bonus, 2);
     assert_eq!(snap.power_points.get("Psion").copied(), Some(8));
@@ -363,26 +388,27 @@ fn equipment_modifiers_companion_mods_and_r3_subsystems_evaluate() {
         Some(UtteranceLexicon::EvolvingMind),
         Some(1),
     );
-    assert!(
-        l1_utterances.len() >= 5 && l1_utterances.iter().any(|u| u.id == "Universal Aptitude")
-    );
+    assert!(l1_utterances.len() >= 5 && l1_utterances.iter().any(|u| u.id == "Universal Aptitude"));
 }
 
 #[test]
 fn substitution_level_override_hit_die_does_not_leak_across_levels() {
     let mut pack = official_engine().pack;
 
-    let mut fighter_sub_2 = pcgen_core::VariantDefinition::new("Fighter", "Fighter Substitution ~ level 2");
+    let mut fighter_sub_2 =
+        pcgen_core::VariantDefinition::new("Fighter", "Fighter Substitution ~ level 2");
     fighter_sub_2.id = "test:fighter_sub_2".into();
     fighter_sub_2.kind = Some("substitution_level".into());
     fighter_sub_2.override_hit_die = Some(12);
-    pack.variants.insert(fighter_sub_2.id.clone(), fighter_sub_2);
+    pack.variants
+        .insert(fighter_sub_2.id.clone(), fighter_sub_2);
 
     let mut d10_archetype = pcgen_core::VariantDefinition::new("Fighter", "Stalwart Archetype");
     d10_archetype.id = "test:stalwart_fighter".into();
     d10_archetype.kind = Some("archetype".into());
     d10_archetype.override_hit_die = Some(10);
-    pack.variants.insert(d10_archetype.id.clone(), d10_archetype);
+    pack.variants
+        .insert(d10_archetype.id.clone(), d10_archetype);
 
     let engine = Engine::new(pack);
 
@@ -426,7 +452,10 @@ fn substitution_level_override_hit_die_does_not_leak_across_levels() {
         ..Default::default()
     };
     let snap_avg_l1 = engine.evaluate(&draft_avg_l1);
-    assert_eq!(snap_avg_l1.hit_points, 13, "L1 avg (6) + L2 d12 avg (7) = 13");
+    assert_eq!(
+        snap_avg_l1.hit_points, 13,
+        "L1 avg (6) + L2 d12 avg (7) = 13"
+    );
 
     // 2. When L1 has hit_points_gained = None and no whole-class override, L2 substitution must NOT leak d12 (7) into L1.
     let mut level1_none = AdvancementLane::new(LaneId::primary(), "Fighter", 1, 0, 0);
@@ -610,7 +639,9 @@ simultaneous_vestiges_by_level = { 1 = 1 }
         classes_with_magic.iter().map(|c| &c.id).collect::<Vec<_>>()
     );
     assert!(
-        classes_with_magic.iter().any(|c| c.id == "Binder With Spaces"),
+        classes_with_magic
+            .iter()
+            .any(|c| c.id == "Binder With Spaces"),
         "classes_with_magic must include Binder With Spaces: {:?}",
         classes_with_magic.iter().map(|c| &c.id).collect::<Vec<_>>()
     );

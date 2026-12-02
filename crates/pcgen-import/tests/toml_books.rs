@@ -1,5 +1,7 @@
 use pcgen_core::{EffectAction, LegacyPolicy, Predicate, RewriteStage, SourceTier};
-use pcgen_import::books::{validate_book_integrity, validate_catalog_parity, BookManifestFile, CatalogBookEntry};
+use pcgen_import::books::{
+    validate_book_integrity, validate_catalog_parity, BookManifestFile, CatalogBookEntry,
+};
 use pcgen_import::{compile_toml_source, load_or_compile_rule_source};
 use std::path::{Path, PathBuf};
 
@@ -132,7 +134,9 @@ fn wotc_official_profile_prioritizes_official_tiers_migrates_30e_and_preserves_v
         );
     }
     assert_eq!(
-        pack.entity_books.get("equipment:Mithral Breastplate").map(String::as_str),
+        pack.entity_books
+            .get("equipment:Mithral Breastplate")
+            .map(String::as_str),
         Some("dmg"),
         "Mithral Breastplate provenance must belong to dmg, not phb"
     );
@@ -189,8 +193,14 @@ fn wotc_official_profile_prioritizes_official_tiers_migrates_30e_and_preserves_v
     assert_eq!(ranger_30e.hit_die, "d10");
     assert_eq!(ranger_30e.serves_as.as_deref(), Some("Ranger"));
     assert!(ranger_30e.class_skills.iter().any(|s| s == "Survival"));
-    assert!(!ranger_30e.class_skills.iter().any(|s| s == "Wilderness Lore"));
-    assert!(!ranger_30e.class_skills.iter().any(|s| s == "Animal Empathy"));
+    assert!(!ranger_30e
+        .class_skills
+        .iter()
+        .any(|s| s == "Wilderness Lore"));
+    assert!(!ranger_30e
+        .class_skills
+        .iter()
+        .any(|s| s == "Animal Empathy"));
 
     // Anchor-based UA variants & 3.0e edition variants are attached to their canonical classes.
     assert!(pack
@@ -217,7 +227,9 @@ fn strict_canonical_and_inclusive_profiles_enforce_edition_and_third_party_bound
     let official = load_or_compile_rule_source(&official_path, None)
         .expect("compile official")
         .pack;
-    let strict = load_or_compile_rule_source(&strict_path, None).expect("compile strict").pack;
+    let strict = load_or_compile_rule_source(&strict_path, None)
+        .expect("compile strict")
+        .pack;
     assert!(strict.classes.contains_key("Ranger"));
     assert!(
         !strict.classes.contains_key("Ranger (3.0e)"),
@@ -276,11 +288,17 @@ fn strict_canonical_and_inclusive_profiles_enforce_edition_and_third_party_bound
             "expected Licensed/OGL/Homebrew book {opt_in_id} to be rewritten and active in bahamut_inclusive"
         );
         assert!(
-            official.books.iter().any(|b| b.id == opt_in_id && !b.active_in_profile),
+            official
+                .books
+                .iter()
+                .any(|b| b.id == opt_in_id && !b.active_in_profile),
             "expected {opt_in_id} to be isolated (inactive) in wotc_official"
         );
         assert!(
-            strict.books.iter().any(|b| b.id == opt_in_id && !b.active_in_profile),
+            strict
+                .books
+                .iter()
+                .any(|b| b.id == opt_in_id && !b.active_in_profile),
             "expected {opt_in_id} to be isolated (inactive) in wotc_canonical_35e"
         );
     }
@@ -306,7 +324,10 @@ fn m0_variant_overrides_race_playability_and_30e_migrations() {
     assert_eq!(cloistered.kind.as_deref(), Some("class_variant"));
     assert!(!cloistered.summary.is_empty());
 
-    let thug = official.variants.get("ua:variant:thug").expect("Thug variant");
+    let thug = official
+        .variants
+        .get("ua:variant:thug")
+        .expect("Thug variant");
     assert_eq!(thug.override_skill_points, Some(4));
     assert_eq!(thug.override_hit_die, None);
 
@@ -440,9 +461,15 @@ choices = [{ key = "focus", label = "Focus", at_level = 1, options = [{ value = 
     .unwrap();
 
     let pack = compile_toml_source(&dir.join("profile.toml")).expect("compile migration profile");
-    let legacy_elf = pack.races.get("TestElf (3.0e)").expect("superseded TestElf");
+    let legacy_elf = pack
+        .races
+        .get("TestElf (3.0e)")
+        .expect("superseded TestElf");
     assert_eq!(legacy_elf.name, "Test Elf (3.0e)");
-    assert_eq!(legacy_elf.playability, pcgen_core::RacePlayability::Playable);
+    assert_eq!(
+        legacy_elf.playability,
+        pcgen_core::RacePlayability::Playable
+    );
     assert_eq!(legacy_elf.level_adjustment, Some(0));
 
     let dragon = pack.races.get("AdultRedDragon").expect("dragon race");
@@ -457,10 +484,22 @@ choices = [{ key = "focus", label = "Focus", at_level = 1, options = [{ value = 
         .find(|e| e.name == "Track Beast")
         .expect("Track Beast entity");
     let req_debug = format!("{:?}", feat.requirements);
-    assert!(req_debug.contains("Survival"), "Wilderness Lore -> Survival: {req_debug}");
-    assert!(req_debug.contains("Wild Empathy"), "Animal Empathy -> Wild Empathy: {req_debug}");
-    assert!(!req_debug.contains("Scry"), "Scry should be retired: {req_debug}");
-    assert!(req_debug.contains("Sleight of Hand"), "Pick Pocket -> Sleight of Hand: {req_debug}");
+    assert!(
+        req_debug.contains("Survival"),
+        "Wilderness Lore -> Survival: {req_debug}"
+    );
+    assert!(
+        req_debug.contains("Wild Empathy"),
+        "Animal Empathy -> Wild Empathy: {req_debug}"
+    );
+    assert!(
+        !req_debug.contains("Scry"),
+        "Scry should be retired: {req_debug}"
+    );
+    assert!(
+        req_debug.contains("Sleight of Hand"),
+        "Pick Pocket -> Sleight of Hand: {req_debug}"
+    );
     assert!(req_debug.contains("Spot"), "Read Lips -> Spot: {req_debug}");
     assert!(req_debug.contains("magic"), "+1 DR -> magic: {req_debug}");
 
@@ -531,7 +570,10 @@ choices = [{ key = "focus", label = "Focus", at_level = 1, options = [{ value = 
         dup_feat.requirements[1]
     );
 
-    let tmpl = pack.templates.get("LegacyFiend").expect("LegacyFiend template");
+    let tmpl = pack
+        .templates
+        .get("LegacyFiend")
+        .expect("LegacyFiend template");
     assert_eq!(tmpl.traits.damage_reduction[0].value, "10/magic");
     assert_eq!(tmpl.traits.damage_reduction[1].value, "15/epic");
 
@@ -540,7 +582,8 @@ choices = [{ key = "focus", label = "Focus", at_level = 1, options = [{ value = 
         .iter()
         .find(|e| e.name == "Legacy Scout")
         .expect("Legacy Scout entity");
-    let choice_skills = &cls_entity.metadata.class_magic.as_ref().unwrap().choices[0].options[0].class_skills;
+    let choice_skills =
+        &cls_entity.metadata.class_magic.as_ref().unwrap().choices[0].options[0].class_skills;
     assert_eq!(choice_skills, &vec!["Bluff".to_string()]);
 
     let _ = std::fs::remove_dir_all(&dir);

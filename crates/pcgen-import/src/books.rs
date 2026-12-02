@@ -11,9 +11,7 @@
 //! - Superseded 3.0e or pre-compendium printings are preserved under `SupersedeToVariant`
 //!   as explicit edition variants rather than silently overwriting or disappearing.
 
-use crate::native::{
-    power_name, CastingAdvance, ClassFeatPool, FeatChoice, NativeCasting,
-};
+use crate::native::{power_name, CastingAdvance, ClassFeatPool, FeatChoice, NativeCasting};
 use pcgen_core::build::{CoverageState, FeatureCoverage};
 use pcgen_core::magic::{ClassMagic, FeatureLevel, MetamagicCost, SpellProfile, SpellRule};
 use pcgen_core::martial::Maneuver;
@@ -1044,7 +1042,9 @@ fn is_hidden_spell_carrier(name: &str) -> bool {
 
 fn is_non_vancian_subsystem_spell(spell: &TomlSpell) -> Option<&'static str> {
     if spell.is_psionic {
-        return Some("is_psionic = true is forbidden in [[spells]]; move psionic powers to [[powers]]");
+        return Some(
+            "is_psionic = true is forbidden in [[spells]]; move psionic powers to [[powers]]",
+        );
     }
     let school_lower = spell.school.trim().to_ascii_lowercase();
     if matches!(
@@ -1170,10 +1170,11 @@ fn has_non_playable_la_marker(name: &str, summary: &str) -> bool {
 
 /// Validates a parsed [`BookManifestFile`] and its constituent TOML file paths against
 /// known `.lst` conversion traps, race playability invariants, and versionless naming rules.
-pub fn validate_book_integrity(book: &BookManifestFile, file_paths: &[PathBuf]) -> Result<(), String> {
-    if has_version_suffix(&book.format)
-        || book.format.contains("/1")
-        || book.format.contains("/2")
+pub fn validate_book_integrity(
+    book: &BookManifestFile,
+    file_paths: &[PathBuf],
+) -> Result<(), String> {
+    if has_version_suffix(&book.format) || book.format.contains("/1") || book.format.contains("/2")
     {
         return Err(format!(
             "book '{}': versioned format '{}' is forbidden (must be versionless)",
@@ -1196,7 +1197,11 @@ pub fn validate_book_integrity(book: &BookManifestFile, file_paths: &[PathBuf]) 
                 ));
             }
             if name == "book.toml" {
-                if let Some(dir_name) = path.parent().and_then(|p| p.file_name()).and_then(|s| s.to_str()) {
+                if let Some(dir_name) = path
+                    .parent()
+                    .and_then(|p| p.file_name())
+                    .and_then(|s| s.to_str())
+                {
                     if has_version_suffix(dir_name) {
                         return Err(format!(
                             "book '{}': version suffix (v1/v2) is forbidden in directory '{}'",
@@ -1219,7 +1224,10 @@ pub fn validate_book_integrity(book: &BookManifestFile, file_paths: &[PathBuf]) 
         }
         check_clean_text(&format!("book '{}' {kind} '{id}' id", book.id), id)?;
         check_clean_text(&format!("book '{}' {kind} '{id}' name", book.id), name)?;
-        check_clean_text(&format!("book '{}' {kind} '{id}' summary", book.id), summary)?;
+        check_clean_text(
+            &format!("book '{}' {kind} '{id}' summary", book.id),
+            summary,
+        )?;
         Ok(())
     };
 
@@ -1276,10 +1284,7 @@ pub fn validate_book_integrity(book: &BookManifestFile, file_paths: &[PathBuf]) 
     for sp in &book.spells {
         check_entity("spell", &sp.id, &sp.name, &sp.summary)?;
         if let Some(reason) = is_non_vancian_subsystem_spell(sp) {
-            return Err(format!(
-                "book '{}' spell '{}': {reason}",
-                book.id, sp.id
-            ));
+            return Err(format!("book '{}' spell '{}': {reason}", book.id, sp.id));
         }
     }
     for p in &book.powers {
@@ -1368,7 +1373,10 @@ pub fn validate_book_integrity(book: &BookManifestFile, file_paths: &[PathBuf]) 
         check_entity("companion_mod", &cm.id, &cm.companion_type, "")?;
     }
     for ext in &book.spell_list_extensions {
-        check_clean_text(&format!("book '{}' spell_list_extension", book.id), &ext.spell)?;
+        check_clean_text(
+            &format!("book '{}' spell_list_extension", book.id),
+            &ext.spell,
+        )?;
     }
     Ok(())
 }
@@ -1407,7 +1415,11 @@ pub fn validate_catalog_parity(
 
     for (path, book) in books {
         if path.file_name().and_then(|n| n.to_str()) == Some("book.toml") {
-            if let Some(dir_name) = path.parent().and_then(|p| p.file_name()).and_then(|s| s.to_str()) {
+            if let Some(dir_name) = path
+                .parent()
+                .and_then(|p| p.file_name())
+                .and_then(|s| s.to_str())
+            {
                 if dir_name != book.id {
                     return Err(format!(
                         "{}: book.id '{}' does not match parent directory '{}'",
@@ -1506,7 +1518,10 @@ pub fn validate_catalog_parity(
     }
 
     for cat in catalog {
-        if matches!(cat.stage, RewriteStage::Rewritten | RewriteStage::InProgress) {
+        if matches!(
+            cat.stage,
+            RewriteStage::Rewritten | RewriteStage::InProgress
+        ) {
             let book = seen_books.get(cat.id.as_str()).ok_or_else(|| {
                 format!(
                     "catalog entry '{}' has stage {:?} but no data/books/{}/book.toml exists",
@@ -1525,7 +1540,9 @@ pub fn validate_catalog_parity(
     Ok(())
 }
 
-pub fn read_book_manifest_with_modules(book_toml: &Path) -> Result<(BookManifestFile, Vec<PathBuf>), String> {
+pub fn read_book_manifest_with_modules(
+    book_toml: &Path,
+) -> Result<(BookManifestFile, Vec<PathBuf>), String> {
     let raw = fs::read_to_string(book_toml).map_err(|e| format!("{}: {e}", book_toml.display()))?;
     let mut book: BookManifestFile =
         toml::from_str(&raw).map_err(|e| format!("{}: {e}", book_toml.display()))?;
@@ -1555,7 +1572,8 @@ pub fn read_book_manifest_with_modules(book_toml: &Path) -> Result<(BookManifest
         book.races.extend(module.races);
         book.feats.extend(module.feats);
         book.spells.extend(module.spells);
-        book.spell_list_extensions.extend(module.spell_list_extensions);
+        book.spell_list_extensions
+            .extend(module.spell_list_extensions);
         book.powers.extend(module.powers);
         book.soulmelds.extend(module.soulmelds);
         book.invocations.extend(module.invocations);
@@ -1593,14 +1611,27 @@ pub fn discover_book_manifests(books_dir: &Path) -> Result<Vec<PathBuf>, String>
     Ok(out)
 }
 
-fn book_is_selected(profile: &CampaignProfileFile, id: &str, tier: SourceTier, umbrella: bool) -> bool {
+fn book_is_selected(
+    profile: &CampaignProfileFile,
+    id: &str,
+    tier: SourceTier,
+    umbrella: bool,
+) -> bool {
     if umbrella {
         return false;
     }
-    if profile.exclude_books.iter().any(|b| b.eq_ignore_ascii_case(id)) {
+    if profile
+        .exclude_books
+        .iter()
+        .any(|b| b.eq_ignore_ascii_case(id))
+    {
         return false;
     }
-    if profile.include_books.iter().any(|b| b.eq_ignore_ascii_case(id)) {
+    if profile
+        .include_books
+        .iter()
+        .any(|b| b.eq_ignore_ascii_case(id))
+    {
         return true;
     }
     if profile.include_tiers.is_empty() {
@@ -1613,7 +1644,8 @@ fn book_is_selected(profile: &CampaignProfileFile, id: &str, tier: SourceTier, u
 /// Collects every transitive file participating in a `.toml` profile or book manifest
 /// so `.gladpack` snapshots invalidate accurately whenever any book or module changes.
 pub fn collect_toml_paths(entry_toml: &Path) -> Result<Vec<PathBuf>, String> {
-    let text = fs::read_to_string(entry_toml).map_err(|e| format!("{}: {e}", entry_toml.display()))?;
+    let text =
+        fs::read_to_string(entry_toml).map_err(|e| format!("{}: {e}", entry_toml.display()))?;
     let probe: FormatProbe =
         toml::from_str(&text).map_err(|e| format!("{}: {e}", entry_toml.display()))?;
 
@@ -1642,7 +1674,10 @@ pub fn collect_toml_paths(entry_toml: &Path) -> Result<Vec<PathBuf>, String> {
             }
             if let Some(base_rel) = &profile.base_campaign {
                 let base_path = resolve_rel(entry_toml, base_rel);
-                if base_path.extension().is_some_and(|e| e.eq_ignore_ascii_case("json")) {
+                if base_path
+                    .extension()
+                    .is_some_and(|e| e.eq_ignore_ascii_case("json"))
+                {
                     for p in crate::native::database_paths(&base_path)? {
                         paths.insert(p);
                     }
@@ -1675,7 +1710,10 @@ pub fn collect_toml_paths(entry_toml: &Path) -> Result<Vec<PathBuf>, String> {
 /// Compiles a `.toml` campaign profile or single book manifest into a [`CompiledRulePack`].
 pub fn compile_toml_source(path: &Path) -> Result<CompiledRulePack, String> {
     compile_toml_source_with_loader(path, |base| {
-        if base.extension().is_some_and(|e| e.eq_ignore_ascii_case("json")) {
+        if base
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("json"))
+        {
             crate::native::compile_database(base)
         } else {
             crate::compile_pcc(base)
@@ -1689,14 +1727,19 @@ pub(crate) fn compile_toml_source_with_loader(
     entry_toml: &Path,
     mut load_base: impl FnMut(&Path) -> Result<CompiledRulePack, String>,
 ) -> Result<CompiledRulePack, String> {
-    let text = fs::read_to_string(entry_toml).map_err(|e| format!("{}: {e}", entry_toml.display()))?;
+    let text =
+        fs::read_to_string(entry_toml).map_err(|e| format!("{}: {e}", entry_toml.display()))?;
     let probe: FormatProbe =
         toml::from_str(&text).map_err(|e| format!("{}: {e}", entry_toml.display()))?;
 
     match probe.format.as_str() {
         "gladius.book" => {
             let (book, _) = read_book_manifest_with_modules(entry_toml)?;
-            let mut pack = empty_d20_pack(&book.title, LegacyPolicy::SupersedeToVariant, vec![book.tier]);
+            let mut pack = empty_d20_pack(
+                &book.title,
+                LegacyPolicy::SupersedeToVariant,
+                vec![book.tier],
+            );
             let conv = ConversionTableFile::default();
             let ruleset = book.ruleset.clone();
             compile_books_into_pack(
@@ -1760,8 +1803,8 @@ pub(crate) fn compile_toml_source_with_loader(
                 let cat_path = resolve_rel(entry_toml, cat_rel);
                 let cat_raw = fs::read_to_string(&cat_path)
                     .map_err(|e| format!("{}: {e}", cat_path.display()))?;
-                let parsed: SourceCatalogFile = toml::from_str(&cat_raw)
-                    .map_err(|e| format!("{}: {e}", cat_path.display()))?;
+                let parsed: SourceCatalogFile =
+                    toml::from_str(&cat_raw).map_err(|e| format!("{}: {e}", cat_path.display()))?;
                 if parsed.format != "gladius.catalog" {
                     return Err(format!(
                         "{}: expected format = \"gladius.catalog\"",
@@ -1896,11 +1939,13 @@ fn seed_standard_d20_frame(pack: &mut CompiledRulePack) {
         ("WIS", "Wisdom"),
         ("CHA", "Charisma"),
     ] {
-        pack.stats.entry(abbr.into()).or_insert_with(|| StatDefinition {
-            id: abbr.into(),
-            name: name.into(),
-            modifier_formula: Some("floor((SCORE-10)/2)".into()),
-        });
+        pack.stats
+            .entry(abbr.into())
+            .or_insert_with(|| StatDefinition {
+                id: abbr.into(),
+                name: name.into(),
+                modifier_formula: Some("floor((SCORE-10)/2)".into()),
+            });
     }
     for (abbr, name) in [
         ("LG", "Lawful Good"),
@@ -1936,11 +1981,13 @@ fn seed_standard_d20_frame(pack: &mut CompiledRulePack) {
     .into_iter()
     .enumerate()
     {
-        pack.sizes.entry(abbr.into()).or_insert_with(|| SizeDefinition {
-            id: abbr.into(),
-            name: name.into(),
-            size_number: Some(format!("{:03}", (idx + 1) * 10)),
-        });
+        pack.sizes
+            .entry(abbr.into())
+            .or_insert_with(|| SizeDefinition {
+                id: abbr.into(),
+                name: name.into(),
+                size_number: Some(format!("{:03}", (idx + 1) * 10)),
+            });
     }
     pack.ability_categories
         .entry("feat".into())
@@ -2170,7 +2217,10 @@ impl<'a> MigrationTables<'a> {
                         Some(Predicate::Any(extra))
                     } else {
                         let new_n = (*min_count).min(extra.len() as u32);
-                        Some(Predicate::AtLeast { n: new_n, items: extra })
+                        Some(Predicate::AtLeast {
+                            n: new_n,
+                            items: extra,
+                        })
                     }
                 } else if *min_count <= 1 {
                     let mut all_options = vec![Predicate::SkillRanks {
@@ -2293,7 +2343,10 @@ impl<'a> MigrationTables<'a> {
                         Some(Predicate::Any(extra))
                     } else {
                         let new_n = (*min_count).min(extra.len() as u32);
-                        Some(Predicate::AtLeast { n: new_n, items: extra })
+                        Some(Predicate::AtLeast {
+                            n: new_n,
+                            items: extra,
+                        })
                     }
                 } else if *min_count <= 1 {
                     let mut all_options = vec![Predicate::ClassSkill {
@@ -2356,7 +2409,9 @@ impl<'a> MigrationTables<'a> {
             } else {
                 Some(format!("SKILL.{}", mapped.join(",")))
             }
-        } else if target.len() >= 3 && (target[..3].eq_ignore_ascii_case("DR.") || target[..3].eq_ignore_ascii_case("DR/")) {
+        } else if target.len() >= 3
+            && (target[..3].eq_ignore_ascii_case("DR.") || target[..3].eq_ignore_ascii_case("DR/"))
+        {
             let prefix = &target[..3];
             let suffix = &target[3..];
             Some(format!("{prefix}{}", self.migrate_dr_bypass(suffix)))
@@ -2472,7 +2527,8 @@ impl<'a> MigrationTables<'a> {
         }
         for choice in &mut out.choices {
             for opt in &mut choice.options {
-                opt.class_skills = self.migrate_skill_list(&opt.class_skills, book_edition, legacy_policy);
+                opt.class_skills =
+                    self.migrate_skill_list(&opt.class_skills, book_edition, legacy_policy);
             }
         }
         out
@@ -2511,42 +2567,66 @@ fn compile_books_into_pack(
         for book in &books {
             for s in &book.skills {
                 for old in &s.supersedes {
-                    superseded_targets.insert(old.to_ascii_lowercase(), format!("{}:skill:{}", book.id, s.id));
+                    superseded_targets.insert(
+                        old.to_ascii_lowercase(),
+                        format!("{}:skill:{}", book.id, s.id),
+                    );
                 }
             }
             for r in &book.races {
                 for old in &r.supersedes {
-                    superseded_targets.insert(old.to_ascii_lowercase(), format!("{}:race:{}", book.id, r.id));
+                    superseded_targets.insert(
+                        old.to_ascii_lowercase(),
+                        format!("{}:race:{}", book.id, r.id),
+                    );
                 }
             }
             for f in &book.feats {
                 for old in &f.supersedes {
-                    superseded_targets.insert(old.to_ascii_lowercase(), format!("{}:feat:{}", book.id, f.id));
+                    superseded_targets.insert(
+                        old.to_ascii_lowercase(),
+                        format!("{}:feat:{}", book.id, f.id),
+                    );
                 }
             }
             for sp in &book.spells {
                 for old in &sp.supersedes {
-                    superseded_targets.insert(old.to_ascii_lowercase(), format!("{}:spell:{}", book.id, sp.id));
+                    superseded_targets.insert(
+                        old.to_ascii_lowercase(),
+                        format!("{}:spell:{}", book.id, sp.id),
+                    );
                 }
             }
             for c in &book.classes {
                 for old in &c.supersedes {
-                    superseded_targets.insert(old.to_ascii_lowercase(), format!("{}:class:{}", book.id, c.id));
+                    superseded_targets.insert(
+                        old.to_ascii_lowercase(),
+                        format!("{}:class:{}", book.id, c.id),
+                    );
                 }
             }
             for t in &book.templates {
                 for old in &t.supersedes {
-                    superseded_targets.insert(old.to_ascii_lowercase(), format!("{}:template:{}", book.id, t.id));
+                    superseded_targets.insert(
+                        old.to_ascii_lowercase(),
+                        format!("{}:template:{}", book.id, t.id),
+                    );
                 }
             }
             for eq in &book.equipment {
                 for old in &eq.supersedes {
-                    superseded_targets.insert(old.to_ascii_lowercase(), format!("{}:equipment:{}", book.id, eq.id));
+                    superseded_targets.insert(
+                        old.to_ascii_lowercase(),
+                        format!("{}:equipment:{}", book.id, eq.id),
+                    );
                 }
             }
             for em in &book.equipment_modifiers {
                 for old in &em.supersedes {
-                    superseded_targets.insert(old.to_ascii_lowercase(), format!("{}:equipmod:{}", book.id, em.id));
+                    superseded_targets.insert(
+                        old.to_ascii_lowercase(),
+                        format!("{}:equipmod:{}", book.id, em.id),
+                    );
                 }
             }
         }
@@ -2571,7 +2651,9 @@ fn compile_books_into_pack(
                 || pack.skills.contains_key(&skill.id)
                 || (legacy_policy != LegacyPolicy::LegacyPrimary
                     && book.edition.starts_with("3.0")
-                    && migrations.skill_map.contains_key(&skill.id.to_ascii_lowercase()));
+                    && migrations
+                        .skill_map
+                        .contains_key(&skill.id.to_ascii_lowercase()));
 
             if is_superseded {
                 match legacy_policy {
@@ -2690,9 +2772,15 @@ fn compile_books_into_pack(
                 .collect();
             def.type_tags = match playability {
                 RacePlayability::Playable => vec!["PC".into(), race.creature_type.clone()],
-                RacePlayability::CohortOnly => vec!["CohortOnly".into(), race.creature_type.clone()],
+                RacePlayability::CohortOnly => {
+                    vec!["CohortOnly".into(), race.creature_type.clone()]
+                }
                 RacePlayability::NonPlayable => {
-                    vec!["NonPlayable".into(), "Monster".into(), race.creature_type.clone()]
+                    vec![
+                        "NonPlayable".into(),
+                        "Monster".into(),
+                        race.creature_type.clone(),
+                    ]
                 }
             };
 
@@ -2717,7 +2805,9 @@ fn compile_books_into_pack(
                 metadata: Default::default(),
             };
             if race.bonus_first_level_feat {
-                entity.facts.insert("BonusFirstLevelFeat".into(), "1".into());
+                entity
+                    .facts
+                    .insert("BonusFirstLevelFeat".into(), "1".into());
             }
             pack.entity_books
                 .insert(format!("race:{effective_id}"), book.id.clone());
@@ -3086,7 +3176,10 @@ fn compile_books_into_pack(
             pack.entity_citations
                 .entry(format!("companion_mod:{}", cm.id))
                 .or_insert(citation);
-            pack.companion_mods.entry(cm.id.clone()).or_default().push(def);
+            pack.companion_mods
+                .entry(cm.id.clone())
+                .or_default()
+                .push(def);
             entity_count += 1;
         }
 
@@ -3140,11 +3233,7 @@ fn compile_books_into_pack(
         }
 
         for ext in &book.spell_list_extensions {
-            pending_spell_extensions.push((
-                book.id.clone(),
-                format_citation(book, ext.page),
-                ext,
-            ));
+            pending_spell_extensions.push((book.id.clone(), format_citation(book, ext.page), ext));
         }
 
         for power in &book.powers {
@@ -3403,7 +3492,11 @@ fn compile_books_into_pack(
                     stack: Some(feat.repeatable),
                     multi: Some(feat.repeatable),
                     choose: feat.choice.as_ref().map(|choice| {
-                        format!("ABILITY|{}|TYPE={}", choice.category, choice.types.join(","))
+                        format!(
+                            "ABILITY|{}|TYPE={}",
+                            choice.category,
+                            choice.types.join(",")
+                        )
                     }),
                 },
             );
@@ -3458,7 +3551,11 @@ fn compile_books_into_pack(
                 });
                 // Also register as an inspectable VariantDefinition linked to the canonical class!
                 let mut vdef = VariantDefinition::new(
-                    format!("{}:edition_variant:{}", book.id, cls.id.to_ascii_lowercase().replace(' ', "_")),
+                    format!(
+                        "{}:edition_variant:{}",
+                        book.id,
+                        cls.id.to_ascii_lowercase().replace(' ', "_")
+                    ),
                     format!("{} ({edition_badge} Printing)", cls.name),
                 );
                 vdef.applies_to = Some(canonical_short.clone());
@@ -3689,11 +3786,8 @@ fn compile_books_into_pack(
                 .iter()
                 .map(|g| format!("{}|PRECLASS:1,{}={}", g.name, var.target_class, g.level))
                 .collect();
-            vdef.class_skills = migrations.migrate_skill_list(
-                &var.add_class_skills,
-                &book.edition,
-                legacy_policy,
-            );
+            vdef.class_skills =
+                migrations.migrate_skill_list(&var.add_class_skills, &book.edition, legacy_policy);
             vdef.effects = migrations.migrate_effects(&var.effects, &book.edition, legacy_policy);
             vdef.spellcaster_advance = var.spellcaster_advance;
             vdef.kind = Some(var.kind.clone());

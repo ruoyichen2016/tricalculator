@@ -1,10 +1,18 @@
 //! Native Ranger favored-enemy acquisition history and target classification.
 use serde::{Deserialize, Serialize};
-#[derive(Debug,Clone,Copy,PartialEq,Eq,Serialize,Deserialize)]
-#[serde(rename_all="snake_case")]
-pub enum RangerCombatStyle {Archery,TwoWeaponFighting}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RangerCombatStyle {
+    Archery,
+    TwoWeaponFighting,
+}
 impl RangerCombatStyle {
-    pub fn ability_name(self)->&'static str {match self {Self::Archery=>"Archery Combat Style",Self::TwoWeaponFighting=>"Two-Weapon Fighting Combat Style"}}
+    pub fn ability_name(self) -> &'static str {
+        match self {
+            Self::Archery => "Archery Combat Style",
+            Self::TwoWeaponFighting => "Two-Weapon Fighting Combat Style",
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]

@@ -5,24 +5,31 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all="snake_case")]
+#[serde(rename_all = "snake_case")]
 pub enum MonkBonusFeat {
-    ImprovedGrapple, StunningFist, CombatReflexes, DeflectArrows,
-    ImprovedDisarm, ImprovedTrip,
+    ImprovedGrapple,
+    StunningFist,
+    CombatReflexes,
+    DeflectArrows,
+    ImprovedDisarm,
+    ImprovedTrip,
 }
 impl MonkBonusFeat {
-    pub fn class_level(self)->u32 {
+    pub fn class_level(self) -> u32 {
         match self {
-            Self::ImprovedGrapple|Self::StunningFist=>1,
-            Self::CombatReflexes|Self::DeflectArrows=>2,
-            Self::ImprovedDisarm|Self::ImprovedTrip=>6,
+            Self::ImprovedGrapple | Self::StunningFist => 1,
+            Self::CombatReflexes | Self::DeflectArrows => 2,
+            Self::ImprovedDisarm | Self::ImprovedTrip => 6,
         }
     }
-    pub fn name(self)->&'static str {
+    pub fn name(self) -> &'static str {
         match self {
-            Self::ImprovedGrapple=>"Improved Grapple",Self::StunningFist=>"Stunning Fist",
-            Self::CombatReflexes=>"Combat Reflexes",Self::DeflectArrows=>"Deflect Arrows",
-            Self::ImprovedDisarm=>"Improved Disarm",Self::ImprovedTrip=>"Improved Trip",
+            Self::ImprovedGrapple => "Improved Grapple",
+            Self::StunningFist => "Stunning Fist",
+            Self::CombatReflexes => "Combat Reflexes",
+            Self::DeflectArrows => "Deflect Arrows",
+            Self::ImprovedDisarm => "Improved Disarm",
+            Self::ImprovedTrip => "Improved Trip",
         }
     }
 }
@@ -64,26 +71,26 @@ pub struct SkillMasterySelection {
 #[serde(deny_unknown_fields)]
 pub struct CharacterDraft {
     #[serde(default)]
-    pub creation_bonus_languages:BTreeMap<u32,crate::magic::CreationBonusLanguage>,
+    pub creation_bonus_languages: BTreeMap<u32, crate::magic::CreationBonusLanguage>,
     #[serde(default)]
-    pub wu_jen_spell_secrets:BTreeMap<u32,crate::magic::WuJenSpellSecret>,
+    pub wu_jen_spell_secrets: BTreeMap<u32, crate::magic::WuJenSpellSecret>,
     #[serde(default)]
-    pub extra_wu_jen_spell_secrets:BTreeMap<u32,crate::magic::ExtraWuJenSpellSecret>,
+    pub extra_wu_jen_spell_secrets: BTreeMap<u32, crate::magic::ExtraWuJenSpellSecret>,
     #[serde(default)]
-    pub wu_jen_book_acquisitions:BTreeMap<u32,crate::magic::WuJenBookAcquisition>,
+    pub wu_jen_book_acquisitions: BTreeMap<u32, crate::magic::WuJenBookAcquisition>,
     /// Native taboo text, keyed by its class acquisition level (including 1).
     #[serde(default)]
-    pub wu_jen_taboos:BTreeMap<u32,String>,
+    pub wu_jen_taboos: BTreeMap<u32, String>,
     #[serde(default)]
-    pub wu_jen_elemental_mastery:Option<crate::magic::WuJenElement>,
+    pub wu_jen_elemental_mastery: Option<crate::magic::WuJenElement>,
     #[serde(default)]
-    pub knight_bonus_feats:BTreeMap<u32,crate::tactics::KnightFeatAcquisition>,
+    pub knight_bonus_feats: BTreeMap<u32, crate::tactics::KnightFeatAcquisition>,
     #[serde(default)]
-    pub scout_bonus_feats:BTreeMap<u32,crate::tactics::ClassFeatAcquisition>,
+    pub scout_bonus_feats: BTreeMap<u32, crate::tactics::ClassFeatAcquisition>,
     #[serde(default)]
-    pub hexblade_bonus_feats:BTreeMap<u32,crate::tactics::ClassFeatAcquisition>,
+    pub hexblade_bonus_feats: BTreeMap<u32, crate::tactics::ClassFeatAcquisition>,
     #[serde(default)]
-    pub animal_companion:Option<crate::druid::AnimalCompanionSelection>,
+    pub animal_companion: Option<crate::druid::AnimalCompanionSelection>,
     /// Native Monk bonus selections, keyed by Monk class level (1, 2 or 6).
     #[serde(default)]
     pub monk_bonus_feats: BTreeMap<u32, MonkBonusFeat>,
@@ -156,29 +163,30 @@ pub struct CharacterDraft {
     #[serde(default)]
     pub skill_mastery: BTreeMap<u32, SkillMasterySelection>,
     #[serde(default)]
-    pub spellthief_replacements:BTreeMap<u32,crate::spelltheft::SpellthiefReplacement>,
+    pub spellthief_replacements: BTreeMap<u32, crate::spelltheft::SpellthiefReplacement>,
     #[serde(default)]
-    pub hexblade_spell_replacements:BTreeMap<u32,crate::hexblade::HexbladeSpellReplacement>,
+    pub hexblade_spell_replacements: BTreeMap<u32, crate::hexblade::HexbladeSpellReplacement>,
     #[serde(default)]
-    pub hexblade_familiar_rituals:Vec<crate::hexblade::HexbladeFamiliarRitual>,
+    pub hexblade_familiar_rituals: Vec<crate::hexblade::HexbladeFamiliarRitual>,
     #[serde(default)]
-    pub hexblade_familiar_losses:Vec<crate::hexblade::HexbladeFamiliarLoss>,
+    pub hexblade_familiar_losses: Vec<crate::hexblade::HexbladeFamiliarLoss>,
     #[serde(default)]
-    pub hexblade_familiar_departure:Option<crate::hexblade::HexbladeFamiliarDeparture>,
+    pub hexblade_familiar_departure: Option<crate::hexblade::HexbladeFamiliarDeparture>,
     #[serde(default)]
-    pub spellthief_substitutions:std::collections::BTreeSet<crate::spelltheft::SpellthiefSubstitution>,
+    pub spellthief_substitutions:
+        std::collections::BTreeSet<crate::spelltheft::SpellthiefSubstitution>,
     #[serde(default)]
-    pub draconic_auras:std::collections::BTreeSet<crate::dragon_aura::DraconicAura>,
+    pub draconic_auras: std::collections::BTreeSet<crate::dragon_aura::DraconicAura>,
     #[serde(default)]
-    pub dragon_skill_focus:BTreeMap<u32,String>,
+    pub dragon_skill_focus: BTreeMap<u32, String>,
     #[serde(default)]
-    pub dragon_totem_rituals:Vec<crate::dragon_aura::TotemRitual>,
+    pub dragon_totem_rituals: Vec<crate::dragon_aura::TotemRitual>,
     #[serde(default)]
-    pub warlock_energy_resistance:Option<[crate::magic::Energy;2]>,
+    pub warlock_energy_resistance: Option<[crate::magic::Energy; 2]>,
     #[serde(default)]
-    pub warlock_imbue_item:crate::warlock::ImbueItemLedger,
+    pub warlock_imbue_item: crate::warlock::ImbueItemLedger,
     #[serde(default)]
-    pub warlock_invocations:BTreeMap<u32,crate::warlock::InvocationAcquisition>,
+    pub warlock_invocations: BTreeMap<u32, crate::warlock::InvocationAcquisition>,
     #[serde(default)]
     pub favored_enemies: Vec<crate::favored_enemy::FavoredEnemyAcquisition>,
     /// Companions owned by the character, as `(type, master class level)`.
@@ -191,21 +199,21 @@ pub struct CharacterDraft {
     #[serde(default)]
     pub deity: Option<String>,
     #[serde(default)]
-    pub divine_mind_patron:Option<DivineMindPatron>,
+    pub divine_mind_patron: Option<DivineMindPatron>,
     #[serde(default)]
-    pub divine_mind_mantles:BTreeMap<u32,DivineMindMantle>,
+    pub divine_mind_mantles: BTreeMap<u32, DivineMindMantle>,
     #[serde(default)]
-    pub divine_mind_powers:BTreeMap<u32,DivineMindPower>,
+    pub divine_mind_powers: BTreeMap<u32, DivineMindPower>,
     #[serde(default)]
-    pub ardent_learning:BTreeMap<u32,crate::ardent::ArdentLearningLevel>,
+    pub ardent_learning: BTreeMap<u32, crate::ardent::ArdentLearningLevel>,
     #[serde(default)]
-    pub ardent_mantles:BTreeMap<u32,crate::ardent::ArdentMantle>,
+    pub ardent_mantles: BTreeMap<u32, crate::ardent::ArdentMantle>,
     #[serde(default)]
-    pub ardent_powers:BTreeMap<u32,crate::ardent::ArdentPower>,
+    pub ardent_powers: BTreeMap<u32, crate::ardent::ArdentPower>,
     #[serde(default)]
-    pub magic_skill_reconciliations:Vec<crate::magic_mantle::MagicSkillReconciliation>,
+    pub magic_skill_reconciliations: Vec<crate::magic_mantle::MagicSkillReconciliation>,
     #[serde(default)]
-    pub ardent_priority:BTreeMap<u32,crate::ardent::ArdentPriorityDecision>,
+    pub ardent_priority: BTreeMap<u32, crate::ardent::ArdentPriorityDecision>,
     /// Top-level domains for non-gestalt `.pcg` drafts.
     #[serde(default)]
     pub domains: Vec<String>,
@@ -281,41 +289,41 @@ impl Default for CharacterDraft {
             active_states: Vec::new(),
             choices: BTreeMap::new(),
             skill_mastery: BTreeMap::new(),
-            wu_jen_spell_secrets:BTreeMap::new(),
-            extra_wu_jen_spell_secrets:BTreeMap::new(),
-            wu_jen_book_acquisitions:BTreeMap::new(),
-            creation_bonus_languages:BTreeMap::new(),
-            wu_jen_taboos:BTreeMap::new(),
-            wu_jen_elemental_mastery:None,
-            spellthief_replacements:BTreeMap::new(),
-            hexblade_spell_replacements:BTreeMap::new(),
-            hexblade_familiar_rituals:Vec::new(),
-            hexblade_familiar_losses:Vec::new(),
-            hexblade_familiar_departure:None,
-            spellthief_substitutions:Default::default(),
-            draconic_auras:Default::default(),
-            dragon_skill_focus:Default::default(),
-            dragon_totem_rituals:Default::default(),
-            warlock_energy_resistance:None,
-            warlock_imbue_item:Default::default(),
-            warlock_invocations:BTreeMap::new(),
+            wu_jen_spell_secrets: BTreeMap::new(),
+            extra_wu_jen_spell_secrets: BTreeMap::new(),
+            wu_jen_book_acquisitions: BTreeMap::new(),
+            creation_bonus_languages: BTreeMap::new(),
+            wu_jen_taboos: BTreeMap::new(),
+            wu_jen_elemental_mastery: None,
+            spellthief_replacements: BTreeMap::new(),
+            hexblade_spell_replacements: BTreeMap::new(),
+            hexblade_familiar_rituals: Vec::new(),
+            hexblade_familiar_losses: Vec::new(),
+            hexblade_familiar_departure: None,
+            spellthief_substitutions: Default::default(),
+            draconic_auras: Default::default(),
+            dragon_skill_focus: Default::default(),
+            dragon_totem_rituals: Default::default(),
+            warlock_energy_resistance: None,
+            warlock_imbue_item: Default::default(),
+            warlock_invocations: BTreeMap::new(),
             monk_bonus_feats: BTreeMap::new(),
-            knight_bonus_feats:BTreeMap::new(),
-            scout_bonus_feats:BTreeMap::new(),
-            hexblade_bonus_feats:BTreeMap::new(),
+            knight_bonus_feats: BTreeMap::new(),
+            scout_bonus_feats: BTreeMap::new(),
+            hexblade_bonus_feats: BTreeMap::new(),
             favored_enemies: Vec::new(),
             companions: Vec::new(),
-            animal_companion:None,
+            animal_companion: None,
             class_subclasses: BTreeMap::new(),
             deity: None,
-            divine_mind_patron:None,
-            divine_mind_mantles:BTreeMap::new(),
-            divine_mind_powers:BTreeMap::new(),
-            ardent_learning:BTreeMap::new(),
-            ardent_mantles:BTreeMap::new(),
-            ardent_powers:BTreeMap::new(),
-            magic_skill_reconciliations:Vec::new(),
-            ardent_priority:BTreeMap::new(),
+            divine_mind_patron: None,
+            divine_mind_mantles: BTreeMap::new(),
+            divine_mind_powers: BTreeMap::new(),
+            ardent_learning: BTreeMap::new(),
+            ardent_mantles: BTreeMap::new(),
+            ardent_powers: BTreeMap::new(),
+            magic_skill_reconciliations: Vec::new(),
+            ardent_priority: BTreeMap::new(),
             domains: Vec::new(),
             deity_domains: Vec::new(),
         }
@@ -383,17 +391,21 @@ impl CharacterDraft {
             s.name.eq_ignore_ascii_case(spell)
                 && s.class_id
                     .as_deref()
-                    .is_some_and(|id| class_ids_match(id,track))
+                    .is_some_and(|id| class_ids_match(id, track))
         };
-        let mut explicit=false;
-        let mut copies=0u32;
+        let mut explicit = false;
+        let mut copies = 0u32;
         for prep in self.preparations.iter().filter(matches) {
-            explicit=true;
-            copies=copies.checked_add(prep.times_memorized).ok_or("Preparation count overflow")?;
+            explicit = true;
+            copies = copies
+                .checked_add(prep.times_memorized)
+                .ok_or("Preparation count overflow")?;
         }
         // Even zero explicit preparations override legacy knowledge entries.
         // Every matching row contributes; row order cannot change availability.
-        if explicit {return Ok(copies);}
+        if explicit {
+            return Ok(copies);
+        }
         self.spells
             .iter()
             .filter(matches)
@@ -403,17 +415,29 @@ impl CharacterDraft {
 }
 
 /// CPsi patron identity is separate from another class's deity/domain track.
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DivineMindPatron {
-    pub deity:String,pub deity_alignment:String,pub character_alignment:String,
-    pub character_level:u32,pub source:String,
+    pub deity: String,
+    pub deity_alignment: String,
+    pub character_alignment: String,
+    pub character_level: u32,
+    pub source: String,
 }
 
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
-pub struct DivineMindMantle {pub mantle:String,pub deity:String,pub character_level:u32,pub source:String}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DivineMindMantle {
+    pub mantle: String,
+    pub deity: String,
+    pub character_level: u32,
+    pub source: String,
+}
 
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DivineMindPower {
-    pub power:String,pub mantle:String,pub power_level:u32,
-    pub acquisition_class_level:u32,pub character_level:u32,pub source:String,
+    pub power: String,
+    pub mantle: String,
+    pub power_level: u32,
+    pub acquisition_class_level: u32,
+    pub character_level: u32,
+    pub source: String,
 }

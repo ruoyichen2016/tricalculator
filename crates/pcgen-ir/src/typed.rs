@@ -1113,8 +1113,9 @@ fn parse_equipment(record: &RawRecord) -> EquipmentDefinition {
     equipment.armor_check_penalty = tag(record, "ACCHECK")
         .and_then(|value| value.parse().ok())
         .unwrap_or(0);
-    equipment.arcane_failure_percent=tag(record,"SPELLFAILURE")
-        .and_then(|value|value.parse::<u32>().ok()).filter(|value|*value<=100);
+    equipment.arcane_failure_percent = tag(record, "SPELLFAILURE")
+        .and_then(|value| value.parse::<u32>().ok())
+        .filter(|value| *value <= 100);
     equipment.type_tags = type_tags(record);
     equipment.damage = tag(record, "DAMAGE").map(str::to_string);
     equipment.crit_mult = tag(record, "CRITMULT").map(str::to_string);

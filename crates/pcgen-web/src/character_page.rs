@@ -38,7 +38,11 @@ pub(super) async fn page(
             let (probes, regular): (Vec<_>, Vec<_>) =
                 items.into_iter().partition(|item| is_probe(&item.id));
             if !regular.is_empty() {
-                let _ = write!(out, "<h3>Saved characters ({})</h3><div class=\"directory-grid\">", regular.len());
+                let _ = write!(
+                    out,
+                    "<h3>Saved characters ({})</h3><div class=\"directory-grid\">",
+                    regular.len()
+                );
                 for item in &regular {
                     let classes = if item.class_ids.is_empty() {
                         "No class levels".to_string()
@@ -172,11 +176,7 @@ pub(super) async fn page(
                     },
                     "/class-play",
                 ),
-                (
-                    "Spellcasting",
-                    track_label,
-                    "/spellcasting",
-                ),
+                ("Spellcasting", track_label, "/spellcasting"),
             ] {
                 ui::metric(
                     &mut out,
@@ -390,7 +390,12 @@ pub(super) async fn page(
                 out.push_str("<h3>Recorded choices</h3><ul>");
                 for (k, v) in &d.choices {
                     let pretty_key = k.replace('.', " · ");
-                    let _ = write!(out, "<li><strong>{}</strong>: {}</li>", escape(&pretty_key), escape(v));
+                    let _ = write!(
+                        out,
+                        "<li><strong>{}</strong>: {}</li>",
+                        escape(&pretty_key),
+                        escape(v)
+                    );
                 }
                 out.push_str("</ul>");
             }

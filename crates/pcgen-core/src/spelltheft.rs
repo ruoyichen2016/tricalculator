@@ -1,157 +1,259 @@
 //! Independent spell-resource identities for Complete Adventurer spell theft.
-use serde::{Serialize,Deserialize};
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TheftSpell {
     /// Original casting track, retained through theft and absorption.
     #[serde(default)]
-    pub source_class:Option<String>,
-    pub spell:String,pub level:u32,pub caster_level:u32,pub save_dc:i32,
-    pub arcane:bool,pub prepared_metamagic:Vec<String>,
+    pub source_class: Option<String>,
+    pub spell: String,
+    pub level: u32,
+    pub caster_level: u32,
+    pub save_dc: i32,
+    pub arcane: bool,
+    pub prepared_metamagic: Vec<String>,
 }
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
-#[serde(tag="kind",rename_all="snake_case")]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum SpellResources {
-    Prepared {spells:BTreeMap<String,TheftSpell>},
-    Spontaneous {known:BTreeMap<String,TheftSpell>,slots:BTreeMap<u32,u32>,blocked_until:BTreeMap<String,u64>},
+    Prepared {
+        spells: BTreeMap<String, TheftSpell>,
+    },
+    Spontaneous {
+        known: BTreeMap<String, TheftSpell>,
+        slots: BTreeMap<u32, u32>,
+        blocked_until: BTreeMap<String, u64>,
+    },
 }
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
-pub struct CasterLedger {pub source:String,pub resources:SpellResources}
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
-pub struct StolenSpell {pub owner:String,pub spell:TheftSpell,pub stolen_at:u64,pub expires:u64}
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CasterLedger {
+    pub source: String,
+    pub resources: SpellResources,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StolenSpell {
+    pub owner: String,
+    pub spell: TheftSpell,
+    pub stolen_at: u64,
+    pub expires: u64,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ExternalSpellAttempt {
-    pub actor:String,pub resource:String,pub spell:TheftSpell,
-    pub seconds:u64,pub succeeded:bool,
+    pub actor: String,
+    pub resource: String,
+    pub spell: TheftSpell,
+    pub seconds: u64,
+    pub succeeded: bool,
 }
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
-pub struct SpellthiefReplacement {pub old_spell:String,pub new_spell:String,pub level:u32}
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
-pub struct EnergyResistanceTheft {pub target:String,pub energy:crate::magic::Energy,pub amount:u32,pub expires:u64,pub source:String}
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
-pub struct StealEnergyAttack {pub target:String,pub energy:Option<crate::magic::Energy>,pub random_roll:Option<u32>,pub source:String,pub source_expires:Option<u64>}
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
-pub struct SpellResistanceTheft {pub target:String,pub original:u32,pub gained:u32,pub expires:u64,pub source:String}
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
-pub struct StealSpellResistanceAttack {pub target:String,pub source:String,pub source_expires:Option<u64>}
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
-pub struct AbsorbSpellRequest {pub spell_level:u32,pub arcane:bool,pub targeted_not_area:bool,pub die:u32,pub discard:Vec<String>}
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
-pub struct ImmediateAbsorption {pub spell_id:String,pub available_revision:u64}
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SpellthiefReplacement {
+    pub old_spell: String,
+    pub new_spell: String,
+    pub level: u32,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EnergyResistanceTheft {
+    pub target: String,
+    pub energy: crate::magic::Energy,
+    pub amount: u32,
+    pub expires: u64,
+    pub source: String,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StealEnergyAttack {
+    pub target: String,
+    pub energy: Option<crate::magic::Energy>,
+    pub random_roll: Option<u32>,
+    pub source: String,
+    pub source_expires: Option<u64>,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SpellResistanceTheft {
+    pub target: String,
+    pub original: u32,
+    pub gained: u32,
+    pub expires: u64,
+    pub source: String,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StealSpellResistanceAttack {
+    pub target: String,
+    pub source: String,
+    pub source_expires: Option<u64>,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AbsorbSpellRequest {
+    pub spell_level: u32,
+    pub arcane: bool,
+    pub targeted_not_area: bool,
+    pub die: u32,
+    pub discard: Vec<String>,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ImmediateAbsorption {
+    pub spell_id: String,
+    pub available_revision: u64,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StolenSpellEffect {
-    pub target:String,pub casting:String,pub returns_at:u64,pub gained:bool,
-    pub original:std::collections::BTreeMap<String,crate::combat::ActiveSpell>,
-    pub borrowed_keys:std::collections::BTreeMap<String,String>,
+    pub target: String,
+    pub casting: String,
+    pub returns_at: u64,
+    pub gained: bool,
+    pub original: std::collections::BTreeMap<String, crate::combat::ActiveSpell>,
+    pub borrowed_keys: std::collections::BTreeMap<String, String>,
     #[serde(default)]
-    pub original_stench:std::collections::BTreeMap<String,crate::combat::StenchAura>,
+    pub original_stench: std::collections::BTreeMap<String, crate::combat::StenchAura>,
     #[serde(default)]
-    pub stench_exposures:std::collections::BTreeMap<String,crate::combat::StenchExposure>,
+    pub stench_exposures: std::collections::BTreeMap<String, crate::combat::StenchExposure>,
 }
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
-pub struct StealSpellEffectAttack {pub target:String,pub casting:String,pub random_roll:Option<u32>,pub can_affect_self:bool,pub dispelable:bool}
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StealSpellEffectAttack {
+    pub target: String,
+    pub casting: String,
+    pub random_roll: Option<u32>,
+    pub can_affect_self: bool,
+    pub dispelable: bool,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StealSpellLikeAttack {
-    pub target:String,pub ability_id:String,pub random_roll:Option<u32>,
+    pub target: String,
+    pub ability_id: String,
+    pub random_roll: Option<u32>,
     /// Dragon 353: spend the newly stolen use immediately instead of retaining it.
     #[serde(default)]
-    pub consume:Option<SpelleaterConsumption>,
+    pub consume: Option<SpelleaterConsumption>,
 }
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
-pub struct SpellLikeActivationInjury {pub hit_id:String,pub die:u32}
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SpellLikeActivationInjury {
+    pub hit_id: String,
+    pub die: u32,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SpellLikeEnvironmentCheck {
-    pub kind:crate::tactics::DetectionEnvironment,
-    pub die:u32,
-    pub source:String,
-    pub actual_during_activation:bool,
+    pub kind: crate::tactics::DetectionEnvironment,
+    pub die: u32,
+    pub source: String,
+    pub actual_during_activation: bool,
     #[serde(default)]
-    pub spell:Option<SpellLikeDistractionSource>,
+    pub spell: Option<SpellLikeDistractionSource>,
 }
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
-pub struct SpellLikeDistractionSource {pub casting:String,pub round:u32}
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SpellLikeDistractionSource {
+    pub casting: String,
+    pub round: u32,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SpellLikeSource {
-    pub source:String,pub spell:String,pub spell_level:u32,pub caster_level:u32,pub save_dc:i32,
-    pub remaining:Option<u32>,pub currently_available:bool,pub action:crate::magic::SpellCastingTime,
+    pub source: String,
+    pub spell: String,
+    pub spell_level: u32,
+    pub caster_level: u32,
+    pub save_dc: i32,
+    pub remaining: Option<u32>,
+    pub currently_available: bool,
+    pub action: crate::magic::SpellCastingTime,
 }
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SpellLikeOwnerSnapshot {
-    pub seconds:u64,
-    pub body:crate::class_play::TargetBody,
-    pub creature_type:String,
-    pub incorporeal:bool,
-    pub spirit:Option<bool>,
+    pub seconds: u64,
+    pub body: crate::class_play::TargetBody,
+    pub creature_type: String,
+    pub incorporeal: bool,
+    pub spirit: Option<bool>,
 }
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StolenSpellLike {
     #[serde(default)]
-    pub owner_snapshot:Option<SpellLikeOwnerSnapshot>,
-    pub owner:String,
+    pub owner_snapshot: Option<SpellLikeOwnerSnapshot>,
+    pub owner: String,
     #[serde(default)]
-    pub owner_creature_type:String,
-    pub ability_id:String,pub ability:SpellLikeSource,pub expires:u64,
+    pub owner_creature_type: String,
+    pub ability_id: String,
+    pub ability: SpellLikeSource,
+    pub expires: u64,
 }
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StealSpellAttack {
-    pub target:String,pub requested:String,pub random_roll:Option<u32>,pub discard:Vec<String>,
+    pub target: String,
+    pub requested: String,
+    pub random_roll: Option<u32>,
+    pub discard: Vec<String>,
     /// Immediate Spelleater consumption does not occupy stolen-spell storage.
     #[serde(default)]
-    pub consume:Option<SpelleaterConsumption>,
+    pub consume: Option<SpelleaterConsumption>,
 }
-#[derive(Debug,Clone,Serialize,Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StolenSpellCast {
     #[serde(default)]
-    pub immediate_absorption:bool,
-    pub subsequent_turn:bool,pub action_available:bool,pub components_available:bool,
-    pub armor_failure:u32,pub shield_failure:u32,
-    pub failure_die:Option<u32>,pub deaf_die:Option<u32>,
-    pub defensive_die:Option<u32>,
+    pub immediate_absorption: bool,
+    pub subsequent_turn: bool,
+    pub action_available: bool,
+    pub components_available: bool,
+    pub armor_failure: u32,
+    pub shield_failure: u32,
+    pub failure_die: Option<u32>,
+    pub deaf_die: Option<u32>,
+    pub defensive_die: Option<u32>,
 }
 
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ExternalRangedDelivery {
-    pub target:String,pub hit:bool,pub path:crate::class_play::TargetPath,
+    pub target: String,
+    pub hit: bool,
+    pub path: crate::class_play::TargetPath,
 }
 
 /// Original Dragon 353 options, independently identified before activation logic.
-#[derive(Debug,Clone,Copy,PartialEq,Eq,PartialOrd,Ord,Serialize,Deserialize)]
-#[serde(rename_all="snake_case")]
-pub enum SpellthiefSubstitution {CursedBlow,HamperMagic,Spelleater,Spellskill,Trickster}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SpellthiefSubstitution {
+    CursedBlow,
+    HamperMagic,
+    Spelleater,
+    Spellskill,
+    Trickster,
+}
 impl SpellthiefSubstitution {
-    pub fn name(self)->&'static str {
+    pub fn name(self) -> &'static str {
         match self {
-            Self::CursedBlow=>"Cursed Blow",
-            Self::HamperMagic=>"Hamper Magic",
-            Self::Spelleater=>"Spelleater",
-            Self::Spellskill=>"Spellskill",
-            Self::Trickster=>"Trickster",
+            Self::CursedBlow => "Cursed Blow",
+            Self::HamperMagic => "Hamper Magic",
+            Self::Spelleater => "Spelleater",
+            Self::Spellskill => "Spellskill",
+            Self::Trickster => "Trickster",
         }
     }
     /// Replacement collisions established by the original article's lost features.
     /// This does not authorize selecting an otherwise unimplemented option.
-    pub fn conflicts_with(self,other:Self)->bool {
+    pub fn conflicts_with(self, other: Self) -> bool {
         use SpellthiefSubstitution::*;
-        matches!((self,other),(Trickster,Spellskill)|(Spellskill,Trickster)|(Trickster,CursedBlow)|(CursedBlow,Trickster))
+        matches!(
+            (self, other),
+            (Trickster, Spellskill)
+                | (Spellskill, Trickster)
+                | (Trickster, CursedBlow)
+                | (CursedBlow, Trickster)
+        )
     }
 }
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SpellthiefSubstitutionDefinition {
-    pub option:SpellthiefSubstitution,
-    pub selection_level:u32,
-    pub printed_pages:Vec<u32>,
-    pub replaced_rules:Vec<String>,
-    pub rule_summary:String,
-    pub unresolved_rules:Vec<String>,
-    pub source_url:String,
-    pub source_title:String,
-    pub source_author:String,
-    pub source_issue:u32,
+    pub option: SpellthiefSubstitution,
+    pub selection_level: u32,
+    pub printed_pages: Vec<u32>,
+    pub replaced_rules: Vec<String>,
+    pub rule_summary: String,
+    pub unresolved_rules: Vec<String>,
+    pub source_url: String,
+    pub source_title: String,
+    pub source_author: String,
+    pub source_issue: u32,
 }
 /// Source records only: their presence grants no variant or changes to a draft.
-pub fn dragon_353_substitutions()->Vec<SpellthiefSubstitutionDefinition> {
+pub fn dragon_353_substitutions() -> Vec<SpellthiefSubstitutionDefinition> {
     use SpellthiefSubstitution::*;
-    let source="https://archive.org/details/DragonMagazine260_201801/DragonMagazine353/";
+    let source = "https://archive.org/details/DragonMagazine260_201801/DragonMagazine353/";
     [
         (CursedBlow,5,vec![84,85],vec!["The Spellthief Sneak Attack increase at level 5; subsequent Spellthief Sneak Attack stays one die lower"],
             "A damaging Sneak Attack may spend a spell slot up to level 4 as a free action for a nonstacking attack/save/skill penalty. Duration uses Spellthief rounds; Will DC uses Charisma and caster level, bypassing SR.",
@@ -175,58 +277,81 @@ pub fn dragon_353_substitutions()->Vec<SpellthiefSubstitutionDefinition> {
     }).collect()
 }
 
-#[derive(Debug,Clone,Copy,PartialEq,Eq,Serialize,Deserialize)]
-#[serde(rename_all="snake_case")]
-pub enum SpelleaterRemedy {NeutralizePoison,RemoveDisease}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SpelleaterRemedy {
+    NeutralizePoison,
+    RemoveDisease,
+}
 
 /// Dragon 353 p.85: a disposition of stolen energy, not a new casting track.
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
-#[serde(tag="kind",rename_all="snake_case")]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum SpelleaterConsumption {
     Healing,
     NeutralizePoison,
     RemoveDisease,
     Restoration {
         #[serde(default)]
-        drained_ability:Option<String>,
+        drained_ability: Option<String>,
         #[serde(default)]
-        other_components_resolved:bool,
+        other_components_resolved: bool,
     },
 }
 
-#[derive(Debug,Clone,Copy,PartialEq,Eq,Serialize,Deserialize)]
-#[serde(rename_all="snake_case")]
-pub enum SpellskillPair {Stealth,Mechanisms,Observation,Acrobatics}
-impl SpellskillPair {
-    pub fn minimum_level(self)->u32 {match self {Self::Stealth=>4,Self::Mechanisms=>8,Self::Observation=>11,Self::Acrobatics=>14}}
-    pub fn skills(self)->[&'static str;2] {match self {
-        Self::Stealth=>["Hide","Move Silently"],Self::Mechanisms=>["Disable Device","Open Lock"],
-        Self::Observation=>["Search","Spot"],Self::Acrobatics=>["Jump","Tumble"],
-    }}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SpellskillPair {
+    Stealth,
+    Mechanisms,
+    Observation,
+    Acrobatics,
 }
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+impl SpellskillPair {
+    pub fn minimum_level(self) -> u32 {
+        match self {
+            Self::Stealth => 4,
+            Self::Mechanisms => 8,
+            Self::Observation => 11,
+            Self::Acrobatics => 14,
+        }
+    }
+    pub fn skills(self) -> [&'static str; 2] {
+        match self {
+            Self::Stealth => ["Hide", "Move Silently"],
+            Self::Mechanisms => ["Disable Device", "Open Lock"],
+            Self::Observation => ["Search", "Spot"],
+            Self::Acrobatics => ["Jump", "Tumble"],
+        }
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SpellskillEffect {
-    pub pair:SpellskillPair,
-    pub bonus:u32,
-    pub expires:u64,
+    pub pair: SpellskillPair,
+    pub bonus: u32,
+    pub expires: u64,
     /// The article does not specify an activation action or ability type.
-    pub activation_source:String,
+    pub activation_source: String,
     #[serde(default)]
-    pub activation_action:SpellskillActivationAction,
+    pub activation_action: SpellskillActivationAction,
     /// Absent on older records whose exact activation second was not retained.
     #[serde(default)]
-    pub started:Option<u64>,
+    pub started: Option<u64>,
     #[serde(default)]
-    pub suppression_changes:Vec<SpellskillSuppressionChange>,
+    pub suppression_changes: Vec<SpellskillSuppressionChange>,
 }
 impl SpellskillEffect {
-    pub fn suppressed(&self)->bool {self.suppression_changes.last().is_some_and(|change|change.suppressed)}
+    pub fn suppressed(&self) -> bool {
+        self.suppression_changes
+            .last()
+            .is_some_and(|change| change.suppressed)
+    }
 }
 
 /// A separately sourced ruling, not an action assigned by Dragon #353.
 /// ExternallyResolved records a completed activation without charging twice.
-#[derive(Debug,Clone,Copy,Default,PartialEq,Eq,Serialize,Deserialize)]
-#[serde(rename_all="snake_case")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum SpellskillActivationAction {
     #[default]
     ExternallyResolved,
@@ -238,67 +363,67 @@ pub enum SpellskillActivationAction {
     FullRound,
 }
 
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SpellskillSuppressionChange {
-    pub seconds:u64,
-    pub suppressed:bool,
-    pub source:String,
+    pub seconds: u64,
+    pub suppressed: bool,
+    pub source: String,
 }
 
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct HamperMagicAttack {
-    pub target:String,
-    pub dice_forgone:u32,
-    pub will_die:u32,
+    pub target: String,
+    pub dice_forgone: u32,
+    pub will_die: u32,
     /// Legacy input retained for saved declarations; resolution derives the
     /// actual target bonus from the registered encounter defenses.
     #[serde(default)]
-    pub will_bonus:i32,
+    pub will_bonus: i32,
     /// Explicit external adjudication of article-silent SR/type interactions.
-    pub adjudication:String,
+    pub adjudication: String,
 }
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct HamperMagicEffect {
-    pub caster_level_reduction:u32,
-    pub supernatural_blocked:bool,
-    pub expires:u64,
-    pub adjudication:String,
+    pub caster_level_reduction: u32,
+    pub supernatural_blocked: bool,
+    pub expires: u64,
+    pub adjudication: String,
 }
 
 /// A native damaging Sneak Attack, not a caller-declared hit.
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CursedBlowOpportunity {
-    pub target:String,
-    pub seconds:u64,
-    pub sneak_damage:i64,
-    pub physical_damage:i64,
+    pub target: String,
+    pub seconds: u64,
+    pub sneak_damage: i64,
+    pub physical_damage: i64,
     /// Only the immediately resulting state can complete this free-action rider.
-    pub available_revision:u64,
+    pub available_revision: u64,
 }
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CursedBlowEffect {
-    pub target:String,
-    pub penalty:u32,
-    pub expires:u64,
-    pub saved:bool,
-    pub dc:i64,
-    pub adjudication:String,
+    pub target: String,
+    pub penalty: u32,
+    pub expires: u64,
+    pub saved: bool,
+    pub dc: i64,
+    pub adjudication: String,
 }
 
 /// Captures the source baseline and the recipient's new-casting reduction.
 /// Later Hamper Magic changes do not rewrite this already-created effect.
-#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TransferredCastingLevel {
-    pub resource:String,
-    pub owner:String,
-    pub donor_spell:String,
-    pub donor_caster_level:u32,
+    pub resource: String,
+    pub owner: String,
+    pub donor_spell: String,
+    pub donor_caster_level: u32,
     /// Actual actor attempting the new use, even for original-possessor SLAs.
-    pub actor:String,
+    pub actor: String,
     /// Donor CL for direct use; self's pre-reduction own CL for conversion.
-    pub base_caster_level:i32,
-    pub effective_caster_level:i32,
-    pub seconds:u64,
-    pub hamper_magic:Option<HamperMagicEffect>,
-    pub converted_own_spell:bool,
+    pub base_caster_level: i32,
+    pub effective_caster_level: i32,
+    pub seconds: u64,
+    pub hamper_magic: Option<HamperMagicEffect>,
+    pub converted_own_spell: bool,
 }

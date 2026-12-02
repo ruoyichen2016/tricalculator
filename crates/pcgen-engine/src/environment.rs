@@ -4,79 +4,204 @@ use crate::{class_play::PlayResult, CharacterDraft, Engine};
 impl Engine {
     /// Actual water only. Sand, smoke, vacuum and other air denial do not use
     /// the Draconic Adaptation's underwater-breathing exception.
-    pub fn resolve_submerged_breath_check(&self,d:&CharacterDraft,target:&str,die:Option<u32>,difficulty:Option<u32>,endurance:Option<pcgen_core::environment::ExternalEnduranceTreatment>,source:&str)->Result<PlayResult,String> {
-        let actor=d.class_play.actors.get(target).ok_or("Register the submerged recipient")?;
-        if actor.dead {return Err("A dead or destroyed creature cannot make a living breath check".into());}
-        if self.draconic_adaptation_for(d,target)==Some(pcgen_core::dragon_aura::DraconicAdaptation::UnderwaterBreathing) {
+    pub fn resolve_submerged_breath_check(
+        &self,
+        d: &CharacterDraft,
+        target: &str,
+        die: Option<u32>,
+        difficulty: Option<u32>,
+        endurance: Option<pcgen_core::environment::ExternalEnduranceTreatment>,
+        source: &str,
+    ) -> Result<PlayResult, String> {
+        let actor = d
+            .class_play
+            .actors
+            .get(target)
+            .ok_or("Register the submerged recipient")?;
+        if actor.dead {
+            return Err("A dead or destroyed creature cannot make a living breath check".into());
+        }
+        if self.draconic_adaptation_for(d, target)
+            == Some(pcgen_core::dragon_aura::DraconicAdaptation::UnderwaterBreathing)
+        {
             return crate::feature_resolution::finish(d.class_play.clone(),true,vec![format!("{target}: continuous extraordinary underwater breathing applies; no underwater breath-holding check or drowning from inability to breathe water. No action, concentration, spell slot or daily use. This does not grant a swim speed, pressure/cold immunity, or air in smoke/vacuum; prior drowning injury is not healed.")]);
         }
-        let die=die.filter(|die|(1..=20).contains(die)).ok_or("Unprotected underwater exposure requires a Constitution d20 from 1 to 20")?;
-        let difficulty=difficulty.ok_or("Supply the current drowning Constitution-check DC, including previous-round increases")?;
-        let mut state=d.class_play.clone();
-        let mut facts=crate::weaken_heart::trigger_attempt(&mut state,target,&format!("submerged-breath:{}:{target}",d.class_play.revision),source)?;
-        let mut context=d.clone();context.class_play=state.clone();
-        if target=="self" {
-            let result=self.resolve_environmental_check(&context,&pcgen_core::environment::EnvironmentalCheckRequest {situation:pcgen_core::environment::EnduranceSituation::HoldBreath,die,difficulty})?;
+        let die = die
+            .filter(|die| (1..=20).contains(die))
+            .ok_or("Unprotected underwater exposure requires a Constitution d20 from 1 to 20")?;
+        let difficulty = difficulty.ok_or(
+            "Supply the current drowning Constitution-check DC, including previous-round increases",
+        )?;
+        let mut state = d.class_play.clone();
+        let mut facts = crate::weaken_heart::trigger_attempt(
+            &mut state,
+            target,
+            &format!("submerged-breath:{}:{target}", d.class_play.revision),
+            source,
+        )?;
+        let mut context = d.clone();
+        context.class_play = state.clone();
+        if target == "self" {
+            let result = self.resolve_environmental_check(
+                &context,
+                &pcgen_core::environment::EnvironmentalCheckRequest {
+                    situation: pcgen_core::environment::EnduranceSituation::HoldBreath,
+                    die,
+                    difficulty,
+                },
+            )?;
             facts.push(format!("Self underwater breath holding: Constitution check {die}, base {:+}, Endurance {:+}, total {}, DC {difficulty}, success {}. No natural-1/20 automatic save result. Breath reserve, round increases and drowning HP/death stages remain separate.",result.base_bonus,result.endurance_bonus,result.total,result.success));
-            return crate::feature_resolution::finish(state,result.success,facts);
+            return crate::feature_resolution::finish(state, result.success, facts);
         }
-        if !matches!(actor.body,pcgen_core::class_play::TargetBody::Living|pcgen_core::class_play::TargetBody::LivingConstruct) {return Err("Resolve this body's breathing requirement separately".into());}
-        if source.trim().is_empty() || source.len()>1000 {return Err("Identify the external recipient's breath/Endurance source".into());}
-        let endurance=endurance.ok_or("Record whether the external recipient has Endurance")?;
-        if endurance==pcgen_core::environment::ExternalEnduranceTreatment::AlreadyIncluded {return Err("This check derives from a Constitution score, not a recorded save bonus; choose absent or add the Endurance feat bonus".into());}
-        let extra=if endurance==pcgen_core::environment::ExternalEnduranceTreatment::AddFeatBonus {4} else {0};
-        let constitution=crate::necromancy::score_for_character(&context,target,"CON")?;
-        let penalty=crate::necromancy::negative_levels(&state,target)
-            +crate::combat::ability_check_condition_penalty(&state,target);
-        let bonus=(constitution-10).div_euclid(2)-penalty+extra;
-        let total=i64::from(die)+i64::from(bonus);let success=total>=i64::from(difficulty);
+        if !matches!(
+            actor.body,
+            pcgen_core::class_play::TargetBody::Living
+                | pcgen_core::class_play::TargetBody::LivingConstruct
+        ) {
+            return Err("Resolve this body's breathing requirement separately".into());
+        }
+        if source.trim().is_empty() || source.len() > 1000 {
+            return Err("Identify the external recipient's breath/Endurance source".into());
+        }
+        let endurance = endurance.ok_or("Record whether the external recipient has Endurance")?;
+        if endurance == pcgen_core::environment::ExternalEnduranceTreatment::AlreadyIncluded {
+            return Err("This check derives from a Constitution score, not a recorded save bonus; choose absent or add the Endurance feat bonus".into());
+        }
+        let extra =
+            if endurance == pcgen_core::environment::ExternalEnduranceTreatment::AddFeatBonus {
+                4
+            } else {
+                0
+            };
+        let constitution = crate::necromancy::score_for_character(&context, target, "CON")?;
+        let penalty = crate::necromancy::negative_levels(&state, target)
+            + crate::combat::ability_check_condition_penalty(&state, target);
+        let bonus = (constitution - 10).div_euclid(2) - penalty + extra;
+        let total = i64::from(die) + i64::from(bonus);
+        let success = total >= i64::from(difficulty);
         facts.push(format!("{target}: underwater Constitution check {die}{bonus:+}={total} vs DC {difficulty}, success {success}; Endurance {extra}, source {source}. This is an ability check, not a Fortitude save. Breath reserve, exposure rounds and drowning stages require separate resolution."));
-        crate::feature_resolution::finish(state,success,facts)
+        crate::feature_resolution::finish(state, success, facts)
     }
-    pub fn resolve_ambient_temperature_exposure_on(&self,d:&CharacterDraft,target:&str,temperature_fahrenheit:i32,die:Option<u32>,difficulty:Option<u32>,endurance:Option<pcgen_core::environment::ExternalEnduranceTreatment>,source:&str)->Result<PlayResult,String> {
-        if target=="self" {return self.resolve_ambient_temperature_exposure(d,temperature_fahrenheit,die,difficulty);}
-        let actor=d.class_play.actors.get(target).ok_or("Register the exposed recipient")?;
-        if actor.dead {return Err("A dead or destroyed actor cannot resolve living exposure".into());}
-        if self.draconic_endure_elements_protects_target(d,target,temperature_fahrenheit) {
+    pub fn resolve_ambient_temperature_exposure_on(
+        &self,
+        d: &CharacterDraft,
+        target: &str,
+        temperature_fahrenheit: i32,
+        die: Option<u32>,
+        difficulty: Option<u32>,
+        endurance: Option<pcgen_core::environment::ExternalEnduranceTreatment>,
+        source: &str,
+    ) -> Result<PlayResult, String> {
+        if target == "self" {
+            return self.resolve_ambient_temperature_exposure(
+                d,
+                temperature_fahrenheit,
+                die,
+                difficulty,
+            );
+        }
+        let actor = d
+            .class_play
+            .actors
+            .get(target)
+            .ok_or("Register the exposed recipient")?;
+        if actor.dead {
+            return Err("A dead or destroyed actor cannot resolve living exposure".into());
+        }
+        if self.draconic_endure_elements_protects_target(d, target, temperature_fahrenheit) {
             return crate::feature_resolution::finish(d.class_play.clone(),true,vec![format!("{target}: ambient exposure {temperature_fahrenheit} F; active shared Endure Elements protects recipient and equipment, no Fortitude save or ambient temperature harm within -50 to 140 F. Its own defense result, expiry, dispel and suppression state apply; self's protection is not borrowed. Existing injuries, energy damage, smoke and lack of air are unchanged.")]);
         }
-        if !matches!(actor.body,pcgen_core::class_play::TargetBody::Living|pcgen_core::class_play::TargetBody::LivingConstruct) {return Err("Resolve this body's environmental immunities separately; ordinary living exposure is not inferred".into());}
-        if source.trim().is_empty() || source.len()>1000 {return Err("Identify the external recipient's environmental/Endurance adjudication source".into());}
+        if !matches!(
+            actor.body,
+            pcgen_core::class_play::TargetBody::Living
+                | pcgen_core::class_play::TargetBody::LivingConstruct
+        ) {
+            return Err("Resolve this body's environmental immunities separately; ordinary living exposure is not inferred".into());
+        }
+        if source.trim().is_empty() || source.len() > 1000 {
+            return Err(
+                "Identify the external recipient's environmental/Endurance adjudication source"
+                    .into(),
+            );
+        }
         let endurance=endurance.ok_or("Specify whether Endurance is absent, included in the recorded bonus, or adds its feat bonus")?;
-        let extra=if endurance==pcgen_core::environment::ExternalEnduranceTreatment::AddFeatBonus {4} else {0};
-        let roll=die.filter(|die|(1..=20).contains(die)).ok_or("Supply the recipient's Fortitude d20 from 1 to 20")?;
-        let dc=difficulty.ok_or("Supply the actual exposure difficulty")?;
-        let base=crate::feature_resolution::save_bonus(d,target,pcgen_core::magic::SaveKind::Fortitude)?;
-        let bonus=base.checked_add(extra).ok_or("Environmental save bonus overflow")?;
-        let success=crate::feature_resolution::saving_throw_succeeds(d,target,roll,bonus,i64::from(dc));
+        let extra =
+            if endurance == pcgen_core::environment::ExternalEnduranceTreatment::AddFeatBonus {
+                4
+            } else {
+                0
+            };
+        let roll = die
+            .filter(|die| (1..=20).contains(die))
+            .ok_or("Supply the recipient's Fortitude d20 from 1 to 20")?;
+        let dc = difficulty.ok_or("Supply the actual exposure difficulty")?;
+        let base = crate::feature_resolution::save_bonus(
+            d,
+            target,
+            pcgen_core::magic::SaveKind::Fortitude,
+        )?;
+        let bonus = base
+            .checked_add(extra)
+            .ok_or("Environmental save bonus overflow")?;
+        let success =
+            crate::feature_resolution::saving_throw_succeeds(d, target, roll, bonus, i64::from(dc));
         crate::feature_resolution::finish(d.class_play.clone(),success,vec![format!("{target}: ambient exposure {temperature_fahrenheit} F, no applicable shared Endure Elements protection; Fortitude {roll}+{base}, additional Endurance {extra}, DC {dc}, success {success}. Endurance treatment {endurance:?}; source {source}. Uses recipient saves/conditions, not the shaman's feats or statistics. Resolve hazard damage/fatigue and elapsed exposure separately.")])
     }
     /// Ordinary ambient heat/cold only; energy attacks and other hazards retain
     /// their independent mitigation and damage paths.
-    pub fn resolve_ambient_temperature_exposure(&self,d:&CharacterDraft,temperature_fahrenheit:i32,die:Option<u32>,difficulty:Option<u32>)->Result<PlayResult,String> {
-        let actor=d.class_play.actors.get("self").ok_or("Register self")?;
-        if actor.dead {return Err("A dead or destroyed actor cannot resolve living exposure".into());}
-        if self.draconic_endure_elements_protects(d,temperature_fahrenheit) {
+    pub fn resolve_ambient_temperature_exposure(
+        &self,
+        d: &CharacterDraft,
+        temperature_fahrenheit: i32,
+        die: Option<u32>,
+        difficulty: Option<u32>,
+    ) -> Result<PlayResult, String> {
+        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        if actor.dead {
+            return Err("A dead or destroyed actor cannot resolve living exposure".into());
+        }
+        if self.draconic_endure_elements_protects(d, temperature_fahrenheit) {
             return crate::feature_resolution::finish(d.class_play.clone(),true,vec![format!("Ambient exposure {temperature_fahrenheit} F: active Endure Elements protects self and equipment; no Fortitude save or ambient heat/cold harm within -50 to 140 F. No d20, action, spell slot or additional activation spent. This does not protect against fire/cold energy damage, smoke or lack of air; existing injury is not healed.")]);
         }
-        let result=self.resolve_environmental_check(d,&pcgen_core::environment::EnvironmentalCheckRequest {
-            situation:pcgen_core::environment::EnduranceSituation::HeatOrColdNonlethal,
-            die:die.ok_or("Unprotected exposure requires its Fortitude d20")?,
-            difficulty:difficulty.ok_or("Supply the actual hazard's difficulty")?,
-        })?;
+        let result = self.resolve_environmental_check(
+            d,
+            &pcgen_core::environment::EnvironmentalCheckRequest {
+                situation: pcgen_core::environment::EnduranceSituation::HeatOrColdNonlethal,
+                die: die.ok_or("Unprotected exposure requires its Fortitude d20")?,
+                difficulty: difficulty.ok_or("Supply the actual hazard's difficulty")?,
+            },
+        )?;
         crate::feature_resolution::finish(d.class_play.clone(),result.success,vec![format!("Ambient exposure {temperature_fahrenheit} F: no active applicable Endure Elements source; Fortitude base {:+}, Endurance {:+}, total {}, success {}. Resolve hazard-specific damage/fatigue and elapsed exposure separately.",result.base_bonus,result.endurance_bonus,result.total,result.success)])
     }
     /// Commit an actual check; numeric previews do not trigger consequences.
-    pub fn resolve_actual_environmental_check(&self,d:&CharacterDraft,request:&pcgen_core::environment::EnvironmentalCheckRequest,source:&str)->Result<PlayResult,String> {
-        if source.trim().is_empty() || source.len()>4000 {return Err("Record the actual environmental exposure and check circumstances".into());}
-        let mut state=d.class_play.clone();let mut facts=Vec::new();
-        if !matches!(request.situation,pcgen_core::environment::EnduranceSituation::HeatOrColdNonlethal|pcgen_core::environment::EnduranceSituation::SuffocationDamage) {
-            facts.extend(crate::weaken_heart::trigger_attempt(&mut state,"self",&format!("environmental-check:{}",d.class_play.revision),source)?);
+    pub fn resolve_actual_environmental_check(
+        &self,
+        d: &CharacterDraft,
+        request: &pcgen_core::environment::EnvironmentalCheckRequest,
+        source: &str,
+    ) -> Result<PlayResult, String> {
+        if source.trim().is_empty() || source.len() > 4000 {
+            return Err("Record the actual environmental exposure and check circumstances".into());
         }
-        let mut context=d.clone();context.class_play=state.clone();
-        let result=self.resolve_environmental_check(&context,request)?;
+        let mut state = d.class_play.clone();
+        let mut facts = Vec::new();
+        if !matches!(
+            request.situation,
+            pcgen_core::environment::EnduranceSituation::HeatOrColdNonlethal
+                | pcgen_core::environment::EnduranceSituation::SuffocationDamage
+        ) {
+            facts.extend(crate::weaken_heart::trigger_attempt(
+                &mut state,
+                "self",
+                &format!("environmental-check:{}", d.class_play.revision),
+                source,
+            )?);
+        }
+        let mut context = d.clone();
+        context.class_play = state.clone();
+        let result = self.resolve_environmental_check(&context, request)?;
         facts.push(format!("Actual environmental check: base {:+}, Endurance {:+}, total {}, save {}, success {}. Source: {source}. Apply hazard damage, elapsed time and other consequences separately.",result.base_bonus,result.endurance_bonus,result.total,result.saving_throw,result.success));
-        crate::feature_resolution::finish(state,result.success,facts)
+        crate::feature_resolution::finish(state, result.success, facts)
     }
     /// Resolve the check only; damage and resource consequences depend on the
     /// environmental hazard and must be applied by its resolver.
@@ -112,8 +237,8 @@ impl Engine {
                 .get("Fortitude")
                 .ok_or("Fortitude unavailable")?
         } else if request.situation == EnduranceSituation::SwimmingNonlethal {
-            let total=self.skill_check_total(d,"Swim",Some(request.die),false)?;
-            i32::try_from(total-i64::from(request.die)).map_err(|_|"Swim modifier overflow")?
+            let total = self.skill_check_total(d, "Swim", Some(request.die), false)?;
+            i32::try_from(total - i64::from(request.die)).map_err(|_| "Swim modifier overflow")?
         } else {
             let score = *snapshot
                 .stats
@@ -130,18 +255,28 @@ impl Engine {
             }
             (score - 10).div_euclid(2)
                 - crate::necromancy::negative_levels(&d.class_play, "self")
-                - crate::combat::ability_check_condition_penalty(&d.class_play,"self")
+                - crate::combat::ability_check_condition_penalty(&d.class_play, "self")
         };
         let endurance_bonus = if snapshot.active_abilities.iter().any(|a| a == "endurance") {
             4
         } else {
             0
         };
-        let base_bonus=base_bonus+if saving_throw {crate::feature_resolution::knight_code_delta(d,"self")} else {0};
+        let base_bonus = base_bonus
+            + if saving_throw {
+                crate::feature_resolution::knight_code_delta(d, "self")
+            } else {
+                0
+            };
         let total = i64::from(request.die) + i64::from(base_bonus) + i64::from(endurance_bonus);
         let success = if saving_throw {
-            crate::feature_resolution::saving_throw_succeeds(d,"self",request.die,
-                base_bonus+endurance_bonus,i64::from(request.difficulty))
+            crate::feature_resolution::saving_throw_succeeds(
+                d,
+                "self",
+                request.die,
+                base_bonus + endurance_bonus,
+                i64::from(request.difficulty),
+            )
         } else {
             total >= i64::from(request.difficulty)
         };
@@ -248,7 +383,9 @@ impl Engine {
         feet: u32,
         wall_within_reach: bool,
     ) -> Result<u32, String> {
-        if crate::spirit_form::incorporeal(&d.class_play,"self") {return Ok(0);}
+        if crate::spirit_form::incorporeal(&d.class_play, "self") {
+            return Ok(0);
+        }
         if !wall_within_reach {
             return Ok(feet);
         }
@@ -286,14 +423,29 @@ impl Engine {
         if actor.dead {
             return Err("Cannot resolve a living fall for a dead actor".into());
         }
-        if crate::spirit_form::incorporeal(&d.class_play,"self") {
-            if !dice.is_empty() || massive_roll.is_some() {return Err("An incorporeal creature cannot fall or take falling damage; do not supply damage dice or a massive-damage save".into());}
+        if crate::spirit_form::incorporeal(&d.class_play, "self") {
+            if !dice.is_empty() || massive_roll.is_some() {
+                return Err("An incorporeal creature cannot fall or take falling damage; do not supply damage dice or a massive-damage save".into());
+            }
             return crate::feature_resolution::finish(d.class_play.clone(),true,vec!["Incorporeal creature: no accidental fall or falling damage occurs. No HP, injury Concentration, Slow Fall use, action or position change is applied. Resolve any later corporeal arrival/altitude separately.".into()]);
         }
-        if d.class_play.draconic_feather_descents.iter().any(|descent|descent.ended.is_none()) {return Err("Settle the tracked Feather Fall descent or record its actual interruption before using the ordinary fall endpoint".into());}
-        if feet>0 && crate::dragon_adaptation::active(d,pcgen_core::dragon_aura::DraconicAdaptation::FeatherFall) {
-            if !dice.is_empty() || massive_roll.is_some() {return Err("An active Feather Fall landing consumes no falling-damage dice or massive-damage save".into());}
-            let mut state=d.class_play.clone();
+        if d.class_play
+            .draconic_feather_descents
+            .iter()
+            .any(|descent| descent.ended.is_none())
+        {
+            return Err("Settle the tracked Feather Fall descent or record its actual interruption before using the ordinary fall endpoint".into());
+        }
+        if feet > 0
+            && crate::dragon_adaptation::active(
+                d,
+                pcgen_core::dragon_aura::DraconicAdaptation::FeatherFall,
+            )
+        {
+            if !dice.is_empty() || massive_roll.is_some() {
+                return Err("An active Feather Fall landing consumes no falling-damage dice or massive-damage save".into());
+            }
+            let mut state = d.class_play.clone();
             crate::dragon_adaptation::end_feather_fall_on_landing(&mut state);
             return crate::feature_resolution::finish(state,true,vec![format!("Landed after {feet} feet with active Feather Fall: no falling damage. All self Feather Fall adaptation sources end on landing; no action, slot or injury is charged. Actual descent time must already be reflected in the encounter clock; this landing operation does not simulate the trajectory.")]);
         }
@@ -303,23 +455,33 @@ impl Engine {
                 .protections
                 .get("self")
                 .is_some_and(|p| p.helpless || p.bound_or_squeezing);
-        let elemental_air=crate::divine_mind::focused_mantle_element(d)==Some(pcgen_core::magic::MantleElement::Air);
-        let effective = self.slow_fall_distance(d, if elemental_air {feet.saturating_sub(20)} else {feet}, wall_within_reach && !helpless)?;
+        let elemental_air = crate::divine_mind::focused_mantle_element(d)
+            == Some(pcgen_core::magic::MantleElement::Air);
+        let effective = self.slow_fall_distance(
+            d,
+            if elemental_air {
+                feet.saturating_sub(20)
+            } else {
+                feet
+            },
+            wall_within_reach && !helpless,
+        )?;
         let count = (effective / 10).min(20) as usize;
         if dice.len() != count || dice.iter().any(|n| !(1..=6).contains(n)) {
             return Err(format!("Fall requires exactly {count} d6 rolls in 1..=6"));
         }
         let damage: i64 = dice.iter().map(|n| i64::from(*n)).sum();
         let mut state = d.class_play.clone();
-        if feet>0 {crate::dragon_adaptation::end_feather_fall_on_landing(&mut state);}
+        if feet > 0 {
+            crate::dragon_adaptation::end_feather_fall_on_landing(&mut state);
+        }
         let mut facts = vec![format!("Fall {feet} feet; effective damage distance {effective} feet; {count}d6 = {damage}. Weapon DR does not reduce falling damage.")];
         if damage > 0 {
-            let fort = self.effective_save_bonus(
+            let fort =
+                self.effective_save_bonus(d, "self", pcgen_core::magic::SaveKind::Fortitude)?;
+            crate::encounter_health::apply_damage(
+                self,
                 d,
-                "self",
-                pcgen_core::magic::SaveKind::Fortitude,
-            )?;
-            crate::encounter_health::apply_damage(self,d,
                 &mut state,
                 "self",
                 damage,

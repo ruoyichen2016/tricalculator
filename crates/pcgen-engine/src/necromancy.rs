@@ -1,30 +1,50 @@
 //! RAW afflictions and rebuking share the encounter ledger and atomic commit path.
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
-use pcgen_core::{class_play::*, necromancy::*};
-use std::collections::BTreeMap;
 /// Origin matters for Purity of Body and inherited ordinary-disease cures.
 pub use pcgen_core::necromancy::DiseaseOrigin;
+use pcgen_core::{class_play::*, necromancy::*};
+use std::collections::BTreeMap;
 
-pub(crate) fn require_turning_action(d:&CharacterDraft)->Result<(),String> {
-    crate::spellthief::require_supernatural_use(d,"self")?;
+pub(crate) fn require_turning_action(d: &CharacterDraft) -> Result<(), String> {
+    crate::spellthief::require_supernatural_use(d, "self")?;
     crate::monk_actions::require_action_available(d)?;
     crate::native_charge::require_ordinary_action(d)?;
     crate::combat::require_attention(d)?;
-    if crate::mantle_confusion::confused(d,"self")
-        && !d.class_play.tactics.confusion_turn.is_some_and(|(_,behavior)|behavior==pcgen_core::combat::ConfusionBehavior::ActNormally) {
+    if crate::mantle_confusion::confused(d, "self")
+        && !d
+            .class_play
+            .tactics
+            .confusion_turn
+            .is_some_and(|(_, behavior)| {
+                behavior == pcgen_core::combat::ConfusionBehavior::ActNormally
+            })
+    {
         return Err("This untargeted turning operation requires Act Normally while confused; weapon attacks, fleeing, retaliation and nearest-target behavior need their dedicated resolution".into());
     }
-    if let Some(actor)=d.class_play.actors.get("self") {
-        if actor.dead || actor.unconscious || ["paralyzed","dazed","fascinated","panicked"].iter().any(|name|crate::combat::condition(&d.class_play,"self",name)) {
-            return Err("Turning requires a conscious, capable actor able to present the divine focus".into());
+    if let Some(actor) = d.class_play.actors.get("self") {
+        if actor.dead
+            || actor.unconscious
+            || ["paralyzed", "dazed", "fascinated", "panicked"]
+                .iter()
+                .any(|name| crate::combat::condition(&d.class_play, "self", name))
+        {
+            return Err(
+                "Turning requires a conscious, capable actor able to present the divine focus"
+                    .into(),
+            );
         }
     }
     Ok(())
 }
 
-pub(crate) fn bolstered_hd(state:&ClassPlay,target:&str,actual:u32)->u32 {
-    state.necromancy.bolsters.iter().filter(|effect|effect.target==target && effect.expires>state.encounter.seconds)
-        .map(|effect|effect.effective_hd).fold(actual,u32::max)
+pub(crate) fn bolstered_hd(state: &ClassPlay, target: &str, actual: u32) -> u32 {
+    state
+        .necromancy
+        .bolsters
+        .iter()
+        .filter(|effect| effect.target == target && effect.expires > state.encounter.seconds)
+        .map(|effect| effect.effective_hd)
+        .fold(actual, u32::max)
 }
 
 const DAY: u64 = 86_400;
@@ -62,15 +82,29 @@ pub fn negative_levels(s: &ClassPlay, target: &str) -> i32 {
         .negative_levels
         .iter()
         .filter(|x| x.target == target)
-        .count() as i32 + s.necromancy.timed_negative_levels.iter().filter(|level|level.target==target && level.expires>s.encounter.seconds).count() as i32
+        .count() as i32
+        + s.necromancy
+            .timed_negative_levels
+            .iter()
+            .filter(|level| level.target == target && level.expires > s.encounter.seconds)
+            .count() as i32
 }
 pub(crate) fn score(s: &ClassPlay, target: &str, key: &str) -> Result<i32, String> {
-    score_with_context(s,target,key,None)
+    score_with_context(s, target, key, None)
 }
-pub(crate) fn score_for_character(d:&CharacterDraft,target:&str,key:&str)->Result<i32,String> {
-    score_with_context(&d.class_play,target,key,Some(d))
+pub(crate) fn score_for_character(
+    d: &CharacterDraft,
+    target: &str,
+    key: &str,
+) -> Result<i32, String> {
+    score_with_context(&d.class_play, target, key, Some(d))
 }
-fn score_with_context(s:&ClassPlay,target:&str,key:&str,draft:Option<&CharacterDraft>)->Result<i32,String> {
+fn score_with_context(
+    s: &ClassPlay,
+    target: &str,
+    key: &str,
+    draft: Option<&CharacterDraft>,
+) -> Result<i32, String> {
     let a = s
         .necromancy
         .actors
@@ -80,19 +114,31 @@ fn score_with_context(s:&ClassPlay,target:&str,key:&str,draft:Option<&CharacterD
         .scores
         .get(key)
         .ok_or_else(|| format!("{target}: {key} unavailable"))?;
-    let enhancement=crate::augment_familiar::enhancement_delta(s,target,key)?;
-    let base=(base.checked_add(enhancement).ok_or("Ability enhancement overflow")?
-            - a.damage.get(key).copied().unwrap_or(0) as i32
-            - a.drain.get(key).copied().unwrap_or(0) as i32)
-            .max(0);
-    Ok(if let Some(draft)=draft {crate::combat::modified_score_for_character(draft,target,key,base)}
-        else {crate::combat::modified_score(s,target,key,base)})
+    let enhancement = crate::augment_familiar::enhancement_delta(s, target, key)?;
+    let base = (base
+        .checked_add(enhancement)
+        .ok_or("Ability enhancement overflow")?
+        - a.damage.get(key).copied().unwrap_or(0) as i32
+        - a.drain.get(key).copied().unwrap_or(0) as i32)
+        .max(0);
+    Ok(if let Some(draft) = draft {
+        crate::combat::modified_score_for_character(draft, target, key, base)
+    } else {
+        crate::combat::modified_score(s, target, key, base)
+    })
 }
-pub(crate) fn ability_delta(s: &ClassPlay, target: &str, key: &str) -> Result<i32,String> {
-    let Some(base)=s.necromancy.actors.get(target).and_then(|actor|actor.scores.get(key)) else {return Ok(0);};
-    Ok((score(s,target,key)?-10).div_euclid(2)-(base-10).div_euclid(2))
+pub(crate) fn ability_delta(s: &ClassPlay, target: &str, key: &str) -> Result<i32, String> {
+    let Some(base) = s
+        .necromancy
+        .actors
+        .get(target)
+        .and_then(|actor| actor.scores.get(key))
+    else {
+        return Ok(0);
+    };
+    Ok((score(s, target, key)? - 10).div_euclid(2) - (base - 10).div_euclid(2))
 }
-pub(crate) fn save_delta(s: &ClassPlay, target: &str, key: &str) -> Result<i32,String> {
+pub(crate) fn save_delta(s: &ClassPlay, target: &str, key: &str) -> Result<i32, String> {
     Ok(-negative_levels(s, target) + ability_delta(s, target, key)?)
 }
 fn conditional_save(
@@ -126,7 +172,7 @@ fn conditional_save(
     }
 }
 fn fort(
-    engine:&Engine,
+    engine: &Engine,
     draft: &CharacterDraft,
     s: &ClassPlay,
     target: &str,
@@ -139,9 +185,14 @@ fn fort(
     let roll = roll
         .filter(|n| (1..=20).contains(n))
         .ok_or("Fortitude d20 1-20 required")?;
-    let mut context=draft.clone();context.class_play=s.clone();
-    let bonus=engine.effective_save_bonus(&context,target,pcgen_core::magic::SaveKind::Fortitude)?.checked_add(extra).ok_or("Affliction save bonus overflow")?;
-    let yes = crate::feature_resolution::saving_throw_succeeds(draft,target,roll,bonus,i64::from(dc));
+    let mut context = draft.clone();
+    context.class_play = s.clone();
+    let bonus = engine
+        .effective_save_bonus(&context, target, pcgen_core::magic::SaveKind::Fortitude)?
+        .checked_add(extra)
+        .ok_or("Affliction save bonus overflow")?;
+    let yes =
+        crate::feature_resolution::saving_throw_succeeds(draft, target, roll, bonus, i64::from(dc));
     facts.push(format!(
         "{target}: Fortitude {roll} + {bonus} vs {dc}: {}",
         if yes { "saved" } else { "failed" }
@@ -149,7 +200,7 @@ fn fort(
     Ok(yes)
 }
 fn damage(
-    engine:&Engine,
+    engine: &Engine,
     draft: &CharacterDraft,
     s: &mut ClassPlay,
     target: &str,
@@ -179,7 +230,17 @@ fn damage(
             .entry(key.clone())
             .or_default() += n;
     }
-    let secondary_failed = secondary && !fort(engine,draft,s, target, rule.dc, r.secondary_save, extra, facts)?;
+    let secondary_failed = secondary
+        && !fort(
+            engine,
+            draft,
+            s,
+            target,
+            rule.dc,
+            r.secondary_save,
+            extra,
+            facts,
+        )?;
     for (key, n) in &amounts {
         let drain = u32::from(rule.drain && secondary_failed && *n > 0);
         let a = s.necromancy.actors.get_mut(target).unwrap();
@@ -241,7 +302,13 @@ fn damage(
             });
         }
     }
-    crate::paladin::capture_mount_death(draft,s,target,"Native disease ability damage or drain death",facts);
+    crate::paladin::capture_mount_death(
+        draft,
+        s,
+        target,
+        "Native disease ability damage or drain death",
+        facts,
+    );
     Ok(())
 }
 pub(crate) fn touch_riders(
@@ -302,9 +369,9 @@ pub(crate) fn touch_riders(
                     facts,
                 )?;
                 s.necromancy.diseases.push(DiseaseCase {
-                    remove_disease_minimum:None,
-                    origin:AfflictionOrigin::Supernatural,
-                    origin_source:"Native supernatural disease touch rider".into(),
+                    remove_disease_minimum: None,
+                    origin: AfflictionOrigin::Supernatural,
+                    origin_source: "Native supernatural disease touch rider".into(),
                     target: target.into(),
                     rule: armed.rule,
                     due: s.encounter.seconds + DAY,
@@ -343,9 +410,21 @@ pub(crate) fn touch_riders(
             hp.current -= 5 * i64::from(armed.count);
             hp.maximum -= 5 * i64::from(armed.count);
             for _ in 0..armed.count {
-                let loss_start=s.psionic_level_losses.len();
-                crate::psionic_drain::apply_one(engine,draft,s,target,"Dread Necromancer Enervating Touch",u64::MAX,facts)?;
-                let psionic_loss_index=if s.psionic_level_losses.len()>loss_start {Some(loss_start)} else {None};
+                let loss_start = s.psionic_level_losses.len();
+                crate::psionic_drain::apply_one(
+                    engine,
+                    draft,
+                    s,
+                    target,
+                    "Dread Necromancer Enervating Touch",
+                    u64::MAX,
+                    facts,
+                )?;
+                let psionic_loss_index = if s.psionic_level_losses.len() > loss_start {
+                    Some(loss_start)
+                } else {
+                    None
+                };
                 let lost_slot = if target == "self" {
                     let mut current = draft.clone();
                     current.class_play = s.clone();
@@ -378,7 +457,11 @@ pub(crate) fn touch_riders(
                     lost_slot,
                 });
             }
-            if let Some(choices)=s.psionic_drain_choices.remove(target) {if !choices.resources.is_empty() {return Err("Unused power-loss choices remain after Enervating Touch".into());}}
+            if let Some(choices) = s.psionic_drain_choices.remove(target) {
+                if !choices.resources.is_empty() {
+                    return Err("Unused power-loss choices remain after Enervating Touch".into());
+                }
+            }
             if s.health.contains_key("self") {
                 crate::combat::apply_temporary(
                     s,
@@ -397,7 +480,13 @@ pub(crate) fn touch_riders(
             facts.push(format!("{target}: {} negative levels; -5 HP and -1 to rolls/effective level each; individual saves due in 24 hours",armed.count));
         }
     }
-    crate::paladin::capture_mount_death(draft,s,target,"Native touch-rider energy-drain death",facts);
+    crate::paladin::capture_mount_death(
+        draft,
+        s,
+        target,
+        "Native touch-rider energy-drain death",
+        facts,
+    );
     Ok(())
 }
 impl Engine {
@@ -420,12 +509,15 @@ impl Engine {
         let has = |id: &str| snapshot.active_abilities.iter().any(|a| a == id);
         Ok(match kind {
             BodyImmunity::Disease => {
-                (d.level_in_class("Paladin")>=3 && crate::paladin::active(d))
+                (d.level_in_class("Paladin") >= 3 && crate::paladin::active(d))
                     || origin == DiseaseOrigin::Ordinary && has("monk_~_purity_of_body")
             }
-            BodyImmunity::Poison => crate::druid_actions::druid_abilities_available(d) && has("druid_~_venom_immunity")
-                || has("monk_~_diamond_body") && d.class_play.monk_diamond_body_suppressions.is_empty()
-                    && !crate::spellthief::supernatural_use_blocked(&d.class_play,"self"),
+            BodyImmunity::Poison => {
+                crate::druid_actions::druid_abilities_available(d) && has("druid_~_venom_immunity")
+                    || has("monk_~_diamond_body")
+                        && d.class_play.monk_diamond_body_suppressions.is_empty()
+                        && !crate::spellthief::supernatural_use_blocked(&d.class_play, "self")
+            }
             _ => false,
         })
     }
@@ -548,27 +640,79 @@ impl Engine {
             )],
         )
     }
-    pub fn queue_guardian_spirit_disease_save(&self,d:&CharacterDraft,index:usize,reroll:u32,immediate_confirmed:bool)->Result<PlayResult,String> {
-        let case=d.class_play.necromancy.diseases.get(index).ok_or("Unknown disease case")?;
-        if !self.has_guardian_spirit(d) || !immediate_confirmed || !(1..=20).contains(&reroll)
-            || case.target!="self" || d.class_play.encounter.seconds<case.due
-            || d.class_play.guardian_spirit_save.is_some() || d.class_play.tactics.next_lucky_save.is_some()
-            || d.class_play.resources.daily.get("guardian_spirit_save").copied().unwrap_or(0)>=1
-            || d.class_play.actors.get("self").is_none_or(|actor|actor.dead) {
+    pub fn queue_guardian_spirit_disease_save(
+        &self,
+        d: &CharacterDraft,
+        index: usize,
+        reroll: u32,
+        immediate_confirmed: bool,
+    ) -> Result<PlayResult, String> {
+        let case = d
+            .class_play
+            .necromancy
+            .diseases
+            .get(index)
+            .ok_or("Unknown disease case")?;
+        if !self.has_guardian_spirit(d)
+            || !immediate_confirmed
+            || !(1..=20).contains(&reroll)
+            || case.target != "self"
+            || d.class_play.encounter.seconds < case.due
+            || d.class_play.guardian_spirit_save.is_some()
+            || d.class_play.tactics.next_lucky_save.is_some()
+            || d.class_play
+                .resources
+                .daily
+                .get("guardian_spirit_save")
+                .copied()
+                .unwrap_or(0)
+                >= 1
+            || d.class_play
+                .actors
+                .get("self")
+                .is_none_or(|actor| actor.dead)
+        {
             return Err("Guardian Spirit requires a due disease save on self, its feat, an available daily save reroll and immediate-use confirmation".into());
         }
-        let mut state=d.class_play.clone();
-        state.guardian_spirit_save=Some(pcgen_core::magic::GuardianSpiritSave {kind:pcgen_core::magic::GuardianSpiritSaveKind::Disease,
-            casting:format!("disease:{index}:{}:{}:{}",case.rule.name,case.due,case.successes),round:0,seconds:state.encounter.seconds,reroll});
+        let mut state = d.class_play.clone();
+        state.guardian_spirit_save = Some(pcgen_core::magic::GuardianSpiritSave {
+            kind: pcgen_core::magic::GuardianSpiritSaveKind::Disease,
+            casting: format!(
+                "disease:{index}:{}:{}:{}",
+                case.rule.name, case.due, case.successes
+            ),
+            round: 0,
+            seconds: state.encounter.seconds,
+            reroll,
+        });
         finish(state,vec![format!("Guardian Spirit replacement {reroll} queued for due daily disease save {index}; the ordinary disease resolution owns damage and recovery")])
     }
-    pub fn queue_guardian_spirit_disease_secondary_save(&self,d:&CharacterDraft,index:usize,reroll:u32,immediate_confirmed:bool)->Result<PlayResult,String> {
-        let case=d.class_play.necromancy.diseases.get(index).ok_or("Unknown disease case")?;
-        if !case.rule.blindness && !case.rule.drain {return Err("This disease has no supported extra blindness/drain save".into());}
+    pub fn queue_guardian_spirit_disease_secondary_save(
+        &self,
+        d: &CharacterDraft,
+        index: usize,
+        reroll: u32,
+        immediate_confirmed: bool,
+    ) -> Result<PlayResult, String> {
+        let case = d
+            .class_play
+            .necromancy
+            .diseases
+            .get(index)
+            .ok_or("Unknown disease case")?;
+        if !case.rule.blindness && !case.rule.drain {
+            return Err("This disease has no supported extra blindness/drain save".into());
+        }
         // Reuse the daily-case eligibility and unique binding, then identify
         // the extra check separately so it cannot replace the primary save.
-        let mut result=self.queue_guardian_spirit_disease_save(d,index,reroll,immediate_confirmed)?;
-        result.state.guardian_spirit_save.as_mut().ok_or("Guardian disease queue unavailable")?.kind=pcgen_core::magic::GuardianSpiritSaveKind::DiseaseSecondary;
+        let mut result =
+            self.queue_guardian_spirit_disease_save(d, index, reroll, immediate_confirmed)?;
+        result
+            .state
+            .guardian_spirit_save
+            .as_mut()
+            .ok_or("Guardian disease queue unavailable")?
+            .kind = pcgen_core::magic::GuardianSpiritSaveKind::DiseaseSecondary;
         result.facts=vec![format!("Guardian Spirit replacement {reroll} queued for disease case {index}'s extra blindness/drain save, only if actual daily damage triggers it. The original daily save is unchanged.")];
         Ok(result)
     }
@@ -588,12 +732,24 @@ impl Engine {
         if s.encounter.seconds < c.due {
             return Err("Next disease save is not due yet".into());
         }
-        let mut facts=Vec::new();
-        let save=if c.target=="self" {
-            let original=r.save.filter(|die|(1..=20).contains(die)).ok_or("Supply the original disease Fortitude d20")?;
-            Some(self.guardian_spirit_save_roll(d,&mut s,pcgen_core::magic::GuardianSpiritSaveKind::Disease,
-                &format!("disease:{index}:{}:{}:{}",c.rule.name,c.due,c.successes),0,original,&mut facts)?)
-        } else {r.save};
+        let mut facts = Vec::new();
+        let save = if c.target == "self" {
+            let original = r
+                .save
+                .filter(|die| (1..=20).contains(die))
+                .ok_or("Supply the original disease Fortitude d20")?;
+            Some(self.guardian_spirit_save_roll(
+                d,
+                &mut s,
+                pcgen_core::magic::GuardianSpiritSaveKind::Disease,
+                &format!("disease:{index}:{}:{}:{}", c.rule.name, c.due, c.successes),
+                0,
+                original,
+                &mut facts,
+            )?)
+        } else {
+            r.save
+        };
         let yes = fort(
             self,
             d,
@@ -611,20 +767,37 @@ impl Engine {
             if yes { "succeeded" } else { "failed" }
         ));
         if !yes {
-            let mut damage_rolls=r.clone();
-            let mut blindness_trigger=false;
+            let mut damage_rolls = r.clone();
+            let mut blindness_trigger = false;
             if c.rule.blindness {
-                for (ability,sides) in &c.rule.damage {
-                    let amount=r.damage.get(ability).copied().filter(|amount|*amount>=1 && *amount<=*sides)
-                        .ok_or_else(||format!("{ability}: disease damage roll 1-{sides} required"))?;
-                    blindness_trigger|=amount.min(score(&s,&c.target,ability)?.max(0) as u32)>=2;
+                for (ability, sides) in &c.rule.damage {
+                    let amount = r
+                        .damage
+                        .get(ability)
+                        .copied()
+                        .filter(|amount| *amount >= 1 && *amount <= *sides)
+                        .ok_or_else(|| {
+                            format!("{ability}: disease damage roll 1-{sides} required")
+                        })?;
+                    blindness_trigger |=
+                        amount.min(score(&s, &c.target, ability)?.max(0) as u32) >= 2;
                 }
             }
-            let extra_save=c.rule.drain || blindness_trigger;
-            if c.target=="self" && extra_save {
-                let original=r.secondary_save.filter(|die|(1..=20).contains(die)).ok_or("Supply the original extra disease Fortitude d20")?;
-                damage_rolls.secondary_save=Some(self.guardian_spirit_save_roll(d,&mut s,pcgen_core::magic::GuardianSpiritSaveKind::DiseaseSecondary,
-                    &format!("disease:{index}:{}:{}:{}",c.rule.name,c.due,c.successes),0,original,&mut facts)?);
+            let extra_save = c.rule.drain || blindness_trigger;
+            if c.target == "self" && extra_save {
+                let original = r
+                    .secondary_save
+                    .filter(|die| (1..=20).contains(die))
+                    .ok_or("Supply the original extra disease Fortitude d20")?;
+                damage_rolls.secondary_save = Some(self.guardian_spirit_save_roll(
+                    d,
+                    &mut s,
+                    pcgen_core::magic::GuardianSpiritSaveKind::DiseaseSecondary,
+                    &format!("disease:{index}:{}:{}:{}", c.rule.name, c.due, c.successes),
+                    0,
+                    original,
+                    &mut facts,
+                )?);
             }
             damage(
                 self,
@@ -722,9 +895,10 @@ impl Engine {
             .collect();
         let targets = &all_targets;
         let cha = (snap.stats.get("CHA").ok_or("CHA unavailable")? - 10).div_euclid(2);
-        let synergy=self.undead_turning_rank_synergy(d)?;
-        let check_penalty=crate::combat::ability_check_condition_penalty(&d.class_play,"self")+negative_levels(&d.class_play,"self");
-        let result = check as i32 + cha + synergy-check_penalty;
+        let synergy = self.undead_turning_rank_synergy(d)?;
+        let check_penalty = crate::combat::ability_check_condition_penalty(&d.class_play, "self")
+            + negative_levels(&d.class_play, "self");
+        let result = check as i32 + cha + synergy - check_penalty;
         let offset = if result <= 0 {
             -4
         } else if result >= 22 {
@@ -746,7 +920,7 @@ impl Engine {
                 return Err("Select active undead only".into());
             }
             if crate::targeting::distance(origin, a) > 60
-                || crate::monk_actions::require_same_plane(&s,"self",id).is_err()
+                || crate::monk_actions::require_same_plane(&s, "self", id).is_err()
                 || !matches!(a.path, TargetPath::Clear | TargetPath::Obscured)
             {
                 continue;
@@ -766,7 +940,9 @@ impl Engine {
             eligible.push((
                 crate::targeting::distance(origin, a),
                 id.clone(),
-                bolstered_hd(&s,id,hd).checked_add(resistance).ok_or("Effective HD overflow")?,
+                bolstered_hd(&s, id, hd)
+                    .checked_add(resistance)
+                    .ok_or("Effective HD overflow")?,
                 hd,
             ));
         }
@@ -797,15 +973,31 @@ impl Engine {
                         remaining_seconds: Some(60),
                         aura_radius_feet: None,
                     });
-                    s.necromancy.turning_checks.insert(id.clone(),result);
-                    s.necromancy.turning_sources.insert(id.clone(),UndeadTurningSource {origin:"self".into(),check:result,source:"Native undead turning".into()});
+                    s.necromancy.turning_checks.insert(id.clone(), result);
+                    s.necromancy.turning_sources.insert(
+                        id.clone(),
+                        UndeadTurningSource {
+                            origin: "self".into(),
+                            check: result,
+                            source: "Native undead turning".into(),
+                        },
+                    );
                     facts.push(format!("{id}: turned for 10 rounds; flee or cower if unable to flee; approaching within 10 feet ends turning"));
                 }
                 continue;
             }
-            let used=s.necromancy.commands.values().try_fold(0u32,|sum,hd|sum.checked_add(*hd).ok_or("Commanded-undead HD total overflow"))?;
-            let after=used.checked_sub(s.necromancy.commands.get(&id).copied().unwrap_or(0)).and_then(|remaining|remaining.checked_add(effective)).ok_or("Commanded-undead allocation overflow")?;
-            if t.level >= effective.checked_mul(2).ok_or("Commanding threshold overflow")?
+            let used = s.necromancy.commands.values().try_fold(0u32, |sum, hd| {
+                sum.checked_add(*hd)
+                    .ok_or("Commanded-undead HD total overflow")
+            })?;
+            let after = used
+                .checked_sub(s.necromancy.commands.get(&id).copied().unwrap_or(0))
+                .and_then(|remaining| remaining.checked_add(effective))
+                .ok_or("Commanded-undead allocation overflow")?;
+            if t.level
+                >= effective
+                    .checked_mul(2)
+                    .ok_or("Commanding threshold overflow")?
                 && after <= t.level
             {
                 s.necromancy.commands.insert(id.clone(), effective);
@@ -831,105 +1023,257 @@ impl Engine {
         s.resources.turning_spent += 1;
         finish(s, facts)
     }
-    pub fn bolster_undead(&self,d:&CharacterDraft,roll:u32,targets:&[String],recipients_adjudicated:bool)->Result<PlayResult,String> {
+    pub fn bolster_undead(
+        &self,
+        d: &CharacterDraft,
+        roll: u32,
+        targets: &[String],
+        recipients_adjudicated: bool,
+    ) -> Result<PlayResult, String> {
         require_turning_action(d)?;
         require_undead_turning_focus(d)?;
-        if !(1..=20).contains(&roll) || targets.is_empty() || !recipients_adjudicated {return Err("Supply a d20 and the source-adjudicated bolstering recipients".into());}
-        let snapshot=self.evaluate(d);
-        if !snapshot.is_available() {return Err("Character snapshot unavailable".into());}
-        let turning=snapshot.turning.ok_or("Acquire undead rebuking")?;
-        if turning.mode!=crate::TurningMode::Rebuke {return Err("Bolstering requires undead rebuking".into());}
-        if d.class_play.resources.turning_spent>=turning.times_per_day.max(0) as u32 {return Err("No rebuking uses remain".into());}
-        let charisma=(*snapshot.stats.get("CHA").ok_or("Charisma unavailable")?-10).div_euclid(2);
-        let synergy=self.undead_turning_rank_synergy(d)?;
-        let check_penalty=crate::combat::ability_check_condition_penalty(&d.class_play,"self")+negative_levels(&d.class_play,"self");
-        let check=i64::from(roll)+i64::from(charisma)+i64::from(synergy)-i64::from(check_penalty);
-        let offset=if check<=0 {-4} else if check>=22 {4} else {(check-1)/3-3};
-        let effective=u32::try_from((i64::from(turning.level)+offset).max(0)).map_err(|_|"Bolstering HD overflow")?;
-        let origin=d.class_play.actors.get("self").ok_or("Register self")?;
-        let mut unique=std::collections::BTreeSet::new();
+        if !(1..=20).contains(&roll) || targets.is_empty() || !recipients_adjudicated {
+            return Err("Supply a d20 and the source-adjudicated bolstering recipients".into());
+        }
+        let snapshot = self.evaluate(d);
+        if !snapshot.is_available() {
+            return Err("Character snapshot unavailable".into());
+        }
+        let turning = snapshot.turning.ok_or("Acquire undead rebuking")?;
+        if turning.mode != crate::TurningMode::Rebuke {
+            return Err("Bolstering requires undead rebuking".into());
+        }
+        if d.class_play.resources.turning_spent >= turning.times_per_day.max(0) as u32 {
+            return Err("No rebuking uses remain".into());
+        }
+        let charisma =
+            (*snapshot.stats.get("CHA").ok_or("Charisma unavailable")? - 10).div_euclid(2);
+        let synergy = self.undead_turning_rank_synergy(d)?;
+        let check_penalty = crate::combat::ability_check_condition_penalty(&d.class_play, "self")
+            + negative_levels(&d.class_play, "self");
+        let check =
+            i64::from(roll) + i64::from(charisma) + i64::from(synergy) - i64::from(check_penalty);
+        let offset = if check <= 0 {
+            -4
+        } else if check >= 22 {
+            4
+        } else {
+            (check - 1) / 3 - 3
+        };
+        let effective = u32::try_from((i64::from(turning.level) + offset).max(0))
+            .map_err(|_| "Bolstering HD overflow")?;
+        let origin = d.class_play.actors.get("self").ok_or("Register self")?;
+        let mut unique = std::collections::BTreeSet::new();
         for target in targets {
-            if !unique.insert(target) {return Err("Duplicate bolstering recipient".into());}
-            let actor=d.class_play.actors.get(target).ok_or("Register bolstering recipient")?;
-            if actor.dead || actor.body!=TargetBody::Undead || crate::targeting::distance(origin,actor)>60
-                || !matches!(actor.path,TargetPath::Clear|TargetPath::Obscured) || crate::monk_actions::require_same_plane(&d.class_play,"self",target).is_err() {
+            if !unique.insert(target) {
+                return Err("Duplicate bolstering recipient".into());
+            }
+            let actor = d
+                .class_play
+                .actors
+                .get(target)
+                .ok_or("Register bolstering recipient")?;
+            if actor.dead
+                || actor.body != TargetBody::Undead
+                || crate::targeting::distance(origin, actor) > 60
+                || !matches!(actor.path, TargetPath::Clear | TargetPath::Obscured)
+                || crate::monk_actions::require_same_plane(&d.class_play, "self", target).is_err()
+            {
                 return Err("Bolstering requires active undead within 60 feet, line of effect and the same plane; an undead origin may include itself".into());
             }
-            if !d.class_play.encounter.combat.contains_key(target) {return Err("Record recipient actual HD".into());}
+            if !d.class_play.encounter.combat.contains_key(target) {
+                return Err("Record recipient actual HD".into());
+            }
         }
-        let mut state=d.class_play.clone();
+        let mut state = d.class_play.clone();
         crate::reactive_actions::spend_standard_action(&mut state)?;
-        state.resources.turning_spent+=1;
-        let expires=state.encounter.seconds.checked_add(60).ok_or("Bolstering expiry overflow")?;
-        state.necromancy.bolsters.retain(|effect|effect.expires>state.encounter.seconds);
+        state.resources.turning_spent += 1;
+        let expires = state
+            .encounter
+            .seconds
+            .checked_add(60)
+            .ok_or("Bolstering expiry overflow")?;
+        state
+            .necromancy
+            .bolsters
+            .retain(|effect| effect.expires > state.encounter.seconds);
         let mut facts=vec![format!("Bolstering check {check} (ability-check/negative-level penalty -{check_penalty}): table result {effective} effective HD, until second {expires}; standard action and one rebuking use spent. Recipient allocation was explicitly adjudicated.")];
         for target in targets {
-            let actual=state.encounter.combat.get(target).ok_or("Recipient HD unavailable")?.hit_dice;
-            if effective>actual {
-                state.necromancy.bolsters.push(UndeadBolster {origin:"self".into(),target:target.clone(),effective_hd:effective,expires});
+            let actual = state
+                .encounter
+                .combat
+                .get(target)
+                .ok_or("Recipient HD unavailable")?
+                .hit_dice;
+            if effective > actual {
+                state.necromancy.bolsters.push(UndeadBolster {
+                    origin: "self".into(),
+                    target: target.clone(),
+                    effective_hd: effective,
+                    expires,
+                });
             }
             facts.push(format!("{target}: actual HD {actual}, bolstered turning HD {}; actual HP, BAB, saves and creature HD do not increase.",bolstered_hd(&state,target,actual)));
         }
-        finish(state,facts)
+        finish(state, facts)
     }
     /// Import a source-adjudicated ongoing turning event, not another attempt.
-    pub fn record_external_undead_turning(&self,d:&CharacterDraft,origin:&str,target:&str,check:i32,remaining:u32,source:&str)->Result<PlayResult,String> {
-        if origin==target || !d.class_play.actors.contains_key(origin) {return Err("Register a distinct original turning actor")?;}
-        let recipient=d.class_play.actors.get(target).ok_or("Register the turned undead")?;
-        if recipient.dead || recipient.body!=TargetBody::Undead || !(1..=60).contains(&remaining) || !(-10000..=10000).contains(&check)
-            || source.trim().is_empty() || source.len()>1000 {return Err("Record a living undead recipient, original check, remaining duration 1-60 seconds and event source".into());}
-        let active=d.class_play.encounter.conditions.iter().any(|effect|effect.target==target && effect.source=="Turn Undead" && effect.name=="turned" && effect.remaining_seconds.is_none_or(|seconds|seconds>0));
-        if active && d.class_play.necromancy.turning_sources.get(target).is_some_and(|record|record.origin!=origin) {
+    pub fn record_external_undead_turning(
+        &self,
+        d: &CharacterDraft,
+        origin: &str,
+        target: &str,
+        check: i32,
+        remaining: u32,
+        source: &str,
+    ) -> Result<PlayResult, String> {
+        if origin == target || !d.class_play.actors.contains_key(origin) {
+            return Err("Register a distinct original turning actor")?;
+        }
+        let recipient = d
+            .class_play
+            .actors
+            .get(target)
+            .ok_or("Register the turned undead")?;
+        if recipient.dead
+            || recipient.body != TargetBody::Undead
+            || !(1..=60).contains(&remaining)
+            || !(-10000..=10000).contains(&check)
+            || source.trim().is_empty()
+            || source.len() > 1000
+        {
+            return Err("Record a living undead recipient, original check, remaining duration 1-60 seconds and event source".into());
+        }
+        let active = d.class_play.encounter.conditions.iter().any(|effect| {
+            effect.target == target
+                && effect.source == "Turn Undead"
+                && effect.name == "turned"
+                && effect.remaining_seconds.is_none_or(|seconds| seconds > 0)
+        });
+        if active
+            && d.class_play
+                .necromancy
+                .turning_sources
+                .get(target)
+                .is_some_and(|record| record.origin != origin)
+        {
             return Err("Another origin's turning is active; resolve overlapping source effects explicitly before replacing provenance".into());
         }
-        let mut state=d.class_play.clone();
-        state.encounter.conditions.retain(|effect|!(effect.target==target && effect.source=="Turn Undead" && effect.name=="turned"));
-        state.encounter.conditions.push(EncounterCondition {source:"Turn Undead".into(),target:target.into(),name:"turned".into(),remaining_seconds:Some(remaining),aura_radius_feet:None});
+        let mut state = d.class_play.clone();
+        state.encounter.conditions.retain(|effect| {
+            !(effect.target == target && effect.source == "Turn Undead" && effect.name == "turned")
+        });
+        state.encounter.conditions.push(EncounterCondition {
+            source: "Turn Undead".into(),
+            target: target.into(),
+            name: "turned".into(),
+            remaining_seconds: Some(remaining),
+            aura_radius_feet: None,
+        });
         state.necromancy.turning_checks.remove(target);
-        state.necromancy.turning_sources.insert(target.into(),UndeadTurningSource {origin:origin.into(),check,source:source.trim().into()});
+        state.necromancy.turning_sources.insert(
+            target.into(),
+            UndeadTurningSource {
+                origin: origin.into(),
+                check,
+                source: source.trim().into(),
+            },
+        );
         finish(state,vec![format!("External turning recorded: {origin} turned {target}, original check {check}, {remaining} seconds remaining; source {source}. No current actor action or turning use is spent for importing this already resolved event.")])
     }
-    pub fn dispel_undead_turning(&self,d:&CharacterDraft,check:u32,dice:[u32;2])->Result<PlayResult,String> {
+    pub fn dispel_undead_turning(
+        &self,
+        d: &CharacterDraft,
+        check: u32,
+        dice: [u32; 2],
+    ) -> Result<PlayResult, String> {
         require_turning_action(d)?;
         require_undead_turning_focus(d)?;
-        if !(1..=20).contains(&check) || dice.iter().any(|die|!(1..=6).contains(die)) {return Err("Supply a turning d20 and two damage d6 results".into());}
-        let snapshot=self.evaluate(d);
-        if !snapshot.is_available() {return Err("Character snapshot unavailable".into());}
-        let turning=snapshot.turning.ok_or("Acquire undead rebuking")?;
-        if turning.mode!=crate::TurningMode::Rebuke {return Err("Dispelling turning requires undead rebuking".into());}
-        if d.class_play.resources.turning_spent>=turning.times_per_day.max(0) as u32 {return Err("No rebuking uses remain".into());}
-        let origin=d.class_play.actors.get("self").ok_or("Register self")?;
-        let charisma=(*snapshot.stats.get("CHA").ok_or("Charisma unavailable")?-10).div_euclid(2);
-        let synergy=self.undead_turning_rank_synergy(d)?;
-        let check_penalty=crate::combat::ability_check_condition_penalty(&d.class_play,"self")+negative_levels(&d.class_play,"self");
-        let total=check as i32+charisma+synergy-check_penalty;
-        let mut budget=(dice[0] as i32+dice[1] as i32+turning.damage_bonus).max(0) as u32;
-        let mut candidates=Vec::new();
-        for (id,actor) in &d.class_play.actors {
-            let active=d.class_play.encounter.conditions.iter().any(|effect|effect.target==*id && effect.source=="Turn Undead" && effect.name=="turned" && effect.remaining_seconds.is_none_or(|remaining|remaining>0));
-            if actor.dead || actor.body!=TargetBody::Undead || !active || crate::targeting::distance(origin,actor)>60
-                || !matches!(actor.path,TargetPath::Clear|TargetPath::Obscured) || crate::monk_actions::require_same_plane(&d.class_play,"self",id).is_err() {continue;}
+        if !(1..=20).contains(&check) || dice.iter().any(|die| !(1..=6).contains(die)) {
+            return Err("Supply a turning d20 and two damage d6 results".into());
+        }
+        let snapshot = self.evaluate(d);
+        if !snapshot.is_available() {
+            return Err("Character snapshot unavailable".into());
+        }
+        let turning = snapshot.turning.ok_or("Acquire undead rebuking")?;
+        if turning.mode != crate::TurningMode::Rebuke {
+            return Err("Dispelling turning requires undead rebuking".into());
+        }
+        if d.class_play.resources.turning_spent >= turning.times_per_day.max(0) as u32 {
+            return Err("No rebuking uses remain".into());
+        }
+        let origin = d.class_play.actors.get("self").ok_or("Register self")?;
+        let charisma =
+            (*snapshot.stats.get("CHA").ok_or("Charisma unavailable")? - 10).div_euclid(2);
+        let synergy = self.undead_turning_rank_synergy(d)?;
+        let check_penalty = crate::combat::ability_check_condition_penalty(&d.class_play, "self")
+            + negative_levels(&d.class_play, "self");
+        let total = check as i32 + charisma + synergy - check_penalty;
+        let mut budget = (dice[0] as i32 + dice[1] as i32 + turning.damage_bonus).max(0) as u32;
+        let mut candidates = Vec::new();
+        for (id, actor) in &d.class_play.actors {
+            let active = d.class_play.encounter.conditions.iter().any(|effect| {
+                effect.target == *id
+                    && effect.source == "Turn Undead"
+                    && effect.name == "turned"
+                    && effect
+                        .remaining_seconds
+                        .is_none_or(|remaining| remaining > 0)
+            });
+            if actor.dead
+                || actor.body != TargetBody::Undead
+                || !active
+                || crate::targeting::distance(origin, actor) > 60
+                || !matches!(actor.path, TargetPath::Clear | TargetPath::Obscured)
+                || crate::monk_actions::require_same_plane(&d.class_play, "self", id).is_err()
+            {
+                continue;
+            }
             let original=d.class_play.necromancy.turning_sources.get(id).map(|record|record.check)
                 .or_else(||d.class_play.necromancy.turning_checks.get(id).copied())
                 .ok_or("An active turning effect lacks its original check; establish source provenance before dispelling it")?;
-            let hd=d.class_play.encounter.combat.get(id).ok_or("Record undead HD")?.hit_dice;
-            let resistance=d.class_play.necromancy.actors.get(id).ok_or("Record undead turn resistance")?.turn_resistance;
-            candidates.push((crate::targeting::distance(origin,actor),id.clone(),bolstered_hd(&d.class_play,id,hd).checked_add(resistance).ok_or("Effective HD overflow")?,original));
+            let hd = d
+                .class_play
+                .encounter
+                .combat
+                .get(id)
+                .ok_or("Record undead HD")?
+                .hit_dice;
+            let resistance = d
+                .class_play
+                .necromancy
+                .actors
+                .get(id)
+                .ok_or("Record undead turn resistance")?
+                .turn_resistance;
+            candidates.push((
+                crate::targeting::distance(origin, actor),
+                id.clone(),
+                bolstered_hd(&d.class_play, id, hd)
+                    .checked_add(resistance)
+                    .ok_or("Effective HD overflow")?,
+                original,
+            ));
         }
-        candidates.sort_by(|a,b|a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
-        let mut state=d.class_play.clone();
+        candidates.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
+        let mut state = d.class_play.clone();
         crate::reactive_actions::spend_standard_action(&mut state)?;
-        state.resources.turning_spent+=1;
+        state.resources.turning_spent += 1;
         let mut facts=vec![format!("Dispel turning: standard action and one rebuking use spent; check {total}, HD budget {budget}, religion synergy {synergy}, ability-check/negative-level penalty -{check_penalty}.")];
-        for (_,id,hd,original) in candidates {
-            if total<original || hd>budget {continue;}
-            budget-=hd;
-            state.encounter.conditions.retain(|effect|!(effect.target==id && effect.source=="Turn Undead" && effect.name=="turned"));
+        for (_, id, hd, original) in candidates {
+            if total < original || hd > budget {
+                continue;
+            }
+            budget -= hd;
+            state.encounter.conditions.retain(|effect| {
+                !(effect.target == id && effect.source == "Turn Undead" && effect.name == "turned")
+            });
             state.necromancy.turning_checks.remove(&id);
             state.necromancy.turning_sources.remove(&id);
             facts.push(format!("{id}: turning ended, check {total} meets original {original}; {hd} effective HD spent. No rebuke or command is applied."));
         }
-        finish(state,facts)
+        finish(state, facts)
     }
     pub fn release_rebuked_undead(
         &self,
@@ -947,18 +1291,48 @@ impl Engine {
 }
 impl Engine {
     /// A permanent level loss edits the sole advancement history, never an offset level.
-    pub fn queue_guardian_spirit_negative_level_save(&self,d:&CharacterDraft,index:usize,reroll:u32,immediate_confirmed:bool)->Result<PlayResult,String> {
-        let level=d.class_play.necromancy.negative_levels.get(index).ok_or("Unknown negative level")?;
-        if !self.has_guardian_spirit(d) || !immediate_confirmed || !(1..=20).contains(&reroll)
-            || level.target!="self" || d.class_play.encounter.seconds<level.due
-            || d.class_play.guardian_spirit_save.is_some() || d.class_play.tactics.next_lucky_save.is_some()
-            || d.class_play.resources.daily.get("guardian_spirit_save").copied().unwrap_or(0)>=1
-            || d.class_play.actors.get("self").is_none_or(|actor|actor.dead) {
+    pub fn queue_guardian_spirit_negative_level_save(
+        &self,
+        d: &CharacterDraft,
+        index: usize,
+        reroll: u32,
+        immediate_confirmed: bool,
+    ) -> Result<PlayResult, String> {
+        let level = d
+            .class_play
+            .necromancy
+            .negative_levels
+            .get(index)
+            .ok_or("Unknown negative level")?;
+        if !self.has_guardian_spirit(d)
+            || !immediate_confirmed
+            || !(1..=20).contains(&reroll)
+            || level.target != "self"
+            || d.class_play.encounter.seconds < level.due
+            || d.class_play.guardian_spirit_save.is_some()
+            || d.class_play.tactics.next_lucky_save.is_some()
+            || d.class_play
+                .resources
+                .daily
+                .get("guardian_spirit_save")
+                .copied()
+                .unwrap_or(0)
+                >= 1
+            || d.class_play
+                .actors
+                .get("self")
+                .is_none_or(|actor| actor.dead)
+        {
             return Err("Guardian Spirit requires a due negative-level removal save on self, its feat, immediate-use confirmation and one remaining daily save reroll".into());
         }
-        let mut state=d.class_play.clone();
-        state.guardian_spirit_save=Some(pcgen_core::magic::GuardianSpiritSave {kind:pcgen_core::magic::GuardianSpiritSaveKind::NegativeLevel,
-            casting:format!("negative-level:{index}:{}:{}",level.due,level.dc),round:0,seconds:state.encounter.seconds,reroll});
+        let mut state = d.class_play.clone();
+        state.guardian_spirit_save = Some(pcgen_core::magic::GuardianSpiritSave {
+            kind: pcgen_core::magic::GuardianSpiritSaveKind::NegativeLevel,
+            casting: format!("negative-level:{index}:{}:{}", level.due, level.dc),
+            round: 0,
+            seconds: state.encounter.seconds,
+            reroll,
+        });
         finish(state,vec![format!("Guardian Spirit replacement {reroll} queued for negative level {index}'s due removal save; ordinary removal/level-loss resolution remains required")])
     }
     pub fn resolve_negative_level(
@@ -984,10 +1358,19 @@ impl Engine {
             return Err("The 24-hour save is not due yet".into());
         }
         let mut facts = vec![];
-        let roll=if n.target=="self" {
-            self.guardian_spirit_save_roll(d,&mut s,pcgen_core::magic::GuardianSpiritSaveKind::NegativeLevel,
-                &format!("negative-level:{index}:{}:{}",n.due,n.dc),0,roll,&mut facts)?
-        } else {roll};
+        let roll = if n.target == "self" {
+            self.guardian_spirit_save_roll(
+                d,
+                &mut s,
+                pcgen_core::magic::GuardianSpiritSaveKind::NegativeLevel,
+                &format!("negative-level:{index}:{}:{}", n.due, n.dc),
+                0,
+                roll,
+                &mut facts,
+            )?
+        } else {
+            roll
+        };
         let success = fort(
             self,
             d,
@@ -999,9 +1382,14 @@ impl Engine {
             &mut facts,
         )?;
         s.necromancy.negative_levels.remove(index);
-        if let Some(loss_index)=n.psionic_loss_index {
-            let loss=s.psionic_level_losses.get_mut(loss_index).ok_or("Original negative-level power-loss record unavailable")?;
-            if loss.target!=n.target || loss.expires!=u64::MAX {return Err("Original negative-level power-loss binding is inconsistent".into());}
+        if let Some(loss_index) = n.psionic_loss_index {
+            let loss = s
+                .psionic_level_losses
+                .get_mut(loss_index)
+                .ok_or("Original negative-level power-loss record unavailable")?;
+            if loss.target != n.target || loss.expires != u64::MAX {
+                return Err("Original negative-level power-loss binding is inconsistent".into());
+            }
             loss.ended=Some(if success {"Original negative level removed by successful 24-hour save"} else {"Original negative level converted to permanent level loss; eligibility requires the resulting actual progression"}.into());
             facts.push("Original psionic access block ended with its bound negative level; lost PP are not returned".into());
         }
@@ -1018,12 +1406,20 @@ impl Engine {
                     s.actors.get_mut("self").ok_or("Register self")?.dead = true;
                 } else {
                     let lane = frame.lanes.first().ok_or("Missing advancement lane")?;
-                    let progression=crate::progression::find_progression(&self.pack,&lane.class_id).ok_or("Missing lost-level class progression")?;
-                    let progression=crate::progression::spellthief_progression(d,&lane.class_id,progression);
+                    let progression =
+                        crate::progression::find_progression(&self.pack, &lane.class_id)
+                            .ok_or("Missing lost-level class progression")?;
+                    let progression =
+                        crate::progression::spellthief_progression(d, &lane.class_id, progression);
                     let int = next.stats.get("INT").ok_or("INT unavailable")?;
-                    let points=f64::from(crate::progression::skill_points_for_level(&progression,
-                        crate::progression::find_race(&self.pack,&next.race_id),(int-10).div_euclid(2),false));
-                    let class_skills = crate::effects::class_skill_names_for_class(&self.pack,d,&lane.class_id);
+                    let points = f64::from(crate::progression::skill_points_for_level(
+                        &progression,
+                        crate::progression::find_race(&self.pack, &next.race_id),
+                        (int - 10).div_euclid(2),
+                        false,
+                    ));
+                    let class_skills =
+                        crate::effects::class_skill_names_for_class(&self.pack, d, &lane.class_id);
                     let mut used = 0.0;
                     let mut allocation = removed_ranks.clone();
                     if allocation.values().all(|n| *n == 0.0) {
@@ -1190,7 +1586,13 @@ impl Engine {
         } else {
             facts.push("Negative level removed; 5 HP restored".into());
         }
-        crate::paladin::capture_mount_death(d,&mut s,&n.target,"Native permanent level-loss death",&mut facts);
+        crate::paladin::capture_mount_death(
+            d,
+            &mut s,
+            &n.target,
+            "Native permanent level-loss death",
+            &mut facts,
+        );
         crate::paladin::refresh_mount(&mut s);
         s.revision = s.revision.checked_add(1).ok_or("Revision overflow")?;
         next.class_play = s;
@@ -1315,7 +1717,10 @@ impl Engine {
             .necromancy
             .negative_levels
             .retain(|c| c.target != "self");
-        next.class_play.necromancy.timed_negative_levels.retain(|level|level.target!="self");
+        next.class_play
+            .necromancy
+            .timed_negative_levels
+            .retain(|level| level.target != "self");
         let snapshot = self.evaluate(&next);
         if !snapshot.is_available() {
             return Err(format!(
@@ -1622,8 +2027,16 @@ impl Engine {
                     .copied()
                     .filter(|n| (1..=20).contains(n))
                     .ok_or("Supply Will d20 for every target")?;
-                let bonus = defense.will + save_delta(&s, id, "WIS")?+crate::feature_resolution::knight_code_delta(d,id);
-                if crate::feature_resolution::saving_throw_succeeds(d,id,roll,bonus,i64::from(preview.save_dc)) {
+                let bonus = defense.will
+                    + save_delta(&s, id, "WIS")?
+                    + crate::feature_resolution::knight_code_delta(d, id);
+                if crate::feature_resolution::saving_throw_succeeds(
+                    d,
+                    id,
+                    roll,
+                    bonus,
+                    i64::from(preview.save_dc),
+                ) {
                     facts.push(format!("{id}: Will save succeeded"));
                     continue;
                 }
@@ -1652,7 +2065,10 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
-        if ["dazed","fascinated","panicked"].iter().any(|name|crate::combat::condition(&d.class_play,"self",name)) {
+        if ["dazed", "fascinated", "panicked"]
+            .iter()
+            .any(|name| crate::combat::condition(&d.class_play, "self", name))
+        {
             return Err("The current condition prevents issuing an undead order".into());
         }
         if order.trim().is_empty() || order.len() > 1000 {
@@ -1664,13 +2080,34 @@ impl Engine {
             return Err("Cannot issue orders while unable to act".into());
         }
         if s.necromancy.commands.contains_key(target) {
-            if crate::mantle_confusion::confused(d,"self") && !d.class_play.tactics.confusion_turn.is_some_and(|(_,behavior)|behavior==pcgen_core::combat::ConfusionBehavior::ActNormally) {
-                return Err("Issuing this mental command while confused requires Act Normally".into());
+            if crate::mantle_confusion::confused(d, "self")
+                && !d
+                    .class_play
+                    .tactics
+                    .confusion_turn
+                    .is_some_and(|(_, behavior)| {
+                        behavior == pcgen_core::combat::ConfusionBehavior::ActNormally
+                    })
+            {
+                return Err(
+                    "Issuing this mental command while confused requires Act Normally".into(),
+                );
             }
-            let recipient=s.actors.get(target).ok_or("Register the commanded undead")?;
-            if recipient.dead || recipient.body!=TargetBody::Undead {return Err("The commanded recipient must be an active undead creature".into());}
+            let recipient = s
+                .actors
+                .get(target)
+                .ok_or("Register the commanded undead")?;
+            if recipient.dead || recipient.body != TargetBody::Undead {
+                return Err("The commanded recipient must be an active undead creature".into());
+            }
             crate::reactive_actions::spend_standard_action(&mut s)?;
-            s.necromancy.mental_orders.insert(target.into(),UndeadMentalOrder {instruction:order.trim().into(),issued_seconds:s.encounter.seconds});
+            s.necromancy.mental_orders.insert(
+                target.into(),
+                UndeadMentalOrder {
+                    instruction: order.trim().into(),
+                    issued_seconds: s.encounter.seconds,
+                },
+            );
             return finish(
                 s,
                 vec![format!(
@@ -1733,199 +2170,553 @@ impl Engine {
     }
 }
 
-pub(crate) fn apply_timed_negative_levels(engine:&Engine,d:&CharacterDraft,state:&mut ClassPlay,source:&str,target:&str,count:u32,seconds:u64,facts:&mut Vec<String>)->Result<(),String> {
-    if count==0 || count>20 || seconds==0 {return Err("Require bounded positive temporary negative levels and duration".into());}
-    let hd=state.encounter.combat.get(target).ok_or("Record target Hit Dice before temporary energy drain")?.hit_dice;
-    let expires=state.encounter.seconds.checked_add(seconds).ok_or("Temporary negative-level duration overflow")?;
-    if !state.health.contains_key(target) {return Err("Initialize target HP before temporary energy drain".into());}
-    let mut prepared_choices=state.tactics.drain_prepared_choices.remove(target).unwrap_or_default().into_iter();
+pub(crate) fn apply_timed_negative_levels(
+    engine: &Engine,
+    d: &CharacterDraft,
+    state: &mut ClassPlay,
+    source: &str,
+    target: &str,
+    count: u32,
+    seconds: u64,
+    facts: &mut Vec<String>,
+) -> Result<(), String> {
+    if count == 0 || count > 20 || seconds == 0 {
+        return Err("Require bounded positive temporary negative levels and duration".into());
+    }
+    let hd = state
+        .encounter
+        .combat
+        .get(target)
+        .ok_or("Record target Hit Dice before temporary energy drain")?
+        .hit_dice;
+    let expires = state
+        .encounter
+        .seconds
+        .checked_add(seconds)
+        .ok_or("Temporary negative-level duration overflow")?;
+    if !state.health.contains_key(target) {
+        return Err("Initialize target HP before temporary energy drain".into());
+    }
+    let mut prepared_choices = state
+        .tactics
+        .drain_prepared_choices
+        .remove(target)
+        .unwrap_or_default()
+        .into_iter();
     for _ in 0..count {
-        crate::psionic_drain::apply_one(engine,d,state,target,source,expires,facts)?;
-        if target!="self" {
-            if let Some(ledger)=state.tactics.spelltheft_casters.get_mut(target) {
+        crate::psionic_drain::apply_one(engine, d, state, target, source, expires, facts)?;
+        if target != "self" {
+            if let Some(ledger) = state.tactics.spelltheft_casters.get_mut(target) {
                 use pcgen_core::spelltheft::SpellResources;
-                let lost=match &mut ledger.resources {
-                    SpellResources::Prepared {spells}=>{
-                        if let Some(level)=spells.values().map(|spell|spell.level).max() {
-                            let choices=spells.iter().filter(|(_,spell)|spell.level==level).map(|(key,_)|key.clone()).collect::<Vec<_>>();
+                let lost = match &mut ledger.resources {
+                    SpellResources::Prepared { spells } => {
+                        if let Some(level) = spells.values().map(|spell| spell.level).max() {
+                            let choices = spells
+                                .iter()
+                                .filter(|(_, spell)| spell.level == level)
+                                .map(|(key, _)| key.clone())
+                                .collect::<Vec<_>>();
                             let selected=prepared_choices.next().or_else(||if choices.len()==1 {choices.first().cloned()} else {None}).ok_or("The drained caster must choose a highest-level prepared copy to lose")?;
-                            if !choices.contains(&selected) {return Err("Drain choice must identify a currently available highest-level prepared copy".into());}
-                            spells.remove(&selected);Some((level,Some(selected)))
-                        } else {None}
-                    },
-                    SpellResources::Spontaneous {slots,..}=>{
-                        if let Some(level)=slots.iter().filter(|(_,remaining)|**remaining>0).map(|(level,_)|*level).max() {
-                            *slots.get_mut(&level).ok_or("Highest spontaneous slot unavailable")?-=1;Some((level,None))
-                        } else {None}
-                    },
+                            if !choices.contains(&selected) {
+                                return Err("Drain choice must identify a currently available highest-level prepared copy".into());
+                            }
+                            spells.remove(&selected);
+                            Some((level, Some(selected)))
+                        } else {
+                            None
+                        }
+                    }
+                    SpellResources::Spontaneous { slots, .. } => {
+                        if let Some(level) = slots
+                            .iter()
+                            .filter(|(_, remaining)| **remaining > 0)
+                            .map(|(level, _)| *level)
+                            .max()
+                        {
+                            *slots
+                                .get_mut(&level)
+                                .ok_or("Highest spontaneous slot unavailable")? -= 1;
+                            Some((level, None))
+                        } else {
+                            None
+                        }
+                    }
                 };
-                if let Some((level,prepared_copy))=lost {
+                if let Some((level, prepared_copy)) = lost {
                     facts.push(format!("{target}: energy drain consumes highest available level {level} spell resource, prepared copy {prepared_copy:?}"));
-                    state.necromancy.spell_loss_events.push(pcgen_core::necromancy::EnergyDrainSpellLoss {source:source.into(),target:target.into(),level,prepared_copy,seconds:state.encounter.seconds});
+                    state.necromancy.spell_loss_events.push(
+                        pcgen_core::necromancy::EnergyDrainSpellLoss {
+                            source: source.into(),
+                            target: target.into(),
+                            level,
+                            prepared_copy,
+                            seconds: state.encounter.seconds,
+                        },
+                    );
                 }
             }
         }
-        let lost_slot=if target=="self" {
-            let mut current=d.clone();current.class_play=state.clone();
-            let snapshot=engine.evaluate(&current);
-            let mut candidates=Vec::<(u32,String,Option<String>)>::new();
-            for (slot,capacity) in &snapshot.spell_slots {
-                let Some((track,level))=slot.rsplit_once('|') else {continue;};
-                let Ok(level)=level.parse::<u32>() else {continue;};
-                let spent=state.resources.slots_spent.get(&track.to_ascii_lowercase()).and_then(|slots|slots.get(&level)).copied().unwrap_or(0);
-                if *capacity<=spent {continue;}
-                let prepared=engine.pack.classes.values().find(|class|class.id.eq_ignore_ascii_case(track)).is_some_and(|class|class.casting_type==pcgen_core::CastingType::Prepared);
+        let lost_slot = if target == "self" {
+            let mut current = d.clone();
+            current.class_play = state.clone();
+            let snapshot = engine.evaluate(&current);
+            let mut candidates = Vec::<(u32, String, Option<String>)>::new();
+            for (slot, capacity) in &snapshot.spell_slots {
+                let Some((track, level)) = slot.rsplit_once('|') else {
+                    continue;
+                };
+                let Ok(level) = level.parse::<u32>() else {
+                    continue;
+                };
+                let spent = state
+                    .resources
+                    .slots_spent
+                    .get(&track.to_ascii_lowercase())
+                    .and_then(|slots| slots.get(&level))
+                    .copied()
+                    .unwrap_or(0);
+                if *capacity <= spent {
+                    continue;
+                }
+                let prepared = engine
+                    .pack
+                    .classes
+                    .values()
+                    .find(|class| class.id.eq_ignore_ascii_case(track))
+                    .is_some_and(|class| class.casting_type == pcgen_core::CastingType::Prepared);
                 if prepared {
-                    for (key,copies) in &snapshot.prepared_spells {
-                        let Some((class,name))=key.split_once('|') else {continue;};
-                        let used=state.resources.prepared_spent.get(&key.to_ascii_lowercase()).copied().unwrap_or(0);
-                        if !class.eq_ignore_ascii_case(track) || *copies<=used {continue;}
-                        let spell_level=engine.pack.spells.values().find(|spell|spell.name.eq_ignore_ascii_case(name)).and_then(|spell|spell.class_levels.iter().find(|(class,_)|class.eq_ignore_ascii_case(track)).map(|(_,level)|*level));
-                        if spell_level==Some(level) {candidates.push((level,slot.clone(),Some(key.to_ascii_lowercase())));}
+                    for (key, copies) in &snapshot.prepared_spells {
+                        let Some((class, name)) = key.split_once('|') else {
+                            continue;
+                        };
+                        let used = state
+                            .resources
+                            .prepared_spent
+                            .get(&key.to_ascii_lowercase())
+                            .copied()
+                            .unwrap_or(0);
+                        if !class.eq_ignore_ascii_case(track) || *copies <= used {
+                            continue;
+                        }
+                        let spell_level = engine
+                            .pack
+                            .spells
+                            .values()
+                            .find(|spell| spell.name.eq_ignore_ascii_case(name))
+                            .and_then(|spell| {
+                                spell
+                                    .class_levels
+                                    .iter()
+                                    .find(|(class, _)| class.eq_ignore_ascii_case(track))
+                                    .map(|(_, level)| *level)
+                            });
+                        if spell_level == Some(level) {
+                            candidates.push((level, slot.clone(), Some(key.to_ascii_lowercase())));
+                        }
                     }
-                } else {candidates.push((level,slot.clone(),None));}
+                } else {
+                    candidates.push((level, slot.clone(), None));
+                }
             }
-            if let Some(highest)=candidates.iter().map(|candidate|candidate.0).max() {
-                candidates.retain(|candidate|candidate.0==highest);
-                let selected=prepared_choices.next();
-                let choice=if let Some(selected)=selected {candidates.iter().find(|(_,slot,prepared)|prepared.as_deref().unwrap_or(slot).eq_ignore_ascii_case(&selected)).cloned().ok_or("Self drain choice must select a highest-available prepared spell or spontaneous class slot")?}
-                    else if candidates.len()==1 {candidates.remove(0)} else {return Err("Choose self's highest-available spell resource before resolving energy drain".into());};
-                let (level,slot,prepared)=choice;
-                let (track,_)=slot.rsplit_once('|').ok_or("Invalid lost spell slot identity")?;
-                *state.resources.slots_spent.entry(track.to_ascii_lowercase()).or_default().entry(level).or_default()+=1;
-                if let Some(key)=&prepared {*state.resources.prepared_spent.entry(key.clone()).or_default()+=1;}
-                state.necromancy.spell_loss_events.push(pcgen_core::necromancy::EnergyDrainSpellLoss {source:source.into(),target:target.into(),level,prepared_copy:prepared,seconds:state.encounter.seconds});
+            if let Some(highest) = candidates.iter().map(|candidate| candidate.0).max() {
+                candidates.retain(|candidate| candidate.0 == highest);
+                let selected = prepared_choices.next();
+                let choice = if let Some(selected) = selected {
+                    candidates.iter().find(|(_,slot,prepared)|prepared.as_deref().unwrap_or(slot).eq_ignore_ascii_case(&selected)).cloned().ok_or("Self drain choice must select a highest-available prepared spell or spontaneous class slot")?
+                } else if candidates.len() == 1 {
+                    candidates.remove(0)
+                } else {
+                    return Err("Choose self's highest-available spell resource before resolving energy drain".into());
+                };
+                let (level, slot, prepared) = choice;
+                let (track, _) = slot
+                    .rsplit_once('|')
+                    .ok_or("Invalid lost spell slot identity")?;
+                *state
+                    .resources
+                    .slots_spent
+                    .entry(track.to_ascii_lowercase())
+                    .or_default()
+                    .entry(level)
+                    .or_default() += 1;
+                if let Some(key) = &prepared {
+                    *state
+                        .resources
+                        .prepared_spent
+                        .entry(key.clone())
+                        .or_default() += 1;
+                }
+                state.necromancy.spell_loss_events.push(
+                    pcgen_core::necromancy::EnergyDrainSpellLoss {
+                        source: source.into(),
+                        target: target.into(),
+                        level,
+                        prepared_copy: prepared,
+                        seconds: state.encounter.seconds,
+                    },
+                );
                 Some(slot)
-            } else {None}
-        } else {None};
-        state.necromancy.timed_negative_levels.push(pcgen_core::necromancy::TimedNegativeLevel {slot_loss_after_refresh:false,source:source.into(),target:target.into(),expires,lost_slot});
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        state
+            .necromancy
+            .timed_negative_levels
+            .push(pcgen_core::necromancy::TimedNegativeLevel {
+                slot_loss_after_refresh: false,
+                source: source.into(),
+                target: target.into(),
+                expires,
+                lost_slot,
+            });
     }
-    if prepared_choices.next().is_some() {return Err("Unused prepared-copy drain choices: submit only this drain event's required losses".into());}
-    if let Some(choices)=state.psionic_drain_choices.remove(target) {if !choices.resources.is_empty() {return Err("Unused psionic loss choices remain; submit only this drain event's required losses".into());}}
-    let hp=state.health.get_mut(target).ok_or("Target HP unavailable")?;
-    hp.current=hp.current.checked_sub(5*i64::from(count)).ok_or("Energy-drain current HP overflow")?;
-    hp.maximum=hp.maximum.checked_sub(5*i64::from(count)).ok_or("Energy-drain maximum HP overflow")?;
-    let current_hp=hp.current;
-    let actor=state.actors.get_mut(target).ok_or("Register drain target")?;
-    if actor.living() && current_hp<0 {
-        if !actor.unconscious {state.necromancy.timed_level_unconscious.insert(target.into());}
-        actor.unconscious=true;
-        state.health.get_mut(target).ok_or("Target HP unavailable")?.stable=false;
-        if current_hp<=-10 {actor.dead=true;}
-    } else if !actor.living() && current_hp<=0 {actor.dead=true;actor.unconscious=true;}
-    if negative_levels(state,target)>=hd as i32 {
-        let actor=state.actors.get_mut(target).ok_or("Register drain target")?;actor.dead=true;actor.unconscious=true;
+    if prepared_choices.next().is_some() {
+        return Err(
+            "Unused prepared-copy drain choices: submit only this drain event's required losses"
+                .into(),
+        );
+    }
+    if let Some(choices) = state.psionic_drain_choices.remove(target) {
+        if !choices.resources.is_empty() {
+            return Err("Unused psionic loss choices remain; submit only this drain event's required losses".into());
+        }
+    }
+    let hp = state
+        .health
+        .get_mut(target)
+        .ok_or("Target HP unavailable")?;
+    hp.current = hp
+        .current
+        .checked_sub(5 * i64::from(count))
+        .ok_or("Energy-drain current HP overflow")?;
+    hp.maximum = hp
+        .maximum
+        .checked_sub(5 * i64::from(count))
+        .ok_or("Energy-drain maximum HP overflow")?;
+    let current_hp = hp.current;
+    let actor = state
+        .actors
+        .get_mut(target)
+        .ok_or("Register drain target")?;
+    if actor.living() && current_hp < 0 {
+        if !actor.unconscious {
+            state
+                .necromancy
+                .timed_level_unconscious
+                .insert(target.into());
+        }
+        actor.unconscious = true;
+        state
+            .health
+            .get_mut(target)
+            .ok_or("Target HP unavailable")?
+            .stable = false;
+        if current_hp <= -10 {
+            actor.dead = true;
+        }
+    } else if !actor.living() && current_hp <= 0 {
+        actor.dead = true;
+        actor.unconscious = true;
+    }
+    if negative_levels(state, target) >= hd as i32 {
+        let actor = state
+            .actors
+            .get_mut(target)
+            .ok_or("Register drain target")?;
+        actor.dead = true;
+        actor.unconscious = true;
     }
     facts.push(format!("{target}: {count} temporary negative levels until second {expires}; -5 current/maximum HP per level, native roll/effective-level penalties, no permanence save"));
-    crate::paladin::capture_mount_death(d,state,target,"Native timed energy-drain death",facts);
+    crate::paladin::capture_mount_death(d, state, target, "Native timed energy-drain death", facts);
     Ok(())
 }
-pub(crate) fn recover_timed_level_unconscious(state:&mut ClassPlay,target:&str) {
+pub(crate) fn recover_timed_level_unconscious(state: &mut ClassPlay, target: &str) {
     crate::dragon_aura::refresh(state);
-    if !state.necromancy.timed_level_unconscious.contains(target) {return;}
-    if ["unconscious","sleeping","asleep"].iter().any(|name|crate::combat::condition(state,target,name)) {return;}
-    if state.health.get(target).is_some_and(|hp|hp.current>=0) {
-        if let Some(actor)=state.actors.get_mut(target).filter(|actor|!actor.dead) {
-            actor.unconscious=false;
-            if let Some(hp)=state.health.get_mut(target) {hp.stable=true;}
+    if !state.necromancy.timed_level_unconscious.contains(target) {
+        return;
+    }
+    if ["unconscious", "sleeping", "asleep"]
+        .iter()
+        .any(|name| crate::combat::condition(state, target, name))
+    {
+        return;
+    }
+    if state.health.get(target).is_some_and(|hp| hp.current >= 0) {
+        if let Some(actor) = state.actors.get_mut(target).filter(|actor| !actor.dead) {
+            actor.unconscious = false;
+            if let Some(hp) = state.health.get_mut(target) {
+                hp.stable = true;
+            }
             state.necromancy.timed_level_unconscious.remove(target);
         }
     }
 }
-pub(crate) fn expire_timed_negative_levels(state:&mut ClassPlay,facts:&mut Vec<String>) {
-    let mut restored=BTreeMap::<String,i64>::new();
+pub(crate) fn expire_timed_negative_levels(state: &mut ClassPlay, facts: &mut Vec<String>) {
+    let mut restored = BTreeMap::<String, i64>::new();
     state.necromancy.timed_negative_levels.retain(|level| {
-        if level.expires<=state.encounter.seconds {*restored.entry(level.target.clone()).or_default()+=5;false} else {true}
+        if level.expires <= state.encounter.seconds {
+            *restored.entry(level.target.clone()).or_default() += 5;
+            false
+        } else {
+            true
+        }
     });
-    for (target,amount) in restored {
-        if let Some(hp)=state.health.get_mut(&target) {hp.current+=amount;hp.maximum+=amount;}
-        recover_timed_level_unconscious(state,&target);
+    for (target, amount) in restored {
+        if let Some(hp) = state.health.get_mut(&target) {
+            hp.current += amount;
+            hp.maximum += amount;
+        }
+        recover_timed_level_unconscious(state, &target);
         facts.push(format!("{target}: temporary negative levels expired, restoring {amount} current/maximum HP and their slot-capacity penalties; this does not resurrect a dead actor"));
     }
 }
 
 /// Shared Restoration component: neither experience levels nor spent spells.
-pub(crate) fn restore_negative_levels(state:&mut ClassPlay,target:&str,facts:&mut Vec<String>)->Result<usize,String> {
+pub(crate) fn restore_negative_levels(
+    state: &mut ClassPlay,
+    target: &str,
+    facts: &mut Vec<String>,
+) -> Result<usize, String> {
     crate::dragon_aura::refresh(state);
-    let actor=state.actors.get(target).ok_or("Register restoration target")?;
-    if actor.dead {return Err("Restoration cannot resurrect a dead target".into());}
-    let pending=state.necromancy.negative_levels.iter().filter(|level|level.target==target).count();
-    let timed=state.necromancy.timed_negative_levels.iter().filter(|level|level.target==target).count();
-    let count=pending.checked_add(timed).ok_or("Negative-level count overflow")?;
-    if count==0 {return Ok(0);}
-    let restored=i64::try_from(count).map_err(|_|"Negative-level count overflow")?.checked_mul(5).ok_or("Restoration HP overflow")?;
-    let hp=state.health.get_mut(target).ok_or("Initialize restoration target HP")?;
-    hp.maximum=hp.maximum.checked_add(restored).ok_or("Restoration HP overflow")?;
-    hp.current=hp.current.checked_add(restored).ok_or("Restoration HP overflow")?;
-    state.necromancy.negative_levels.retain(|level|level.target!=target);
-    state.necromancy.timed_negative_levels.retain(|level|level.target!=target);
-    for loss in &mut state.psionic_level_losses {if loss.target==target && loss.ended.is_none() {loss.ended=Some("Negative levels removed by Restoration".into());}}
-    recover_timed_level_unconscious(state,target);
+    let actor = state
+        .actors
+        .get(target)
+        .ok_or("Register restoration target")?;
+    if actor.dead {
+        return Err("Restoration cannot resurrect a dead target".into());
+    }
+    let pending = state
+        .necromancy
+        .negative_levels
+        .iter()
+        .filter(|level| level.target == target)
+        .count();
+    let timed = state
+        .necromancy
+        .timed_negative_levels
+        .iter()
+        .filter(|level| level.target == target)
+        .count();
+    let count = pending
+        .checked_add(timed)
+        .ok_or("Negative-level count overflow")?;
+    if count == 0 {
+        return Ok(0);
+    }
+    let restored = i64::try_from(count)
+        .map_err(|_| "Negative-level count overflow")?
+        .checked_mul(5)
+        .ok_or("Restoration HP overflow")?;
+    let hp = state
+        .health
+        .get_mut(target)
+        .ok_or("Initialize restoration target HP")?;
+    hp.maximum = hp
+        .maximum
+        .checked_add(restored)
+        .ok_or("Restoration HP overflow")?;
+    hp.current = hp
+        .current
+        .checked_add(restored)
+        .ok_or("Restoration HP overflow")?;
+    state
+        .necromancy
+        .negative_levels
+        .retain(|level| level.target != target);
+    state
+        .necromancy
+        .timed_negative_levels
+        .retain(|level| level.target != target);
+    for loss in &mut state.psionic_level_losses {
+        if loss.target == target && loss.ended.is_none() {
+            loss.ended = Some("Negative levels removed by Restoration".into());
+        }
+    }
+    recover_timed_level_unconscious(state, target);
     facts.push(format!("{target}: Restoration removed {pending} pending-save and {timed} timed negative levels; restored {restored} current/maximum HP. Their roll/capacity penalties end; already expended spells and experience-level losses are not refunded."));
     Ok(count)
 }
 impl Engine {
     /// Record an externally completed Restoration's negative-level component.
     /// Legacy operation name is retained for existing forms and callers.
-    pub fn record_timed_level_restoration(&self,d:&CharacterDraft,target:&str,source:&str,completed_restoration:bool)->Result<crate::class_play::PlayResult,String> {
-        if !completed_restoration || source.trim().is_empty() || source.len()>1000 {return Err("Identify a completed Restoration or Greater Restoration and its source event".into());}
-        let mut state=d.class_play.clone();
+    pub fn record_timed_level_restoration(
+        &self,
+        d: &CharacterDraft,
+        target: &str,
+        source: &str,
+        completed_restoration: bool,
+    ) -> Result<crate::class_play::PlayResult, String> {
+        if !completed_restoration || source.trim().is_empty() || source.len() > 1000 {
+            return Err(
+                "Identify a completed Restoration or Greater Restoration and its source event"
+                    .into(),
+            );
+        }
+        let mut state = d.class_play.clone();
         let mut facts=vec![format!("Completed restoration source: {source}. Costs, delivery and other spell components were resolved externally; this entry records only negative-level recovery.")];
-        if restore_negative_levels(&mut state,target,&mut facts)?==0 {return Err("No negative levels on this target".into());}
-        crate::feature_resolution::finish(state,true,facts)
+        if restore_negative_levels(&mut state, target, &mut facts)? == 0 {
+            return Err("No negative levels on this target".into());
+        }
+        crate::feature_resolution::finish(state, true, facts)
     }
 }
 
 impl Engine {
-    pub fn queue_drain_prepared_choices(&self,d:&CharacterDraft,target:&str,choices:Vec<String>)->Result<crate::class_play::PlayResult,String> {
-        if target=="self" {
-            if choices.len()>20 || choices.iter().any(|choice|choice.trim().is_empty() || choice.len()>500) {return Err("Supply bounded ordered self spell-resource identities".into());}
-            let mut state=d.class_play.clone();state.tactics.drain_prepared_choices.insert(target.into(),choices);
+    pub fn queue_drain_prepared_choices(
+        &self,
+        d: &CharacterDraft,
+        target: &str,
+        choices: Vec<String>,
+    ) -> Result<crate::class_play::PlayResult, String> {
+        if target == "self" {
+            if choices.len() > 20
+                || choices
+                    .iter()
+                    .any(|choice| choice.trim().is_empty() || choice.len() > 500)
+            {
+                return Err("Supply bounded ordered self spell-resource identities".into());
+            }
+            let mut state = d.class_play.clone();
+            state
+                .tactics
+                .drain_prepared_choices
+                .insert(target.into(), choices);
             return crate::feature_resolution::finish(state,true,vec!["Self energy-drain choices queued: prepared class|spell or spontaneous class|level; highest availability is checked on resolution. Repeated identities may represent separate available copies.".into()]);
         }
-        let ledger=d.class_play.tactics.spelltheft_casters.get(target).ok_or("Register the victim's external spell resources first")?;
-        let pcgen_core::spelltheft::SpellResources::Prepared {spells}=&ledger.resources else {return Err("Spontaneous drain loses highest available slots without prepared-copy choices".into());};
-        if choices.len()>20 || choices.iter().any(|key|!spells.contains_key(key)) || choices.iter().collect::<std::collections::BTreeSet<_>>().len()!=choices.len() {return Err("Supply up to twenty distinct currently prepared copy identities".into());}
-        let mut state=d.class_play.clone();state.tactics.drain_prepared_choices.insert(target.into(),choices);
+        let ledger = d
+            .class_play
+            .tactics
+            .spelltheft_casters
+            .get(target)
+            .ok_or("Register the victim's external spell resources first")?;
+        let pcgen_core::spelltheft::SpellResources::Prepared { spells } = &ledger.resources else {
+            return Err(
+                "Spontaneous drain loses highest available slots without prepared-copy choices"
+                    .into(),
+            );
+        };
+        if choices.len() > 20
+            || choices.iter().any(|key| !spells.contains_key(key))
+            || choices
+                .iter()
+                .collect::<std::collections::BTreeSet<_>>()
+                .len()
+                != choices.len()
+        {
+            return Err("Supply up to twenty distinct currently prepared copy identities".into());
+        }
+        let mut state = d.class_play.clone();
+        state
+            .tactics
+            .drain_prepared_choices
+            .insert(target.into(), choices);
         crate::feature_resolution::finish(state,true,vec!["Victim's prepared-copy loss choices recorded in order for its next timed energy-drain event; highest available level is checked when each loss resolves".into()])
     }
 }
 
 impl Engine {
     /// Knowledge synergy changes the turning check, never turning damage or level.
-    fn undead_turning_rank_synergy(&self,d:&CharacterDraft)->Result<i32,String> {
-        if !self.pack.skills.values().any(|skill|skill.name.eq_ignore_ascii_case("Knowledge (religion)")) {return Ok(0);}
-        Ok(if self.actual_skill_ranks(d,"Knowledge (religion)")?>=5.0 {2} else {0})
+    fn undead_turning_rank_synergy(&self, d: &CharacterDraft) -> Result<i32, String> {
+        if !self
+            .pack
+            .skills
+            .values()
+            .any(|skill| skill.name.eq_ignore_ascii_case("Knowledge (religion)"))
+        {
+            return Ok(0);
+        }
+        Ok(
+            if self.actual_skill_ranks(d, "Knowledge (religion)")? >= 5.0 {
+                2
+            } else {
+                0
+            },
+        )
     }
 }
 
 impl Engine {
     /// Existing commands remain explicit; this query never chooses releases.
-    pub fn rebuking_command_capacity(&self,d:&CharacterDraft)->Result<(u32,u32),String> {
-        let used=d.class_play.necromancy.commands.values().try_fold(0u32,|sum,hd|sum.checked_add(*hd).ok_or("Commanded-undead HD total overflow"))?;
-        let snapshot=self.evaluate(d);
-        if !snapshot.is_available() {return Err(snapshot.diagnostics.join("; "));}
-        let capacity=snapshot.turning.filter(|turning|turning.mode==crate::TurningMode::Rebuke).map_or(0,|turning|turning.level);
-        Ok((used,capacity))
+    pub fn rebuking_command_capacity(&self, d: &CharacterDraft) -> Result<(u32, u32), String> {
+        let used = d
+            .class_play
+            .necromancy
+            .commands
+            .values()
+            .try_fold(0u32, |sum, hd| {
+                sum.checked_add(*hd)
+                    .ok_or("Commanded-undead HD total overflow")
+            })?;
+        let snapshot = self.evaluate(d);
+        if !snapshot.is_available() {
+            return Err(snapshot.diagnostics.join("; "));
+        }
+        let capacity = snapshot
+            .turning
+            .filter(|turning| turning.mode == crate::TurningMode::Rebuke)
+            .map_or(0, |turning| turning.level);
+        Ok((used, capacity))
     }
 }
 
-fn require_undead_turning_focus(d:&CharacterDraft)->Result<(),String> {
-    if d.class_play.turning_focus_events.is_empty() {return Ok(());}
-    let event=d.class_play.turning_focus_events.last().filter(|event|event.presented && event.seconds==d.class_play.encounter.seconds && !event.symbol.trim().is_empty() && !event.source.trim().is_empty());
-    if event.is_none() {return Err("Present an actual holy or unholy symbol for this current undead-turning attempt; record its current physical presentation and source first".into());}
+fn require_undead_turning_focus(d: &CharacterDraft) -> Result<(), String> {
+    if d.class_play.turning_focus_events.is_empty() {
+        return Ok(());
+    }
+    let event = d.class_play.turning_focus_events.last().filter(|event| {
+        event.presented
+            && event.seconds == d.class_play.encounter.seconds
+            && !event.symbol.trim().is_empty()
+            && !event.source.trim().is_empty()
+    });
+    if event.is_none() {
+        return Err("Present an actual holy or unholy symbol for this current undead-turning attempt; record its current physical presentation and source first".into());
+    }
     Ok(())
 }
 impl Engine {
-    pub fn record_turning_focus(&self,d:&CharacterDraft,symbol:&str,presented:bool,source:&str,actual:bool)->Result<PlayResult,String> {
-        if !actual || symbol.trim().is_empty() || symbol.len()>200 || source.trim().is_empty() || source.len()>1000 {return Err("Identify the actual divine symbol and source-confirmed current presentation or loss of access".into());}
-        if presented {require_turning_action(d)?;}
-        let mut state=d.class_play.clone();
-        state.turning_focus_events.push(TurningFocusEvent {symbol:symbol.trim().into(),presented,seconds:state.encounter.seconds,source:source.trim().into()});
+    pub fn record_turning_focus(
+        &self,
+        d: &CharacterDraft,
+        symbol: &str,
+        presented: bool,
+        source: &str,
+        actual: bool,
+    ) -> Result<PlayResult, String> {
+        if !actual
+            || symbol.trim().is_empty()
+            || symbol.len() > 200
+            || source.trim().is_empty()
+            || source.len() > 1000
+        {
+            return Err("Identify the actual divine symbol and source-confirmed current presentation or loss of access".into());
+        }
+        if presented {
+            require_turning_action(d)?;
+        }
+        let mut state = d.class_play.clone();
+        state.turning_focus_events.push(TurningFocusEvent {
+            symbol: symbol.trim().into(),
+            presented,
+            seconds: state.encounter.seconds,
+            source: source.trim().into(),
+        });
         finish(state,vec![format!("Divine symbol {symbol}: presented {presented} at current second. This records actual physical access and presentation as part of the upcoming action; no separate action, item ownership, turning use or effect granted. Source: {source}")])
     }
-    pub fn require_turning_focus_history_edit(&self,before:&CharacterDraft,after:&CharacterDraft)->Result<(),String> {
-        if before.class_play.turning_focus_events!=after.class_play.turning_focus_events {return Err("Use actual divine-symbol presentation events rather than rewriting their history".into());}
+    pub fn require_turning_focus_history_edit(
+        &self,
+        before: &CharacterDraft,
+        after: &CharacterDraft,
+    ) -> Result<(), String> {
+        if before.class_play.turning_focus_events != after.class_play.turning_focus_events {
+            return Err(
+                "Use actual divine-symbol presentation events rather than rewriting their history"
+                    .into(),
+            );
+        }
         Ok(())
     }
 }

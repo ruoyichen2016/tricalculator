@@ -1,50 +1,167 @@
 //! Shared static form primitives; values are escaped at the HTML boundary.
 use super::ui::escape;
 use std::{collections::BTreeMap, fmt::Write};
-pub(super) fn activation_injury_inputs(out:&mut String,d:&pcgen_engine::CharacterDraft,prefix:&str) {
-    for (index,(id,hit)) in d.class_play.tactics.incoming_weapon_hits.iter().enumerate() {
-        if hit.target!="self" || hit.cancelled || hit.resolved_at!=Some(d.class_play.encounter.seconds) || !hit.resolved_damage.is_some_and(|damage|damage>0) {continue;}
+pub(super) fn activation_injury_inputs(
+    out: &mut String,
+    d: &pcgen_engine::CharacterDraft,
+    prefix: &str,
+) {
+    for (index, (id, hit)) in d.class_play.tactics.incoming_weapon_hits.iter().enumerate() {
+        if hit.target != "self"
+            || hit.cancelled
+            || hit.resolved_at != Some(d.class_play.encounter.seconds)
+            || !hit.resolved_damage.is_some_and(|damage| damage > 0)
+        {
+            continue;
+        }
         let _=write!(out,"<label><input type=checkbox name=\"{}use_{index}\" value=\"{}\">Hit {} actually interrupted this activation ({} damage)</label>",escape(prefix),escape(id),escape(id),hit.resolved_damage.unwrap_or(0));
-        input(out,"This injury's Concentration d20",&format!("{prefix}die_{index}"),"","number");
+        input(
+            out,
+            "This injury's Concentration d20",
+            &format!("{prefix}die_{index}"),
+            "",
+            "number",
+        );
     }
 }
-pub(super) fn activation_injuries(fields:&BTreeMap<String,String>,prefix:&str)->Result<Vec<pcgen_core::spelltheft::SpellLikeActivationInjury>,String> {
-    let mut result=Vec::new();let mut seen=std::collections::BTreeSet::new();
-    for (key,id) in fields {
-        let Some(index)=key.strip_prefix(&format!("{prefix}use_")) else {continue;};
-        if index.is_empty() || !index.bytes().all(|byte|byte.is_ascii_digit()) || !seen.insert(id) {return Err("Invalid or duplicate activation injury selection".into());}
-        result.push(pcgen_core::spelltheft::SpellLikeActivationInjury {hit_id:id.clone(),die:number(fields,&format!("{prefix}die_{index}"))?});
-        if result.len()>100 {return Err("At most 100 activation injuries may be selected".into());}
+pub(super) fn activation_injuries(
+    fields: &BTreeMap<String, String>,
+    prefix: &str,
+) -> Result<Vec<pcgen_core::spelltheft::SpellLikeActivationInjury>, String> {
+    let mut result = Vec::new();
+    let mut seen = std::collections::BTreeSet::new();
+    for (key, id) in fields {
+        let Some(index) = key.strip_prefix(&format!("{prefix}use_")) else {
+            continue;
+        };
+        if index.is_empty() || !index.bytes().all(|byte| byte.is_ascii_digit()) || !seen.insert(id)
+        {
+            return Err("Invalid or duplicate activation injury selection".into());
+        }
+        result.push(pcgen_core::spelltheft::SpellLikeActivationInjury {
+            hit_id: id.clone(),
+            die: number(fields, &format!("{prefix}die_{index}"))?,
+        });
+        if result.len() > 100 {
+            return Err("At most 100 activation injuries may be selected".into());
+        }
     }
     Ok(result)
 }
-pub(super) fn native_activation_injury_inputs(out:&mut String,d:&pcgen_engine::CharacterDraft,prefix:&str) {
-    for (index,event) in d.class_play.native_damage_events.iter().enumerate() {
-        if event.target!="self" || event.seconds!=d.class_play.encounter.seconds || event.damage<=0 {continue;}
-        if event.source_hit.as_ref().is_some_and(|id|d.class_play.tactics.incoming_weapon_hits.get(id).is_some_and(|hit|hit.target=="self" && !hit.cancelled && hit.resolved_at==Some(event.seconds) && hit.resolved_damage.is_some_and(|damage|damage>0))) {continue;}
-        let identity=format!("damage:{index}");
+pub(super) fn native_activation_injury_inputs(
+    out: &mut String,
+    d: &pcgen_engine::CharacterDraft,
+    prefix: &str,
+) {
+    for (index, event) in d.class_play.native_damage_events.iter().enumerate() {
+        if event.target != "self"
+            || event.seconds != d.class_play.encounter.seconds
+            || event.damage <= 0
+        {
+            continue;
+        }
+        if event.source_hit.as_ref().is_some_and(|id| {
+            d.class_play
+                .tactics
+                .incoming_weapon_hits
+                .get(id)
+                .is_some_and(|hit| {
+                    hit.target == "self"
+                        && !hit.cancelled
+                        && hit.resolved_at == Some(event.seconds)
+                        && hit.resolved_damage.is_some_and(|damage| damage > 0)
+                })
+        }) {
+            continue;
+        }
+        let identity = format!("damage:{index}");
         let _=write!(out,"<label><input type=checkbox name=\"{}use_{index}\" value=\"{}\">Native injury {} actually interrupted this activation: {} damage, continuous {}. {}</label>",escape(prefix),escape(&identity),escape(&identity),event.damage,event.continuous,escape(&event.source));
-        input(out,"This native injury's Concentration d20",&format!("{prefix}die_{index}"),"","number");
+        input(
+            out,
+            "This native injury's Concentration d20",
+            &format!("{prefix}die_{index}"),
+            "",
+            "number",
+        );
     }
 }
-pub(super) fn invocation_dispel_inputs(out:&mut String,d:&pcgen_engine::CharacterDraft,prefix:&str) {
-    for (key,effect) in &d.class_play.draconic_adaptation_effects {
-        if effect.expires<=d.class_play.encounter.seconds || effect.sharing_rescinded {continue;}
-        if let Some(cast)=d.class_play.cast_effects.get(key).filter(|cast|!cast.ended) {
-            if effect.shared_from.is_some() && !cast.resolved.values().any(|outcome|outcome.effect=="full" && !outcome.resisted) {continue;}
-            input(out,&format!("Dispel {} adaptation on {} (CL {}) d20",cast.spell,effect.target,cast.caster_level),&format!("{prefix}{key}"),"","number");
+pub(super) fn invocation_dispel_inputs(
+    out: &mut String,
+    d: &pcgen_engine::CharacterDraft,
+    prefix: &str,
+) {
+    for (key, effect) in &d.class_play.draconic_adaptation_effects {
+        if effect.expires <= d.class_play.encounter.seconds || effect.sharing_rescinded {
+            continue;
+        }
+        if let Some(cast) = d
+            .class_play
+            .cast_effects
+            .get(key)
+            .filter(|cast| !cast.ended)
+        {
+            if effect.shared_from.is_some()
+                && !cast
+                    .resolved
+                    .values()
+                    .any(|outcome| outcome.effect == "full" && !outcome.resisted)
+            {
+                continue;
+            }
+            input(
+                out,
+                &format!(
+                    "Dispel {} adaptation on {} (CL {}) d20",
+                    cast.spell, effect.target, cast.caster_level
+                ),
+                &format!("{prefix}{key}"),
+                "",
+                "number",
+            );
         }
     }
-    for (key,burn) in &d.class_play.tactics.brimstone_burns {
-        if burn.expires>=d.class_play.encounter.seconds {
-            if let Some(cast)=d.class_play.cast_effects.get(key) {
-                input(out,&format!("Dispel Brimstone source {key} on {} (CL {}) d20",burn.target,cast.caster_level),&format!("{prefix}{key}"),"","number");
+    for (key, burn) in &d.class_play.tactics.brimstone_burns {
+        if burn.expires >= d.class_play.encounter.seconds {
+            if let Some(cast) = d.class_play.cast_effects.get(key) {
+                input(
+                    out,
+                    &format!(
+                        "Dispel Brimstone source {key} on {} (CL {}) d20",
+                        burn.target, cast.caster_level
+                    ),
+                    &format!("{prefix}{key}"),
+                    "",
+                    "number",
+                );
             }
         }
     }
-    for name in ["Beguiling Influence","Leaps and Bounds","Dark One's Own Luck","Devil's Sight","See the Unseen","Voidsense","Fell Flight","Spiderwalk","Walk Unseen","Entropic Warding"] {
-        if let Some(effect)=d.class_play.tactics.warlock_skill_invocations.get(name).filter(|effect|effect.expires>d.class_play.encounter.seconds) {
-            input(out,&format!("Dispel {name} on self (CL {}) d20",effect.caster_level),&format!("{prefix}warlock-invocation:{name}"),"","number");
+    for name in [
+        "Beguiling Influence",
+        "Leaps and Bounds",
+        "Dark One's Own Luck",
+        "Devil's Sight",
+        "See the Unseen",
+        "Voidsense",
+        "Fell Flight",
+        "Spiderwalk",
+        "Walk Unseen",
+        "Entropic Warding",
+    ] {
+        if let Some(effect) = d
+            .class_play
+            .tactics
+            .warlock_skill_invocations
+            .get(name)
+            .filter(|effect| effect.expires > d.class_play.encounter.seconds)
+        {
+            input(
+                out,
+                &format!("Dispel {name} on self (CL {}) d20", effect.caster_level),
+                &format!("{prefix}warlock-invocation:{name}"),
+                "",
+                "number",
+            );
         }
     }
 }

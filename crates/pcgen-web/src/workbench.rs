@@ -858,7 +858,13 @@ pub(super) async fn cast(
         (form.id, result, values)
     })
     .await
-    .unwrap_or_else(|e| (String::new(), page_error(e.to_string()), serde_json::Value::Null));
+    .unwrap_or_else(|e| {
+        (
+            String::new(),
+            page_error(e.to_string()),
+            serde_json::Value::Null,
+        )
+    });
     let tok_s = state_for_flash
         .flash
         .put(super::flash::FlashEntry {
@@ -954,7 +960,13 @@ pub(super) async fn metamagic(
         (form.id, result, values)
     })
     .await
-    .unwrap_or_else(|e| (String::new(), page_error(e.to_string()), serde_json::Value::Null));
+    .unwrap_or_else(|e| {
+        (
+            String::new(),
+            page_error(e.to_string()),
+            serde_json::Value::Null,
+        )
+    });
     let tok_s = state_for_flash
         .flash
         .put(super::flash::FlashEntry {
@@ -1299,7 +1311,13 @@ pub(super) async fn action(
         (form.id, result, values)
     })
     .await
-    .unwrap_or_else(|e| (String::new(), page_error(e.to_string()), serde_json::Value::Null));
+    .unwrap_or_else(|e| {
+        (
+            String::new(),
+            page_error(e.to_string()),
+            serde_json::Value::Null,
+        )
+    });
     let tok_s = state_for_flash
         .flash
         .put(super::flash::FlashEntry {
@@ -1368,7 +1386,13 @@ pub(super) async fn quiescent(
         (form.id, result, values)
     })
     .await
-    .unwrap_or_else(|e| (String::new(), page_error(e.to_string()), serde_json::Value::Null));
+    .unwrap_or_else(|e| {
+        (
+            String::new(),
+            page_error(e.to_string()),
+            serde_json::Value::Null,
+        )
+    });
     let tok_s = state_for_flash
         .flash
         .put(super::flash::FlashEntry {

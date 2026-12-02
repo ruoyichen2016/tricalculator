@@ -153,7 +153,11 @@ impl PackEffectIndex {
                 if internal_race_selector(entity) {
                     internal_race_selectors.push(index);
                 }
-                if entity.type_tags.iter().any(|t| t.eq_ignore_ascii_case("Flaw")) {
+                if entity
+                    .type_tags
+                    .iter()
+                    .any(|t| t.eq_ignore_ascii_case("Flaw"))
+                {
                     flaw_entities.push(index);
                 }
             }
@@ -516,11 +520,19 @@ fn unavailable_class_source(pack: &CompiledRulePack, draft: &CharacterDraft, key
 }
 
 pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectState {
-    if draft.equipment.iter().any(|item|crate::druid_actions::equipment_is_melded(draft,item)) {
-        let mut available=draft.clone();
-        available.equipment.retain(|item|!crate::druid_actions::equipment_is_melded(draft,item));
-        available.equip_slots.retain(|item,_|!crate::druid_actions::equipment_is_melded(draft,item));
-        return apply_effects(pack,&available);
+    if draft
+        .equipment
+        .iter()
+        .any(|item| crate::druid_actions::equipment_is_melded(draft, item))
+    {
+        let mut available = draft.clone();
+        available
+            .equipment
+            .retain(|item| !crate::druid_actions::equipment_is_melded(draft, item));
+        available
+            .equip_slots
+            .retain(|item, _| !crate::druid_actions::equipment_is_melded(draft, item));
+        return apply_effects(pack, &available);
     }
     if draft.build_history.is_some() {
         return match draft.materialized() {
@@ -533,9 +545,10 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
     }
     // Retract only this class source before seeding identity and prerequisites.
     // Independent general/Scout Skill Focus acquisitions remain in the draft.
-    if !draft.dragon_skill_focus.is_empty() && !crate::dragon_aura::compatible_totem(pack,draft) {
-        let mut available=draft.clone();available.dragon_skill_focus.clear();
-        return apply_effects(pack,&available);
+    if !draft.dragon_skill_focus.is_empty() && !crate::dragon_aura::compatible_totem(pack, draft) {
+        let mut available = draft.clone();
+        available.dragon_skill_focus.clear();
+        return apply_effects(pack, &available);
     }
     // Resolve base size from the draft's race so PREBASESIZE* predicates work.
     let base_size = pack
@@ -713,7 +726,15 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
             .filter(|s| !s.is_empty())
             .or(class.spellcasting_ability.as_deref())
             .unwrap_or("INT");
-        let grade = grade.min(draft.stats.get(stat).copied().unwrap_or(10).saturating_sub(10).max(0) as u32);
+        let grade = grade.min(
+            draft
+                .stats
+                .get(stat)
+                .copied()
+                .unwrap_or(10)
+                .saturating_sub(10)
+                .max(0) as u32,
+        );
         let maximum = max_spell_level.entry(SpellPowerType::Psionic).or_insert(0);
         *maximum = (*maximum).max(grade);
     }
@@ -769,7 +790,7 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
     }
     let hands = race.map(|race| race.hands).unwrap_or(2);
     let movement = crate::druid_actions::shape_movement(draft)
-        .unwrap_or_else(||race.map(|race| race.movement.clone()).unwrap_or_default());
+        .unwrap_or_else(|| race.map(|race| race.movement.clone()).unwrap_or_default());
     let mut equipment_values = BTreeSet::new();
     let mut equipped_primary = BTreeSet::new();
     let mut equipped_secondary = BTreeSet::new();
@@ -862,17 +883,23 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
                     seed_weapon_bonus(pack, &mut weapon_proficiencies, &format!("TYPE.{group}"));
                 }
                 for weapon in &grant.weapons {
-                    seed_weapon_bonus(pack,&mut weapon_proficiencies,weapon);
+                    seed_weapon_bonus(pack, &mut weapon_proficiencies, weapon);
                 }
             }
         }
     }
-    if let Some(record)=crate::cleric_war::active_grant(draft).filter(|record|record.martial_feat.is_some()) {seed_weapon_bonus(pack,&mut weapon_proficiencies,&record.weapon);}
-    let favored_soul_weapon=crate::favored_soul::favored_weapon(pack,draft);
-    if let Ok(Some(weapon))=&favored_soul_weapon {seed_weapon_bonus(pack,&mut weapon_proficiencies,weapon);}
+    if let Some(record) =
+        crate::cleric_war::active_grant(draft).filter(|record| record.martial_feat.is_some())
+    {
+        seed_weapon_bonus(pack, &mut weapon_proficiencies, &record.weapon);
+    }
+    let favored_soul_weapon = crate::favored_soul::favored_weapon(pack, draft);
+    if let Ok(Some(weapon)) = &favored_soul_weapon {
+        seed_weapon_bonus(pack, &mut weapon_proficiencies, weapon);
+    }
     let mut languages: BTreeSet<String> = BTreeSet::new();
-    for (slot,selection) in &draft.creation_bonus_languages {
-        if *slot>0 && *slot<=selection.capacity && !selection.language.trim().is_empty() {
+    for (slot, selection) in &draft.creation_bonus_languages {
+        if *slot > 0 && *slot <= selection.capacity && !selection.language.trim().is_empty() {
             languages.insert(normalized(&selection.language));
         }
     }
@@ -896,22 +923,33 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
     let mut domains = BTreeSet::new();
     for frame in &draft.advancement {
         for lane in &frame.lanes {
-            if lane.class_id.eq_ignore_ascii_case("Cleric") && !crate::cleric_faith::active(draft) {continue;}
+            if lane.class_id.eq_ignore_ascii_case("Cleric") && !crate::cleric_faith::active(draft) {
+                continue;
+            }
             domains.extend(lane.domains.iter().map(|domain| normalized(domain)));
         }
     }
     let mut ability_modifiers = BTreeMap::new();
     let mut diagnostics = Vec::new();
-    let has_fs_deity=draft.deity.is_some() || draft.advancement.iter().any(|frame|frame.lanes.iter().any(|lane|lane.class_id.eq_ignore_ascii_case("Favored Soul") && lane.deity.is_some()));
+    let has_fs_deity = draft.deity.is_some()
+        || draft.advancement.iter().any(|frame| {
+            frame.lanes.iter().any(|lane| {
+                lane.class_id.eq_ignore_ascii_case("Favored Soul") && lane.deity.is_some()
+            })
+        });
     if has_fs_deity {
-        if let Err(error)=favored_soul_weapon {diagnostics.push(error);}
+        if let Err(error) = favored_soul_weapon {
+            diagnostics.push(error);
+        }
     }
     let mut unresolved_variables = BTreeSet::new();
     {
         let mut stats = crate::feature_resolution::encounter_stats(draft);
         if let Some(race) = pack.races.get(&draft.race_id) {
             for (stat, adjustment) in &race.ability_adjustments {
-                if crate::druid_actions::replaces_physical(draft,stat) {continue;}
+                if crate::druid_actions::replaces_physical(draft, stat) {
+                    continue;
+                }
                 *stats.entry(stat.clone()).or_insert(10) += adjustment;
             }
         }
@@ -982,11 +1020,11 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
             .and_then(|deity| pack.deities.get(deity))
             .and_then(|definition| definition.alignment.clone()),
         hit_dice: draft.total_level()
-            + if draft
-                .class_levels()
-                .iter()
-                .any(|entry| pack.classes.get(&entry.class_id).is_some_and(|c| c.is_monster))
-            {
+            + if draft.class_levels().iter().any(|entry| {
+                pack.classes
+                    .get(&entry.class_id)
+                    .is_some_and(|c| c.is_monster)
+            }) {
                 0
             } else {
                 pack.races.get(&draft.race_id).map_or(0, |r| r.racial_hd)
@@ -1055,26 +1093,97 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
         pcgen_core::formula_vocab::CHARACTER_LEVEL.to_string(),
         draft.total_level() as i32,
     );
-    state.variables.insert("TotalCharacterLevel".into(), draft.total_level() as i32);
-    state.variables.insert("CHA_MOD".into(), state.ability_modifiers.get("CHA").copied().unwrap_or(0));
-    state.variables.insert("ExpandedKnowledgeSelections".into(), draft.abilities.iter().filter(|(category, name)| {
-        category.eq_ignore_ascii_case("FEAT") && (name.split_once(" (").map_or(name.as_str(), |(base, _)| base).eq_ignore_ascii_case("Expanded Knowledge") || name.eq_ignore_ascii_case("expanded_knowledge"))
-    }).count() as i32);
+    state
+        .variables
+        .insert("TotalCharacterLevel".into(), draft.total_level() as i32);
+    state.variables.insert(
+        "CHA_MOD".into(),
+        state.ability_modifiers.get("CHA").copied().unwrap_or(0),
+    );
+    state.variables.insert(
+        "ExpandedKnowledgeSelections".into(),
+        draft
+            .abilities
+            .iter()
+            .filter(|(category, name)| {
+                category.eq_ignore_ascii_case("FEAT")
+                    && (name
+                        .split_once(" (")
+                        .map_or(name.as_str(), |(base, _)| base)
+                        .eq_ignore_ascii_case("Expanded Knowledge")
+                        || name.eq_ignore_ascii_case("expanded_knowledge"))
+            })
+            .count() as i32,
+    );
     state.variables.insert(
         pcgen_core::formula_vocab::HIT_DICE.to_string(),
         state.hit_dice as i32,
     );
     // Dragon #344 explicitly includes class precision-damage dice in ambush
     // prerequisites. This native quantity does not reuse imported formulas.
-    state.variables.insert("NativeAmbushPrecisionDice".into(),crate::ambush::native_precision_dice(draft) as i32);
-    let native_ninja_level=draft.level_in_class("Ninja").min(20);
-    state.variables.insert("NativeNinjaSuddenStrikeDice".into(),if native_ninja_level==0 {0} else {(1+(native_ninja_level-1)/2) as i32});
-    state.variables.insert("NativeNinjaAcrobatics".into(),i32::from(native_ninja_level>=6));
-    let scout_level=crate::scout::effective_skirmish_level(draft).min(20);
-    let improved_skirmish=draft.abilities.iter().any(|(_,feat)|feat.eq_ignore_ascii_case("Improved Skirmish"));
-    state.variables.insert("NativeScoutSkirmishDice".into(),if scout_level==0 {0} else {(1+(scout_level-1)/4 + if improved_skirmish && scout_level>=5 {2} else {0}) as i32});
-    state.variables.insert("SwiftHunterFavoredEnemyLevel".into(),if draft.abilities.iter().any(|(_,feat)|feat.eq_ignore_ascii_case("Swift Hunter")) && draft.level_in_class("Scout")>=3 && draft.level_in_class("Ranger")>=1 {(draft.level_in_class("Scout")+draft.level_in_class("Ranger")) as i32} else {draft.level_in_class("Ranger") as i32});
-    state.variables.insert("DaringOutlawSneakAttackDice".into(),if draft.abilities.iter().any(|(_,feat)|feat.eq_ignore_ascii_case("Daring Outlaw")) && draft.level_in_class("Rogue")>=3 && draft.level_in_class("Swashbuckler")>=2 {((draft.level_in_class("Rogue")+draft.level_in_class("Swashbuckler")+1)/2) as i32} else {((draft.level_in_class("Rogue")+1)/2) as i32});
+    state.variables.insert(
+        "NativeAmbushPrecisionDice".into(),
+        crate::ambush::native_precision_dice(draft) as i32,
+    );
+    let native_ninja_level = draft.level_in_class("Ninja").min(20);
+    state.variables.insert(
+        "NativeNinjaSuddenStrikeDice".into(),
+        if native_ninja_level == 0 {
+            0
+        } else {
+            (1 + (native_ninja_level - 1) / 2) as i32
+        },
+    );
+    state.variables.insert(
+        "NativeNinjaAcrobatics".into(),
+        i32::from(native_ninja_level >= 6),
+    );
+    let scout_level = crate::scout::effective_skirmish_level(draft).min(20);
+    let improved_skirmish = draft
+        .abilities
+        .iter()
+        .any(|(_, feat)| feat.eq_ignore_ascii_case("Improved Skirmish"));
+    state.variables.insert(
+        "NativeScoutSkirmishDice".into(),
+        if scout_level == 0 {
+            0
+        } else {
+            (1 + (scout_level - 1) / 4
+                + if improved_skirmish && scout_level >= 5 {
+                    2
+                } else {
+                    0
+                }) as i32
+        },
+    );
+    state.variables.insert(
+        "SwiftHunterFavoredEnemyLevel".into(),
+        if draft
+            .abilities
+            .iter()
+            .any(|(_, feat)| feat.eq_ignore_ascii_case("Swift Hunter"))
+            && draft.level_in_class("Scout") >= 3
+            && draft.level_in_class("Ranger") >= 1
+        {
+            (draft.level_in_class("Scout") + draft.level_in_class("Ranger")) as i32
+        } else {
+            draft.level_in_class("Ranger") as i32
+        },
+    );
+    state.variables.insert(
+        "DaringOutlawSneakAttackDice".into(),
+        if draft
+            .abilities
+            .iter()
+            .any(|(_, feat)| feat.eq_ignore_ascii_case("Daring Outlaw"))
+            && draft.level_in_class("Rogue") >= 3
+            && draft.level_in_class("Swashbuckler") >= 2
+        {
+            ((draft.level_in_class("Rogue") + draft.level_in_class("Swashbuckler") + 1) / 2) as i32
+        } else {
+            ((draft.level_in_class("Rogue") + 1) / 2) as i32
+        },
+    );
     for entry in crate::engine::effective_class_levels(pack, draft) {
         state.variables.insert(
             pcgen_core::formula_vocab::class_level_variable(&entry.class_id),
@@ -1135,7 +1244,9 @@ fn execute_effects(
 
     // Formula consumers such as PowerAttackMax use the same stable BAB as
     // prerequisite predicates. Each fixed-point round reads the prior result.
-    state.variables.insert("BAB".into(), condition_state.total_bab);
+    state
+        .variables
+        .insert("BAB".into(), condition_state.total_bab);
 
     let mut variables = crate::variables::VariableProgram::default();
 
@@ -1220,7 +1331,9 @@ fn execute_effects(
             let Some(entity) = pack.entities.get(index) else {
                 continue;
             };
-            if unavailable_class_source(pack,draft,&entity.id.key) {continue;}
+            if unavailable_class_source(pack, draft, &entity.id.key) {
+                continue;
+            }
             for (effect_index, effect) in entity.effects.iter().enumerate() {
                 if !effect_condition_holds(effect, draft, condition_state, &mut state) {
                     continue;
@@ -1441,7 +1554,9 @@ fn apply_action(
     if source_entity.is_some_and(|source| unavailable_class_source(pack, draft, &source.key)) {
         return;
     }
-    if source_entity.is_some_and(|source| crate::native_overrides::domain_entity_retracted(pack, draft, source)) {
+    if source_entity
+        .is_some_and(|source| crate::native_overrides::domain_entity_retracted(pack, draft, source))
+    {
         return;
     }
     if crate::native_overrides::action_suppressed(draft, source_entity, &effect.action) {
@@ -1551,8 +1666,12 @@ fn apply_action(
                     .push(format!("unresolved grant choice `{}`", resolved.key));
                 return;
             }
-            if unavailable_cleric_grant(draft,source_entity,&resolved) {return;}
-            if unavailable_class_source(pack,draft,&resolved.key) {return;}
+            if unavailable_cleric_grant(draft, source_entity, &resolved) {
+                return;
+            }
+            if unavailable_class_source(pack, draft, &resolved.key) {
+                return;
+            }
             if resolved.entity_type.eq_ignore_ascii_case("weaponprof") {
                 seed_weapon_bonus(pack, &mut state.weapon_proficiencies, &resolved.key);
             } else if resolved.entity_type.eq_ignore_ascii_case("lang")
@@ -1698,10 +1817,16 @@ fn record_choice(
 ) {
     state.choices.insert(spec.to_string(), choice.clone());
     if let Some(entity) = source_entity {
-        let key=normalized(&entity.key);
-        let single_weapon_benefit=key=="weapon_focus" || key=="martial_weapon_proficiency";
-        let bindings=state.choice_bindings.entry(key).or_default();
-        if !single_weapon_benefit || !bindings.iter().any(|known|known.trim().eq_ignore_ascii_case(choice.trim())) {bindings.push(choice);}
+        let key = normalized(&entity.key);
+        let single_weapon_benefit = key == "weapon_focus" || key == "martial_weapon_proficiency";
+        let bindings = state.choice_bindings.entry(key).or_default();
+        if !single_weapon_benefit
+            || !bindings
+                .iter()
+                .any(|known| known.trim().eq_ignore_ascii_case(choice.trim()))
+        {
+            bindings.push(choice);
+        }
     }
 }
 
@@ -1838,39 +1963,95 @@ fn contains_race_predicate(predicate: &Predicate) -> bool {
 }
 
 pub fn ability_matches_draft(draft: &CharacterDraft, entity: &CompiledEntity) -> bool {
-    let cleric_war=entity.category==pcgen_core::EntityCategory::Feat && crate::cleric_war::active_grant(draft).is_some_and(|record|entity.id.key==record.focus_feat || record.martial_feat.as_ref()==Some(&entity.id.key));
-    let familiar_alertness=entity.category==pcgen_core::EntityCategory::Feat && entity.name.eq_ignore_ascii_case("Alertness")
-        && crate::hexblade_familiar::alertness_active(&draft.class_play,"self");
-    let knight_grant=entity.category==pcgen_core::EntityCategory::Feat && (
-        draft.level_in_class("Knight")>=2 && entity.name.eq_ignore_ascii_case("Mounted Combat")
-        || draft.knight_bonus_feats.iter().any(|(level,choice)|[5,10,15].contains(level)
-            && draft.level_in_class("Knight")>=*level && entity.name.eq_ignore_ascii_case(choice.feat.name())));
-    let monk_grant=draft.monk_bonus_feats.iter().any(|(level,feat)|
-        *level==feat.class_level() && draft.level_in_class("Monk")>=*level
-            && entity.name.eq_ignore_ascii_case(feat.name()));
-    let scout_grant=entity.category==pcgen_core::EntityCategory::Feat && draft.scout_bonus_feats.iter().any(|(level,choice)|
-        [4,8,12,16,20].contains(level) && draft.level_in_class("Scout")>=*level && entity.id.key==choice.feat_id);
-    let hexblade_grant=entity.category==pcgen_core::EntityCategory::Feat && draft.hexblade_bonus_feats.iter().any(|(level,choice)|
-        [5,10,15,20].contains(level) && draft.level_in_class("Hexblade")>=*level && entity.id.key==choice.feat_id);
-    let dragon_focus=entity.category==pcgen_core::EntityCategory::Feat && entity.name.eq_ignore_ascii_case("Skill Focus")
-        && draft.dragon_skill_focus.iter().any(|(level,_)|[2,8,16].contains(level) && draft.level_in_class("Dragon Shaman")>=*level);
-    let favored_soul_grant=draft.class_play.favored_soul_deitys_favor.is_none() && entity.category==pcgen_core::EntityCategory::Feat && draft.class_play.favored_soul_weapon_feats.iter().any(|(level,record)|
-        [3,12].contains(level) && draft.level_in_class("Favored Soul")>=*level && entity.id.key==record.feat_id
-        && entity.name.eq_ignore_ascii_case(if *level==3 {"Weapon Focus"} else {"Weapon Specialization"})
-        && !record.weapon.trim().is_empty() && !record.source.trim().is_empty());
-    let favored_soul_alternative=draft.class_play.favored_soul_deitys_favor.is_none() && entity.category==pcgen_core::EntityCategory::Feat && draft.class_play.favored_soul_alternative_feats.iter().any(|(level,record)|
-        [3,12].contains(level) && draft.level_in_class("Favored Soul")>=*level && entity.id.key==record.acquisition.feat_id
-            && !record.weapon.trim().is_empty() && !record.source.trim().is_empty());
-    cleric_war || familiar_alertness || favored_soul_alternative || favored_soul_grant || knight_grant || monk_grant || scout_grant || hexblade_grant || dragon_focus || draft.abilities.iter().any(|(_, ability)| {
-        ability.eq_ignore_ascii_case(&entity.id.key) || ability.eq_ignore_ascii_case(&entity.name)
-    })
+    let cleric_war = entity.category == pcgen_core::EntityCategory::Feat
+        && crate::cleric_war::active_grant(draft).is_some_and(|record| {
+            entity.id.key == record.focus_feat
+                || record.martial_feat.as_ref() == Some(&entity.id.key)
+        });
+    let familiar_alertness = entity.category == pcgen_core::EntityCategory::Feat
+        && entity.name.eq_ignore_ascii_case("Alertness")
+        && crate::hexblade_familiar::alertness_active(&draft.class_play, "self");
+    let knight_grant = entity.category == pcgen_core::EntityCategory::Feat
+        && (draft.level_in_class("Knight") >= 2
+            && entity.name.eq_ignore_ascii_case("Mounted Combat")
+            || draft.knight_bonus_feats.iter().any(|(level, choice)| {
+                [5, 10, 15].contains(level)
+                    && draft.level_in_class("Knight") >= *level
+                    && entity.name.eq_ignore_ascii_case(choice.feat.name())
+            }));
+    let monk_grant = draft.monk_bonus_feats.iter().any(|(level, feat)| {
+        *level == feat.class_level()
+            && draft.level_in_class("Monk") >= *level
+            && entity.name.eq_ignore_ascii_case(feat.name())
+    });
+    let scout_grant = entity.category == pcgen_core::EntityCategory::Feat
+        && draft.scout_bonus_feats.iter().any(|(level, choice)| {
+            [4, 8, 12, 16, 20].contains(level)
+                && draft.level_in_class("Scout") >= *level
+                && entity.id.key == choice.feat_id
+        });
+    let hexblade_grant = entity.category == pcgen_core::EntityCategory::Feat
+        && draft.hexblade_bonus_feats.iter().any(|(level, choice)| {
+            [5, 10, 15, 20].contains(level)
+                && draft.level_in_class("Hexblade") >= *level
+                && entity.id.key == choice.feat_id
+        });
+    let dragon_focus = entity.category == pcgen_core::EntityCategory::Feat
+        && entity.name.eq_ignore_ascii_case("Skill Focus")
+        && draft.dragon_skill_focus.iter().any(|(level, _)| {
+            [2, 8, 16].contains(level) && draft.level_in_class("Dragon Shaman") >= *level
+        });
+    let favored_soul_grant = draft.class_play.favored_soul_deitys_favor.is_none()
+        && entity.category == pcgen_core::EntityCategory::Feat
+        && draft
+            .class_play
+            .favored_soul_weapon_feats
+            .iter()
+            .any(|(level, record)| {
+                [3, 12].contains(level)
+                    && draft.level_in_class("Favored Soul") >= *level
+                    && entity.id.key == record.feat_id
+                    && entity.name.eq_ignore_ascii_case(if *level == 3 {
+                        "Weapon Focus"
+                    } else {
+                        "Weapon Specialization"
+                    })
+                    && !record.weapon.trim().is_empty()
+                    && !record.source.trim().is_empty()
+            });
+    let favored_soul_alternative = draft.class_play.favored_soul_deitys_favor.is_none()
+        && entity.category == pcgen_core::EntityCategory::Feat
+        && draft
+            .class_play
+            .favored_soul_alternative_feats
+            .iter()
+            .any(|(level, record)| {
+                [3, 12].contains(level)
+                    && draft.level_in_class("Favored Soul") >= *level
+                    && entity.id.key == record.acquisition.feat_id
+                    && !record.weapon.trim().is_empty()
+                    && !record.source.trim().is_empty()
+            });
+    cleric_war
+        || familiar_alertness
+        || favored_soul_alternative
+        || favored_soul_grant
+        || knight_grant
+        || monk_grant
+        || scout_grant
+        || hexblade_grant
+        || dragon_focus
+        || draft.abilities.iter().any(|(_, ability)| {
+            ability.eq_ignore_ascii_case(&entity.id.key)
+                || ability.eq_ignore_ascii_case(&entity.name)
+        })
 }
 
 pub(crate) fn equipment_matches_draft(draft: &CharacterDraft, entity: &CompiledEntity) -> bool {
     draft.equipment.iter().any(|item| {
-        !crate::druid_actions::equipment_is_melded(draft,item)
+        !crate::druid_actions::equipment_is_melded(draft, item)
             && (normalized(item) == normalized(&entity.id.key)
-            || normalized(item) == normalized(&entity.name))
+                || normalized(item) == normalized(&entity.name))
     })
 }
 
@@ -1927,7 +2108,10 @@ fn initial_entities(pack: &CompiledRulePack, draft: &CharacterDraft) -> Vec<usiz
             .map(|entry| (normalized(&entry.class_id), entry.level))
             .collect();
         for &(idx, ref norm_cid, level) in &pack_index.class_level_entities {
-            if active_class_map.get(norm_cid).is_some_and(|&cl| cl >= level) {
+            if active_class_map
+                .get(norm_cid)
+                .is_some_and(|&cl| cl >= level)
+            {
                 indexes.insert(idx);
             }
         }
@@ -2039,8 +2223,9 @@ fn find_entity(pack: &CompiledRulePack, entity: &pcgen_core::EntityId) -> Option
 fn is_typed_bonus_target(target: &str) -> bool {
     let upper = target.to_ascii_uppercase();
     upper == "AC"
-        || ["INIT","INITIATIVE","COMBAT.INITIATIVE"].contains(&upper.as_str())
-        || upper=="MOVEADD" || upper.starts_with("MOVEADD.")
+        || ["INIT", "INITIATIVE", "COMBAT.INITIATIVE"].contains(&upper.as_str())
+        || upper == "MOVEADD"
+        || upper.starts_with("MOVEADD.")
         || upper.starts_with("DC.")
         || upper == "COMBAT.AC"
         || upper.starts_with("SAVE")
@@ -2196,8 +2381,16 @@ fn variable_value(state: &EffectState, expression: &str) -> Option<i32> {
     if expression.eq_ignore_ascii_case("NativeShurikenWeaponFocus") {
         // Only resolved choices bound to the actual Weapon Focus entity count.
         // An unrelated free-form choice mentioning shuriken is insufficient.
-        return Some(i32::from(state.choice_bindings.get("weapon_focus")
-            .is_some_and(|choices|choices.iter().any(|choice|choice.trim().eq_ignore_ascii_case("shuriken")))));
+        return Some(i32::from(
+            state
+                .choice_bindings
+                .get("weapon_focus")
+                .is_some_and(|choices| {
+                    choices
+                        .iter()
+                        .any(|choice| choice.trim().eq_ignore_ascii_case("shuriken"))
+                }),
+        ));
     }
     struct PredicateScope<'a>(&'a EffectState);
     impl VariableResolver for PredicateScope<'_> {
@@ -2324,11 +2517,26 @@ fn class_spec_holds(
 }
 
 /// Maximum possible rank of a real candidate for a named or typed skill prerequisite.
-pub(crate) fn skill_requirement_rank_cap(spec: &pcgen_core::SkillRequirement, draft: &CharacterDraft, state: &EffectState) -> f64 {
-    let cap = |name: &str| pcgen_core::skill_rules::max_rank(draft.total_level(), state.class_skills.contains(&name.to_ascii_lowercase()));
+pub(crate) fn skill_requirement_rank_cap(
+    spec: &pcgen_core::SkillRequirement,
+    draft: &CharacterDraft,
+    state: &EffectState,
+) -> f64 {
+    let cap = |name: &str| {
+        pcgen_core::skill_rules::max_rank(
+            draft.total_level(),
+            state.class_skills.contains(&name.to_ascii_lowercase()),
+        )
+    };
     if spec.is_type {
-        state.skill_types.get(&spec.name.to_ascii_lowercase()).map(|skills| skills.iter().map(|name| cap(name)).fold(0.0, f64::max)).unwrap_or(0.0)
-    } else { cap(&spec.name) }
+        state
+            .skill_types
+            .get(&spec.name.to_ascii_lowercase())
+            .map(|skills| skills.iter().map(|name| cap(name)).fold(0.0, f64::max))
+            .unwrap_or(0.0)
+    } else {
+        cap(&spec.name)
+    }
 }
 
 /// What a `PREABILITY` needs to know about an ability.
@@ -3044,10 +3252,20 @@ fn predicate_leaf_holds(
             // Parameterized repeatable feats retain distinct selections while
             // using their base definition's category and type tags.
             for (_, name) in &draft.abilities {
-                let Some((base, _)) = name.split_once(" (") else { continue; };
-                if in_category.iter().any(|(key, _)| key.eq_ignore_ascii_case(name)) { continue; }
+                let Some((base, _)) = name.split_once(" (") else {
+                    continue;
+                };
+                if in_category
+                    .iter()
+                    .any(|(key, _)| key.eq_ignore_ascii_case(name))
+                {
+                    continue;
+                }
                 let traits = state.ability_traits.get(&normalized(base));
-                if traits.is_some_and(|t| category.eq_ignore_ascii_case("Ability") || t.category.eq_ignore_ascii_case(category)) {
+                if traits.is_some_and(|t| {
+                    category.eq_ignore_ascii_case("Ability")
+                        || t.category.eq_ignore_ascii_case(category)
+                }) {
                     in_category.push((name, traits));
                 }
             }
@@ -3126,8 +3344,9 @@ fn predicate_leaf_holds(
         // what the reference does.
         Predicate::SpellcastingLevel { level, scope } => {
             state.max_spell_level.iter().any(|(power, maximum)| {
-                *maximum >= *level && (scope.eq_ignore_ascii_case("any")
-                    || scope.eq_ignore_ascii_case(&format!("{power:?}")))
+                *maximum >= *level
+                    && (scope.eq_ignore_ascii_case("any")
+                        || scope.eq_ignore_ascii_case(&format!("{power:?}")))
             })
         }
         Predicate::SpellType { specs, count } => {
@@ -3550,7 +3769,10 @@ fn skill_type_index(pack: &CompiledRulePack) -> BTreeMap<String, Vec<String>> {
     let mut skill_types: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for definition in pack.skills.values() {
         // Universal selector for prerequisites such as Exemplar's any skill.
-        skill_types.entry("all".into()).or_default().extend([definition.id.clone(), definition.name.clone()]);
+        skill_types
+            .entry("all".into())
+            .or_default()
+            .extend([definition.id.clone(), definition.name.clone()]);
         for tag in &definition.type_tags {
             let entry = skill_types.entry(tag.to_ascii_lowercase()).or_default();
             entry.push(definition.id.clone());
@@ -3567,11 +3789,19 @@ pub fn class_skill_names(pack: &CompiledRulePack, draft: &CharacterDraft) -> BTr
 }
 /// Purchase cost belongs to the class whose level supplied the skill points;
 /// the union across all classes instead governs the ordinary rank ceiling.
-pub(crate) fn class_skill_names_for_class(pack:&CompiledRulePack,draft:&CharacterDraft,class_id:&str)->BTreeSet<String> {
-    let mut isolated=draft.clone();
-    for frame in &mut isolated.advancement {frame.lanes.retain(|lane|lane.class_id.eq_ignore_ascii_case(class_id));}
-    isolated.advancement.retain(|frame|!frame.lanes.is_empty());
-    character_class_skills(pack,&isolated,&skill_type_index(pack))
+pub(crate) fn class_skill_names_for_class(
+    pack: &CompiledRulePack,
+    draft: &CharacterDraft,
+    class_id: &str,
+) -> BTreeSet<String> {
+    let mut isolated = draft.clone();
+    for frame in &mut isolated.advancement {
+        frame
+            .lanes
+            .retain(|lane| lane.class_id.eq_ignore_ascii_case(class_id));
+    }
+    isolated.advancement.retain(|frame| !frame.lanes.is_empty());
+    character_class_skills(pack, &isolated, &skill_type_index(pack))
 }
 fn character_class_skills(
     pack: &CompiledRulePack,
@@ -3602,12 +3832,19 @@ fn character_class_skills(
         category.eq_ignore_ascii_case("FEAT") && name.eq_ignore_ascii_case("Knowledge Devotion")
     }) {
         if let Some(skill) = draft.choices.get("knowledge_devotion_skill") {
-            if skill.starts_with("Knowledge (") && pack.skills.keys().any(|known| known.eq_ignore_ascii_case(skill)) {
+            if skill.starts_with("Knowledge (")
+                && pack
+                    .skills
+                    .keys()
+                    .any(|known| known.eq_ignore_ascii_case(skill))
+            {
                 add(skill, &mut names);
             }
         }
     }
-    if crate::divine_mind::magic_mantle_class_skill(draft) {add("Use Magic Device",&mut names);}
+    if crate::divine_mind::magic_mantle_class_skill(draft) {
+        add("Use Magic Device", &mut names);
+    }
     for level in crate::engine::effective_class_levels(pack, draft) {
         if let Some(m) = crate::magic::class_magic(pack, &level.class_id) {
             for rule in m.choices.iter().filter(|r| r.at_level <= level.level) {
@@ -3625,7 +3862,13 @@ fn character_class_skills(
         match class_progression_for(pack, &level.class_id) {
             Some(progression) => {
                 for skill in &progression.class_skills {
-                    if crate::spellthief::trickster_removes_class_skill(draft,&level.class_id,skill) {continue;}
+                    if crate::spellthief::trickster_removes_class_skill(
+                        draft,
+                        &level.class_id,
+                        skill,
+                    ) {
+                        continue;
+                    }
                     add(skill, &mut names);
                 }
             }
@@ -3637,7 +3880,13 @@ fn character_class_skills(
                         .map(|(_, class)| class)
                 }) {
                     for skill in &class.class_skills {
-                        if crate::spellthief::trickster_removes_class_skill(draft,&level.class_id,skill) {continue;}
+                        if crate::spellthief::trickster_removes_class_skill(
+                            draft,
+                            &level.class_id,
+                            skill,
+                        ) {
+                            continue;
+                        }
                         add(skill, &mut names);
                     }
                 }
@@ -3671,15 +3920,52 @@ fn character_class_skills(
             }
         }
     }
-    if draft.level_in_class("Cleric")>0 && crate::cleric_faith::active(draft) {
-        let mut domains=draft.domains.iter().map(|domain|domain.to_ascii_lowercase()).collect::<BTreeSet<_>>();
-        domains.extend(draft.advancement.iter().flat_map(|frame|frame.lanes.iter()).filter(|lane|lane.class_id.eq_ignore_ascii_case("Cleric")).flat_map(|lane|lane.domains.iter()).map(|domain|domain.to_ascii_lowercase()));
-        let has=|name:&str|domains.iter().any(|id|id.eq_ignore_ascii_case(name) || pack.domains.iter().find(|(key,_)|key.eq_ignore_ascii_case(id)).is_some_and(|(_,domain)|domain.name.eq_ignore_ascii_case(name)));
-        if has("Animal") || has("Plant") {add("Knowledge (nature)",&mut names);}
-        if has("Travel") {add("Survival",&mut names);}
-        if has("Trickery") {for skill in ["Bluff","Disguise","Hide"] {add(skill,&mut names);}}
+    if draft.level_in_class("Cleric") > 0 && crate::cleric_faith::active(draft) {
+        let mut domains = draft
+            .domains
+            .iter()
+            .map(|domain| domain.to_ascii_lowercase())
+            .collect::<BTreeSet<_>>();
+        domains.extend(
+            draft
+                .advancement
+                .iter()
+                .flat_map(|frame| frame.lanes.iter())
+                .filter(|lane| lane.class_id.eq_ignore_ascii_case("Cleric"))
+                .flat_map(|lane| lane.domains.iter())
+                .map(|domain| domain.to_ascii_lowercase()),
+        );
+        let has = |name: &str| {
+            domains.iter().any(|id| {
+                id.eq_ignore_ascii_case(name)
+                    || pack
+                        .domains
+                        .iter()
+                        .find(|(key, _)| key.eq_ignore_ascii_case(id))
+                        .is_some_and(|(_, domain)| domain.name.eq_ignore_ascii_case(name))
+            })
+        };
+        if has("Animal") || has("Plant") {
+            add("Knowledge (nature)", &mut names);
+        }
+        if has("Travel") {
+            add("Survival", &mut names);
+        }
+        if has("Trickery") {
+            for skill in ["Bluff", "Disguise", "Hide"] {
+                add(skill, &mut names);
+            }
+        }
         if has("Knowledge") {
-            for skill in pack.skills.values().filter(|skill|skill.type_tags.iter().any(|tag|tag.eq_ignore_ascii_case("Knowledge")) || skill.name.to_ascii_lowercase().starts_with("knowledge (")) {add(&skill.name,&mut names);}
+            for skill in pack.skills.values().filter(|skill| {
+                skill
+                    .type_tags
+                    .iter()
+                    .any(|tag| tag.eq_ignore_ascii_case("Knowledge"))
+                    || skill.name.to_ascii_lowercase().starts_with("knowledge (")
+            }) {
+                add(&skill.name, &mut names);
+            }
         }
     }
     names

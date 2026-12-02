@@ -120,15 +120,29 @@ pub(crate) fn variant_adjusted_progression(
     projected
 }
 
-pub(crate) fn spellthief_progression(draft:&crate::CharacterDraft,class_id:&str,base:&ClassProgress)->ClassProgress {
-    let mut projected=base.clone();
+pub(crate) fn spellthief_progression(
+    draft: &crate::CharacterDraft,
+    class_id: &str,
+    base: &ClassProgress,
+) -> ClassProgress {
+    let mut projected = base.clone();
     if crate::divine_mind::magic_mantle_class_skill(draft)
-        && !projected.class_skills.iter().any(|skill|skill.eq_ignore_ascii_case("Use Magic Device")) {
+        && !projected
+            .class_skills
+            .iter()
+            .any(|skill| skill.eq_ignore_ascii_case("Use Magic Device"))
+    {
         projected.class_skills.push("Use Magic Device".into());
     }
-    if class_id.eq_ignore_ascii_case("Spellthief") && draft.spellthief_substitutions.contains(&pcgen_core::spelltheft::SpellthiefSubstitution::Trickster) {
-        projected.skill_points_per_level=projected.skill_points_per_level.saturating_sub(2);
-        projected.class_skills.retain(|skill|!crate::spellthief::trickster_removes_class_skill(draft,class_id,skill));
+    if class_id.eq_ignore_ascii_case("Spellthief")
+        && draft
+            .spellthief_substitutions
+            .contains(&pcgen_core::spelltheft::SpellthiefSubstitution::Trickster)
+    {
+        projected.skill_points_per_level = projected.skill_points_per_level.saturating_sub(2);
+        projected.class_skills.retain(|skill| {
+            !crate::spellthief::trickster_removes_class_skill(draft, class_id, skill)
+        });
     }
     projected
 }
@@ -317,7 +331,8 @@ impl pcgen_core::ClassProgressSource for ProgressSource<'_> {
         first_level: bool,
     ) -> Option<u32> {
         find_progression(self.pack, class_id).map(|progression| {
-            let progression = variant_adjusted_progression(self.pack, self.draft, class_id, progression);
+            let progression =
+                variant_adjusted_progression(self.pack, self.draft, class_id, progression);
             skill_points_for_level(
                 &progression,
                 find_race(self.pack, self.race_id),

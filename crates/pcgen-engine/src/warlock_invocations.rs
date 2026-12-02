@@ -1,8 +1,11 @@
 //! CAr Table 1-1 and p.7: chronological invocation learning and same/lower-grade replacement.
-use crate::{CharacterDraft,Engine};
+use crate::{CharacterDraft, Engine};
 use pcgen_core::warlock::*;
 use std::collections::BTreeSet;
-fn canonical(pack: &pcgen_core::CompiledRulePack, name: &str) -> Result<(String, InvocationGrade), String> {
+fn canonical(
+    pack: &pcgen_core::CompiledRulePack,
+    name: &str,
+) -> Result<(String, InvocationGrade), String> {
     let trimmed = name.trim();
     if !pack.invocations.is_empty() {
         if let Some(def) = pack.invocations.values().find(|inv| {
@@ -24,7 +27,12 @@ fn grade_limit_for_warlock(pack: &pcgen_core::CompiledRulePack, level: u32) -> I
         .and_then(|inv| inv.max_grade_by_level.get(&level.to_string()).copied())
         .unwrap_or_else(|| invocation_grade_limit(level))
 }
-fn apply(pack: &pcgen_core::CompiledRulePack, known: &mut BTreeSet<String>, level: u32, choice: &InvocationAcquisition) -> Result<(), String> {
+fn apply(
+    pack: &pcgen_core::CompiledRulePack,
+    known: &mut BTreeSet<String>,
+    level: u32,
+    choice: &InvocationAcquisition,
+) -> Result<(), String> {
     let (learned, grade) = canonical(pack, &choice.learned)?;
     if grade > grade_limit_for_warlock(pack, level) || known.contains(&learned) {
         return Err("Invocation must be new and within the grade available at acquisition".into());
@@ -32,7 +40,12 @@ fn apply(pack: &pcgen_core::CompiledRulePack, known: &mut BTreeSet<String>, leve
     if let Some(replacement) = &choice.replacement {
         let (old, old_grade) = canonical(pack, &replacement.old)?;
         let (new, new_grade) = canonical(pack, &replacement.new)?;
-        if !known.contains(&old) || old == new || new == learned || known.contains(&new) || new_grade > old_grade {
+        if !known.contains(&old)
+            || old == new
+            || new == learned
+            || known.contains(&new)
+            || new_grade > old_grade
+        {
             return Err("Replace one previously known invocation with a different unknown invocation of the same or a lower grade".into());
         }
         known.remove(&old);
@@ -59,13 +72,21 @@ impl Engine {
         let level = d.level_in_class("Warlock");
         for (index, (acquired, choice)) in d.warlock_invocations.iter().enumerate() {
             if INVOCATION_LEVELS.get(index) != Some(acquired) || *acquired > level {
-                return Err("Invocation history must follow acquired Warlock learning levels without gaps".into());
+                return Err(
+                    "Invocation history must follow acquired Warlock learning levels without gaps"
+                        .into(),
+                );
             }
             apply(&self.pack, &mut known, *acquired, choice)?;
         }
         Ok(known.into_iter().collect())
     }
-    pub fn learn_warlock_invocation(&self, d: &CharacterDraft, name: &str, replacement: Option<InvocationReplacement>) -> Result<CharacterDraft, String> {
+    pub fn learn_warlock_invocation(
+        &self,
+        d: &CharacterDraft,
+        name: &str,
+        replacement: Option<InvocationReplacement>,
+    ) -> Result<CharacterDraft, String> {
         if d.build_history.is_some() {
             return Err("Invocation acquisition through materialized advancement history is not yet supported".into());
         }

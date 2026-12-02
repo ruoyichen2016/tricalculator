@@ -164,7 +164,10 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
             ("fatigue", "Fatigue immunity"),
             ("mind_affecting", "Mind-affecting immunity"),
             ("critical_hits", "Critical-hit immunity"),
-            ("precision_damage", "Precision-damage immunity (confirmed source; ordinary criticals remain possible)"),
+            (
+                "precision_damage",
+                "Precision-damage immunity (confirmed source; ordinary criticals remain possible)",
+            ),
         ] {
             checked(
                 out,
@@ -186,9 +189,26 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
     }
     out.push_str("<details><summary>Power Attack declaration</summary>");
     begin(out, id, d.class_play.revision, "combat_power_attack");
-    input(out,"Power Attack penalty (0 through actual BAB)","penalty","0","number");
-    input(out,"Actual before-attack choice evidence","source","","text");
-    checked(out,"Chosen before this turn's first attack roll","before_attacks",false);
+    input(
+        out,
+        "Power Attack penalty (0 through actual BAB)",
+        "penalty",
+        "0",
+        "number",
+    );
+    input(
+        out,
+        "Actual before-attack choice evidence",
+        "source",
+        "",
+        "text",
+    );
+    checked(
+        out,
+        "Chosen before this turn's first attack roll",
+        "before_attacks",
+        false,
+    );
     out.push_str("<button>Record round Power Attack choice</button></form></details>");
     for (key, exposure) in d
         .class_play
@@ -204,12 +224,24 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
         }
         begin(out, id, d.class_play.revision, "combat_stench");
         hidden(out, "exposure", key);
-        input(out, "Stench Fortitude d20 (omit when class poison immunity applies)", "roll", "", "number");
+        input(
+            out,
+            "Stench Fortitude d20 (omit when class poison immunity applies)",
+            "roll",
+            "",
+            "number",
+        );
         out.push_str("<button>Resolve stench exposure</button></form>");
         if exposure.saved.is_none() {
             begin(out, id, d.class_play.revision, "combat_stench_sr");
             hidden(out, "exposure", key);
-            input(out, "Original caster SR-check d20 (omit for SR-style immunity)", "roll", "", "number");
+            input(
+                out,
+                "Original caster SR-check d20 (omit for SR-style immunity)",
+                "roll",
+                "",
+                "number",
+            );
             out.push_str("<button>Resolve stench spell resistance</button></form>");
         }
     }
@@ -292,16 +324,31 @@ pub(super) fn execute(
                 .insert(value(f, "target")?.into(), immunities);
             Ok(result)
         }
-        "combat_power_attack" => e.declare_power_attack(d,number(f,"penalty")?,value(f,"source")?,f.contains_key("before_attacks")),
+        "combat_power_attack" => e.declare_power_attack(
+            d,
+            number(f, "penalty")?,
+            value(f, "source")?,
+            f.contains_key("before_attacks"),
+        ),
         "combat_stench_sr" => {
-            let roll = f.get("roll").filter(|v| !v.trim().is_empty())
-                .map(|v| v.parse::<u32>().map_err(|_| "Invalid stench SR d20".to_string()))
+            let roll = f
+                .get("roll")
+                .filter(|v| !v.trim().is_empty())
+                .map(|v| {
+                    v.parse::<u32>()
+                        .map_err(|_| "Invalid stench SR d20".to_string())
+                })
                 .transpose()?;
             e.resolve_stench_spell_resistance(d, value(f, "exposure")?, roll)
         }
         "combat_stench" => {
-            let roll = f.get("roll").filter(|v| !v.trim().is_empty())
-                .map(|v| v.parse::<u32>().map_err(|_| "Invalid stench Fortitude d20".to_string()))
+            let roll = f
+                .get("roll")
+                .filter(|v| !v.trim().is_empty())
+                .map(|v| {
+                    v.parse::<u32>()
+                        .map_err(|_| "Invalid stench Fortitude d20".to_string())
+                })
                 .transpose()?;
             e.resolve_stench_exposure_optional(d, value(f, "exposure")?, roll)
         }

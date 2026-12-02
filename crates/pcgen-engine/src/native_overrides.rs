@@ -233,9 +233,7 @@ impl SourcePattern {
     fn matches(&self, normalized_key: &str) -> bool {
         match self {
             Self::Exact(keys) => keys.contains(&normalized_key),
-            Self::StartsWith(prefixes) => {
-                prefixes.iter().any(|p| normalized_key.starts_with(p))
-            }
+            Self::StartsWith(prefixes) => prefixes.iter().any(|p| normalized_key.starts_with(p)),
         }
     }
 }
@@ -297,23 +295,21 @@ fn has_only_class_slot_skill_focus(draft: &CharacterDraft) -> bool {
     let has_class_slot = draft.scout_bonus_feats.iter().any(|(level, record)| {
         draft.level_in_class("Scout") >= *level
             && record.feat_name.eq_ignore_ascii_case("Skill Focus")
-    }) || draft
-        .dragon_skill_focus
-        .iter()
-        .any(|(level, _)| [2, 8, 16].contains(level) && draft.level_in_class("Dragon Shaman") >= *level)
-        || draft
-            .class_play
-            .favored_soul_alternative_feats
-            .iter()
-            .any(|(level, record)| {
-                [3, 12].contains(level)
-                    && draft.level_in_class("Favored Soul") >= *level
-                    && record.acquisition.feat_name.eq_ignore_ascii_case("Skill Focus")
-            });
-    let has_general_feat = draft
-        .abilities
-        .iter()
-        .any(|(_, id)| id.eq_ignore_ascii_case("skill_focus") || id.eq_ignore_ascii_case("Skill Focus"));
+    }) || draft.dragon_skill_focus.iter().any(|(level, _)| {
+        [2, 8, 16].contains(level) && draft.level_in_class("Dragon Shaman") >= *level
+    }) || draft.class_play.favored_soul_alternative_feats.iter().any(
+        |(level, record)| {
+            [3, 12].contains(level)
+                && draft.level_in_class("Favored Soul") >= *level
+                && record
+                    .acquisition
+                    .feat_name
+                    .eq_ignore_ascii_case("Skill Focus")
+        },
+    );
+    let has_general_feat = draft.abilities.iter().any(|(_, id)| {
+        id.eq_ignore_ascii_case("skill_focus") || id.eq_ignore_ascii_case("Skill Focus")
+    });
     has_class_slot && !has_general_feat
 }
 
@@ -481,10 +477,7 @@ pub(crate) fn variable_target_suppressed(
 }
 
 /// Returns `true` when a `Modify` / `ModifyFormula` target is counted as a structural skip.
-pub(crate) fn structural_target_suppressed(
-    source_entity: Option<&EntityId>,
-    target: &str,
-) -> bool {
+pub(crate) fn structural_target_suppressed(source_entity: Option<&EntityId>, target: &str) -> bool {
     let Some(source) = source_entity else {
         return false;
     };
@@ -657,7 +650,10 @@ pub(crate) fn seed_skill_focus_bindings(
     for (level, record) in &draft.class_play.favored_soul_alternative_feats {
         if [3, 12].contains(level)
             && draft.level_in_class("Favored Soul") >= *level
-            && record.acquisition.feat_name.eq_ignore_ascii_case("Skill Focus")
+            && record
+                .acquisition
+                .feat_name
+                .eq_ignore_ascii_case("Skill Focus")
         {
             if let Some(ClassFeatChoice::Skill { name }) = &record.acquisition.choice {
                 choice_bindings
@@ -724,9 +720,7 @@ pub(crate) fn additive_choice_satisfied(
 /// Lists all registered native override rules for audit and contract testing.
 pub fn registered_overrides() -> Vec<NativeOverrideDescriptor> {
     let mut out = Vec::with_capacity(
-        SOURCE_RETRACTION_RULES.len()
-            + ACTION_OVERRIDE_RULES.len()
-            + CHOICE_SLOT_PROVIDERS.len(),
+        SOURCE_RETRACTION_RULES.len() + ACTION_OVERRIDE_RULES.len() + CHOICE_SLOT_PROVIDERS.len(),
     );
     for r in SOURCE_RETRACTION_RULES {
         out.push(NativeOverrideDescriptor {

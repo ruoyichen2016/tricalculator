@@ -55,8 +55,8 @@ fn validate_workspace_data(root: &Path) -> Result<(), String> {
     let catalog_path = root.join("data/catalog/bahamut_sources.toml");
     let catalog_raw = fs::read_to_string(&catalog_path)
         .map_err(|e| format!("{}: {e}", catalog_path.display()))?;
-    let catalog: SourceCatalogFile = toml::from_str(&catalog_raw)
-        .map_err(|e| format!("{}: {e}", catalog_path.display()))?;
+    let catalog: SourceCatalogFile =
+        toml::from_str(&catalog_raw).map_err(|e| format!("{}: {e}", catalog_path.display()))?;
 
     let books_dir = root.join("data/books");
     let manifests = discover_book_manifests(&books_dir)?;
@@ -85,7 +85,10 @@ fn validate_workspace_data(root: &Path) -> Result<(), String> {
         let mut profiles: Vec<PathBuf> = fs::read_dir(&profiles_dir)
             .map_err(|e| format!("{}: {e}", profiles_dir.display()))?
             .filter_map(|e| e.ok().map(|e| e.path()))
-            .filter(|p| p.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("toml")))
+            .filter(|p| {
+                p.extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("toml"))
+            })
             .collect();
         profiles.sort();
         for prof in profiles {
@@ -100,7 +103,8 @@ fn main() -> ExitCode {
     let res = if args.is_empty() {
         validate_workspace_data(Path::new("."))
     } else {
-        args.iter().try_for_each(|arg| validate_single_target(Path::new(arg)))
+        args.iter()
+            .try_for_each(|arg| validate_single_target(Path::new(arg)))
     };
 
     match res {

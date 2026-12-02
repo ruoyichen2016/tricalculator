@@ -76,7 +76,15 @@ pub(crate) fn transform(
         }
         SpellRule::Silent | SpellRule::Still => {}
         SpellRule::Quicken => {
-            if !matches!(spell.profile.casting_time,Some(SpellCastingTime::Standard|SpellCastingTime::Swift|SpellCastingTime::Immediate|SpellCastingTime::FullRound)) {
+            if !matches!(
+                spell.profile.casting_time,
+                Some(
+                    SpellCastingTime::Standard
+                        | SpellCastingTime::Swift
+                        | SpellCastingTime::Immediate
+                        | SpellCastingTime::FullRound
+                )
+            ) {
                 return Err("Quicken requires a verified eligible casting time; unknown or Longer profiles need their exact native timing before they can be shortened".into());
             }
         }
@@ -261,9 +269,16 @@ impl Engine {
             .checked_mul(modified)
             .and_then(|x| x.checked_add(feature.dc_base))
             .ok_or("Spellcraft DC overflow")?;
-        let actual_total=self.skill_check_total(draft,"Spellcraft",request.roll,request.threatened || request.distracted)?;
-        let total=i32::try_from(actual_total).map_err(|_|"Spellcraft total overflow")?;
-        let modifier=total.checked_sub(die as i32).ok_or("Spellcraft modifier overflow")?;
+        let actual_total = self.skill_check_total(
+            draft,
+            "Spellcraft",
+            request.roll,
+            request.threatened || request.distracted,
+        )?;
+        let total = i32::try_from(actual_total).map_err(|_| "Spellcraft total overflow")?;
+        let modifier = total
+            .checked_sub(die as i32)
+            .ok_or("Spellcraft modifier overflow")?;
         let success = i64::from(total) >= i64::from(dc); // Natural 20 is not an automatic skill success.
         if success {
             applied.push(request.apply);

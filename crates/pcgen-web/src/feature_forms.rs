@@ -16,16 +16,26 @@ fn actor_select(out: &mut String, d: &CharacterDraft) {
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &Engine) {
     out.push_str("<section id=\"skills-and-field\"><h2>Skills, movement &amp; field subsystems</h2><p>Resolve skill interactions, movement, tracking, companions and ongoing field effects.</p>");
     super::social_forms::render(out, id, d);
-    if d.level_in_class("Bard")>0 {
-        let spent=d.class_play.resources.daily.get("bardic_music").copied().unwrap_or(0);
-        let _=write!(out,"<p>Bardic music daily uses spent: {spent}/{}.</p>",engine.bardic_music_daily_limit(d));
+    if d.level_in_class("Bard") > 0 {
+        let spent = d
+            .class_play
+            .resources
+            .daily
+            .get("bardic_music")
+            .copied()
+            .unwrap_or(0);
+        let _ = write!(
+            out,
+            "<p>Bardic music daily uses spent: {spent}/{}.</p>",
+            engine.bardic_music_daily_limit(d)
+        );
     }
-    super::bard_forms::render(out,id,d);
-    super::monk_forms::render(out,id,d);
-    super::druid_forms::render(out,id,d,engine);
+    super::bard_forms::render(out, id, d);
+    super::monk_forms::render(out, id, d);
+    super::druid_forms::render(out, id, d, engine);
     super::tracking_forms::render(out, id, d);
-    super::ardent_forms::render(out,id,engine,d);
-    super::rogue_forms::render(out,id,d);
+    super::ardent_forms::render(out, id, engine, d);
+    super::rogue_forms::render(out, id, d);
     super::paladin_forms::render(out, id, d, engine);
     super::favored_enemy_forms::render(out, id, d);
     out.push_str("</section>");
@@ -33,82 +43,207 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
     super::combat_forms::render(out, id, d, engine);
     out.push_str("<section id=\"tactical-actions\"><h2>Tactical actions</h2><p>Melee attacks, positioning, mounted combat and channeling.</p>");
     super::tactical_forms::render(out, id, d, engine);
-    super::knight_defense_forms::render(out,id,d);
-    super::mounted_forms::render(out,id,d);
+    super::knight_defense_forms::render(out, id, d);
+    super::mounted_forms::render(out, id, d);
     out.push_str("</section>");
     out.push_str("<section id=class-abilities><h2>Resolve class abilities</h2><p>Actions update encounter HP and saved resources together. Area abilities include every eligible actor in range; enter all required saves before submitting.</p>");
-    if d.level_in_class("Dragon Shaman")>=14 {
+    if d.level_in_class("Dragon Shaman") >= 14 {
         out.push_str("<details><summary>Commune with Dragon Spirit</summary><p>Ten minutes of uninterrupted casting; seven-day recovery. No material, focus or XP cost. Answers depend on the spirit's knowledge and GM adjudication. Pausing, discussing answers or other activity ends questioning.</p>");
-        begin(out,id,d.class_play.revision,"dragon_commune_begin");
+        begin(out, id, d.class_play.revision, "dragon_commune_begin");
         out.push_str("<button>Begin commune</button></form>");
-        if let Some(session)=&d.class_play.dragon_commune {
+        if let Some(session) = &d.class_play.dragon_commune {
             let _=write!(out,"<p>Continuous casting maintained through time {}. Continue at each six-second boundary until the ten-minute casting interval is covered.</p>",session.casting_maintained_until);
-            if !session.ended && session.casting_maintained_until<session.ready_at {
-                begin(out,id,d.class_play.revision,"dragon_commune_maintain");
+            if !session.ended && session.casting_maintained_until < session.ready_at {
+                begin(out, id, d.class_play.revision, "dragon_commune_maintain");
                 out.push_str("<button>Maintain one full-round casting action</button></form>");
             }
-            let _=write!(out,"<p>Ready at {}; expires at {}; {} / {} questions recorded; ended: {}.</p>",session.ready_at,session.expires,session.answers.len(),session.question_limit,session.ended);
-            if let Some(reason)=&session.end_reason {let _=write!(out,"<p>Ending reason: {}</p>",escape(reason));}
+            let _ = write!(
+                out,
+                "<p>Ready at {}; expires at {}; {} / {} questions recorded; ended: {}.</p>",
+                session.ready_at,
+                session.expires,
+                session.answers.len(),
+                session.question_limit,
+                session.ended
+            );
+            if let Some(reason) = &session.end_reason {
+                let _ = write!(out, "<p>Ending reason: {}</p>", escape(reason));
+            }
             if !session.ended {
-                begin(out,id,d.class_play.revision,"dragon_commune_end");
-                input(out,"Interruption, pause, discussion or voluntary ending reason","end_reason","","text");
+                begin(out, id, d.class_play.revision, "dragon_commune_end");
+                input(
+                    out,
+                    "Interruption, pause, discussion or voluntary ending reason",
+                    "end_reason",
+                    "",
+                    "text",
+                );
                 out.push_str("<button>End commune</button></form>");
             }
-            for entry in &session.answers {let _=write!(out,"<p>{} — {} (source: {})</p>",escape(&entry.question),escape(&entry.answer),escape(&entry.source));}
-            for event in &session.distractions {
-                let _=write!(out,"<p>Distraction {}: {} vs DC {}; passed {}.</p>",escape(&event.source),event.total,event.difficulty,event.passed);
+            for entry in &session.answers {
+                let _ = write!(
+                    out,
+                    "<p>{} — {} (source: {})</p>",
+                    escape(&entry.question),
+                    escape(&entry.answer),
+                    escape(&entry.source)
+                );
             }
-            if !session.ended && d.class_play.encounter.seconds<session.ready_at {
-                begin(out,id,d.class_play.revision,"dragon_commune_distraction");
+            for event in &session.distractions {
+                let _ = write!(
+                    out,
+                    "<p>Distraction {}: {} vs DC {}; passed {}.</p>",
+                    escape(&event.source),
+                    event.total,
+                    event.difficulty,
+                    event.passed
+                );
+            }
+            if !session.ended && d.class_play.encounter.seconds < session.ready_at {
+                begin(out, id, d.class_play.revision, "dragon_commune_distraction");
                 out.push_str("<label>Casting distraction<select name=distraction_kind><option value=vigorous>Vigorous motion</option><option value=violent>Violent motion</option><option value=rain>Wind with rain or sleet</option><option value=debris>Wind with hail, dust or debris</option><option value=grapple>Grappling or pinned</option><option value=entangled>Entangled</option><option value=spell>Noninjury distracting spell</option></select></label><p>Magically caused weather uses the distracting spell's save DC. Record a separate event for each required check.</p>");
-                input(out,"Unique distraction event source","distraction_source","","text");
-                input(out,"Distracting spell save DC (spell only)","distraction_dc","0","number");
-                input(out,"Concentration d20","distraction_die","","number");
+                input(
+                    out,
+                    "Unique distraction event source",
+                    "distraction_source",
+                    "",
+                    "text",
+                );
+                input(
+                    out,
+                    "Distracting spell save DC (spell only)",
+                    "distraction_dc",
+                    "0",
+                    "number",
+                );
+                input(out, "Concentration d20", "distraction_die", "", "number");
                 out.push_str("<button>Resolve distraction</button></form>");
             }
-            for (index,injury) in session.injuries.iter().enumerate() {
-                let _=write!(out,"<p>Casting injury {index}: damage {}, continuous {}, result {:?}.</p>",injury.damage,injury.continuous,injury.passed);
+            for (index, injury) in session.injuries.iter().enumerate() {
+                let _ = write!(
+                    out,
+                    "<p>Casting injury {index}: damage {}, continuous {}, result {:?}.</p>",
+                    injury.damage, injury.continuous, injury.passed
+                );
                 if !session.ended && injury.passed.is_none() {
-                    begin(out,id,d.class_play.revision,"dragon_commune_injury");
-                    let _=write!(out,"<input type=hidden name=injury_index value={index}>");
-                    input(out,"Concentration d20","injury_die","","number");
+                    begin(out, id, d.class_play.revision, "dragon_commune_injury");
+                    let _ = write!(out, "<input type=hidden name=injury_index value={index}>");
+                    input(out, "Concentration d20", "injury_die", "", "number");
                     out.push_str("<button>Resolve casting injury</button></form>");
                 }
             }
-            begin(out,id,d.class_play.revision,"dragon_commune_answer");
-            input(out,"Yes/no question","question","","text");
-            input(out,"Adjudicated answer (at most five words)","answer","","text");
-            input(out,"Answer source / GM ruling","answer_source","","text");
-            checked(out,"Casting and questioning remained uninterrupted","uninterrupted",false);
+            begin(out, id, d.class_play.revision, "dragon_commune_answer");
+            input(out, "Yes/no question", "question", "", "text");
+            input(
+                out,
+                "Adjudicated answer (at most five words)",
+                "answer",
+                "",
+                "text",
+            );
+            input(
+                out,
+                "Answer source / GM ruling",
+                "answer_source",
+                "",
+                "text",
+            );
+            checked(
+                out,
+                "Casting and questioning remained uninterrupted",
+                "uninterrupted",
+                false,
+            );
             out.push_str("<button>Record answer</button></form>");
         }
         out.push_str("</details>");
     }
-    if d.level_in_class("Dragon Shaman")>=19 {
+    if d.level_in_class("Dragon Shaman") >= 19 {
         match engine.dragon_shaman_flight(d) {
-            Ok(flight)=>{let _=write!(out,"<p>Draconic Wings: {} feet, good maneuverability. Heavy or overloaded load prevents winged flight: {}. Other flight sources, aerial routes and existing-wing replacement are resolved separately.</p>",flight.speed_feet,flight.heavy_load_prevents_flight);},
-            Err(error)=>{let _=write!(out,"<p>Draconic Wings: {}</p>",escape(&error));},
+            Ok(flight) => {
+                let _=write!(out,"<p>Draconic Wings: {} feet, good maneuverability. Heavy or overloaded load prevents winged flight: {}. Other flight sources, aerial routes and existing-wing replacement are resolved separately.</p>",flight.speed_feet,flight.heavy_load_prevents_flight);
+            }
+            Err(error) => {
+                let _ = write!(out, "<p>Draconic Wings: {}</p>", escape(&error));
+            }
         }
     }
     if d.level_in_class("Dragon Shaman") >= 6 {
         out.push_str("<details><summary>Touch of Vitality: combined healing and condition removal</summary><p>One standard action spends healing points and cure costs from the same daily pool. Condition and ability damage removal require level 11. Each actual ability damage point restored costs 5 points, or 10 for a living construct. Living constructs receive half the allocated HP healing, rounded down. Permanent drain cannot be restored. Poison removal closes existing exposure stages; disease removal preserves recorded special cure restrictions. Prior damage and drain need separate recovery. Each current negative level removed costs 20 points; permanent experience-level loss cannot be restored. Removal uses stored energy-drain records before timed levels.</p>");
-        begin(out,id,d.class_play.revision,"dragon_vitality");
-        actor_select(out,d);
-        input(out,"Pool points allocated to HP healing","healing","0","number");
+        begin(out, id, d.class_play.revision, "dragon_vitality");
+        actor_select(out, d);
+        input(
+            out,
+            "Pool points allocated to HP healing",
+            "healing",
+            "0",
+            "number",
+        );
         if d.level_in_class("Dragon Shaman") >= 11 {
-            input(out,"Current negative levels to remove","remove_negative_levels","0","number");
+            input(
+                out,
+                "Current negative levels to remove",
+                "remove_negative_levels",
+                "0",
+                "number",
+            );
             out.push_str("<p>For explicit source selection, select records below; their count replaces the count field. Select records belonging to the chosen recipient only.</p>");
-            for (index,level) in d.class_play.necromancy.negative_levels.iter().enumerate() {
-                checked(out,&format!("Energy drain {index}: {} (save due {})",level.target,level.due),&format!("vitality_drain_{index}"),false);
+            for (index, level) in d.class_play.necromancy.negative_levels.iter().enumerate() {
+                checked(
+                    out,
+                    &format!(
+                        "Energy drain {index}: {} (save due {})",
+                        level.target, level.due
+                    ),
+                    &format!("vitality_drain_{index}"),
+                    false,
+                );
             }
-            for (index,level) in d.class_play.necromancy.timed_negative_levels.iter().enumerate().filter(|(_,level)|level.expires>d.class_play.encounter.seconds) {
-                checked(out,&format!("Timed level {index}: {} / {} (expires {})",level.target,level.source,level.expires),&format!("vitality_timed_{index}"),false);
+            for (index, level) in d
+                .class_play
+                .necromancy
+                .timed_negative_levels
+                .iter()
+                .enumerate()
+                .filter(|(_, level)| level.expires > d.class_play.encounter.seconds)
+            {
+                checked(
+                    out,
+                    &format!(
+                        "Timed level {index}: {} / {} (expires {})",
+                        level.target, level.source, level.expires
+                    ),
+                    &format!("vitality_timed_{index}"),
+                    false,
+                );
             }
-            for ability in ["STR","DEX","CON","INT","WIS","CHA"] {
-                input(out,&format!("{ability} damage points to restore"),&format!("restore_{ability}"),"0","number");
+            for ability in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
+                input(
+                    out,
+                    &format!("{ability} damage points to restore"),
+                    &format!("restore_{ability}"),
+                    "0",
+                    "number",
+                );
             }
-            for (condition,cost) in [("dazed",5),("fatigued",5),("sickened",5),("exhausted",10),("nauseated",10),("stunned",10),("blinded",20),("deafened",20),("poisoned",10),("diseased",20)] {
-                checked(out,&format!("Remove {condition} ({cost} points)"),&format!("cure_{condition}"),false);
+            for (condition, cost) in [
+                ("dazed", 5),
+                ("fatigued", 5),
+                ("sickened", 5),
+                ("exhausted", 10),
+                ("nauseated", 10),
+                ("stunned", 10),
+                ("blinded", 20),
+                ("deafened", 20),
+                ("poisoned", 10),
+                ("diseased", 20),
+            ] {
+                checked(
+                    out,
+                    &format!("Remove {condition} ({cost} points)"),
+                    &format!("cure_{condition}"),
+                    false,
+                );
             }
             out.push_str("<p>Remove poisoned also ends temporary conditions linked to actual poison exposures, including poison-induced unconsciousness after both saves are resolved. It preserves existing instantaneous damage and independent unconsciousness. This cure grants no protection against future poison exposures.</p>");
         }
@@ -117,9 +252,21 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
     if d.level_in_class("Bard") > 0 {
         out.push_str("<details><summary>Bardic knowledge</summary><p>Roll a d20; taking 10 or 20 is unavailable. The GM sets the difficulty and supplies the lore. Success does not identify a magic item's powers.</p>");
         begin(out, id, d.class_play.revision, "bardic_knowledge");
-        input(out,"Unique actual lore-check event ID","event","","text");
-        input(out,"Actual lore question","question","","text");
-        input(out,"GM difficulty and applicable insight source","source","","text");
+        input(
+            out,
+            "Unique actual lore-check event ID",
+            "event",
+            "",
+            "text",
+        );
+        input(out, "Actual lore question", "question", "", "text");
+        input(
+            out,
+            "GM difficulty and applicable insight source",
+            "source",
+            "",
+            "text",
+        );
         input(out, "D20 roll", "die", "", "number");
         input(
             out,
@@ -128,11 +275,19 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
             "20",
             "number",
         );
-        input(out,"Other applicable insight bonus (does not stack with Obscure Lore)","insight","0","number");
+        input(
+            out,
+            "Other applicable insight bonus (does not stack with Obscure Lore)",
+            "insight",
+            "0",
+            "number",
+        );
         out.push_str("<label>Optional Fate granted ability (daily use and actual focus)<select name=fate_mantle_class><option value=\"\">Do not expend</option><option value=Ardent>Ardent Fate mantle</option><option value=\"Divine Mind\">Divine Mind Fate mantle</option></select></label><p>Choose granted Fate before this actual roll and include the choice in the source. Requires the actual current campaign day. This is separate from declaring the Fate aura below.</p>");
         out.push_str("<p>For a selected Fate aura die, first declare Bardic Knowledge using this exact event ID and the same other insight bonus. Obscure Lore is derived separately; insight bonuses do not stack.</p><button>Resolve actual knowledge check</button></form>");
-        for (event,check) in &d.class_play.bardic_knowledge_events {
-            if check.fate_mantle_increase>0 {out.push_str(&format!("<p>Event {}: Fate granted-ability increase +{}; final total below includes it.</p>",escape(event),check.fate_mantle_increase));}
+        for (event, check) in &d.class_play.bardic_knowledge_events {
+            if check.fate_mantle_increase > 0 {
+                out.push_str(&format!("<p>Event {}: Fate granted-ability increase +{}; final total below includes it.</p>",escape(event),check.fate_mantle_increase));
+            }
             out.push_str(&format!("<p>{}: {} — total {} vs DC {}, passed {}, competing insight +{}, Fate increase +{}, second {}. {}</p>",escape(event),escape(&check.question),check.total,check.difficulty,check.passed,check.competing_insight,check.fate_increase,check.seconds,escape(&check.source)));
         }
         out.push_str("</details>");
@@ -199,9 +354,16 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
                     escape(&f.class_id),
                     escape(&f.name)
                 );
-                if let Some(classification)=&f.classification {
-                    let _=write!(out,"<p>{}. Classification source: {}</p>",classification.kind.label(),escape(&classification.source));
-                } else {out.push_str("<p>Ability classification has not yet been transcribed; effect similarity does not establish a category.</p>");}
+                if let Some(classification) = &f.classification {
+                    let _ = write!(
+                        out,
+                        "<p>{}. Classification source: {}</p>",
+                        classification.kind.label(),
+                        escape(&classification.source)
+                    );
+                } else {
+                    out.push_str("<p>Ability classification has not yet been transcribed; effect similarity does not establish a category.</p>");
+                }
                 begin(out, id, d.class_play.revision, "resolve_feature");
                 let _=write!(out,"<input type=hidden name=class value=\"{}\"><input type=hidden name=feature value=\"{}\">",escape(&f.class_id),escape(&f.name));
                 match rule {
@@ -343,7 +505,13 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
                     }
                     FeatureResolution::SurpriseFeint => {
                         actor_select(out, d);
-                        input(out,"Feint action: standard, move or swift (blank uses fastest granted)","feint_action","","text");
+                        input(
+                            out,
+                            "Feint action: standard, move or swift (blank uses fastest granted)",
+                            "feint_action",
+                            "",
+                            "text",
+                        );
                         input(out, "Your Bluff d20", "roll", "", "number");
                         input(
                             out,
@@ -355,7 +523,12 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
                     }
                     FeatureResolution::Rage => {
                         out.push_str("<p>Start during your own action. Actual HP increases with Constitution and is removed when rage ends. One rage per encounter; spellcasting and spell-trigger items are blocked while raging.</p>");
-                        checked(out,"It is currently my own action in initiative","during_own_action",false);
+                        checked(
+                            out,
+                            "It is currently my own action in initiative",
+                            "during_own_action",
+                            false,
+                        );
                     }
                 }
                 out.push_str("<button>Resolve &amp; apply ability</button></form></details>");
@@ -404,7 +577,9 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
     );
     out.push_str("<button>Advance ability time</button></form>");
     begin(out, id, d.class_play.revision, "end_ability_encounter");
-    out.push_str("<button>End encounter &amp; clear encounter fatigue</button></form></details></section>");
+    out.push_str(
+        "<button>End encounter &amp; clear encounter fatigue</button></form></details></section>",
+    );
 }
 fn optional<T: std::str::FromStr>(
     f: &BTreeMap<String, String>,
@@ -421,19 +596,24 @@ pub(super) fn execute(
     f: &BTreeMap<String, String>,
 ) -> Result<PlayResult, String> {
     match value(f, "op")? {
-        "bardic_knowledge" => {
-            e.resolve_bardic_knowledge_with_fate_mantle(
-                d,
-                value(f,"event")?,value(f,"question")?,
-                &pcgen_engine::bard::BardicKnowledgeRequest {
-                    die: number(f, "die")?,
-                    difficulty: number(f, "difficulty")?,
-                },
-                f.get("insight").filter(|value|!value.is_empty()).map(|value|value.parse::<i32>().map_err(|_|"Invalid insight bonus")).transpose()?.unwrap_or(0),
-                value(f,"source")?,
-                f.get("fate_mantle_class").map(|value|value.trim()).filter(|value|!value.is_empty()),
-            )
-        }
+        "bardic_knowledge" => e.resolve_bardic_knowledge_with_fate_mantle(
+            d,
+            value(f, "event")?,
+            value(f, "question")?,
+            &pcgen_engine::bard::BardicKnowledgeRequest {
+                die: number(f, "die")?,
+                difficulty: number(f, "difficulty")?,
+            },
+            f.get("insight")
+                .filter(|value| !value.is_empty())
+                .map(|value| value.parse::<i32>().map_err(|_| "Invalid insight bonus"))
+                .transpose()?
+                .unwrap_or(0),
+            value(f, "source")?,
+            f.get("fate_mantle_class")
+                .map(|value| value.trim())
+                .filter(|value| !value.is_empty()),
+        ),
         "combat_facts" => e.save_combat_facts(
             d,
             value(f, "target")?,
@@ -452,42 +632,112 @@ pub(super) fn execute(
                     .map_err(|_| "Invalid BAB")?,
             },
         ),
-        "dragon_commune_begin"=>e.begin_dragon_commune(d),
-        "dragon_commune_distraction"=>{
+        "dragon_commune_begin" => e.begin_dragon_commune(d),
+        "dragon_commune_distraction" => {
             use pcgen_core::class_play::DragonCommuneDistractionKind as Kind;
-            let kind=match value(f,"distraction_kind")? {
-                "vigorous"=>Kind::VigorousMotion,"violent"=>Kind::ViolentMotion,
-                "rain"=>Kind::WindRain,"debris"=>Kind::WindDebris,
-                "grapple"=>Kind::Grappling,"entangled"=>Kind::Entangled,
-                "spell"=>Kind::DistractingSpell {save_dc:number(f,"distraction_dc")?},
-                _=>return Err("Unknown commune distraction kind".into()),
+            let kind = match value(f, "distraction_kind")? {
+                "vigorous" => Kind::VigorousMotion,
+                "violent" => Kind::ViolentMotion,
+                "rain" => Kind::WindRain,
+                "debris" => Kind::WindDebris,
+                "grapple" => Kind::Grappling,
+                "entangled" => Kind::Entangled,
+                "spell" => Kind::DistractingSpell {
+                    save_dc: number(f, "distraction_dc")?,
+                },
+                _ => return Err("Unknown commune distraction kind".into()),
             };
-            e.check_dragon_commune_distraction(d,kind,value(f,"distraction_source")?,number(f,"distraction_die")?)
-        },
-        "dragon_commune_maintain"=>e.maintain_dragon_commune_casting(d),
-        "dragon_commune_injury"=>e.resolve_dragon_commune_injury(d,usize::try_from(number(f,"injury_index")?).map_err(|_|"Invalid injury index")?,number(f,"injury_die")?),
-        "dragon_commune_end"=>e.end_dragon_commune(d,value(f,"end_reason")?),
-        "dragon_commune_answer"=>e.answer_dragon_commune(d,value(f,"question")?,value(f,"answer")?,value(f,"answer_source")?,f.contains_key("uninterrupted")),
+            e.check_dragon_commune_distraction(
+                d,
+                kind,
+                value(f, "distraction_source")?,
+                number(f, "distraction_die")?,
+            )
+        }
+        "dragon_commune_maintain" => e.maintain_dragon_commune_casting(d),
+        "dragon_commune_injury" => e.resolve_dragon_commune_injury(
+            d,
+            usize::try_from(number(f, "injury_index")?).map_err(|_| "Invalid injury index")?,
+            number(f, "injury_die")?,
+        ),
+        "dragon_commune_end" => e.end_dragon_commune(d, value(f, "end_reason")?),
+        "dragon_commune_answer" => e.answer_dragon_commune(
+            d,
+            value(f, "question")?,
+            value(f, "answer")?,
+            value(f, "answer_source")?,
+            f.contains_key("uninterrupted"),
+        ),
         "dragon_vitality" => {
-            let conditions=["dazed","fatigued","sickened","exhausted","nauseated","stunned","blinded","deafened","poisoned","diseased"].into_iter().filter(|name|f.contains_key(&format!("cure_{name}"))).map(str::to_owned).collect::<Vec<_>>();
-            let mut recovery=BTreeMap::new();
-            for ability in ["STR","DEX","CON","INT","WIS","CHA"] {
-                let key=format!("restore_{ability}");
-                if f.contains_key(&key) {let amount=number(f,&key)?;if amount>0 {recovery.insert(ability.into(),amount);}}
+            let conditions = [
+                "dazed",
+                "fatigued",
+                "sickened",
+                "exhausted",
+                "nauseated",
+                "stunned",
+                "blinded",
+                "deafened",
+                "poisoned",
+                "diseased",
+            ]
+            .into_iter()
+            .filter(|name| f.contains_key(&format!("cure_{name}")))
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+            let mut recovery = BTreeMap::new();
+            for ability in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
+                let key = format!("restore_{ability}");
+                if f.contains_key(&key) {
+                    let amount = number(f, &key)?;
+                    if amount > 0 {
+                        recovery.insert(ability.into(), amount);
+                    }
+                }
             }
-            let levels=if f.contains_key("remove_negative_levels") {number(f,"remove_negative_levels")?} else {0};
-            let indices=|prefix:&str|->Result<Vec<usize>,String> {f.keys().filter_map(|key|key.strip_prefix(prefix)).map(|index|index.parse().map_err(|_|"Invalid negative-level record index".into())).collect()};
-            let drain=indices("vitality_drain_")?;let timed=indices("vitality_timed_")?;
-            if drain.is_empty() && timed.is_empty() {
-                e.touch_dragon_vitality_cures(d,value(f,"target")?,number(f,"healing")?,&conditions,&recovery,levels)
+            let levels = if f.contains_key("remove_negative_levels") {
+                number(f, "remove_negative_levels")?
             } else {
-                let count=u32::try_from(drain.len()+timed.len()).map_err(|_|"Too many selected negative levels")?;
-                e.touch_dragon_vitality_selected(d,value(f,"target")?,number(f,"healing")?,&conditions,&recovery,count,Some((&drain,&timed)))
+                0
+            };
+            let indices = |prefix: &str| -> Result<Vec<usize>, String> {
+                f.keys()
+                    .filter_map(|key| key.strip_prefix(prefix))
+                    .map(|index| {
+                        index
+                            .parse()
+                            .map_err(|_| "Invalid negative-level record index".into())
+                    })
+                    .collect()
+            };
+            let drain = indices("vitality_drain_")?;
+            let timed = indices("vitality_timed_")?;
+            if drain.is_empty() && timed.is_empty() {
+                e.touch_dragon_vitality_cures(
+                    d,
+                    value(f, "target")?,
+                    number(f, "healing")?,
+                    &conditions,
+                    &recovery,
+                    levels,
+                )
+            } else {
+                let count = u32::try_from(drain.len() + timed.len())
+                    .map_err(|_| "Too many selected negative levels")?;
+                e.touch_dragon_vitality_selected(
+                    d,
+                    value(f, "target")?,
+                    number(f, "healing")?,
+                    &conditions,
+                    &recovery,
+                    count,
+                    Some((&drain, &timed)),
+                )
             }
         }
         "resolve_feature" => {
             let mut r = FeatureRequest {
-                during_own_action:f.contains_key("during_own_action"),
+                during_own_action: f.contains_key("during_own_action"),
                 duration_ruling: optional(f, "duration_rounds")?.map(|rounds| {
                     FeatureDurationRuling {
                         rounds,
@@ -513,7 +763,13 @@ pub(super) fn execute(
                     r.massive_rolls.insert(target.clone(), n);
                 }
             }
-            e.resolve_class_feature_with_feint_action(d,&r,f.get("feint_action").filter(|value|!value.trim().is_empty()).map(|value|value.trim()))
+            e.resolve_class_feature_with_feint_action(
+                d,
+                &r,
+                f.get("feint_action")
+                    .filter(|value| !value.trim().is_empty())
+                    .map(|value| value.trim()),
+            )
         }
         "end_rage" => e.end_rage(d),
         "ability_time" => e.advance_ability_time(d, number(f, "seconds")?),

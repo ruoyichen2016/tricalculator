@@ -125,11 +125,27 @@ impl Engine {
         // Permanent grants share the same pool. Temporary rage/infusion
         // counters deliberately do not become unconditional essentia.
         let state = crate::apply_effects(&self.pack, d);
-        let permanent = ["CobaltRageBonusEssentia", "AzureToughnessBonusEssentia", "CobaltPowerBonusEssentia", "MidnightAugmentationBonusEssentia", "MidnightMetamagicBonusEssentia", "CobaltExpertiseBonusEssentia", "SapphireSmiteBonusEssentia", "CobaltChargeBonusEssentia", "IncarnumSpellshapingBonusEssentia"]
-            .iter().map(|name| state.variables.get(*name).copied().unwrap_or(0).max(0) as u32).sum::<u32>();
+        let permanent = [
+            "CobaltRageBonusEssentia",
+            "AzureToughnessBonusEssentia",
+            "CobaltPowerBonusEssentia",
+            "MidnightAugmentationBonusEssentia",
+            "MidnightMetamagicBonusEssentia",
+            "CobaltExpertiseBonusEssentia",
+            "SapphireSmiteBonusEssentia",
+            "CobaltChargeBonusEssentia",
+            "IncarnumSpellshapingBonusEssentia",
+        ]
+        .iter()
+        .map(|name| state.variables.get(*name).copied().unwrap_or(0).max(0) as u32)
+        .sum::<u32>();
         if permanent > 0 {
-            if con < 13 { s.errors.push("Incarnum bonus-essentia feats require CON 13".into()); }
-            else { s.pool += permanent; }
+            if con < 13 {
+                s.errors
+                    .push("Incarnum bonus-essentia feats require CON 13".into());
+            } else {
+                s.pool += permanent;
+            }
         }
         let shaped: BTreeSet<String> = l.shaped.iter().cloned().collect();
         if shaped.len() != l.shaped.len() {
@@ -162,7 +178,9 @@ impl Engine {
                 self.pack
                     .soulmelds
                     .values()
-                    .find(|def| def.id.eq_ignore_ascii_case(meld) || def.name.eq_ignore_ascii_case(meld))
+                    .find(|def| {
+                        def.id.eq_ignore_ascii_case(meld) || def.name.eq_ignore_ascii_case(meld)
+                    })
                     .map(|def| def.chakras.iter().any(|c| c.eq_ignore_ascii_case(chakra)))
                     .unwrap_or(false)
             } else {
@@ -187,10 +205,9 @@ impl Engine {
         }
         for name in &shaped {
             let known_soulmeld = if !self.pack.soulmelds.is_empty() {
-                self.pack
-                    .soulmelds
-                    .values()
-                    .any(|def| def.id.eq_ignore_ascii_case(name) || def.name.eq_ignore_ascii_case(name))
+                self.pack.soulmelds.values().any(|def| {
+                    def.id.eq_ignore_ascii_case(name) || def.name.eq_ignore_ascii_case(name)
+                })
             } else {
                 CASE_SOULMELDS.contains(&name.as_str())
             };

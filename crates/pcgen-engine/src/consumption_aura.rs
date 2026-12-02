@@ -1,118 +1,389 @@
 //! Complete Psionic p.10 Consumption; source-bound payment, not power effects.
-use crate::{CharacterDraft,Engine,class_play::PlayResult};
-use pcgen_core::consumption_aura::{ConsumptionReaction,ManifestationPowerResource,PaidPowerAttempt,PaidPowerStatus,PowerManifesterResources};
+use crate::{class_play::PlayResult, CharacterDraft, Engine};
+use pcgen_core::consumption_aura::{
+    ConsumptionReaction, ManifestationPowerResource, PaidPowerAttempt, PaidPowerStatus,
+    PowerManifesterResources,
+};
 
-fn require_source(source:&str,actual:bool)->Result<(),String> {
-    if !actual || source.trim().is_empty() || source.len()>4000 {return Err("Supply the actual source-confirmed power resources or committed manifestation circumstances; this operation does not establish them from a checkbox".into());}
+fn require_source(source: &str, actual: bool) -> Result<(), String> {
+    if !actual || source.trim().is_empty() || source.len() > 4000 {
+        return Err("Supply the actual source-confirmed power resources or committed manifestation circumstances; this operation does not establish them from a checkbox".into());
+    }
     Ok(())
 }
 
-fn external_actor(d:&CharacterDraft,actor:&str)->Result<(),String> {
-    if actor=="self" || !d.class_play.actors.contains_key(actor) {return Err("Register an external manifester; self manifestation and stealing from one's own reserve need a separate native workflow".into());}
+fn external_actor(d: &CharacterDraft, actor: &str) -> Result<(), String> {
+    if actor == "self" || !d.class_play.actors.contains_key(actor) {
+        return Err("Register an external manifester; self manifestation and stealing from one's own reserve need a separate native workflow".into());
+    }
     Ok(())
 }
 
 impl Engine {
     /// Initialize once. Neither adding another known power nor recording an
     /// attempt can restore this reserve or replace its original parameters.
-    pub fn register_power_manifester(&self,d:&CharacterDraft,actor:&str,available:u32,maximum:u32,manifester_level:u32,source:&str,actual_profile:bool)->Result<PlayResult,String> {
-        require_source(source,actual_profile)?;external_actor(d,actor)?;
-        if maximum>100000 || available>maximum || !(1..=1000).contains(&manifester_level) {return Err("Supply a bounded actual remaining/maximum reserve and positive manifester level".into());}
-        if d.class_play.power_manifester_resources.contains_key(actor) {return Err("This manifester's reserve is already registered; re-registration cannot replenish power points or replace the original profile".into());}
-        if d.class_play.external_psionic_focus.get(actor).and_then(|focus|focus.available).is_some_and(|points|points!=available) {return Err("Actual reserve registration must agree with the existing external focus reserve evidence".into());}
-        let mut state=d.class_play.clone();
-        state.power_manifester_resources.insert(actor.into(),PowerManifesterResources {available,maximum,manifester_level,registered:state.encounter.seconds,source:source.trim().into(),known:Default::default()});
+    pub fn register_power_manifester(
+        &self,
+        d: &CharacterDraft,
+        actor: &str,
+        available: u32,
+        maximum: u32,
+        manifester_level: u32,
+        source: &str,
+        actual_profile: bool,
+    ) -> Result<PlayResult, String> {
+        require_source(source, actual_profile)?;
+        external_actor(d, actor)?;
+        if maximum > 100000 || available > maximum || !(1..=1000).contains(&manifester_level) {
+            return Err(
+                "Supply a bounded actual remaining/maximum reserve and positive manifester level"
+                    .into(),
+            );
+        }
+        if d.class_play.power_manifester_resources.contains_key(actor) {
+            return Err("This manifester's reserve is already registered; re-registration cannot replenish power points or replace the original profile".into());
+        }
+        if d.class_play
+            .external_psionic_focus
+            .get(actor)
+            .and_then(|focus| focus.available)
+            .is_some_and(|points| points != available)
+        {
+            return Err("Actual reserve registration must agree with the existing external focus reserve evidence".into());
+        }
+        let mut state = d.class_play.clone();
+        state.power_manifester_resources.insert(
+            actor.into(),
+            PowerManifesterResources {
+                available,
+                maximum,
+                manifester_level,
+                registered: state.encounter.seconds,
+                source: source.trim().into(),
+                known: Default::default(),
+            },
+        );
         crate::feature_resolution::finish(state,true,vec![format!("Actual external manifester {actor}: {available}/{maximum} remaining PP, ML {manifester_level}. This one-time source registration creates no recovery, known power, manifestation or power effect. Source: {source}")])
     }
 
-    pub fn register_manifestation_power(&self,d:&CharacterDraft,actor:&str,resource:&str,power:&str,power_level:u32,base_cost:u32,source:&str,actual_known:bool)->Result<PlayResult,String> {
-        require_source(source,actual_known)?;external_actor(d,actor)?;
-        let ledger=d.class_play.power_manifester_resources.get(actor).ok_or("Register the actual manifester reserve first")?;
-        if resource.trim().is_empty() || resource.len()>200 || !(1..=9).contains(&power_level) || base_cost==0 || base_cost>ledger.manifester_level {return Err("Supply a unique resource identity, actual power level 1–9 and positive sourced base PP cost within the registered manifester level".into());}
+    pub fn register_manifestation_power(
+        &self,
+        d: &CharacterDraft,
+        actor: &str,
+        resource: &str,
+        power: &str,
+        power_level: u32,
+        base_cost: u32,
+        source: &str,
+        actual_known: bool,
+    ) -> Result<PlayResult, String> {
+        require_source(source, actual_known)?;
+        external_actor(d, actor)?;
+        let ledger = d
+            .class_play
+            .power_manifester_resources
+            .get(actor)
+            .ok_or("Register the actual manifester reserve first")?;
+        if resource.trim().is_empty()
+            || resource.len() > 200
+            || !(1..=9).contains(&power_level)
+            || base_cost == 0
+            || base_cost > ledger.manifester_level
+        {
+            return Err("Supply a unique resource identity, actual power level 1–9 and positive sourced base PP cost within the registered manifester level".into());
+        }
         let (def_id, def_name)=self.find_psionic_power(power).ok_or("Select a native psionic power definition; ordinary spells, free text and psi-like use records cannot spend this PP ledger")?;
-        if ledger.known.contains_key(resource) || ledger.known.values().any(|known|known.power==def_id) {return Err("This power or resource identity is already registered; aliases cannot replace its original source cost or parameters".into());}
-        let mut state=d.class_play.clone();
-        state.power_manifester_resources.get_mut(actor).ok_or("Original manifester ledger unavailable")?.known.insert(resource.into(),ManifestationPowerResource {power:def_id,power_level,base_cost,source:source.trim().into()});
+        if ledger.known.contains_key(resource)
+            || ledger.known.values().any(|known| known.power == def_id)
+        {
+            return Err("This power or resource identity is already registered; aliases cannot replace its original source cost or parameters".into());
+        }
+        let mut state = d.class_play.clone();
+        state
+            .power_manifester_resources
+            .get_mut(actor)
+            .ok_or("Original manifester ledger unavailable")?
+            .known
+            .insert(
+                resource.into(),
+                ManifestationPowerResource {
+                    power: def_id,
+                    power_level,
+                    base_cost,
+                    source: source.trim().into(),
+                },
+            );
         crate::feature_resolution::finish(state,true,vec![format!("{actor} known power {resource}: {def_name}, level {power_level}, base {base_cost} PP. Actual class access, ability prerequisite and cost come from the recorded source because the native power catalog does not yet model them fully. No point or action is spent. Source: {source}")])
     }
 
-    pub fn consumption_aura_amount(&self,d:&CharacterDraft,actor:&str)->u32 {
-        if crate::divine_mind::basic_aura_bonus(d,actor,pcgen_core::magic::DivineMindAura::Consumption)==0 {return 0;}
-        match d.level_in_class("Divine Mind") {20.. =>4,14..=19=>3,7..=13=>2,_=>1}
+    pub fn consumption_aura_amount(&self, d: &CharacterDraft, actor: &str) -> u32 {
+        if crate::divine_mind::basic_aura_bonus(
+            d,
+            actor,
+            pcgen_core::magic::DivineMindAura::Consumption,
+        ) == 0
+        {
+            return 0;
+        }
+        match d.level_in_class("Divine Mind") {
+            20.. => 4,
+            14..=19 => 3,
+            7..=13 => 2,
+            _ => 1,
+        }
     }
 
     /// Commits the source actor's actual attempt once, paying its PP in the
     /// same state transition as concentration and any Consumption reaction.
     /// The success status deliberately leaves power effects pending.
-    pub fn record_paid_power_attempt(&self,d:&CharacterDraft,attempt:&str,actor:&str,resource:&str,cost:u32,consume:bool,source:&str,actual_context:bool,other_manifestation_succeeded:bool)->Result<PlayResult,String> {
-        require_source(source,actual_context)?;external_actor(d,actor)?;
-        crate::rogue_strike::require_synaptic_access(&d.class_play,actor)?;
-        if attempt.trim().is_empty() || attempt.len()>200 || d.class_play.paid_power_attempts.contains_key(attempt)
-            || d.class_play.corruption_aura_outcomes.contains_key(attempt) || d.class_play.tactics.spelltheft_external_casts.contains_key(attempt)
-            || d.class_play.tactics.source_sla_attempts.contains(attempt) {return Err("Use one new actual committed manifestation identity; a paid, prevented or failed attempt cannot be replayed".into());}
-        let creature=d.class_play.actors.get(actor).ok_or("Register the manifester")?;
-        if creature.dead || creature.unconscious || ["unconscious","asleep","sleeping","stunned","dazed","nauseated"].iter().any(|condition|crate::combat::condition(&d.class_play,actor,condition)) || crate::bard::fascinated(d,actor) {return Err("This actor cannot currently perform the actual manifestation attempt".into());}
-        let ledger=d.class_play.power_manifester_resources.get(actor).ok_or("Register the actual original manifester reserve")?;
-        let power=ledger.known.get(resource).ok_or("Register the actor's actual known power resource first")?.clone();
-        if crate::psionic_drain::blocked(&d.class_play,actor,resource) {return Err("This power resource is currently inaccessible through a native negative level".into());}
-        if self.find_psionic_power(&power.power).is_none() {return Err("The registered native power is no longer available".into());}
-        let baseline_manifester_level=ledger.manifester_level;
-        let negative_level_penalty=crate::necromancy::negative_levels(&d.class_play,actor).max(0) as u32;
-        let manifester_level=baseline_manifester_level.saturating_sub(negative_level_penalty);
-        if cost<power.base_cost || cost>manifester_level || cost>ledger.available {return Err("The actual chosen power cost must meet its sourced base cost, fit the actual remaining reserve and not exceed the original ML reduced by current negative levels; cost exceptions require their own implementation".into());}
-        let before=ledger.available;
-        let mut state=d.class_play.clone();
-        let mut facts=Vec::new();
-        let corruption_passed=self.consume_corruption_aura_check(d,&mut state,actor,attempt,resource,pcgen_core::corruption_aura::CorruptionCastingKind::Power,&mut facts)?;
-        let mut reaction=None;
-        let mut paid=cost;
-        let mut stolen=0u32;
-        let mut status=if !corruption_passed {PaidPowerStatus::FailedConcentration} else if !other_manifestation_succeeded {PaidPowerStatus::FailedOtherCircumstances} else {PaidPowerStatus::PaidEffectsPending};
+    pub fn record_paid_power_attempt(
+        &self,
+        d: &CharacterDraft,
+        attempt: &str,
+        actor: &str,
+        resource: &str,
+        cost: u32,
+        consume: bool,
+        source: &str,
+        actual_context: bool,
+        other_manifestation_succeeded: bool,
+    ) -> Result<PlayResult, String> {
+        require_source(source, actual_context)?;
+        external_actor(d, actor)?;
+        crate::rogue_strike::require_synaptic_access(&d.class_play, actor)?;
+        if attempt.trim().is_empty()
+            || attempt.len() > 200
+            || d.class_play.paid_power_attempts.contains_key(attempt)
+            || d.class_play.corruption_aura_outcomes.contains_key(attempt)
+            || d.class_play
+                .tactics
+                .spelltheft_external_casts
+                .contains_key(attempt)
+            || d.class_play.tactics.source_sla_attempts.contains(attempt)
+        {
+            return Err("Use one new actual committed manifestation identity; a paid, prevented or failed attempt cannot be replayed".into());
+        }
+        let creature = d
+            .class_play
+            .actors
+            .get(actor)
+            .ok_or("Register the manifester")?;
+        if creature.dead
+            || creature.unconscious
+            || [
+                "unconscious",
+                "asleep",
+                "sleeping",
+                "stunned",
+                "dazed",
+                "nauseated",
+            ]
+            .iter()
+            .any(|condition| crate::combat::condition(&d.class_play, actor, condition))
+            || crate::bard::fascinated(d, actor)
+        {
+            return Err(
+                "This actor cannot currently perform the actual manifestation attempt".into(),
+            );
+        }
+        let ledger = d
+            .class_play
+            .power_manifester_resources
+            .get(actor)
+            .ok_or("Register the actual original manifester reserve")?;
+        let power = ledger
+            .known
+            .get(resource)
+            .ok_or("Register the actor's actual known power resource first")?
+            .clone();
+        if crate::psionic_drain::blocked(&d.class_play, actor, resource) {
+            return Err(
+                "This power resource is currently inaccessible through a native negative level"
+                    .into(),
+            );
+        }
+        if self.find_psionic_power(&power.power).is_none() {
+            return Err("The registered native power is no longer available".into());
+        }
+        let baseline_manifester_level = ledger.manifester_level;
+        let negative_level_penalty =
+            crate::necromancy::negative_levels(&d.class_play, actor).max(0) as u32;
+        let manifester_level = baseline_manifester_level.saturating_sub(negative_level_penalty);
+        if cost < power.base_cost || cost > manifester_level || cost > ledger.available {
+            return Err("The actual chosen power cost must meet its sourced base cost, fit the actual remaining reserve and not exceed the original ML reduced by current negative levels; cost exceptions require their own implementation".into());
+        }
+        let before = ledger.available;
+        let mut state = d.class_play.clone();
+        let mut facts = Vec::new();
+        let corruption_passed = self.consume_corruption_aura_check(
+            d,
+            &mut state,
+            actor,
+            attempt,
+            resource,
+            pcgen_core::corruption_aura::CorruptionCastingKind::Power,
+            &mut facts,
+        )?;
+        let mut reaction = None;
+        let mut paid = cost;
+        let mut stolen = 0u32;
+        let mut status = if !corruption_passed {
+            PaidPowerStatus::FailedConcentration
+        } else if !other_manifestation_succeeded {
+            PaidPowerStatus::FailedOtherCircumstances
+        } else {
+            PaidPowerStatus::PaidEffectsPending
+        };
         if consume && corruption_passed && other_manifestation_succeeded {
-            crate::monk_actions::require_action_available(d)?;crate::combat::require_attention(d)?;
-            crate::spellthief::require_supernatural_use(d,"self")?;
-            if crate::bard::fascinated(d,"self") || !crate::psionic_focus::focused(&state) {return Err("Consumption requires the emitter's actual psionic focus and ability to react".into());}
-            if crate::mantle_confusion::confused(d,"self") && !d.class_play.tactics.confusion_turn.is_some_and(|(_,behavior)|behavior==pcgen_core::combat::ConfusionBehavior::ActNormally) {return Err("A deliberate Consumption reaction while confused requires the current Act Normally result".into());}
-            let amount=self.consumption_aura_amount(d,actor);
-            if amount==0 {return Err("This actual manifester is outside the acquired active Consumption aura or its current coverage is suppressed".into());}
-            let snapshot=self.evaluate(d);if !snapshot.is_available() {return Err(snapshot.diagnostics.join("; "));}
-            let maximum=snapshot.power_points.values().try_fold(0u32,|sum,value|sum.checked_add((*value).max(0) as u32)).ok_or("Psionic capacity overflow")?;
-            let own=state.psionic_reserve.as_ref().ok_or("Record the emitter's actual native power-point reserve")?.available;
-            if own>maximum {return Err("Reconcile the actual emitter reserve after its native maximum changed".into());}
-            if own==maximum {return Err("Consumption has no effect at a full reserve; commit the original power attempt without electing this reaction".into());}
-            if maximum-own<amount {return Err("The emitter has less room than the printed theft amount; partial-capacity withdrawal ordering requires an explicit ruling and is not silently inferred".into());}
-            let aura=state.divine_mind_auras.as_ref().ok_or("Current Consumption activation unavailable")?;
-            let aura_started=aura.seconds;let aura_source=aura.source.clone();
-            let focus_source=state.psionic_focus.as_ref().ok_or("Actual focus unavailable")?.source.clone();
+            crate::monk_actions::require_action_available(d)?;
+            crate::combat::require_attention(d)?;
+            crate::spellthief::require_supernatural_use(d, "self")?;
+            if crate::bard::fascinated(d, "self") || !crate::psionic_focus::focused(&state) {
+                return Err(
+                    "Consumption requires the emitter's actual psionic focus and ability to react"
+                        .into(),
+                );
+            }
+            if crate::mantle_confusion::confused(d, "self")
+                && !d
+                    .class_play
+                    .tactics
+                    .confusion_turn
+                    .is_some_and(|(_, behavior)| {
+                        behavior == pcgen_core::combat::ConfusionBehavior::ActNormally
+                    })
+            {
+                return Err("A deliberate Consumption reaction while confused requires the current Act Normally result".into());
+            }
+            let amount = self.consumption_aura_amount(d, actor);
+            if amount == 0 {
+                return Err("This actual manifester is outside the acquired active Consumption aura or its current coverage is suppressed".into());
+            }
+            let snapshot = self.evaluate(d);
+            if !snapshot.is_available() {
+                return Err(snapshot.diagnostics.join("; "));
+            }
+            let maximum = snapshot
+                .power_points
+                .values()
+                .try_fold(0u32, |sum, value| sum.checked_add((*value).max(0) as u32))
+                .ok_or("Psionic capacity overflow")?;
+            let own = state
+                .psionic_reserve
+                .as_ref()
+                .ok_or("Record the emitter's actual native power-point reserve")?
+                .available;
+            if own > maximum {
+                return Err(
+                    "Reconcile the actual emitter reserve after its native maximum changed".into(),
+                );
+            }
+            if own == maximum {
+                return Err("Consumption has no effect at a full reserve; commit the original power attempt without electing this reaction".into());
+            }
+            if maximum - own < amount {
+                return Err("The emitter has less room than the printed theft amount; partial-capacity withdrawal ordering requires an explicit ruling and is not silently inferred".into());
+            }
+            let aura = state
+                .divine_mind_auras
+                .as_ref()
+                .ok_or("Current Consumption activation unavailable")?;
+            let aura_started = aura.seconds;
+            let aura_source = aura.source.clone();
+            let focus_source = state
+                .psionic_focus
+                .as_ref()
+                .ok_or("Actual focus unavailable")?
+                .source
+                .clone();
             crate::reactive_actions::spend_immediate(&mut state)?;
-            crate::divine_mind::interrupt_aura_meditation(&mut state,"Consumption reaction interrupted aura meditation");
-            state.psionic_focus=None;
+            crate::divine_mind::interrupt_aura_meditation(
+                &mut state,
+                "Consumption reaction interrupted aura meditation",
+            );
+            state.psionic_focus = None;
             // The power was affordable before the reaction. The printed
             // prevention clause rolls back both PP debits, not the reaction.
-            let prevented=before-cost<amount;
-            let gained=if prevented {0} else {amount};
-            if prevented {paid=0;status=PaidPowerStatus::PreventedByConsumption;} else {stolen=amount;}
-            let own_after=own.checked_add(gained).ok_or("Psionic reserve overflow")?;
-            if gained>0 {
-                let now=state.encounter.seconds;
-                let reserve=state.psionic_reserve.as_mut().ok_or("Actual emitter reserve unavailable")?;
-                reserve.available=own_after;reserve.seconds=now;reserve.source=format!("Consumption from {actor}, committed power attempt {attempt}; {source}");
+            let prevented = before - cost < amount;
+            let gained = if prevented { 0 } else { amount };
+            if prevented {
+                paid = 0;
+                status = PaidPowerStatus::PreventedByConsumption;
+            } else {
+                stolen = amount;
             }
-            reaction=Some(ConsumptionReaction {amount,stolen,gained,prevented,own_reserve_before:own,own_reserve_after:own_after,own_maximum:maximum,aura_started,aura_source,focus_source});
+            let own_after = own.checked_add(gained).ok_or("Psionic reserve overflow")?;
+            if gained > 0 {
+                let now = state.encounter.seconds;
+                let reserve = state
+                    .psionic_reserve
+                    .as_mut()
+                    .ok_or("Actual emitter reserve unavailable")?;
+                reserve.available = own_after;
+                reserve.seconds = now;
+                reserve.source = format!(
+                    "Consumption from {actor}, committed power attempt {attempt}; {source}"
+                );
+            }
+            reaction = Some(ConsumptionReaction {
+                amount,
+                stolen,
+                gained,
+                prevented,
+                own_reserve_before: own,
+                own_reserve_after: own_after,
+                own_maximum: maximum,
+                aura_started,
+                aura_source,
+                focus_source,
+            });
             facts.push(format!("Consumption reaction spent one native immediate action and actual psionic focus. Printed theft {amount}; prevented {prevented}, stolen {stolen}, gained {gained}; emitter reserve {own} -> {own_after}/{maximum}. A prevented manifestation pays no power points and transfers none; the reaction action and focus remain spent."));
         } else if consume {
             facts.push("The power failed its concentration or other source-resolved manifestation circumstances before becoming a Consumption trigger. Its ordinary PP cost is lost; no Consumption action, focus or transfer is charged.".into());
         }
-        let after=before.checked_sub(paid).and_then(|value|value.checked_sub(stolen)).ok_or("Original manifester reserve is insufficient")?;
-        state.power_manifester_resources.get_mut(actor).ok_or("Original manifester ledger unavailable")?.available=after;
-        if let Some(focus)=state.external_psionic_focus.get_mut(actor) {
-            focus.available=Some(after);focus.seconds=state.encounter.seconds;
-            focus.source=format!("Paid native power attempt {attempt}; previous evidence: {}",focus.source);
+        let after = before
+            .checked_sub(paid)
+            .and_then(|value| value.checked_sub(stolen))
+            .ok_or("Original manifester reserve is insufficient")?;
+        state
+            .power_manifester_resources
+            .get_mut(actor)
+            .ok_or("Original manifester ledger unavailable")?
+            .available = after;
+        if let Some(focus) = state.external_psionic_focus.get_mut(actor) {
+            focus.available = Some(after);
+            focus.seconds = state.encounter.seconds;
+            focus.source = format!(
+                "Paid native power attempt {attempt}; previous evidence: {}",
+                focus.source
+            );
         }
         crate::psionic_focus::refresh(&mut state);
-        let outcome=PaidPowerAttempt {baseline_manifester_level:Some(baseline_manifester_level),negative_level_penalty,actor:actor.into(),resource:resource.into(),power,manifester_level,seconds:state.encounter.seconds,cost,paid,reserve_before:before,reserve_after:after,corruption_passed,other_circumstances_passed:other_manifestation_succeeded,consumption_requested:consume,consumption:reaction,status,source:source.trim().into()};
-        state.paid_power_attempts.insert(attempt.into(),outcome);
+        let outcome = PaidPowerAttempt {
+            baseline_manifester_level: Some(baseline_manifester_level),
+            negative_level_penalty,
+            actor: actor.into(),
+            resource: resource.into(),
+            power,
+            manifester_level,
+            seconds: state.encounter.seconds,
+            cost,
+            paid,
+            reserve_before: before,
+            reserve_after: after,
+            corruption_passed,
+            other_circumstances_passed: other_manifestation_succeeded,
+            consumption_requested: consume,
+            consumption: reaction,
+            status,
+            source: source.trim().into(),
+        };
+        state.paid_power_attempts.insert(attempt.into(), outcome);
         facts.push(format!("Power attempt {attempt}: {status:?}; original manifester {actor}, baseline ML {baseline_manifester_level} - {negative_level_penalty} negative levels = effective ML {manifester_level}, chosen cost {cost}, paid {paid}, reserve {before} -> {after}. The attempt identity cannot be reused. External action timing, known-power eligibility, chosen augmentation and other interruption resolution are sourced inputs: {source}. PaidEffectsPending is payment and aura resolution only; no power effect, attack, save, resistance result or target change was materialized."));
-        crate::feature_resolution::finish(state,status==PaidPowerStatus::PaidEffectsPending,facts)
+        crate::feature_resolution::finish(
+            state,
+            status == PaidPowerStatus::PaidEffectsPending,
+            facts,
+        )
     }
 }

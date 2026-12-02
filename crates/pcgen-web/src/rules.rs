@@ -2,7 +2,9 @@
 //! invalidated by compiler build fingerprint and transitive source file stamps.
 
 use pcgen_engine::Engine;
-use pcgen_import::{default_cache_dir, dependencies_current, load_or_compile_rule_source, DepStamp};
+use pcgen_import::{
+    default_cache_dir, dependencies_current, load_or_compile_rule_source, DepStamp,
+};
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},

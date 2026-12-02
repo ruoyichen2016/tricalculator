@@ -30,7 +30,9 @@ pub(crate) fn ability_pools(
                         return None;
                     }
                 }
-                let value = match pcgen_formula::Formula::parse(pool).and_then(|formula| formula.eval_floor_i32(effect_state)) {
+                let value = match pcgen_formula::Formula::parse(pool)
+                    .and_then(|formula| formula.eval_floor_i32(effect_state))
+                {
                     Ok(value) => value,
                     result => {
                         diagnostics.push(format!(
@@ -198,7 +200,8 @@ pub(crate) fn ability_pool_usage(
             let key_norm = normalized_name(key);
             // A parameterized feat still spends one slot in its selected pool.
             // Resolve its base definition, e.g. Spell Focus (Evocation).
-            let base_key_norm = normalized_name(key.split_once(" (").map_or(key.as_str(), |(base, _)| base));
+            let base_key_norm =
+                normalized_name(key.split_once(" (").map_or(key.as_str(), |(base, _)| base));
             let explicit = category
                 .ability_list
                 .iter()

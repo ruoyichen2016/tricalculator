@@ -86,53 +86,167 @@ const CURATED_MINMAX_ORDER: &[(&str, &str)] = &[
     ("thrallherd-overlord", "The Twofold Thrallherd"),
     ("diplomancer-aura-king", "The Aura King Marshal"),
     ("sublime-fochlucan-lyrist", "The Dual-9s Fochlucan Lyrist"),
-    ("dragonfire-snowflake-bard", "The Dragonfire Snowflake Bardblade"),
+    (
+        "dragonfire-snowflake-bard",
+        "The Dragonfire Snowflake Bardblade",
+    ),
     ("noctumancer-shadow-lord", "The Dual-9s Noctumancer"),
     ("spell-to-power-erudite", "The Spell-to-Power Erudite"),
     ("hulking-bloodstorm-hurler", "The Hulking Bloodstorm Hurler"),
-    ("uncanny-legacy-hellfire", "The Uncanny Legacy Hellfire Warlock"),
-    ("dweomerkeeper-supernatural-spell", "The Dweomerkeeper Supernatural Spell Weaver"),
-    ("suel-arcanamach-virtuoso", "The Suel Arcanamach / Sublime Chord / Abjurant Gish"),
+    (
+        "uncanny-legacy-hellfire",
+        "The Uncanny Legacy Hellfire Warlock",
+    ),
+    (
+        "dweomerkeeper-supernatural-spell",
+        "The Dweomerkeeper Supernatural Spell Weaver",
+    ),
+    (
+        "suel-arcanamach-virtuoso",
+        "The Suel Arcanamach / Sublime Chord / Abjurant Gish",
+    ),
     ("shadow-pouncer-shadowlord", "The Double Shadow Pouncer"),
-    ("supermount-halfling-outrider", "The Devoted Tracker Supermount Outrider"),
-    ("sand-shaper-dry-lich", "The Desert Insight Sand Shaper / Dry Lich"),
-    ("thrallherd-mind-controller", "The Thrallherd Mind-Controller"),
-    ("arcane-hierophant-theurge", "The Dual-9s Arcane Hierophant Companion-Familiar"),
-    ("frost-mage-cryomancer", "The Piercing Cold Frost Mage Cryomancer"),
-    ("wild-fatespinner-savant", "The Wild Mage / Fatespinner Chaos Savant"),
-    ("revenant-tempest-whirlwind", "The Valenar Revenant Blade / Tempest / Exotic Weapon Master Whirlwind"),
-    ("anarchic-constructor-savant", "The Anarchic Initiate / Astral Constructor Savant"),
-    ("warmind-sweeping-slayer", "The Sweeping Strike War Mind / Slayer"),
-    ("enlightened-fist-carmendine", "The Carmendine Monk / Enlightened Fist Arcane Striker"),
-    ("tashalatora-zuoken-monk", "The Tashalatora / Fist of Zuoken Psionic Monk"),
-    ("runescarred-natures-warrior", "The Runescarred Berserker / Nature's Warrior Shifter"),
-    ("bone-knight-templar", "The Pious Templar / Karrnathi Bone Knight Death Marshal"),
-    ("geometer-elemental-savant", "The Elemental Savant / Sigil Geometer Thunderer"),
-    ("invisible-scarlet-corsair", "The Invisible Blade / Scarlet Corsair Feint Terror"),
+    (
+        "supermount-halfling-outrider",
+        "The Devoted Tracker Supermount Outrider",
+    ),
+    (
+        "sand-shaper-dry-lich",
+        "The Desert Insight Sand Shaper / Dry Lich",
+    ),
+    (
+        "thrallherd-mind-controller",
+        "The Thrallherd Mind-Controller",
+    ),
+    (
+        "arcane-hierophant-theurge",
+        "The Dual-9s Arcane Hierophant Companion-Familiar",
+    ),
+    (
+        "frost-mage-cryomancer",
+        "The Piercing Cold Frost Mage Cryomancer",
+    ),
+    (
+        "wild-fatespinner-savant",
+        "The Wild Mage / Fatespinner Chaos Savant",
+    ),
+    (
+        "revenant-tempest-whirlwind",
+        "The Valenar Revenant Blade / Tempest / Exotic Weapon Master Whirlwind",
+    ),
+    (
+        "anarchic-constructor-savant",
+        "The Anarchic Initiate / Astral Constructor Savant",
+    ),
+    (
+        "warmind-sweeping-slayer",
+        "The Sweeping Strike War Mind / Slayer",
+    ),
+    (
+        "enlightened-fist-carmendine",
+        "The Carmendine Monk / Enlightened Fist Arcane Striker",
+    ),
+    (
+        "tashalatora-zuoken-monk",
+        "The Tashalatora / Fist of Zuoken Psionic Monk",
+    ),
+    (
+        "runescarred-natures-warrior",
+        "The Runescarred Berserker / Nature's Warrior Shifter",
+    ),
+    (
+        "bone-knight-templar",
+        "The Pious Templar / Karrnathi Bone Knight Death Marshal",
+    ),
+    (
+        "geometer-elemental-savant",
+        "The Elemental Savant / Sigil Geometer Thunderer",
+    ),
+    (
+        "invisible-scarlet-corsair",
+        "The Invisible Blade / Scarlet Corsair Feint Terror",
+    ),
     ("shadow-adept-wyrm-wizard", "The Shadow Weave Wyrm Wizard"),
     ("stormlord-hammer-moradin", "The Thunder-Hammer of Moradin"),
     ("frostrager-totem-rager", "The Frozen Totem Rager"),
     ("cragtop-bow-initiate", "The Cragtop Bow Initiate Sniper"),
-    ("nightsong-exemplar-infiltrator", "The Nightsong Enforcer / Exemplar Infiltrator"),
+    (
+        "nightsong-exemplar-infiltrator",
+        "The Nightsong Enforcer / Exemplar Infiltrator",
+    ),
     ("midnight-wyrm-savant", "The Midnight Incarnum Wyrm Savant"),
-    ("sapphire-forgemaster-hierarch", "The Sapphire Hierarch / Ironsoul Forgemaster"),
-    ("soulcaster-blood-magus", "The Incarnum Soulcaster / Blood Magus"),
-    ("sacred-fist-tattooed-monk", "The Sacred Fist / Tattooed Monk Ascetic"),
-    ("knight-phantom-cavalier", "The Aundairian Knight Phantom / Cavalier Charger"),
-    ("hospitaler-cavalier-champion", "The Hospitaler / Cavalier Divine Lancer"),
-    ("blood-magus-skin-acolyte", "The Blood Magus / Acolyte of the Skin Fiend-Binder"),
-    ("green-star-silver-pyromancer", "The Emerald Star Silver Pyromancer"),
-    ("stormcaster-wavekeeper-tempest", "The Pelagic Stormcaster / Wavekeeper Druid"),
-    ("dread-pirate-legendary-captain", "The Dread Pirate / Legendary Captain Fleet Admiral"),
-    ("bloodhound-dark-hunter", "The Underdark Bloodhound / Dark Hunter Tracker"),
-    ("brimstone-fiendbinder-truenamer", "The Brimstone Speaker / Fiendbinder Lexicon Master"),
-    ("fiendbinder-brimstone-overlord", "The Arch-Fiendbinder / Brimstone Theurge"),
-    ("shining-blade-exorcist", "The Shining Blade of the Silver Flame"),
-    ("windwalker-darkwood-stalker", "The Shaundakul Windwalker / Darkwood Stalker"),
-    ("alchemist-savant-exorcist", "The Eberron Alchemist Savant / Silver Flame Theurge"),
-    ("flayerspawn-ectopic-adept", "The Flayerspawn Psychic / Ectopic Adept"),
-    ("quori-mindhunter-ectopic", "The Kalashtar Quori Mindhunter / Ectopic Adept"),
-    ("mindspy-master-inquisitive", "The Sharn Mindspy / Master Inquisitive Detective"),
+    (
+        "sapphire-forgemaster-hierarch",
+        "The Sapphire Hierarch / Ironsoul Forgemaster",
+    ),
+    (
+        "soulcaster-blood-magus",
+        "The Incarnum Soulcaster / Blood Magus",
+    ),
+    (
+        "sacred-fist-tattooed-monk",
+        "The Sacred Fist / Tattooed Monk Ascetic",
+    ),
+    (
+        "knight-phantom-cavalier",
+        "The Aundairian Knight Phantom / Cavalier Charger",
+    ),
+    (
+        "hospitaler-cavalier-champion",
+        "The Hospitaler / Cavalier Divine Lancer",
+    ),
+    (
+        "blood-magus-skin-acolyte",
+        "The Blood Magus / Acolyte of the Skin Fiend-Binder",
+    ),
+    (
+        "green-star-silver-pyromancer",
+        "The Emerald Star Silver Pyromancer",
+    ),
+    (
+        "stormcaster-wavekeeper-tempest",
+        "The Pelagic Stormcaster / Wavekeeper Druid",
+    ),
+    (
+        "dread-pirate-legendary-captain",
+        "The Dread Pirate / Legendary Captain Fleet Admiral",
+    ),
+    (
+        "bloodhound-dark-hunter",
+        "The Underdark Bloodhound / Dark Hunter Tracker",
+    ),
+    (
+        "brimstone-fiendbinder-truenamer",
+        "The Brimstone Speaker / Fiendbinder Lexicon Master",
+    ),
+    (
+        "fiendbinder-brimstone-overlord",
+        "The Arch-Fiendbinder / Brimstone Theurge",
+    ),
+    (
+        "shining-blade-exorcist",
+        "The Shining Blade of the Silver Flame",
+    ),
+    (
+        "windwalker-darkwood-stalker",
+        "The Shaundakul Windwalker / Darkwood Stalker",
+    ),
+    (
+        "alchemist-savant-exorcist",
+        "The Eberron Alchemist Savant / Silver Flame Theurge",
+    ),
+    (
+        "flayerspawn-ectopic-adept",
+        "The Flayerspawn Psychic / Ectopic Adept",
+    ),
+    (
+        "quori-mindhunter-ectopic",
+        "The Kalashtar Quori Mindhunter / Ectopic Adept",
+    ),
+    (
+        "mindspy-master-inquisitive",
+        "The Sharn Mindspy / Master Inquisitive Detective",
+    ),
 ];
 
 pub(super) async fn page(

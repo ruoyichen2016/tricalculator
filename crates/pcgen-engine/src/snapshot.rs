@@ -11,9 +11,9 @@ use std::collections::{BTreeMap, BTreeSet};
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct CompanionSnapshot {
     #[serde(default)]
-    pub animal_statistics:Option<pcgen_core::druid::AnimalCompanionStatistics>,
+    pub animal_statistics: Option<pcgen_core::druid::AnimalCompanionStatistics>,
     #[serde(default)]
-    pub bonus_tricks:u32,
+    pub bonus_tricks: u32,
     pub companion_type: String,
     pub master_level: u32,
     #[serde(default)]
@@ -170,7 +170,10 @@ impl Serialize for CharacterSnapshot {
             &self.available(&self.manifester_levels),
         )?;
         output.serialize_field("powers_known", &self.available(&self.powers_known))?;
-        output.serialize_field("powers_unavailable", &self.available(&self.powers_unavailable))?;
+        output.serialize_field(
+            "powers_unavailable",
+            &self.available(&self.powers_unavailable),
+        )?;
         output.serialize_field("ability_lists", &self.available(&self.ability_lists))?;
         output.serialize_field("ability_pools", &self.available(&self.ability_pools))?;
         output.serialize_field(
@@ -304,7 +307,7 @@ pub struct CharacterSnapshot {
     pub powers_known: BTreeMap<String, Vec<String>>,
     /// Explicit active access losses; learning history is retained separately.
     /// Currently implemented for acquisition-backed sole Lurk, Ardent or Divine Mind tracks.
-    pub powers_unavailable:BTreeMap<String,Vec<String>>,
+    pub powers_unavailable: BTreeMap<String, Vec<String>>,
     /// `ABILITYLIST` membership keyed by ability-category id.
     pub ability_lists: BTreeMap<String, Vec<String>>,
     /// `POOL` points keyed by ability-category id, resolved from variables.

@@ -29,10 +29,9 @@ pub(super) fn classes(engine: &Engine) -> Vec<&pcgen_core::ClassDefinition> {
             && !c.name.starts_with("Ex-")
             && !c.name.starts_with("Companion (")
             && !c.name.contains("Spells (")
-            && !c
-                .type_tags
-                .iter()
-                .any(|t| t.eq_ignore_ascii_case("Monster") || t.eq_ignore_ascii_case("MonsterProgression"))
+            && !c.type_tags.iter().any(|t| {
+                t.eq_ignore_ascii_case("Monster") || t.eq_ignore_ascii_case("MonsterProgression")
+            })
     };
     let native: Vec<_> = engine
         .classes_with_magic()

@@ -97,8 +97,7 @@ impl Engine {
 
     pub(crate) fn find_psionic_power(&self, id_or_name: &str) -> Option<(String, String)> {
         if let Some(power) = self.pack.powers.values().find(|entry| {
-            entry.id.eq_ignore_ascii_case(id_or_name)
-                || entry.name.eq_ignore_ascii_case(id_or_name)
+            entry.id.eq_ignore_ascii_case(id_or_name) || entry.name.eq_ignore_ascii_case(id_or_name)
         }) {
             return Some((power.id.clone(), power.name.clone()));
         }
@@ -118,14 +117,15 @@ impl Engine {
             .powers
             .values()
             .filter(|power| {
-                class_id.is_none_or(|cid| {
-                    power.classes.keys().any(|k| k.eq_ignore_ascii_case(cid))
-                })
+                class_id.is_none_or(|cid| power.classes.keys().any(|k| k.eq_ignore_ascii_case(cid)))
             })
             .collect()
     }
 
-    pub fn available_soulmelds(&self, class_id: Option<&str>) -> Vec<&pcgen_core::SoulmeldDefinition> {
+    pub fn available_soulmelds(
+        &self,
+        class_id: Option<&str>,
+    ) -> Vec<&pcgen_core::SoulmeldDefinition> {
         self.pack
             .soulmelds
             .values()
@@ -138,7 +138,10 @@ impl Engine {
             .collect()
     }
 
-    pub fn available_vestiges(&self, max_level: Option<u32>) -> Vec<&pcgen_core::VestigeDefinition> {
+    pub fn available_vestiges(
+        &self,
+        max_level: Option<u32>,
+    ) -> Vec<&pcgen_core::VestigeDefinition> {
         self.pack
             .vestiges
             .values()
@@ -157,7 +160,8 @@ impl Engine {
             .filter(|m| {
                 max_level.is_none_or(|max_lvl| m.level <= max_lvl)
                     && class_id.is_none_or(|cid| {
-                        m.classes.is_empty() || m.classes.iter().any(|c| c.eq_ignore_ascii_case(cid))
+                        m.classes.is_empty()
+                            || m.classes.iter().any(|c| c.eq_ignore_ascii_case(cid))
                     })
             })
             .collect()
@@ -176,7 +180,8 @@ impl Engine {
                 lexicon.is_none_or(|lex| u.lexicon == lex)
                     && max_level.is_none_or(|max_lvl| u.level <= max_lvl)
                     && class_id.is_none_or(|cid| {
-                        u.classes.is_empty() || u.classes.iter().any(|c| c.eq_ignore_ascii_case(cid))
+                        u.classes.is_empty()
+                            || u.classes.iter().any(|c| c.eq_ignore_ascii_case(cid))
                     })
             })
             .collect()
@@ -299,23 +304,34 @@ impl Engine {
     }
 
     pub fn evaluate(&self, draft: &CharacterDraft) -> CharacterSnapshot {
-        self.evaluate_spellgrace_context(draft,false)
+        self.evaluate_spellgrace_context(draft, false)
     }
-    pub(crate) fn evaluate_spellgrace_context(&self,draft:&CharacterDraft,against_spell:bool)->CharacterSnapshot {
-        self.evaluate_class_spell_save_context(draft,against_spell,false)
+    pub(crate) fn evaluate_spellgrace_context(
+        &self,
+        draft: &CharacterDraft,
+        against_spell: bool,
+    ) -> CharacterSnapshot {
+        self.evaluate_class_spell_save_context(draft, against_spell, false)
     }
-    pub(crate) fn evaluate_class_spell_save_context(&self,draft:&CharacterDraft,against_spell:bool,elemental_mastery:bool)->CharacterSnapshot {
+    pub(crate) fn evaluate_class_spell_save_context(
+        &self,
+        draft: &CharacterDraft,
+        against_spell: bool,
+        elemental_mastery: bool,
+    ) -> CharacterSnapshot {
         if draft.build_history.is_some() {
             return match draft.materialized() {
-                Ok(d) => self.evaluate_class_spell_save_context(&d,against_spell,elemental_mastery),
+                Ok(d) => {
+                    self.evaluate_class_spell_save_context(&d, against_spell, elemental_mastery)
+                }
                 Err(error) => CharacterSnapshot {
                     diagnostics: vec![error],
                     ..Default::default()
                 },
             };
         }
-        let freedom_context=self.scout_freedom_context(draft);
-        let draft=freedom_context.as_ref().unwrap_or(draft);
+        let freedom_context = self.scout_freedom_context(draft);
+        let draft = freedom_context.as_ref().unwrap_or(draft);
         let mut diagnostics = Vec::new();
         diagnostics.extend(crate::class_features::validate_class_choices(
             &self.pack, draft,
@@ -339,7 +355,9 @@ impl Engine {
         let mut stats = crate::feature_resolution::encounter_base_stats(draft);
         if let Some(race) = self.race(&draft.race_id) {
             for (stat, adjustment) in &race.ability_adjustments {
-                if crate::druid_actions::replaces_physical(draft,stat) {continue;}
+                if crate::druid_actions::replaces_physical(draft, stat) {
+                    continue;
+                }
                 *stats.entry(stat.clone()).or_insert(10) += adjustment;
             }
         }
@@ -360,11 +378,16 @@ impl Engine {
         for (key, n) in &mut stats {
             *n = crate::combat::modified_score_for_character(draft, "self", key, *n);
         }
-        let size_rank = crate::druid_actions::active_shape(draft).map_or_else(||self.size_rank(&draft.race_id),|shape|match shape.form.size {
-            pcgen_core::druid::ShapeSize::Tiny=>2,pcgen_core::druid::ShapeSize::Small=>3,
-            pcgen_core::druid::ShapeSize::Medium=>4,pcgen_core::druid::ShapeSize::Large=>5,
-            pcgen_core::druid::ShapeSize::Huge=>6,
-        });
+        let size_rank = crate::druid_actions::active_shape(draft).map_or_else(
+            || self.size_rank(&draft.race_id),
+            |shape| match shape.form.size {
+                pcgen_core::druid::ShapeSize::Tiny => 2,
+                pcgen_core::druid::ShapeSize::Small => 3,
+                pcgen_core::druid::ShapeSize::Medium => 4,
+                pcgen_core::druid::ShapeSize::Large => 5,
+                pcgen_core::druid::ShapeSize::Huge => 6,
+            },
+        );
         let size_modifier = size_modifier_from_rank(size_rank);
         let total_level = if draft.is_gestalt() {
             draft.total_level()
@@ -378,32 +401,62 @@ impl Engine {
         let con_mod = stat_mods.get("CON").copied().unwrap_or(0);
         // Alternate Form changes Constitution-based checks and saves, but not
         // the hit points derived from the natural form's Constitution.
-        let hp_con_mod=if crate::druid_actions::replaces_physical(draft,"CON") {
-            let mut natural=draft.clone();
-            natural.class_play.wild_shape=None;
-            let original=self.evaluate(&natural);
+        let hp_con_mod = if crate::druid_actions::replaces_physical(draft, "CON") {
+            let mut natural = draft.clone();
+            natural.class_play.wild_shape = None;
+            let original = self.evaluate(&natural);
             if !original.is_available() {
-                diagnostics.extend(original.diagnostics.iter().map(|message|format!("Wild Shape natural-form HP: {message}")));
+                diagnostics.extend(
+                    original
+                        .diagnostics
+                        .iter()
+                        .map(|message| format!("Wild Shape natural-form HP: {message}")),
+                );
             }
-            let score=original.stats.get("CON").copied().unwrap_or(10);
-            if draft.class_play.necromancy.lich {0} else {self.ability_modifiers(&std::collections::BTreeMap::from([("CON".into(),score)]),&mut Vec::new()).get("CON").copied().unwrap_or(0)}
-        } else {con_mod};
+            let score = original.stats.get("CON").copied().unwrap_or(10);
+            if draft.class_play.necromancy.lich {
+                0
+            } else {
+                self.ability_modifiers(
+                    &std::collections::BTreeMap::from([("CON".into(), score)]),
+                    &mut Vec::new(),
+                )
+                .get("CON")
+                .copied()
+                .unwrap_or(0)
+            }
+        } else {
+            con_mod
+        };
         let dex_mod = stat_mods.get("DEX").copied().unwrap_or(0);
         let equipment = self.resolve_equipment(draft, &mut diagnostics);
         let (armor_bonus, shield_bonus, max_dex, armor_check_penalty) =
             equipment_totals(&equipment);
-        let spirit_form=crate::spirit_form::active(&draft.class_play);
+        let spirit_form = crate::spirit_form::active(&draft.class_play);
         // Ordinary material armor/shields provide no incorporeal defense.
         // Native Shield is a force effect and retains its independent bonus.
-        let armor_bonus=if spirit_form {0} else {armor_bonus};
-        let shield_bonus=(if spirit_form {0} else {shield_bonus}).max(if crate::shield::active(&draft.class_play,"self") {4} else {0})
-            .max(crate::native_powers::force_screen_bonus(&draft.class_play,"self"));
-        let dex_bonus = match if spirit_form {None} else {max_dex} {
+        let armor_bonus = if spirit_form { 0 } else { armor_bonus };
+        let shield_bonus = (if spirit_form { 0 } else { shield_bonus })
+            .max(if crate::shield::active(&draft.class_play, "self") {
+                4
+            } else {
+                0
+            })
+            .max(crate::native_powers::force_screen_bonus(
+                &draft.class_play,
+                "self",
+            ));
+        let dex_bonus = match if spirit_form { None } else { max_dex } {
             Some(cap) => dex_mod.min(cap),
             None => dex_mod,
         };
-        let running_denies_dex=crate::confusion_movement::running_denies_dex(&draft.class_play,"self");
-        let dex_bonus=if running_denies_dex {dex_bonus.min(0)} else {dex_bonus};
+        let running_denies_dex =
+            crate::confusion_movement::running_denies_dex(&draft.class_play, "self");
+        let dex_bonus = if running_denies_dex {
+            dex_bonus.min(0)
+        } else {
+            dex_bonus
+        };
         let gestalt = if draft.is_gestalt() {
             let mut frames = draft.advancement.clone();
             for lane in frames.iter_mut().flat_map(|frame| &mut frame.lanes) {
@@ -488,26 +541,47 @@ impl Engine {
                 stack_key: None,
             })
             .collect();
-        let uncanny_dodge=draft.level_in_class("Barbarian")>=2 || draft.level_in_class("Rogue")>=4 || draft.level_in_class("Scout")>=2
+        let uncanny_dodge = draft.level_in_class("Barbarian") >= 2
+            || draft.level_in_class("Rogue") >= 4
+            || draft.level_in_class("Scout") >= 2
             || effect_state.active_abilities.iter().any(|ability| {
-            let ability = ability.to_ascii_lowercase();
-            ability.contains("retain_dex") || ability.contains("uncanny_dodge")
-        });
-        let unable_to_retain_dex=draft.class_play.actors.get("self").is_some_and(|actor|actor.dead || actor.unconscious)
-            || draft.class_play.protections.get("self").is_some_and(|protection|protection.helpless)
-            || ["immobilized","helpless","paralyzed","bound","stunned"].iter()
-                .any(|condition|crate::combat::condition(&draft.class_play,"self",condition));
-        let retain_dex_flat_footed=uncanny_dodge && !unable_to_retain_dex;
+                let ability = ability.to_ascii_lowercase();
+                ability.contains("retain_dex") || ability.contains("uncanny_dodge")
+            });
+        let unable_to_retain_dex = draft
+            .class_play
+            .actors
+            .get("self")
+            .is_some_and(|actor| actor.dead || actor.unconscious)
+            || draft
+                .class_play
+                .protections
+                .get("self")
+                .is_some_and(|protection| protection.helpless)
+            || ["immobilized", "helpless", "paralyzed", "bound", "stunned"]
+                .iter()
+                .any(|condition| crate::combat::condition(&draft.class_play, "self", condition));
+        let retain_dex_flat_footed = uncanny_dodge && !unable_to_retain_dex;
         let mut all_typed_bonuses = effect_state.typed_bonuses.clone();
-        let dragon_level=draft.level_in_class("Dragon Shaman");
-        if dragon_level>=7 && crate::dragon_aura::compatible_totem(&self.pack,draft) {
-            all_typed_bonuses.push(crate::effects::TypedBonus {target:"AC".into(),value:(1+(dragon_level-7)/5).min(3) as i32,bonus_type:Some("NaturalArmor".into()),stack_key:Some("stack".into())});
+        let dragon_level = draft.level_in_class("Dragon Shaman");
+        if dragon_level >= 7 && crate::dragon_aura::compatible_totem(&self.pack, draft) {
+            all_typed_bonuses.push(crate::effects::TypedBonus {
+                target: "AC".into(),
+                value: (1 + (dragon_level - 7) / 5).min(3) as i32,
+                bonus_type: Some("NaturalArmor".into()),
+                stack_key: Some("stack".into()),
+            });
         }
-        all_typed_bonuses.extend(crate::dragon_aura::skill_bonuses(&self.pack,draft));
-        if crate::dragon_aura::compatible_totem(&self.pack,draft) {
-            for (level,skill) in &draft.dragon_skill_focus {
-                if [2,8,16].contains(level) && draft.level_in_class("Dragon Shaman")>=*level {
-                    all_typed_bonuses.push(crate::effects::TypedBonus {target:format!("SKILL.{skill}"),value:3,bonus_type:None,stack_key:Some(format!("native_dragon_skill_focus_{skill}"))});
+        all_typed_bonuses.extend(crate::dragon_aura::skill_bonuses(&self.pack, draft));
+        if crate::dragon_aura::compatible_totem(&self.pack, draft) {
+            for (level, skill) in &draft.dragon_skill_focus {
+                if [2, 8, 16].contains(level) && draft.level_in_class("Dragon Shaman") >= *level {
+                    all_typed_bonuses.push(crate::effects::TypedBonus {
+                        target: format!("SKILL.{skill}"),
+                        value: 3,
+                        bonus_type: None,
+                        stack_key: Some(format!("native_dragon_skill_focus_{skill}")),
+                    });
                 }
             }
         }
@@ -515,114 +589,216 @@ impl Engine {
         all_typed_bonuses.extend(crate::native_powers::skill_bonuses(&draft.class_play));
         all_typed_bonuses.extend(crate::native_powers::attack_bonuses(&draft.class_play));
         all_typed_bonuses.extend(crate::samurai::skill_bonuses(draft));
-        all_typed_bonuses.extend(crate::warlock_skill_invocations::bonuses(draft,*stats.get("CHA").unwrap_or(&10)));
-        let grace=crate::swashbuckler::grace(draft,&equipment);
-        if grace>0 {
-            all_typed_bonuses.push(crate::effects::TypedBonus {target:"SAVE.Reflex".into(),value:grace,
-                bonus_type:Some("Competence".into()),stack_key:None});
+        all_typed_bonuses.extend(crate::warlock_skill_invocations::bonuses(
+            draft,
+            *stats.get("CHA").unwrap_or(&10),
+        ));
+        let grace = crate::swashbuckler::grace(draft, &equipment);
+        if grace > 0 {
+            all_typed_bonuses.push(crate::effects::TypedBonus {
+                target: "SAVE.Reflex".into(),
+                value: grace,
+                bonus_type: Some("Competence".into()),
+                stack_key: None,
+            });
         }
         if against_spell && !draft.class_play.tactics.spellthief_supernatural_suppressed {
-            let bonus=match draft.level_in_class("Spellthief") {0..=1=>0,2..=10=>1,11..=19=>2,_=>3};
-            if bonus>0 {
-                for save in ["Fortitude","Reflex","Will"] {
-                    all_typed_bonuses.push(crate::effects::TypedBonus {target:format!("SAVE.{save}"),value:bonus,bonus_type:Some("Competence".into()),stack_key:None});
-                }
-            }
-        }
-        all_typed_bonuses.extend(all_spell_typed_bonuses.iter().cloned());
-        if elemental_mastery && draft.level_in_class("Wu Jen")>=6 && draft.wu_jen_elemental_mastery.is_some() {
-            for save in ["Fortitude","Reflex","Will"] {
-                all_typed_bonuses.push(crate::effects::TypedBonus {target:format!("SAVE.{save}"),value:2,bonus_type:Some("Competence".into()),stack_key:None});
-            }
-        }
-        let acrobatics=crate::ninja::acrobatics(draft);
-        let ki_will=crate::ninja_ki::will_bonus(draft,*stats.get("WIS").unwrap_or(&10));
-        if ki_will>0 {
-            all_typed_bonuses.push(crate::effects::TypedBonus {target:"SAVE.Will".into(),value:ki_will,
-                bonus_type:None,stack_key:Some("native_ninja_ki_will".into())});
-        }
-        if acrobatics>0 {
-            for skill in ["Climb","Jump","Tumble"] {
-                all_typed_bonuses.push(crate::effects::TypedBonus {target:format!("SKILL.{skill}"),value:acrobatics,
-                    bonus_type:None,stack_key:Some("native_ninja_acrobatics".into())});
-            }
-        }
-        for (level,record) in &draft.scout_bonus_feats {
-            if [4,8,12,16,20].contains(level) && draft.level_in_class("Scout")>=*level && record.feat_name.eq_ignore_ascii_case("Skill Focus") {
-                if let Some(pcgen_core::tactics::ClassFeatChoice::Skill {name})=&record.choice {
-                    all_typed_bonuses.push(crate::effects::TypedBonus {target:format!("SKILL.{name}"),value:3,
-                        bonus_type:None,stack_key:Some(format!("native_scout_skill_focus_{name}"))});
-                }
-            }
-        }
-        for (level,record) in &draft.class_play.favored_soul_alternative_feats {
-            if [3,12].contains(level) && draft.level_in_class("Favored Soul")>=*level && record.acquisition.feat_name.eq_ignore_ascii_case("Skill Focus") {
-                if let Some(pcgen_core::tactics::ClassFeatChoice::Skill {name})=&record.acquisition.choice {
-                    all_typed_bonuses.push(crate::effects::TypedBonus {target:format!("SKILL.{name}"),value:3,bonus_type:None,stack_key:Some(format!("native_favored_soul_skill_focus_{name}"))});
-                }
-            }
-        }
-        let battle_fortitude=crate::scout::battle_fortitude(draft,&equipment);
-        let skirmish_ac=crate::scout::skirmish_ac(draft,&equipment);
-        if skirmish_ac>0 {
-            all_typed_bonuses.push(crate::effects::TypedBonus {target:"COMBAT.AC".into(),value:skirmish_ac,
-                bonus_type:Some("Competence".into()),stack_key:None});
-        }
-        if battle_fortitude>0 {
-            for target in ["SAVE.Fortitude","INITIATIVE"] {
-                all_typed_bonuses.push(crate::effects::TypedBonus {target:target.into(),value:battle_fortitude,
-                    bonus_type:Some("Competence".into()),stack_key:None});
-            }
-        }
-        if crate::bard_greatness::active(&draft.class_play,"self") {
-            all_typed_bonuses.push(crate::effects::TypedBonus {target:"SAVE.Fortitude".into(),value:1,
-                bonus_type:Some("Competence".into()),stack_key:None});
-        }
-        // CPsi p.16: Initiative Boost is extraordinary and has no focus cost.
-        // "Intelligence bonus" supplies no negative contribution for low INT.
-        if draft.level_in_class("Lurk")>=6 {
-            let intellect=stats.get("INT").copied().unwrap_or(10);
-            let bonus=(intellect-10).div_euclid(2).max(0);
-            if bonus>0 {
-                all_typed_bonuses.push(crate::effects::TypedBonus {target:"INITIATIVE".into(),value:bonus,
-                    bonus_type:None,stack_key:Some("native_lurk_initiative_boost".into())});
-            }
-        }
-        all_typed_bonuses.extend(crate::divine_mind::basic_aura_self_bonuses(&self.pack,draft));
-        let divine_grace=crate::paladin::divine_grace_bonus(draft,*stats.get("CHA").unwrap_or(&10));
-        if divine_grace>0 {
-            all_typed_bonuses.push(crate::effects::TypedBonus {target:"SAVE.Fortitude,Reflex,Will".into(),value:divine_grace,
-                bonus_type:None,stack_key:Some("native_divine_grace".into())});
-        }
-        let monk_ac=unarmored_class_armor_class_bonus(draft,&equipment,*stats.get("WIS").unwrap_or(&10),*stats.get("CHA").unwrap_or(&10),self.selected_class_pair_feat(draft,"Ascetic Mage"));
-        if monk_ac>0 {
-            all_typed_bonuses.push(crate::effects::TypedBonus {target:"COMBAT.AC".into(),value:monk_ac,
-                bonus_type:None,stack_key:Some("native_monk_ninja_ac".into())});
-        }
-        let faces_bonus=crate::druid_actions::thousand_faces_disguise_bonus(draft);
-        if faces_bonus>0 {
-            all_typed_bonuses.push(crate::effects::TypedBonus {target:"SKILL.Disguise".into(),value:faces_bonus,
-                bonus_type:None,stack_key:Some("druid_thousand_faces".into())});
-        }
-        if let Some(movement)=crate::druid_actions::shape_movement(draft) {
-            for (mode,skill) in [("swim","Swim"),("climb","Climb")] {
-                if movement.get(mode).is_some_and(|speed|*speed>0) {
+            let bonus = match draft.level_in_class("Spellthief") {
+                0..=1 => 0,
+                2..=10 => 1,
+                11..=19 => 2,
+                _ => 3,
+            };
+            if bonus > 0 {
+                for save in ["Fortitude", "Reflex", "Will"] {
                     all_typed_bonuses.push(crate::effects::TypedBonus {
-                        target:format!("SKILL.{skill}"),value:8,bonus_type:Some("Racial".into()),stack_key:None,
+                        target: format!("SAVE.{save}"),
+                        value: bonus,
+                        bonus_type: Some("Competence".into()),
+                        stack_key: None,
                     });
                 }
             }
         }
-        if let Some(anatomy)=crate::druid_actions::active_shape(draft).and_then(|shape|shape.form.anatomy.as_ref()) {
+        all_typed_bonuses.extend(all_spell_typed_bonuses.iter().cloned());
+        if elemental_mastery
+            && draft.level_in_class("Wu Jen") >= 6
+            && draft.wu_jen_elemental_mastery.is_some()
+        {
+            for save in ["Fortitude", "Reflex", "Will"] {
+                all_typed_bonuses.push(crate::effects::TypedBonus {
+                    target: format!("SAVE.{save}"),
+                    value: 2,
+                    bonus_type: Some("Competence".into()),
+                    stack_key: None,
+                });
+            }
+        }
+        let acrobatics = crate::ninja::acrobatics(draft);
+        let ki_will = crate::ninja_ki::will_bonus(draft, *stats.get("WIS").unwrap_or(&10));
+        if ki_will > 0 {
+            all_typed_bonuses.push(crate::effects::TypedBonus {
+                target: "SAVE.Will".into(),
+                value: ki_will,
+                bonus_type: None,
+                stack_key: Some("native_ninja_ki_will".into()),
+            });
+        }
+        if acrobatics > 0 {
+            for skill in ["Climb", "Jump", "Tumble"] {
+                all_typed_bonuses.push(crate::effects::TypedBonus {
+                    target: format!("SKILL.{skill}"),
+                    value: acrobatics,
+                    bonus_type: None,
+                    stack_key: Some("native_ninja_acrobatics".into()),
+                });
+            }
+        }
+        for (level, record) in &draft.scout_bonus_feats {
+            if [4, 8, 12, 16, 20].contains(level)
+                && draft.level_in_class("Scout") >= *level
+                && record.feat_name.eq_ignore_ascii_case("Skill Focus")
+            {
+                if let Some(pcgen_core::tactics::ClassFeatChoice::Skill { name }) = &record.choice {
+                    all_typed_bonuses.push(crate::effects::TypedBonus {
+                        target: format!("SKILL.{name}"),
+                        value: 3,
+                        bonus_type: None,
+                        stack_key: Some(format!("native_scout_skill_focus_{name}")),
+                    });
+                }
+            }
+        }
+        for (level, record) in &draft.class_play.favored_soul_alternative_feats {
+            if [3, 12].contains(level)
+                && draft.level_in_class("Favored Soul") >= *level
+                && record
+                    .acquisition
+                    .feat_name
+                    .eq_ignore_ascii_case("Skill Focus")
+            {
+                if let Some(pcgen_core::tactics::ClassFeatChoice::Skill { name }) =
+                    &record.acquisition.choice
+                {
+                    all_typed_bonuses.push(crate::effects::TypedBonus {
+                        target: format!("SKILL.{name}"),
+                        value: 3,
+                        bonus_type: None,
+                        stack_key: Some(format!("native_favored_soul_skill_focus_{name}")),
+                    });
+                }
+            }
+        }
+        let battle_fortitude = crate::scout::battle_fortitude(draft, &equipment);
+        let skirmish_ac = crate::scout::skirmish_ac(draft, &equipment);
+        if skirmish_ac > 0 {
+            all_typed_bonuses.push(crate::effects::TypedBonus {
+                target: "COMBAT.AC".into(),
+                value: skirmish_ac,
+                bonus_type: Some("Competence".into()),
+                stack_key: None,
+            });
+        }
+        if battle_fortitude > 0 {
+            for target in ["SAVE.Fortitude", "INITIATIVE"] {
+                all_typed_bonuses.push(crate::effects::TypedBonus {
+                    target: target.into(),
+                    value: battle_fortitude,
+                    bonus_type: Some("Competence".into()),
+                    stack_key: None,
+                });
+            }
+        }
+        if crate::bard_greatness::active(&draft.class_play, "self") {
+            all_typed_bonuses.push(crate::effects::TypedBonus {
+                target: "SAVE.Fortitude".into(),
+                value: 1,
+                bonus_type: Some("Competence".into()),
+                stack_key: None,
+            });
+        }
+        // CPsi p.16: Initiative Boost is extraordinary and has no focus cost.
+        // "Intelligence bonus" supplies no negative contribution for low INT.
+        if draft.level_in_class("Lurk") >= 6 {
+            let intellect = stats.get("INT").copied().unwrap_or(10);
+            let bonus = (intellect - 10).div_euclid(2).max(0);
+            if bonus > 0 {
+                all_typed_bonuses.push(crate::effects::TypedBonus {
+                    target: "INITIATIVE".into(),
+                    value: bonus,
+                    bonus_type: None,
+                    stack_key: Some("native_lurk_initiative_boost".into()),
+                });
+            }
+        }
+        all_typed_bonuses.extend(crate::divine_mind::basic_aura_self_bonuses(
+            &self.pack, draft,
+        ));
+        let divine_grace =
+            crate::paladin::divine_grace_bonus(draft, *stats.get("CHA").unwrap_or(&10));
+        if divine_grace > 0 {
+            all_typed_bonuses.push(crate::effects::TypedBonus {
+                target: "SAVE.Fortitude,Reflex,Will".into(),
+                value: divine_grace,
+                bonus_type: None,
+                stack_key: Some("native_divine_grace".into()),
+            });
+        }
+        let monk_ac = unarmored_class_armor_class_bonus(
+            draft,
+            &equipment,
+            *stats.get("WIS").unwrap_or(&10),
+            *stats.get("CHA").unwrap_or(&10),
+            self.selected_class_pair_feat(draft, "Ascetic Mage"),
+        );
+        if monk_ac > 0 {
+            all_typed_bonuses.push(crate::effects::TypedBonus {
+                target: "COMBAT.AC".into(),
+                value: monk_ac,
+                bonus_type: None,
+                stack_key: Some("native_monk_ninja_ac".into()),
+            });
+        }
+        let faces_bonus = crate::druid_actions::thousand_faces_disguise_bonus(draft);
+        if faces_bonus > 0 {
+            all_typed_bonuses.push(crate::effects::TypedBonus {
+                target: "SKILL.Disguise".into(),
+                value: faces_bonus,
+                bonus_type: None,
+                stack_key: Some("druid_thousand_faces".into()),
+            });
+        }
+        if let Some(movement) = crate::druid_actions::shape_movement(draft) {
+            for (mode, skill) in [("swim", "Swim"), ("climb", "Climb")] {
+                if movement.get(mode).is_some_and(|speed| *speed > 0) {
+                    all_typed_bonuses.push(crate::effects::TypedBonus {
+                        target: format!("SKILL.{skill}"),
+                        value: 8,
+                        bonus_type: Some("Racial".into()),
+                        stack_key: None,
+                    });
+                }
+            }
+        }
+        if let Some(anatomy) =
+            crate::druid_actions::active_shape(draft).and_then(|shape| shape.form.anatomy.as_ref())
+        {
             // Replace the intrinsic natural-armor group; retain separately
             // typed enhancement modifiers to natural armor.
             all_typed_bonuses.retain(|bonus| {
-                let kind=bonus.bonus_type.as_deref().unwrap_or("").to_ascii_lowercase().replace([' ','_'],"");
-                !matches!(kind.as_str(),"natural"|"naturalarmor")
+                let kind = bonus
+                    .bonus_type
+                    .as_deref()
+                    .unwrap_or("")
+                    .to_ascii_lowercase()
+                    .replace([' ', '_'], "");
+                !matches!(kind.as_str(), "natural" | "naturalarmor")
             });
             all_typed_bonuses.push(crate::effects::TypedBonus {
-                target:"AC".into(),value:anatomy.natural_armor as i32,
-                bonus_type:Some("NaturalArmor".into()),stack_key:None,
+                target: "AC".into(),
+                value: anatomy.natural_armor as i32,
+                bonus_type: Some("NaturalArmor".into()),
+                stack_key: None,
             });
         }
         if let Some(rage) = &draft.class_play.encounter.rage {
@@ -633,13 +809,9 @@ impl Engine {
                 stack_key: None,
             });
         }
-        if let Some(c) = draft
-            .class_play
-            .tactics
-            .fighting
-            .as_ref()
-            .filter(|c| crate::knight_defense::lawful(draft) && c.expires > draft.class_play.encounter.seconds)
-        {
+        if let Some(c) = draft.class_play.tactics.fighting.as_ref().filter(|c| {
+            crate::knight_defense::lawful(draft) && c.expires > draft.class_play.encounter.seconds
+        }) {
             all_typed_bonuses.push(crate::effects::TypedBonus {
                 target: "SAVE.Will".into(),
                 value: c.bonus,
@@ -651,32 +823,76 @@ impl Engine {
             // Remove only AC bonuses: unrelated armor-typed skill/save effects
             // must not disappear. Explicit force armor/shields remain separate.
             all_typed_bonuses.retain(|bonus| {
-                if !bonus.target.eq_ignore_ascii_case("AC") && !bonus.target.eq_ignore_ascii_case("COMBAT.AC") {return true;}
-                let kind=bonus.bonus_type.as_deref().unwrap_or("").to_ascii_lowercase().replace([' ','_'],"");
-                bonus.value<=0 || kind.contains("force") || !(kind.contains("armor") || kind.contains("natural") || kind.contains("shield"))
+                if !bonus.target.eq_ignore_ascii_case("AC")
+                    && !bonus.target.eq_ignore_ascii_case("COMBAT.AC")
+                {
+                    return true;
+                }
+                let kind = bonus
+                    .bonus_type
+                    .as_deref()
+                    .unwrap_or("")
+                    .to_ascii_lowercase()
+                    .replace([' ', '_'], "");
+                bonus.value <= 0
+                    || kind.contains("force")
+                    || !(kind.contains("armor")
+                        || kind.contains("natural")
+                        || kind.contains("shield"))
             });
-            let charisma=(*stats.get("CHA").unwrap_or(&10)-10).div_euclid(2).max(1);
-            all_typed_bonuses.push(crate::effects::TypedBonus {target:"AC".into(),value:charisma,bonus_type:Some("Deflection".into()),stack_key:None});
+            let charisma = (*stats.get("CHA").unwrap_or(&10) - 10).div_euclid(2).max(1);
+            all_typed_bonuses.push(crate::effects::TypedBonus {
+                target: "AC".into(),
+                value: charisma,
+                bonus_type: Some("Deflection".into()),
+                stack_key: None,
+            });
         }
         if running_denies_dex {
-            all_typed_bonuses.retain(|bonus|!bonus.bonus_type.as_deref().unwrap_or("").to_ascii_lowercase().contains("dodge"));
+            all_typed_bonuses.retain(|bonus| {
+                !bonus
+                    .bonus_type
+                    .as_deref()
+                    .unwrap_or("")
+                    .to_ascii_lowercase()
+                    .contains("dodge")
+            });
         }
         let (mut effect_ac, mut effect_touch, mut effect_flat) =
             ac_bonus_components(&all_typed_bonuses);
-        let positive_shields=all_typed_bonuses.iter().filter(|bonus|bonus.value>0
-            && bonus.bonus_type.as_deref().is_some_and(|kind|kind.eq_ignore_ascii_case("shield")))
-            .cloned().collect::<Vec<_>>();
-        let (typed_shield,_,_)=ac_bonus_components(&positive_shields);
-        let overlap=shield_bonus.max(0).min(typed_shield.max(0));
-        effect_ac-=overlap;effect_flat-=overlap;
-        if crate::native_charge::active(&draft.class_play) {effect_ac-=2;effect_touch-=2;effect_flat-=2;}
+        let positive_shields = all_typed_bonuses
+            .iter()
+            .filter(|bonus| {
+                bonus.value > 0
+                    && bonus
+                        .bonus_type
+                        .as_deref()
+                        .is_some_and(|kind| kind.eq_ignore_ascii_case("shield"))
+            })
+            .cloned()
+            .collect::<Vec<_>>();
+        let (typed_shield, _, _) = ac_bonus_components(&positive_shields);
+        let overlap = shield_bonus.max(0).min(typed_shield.max(0));
+        effect_ac -= overlap;
+        effect_flat -= overlap;
+        if crate::native_charge::active(&draft.class_play) {
+            effect_ac -= 2;
+            effect_touch -= 2;
+            effect_flat -= 2;
+        }
         if draft.class_play.encounter.rage.is_some() {
             effect_ac -= 2;
             effect_touch -= 2;
             effect_flat -= 2;
         }
         let armor_class = 10 + armor_bonus + shield_bonus + dex_bonus + size_modifier + effect_ac;
-        let touch_ac = 10 + if running_denies_dex {dex_mod.min(0)} else {dex_mod} + size_modifier + effect_touch;
+        let touch_ac =
+            10 + if running_denies_dex {
+                dex_mod.min(0)
+            } else {
+                dex_mod
+            } + size_modifier
+                + effect_touch;
         let flat_footed_dex = if retain_dex_flat_footed {
             dex_bonus
         } else {
@@ -840,55 +1056,111 @@ impl Engine {
                 }
             }
         }
-        let condition_penalty =
-            if crate::combat::condition(&draft.class_play, "self", "sickened") {
-                2
-            } else {
-                0
-            } + if ["shaken","frightened","panicked"].iter().any(|name|crate::combat::condition(&draft.class_play,"self",name)) {
-                2
-            } else {
-                0
-            };
+        let condition_penalty = if crate::combat::condition(&draft.class_play, "self", "sickened") {
+            2
+        } else {
+            0
+        } + if ["shaken", "frightened", "panicked"]
+            .iter()
+            .any(|name| crate::combat::condition(&draft.class_play, "self", name))
+        {
+            2
+        } else {
+            0
+        };
         for n in saves.values_mut() {
-            *n -= negative_levels + condition_penalty + crate::spellthief::cursed_blow_penalty(&draft.class_play,"self") + crate::hexblade::curse_penalty(&draft.class_play,"self");
+            *n -= negative_levels
+                + condition_penalty
+                + crate::spellthief::cursed_blow_penalty(&draft.class_play, "self")
+                + crate::hexblade::curse_penalty(&draft.class_play, "self");
         }
         for n in skills.values_mut() {
-            *n -= negative_levels + condition_penalty + crate::spellthief::cursed_blow_penalty(&draft.class_play,"self") + crate::hexblade::curse_penalty(&draft.class_play,"self") + crate::painful_strike::penalty(&draft.class_play,"self");
+            *n -= negative_levels
+                + condition_penalty
+                + crate::spellthief::cursed_blow_penalty(&draft.class_play, "self")
+                + crate::hexblade::curse_penalty(&draft.class_play, "self")
+                + crate::painful_strike::penalty(&draft.class_play, "self");
         }
-        if crate::combat::condition(&draft.class_play,"self","dazzled") {
-            for (name,total) in skills.iter_mut() {
-                let definition=self.pack.skills.values().find(|skill|skill.name.eq_ignore_ascii_case(name) || skill.id.eq_ignore_ascii_case(name));
-                if ["Spot","Search"].iter().any(|skill|name.eq_ignore_ascii_case(skill))
-                    || definition.is_some_and(|skill|["Spot","Search"].iter().any(|name|skill.name.eq_ignore_ascii_case(name))) {*total-=1;}
+        if crate::combat::condition(&draft.class_play, "self", "dazzled") {
+            for (name, total) in skills.iter_mut() {
+                let definition = self.pack.skills.values().find(|skill| {
+                    skill.name.eq_ignore_ascii_case(name) || skill.id.eq_ignore_ascii_case(name)
+                });
+                if ["Spot", "Search"]
+                    .iter()
+                    .any(|skill| name.eq_ignore_ascii_case(skill))
+                    || definition.is_some_and(|skill| {
+                        ["Spot", "Search"]
+                            .iter()
+                            .any(|name| skill.name.eq_ignore_ascii_case(name))
+                    })
+                {
+                    *total -= 1;
+                }
             }
         }
-        if crate::combat::blinded(&draft.class_play,"self") {
-            for (name,total) in skills.iter_mut() {
-                let definition=self.pack.skills.values().find(|skill|skill.name.eq_ignore_ascii_case(name) || skill.id.eq_ignore_ascii_case(name));
-                if name.eq_ignore_ascii_case("Search") || definition.is_some_and(|skill|skill.name.eq_ignore_ascii_case("Search") || skill.key_stat.as_deref().is_some_and(|stat|stat.eq_ignore_ascii_case("STR") || stat.eq_ignore_ascii_case("DEX"))) {
-                    *total-=4;
+        if crate::combat::blinded(&draft.class_play, "self") {
+            for (name, total) in skills.iter_mut() {
+                let definition = self.pack.skills.values().find(|skill| {
+                    skill.name.eq_ignore_ascii_case(name) || skill.id.eq_ignore_ascii_case(name)
+                });
+                if name.eq_ignore_ascii_case("Search")
+                    || definition.is_some_and(|skill| {
+                        skill.name.eq_ignore_ascii_case("Search")
+                            || skill.key_stat.as_deref().is_some_and(|stat| {
+                                stat.eq_ignore_ascii_case("STR") || stat.eq_ignore_ascii_case("DEX")
+                            })
+                    })
+                {
+                    *total -= 4;
                 }
             }
         }
         let mut attack_bonuses = stacked_components(&all_typed_bonuses, attack_bonus_targets);
-        let competing_insight=all_typed_bonuses.iter().filter(|bonus| {
-            let kind=bonus.bonus_type.as_deref().unwrap_or("").to_ascii_lowercase();
-            bonus.value>0 && kind.trim_end_matches(".replace").trim_end_matches(".stack").trim()=="insight"
-                && matches!(BonusPolicy::of(bonus.stack_key.as_deref(),&kind),BonusPolicy::Standard|BonusPolicy::Replace)
-        }).cloned().collect::<Vec<_>>();
-        let mut insight_bonuses=stacked_components(&competing_insight,attack_bonus_targets);
-        insight_bonuses.extend(stacked_components(&competing_insight,save_bonus_components).into_iter().map(|(key,value)|(format!("SAVE.{key}"),value)));
-        insight_bonuses.extend(stacked_components(&competing_insight,skill_bonus_components).into_iter().map(|(key,value)|(format!("SKILL.{key}"),value)));
-        insight_bonuses.extend(stacked_components(&competing_insight,|bonus|
-            if ["INIT","INITIATIVE","COMBAT.INITIATIVE"].contains(&bonus.target.to_ascii_uppercase().as_str()) {vec!["INITIATIVE".into()]} else {vec![]}));
-        if let Some(c) = draft
-            .class_play
-            .tactics
-            .fighting
-            .as_ref()
-            .filter(|c| crate::knight_defense::lawful(draft) && c.expires > draft.class_play.encounter.seconds)
-        {
+        let competing_insight = all_typed_bonuses
+            .iter()
+            .filter(|bonus| {
+                let kind = bonus
+                    .bonus_type
+                    .as_deref()
+                    .unwrap_or("")
+                    .to_ascii_lowercase();
+                bonus.value > 0
+                    && kind
+                        .trim_end_matches(".replace")
+                        .trim_end_matches(".stack")
+                        .trim()
+                        == "insight"
+                    && matches!(
+                        BonusPolicy::of(bonus.stack_key.as_deref(), &kind),
+                        BonusPolicy::Standard | BonusPolicy::Replace
+                    )
+            })
+            .cloned()
+            .collect::<Vec<_>>();
+        let mut insight_bonuses = stacked_components(&competing_insight, attack_bonus_targets);
+        insight_bonuses.extend(
+            stacked_components(&competing_insight, save_bonus_components)
+                .into_iter()
+                .map(|(key, value)| (format!("SAVE.{key}"), value)),
+        );
+        insight_bonuses.extend(
+            stacked_components(&competing_insight, skill_bonus_components)
+                .into_iter()
+                .map(|(key, value)| (format!("SKILL.{key}"), value)),
+        );
+        insight_bonuses.extend(stacked_components(&competing_insight, |bonus| {
+            if ["INIT", "INITIATIVE", "COMBAT.INITIATIVE"]
+                .contains(&bonus.target.to_ascii_uppercase().as_str())
+            {
+                vec!["INITIATIVE".into()]
+            } else {
+                vec![]
+            }
+        }));
+        if let Some(c) = draft.class_play.tactics.fighting.as_ref().filter(|c| {
+            crate::knight_defense::lawful(draft) && c.expires > draft.class_play.encounter.seconds
+        }) {
             attack_bonuses.insert(format!("TARGET.{}.TOHIT.MORALE", c.target), c.bonus);
             attack_bonuses.insert(format!("TARGET.{}.DAMAGE.MORALE", c.target), c.bonus);
         }
@@ -910,29 +1182,80 @@ impl Engine {
                 }
             }
         }
-        for loss in draft.class_play.necromancy.timed_negative_levels.iter().filter(|loss|loss.target=="self" && loss.slot_loss_after_refresh && loss.expires>draft.class_play.encounter.seconds) {
-            if let Some(key)=&loss.lost_slot {if let Some(capacity)=spell_slots.get_mut(key) {*capacity=capacity.saturating_sub(1);}}
+        for loss in draft
+            .class_play
+            .necromancy
+            .timed_negative_levels
+            .iter()
+            .filter(|loss| {
+                loss.target == "self"
+                    && loss.slot_loss_after_refresh
+                    && loss.expires > draft.class_play.encounter.seconds
+            })
+        {
+            if let Some(key) = &loss.lost_slot {
+                if let Some(capacity) = spell_slots.get_mut(key) {
+                    *capacity = capacity.saturating_sub(1);
+                }
+            }
         }
         for n in caster_levels.values_mut() {
             *n = (*n - negative_levels).max(0);
         }
         let (power_points, mut manifester_levels, powers_known) =
-            self.psionics(draft,&class_levels, &stat_mods);
+            self.psionics(draft, &class_levels, &stat_mods);
         for level in manifester_levels.values_mut() {
-            *level=(*level-negative_levels).max(0);
+            *level = (*level - negative_levels).max(0);
         }
-        let mut powers_unavailable=BTreeMap::new();
-        if let Some(known)=powers_known.get("Lurk") {
-            let blocked=known.iter().filter(|power|crate::psionic_drain::blocked(&draft.class_play,"self",power)).cloned().collect::<Vec<_>>();
-            if !blocked.is_empty() {powers_unavailable.insert("Lurk".into(),blocked);}
+        let mut powers_unavailable = BTreeMap::new();
+        if let Some(known) = powers_known.get("Lurk") {
+            let blocked = known
+                .iter()
+                .filter(|power| crate::psionic_drain::blocked(&draft.class_play, "self", power))
+                .cloned()
+                .collect::<Vec<_>>();
+            if !blocked.is_empty() {
+                powers_unavailable.insert("Lurk".into(), blocked);
+            }
         }
-        if let Some(known)=powers_known.get("Ardent") {
-            let blocked=known.iter().filter(|name|draft.ardent_powers.values().any(|record|&record.power_name==*name && crate::psionic_drain::blocked(&draft.class_play,"self",&record.power))).cloned().collect::<Vec<_>>();
-            if !blocked.is_empty() {powers_unavailable.insert("Ardent".into(),blocked);}
+        if let Some(known) = powers_known.get("Ardent") {
+            let blocked = known
+                .iter()
+                .filter(|name| {
+                    draft.ardent_powers.values().any(|record| {
+                        &record.power_name == *name
+                            && crate::psionic_drain::blocked(
+                                &draft.class_play,
+                                "self",
+                                &record.power,
+                            )
+                    })
+                })
+                .cloned()
+                .collect::<Vec<_>>();
+            if !blocked.is_empty() {
+                powers_unavailable.insert("Ardent".into(), blocked);
+            }
         }
-        if let Some(known)=powers_known.get("Divine Mind") {
-            let blocked=known.iter().filter(|name|draft.divine_mind_powers.values().any(|record|self.find_psionic_power(&record.power).is_some_and(|(_, pname)|&pname==*name) && crate::psionic_drain::blocked(&draft.class_play,"self",&record.power))).cloned().collect::<Vec<_>>();
-            if !blocked.is_empty() {powers_unavailable.insert("Divine Mind".into(),blocked);}
+        if let Some(known) = powers_known.get("Divine Mind") {
+            let blocked = known
+                .iter()
+                .filter(|name| {
+                    draft.divine_mind_powers.values().any(|record| {
+                        self.find_psionic_power(&record.power)
+                            .is_some_and(|(_, pname)| &pname == *name)
+                            && crate::psionic_drain::blocked(
+                                &draft.class_play,
+                                "self",
+                                &record.power,
+                            )
+                    })
+                })
+                .cloned()
+                .collect::<Vec<_>>();
+            if !blocked.is_empty() {
+                powers_unavailable.insert("Divine Mind".into(), blocked);
+            }
         }
         let skill_points = if let Some(plan) = &gestalt {
             plan.frames
@@ -1014,68 +1337,124 @@ impl Engine {
             attack_cycle,
             move_clone,
         } = self.creature_traits(draft, &effect_state, &mut diagnostics);
-        let mut movement = resolve_movement(&practiced_movement(draft, &effect_state, &equipment), &move_clone);
-        if crate::divine_mind::focused_mantle_element(draft)==Some(pcgen_core::magic::MantleElement::Water) {
-            if let Some(land)=movement.get("walk").copied() {let swim=movement.entry("swim".into()).or_default();*swim=(*swim).max(land);}
+        let mut movement = resolve_movement(
+            &practiced_movement(draft, &effect_state, &equipment),
+            &move_clone,
+        );
+        if crate::divine_mind::focused_mantle_element(draft)
+            == Some(pcgen_core::magic::MantleElement::Water)
+        {
+            if let Some(land) = movement.get("walk").copied() {
+                let swim = movement.entry("swim".into()).or_default();
+                *swim = (*swim).max(land);
+            }
         }
-        let freedom_speed=crate::divine_mind::freedom_mantle_speed(draft);
-        if freedom_speed>0 {if let Some(speed)=movement.get_mut("walk") {*speed=speed.saturating_add(freedom_speed);}}
+        let freedom_speed = crate::divine_mind::freedom_mantle_speed(draft);
+        if freedom_speed > 0 {
+            if let Some(speed) = movement.get_mut("walk") {
+                *speed = speed.saturating_add(freedom_speed);
+            }
+        }
         // Hinder changes land speed only. Keep the original map while deriving
         // other modes, including movement clones and Fell Flight, then replace
         // walk with its separately encumbered reduced value.
-        let mut hindered_walk=movement.get("walk").copied()
-            .filter(|_|crate::ambush_hinder::active(&draft.class_play,"self"))
-            .map(|speed|crate::ambush_hinder::land_speed(&draft.class_play,"self",speed));
-        if let (Some(speed),Some(context))=(hindered_walk,&draft.class_play.land_movement) {
-            match crate::knight_defense::land_movement(draft,&equipment,speed,context,effect_state.active_abilities.iter().any(|key|key.eq_ignore_ascii_case("run"))) {
-                Ok(result)=>hindered_walk=Some(result.speed),
-                Err(error)=>diagnostics.push(format!("Hinder land movement: {error}")),
+        let mut hindered_walk = movement
+            .get("walk")
+            .copied()
+            .filter(|_| crate::ambush_hinder::active(&draft.class_play, "self"))
+            .map(|speed| crate::ambush_hinder::land_speed(&draft.class_play, "self", speed));
+        if let (Some(speed), Some(context)) = (hindered_walk, &draft.class_play.land_movement) {
+            match crate::knight_defense::land_movement(
+                draft,
+                &equipment,
+                speed,
+                context,
+                effect_state
+                    .active_abilities
+                    .iter()
+                    .any(|key| key.eq_ignore_ascii_case("run")),
+            ) {
+                Ok(result) => hindered_walk = Some(result.speed),
+                Err(error) => diagnostics.push(format!("Hinder land movement: {error}")),
             }
         }
-        if let Some(context)=&draft.class_play.land_movement {
-            let normal=movement.get("walk").copied().unwrap_or(0);
-            match crate::knight_defense::land_movement(draft,&equipment,normal,context,effect_state.active_abilities.iter().any(|key|key.eq_ignore_ascii_case("run"))) {
-                Ok(result)=>{if movement.contains_key("walk") {movement.insert("walk".into(),result.speed);}},
-                Err(error)=>diagnostics.push(format!("Land movement: {error}")),
+        if let Some(context) = &draft.class_play.land_movement {
+            let normal = movement.get("walk").copied().unwrap_or(0);
+            match crate::knight_defense::land_movement(
+                draft,
+                &equipment,
+                normal,
+                context,
+                effect_state
+                    .active_abilities
+                    .iter()
+                    .any(|key| key.eq_ignore_ascii_case("run")),
+            ) {
+                Ok(result) => {
+                    if movement.contains_key("walk") {
+                        movement.insert("walk".into(), result.speed);
+                    }
+                }
+                Err(error) => diagnostics.push(format!("Land movement: {error}")),
             }
         }
         let mut master_variables = effect_state.variables.clone();
-        if draft.level_in_class("Dragon Shaman")>=19 && crate::dragon_aura::compatible_totem(&self.pack,draft) && draft.class_play.land_movement.is_some() {
-            match crate::class_features::resolve_feature_values(&self.pack,draft,&stats)
-                .and_then(|features|crate::dragon_vitality::flight_from_features(draft,&features)) {
-                Ok(flight) if flight.speed_feet>0=>{
-                    let speed=movement.entry("fly".into()).or_insert(0);
-                    *speed=(*speed).max(flight.speed_feet);
-                },
-                Ok(_)=>{},
-                Err(error)=>diagnostics.push(format!("Draconic Wings movement: {error}")),
+        if draft.level_in_class("Dragon Shaman") >= 19
+            && crate::dragon_aura::compatible_totem(&self.pack, draft)
+            && draft.class_play.land_movement.is_some()
+        {
+            match crate::class_features::resolve_feature_values(&self.pack, draft, &stats)
+                .and_then(|features| crate::dragon_vitality::flight_from_features(draft, &features))
+            {
+                Ok(flight) if flight.speed_feet > 0 => {
+                    let speed = movement.entry("fly".into()).or_insert(0);
+                    *speed = (*speed).max(flight.speed_feet);
+                }
+                Ok(_) => {}
+                Err(error) => diagnostics.push(format!("Draconic Wings movement: {error}")),
             }
         }
-        if draft.class_play.land_movement.is_some() || draft.class_play.favored_soul_wing_choice.is_some() {
+        if draft.class_play.land_movement.is_some()
+            || draft.class_play.favored_soul_wing_choice.is_some()
+        {
             match crate::favored_soul::flight(draft) {
-                Ok(Some(flight)) if flight.speed_feet>0=>{let speed=movement.entry("fly".into()).or_insert(0);*speed=(*speed).max(flight.speed_feet);},
-                Ok(_)=>{},Err(error)=>diagnostics.push(error),
+                Ok(Some(flight)) if flight.speed_feet > 0 => {
+                    let speed = movement.entry("fly".into()).or_insert(0);
+                    *speed = (*speed).max(flight.speed_feet);
+                }
+                Ok(_) => {}
+                Err(error) => diagnostics.push(error),
             }
         }
-        if crate::warlock_skill_invocations::active(draft,"Fell Flight") {
-            if let Some(speed)=movement.get("walk").copied() {
-                let flight=movement.entry("fly".into()).or_insert(0);
-                *flight=(*flight).max(speed);
+        if crate::warlock_skill_invocations::active(draft, "Fell Flight") {
+            if let Some(speed) = movement.get("walk").copied() {
+                let flight = movement.entry("fly".into()).or_insert(0);
+                *flight = (*flight).max(speed);
             }
         }
-        if crate::warlock_skill_invocations::active(draft,"Spiderwalk") {
-            let climb=movement.entry("climb".into()).or_insert(0);
-            *climb=(*climb).max(20);
+        if crate::warlock_skill_invocations::active(draft, "Spiderwalk") {
+            let climb = movement.entry("climb".into()).or_insert(0);
+            *climb = (*climb).max(20);
         }
-        if crate::dragon_adaptation::active(draft,pcgen_core::dragon_aura::DraconicAdaptation::SpiderClimb) {
-            let climb=movement.entry("climb".into()).or_insert(0);*climb=(*climb).max(20);
+        if crate::dragon_adaptation::active(
+            draft,
+            pcgen_core::dragon_aura::DraconicAdaptation::SpiderClimb,
+        ) {
+            let climb = movement.entry("climb".into()).or_insert(0);
+            *climb = (*climb).max(20);
         }
-        if let Some(speed)=hindered_walk {movement.insert("walk".into(),speed);}
-        if crate::divine_mind::fatigue_severity(draft,"self")==2 {
-            for speed in movement.values_mut() {*speed/=2;}
+        if let Some(speed) = hindered_walk {
+            movement.insert("walk".into(), speed);
         }
-        if crate::combat::blinded(&draft.class_play,"self") {
-            for speed in movement.values_mut() {*speed/=2;}
+        if crate::divine_mind::fatigue_severity(draft, "self") == 2 {
+            for speed in movement.values_mut() {
+                *speed /= 2;
+            }
+        }
+        if crate::combat::blinded(&draft.class_play, "self") {
+            for speed in movement.values_mut() {
+                *speed /= 2;
+            }
         }
         if !effect_state.unresolved_derived.contains("BAB") {
             master_variables.insert("BAB".into(), base_attack_bonus);
@@ -1135,9 +1514,14 @@ impl Engine {
         let strength_mod = stat_mods.get("STR").copied().unwrap_or(0);
         let melee_attack = base_attack_bonus + strength_mod + size_modifier;
         let ranged_attack = base_attack_bonus + dex_mod + size_modifier;
-        let grapple_attack =
-            base_attack_bonus + strength_mod + grapple_size_modifier_from_rank(size_rank)
-                + crate::divine_mind::basic_aura_bonus(draft,"self",pcgen_core::magic::DivineMindAura::PhysicalPower);
+        let grapple_attack = base_attack_bonus
+            + strength_mod
+            + grapple_size_modifier_from_rank(size_rank)
+            + crate::divine_mind::basic_aura_bonus(
+                draft,
+                "self",
+                pcgen_core::magic::DivineMindAura::PhysicalPower,
+            );
         let caster_level_bonus = self.domain_caster_level_bonus(draft);
         let turning = self.turning(draft, &effect_state.variables, &stat_mods);
         let uncanny_dodge =
@@ -1157,7 +1541,9 @@ impl Engine {
             .keys()
             .filter(|id| crate::magic::class_magic(&self.pack, id).is_some())
         {
-            if track.eq_ignore_ascii_case("Cleric") && !crate::cleric_faith::active(draft) {continue;}
+            if track.eq_ignore_ascii_case("Cleric") && !crate::cleric_faith::active(draft) {
+                continue;
+            }
             match self.spell_catalog(draft, track) {
                 Ok(catalog) => {
                     spell_access.insert(track.clone(), catalog);
@@ -1186,24 +1572,34 @@ impl Engine {
                 selected.then(|| (entity.id.as_string(), pending.clone()))
             })
             .collect();
-        if draft.level_in_class("Swashbuckler")>=2 && draft.class_play.land_movement.is_none() {
+        if draft.level_in_class("Swashbuckler") >= 2 && draft.class_play.land_movement.is_none() {
             rule_gaps.insert("Swashbuckler equipment eligibility".into(),"Record current armor/load movement facts before native Grace and other equipment-dependent Swashbuckler features apply".into());
         }
-        if draft.level_in_class("Dragon Shaman")>0 && !crate::dragon_aura::compatible_totem(&self.pack,draft) {
+        if draft.level_in_class("Dragon Shaman") > 0
+            && !crate::dragon_aura::compatible_totem(&self.pack, draft)
+        {
             rule_gaps.insert("Dragon Shaman class standing".into(),"Current totem/alignment does not permit Dragon Shaman powers. Class chassis and independent sources remain; use the week-long mentor ritual to change an established totem. Historical loss/restoration and unrecognized compatibility sources remain partial.".into());
         }
         let mut snapshot = CharacterSnapshot {
             creature_type: effect_state.race_creature_type.clone(),
             body_immunities: {
-                let mut immunities=if effect_state.race_creature_type.as_deref() == Some("undead") {
-                pcgen_core::class_play::TargetBody::Undead
-                    .immunities()
-                    .to_vec()
-            } else {
-                vec![]
-            };
-                for kind in [pcgen_core::class_play::BodyImmunity::Sleep,pcgen_core::class_play::BodyImmunity::Paralysis] {
-                    if crate::dragon_aura::body_immune(&self.pack,draft,"self",kind) && !immunities.contains(&kind) {immunities.push(kind);}
+                let mut immunities = if effect_state.race_creature_type.as_deref() == Some("undead")
+                {
+                    pcgen_core::class_play::TargetBody::Undead
+                        .immunities()
+                        .to_vec()
+                } else {
+                    vec![]
+                };
+                for kind in [
+                    pcgen_core::class_play::BodyImmunity::Sleep,
+                    pcgen_core::class_play::BodyImmunity::Paralysis,
+                ] {
+                    if crate::dragon_aura::body_immune(&self.pack, draft, "self", kind)
+                        && !immunities.contains(&kind)
+                    {
+                        immunities.push(kind);
+                    }
                 }
                 immunities
             },
@@ -1231,11 +1627,29 @@ impl Engine {
             languages,
             class_choices,
             deity_domains: draft.deity_domains.clone(),
-            initiative: dex_mod+stacked_components(&all_typed_bonuses,|bonus|
-                if ["INIT","INITIATIVE","COMBAT.INITIATIVE"].contains(&bonus.target.to_ascii_uppercase().as_str()) {vec!["initiative".into()]} else {vec![]})
-                .get("initiative").copied().unwrap_or(0)-negative_levels-condition_penalty
-                -crate::painful_strike::penalty(&draft.class_play,"self")
-                -if crate::combat::condition(&draft.class_play,"self","deafened") || crate::combat::condition(&draft.class_play,"self","deaf") {4} else {0},
+            initiative: dex_mod
+                + stacked_components(&all_typed_bonuses, |bonus| {
+                    if ["INIT", "INITIATIVE", "COMBAT.INITIATIVE"]
+                        .contains(&bonus.target.to_ascii_uppercase().as_str())
+                    {
+                        vec!["initiative".into()]
+                    } else {
+                        vec![]
+                    }
+                })
+                .get("initiative")
+                .copied()
+                .unwrap_or(0)
+                - negative_levels
+                - condition_penalty
+                - crate::painful_strike::penalty(&draft.class_play, "self")
+                - if crate::combat::condition(&draft.class_play, "self", "deafened")
+                    || crate::combat::condition(&draft.class_play, "self", "deaf")
+                {
+                    4
+                } else {
+                    0
+                },
             armor_class,
             armor_bonus,
             shield_bonus,
@@ -1295,10 +1709,10 @@ impl Engine {
                 if draft.class_play.encounter.rage.is_some() {
                     states.push("Raging".into());
                 }
-                if crate::divine_mind::fatigue_severity(draft,"self")==2 {
+                if crate::divine_mind::fatigue_severity(draft, "self") == 2 {
                     states.push("Exhausted".into());
                 }
-                if crate::divine_mind::fatigue_severity(draft,"self")==1 {
+                if crate::divine_mind::fatigue_severity(draft, "self") == 1 {
                     states.push("Fatigued".into());
                 }
                 states.sort();
@@ -1359,27 +1773,54 @@ impl Engine {
             merged.vision.push("Darkvision (60 feet)".into());
         }
         merged.vision.sort();
-        if draft.level_in_class("Ninja")>=16 && !draft.class_play.tactics.ninja_ki_suppressed {
-            merged.vision.push("Ghost Sight (invisible and ethereal creatures)".into());
+        if draft.level_in_class("Ninja") >= 16 && !draft.class_play.tactics.ninja_ki_suppressed {
+            merged
+                .vision
+                .push("Ghost Sight (invisible and ethereal creatures)".into());
         }
-        if draft.level_in_class("Scout")>=10 {merged.vision.push("Blindsense (30 feet)".into());}
-        if draft.level_in_class("Scout")>=20 {merged.vision.push("Blindsight (30 feet)".into());}
-        merged.vision.extend(crate::warlock_skill_invocations::vision_modes(draft));
-        if let Err(error)=crate::mantle_senses::apply_light_darkness_vision(draft,&mut merged.vision) {diagnostics.push(error);}
+        if draft.level_in_class("Scout") >= 10 {
+            merged.vision.push("Blindsense (30 feet)".into());
+        }
+        if draft.level_in_class("Scout") >= 20 {
+            merged.vision.push("Blindsight (30 feet)".into());
+        }
+        merged
+            .vision
+            .extend(crate::warlock_skill_invocations::vision_modes(draft));
+        if let Err(error) =
+            crate::mantle_senses::apply_light_darkness_vision(draft, &mut merged.vision)
+        {
+            diagnostics.push(error);
+        }
         merged.vision.sort();
         merged.vision.dedup();
         // Compatibility sheet projection of independently typed class rules.
         // Runtime physical mitigation consumes the native rules directly.
         for rule in crate::combat::native_class_reductions(draft) {
-            let bypass=if rule.bypass.is_empty() {"-"} else if rule.bypass==vec![vec![pcgen_core::combat::WeaponTrait::ColdIron]] {"Cold Iron"} else {"Magic"};
-            merged.damage_reduction.push(format!("{}/{bypass}",rule.amount));
+            let bypass = if rule.bypass.is_empty() {
+                "-"
+            } else if rule.bypass == vec![vec![pcgen_core::combat::WeaponTrait::ColdIron]] {
+                "Cold Iron"
+            } else {
+                "Magic"
+            };
+            merged
+                .damage_reduction
+                .push(format!("{}/{bypass}", rule.amount));
         }
         match crate::favored_soul::damage_reduction(draft) {
-            Ok(Some(rule))=>{
-                let bypass=if rule.bypass==vec![vec![pcgen_core::combat::WeaponTrait::Silver]] {"Silver"} else {"Cold Iron"};
-                merged.damage_reduction.push(format!("{}/{bypass}",rule.amount));
-            },
-            Ok(None)=>{},Err(error)=>diagnostics.push(error),
+            Ok(Some(rule)) => {
+                let bypass = if rule.bypass == vec![vec![pcgen_core::combat::WeaponTrait::Silver]] {
+                    "Silver"
+                } else {
+                    "Cold Iron"
+                };
+                merged
+                    .damage_reduction
+                    .push(format!("{}/{bypass}", rule.amount));
+            }
+            Ok(None) => {}
+            Err(error) => diagnostics.push(error),
         }
         // Same-type reductions do not stack: keep the highest per bypass type.
         merged.damage_reduction = pcgen_core::collapse_damage_reduction(&merged.damage_reduction);
@@ -1460,10 +1901,7 @@ impl Engine {
                         ));
                     }
                     pcgen_core::RacePlayability::CohortOnly => {
-                        diagnostics.push(format!(
-                            "race `{}` is cohort-only",
-                            race.name
-                        ));
+                        diagnostics.push(format!("race `{}` is cohort-only", race.name));
                     }
                     pcgen_core::RacePlayability::Playable => {}
                 }
@@ -1554,7 +1992,7 @@ impl Engine {
 
     fn faith_checks(&self, draft: &CharacterDraft) -> Vec<String> {
         let mut diagnostics = self.divine_mind_patron_diagnostics(draft);
-        diagnostics.extend(crate::favored_soul::faith_errors(&self.pack,draft));
+        diagnostics.extend(crate::favored_soul::faith_errors(&self.pack, draft));
         for track in &collect_divine_tracks(draft) {
             if let Some(deity) = &track.deity {
                 if !draft.deity_domains.is_empty() {
@@ -1586,9 +2024,10 @@ impl Engine {
                         };
                         for domain in &track.domains {
                             if !catalog.is_empty()
-                                && !catalog
-                                    .iter()
-                                    .any(|known| known.eq_ignore_ascii_case(domain) || known.eq_ignore_ascii_case("ANY"))
+                                && !catalog.iter().any(|known| {
+                                    known.eq_ignore_ascii_case(domain)
+                                        || known.eq_ignore_ascii_case("ANY")
+                                })
                             {
                                 diagnostics.push(format!(
                                     "domain `{domain}` is not granted by deity `{deity}`"
@@ -1596,14 +2035,19 @@ impl Engine {
                             }
                         }
                         if let Some(alignment) = &definition.alignment {
-                            if !track.class_id.eq_ignore_ascii_case("Favored Soul") && !alignment.eq_ignore_ascii_case(&draft.alignment) {
+                            if !track.class_id.eq_ignore_ascii_case("Favored Soul")
+                                && !alignment.eq_ignore_ascii_case(&draft.alignment)
+                            {
                                 diagnostics.push(format!(
                                     "deity `{deity}` alignment `{alignment}` does not match character alignment `{}`",
                                     draft.alignment
                                 ));
                             }
                         }
-                        if let Some(weapon) = definition.favored_weapon.as_ref().filter(|weapon|!track.class_id.eq_ignore_ascii_case("Favored Soul") && !weapon.eq_ignore_ascii_case("ANY")) {
+                        if let Some(weapon) = definition.favored_weapon.as_ref().filter(|weapon| {
+                            !track.class_id.eq_ignore_ascii_case("Favored Soul")
+                                && !weapon.eq_ignore_ascii_case("ANY")
+                        }) {
                             let has_weapon = draft.equipment.iter().any(|item| {
                                 item.eq_ignore_ascii_case(weapon)
                                     || item
@@ -1755,7 +2199,7 @@ impl Engine {
         let mut resolved: Vec<EquipmentDefinition> = draft
             .equipment
             .iter()
-            .filter(|item|!crate::druid_actions::equipment_is_melded(draft,item))
+            .filter(|item| !crate::druid_actions::equipment_is_melded(draft, item))
             .filter_map(|item| {
                 let customised = draft
                     .equipment_base_items
@@ -1830,7 +2274,8 @@ impl Engine {
                                             (definition.armor_check_penalty + delta).min(0);
                                     }
                                     if let Some(delta) = mod_def.arcane_failure_delta {
-                                        if let Some(ref mut af) = definition.arcane_failure_percent {
+                                        if let Some(ref mut af) = definition.arcane_failure_percent
+                                        {
                                             *af = (*af as i32 + delta).clamp(0, 100) as u32;
                                         }
                                     }
@@ -1944,7 +2389,9 @@ impl Engine {
     /// only exposes the max contribution needed by the deep-field oracle.
     fn domain_caster_level_bonus(&self, draft: &CharacterDraft) -> i32 {
         for domain in &draft.domains {
-            if !crate::cleric_faith::domain_available(&self.pack,draft,domain) {continue;}
+            if !crate::cleric_faith::domain_available(&self.pack, draft, domain) {
+                continue;
+            }
             if let Some(definition) = self.pack.domains.get(domain) {
                 if definition
                     .granted_power
@@ -2012,11 +2459,14 @@ impl Engine {
             let Some(class) = self.class(&entry.class_id) else {
                 continue;
             };
-            let projected=match self.spellthief_casting_projection(draft,class) {
-                Ok(projected)=>projected,
-                Err(error)=>{diagnostics.push(error);continue;},
+            let projected = match self.spellthief_casting_projection(draft, class) {
+                Ok(projected) => projected,
+                Err(error) => {
+                    diagnostics.push(error);
+                    continue;
+                }
             };
-            let class=projected.as_ref().unwrap_or(class);
+            let class = projected.as_ref().unwrap_or(class);
             if class.spellcasting_ability.is_none() || class.is_psionic {
                 // Psionic classes are handled by `psionics`; keep them out of
                 // the arcane/divine caster-level map.
@@ -2039,7 +2489,11 @@ impl Engine {
             let Some(&effective_level) = tracks.get(&class.id) else {
                 continue;
             };
-            let mut cl = if class.id.eq_ignore_ascii_case("Spellthief") && draft.spellthief_substitutions.contains(&pcgen_core::spelltheft::SpellthiefSubstitution::Trickster) {
+            let mut cl = if class.id.eq_ignore_ascii_case("Spellthief")
+                && draft
+                    .spellthief_substitutions
+                    .contains(&pcgen_core::spelltheft::SpellthiefSubstitution::Trickster)
+            {
                 effective_level as i32
             } else if let Some(formula) = crate::magic::class_magic(&self.pack, &class.id)
                 .and_then(|m| m.caster_level_formula.as_ref())
@@ -2167,7 +2621,7 @@ impl Engine {
 
     fn psionics(
         &self,
-        draft:&CharacterDraft,
+        draft: &CharacterDraft,
         _class_levels: &[ClassLevelSummary],
         stat_mods: &BTreeMap<String, i32>,
     ) -> PsionicMaps {
@@ -2176,10 +2630,13 @@ impl Engine {
         let mut manifester_levels = BTreeMap::new();
         let mut powers_known = BTreeMap::new();
         for (class_id, level) in &base_tracks {
-            let divine_mind=class_id.eq_ignore_ascii_case("Divine Mind");
-            let ardent=class_id.eq_ignore_ascii_case("Ardent");
+            let divine_mind = class_id.eq_ignore_ascii_case("Divine Mind");
+            let ardent = class_id.eq_ignore_ascii_case("Ardent");
             if divine_mind && !crate::divine_mind::active(draft) {
-                power_points.insert(class_id.clone(),0);manifester_levels.insert(class_id.clone(),0);powers_known.insert(class_id.clone(),Vec::new());continue;
+                power_points.insert(class_id.clone(), 0);
+                manifester_levels.insert(class_id.clone(), 0);
+                powers_known.insert(class_id.clone(), Vec::new());
+                continue;
             }
             let psionic_meta =
                 crate::magic::class_magic(&self.pack, class_id).and_then(|m| m.psionic.as_ref());
@@ -2198,7 +2655,14 @@ impl Engine {
             let ability_mod = stat_mods.get(stat).copied().unwrap_or(0);
             // Mental Power raises Wisdom by two only for this class's bonus
             // power points: +1 ability modifier, not +2 to the actual score.
-            let point_modifier=ability_mod+if divine_mind {crate::divine_mind::mental_power_pp_modifier(draft)} else if ardent && crate::ardent::mantle_granted(draft,"Mental Power") {1} else {0};
+            let point_modifier = ability_mod
+                + if divine_mind {
+                    crate::divine_mind::mental_power_pp_modifier(draft)
+                } else if ardent && crate::ardent::mantle_granted(draft, "Mental Power") {
+                    1
+                } else {
+                    0
+                };
             let practiced = draft.abilities.iter().any(|(_, feat)| {
                 feat.eq_ignore_ascii_case(&format!("Practiced Manifester ({class_id})"))
                     || (feat.eq_ignore_ascii_case("Practiced Manifester") && base_tracks.len() == 1)
@@ -2217,7 +2681,12 @@ impl Engine {
             };
             let base_pp = if let Some(meta) = psionic_meta {
                 if let Some(&pp) = meta.power_points_by_level.get(&level.to_string()) {
-                    pp as i32 + if meta.bonus_pp_wild_talent && *level > 0 { 2 } else { 0 }
+                    pp as i32
+                        + if meta.bonus_pp_wild_talent && *level > 0 {
+                            2
+                        } else {
+                            0
+                        }
                 } else {
                     pcgen_core::total_power_points(class_id, *level, 0, 0)
                 }
@@ -2228,7 +2697,11 @@ impl Engine {
             power_points.insert(class_id.clone(), base_pp + bonus_pp);
             manifester_levels.insert(class_id.clone(), eff_ml);
             let max_power_lvl = psionic_meta
-                .and_then(|meta| meta.max_power_level_by_level.get(&level.to_string()).copied())
+                .and_then(|meta| {
+                    meta.max_power_level_by_level
+                        .get(&level.to_string())
+                        .copied()
+                })
                 .unwrap_or(*level);
             let mut known: Vec<String> = if !divine_mind && !ardent {
                 if !self.pack.powers.is_empty() {
@@ -2265,33 +2738,49 @@ impl Engine {
                 // entry is eligibility evidence, not an automatic acquisition
                 // and never authorization to convert an arcane spell.
                 let maximum_power_level = ((*level + 1) / 2).min(9);
-                known = draft.spells.iter()
-                    .filter(|entry| entry.class_id.as_deref().is_some_and(|id| id.eq_ignore_ascii_case(class_id)))
+                known = draft
+                    .spells
+                    .iter()
+                    .filter(|entry| {
+                        entry
+                            .class_id
+                            .as_deref()
+                            .is_some_and(|id| id.eq_ignore_ascii_case(class_id))
+                    })
                     .filter_map(|entry| {
-                        let from_powers = self.pack.powers.values().find(|power| {
-                            (power.id.eq_ignore_ascii_case(&entry.name)
-                                || power.name.eq_ignore_ascii_case(&entry.name))
-                                && power.classes.iter().any(|(name, &power_level)| {
-                                    name.eq_ignore_ascii_case("Psion")
-                                        && power_level == entry.level
-                                        && power_level <= maximum_power_level
-                                        && draft.stats.get(stat).copied().unwrap_or(10)
-                                            >= 10 + power_level as i32
-                                })
-                        }).map(|p| p.name.clone());
-                        from_powers.or_else(|| {
-                            self.pack.spells.values().find(|power| {
-                                power.is_psionic
-                                    && (power.id.eq_ignore_ascii_case(&entry.name)
-                                        || power.name.eq_ignore_ascii_case(&entry.name))
-                                    && power.class_levels.iter().any(|(name, power_level)| {
+                        let from_powers = self
+                            .pack
+                            .powers
+                            .values()
+                            .find(|power| {
+                                (power.id.eq_ignore_ascii_case(&entry.name)
+                                    || power.name.eq_ignore_ascii_case(&entry.name))
+                                    && power.classes.iter().any(|(name, &power_level)| {
                                         name.eq_ignore_ascii_case("Psion")
-                                            && *power_level == entry.level
-                                            && *power_level <= maximum_power_level
+                                            && power_level == entry.level
+                                            && power_level <= maximum_power_level
                                             && draft.stats.get(stat).copied().unwrap_or(10)
-                                                >= 10 + *power_level as i32
+                                                >= 10 + power_level as i32
                                     })
-                            }).map(|power| power.name.clone())
+                            })
+                            .map(|p| p.name.clone());
+                        from_powers.or_else(|| {
+                            self.pack
+                                .spells
+                                .values()
+                                .find(|power| {
+                                    power.is_psionic
+                                        && (power.id.eq_ignore_ascii_case(&entry.name)
+                                            || power.name.eq_ignore_ascii_case(&entry.name))
+                                        && power.class_levels.iter().any(|(name, power_level)| {
+                                            name.eq_ignore_ascii_case("Psion")
+                                                && *power_level == entry.level
+                                                && *power_level <= maximum_power_level
+                                                && draft.stats.get(stat).copied().unwrap_or(10)
+                                                    >= 10 + *power_level as i32
+                                        })
+                                })
+                                .map(|power| power.name.clone())
                         })
                     })
                     .collect();
@@ -2303,23 +2792,45 @@ impl Engine {
                     .divine_mind_powers
                     .values()
                     .filter(|record| record.acquisition_class_level <= *level)
-                    .filter_map(|record| self.find_psionic_power(&record.power).map(|(_, name)| name))
+                    .filter_map(|record| {
+                        self.find_psionic_power(&record.power).map(|(_, name)| name)
+                    })
                     .collect();
                 known.sort();
                 known.dedup();
             }
             if ardent {
-                known=draft.ardent_powers.values().filter(|record|record.acquisition_class_level<=*level && record.character_level<=draft.total_level())
-                    .map(|record|record.power_name.clone()).collect();
-                known.sort();known.dedup();
+                known = draft
+                    .ardent_powers
+                    .values()
+                    .filter(|record| {
+                        record.acquisition_class_level <= *level
+                            && record.character_level <= draft.total_level()
+                    })
+                    .map(|record| record.power_name.clone())
+                    .collect();
+                known.sort();
+                known.dedup();
             }
             if class_id.eq_ignore_ascii_case("Lurk") {
-                known=draft.class_play.lurk_powers.values().filter(|record|record.class_level<=*level && record.character_level<=draft.total_level()
-                    && pcgen_core::lurk::power_level(&record.power)==Some(record.power_level)
-                    && record.power_level<=pcgen_core::lurk::maximum_power_level(record.class_level)
-                    && record.intelligence>=10+record.power_level as i32 && !record.source.trim().is_empty())
-                    .map(|record|record.power.clone()).collect();
-                known.sort();known.dedup();
+                known = draft
+                    .class_play
+                    .lurk_powers
+                    .values()
+                    .filter(|record| {
+                        record.class_level <= *level
+                            && record.character_level <= draft.total_level()
+                            && pcgen_core::lurk::power_level(&record.power)
+                                == Some(record.power_level)
+                            && record.power_level
+                                <= pcgen_core::lurk::maximum_power_level(record.class_level)
+                            && record.intelligence >= 10 + record.power_level as i32
+                            && !record.source.trim().is_empty()
+                    })
+                    .map(|record| record.power.clone())
+                    .collect();
+                known.sort();
+                known.dedup();
             }
             powers_known.insert(class_id.clone(), known);
         }
@@ -2467,7 +2978,8 @@ impl Engine {
                 } else {
                     die
                 };
-                let base = roll.unwrap_or_else(|| level_die.map(|value| value / 2 + 1).unwrap_or(0));
+                let base =
+                    roll.unwrap_or_else(|| level_die.map(|value| value / 2 + 1).unwrap_or(0));
                 if base == 0 {
                     con_mod.max(0)
                 } else {
@@ -2558,8 +3070,12 @@ impl Engine {
         first_level: bool,
     ) -> Option<u32> {
         let progression = self.progression(class_id)?;
-        let progression =
-            crate::progression::variant_adjusted_progression(&self.pack, draft, class_id, progression);
+        let progression = crate::progression::variant_adjusted_progression(
+            &self.pack,
+            draft,
+            class_id,
+            progression,
+        );
         Some(crate::progression::skill_points_for_level(
             &progression,
             self.race(race_id),
@@ -2636,27 +3152,38 @@ impl Engine {
         variables: &BTreeMap<String, i32>,
         stat_mods: &BTreeMap<String, i32>,
     ) -> Option<crate::snapshot::TurningSnapshot> {
-        let paladin_level=draft.level_in_class("Paladin");
-        let paladin_turning=if crate::paladin::active(draft) && paladin_level>=4 {paladin_level-3} else {0};
+        let paladin_level = draft.level_in_class("Paladin");
+        let paladin_turning = if crate::paladin::active(draft) && paladin_level >= 4 {
+            paladin_level - 3
+        } else {
+            0
+        };
         let native_level: u32 = effective_class_levels(&self.pack, draft)
             .iter()
             .filter(|l| {
-                !l.class_id.eq_ignore_ascii_case("Paladin") && (!l.class_id.eq_ignore_ascii_case("Cleric") || crate::cleric_faith::active(draft)) && crate::magic::class_magic(&self.pack, &l.class_id)
-                    .is_some_and(|m| m.turning_from_level.is_some_and(|n| l.level >= n))
+                !l.class_id.eq_ignore_ascii_case("Paladin")
+                    && (!l.class_id.eq_ignore_ascii_case("Cleric")
+                        || crate::cleric_faith::active(draft))
+                    && crate::magic::class_magic(&self.pack, &l.class_id)
+                        .is_some_and(|m| m.turning_from_level.is_some_and(|n| l.level >= n))
             })
             .map(|l| l.level)
             .sum();
-        let native_level=native_level.checked_add(paladin_turning)?;
-        let imported_turning=variables.get("TurnLevelBase").copied().unwrap_or(0);
-        let base_level=imported_turning.checked_add(i32::try_from(native_level).ok()?)?;
+        let native_level = native_level.checked_add(paladin_turning)?;
+        let imported_turning = variables.get("TurnLevelBase").copied().unwrap_or(0);
+        let base_level = imported_turning.checked_add(i32::try_from(native_level).ok()?)?;
         if base_level <= 0 {
             return None;
         }
-        let negative_level_penalty=crate::necromancy::negative_levels(&draft.class_play,"self");
-        let level=base_level.saturating_sub(negative_level_penalty).max(0);
+        let negative_level_penalty = crate::necromancy::negative_levels(&draft.class_play, "self");
+        let level = base_level.saturating_sub(negative_level_penalty).max(0);
         let forced = effective_class_levels(&self.pack, draft)
             .iter()
-            .filter(|l|!l.class_id.eq_ignore_ascii_case("Paladin") && (!l.class_id.eq_ignore_ascii_case("Cleric") || crate::cleric_faith::active(draft)))
+            .filter(|l| {
+                !l.class_id.eq_ignore_ascii_case("Paladin")
+                    && (!l.class_id.eq_ignore_ascii_case("Cleric")
+                        || crate::cleric_faith::active(draft))
+            })
             .filter_map(|l| {
                 crate::magic::class_magic(&self.pack, &l.class_id)
                     .filter(|m| m.turning_from_level.is_some_and(|n| l.level >= n))
@@ -2687,31 +3214,76 @@ impl Engine {
                 }
             },
         };
-        let neutral_cleric=crate::spontaneous_domain::cleric_alignment_axes(&draft.alignment).is_ok_and(|(_,morality)|morality==0)
-            && draft.level_in_class("Cleric")>0 && crate::cleric_faith::active(draft);
-        let (mode,note)=if mode==crate::snapshot::TurningMode::Choice && neutral_cleric {
-            let deity=draft.deity.as_deref().and_then(|name|self.pack.deities.values().find(|entry|entry.id.eq_ignore_ascii_case(name) || entry.name.eq_ignore_ascii_case(name)));
+        let neutral_cleric = crate::spontaneous_domain::cleric_alignment_axes(&draft.alignment)
+            .is_ok_and(|(_, morality)| morality == 0)
+            && draft.level_in_class("Cleric") > 0
+            && crate::cleric_faith::active(draft);
+        let (mode, note) = if mode == crate::snapshot::TurningMode::Choice && neutral_cleric {
+            let deity = draft.deity.as_deref().and_then(|name| {
+                self.pack.deities.values().find(|entry| {
+                    entry.id.eq_ignore_ascii_case(name) || entry.name.eq_ignore_ascii_case(name)
+                })
+            });
             match deity.and_then(|entry|entry.alignment.as_deref()).and_then(|alignment|crate::spontaneous_domain::cleric_alignment_axes(alignment).ok()).map(|(_,morality)|morality) {
                 Some(1)=>(crate::snapshot::TurningMode::Turn,Some("Neutral Cleric turns undead according to the selected native deity's good alignment.".into())),
                 Some(-1)=>(crate::snapshot::TurningMode::Rebuke,Some("Neutral Cleric rebukes undead according to the selected native deity's evil alignment.".into())),
                 Some(0)=>(mode,Some("Neutral Cleric of a neutral deity requires the original permanent turn/rebuke and cure/inflict choice.".into())),
                 _=>(mode,note),
             }
-        } else {(mode,note)};
-        let (mode,note)=if mode==crate::snapshot::TurningMode::Choice && neutral_cleric {
-            if let Some(cure)=self.cleric_conversion_cure(draft).ok().flatten() {
-                (if cure {crate::snapshot::TurningMode::Turn} else {crate::snapshot::TurningMode::Rebuke},Some("Cleric mode follows the source-recorded permanent cure/inflict polarity.".into()))
-            } else {(mode,note)}
-        } else {(mode,note)};
-        let (mode,note)=if mode==crate::snapshot::TurningMode::Choice && neutral_cleric && draft.class_play.cleric_polarity.is_none() {
-            if let Some(cure)=draft.class_play.spontaneous_domain_casting.as_ref().filter(|choice|choice.polarity_source.as_ref().is_some_and(|source|!source.trim().is_empty())).and_then(|choice|choice.original_cure) {
+        } else {
+            (mode, note)
+        };
+        let (mode, note) = if mode == crate::snapshot::TurningMode::Choice && neutral_cleric {
+            if let Some(cure) = self.cleric_conversion_cure(draft).ok().flatten() {
+                (
+                    if cure {
+                        crate::snapshot::TurningMode::Turn
+                    } else {
+                        crate::snapshot::TurningMode::Rebuke
+                    },
+                    Some(
+                        "Cleric mode follows the source-recorded permanent cure/inflict polarity."
+                            .into(),
+                    ),
+                )
+            } else {
+                (mode, note)
+            }
+        } else {
+            (mode, note)
+        };
+        let (mode, note) = if mode == crate::snapshot::TurningMode::Choice
+            && neutral_cleric
+            && draft.class_play.cleric_polarity.is_none()
+        {
+            if let Some(cure) = draft
+                .class_play
+                .spontaneous_domain_casting
+                .as_ref()
+                .filter(|choice| {
+                    choice
+                        .polarity_source
+                        .as_ref()
+                        .is_some_and(|source| !source.trim().is_empty())
+                })
+                .and_then(|choice| choice.original_cure)
+            {
                 (if cure {crate::snapshot::TurningMode::Turn} else {crate::snapshot::TurningMode::Rebuke},Some("Neutral Cleric mode follows the source-recorded original cure/inflict polarity; Spontaneous Domain Casting does not surrender turning.".into()))
-            } else {(mode,note)}
-        } else {(mode,note)};
-        let note=if negative_level_penalty>0 {
+            } else {
+                (mode, note)
+            }
+        } else {
+            (mode, note)
+        };
+        let note = if negative_level_penalty > 0 {
             let explanation=format!("Current negative levels reduce turning level from {base_level} to {level} and its level-dependent damage contribution; the separate Charisma-check penalty is applied by the actual turning operation. Existing commands are not automatically relinquished.");
-            Some(match note {Some(previous)=>format!("{previous} {explanation}"),None=>explanation})
-        } else {note};
+            Some(match note {
+                Some(previous) => format!("{previous} {explanation}"),
+                None => explanation,
+            })
+        } else {
+            note
+        };
         Some(crate::snapshot::TurningSnapshot {
             level: level as u32,
             mode,
@@ -2726,7 +3298,10 @@ impl Engine {
             damage_bonus: if native_level > 0 {
                 level + stat_mods.get("CHA").copied()?
             } else {
-                variables.get("TurnDamagePlusBase").copied()?.checked_sub(negative_level_penalty)?
+                variables
+                    .get("TurnDamagePlusBase")
+                    .copied()?
+                    .checked_sub(negative_level_penalty)?
             },
             note,
         })
@@ -2791,33 +3366,60 @@ impl Engine {
         diagnostics: &mut Vec<String>,
     ) -> Vec<crate::snapshot::CompanionSnapshot> {
         let mut models = Vec::new();
-        if let Some(selection)=draft.animal_companion.as_ref().filter(|_|!draft.class_play.animal_companion_retired) {
-            match self.animal_companion_growth(draft,selection) {
-                Ok(growth)=>{
-                    let mut abilities=vec!["Link".into(),"Share Spells".into()];
-                    if growth.improved_evasion {abilities.push("Improved Evasion".into());}
-                    else if growth.evasion {abilities.push("Evasion".into());}
-                    if growth.devotion {abilities.push("Devotion".into());}
-                    if growth.multiattack {abilities.push("Multiattack or an extra primary natural attack at -5, depending on the creature profile".into());}
+        if let Some(selection) = draft
+            .animal_companion
+            .as_ref()
+            .filter(|_| !draft.class_play.animal_companion_retired)
+        {
+            match self.animal_companion_growth(draft, selection) {
+                Ok(growth) => {
+                    let mut abilities = vec!["Link".into(), "Share Spells".into()];
+                    if growth.improved_evasion {
+                        abilities.push("Improved Evasion".into());
+                    } else if growth.evasion {
+                        abilities.push("Evasion".into());
+                    }
+                    if growth.devotion {
+                        abilities.push("Devotion".into());
+                    }
+                    if growth.multiattack {
+                        abilities.push("Multiattack or an extra primary natural attack at -5, depending on the creature profile".into());
+                    }
                     models.push(crate::snapshot::CompanionSnapshot {
-                        animal_statistics:match self.animal_companion_statistics(draft,selection) {
-                            Ok(statistics)=>statistics,
-                            Err(error)=>{diagnostics.push(format!("Animal companion profile: {error}"));None},
+                        animal_statistics: match self.animal_companion_statistics(draft, selection)
+                        {
+                            Ok(statistics) => statistics,
+                            Err(error) => {
+                                diagnostics.push(format!("Animal companion profile: {error}"));
+                                None
+                            }
                         },
-                        companion_type:"Animal Companion".into(),master_level:growth.effective_level,
-                        race_id:selection.race_id.clone(),hit_dice_bonus:growth.bonus_hit_dice as i32,
-                        armor_class_bonus:growth.natural_armor_bonus as i32,bonus_tricks:growth.bonus_tricks,
-                        stat_adjustments:BTreeMap::from([("STR".into(),growth.strength_dexterity_bonus as i32),
-                            ("DEX".into(),growth.strength_dexterity_bonus as i32)]),abilities,
+                        companion_type: "Animal Companion".into(),
+                        master_level: growth.effective_level,
+                        race_id: selection.race_id.clone(),
+                        hit_dice_bonus: growth.bonus_hit_dice as i32,
+                        armor_class_bonus: growth.natural_armor_bonus as i32,
+                        bonus_tricks: growth.bonus_tricks,
+                        stat_adjustments: BTreeMap::from([
+                            ("STR".into(), growth.strength_dexterity_bonus as i32),
+                            ("DEX".into(), growth.strength_dexterity_bonus as i32),
+                        ]),
+                        abilities,
                         ..crate::snapshot::CompanionSnapshot::default()
                     });
-                },
-                Err(error)=>diagnostics.push(format!("Animal companion: {error}")),
+                }
+                Err(error) => diagnostics.push(format!("Animal companion: {error}")),
             }
         }
         for companion in &draft.companions {
             if companion.companion_type.eq_ignore_ascii_case("Familiar") {
-                if draft.companions.iter().filter(|entry|entry.companion_type.eq_ignore_ascii_case("Familiar")).count()>1 {
+                if draft
+                    .companions
+                    .iter()
+                    .filter(|entry| entry.companion_type.eq_ignore_ascii_case("Familiar"))
+                    .count()
+                    > 1
+                {
                     diagnostics.push("Only one familiar is permitted across familiar-granting classes; duplicate familiar projections omitted".into());
                     continue;
                 }
@@ -2825,14 +3427,23 @@ impl Engine {
                 // multiclass familiar's acquisition owner is not represented
                 // by this legacy selection; do not silently retire another
                 // class's familiar here.
-                if draft.level_in_class("Hexblade")>=4 && (!crate::hexblade::active(draft) || draft.class_play.dark_companion.is_some())
-                    && draft.level_in_class("Sorcerer")==0 && draft.level_in_class("Wizard")==0 {
+                if draft.level_in_class("Hexblade") >= 4
+                    && (!crate::hexblade::active(draft)
+                        || draft.class_play.dark_companion.is_some())
+                    && draft.level_in_class("Sorcerer") == 0
+                    && draft.level_in_class("Wizard") == 0
+                {
                     diagnostics.push("Hexblade familiar grant unavailable after alignment loss or Dark Companion replacement; acquisition ownership requires the familiar lifecycle path".into());
                     continue;
                 }
             }
             if (draft.animal_companion.is_some() || draft.class_play.animal_companion_retired)
-                && companion.companion_type.eq_ignore_ascii_case("Animal Companion") {continue;}
+                && companion
+                    .companion_type
+                    .eq_ignore_ascii_case("Animal Companion")
+            {
+                continue;
+            }
             // SRD, Multiclass Characters: "A sorcerer/wizard stacks his
             // sorcerer and wizard levels to determine the familiar's natural
             // armor, Intelligence score, and special abilities."
@@ -2848,8 +3459,14 @@ impl Engine {
                 Some(name) => match variables.get(&name).copied() {
                     Some(level) if level >= 0 => level as u32,
                     None if companion.companion_type.eq_ignore_ascii_case("Familiar")
-                        && crate::hexblade::active(draft) && draft.class_play.dark_companion.is_none() && draft.level_in_class("Hexblade")>=4
-                        && draft.level_in_class("Sorcerer")==0 && draft.level_in_class("Wizard")==0 => 0,
+                        && crate::hexblade::active(draft)
+                        && draft.class_play.dark_companion.is_none()
+                        && draft.level_in_class("Hexblade") >= 4
+                        && draft.level_in_class("Sorcerer") == 0
+                        && draft.level_in_class("Wizard") == 0 =>
+                    {
+                        0
+                    }
                     None if companion.master_level > 0 => companion.master_level,
                     _ => {
                         diagnostics.push(format!("companion `{}` master-level variable `{name}` unavailable; companion omitted", companion.companion_type));
@@ -2858,22 +3475,27 @@ impl Engine {
                 },
                 None => companion.master_level,
             };
-            if companion.companion_type.eq_ignore_ascii_case("Familiar") && crate::hexblade::active(draft) && draft.class_play.dark_companion.is_none() {
+            if companion.companion_type.eq_ignore_ascii_case("Familiar")
+                && crate::hexblade::active(draft)
+                && draft.class_play.dark_companion.is_none()
+            {
                 // CW p.7 treats this contribution as a sorcerer three levels
                 // lower. It stacks with the existing Sorcerer/Wizard familiar
                 // variable; it is not the half-level spell caster level.
-                let contribution=draft.level_in_class("Hexblade").saturating_sub(3);
-                if contribution>0 {
+                let contribution = draft.level_in_class("Hexblade").saturating_sub(3);
+                if contribution > 0 {
                     // A caller-supplied master level is not proof of another
                     // class's familiar progression when no variable exists.
-                    if self.companion_master_variable("Familiar").is_none() {effective_master_level=0;}
-                    effective_master_level=effective_master_level.saturating_add(contribution);
+                    if self.companion_master_variable("Familiar").is_none() {
+                        effective_master_level = 0;
+                    }
+                    effective_master_level = effective_master_level.saturating_add(contribution);
                 }
             }
-            let mut companion_variables=variables.clone();
+            let mut companion_variables = variables.clone();
             if companion.companion_type.eq_ignore_ascii_case("Familiar") {
-                if let Some(name)=self.companion_master_variable("Familiar") {
-                    companion_variables.insert(name,effective_master_level as i32);
+                if let Some(name) = self.companion_master_variable("Familiar") {
+                    companion_variables.insert(name, effective_master_level as i32);
                 }
             }
             let mut model = crate::snapshot::CompanionSnapshot {
@@ -2898,17 +3520,21 @@ impl Engine {
                     }
                     if let Some(raw) = &definition.spell_resistance {
                         if let Some(value) = crate::derived::report(
-                            evaluate_companion_formula(raw, effective_master_level, &companion_variables)
-                                .map_err(|error| {
-                                    crate::derived::context(
-                                        error,
-                                        &format!(
-                                            "companion `{}` row `{}` SR",
-                                            companion.companion_type, definition.id
-                                        ),
-                                        raw,
-                                    )
-                                }),
+                            evaluate_companion_formula(
+                                raw,
+                                effective_master_level,
+                                &companion_variables,
+                            )
+                            .map_err(|error| {
+                                crate::derived::context(
+                                    error,
+                                    &format!(
+                                        "companion `{}` row `{}` SR",
+                                        companion.companion_type, definition.id
+                                    ),
+                                    raw,
+                                )
+                            }),
                             diagnostics,
                         ) {
                             model.spell_resistance = Some(
@@ -3485,75 +4111,169 @@ fn normalized_name(value: &str) -> String {
 
 /// Base movement modes for the draft: race movement plus `MOVEADD` modifiers
 /// applied by the effect pipeline.
-fn unarmored_class_armor_class_bonus(draft:&CharacterDraft,equipment:&[EquipmentDefinition],wisdom:i32,charisma:i32,ascetic_mage:bool)->i32 {
+fn unarmored_class_armor_class_bonus(
+    draft: &CharacterDraft,
+    equipment: &[EquipmentDefinition],
+    wisdom: i32,
+    charisma: i32,
+    ascetic_mage: bool,
+) -> i32 {
     // CAd Ninja AC explicitly does not stack with Monk AC. Select the
     // greater complete class contribution rather than adding Wisdom twice.
-    let monk=draft.level_in_class("Monk");
-    let monk_ac_level=monk.saturating_add(if ascetic_mage && monk>0 {draft.level_in_class("Sorcerer")} else {0});
-    let level=monk_ac_level.max(draft.level_in_class("Ninja"));
-    if level==0 || draft.class_play.land_movement.as_ref().is_some_and(|context|
-        context.load!=pcgen_core::movement::LoadCategory::Light)
-        || equipment.iter().any(|item|item.type_tags.iter().any(|tag|tag.eq_ignore_ascii_case("Armor") || tag.eq_ignore_ascii_case("Shield"))
-            && !item.location.as_deref().is_some_and(|location|location.eq_ignore_ascii_case("Carried") || location.eq_ignore_ascii_case("Not Carried")))
-        || draft.class_play.actors.get("self").is_some_and(|actor|actor.dead || actor.unconscious)
-        || draft.class_play.protections.get("self").is_some_and(|protection|protection.helpless)
-        || ["immobilized","helpless","paralyzed","bound"].iter().any(|condition|crate::combat::condition(&draft.class_play,"self",condition)) {
+    let monk = draft.level_in_class("Monk");
+    let monk_ac_level = monk.saturating_add(if ascetic_mage && monk > 0 {
+        draft.level_in_class("Sorcerer")
+    } else {
+        0
+    });
+    let level = monk_ac_level.max(draft.level_in_class("Ninja"));
+    if level == 0
+        || draft
+            .class_play
+            .land_movement
+            .as_ref()
+            .is_some_and(|context| context.load != pcgen_core::movement::LoadCategory::Light)
+        || equipment.iter().any(|item| {
+            item.type_tags
+                .iter()
+                .any(|tag| tag.eq_ignore_ascii_case("Armor") || tag.eq_ignore_ascii_case("Shield"))
+                && !item.location.as_deref().is_some_and(|location| {
+                    location.eq_ignore_ascii_case("Carried")
+                        || location.eq_ignore_ascii_case("Not Carried")
+                })
+        })
+        || draft
+            .class_play
+            .actors
+            .get("self")
+            .is_some_and(|actor| actor.dead || actor.unconscious)
+        || draft
+            .class_play
+            .protections
+            .get("self")
+            .is_some_and(|protection| protection.helpless)
+        || ["immobilized", "helpless", "paralyzed", "bound"]
+            .iter()
+            .any(|condition| crate::combat::condition(&draft.class_play, "self", condition))
+    {
         return 0;
     }
-    let ability=if ascetic_mage {charisma} else {wisdom};
-    (ability-10).div_euclid(2).max(0)+(level.min(20)/5) as i32
+    let ability = if ascetic_mage { charisma } else { wisdom };
+    (ability - 10).div_euclid(2).max(0) + (level.min(20) / 5) as i32
 }
 
 fn practiced_movement(
     draft: &CharacterDraft,
     effect_state: &crate::effects::EffectState,
-    equipment:&[EquipmentDefinition],
+    equipment: &[EquipmentDefinition],
 ) -> BTreeMap<String, u32> {
     let mut movement: BTreeMap<String, u32> = effect_state.movement.clone();
-    let mut bonuses=effect_state.typed_bonuses.clone();
-    let scout_speed=crate::scout::fast_movement(draft,equipment);
-    let burst_speed=crate::native_powers::burst_speed(&draft.class_play);
-    if burst_speed>0 {
-        bonuses.push(crate::effects::TypedBonus {target:"MOVEADD.walk".into(),value:burst_speed,
-            bonus_type:Some("Enhancement".into()),stack_key:None});
+    let mut bonuses = effect_state.typed_bonuses.clone();
+    let scout_speed = crate::scout::fast_movement(draft, equipment);
+    let burst_speed = crate::native_powers::burst_speed(&draft.class_play);
+    if burst_speed > 0 {
+        bonuses.push(crate::effects::TypedBonus {
+            target: "MOVEADD.walk".into(),
+            value: burst_speed,
+            bonus_type: Some("Enhancement".into()),
+            stack_key: None,
+        });
     }
-    if scout_speed>0 {
-        bonuses.push(crate::effects::TypedBonus {target:"MOVEADD.walk".into(),value:scout_speed,
-            bonus_type:Some("Enhancement".into()),stack_key:None});
+    if scout_speed > 0 {
+        bonuses.push(crate::effects::TypedBonus {
+            target: "MOVEADD.walk".into(),
+            value: scout_speed,
+            bonus_type: Some("Enhancement".into()),
+            stack_key: None,
+        });
     }
-    let light_load=draft.class_play.land_movement.as_ref().is_none_or(|context|
-        context.load==pcgen_core::movement::LoadCategory::Light);
-    let armored=equipment.iter().any(|item|item.type_tags.iter().any(|tag|tag.eq_ignore_ascii_case("Armor") || tag.eq_ignore_ascii_case("Shield"))
-        && !item.location.as_deref().is_some_and(|location|location.eq_ignore_ascii_case("Carried") || location.eq_ignore_ascii_case("Not Carried")));
-    let monk=draft.level_in_class("Monk");
-    if monk>=3 && light_load && !armored {
-        bonuses.push(crate::effects::TypedBonus {target:"MOVEADD.walk".into(),value:((monk.min(20)/3)*10) as i32,
-            bonus_type:Some("Enhancement".into()),stack_key:None});
-    }
-    let heavy_load=draft.class_play.land_movement.as_ref().is_some_and(|context|
-        matches!(context.load,pcgen_core::movement::LoadCategory::Heavy|pcgen_core::movement::LoadCategory::Overloaded));
-    let heavy_armor=if let Some(weight)=draft.class_play.land_movement.as_ref().and_then(|context|context.effective_armor_override) {
-        weight==pcgen_core::movement::ArmorWeight::Heavy
-    } else {
-        equipment.iter().any(|item|item.type_tags.iter().any(|tag|tag.eq_ignore_ascii_case("Armor"))
-            && item.type_tags.iter().any(|tag|tag.eq_ignore_ascii_case("Heavy"))
-            && !item.type_tags.iter().any(|tag|tag.eq_ignore_ascii_case("Shield"))
-            && !item.location.as_deref().is_some_and(|location|location.eq_ignore_ascii_case("Carried") || location.eq_ignore_ascii_case("Not Carried")))
-    };
-    if draft.level_in_class("Barbarian")>0 && !heavy_load && !heavy_armor {
-        bonuses.push(crate::effects::TypedBonus {target:"MOVEADD.walk".into(),value:10,
-            bonus_type:None,stack_key:Some("native_barbarian_fast_movement".into())});
-    }
-    let additions=stacked_components(&bonuses,|bonus| {
-        let upper=bonus.target.to_ascii_uppercase();
-        if upper=="MOVEADD" {vec!["walk".into()]}
-        else if let Some(mode)=upper.strip_prefix("MOVEADD.") {
-            vec![mode.trim_start_matches("TYPE=").trim_start_matches("TYPE.").to_ascii_lowercase()]
-        } else {vec![]}
+    let light_load = draft
+        .class_play
+        .land_movement
+        .as_ref()
+        .is_none_or(|context| context.load == pcgen_core::movement::LoadCategory::Light);
+    let armored = equipment.iter().any(|item| {
+        item.type_tags
+            .iter()
+            .any(|tag| tag.eq_ignore_ascii_case("Armor") || tag.eq_ignore_ascii_case("Shield"))
+            && !item.location.as_deref().is_some_and(|location| {
+                location.eq_ignore_ascii_case("Carried")
+                    || location.eq_ignore_ascii_case("Not Carried")
+            })
     });
-    for (mode,value) in additions {
-        let current=movement.get(&mode).copied().unwrap_or(0);
-        movement.insert(mode,(i64::from(current)+i64::from(value)).clamp(0,i64::from(u32::MAX)) as u32);
+    let monk = draft.level_in_class("Monk");
+    if monk >= 3 && light_load && !armored {
+        bonuses.push(crate::effects::TypedBonus {
+            target: "MOVEADD.walk".into(),
+            value: ((monk.min(20) / 3) * 10) as i32,
+            bonus_type: Some("Enhancement".into()),
+            stack_key: None,
+        });
+    }
+    let heavy_load = draft
+        .class_play
+        .land_movement
+        .as_ref()
+        .is_some_and(|context| {
+            matches!(
+                context.load,
+                pcgen_core::movement::LoadCategory::Heavy
+                    | pcgen_core::movement::LoadCategory::Overloaded
+            )
+        });
+    let heavy_armor = if let Some(weight) = draft
+        .class_play
+        .land_movement
+        .as_ref()
+        .and_then(|context| context.effective_armor_override)
+    {
+        weight == pcgen_core::movement::ArmorWeight::Heavy
+    } else {
+        equipment.iter().any(|item| {
+            item.type_tags
+                .iter()
+                .any(|tag| tag.eq_ignore_ascii_case("Armor"))
+                && item
+                    .type_tags
+                    .iter()
+                    .any(|tag| tag.eq_ignore_ascii_case("Heavy"))
+                && !item
+                    .type_tags
+                    .iter()
+                    .any(|tag| tag.eq_ignore_ascii_case("Shield"))
+                && !item.location.as_deref().is_some_and(|location| {
+                    location.eq_ignore_ascii_case("Carried")
+                        || location.eq_ignore_ascii_case("Not Carried")
+                })
+        })
+    };
+    if draft.level_in_class("Barbarian") > 0 && !heavy_load && !heavy_armor {
+        bonuses.push(crate::effects::TypedBonus {
+            target: "MOVEADD.walk".into(),
+            value: 10,
+            bonus_type: None,
+            stack_key: Some("native_barbarian_fast_movement".into()),
+        });
+    }
+    let additions = stacked_components(&bonuses, |bonus| {
+        let upper = bonus.target.to_ascii_uppercase();
+        if upper == "MOVEADD" {
+            vec!["walk".into()]
+        } else if let Some(mode) = upper.strip_prefix("MOVEADD.") {
+            vec![mode
+                .trim_start_matches("TYPE=")
+                .trim_start_matches("TYPE.")
+                .to_ascii_lowercase()]
+        } else {
+            vec![]
+        }
+    });
+    for (mode, value) in additions {
+        let current = movement.get(&mode).copied().unwrap_or(0);
+        movement.insert(
+            mode,
+            (i64::from(current) + i64::from(value)).clamp(0, i64::from(u32::MAX)) as u32,
+        );
     }
     for (target, value) in &effect_state.external_modifiers {
         let upper = target.to_ascii_uppercase();
@@ -3647,10 +4367,10 @@ fn skill_bonus_components(bonus: &crate::effects::TypedBonus) -> Vec<String> {
 fn attack_bonus_targets(bonus: &crate::effects::TypedBonus) -> Vec<String> {
     // Equivalent generic attack aliases must compete in one typed stack.
     let upper = match bonus.target.to_ascii_uppercase().as_str() {
-        "COMBAT.TOHIT"=>"TOHIT".to_string(),
-        "COMBAT.TOHIT.MELEE"=>"TOHIT.MELEE".to_string(),
-        "COMBAT.TOHIT.RANGED"=>"TOHIT.RANGED".to_string(),
-        other=>other.to_string(),
+        "COMBAT.TOHIT" => "TOHIT".to_string(),
+        "COMBAT.TOHIT.MELEE" => "TOHIT.MELEE".to_string(),
+        "COMBAT.TOHIT.RANGED" => "TOHIT.RANGED".to_string(),
+        other => other.to_string(),
     };
     if upper.contains("TOHIT")
         || upper.starts_with("WEAPON")

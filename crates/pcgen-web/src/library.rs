@@ -36,7 +36,10 @@ fn render_book_governance(out: &mut String, engine: &Engine) {
     if books.is_empty() {
         return;
     }
-    let active_books: Vec<_> = books.iter().filter(|b| b.active_in_profile && !b.umbrella).collect();
+    let active_books: Vec<_> = books
+        .iter()
+        .filter(|b| b.active_in_profile && !b.umbrella)
+        .collect();
     let rewritten_books: Vec<_> = books
         .iter()
         .filter(|b| b.stage == RewriteStage::Rewritten && b.active_in_profile)
@@ -90,7 +93,10 @@ fn render_book_governance(out: &mut String, engine: &Engine) {
     ];
     out.push_str("<div class=\"directory-grid\">");
     for tier in tiers {
-        let total_in_tier = books.iter().filter(|b| !b.umbrella && b.tier == tier).count();
+        let total_in_tier = books
+            .iter()
+            .filter(|b| !b.umbrella && b.tier == tier)
+            .count();
         if total_in_tier == 0 {
             continue;
         }
@@ -295,7 +301,10 @@ pub(super) async fn page(
         classes.len()
     );
     for (group_label, group) in [
-        (format!("Base classes ({})", base_classes.len()), &base_classes),
+        (
+            format!("Base classes ({})", base_classes.len()),
+            &base_classes,
+        ),
         (
             format!("Prestige classes ({})", prestige_classes.len()),
             &prestige_classes,
@@ -358,7 +367,11 @@ pub(super) async fn page(
     if q.class.is_empty() {
         render_book_governance(&mut out, &engine);
         for (eyebrow, heading, group) in [
-            ("FOUNDATION", format!("Base classes ({})", base_classes.len()), &base_classes),
+            (
+                "FOUNDATION",
+                format!("Base classes ({})", base_classes.len()),
+                &base_classes,
+            ),
             (
                 "ADVANCED ENTRY",
                 format!("Prestige classes ({})", prestige_classes.len()),
@@ -482,7 +495,11 @@ pub(super) async fn page(
             .pack
             .variants
             .values()
-            .filter(|v| v.applies_to.as_deref().is_some_and(|t| t.eq_ignore_ascii_case(&c.id)))
+            .filter(|v| {
+                v.applies_to
+                    .as_deref()
+                    .is_some_and(|t| t.eq_ignore_ascii_case(&c.id))
+            })
             .collect();
         if !class_variants.is_empty() {
             let _ = write!(
@@ -646,7 +663,11 @@ pub(super) async fn page(
                 let key = level.to_string();
                 out.push_str("<td>");
                 if let Some(max_v) = pact.max_vestige_level_by_level.get(&key) {
-                    let sim = pact.simultaneous_vestiges_by_level.get(&key).copied().unwrap_or(1);
+                    let sim = pact
+                        .simultaneous_vestiges_by_level
+                        .get(&key)
+                        .copied()
+                        .unwrap_or(1);
                     let _ = write!(out, "Max L{max_v}; {sim} bound");
                 } else {
                     out.push_str("—");
@@ -657,7 +678,11 @@ pub(super) async fn page(
                 let key = level.to_string();
                 out.push_str("<td>");
                 if let Some(known) = shadow.mysteries_known_by_level.get(&key) {
-                    let max_m = shadow.max_mystery_level_by_level.get(&key).copied().unwrap_or(1);
+                    let max_m = shadow
+                        .max_mystery_level_by_level
+                        .get(&key)
+                        .copied()
+                        .unwrap_or(1);
                     let _ = write!(out, "{known} mysteries (max L{max_m})");
                 } else {
                     out.push_str("—");
@@ -666,9 +691,21 @@ pub(super) async fn page(
             }
             if let Some(tn) = &m.truenaming {
                 let key = level.to_string();
-                let em = tn.evolving_mind_known_by_level.get(&key).copied().unwrap_or(0);
-                let ct = tn.crafted_tool_known_by_level.get(&key).copied().unwrap_or(0);
-                let pm = tn.perfected_map_known_by_level.get(&key).copied().unwrap_or(0);
+                let em = tn
+                    .evolving_mind_known_by_level
+                    .get(&key)
+                    .copied()
+                    .unwrap_or(0);
+                let ct = tn
+                    .crafted_tool_known_by_level
+                    .get(&key)
+                    .copied()
+                    .unwrap_or(0);
+                let pm = tn
+                    .perfected_map_known_by_level
+                    .get(&key)
+                    .copied()
+                    .unwrap_or(0);
                 out.push_str("<td>");
                 if em + ct + pm > 0 {
                     let _ = write!(out, "EM {em} / CT {ct} / PM {pm}");

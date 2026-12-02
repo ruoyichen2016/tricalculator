@@ -139,7 +139,9 @@ fn requirement_label(pre: &Predicate) -> String {
                 excluded.join(", ")
             }
         ),
-        Predicate::SpellcastingLevel { level, scope } => format!("Requires {scope} spell/power grade {level}"),
+        Predicate::SpellcastingLevel { level, scope } => {
+            format!("Requires {scope} spell/power grade {level}")
+        }
         Predicate::SpellType { specs, count } => format!(
             "Cast {count} qualifying spell(s): {}",
             specs
@@ -592,18 +594,44 @@ impl Engine {
             let before = d.build_at(event.level, i).unwrap();
             match &event.action {
                 Acquisition::PoolFeat { name, pool } => {
-                    out.decisions.extend(self.feat_acquisition(&before, name, event.level, history.recorded_through >= event.level));
+                    out.decisions.extend(self.feat_acquisition(
+                        &before,
+                        name,
+                        event.level,
+                        history.recorded_through >= event.level,
+                    ));
                     let after = d.build_at(event.level, i + 1).unwrap();
                     let snapshot = self.evaluate(&after);
-                    let category = self.pack.ability_categories.iter().find(|(id, c)| id.eq_ignore_ascii_case(pool) || c.name.eq_ignore_ascii_case(pool));
+                    let category = self.pack.ability_categories.iter().find(|(id, c)| {
+                        id.eq_ignore_ascii_case(pool) || c.name.eq_ignore_ascii_case(pool)
+                    });
                     let valid = category.is_some_and(|(id, c)| {
-                        c.category.as_deref().is_some_and(|category| category.eq_ignore_ascii_case("FEAT")
-                                || category.eq_ignore_ascii_case("Flaw") && event.level == 1)
-                            && snapshot.ability_pool_usage.get(id).is_some_and(|usage| usage.spent <= usage.pool
-                                && usage.selection_counts.get(name).copied().unwrap_or(0) > 0)
+                        c.category.as_deref().is_some_and(|category| {
+                            category.eq_ignore_ascii_case("FEAT")
+                                || category.eq_ignore_ascii_case("Flaw") && event.level == 1
+                        }) && snapshot.ability_pool_usage.get(id).is_some_and(|usage| {
+                            usage.spent <= usage.pool
+                                && usage.selection_counts.get(name).copied().unwrap_or(0) > 0
+                        })
                     }) && snapshot.diagnostics.is_empty();
-                    out.decisions.push(decision(event.level, name, if valid { DecisionStatus::Satisfied } else { DecisionStatus::Failed },
-                        format!("Restricted bonus pool {pool}: {}", if valid { "capacity and eligibility satisfied".to_string() } else { format!("unavailable or ineligible; {:?}", snapshot.diagnostics) }), None));
+                    out.decisions.push(decision(
+                        event.level,
+                        name,
+                        if valid {
+                            DecisionStatus::Satisfied
+                        } else {
+                            DecisionStatus::Failed
+                        },
+                        format!(
+                            "Restricted bonus pool {pool}: {}",
+                            if valid {
+                                "capacity and eligibility satisfied".to_string()
+                            } else {
+                                format!("unavailable or ineligible; {:?}", snapshot.diagnostics)
+                            }
+                        ),
+                        None,
+                    ));
                 }
                 Acquisition::Feat { name } => out.decisions.extend(self.feat_acquisition(
                     &before,

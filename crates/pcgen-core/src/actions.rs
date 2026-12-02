@@ -1,10 +1,12 @@
 //! Shared turn economy for deterministic replays; spell effect resolution is separate.
 use serde::{Deserialize, Serialize};
-#[derive(Debug,Clone,Default,PartialEq,Eq,Serialize,Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReactiveActions {
-    pub turn:u64,pub own_turn_open:bool,pub swift_used:bool,
-    pub blocked_through_turn:Option<u64>,
-    pub turn_ids:std::collections::BTreeSet<String>,
+    pub turn: u64,
+    pub own_turn_open: bool,
+    pub swift_used: bool,
+    pub blocked_through_turn: Option<u64>,
+    pub turn_ids: std::collections::BTreeSet<String>,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

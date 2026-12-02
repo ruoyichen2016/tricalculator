@@ -47,35 +47,35 @@ pub struct ClassProfile {
     pub source: String,
     pub magic: pcgen_core::magic::ClassMagic,
 }
-#[derive(Debug,Serialize,Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EquipmentCastingProfile {
-    pub source:String,
-    pub arcane_failure_percent:u32,
+    pub source: String,
+    pub arcane_failure_percent: u32,
 }
-#[derive(Debug,Serialize,Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SpellComponentProfile {
-    pub source:String,
-    pub verbal:bool,
-    pub somatic:bool,
-    pub material_or_focus:bool,
+    pub source: String,
+    pub verbal: bool,
+    pub somatic: bool,
+    pub material_or_focus: bool,
 }
-#[derive(Debug,Serialize,Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SpellTargetProfile {
-    pub source:String,
-    pub targeting:pcgen_core::magic::TargetingRule,
+    pub source: String,
+    pub targeting: pcgen_core::magic::TargetingRule,
 }
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RuleModule {
     #[serde(default)]
-    spell_targeting:BTreeMap<String,SpellTargetProfile>,
+    spell_targeting: BTreeMap<String, SpellTargetProfile>,
     #[serde(default)]
-    spell_components:BTreeMap<String,SpellComponentProfile>,
+    spell_components: BTreeMap<String, SpellComponentProfile>,
     #[serde(default)]
-    equipment_casting:BTreeMap<String,EquipmentCastingProfile>,
+    equipment_casting: BTreeMap<String, EquipmentCastingProfile>,
     #[serde(default)]
     skills: Vec<SkillDefinition>,
     #[serde(default)]
@@ -268,9 +268,21 @@ pub fn read_database(path: &Path) -> Result<RuleDatabase, String> {
         merge_unique(&mut db.spell_lists, m.spell_lists, "spell list")?;
         merge_unique(&mut db.class_profiles, m.class_profiles, "class profile")?;
         merge_unique(&mut db.maneuvers, m.maneuvers, "maneuver")?;
-        merge_unique(&mut db.equipment_casting,m.equipment_casting,"equipment casting profile")?;
-        merge_unique(&mut db.spell_components,m.spell_components,"spell component profile")?;
-        merge_unique(&mut db.spell_targeting,m.spell_targeting,"spell targeting profile")?;
+        merge_unique(
+            &mut db.equipment_casting,
+            m.equipment_casting,
+            "equipment casting profile",
+        )?;
+        merge_unique(
+            &mut db.spell_components,
+            m.spell_components,
+            "spell component profile",
+        )?;
+        merge_unique(
+            &mut db.spell_targeting,
+            m.spell_targeting,
+            "spell targeting profile",
+        )?;
         db.rules.extend(m.rules);
         db.spells.extend(m.spells);
         db.skills.extend(m.skills);
@@ -298,11 +310,18 @@ pub(crate) fn compile_database_with_base_loader(
     let base = base_path(path, &db);
     let mut pack = load_base(&base)?;
     merge_unique(&mut pack.maneuvers, db.maneuvers.clone(), "maneuver")?;
-    for (name,profile) in &db.equipment_casting {
-        if profile.arcane_failure_percent>100 || !db.sources.contains_key(&profile.source) {return Err(format!("{name}: equipment casting profile requires a known source and percentage 0–100"));}
-        let item=pack.equipment.values_mut().find(|item|item.name.eq_ignore_ascii_case(name) || item.id.eq_ignore_ascii_case(name))
-            .ok_or_else(||format!("Missing equipment for native casting profile: {name}"))?;
-        item.arcane_failure_percent=Some(profile.arcane_failure_percent);
+    for (name, profile) in &db.equipment_casting {
+        if profile.arcane_failure_percent > 100 || !db.sources.contains_key(&profile.source) {
+            return Err(format!(
+                "{name}: equipment casting profile requires a known source and percentage 0–100"
+            ));
+        }
+        let item = pack
+            .equipment
+            .values_mut()
+            .find(|item| item.name.eq_ignore_ascii_case(name) || item.id.eq_ignore_ascii_case(name))
+            .ok_or_else(|| format!("Missing equipment for native casting profile: {name}"))?;
+        item.arcane_failure_percent = Some(profile.arcane_failure_percent);
     }
     for skill in &db.skills {
         if pack.skills.values().any(|s| {
@@ -342,21 +361,41 @@ pub(crate) fn compile_database_with_base_loader(
         spell.profile.somatic = somatic;
         spell.profile.xp_cost = xp_cost;
     }
-    for (name,profile) in &db.spell_targeting {
-        if !db.sources.contains_key(&profile.source) {return Err(format!("{name}: unknown spell targeting source {}",profile.source));}
-        let spell=pack.spells.values_mut().find(|spell|spell.name.eq_ignore_ascii_case(name) || spell.id.eq_ignore_ascii_case(name))
-            .ok_or_else(||format!("Missing spell for targeting profile: {name}"))?;
-        spell.profile.targeting=Some(profile.targeting.clone());
+    for (name, profile) in &db.spell_targeting {
+        if !db.sources.contains_key(&profile.source) {
+            return Err(format!(
+                "{name}: unknown spell targeting source {}",
+                profile.source
+            ));
+        }
+        let spell = pack
+            .spells
+            .values_mut()
+            .find(|spell| {
+                spell.name.eq_ignore_ascii_case(name) || spell.id.eq_ignore_ascii_case(name)
+            })
+            .ok_or_else(|| format!("Missing spell for targeting profile: {name}"))?;
+        spell.profile.targeting = Some(profile.targeting.clone());
     }
     // Apply source-backed component facts after complete effect profiles, so
     // adding components cannot erase damage, range or other execution metadata.
-    for (name,components) in &db.spell_components {
-        if !db.sources.contains_key(&components.source) {return Err(format!("{name}: unknown spell component source {}",components.source));}
-        let spell=pack.spells.values_mut().find(|spell|spell.name.eq_ignore_ascii_case(name) || spell.id.eq_ignore_ascii_case(name))
-            .ok_or_else(||format!("Missing spell for component profile: {name}"))?;
-        spell.profile.verbal=Some(components.verbal);
-        spell.profile.somatic=Some(components.somatic);
-        spell.profile.material_or_focus=Some(components.material_or_focus);
+    for (name, components) in &db.spell_components {
+        if !db.sources.contains_key(&components.source) {
+            return Err(format!(
+                "{name}: unknown spell component source {}",
+                components.source
+            ));
+        }
+        let spell = pack
+            .spells
+            .values_mut()
+            .find(|spell| {
+                spell.name.eq_ignore_ascii_case(name) || spell.id.eq_ignore_ascii_case(name)
+            })
+            .ok_or_else(|| format!("Missing spell for component profile: {name}"))?;
+        spell.profile.verbal = Some(components.verbal);
+        spell.profile.somatic = Some(components.somatic);
+        spell.profile.material_or_focus = Some(components.material_or_focus);
     }
     pack.ability_categories
         .entry("feat".into())
@@ -380,7 +419,12 @@ pub(crate) fn compile_database_with_base_loader(
             NativeMechanics::Class { .. } => "class",
             NativeMechanics::Feat { .. } => "feat",
         };
-        let id = EntityId::new(&db.ruleset, &rule.source, kind, rule.identity_key.as_deref().unwrap_or(&rule.key));
+        let id = EntityId::new(
+            &db.ruleset,
+            &rule.source,
+            kind,
+            rule.identity_key.as_deref().unwrap_or(&rule.key),
+        );
         if rule.id != id.as_string() {
             return Err(format!("{}: expected source-qualified id {id}", rule.id));
         }
