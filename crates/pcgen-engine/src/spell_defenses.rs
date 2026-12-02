@@ -823,33 +823,24 @@ impl Engine {
             let die = r
                 .save_roll
                 .ok_or("Saving throw d20 required (or explicitly waive)")?;
-            let psychic_aura =
-                self.divine_mind_effect_save_bonus(d, &r.target, &cast.spell, rule.save)?;
-            if psychic_aura > 0 {
-                facts.push(format!("Life/Mental Power psychic aura: conditional +{psychic_aura} from native death/mind-affecting classification; excluded from unconditional entered saves."));
+            // Unconditional part: the same `save_bonus` every other save path
+            // uses (recorded save, conditions, curses, morale, familiar
+            // resistance, Divine Grace / Time deltas, knight code, contexts).
+            // Conditional part: the shared spell-source adjustments.
+            let adj = self.spell_save_adjustments(d, &r.target, &cast, rule.save)?;
+            if adj.psychic_aura > 0 {
+                facts.push(format!("Life/Mental Power psychic aura: conditional +{} from native death/mind-affecting classification; excluded from unconditional entered saves.", adj.psychic_aura));
             }
-            let class_bonus = psychic_aura
-                + self.class_spell_save_bonus(d, &r.target, &cast.spell, rule.save)?
-                + self.spellgrace_save_delta(d, &r.target, &cast.origin, rule.save)?
-                + self.hexblade_arcane_resistance(d, &r.target, rule.save)?
-                + self.wu_jen_mastery_save_delta(
-                    d,
-                    &r.target,
-                    &cast.spell,
-                    &cast.origin,
-                    rule.save,
-                )?;
-            let nature_bonus =
-                self.resist_natures_lure_bonus(d, &r.target, &cast.origin, rule.save)?;
-            if nature_bonus != 0 {
+            if adj.natures_lure != 0 {
                 facts.push(format!(
-                    "Resist Nature's Lure +{nature_bonus} against a fey spell-like ability"
+                    "Resist Nature's Lure +{} against a fey spell-like ability",
+                    adj.natures_lure
                 ));
             }
-
-            if class_bonus != 0 {
+            if adj.class_bonus() != 0 {
                 facts.push(format!(
-                    "Conditional class save bonus +{class_bonus} against {}",
+                    "Conditional class save bonus +{} against {}",
+                    adj.class_bonus(),
                     cast.spell
                 ));
             }
@@ -863,67 +854,29 @@ impl Engine {
                     "Trap sense +{trap_bonus} on Reflex against this trap"
                 ));
             }
-            let courage_bonus =
-                self.courage_spell_save_bonus(d, &r.target, &cast.spell, rule.save)?;
-            let devotion_bonus =
-                self.companion_spell_save_bonus(d, &r.target, &cast.spell, rule.save)?;
-            if devotion_bonus > 0 {
+            if adj.devotion > 0 {
                 facts.push(format!(
-                    "Companion Devotion: additional morale save bonus +{devotion_bonus}"
+                    "Companion Devotion: additional morale save bonus +{}",
+                    adj.devotion
                 ));
             }
-            if courage_bonus > 0 {
+            if adj.courage > 0 {
                 facts.push(format!(
-                    "Courage sources: additional morale save bonus +{courage_bonus}"
+                    "Courage sources: additional morale save bonus +{}",
+                    adj.courage
                 ));
             }
-            let spirit_resistance =
-                self.spirit_blessing_save_delta(d, &r.target, rule.save, cast.caster_spirit)?;
-            let alignment_resistance =
-                crate::divine_mind::alignment_save_delta(d, &r.target, source, rule.save)?;
-            if alignment_resistance > 0 {
-                facts.push(format!("Law/Chaos psychic aura: source creature {source}; resistance increase +{alignment_resistance}, competing with other resistance increases."));
+            if adj.alignment_resistance > 0 {
+                facts.push(format!("Law/Chaos psychic aura: source creature {source}; resistance increase +{}, competing with other resistance increases.", adj.alignment_resistance));
             }
-            let resistance_bonus =
-                crate::augment_familiar::resistance_delta(d, &r.target, rule.save)?
-                    .max(spirit_resistance)
-                    .max(alignment_resistance);
-            if spirit_resistance > 0 {
-                facts.push(format!("Blessing of the Spirits: source is a spirit; resistance increase +{spirit_resistance}, taking the highest eligible resistance increase rather than stacking it."));
+            if adj.spirit_resistance > 0 {
+                facts.push(format!("Blessing of the Spirits: source is a spirit; resistance increase +{}, taking the highest eligible resistance increase rather than stacking it.", adj.spirit_resistance));
             }
-            let bonus = courage_bonus.max(devotion_bonus)
-                + nature_bonus
-                + resistance_bonus
-                + trap_bonus
-                + class_bonus
-                + match rule.save {
-                    SaveKind::Fortitude => defense.fortitude,
-                    SaveKind::Reflex => defense.reflex,
-                    SaveKind::Will => defense.will,
-                    SaveKind::None => unreachable!(),
-                }
-                - if ["shaken", "frightened", "panicked"]
-                    .iter()
-                    .any(|name| crate::combat::condition(&d.class_play, &r.target, name))
-                {
-                    2
-                } else {
-                    0
-                }
-                - if crate::combat::condition(&d.class_play, &r.target, "sickened") {
-                    2
-                } else {
-                    0
-                }
-                + crate::necromancy::save_delta(
-                    effective_state,
-                    &r.target,
-                    match rule.save {
-                        SaveKind::Fortitude => "CON",
-                        SaveKind::Reflex => "DEX",
-                        _ => "WIS",
-                    },
-                )?;
+            let bonus = self
+                .effective_save_bonus(d, &r.target, rule.save)?
+                .checked_add(adj.over_save_bonus()?)
+                .and_then(|n| n.checked_add(trap_bonus))
+                .ok_or("Spell save bonus overflow")?;
             let fate_event = format!("spell:{casting}:{}:{event_key}", cast.round);
             let fate = self.consume_divine_mind_fate(
                 d,
@@ -936,7 +889,7 @@ impl Engine {
                 Some(rule.save),
                 &mut facts,
             )?;
-            let bonus = bonus + crate::feature_resolution::knight_code_delta(d, &r.target) + fate;
+            let bonus = bonus.checked_add(fate).ok_or("Spell save bonus overflow")?;
             let original_saved = crate::feature_resolution::saving_throw_succeeds(
                 d,
                 &r.target,

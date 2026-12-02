@@ -2171,6 +2171,65 @@ fn core_trap_reflex_bonus_and_trap_spell_resistance() {
     );
 }
 
+/// Spell saves use the same unconditional save total as every other save
+/// path.  The spell resolver used to rebuild it by hand and missed effects
+/// that apply to all saves, such as an active Hexblade curse.
+#[test]
+#[cfg_attr(
+    not(pcgen_testdata),
+    ignore = "requires ../raw/pcgen-master PCGen data"
+)]
+fn spell_saves_include_all_save_penalties_like_other_save_paths() {
+    use pcgen_core::class_play::*;
+    let e = engine();
+    let reflex_bonus = |cursed: bool| -> i32 {
+        let mut d = character("Barbarian", 3);
+        scene(&mut d);
+        d.class_play
+            .protections
+            .insert("self".into(), Protections::default());
+        if cursed {
+            d.class_play
+                .hexblade_curses
+                .push(pcgen_core::hexblade::HexbladeCurse {
+                    target: "self".into(),
+                    penalty: 2,
+                    dc: 15,
+                    expires: d.class_play.encounter.seconds + 60,
+                });
+        }
+        let mut state = d.class_play.clone();
+        let key = e
+            .record_spell_effect(&d, &mut state, "Fireball", 3, 11, None, false, &[])
+            .unwrap();
+        state.cast_effects.get_mut(&key).unwrap().hit_point_damage = Some(false);
+        d.class_play = state;
+        let result = e
+            .resolve_spell_defenses(
+                &d,
+                &key,
+                &DefenseRequest {
+                    target: "self".into(),
+                    save_roll: Some(10),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let fact = result
+            .facts
+            .iter()
+            .find(|f| f.starts_with("Reflex: d20 10 + "))
+            .unwrap_or_else(|| panic!("{:?}", result.facts));
+        fact.trim_start_matches("Reflex: d20 10 + ")
+            .split(' ')
+            .next()
+            .unwrap()
+            .parse()
+            .unwrap()
+    };
+    assert_eq!(reflex_bonus(true), reflex_bonus(false) - 2);
+}
+
 #[test]
 #[cfg_attr(
     not(pcgen_testdata),

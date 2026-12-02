@@ -405,31 +405,21 @@ impl Engine {
             }
             return crate::feature_resolution::finish(state,true,vec!["The source's ongoing self condition has already ended; close the unused delayed enchantment retry without a new save or effect rollback.".into()]);
         }
-        let familiar_resistance = crate::augment_familiar::resistance_delta(d, "self", retry.save)?;
-        let spirit_resistance =
-            self.spirit_blessing_save_delta(d, "self", retry.save, cast.caster_spirit)?;
-        let source = cast.caster_actor.as_deref().unwrap_or(match &cast.origin {
-            pcgen_core::class_play::EffectOrigin::Spell => "self",
-            pcgen_core::class_play::EffectOrigin::SpellLike { actor_id, .. } => actor_id.as_str(),
-        });
-        let alignment_resistance =
-            crate::divine_mind::alignment_save_delta(d, "self", source, retry.save)?;
-        let psychic_aura =
-            self.divine_mind_effect_save_bonus(d, "self", &cast.spell, retry.save)?;
-        let courage = self.courage_spell_save_bonus(d, "self", &cast.spell, retry.save)?;
-        let devotion = self.companion_spell_save_bonus(d, "self", &cast.spell, retry.save)?;
-        let bonus = self.effective_save_bonus(d, "self", retry.save)?
-            + spirit_resistance
-                .max(familiar_resistance)
-                .max(alignment_resistance)
-            - familiar_resistance
-            + psychic_aura
-            + self.spellgrace_save_delta(d, "self", &cast.origin, retry.save)?
-            + self.hexblade_arcane_resistance(d, "self", retry.save)?
-            + self.wu_jen_mastery_save_delta(d, "self", &cast.spell, &cast.origin, retry.save)?
-            + self.class_spell_save_bonus(d, "self", &cast.spell, retry.save)?
-            + self.resist_natures_lure_bonus(d, "self", &cast.origin, retry.save)?
-            + courage.max(devotion);
+        let adj = self.spell_save_adjustments(d, "self", cast, retry.save)?;
+        let source = crate::spell_saves::spell_source_actor(cast);
+        let crate::spell_saves::SpellSaveAdjustments {
+            familiar_resistance,
+            spirit_resistance,
+            alignment_resistance,
+            psychic_aura,
+            courage,
+            devotion,
+            ..
+        } = adj;
+        let bonus = self
+            .effective_save_bonus(d, "self", retry.save)?
+            .checked_add(adj.over_save_bonus()?)
+            .ok_or("Delayed save bonus overflow")?;
         let performance = self.countersong_save_total(d, "self", &cast.spell);
         let save_result = |die| {
             let success = crate::feature_resolution::saving_throw_succeeds(

@@ -122,6 +122,7 @@ pub mod item_casting;
 mod encounter_health;
 pub mod feature_resolution;
 pub mod spell_defenses;
+mod spell_saves;
 
 pub mod necromancy;
 

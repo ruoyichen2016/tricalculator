@@ -1449,69 +1449,30 @@ impl Engine {
         {
             return Err("Resolve this recipient's original stench casting SR check before its Fortitude save".into());
         }
-        let spellgrace = self.spellgrace_save_delta(
-            &input,
-            &e.target,
-            &casting.origin,
-            pcgen_core::magic::SaveKind::Fortitude,
-        )?;
-        let arcane_resistance = self.hexblade_arcane_resistance(
-            &input,
-            &e.target,
-            pcgen_core::magic::SaveKind::Fortitude,
-        )?;
-        let natures_lure = self.resist_natures_lure_bonus(
-            &input,
-            &e.target,
-            &casting.origin,
-            pcgen_core::magic::SaveKind::Fortitude,
-        )?;
-        let elemental_mastery = self.wu_jen_mastery_save_delta(
-            &input,
-            &e.target,
-            &casting.spell,
-            &casting.origin,
-            pcgen_core::magic::SaveKind::Fortitude,
-        )?;
         // Source traits belong to the original caster, never the paralyzed
         // creature emitting the odor or a later recipient of a stolen effect.
-        let source_actor = casting
-            .caster_actor
-            .clone()
-            .unwrap_or_else(|| "self".into());
-        let spirit_resistance = self.spirit_blessing_save_delta(
+        let adj = self.spell_save_adjustments(
             &input,
             &e.target,
-            pcgen_core::magic::SaveKind::Fortitude,
-            casting.caster_spirit,
-        )?;
-        let alignment_resistance = crate::divine_mind::alignment_save_delta(
-            &input,
-            &e.target,
-            &source_actor,
+            &casting,
             pcgen_core::magic::SaveKind::Fortitude,
         )?;
-        let familiar_resistance = crate::augment_familiar::resistance_delta(
-            &input,
-            &e.target,
-            pcgen_core::magic::SaveKind::Fortitude,
-        )?;
-        let resistance = spirit_resistance
-            .max(alignment_resistance)
-            .max(familiar_resistance);
-        let psychic_aura = self.divine_mind_effect_save_bonus(
-            &input,
-            &e.target,
-            &casting.spell,
-            pcgen_core::magic::SaveKind::Fortitude,
-        )?;
-        let conditional = spellgrace
-            .checked_add(arcane_resistance)
-            .and_then(|n| n.checked_add(natures_lure))
-            .and_then(|n| n.checked_add(elemental_mastery))
-            .and_then(|n| n.checked_add(resistance))
-            .and_then(|n| n.checked_add(psychic_aura))
-            .ok_or("Stench conditional save bonus overflow")?;
+        let source_actor = crate::spell_saves::spell_source_actor(&casting).to_string();
+        let crate::spell_saves::SpellSaveAdjustments {
+            spellgrace,
+            arcane_resistance,
+            natures_lure,
+            elemental_mastery,
+            spirit_resistance,
+            alignment_resistance,
+            familiar_resistance,
+            psychic_aura,
+            ..
+        } = adj;
+        let resistance = adj.resistance();
+        // `effective_save` below already adds familiar resistance and the
+        // unconditional morale component, so only the excess is added here.
+        let conditional = adj.over_save_bonus()?;
         if conditional != 0 {
             let defense = input
                 .class_play
@@ -1523,7 +1484,14 @@ impl Engine {
                 .checked_add(conditional)
                 .ok_or("Stench conditional Fortitude overflow")?;
             facts.push(format!("Stench source-dependent class save adjustments: Spellgrace {spellgrace:+}, Arcane Resistance {arcane_resistance:+}, Resist Nature's Lure {natures_lure:+}, Elemental Mastery {elemental_mastery:+}. Competence deltas use the same original context before applying the combined adjustment."));
-            facts.push(format!("Stench original-source defenses: caster {source_actor}; spirit resistance delta {spirit_resistance:+}, Law/Chaos resistance delta {alignment_resistance:+}, familiar resistance delta {familiar_resistance:+}; highest resistance delta {resistance:+}, classified psychic aura adjustment {psychic_aura:+}."));
+            facts.push(format!("Stench original-source defenses: caster {source_actor}; spirit resistance delta {spirit_resistance:+}, Law/Chaos resistance delta {alignment_resistance:+}, familiar resistance delta {familiar_resistance:+}; highest resistance delta {resistance:+} (familiar part already in the recorded save), classified psychic aura adjustment {psychic_aura:+}."));
+            if adj.class_spell != 0 || adj.morale() != 0 {
+                facts.push(format!(
+                    "Stench conditional class/morale adjustments: class spell defense {:+}, additional morale {:+}.",
+                    adj.class_spell,
+                    adj.morale()
+                ));
+            }
         }
         let saved = self.effective_save(
             &input,
