@@ -1,0 +1,797 @@
+use anyhow::{bail, Context, Result};
+use clap::{Args, Parser, Subcommand, ValueEnum};
+use pcgen_builder::CreateSpell;
+use pcgen_output::OutputFormat;
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+/// Rule-source selection for commands that always require a real rule pack
+/// (no built-in demo engine fallback).
+#[derive(Debug, Args)]
+pub(crate) struct PackSourceArgs {
+    /// Path to a `.pcc` campaign or RAW `.toml` rule profile.
+    #[arg(long, conflicts_with = "rule_profile")]
+    pub(crate) pcc: Option<PathBuf>,
+    /// Built-in RAW rule profile (`wotc_official`, `wotc_canonical_35e`, `bahamut_inclusive`)
+    /// or path to a `.toml` / `.pcc` rule source.
+    #[arg(long = "rule-profile", alias = "profile", conflicts_with = "pcc")]
+    pub(crate) rule_profile: Option<String>,
+}
+
+/// Rule-source selection for evaluation and export commands.
+///
+/// Defaults to the self-contained RAW TOML profile (`data/profiles/wotc_official.toml`).
+/// Never silently falls back to the built-in 2-class demo engine; pass `--demo`
+/// explicitly to evaluate with the demo engine.
+#[derive(Debug, Args)]
+pub(crate) struct EvalRuleSourceArgs {
+    /// Path to a `.pcc` campaign or RAW `.toml` rule profile.
+    #[arg(long, conflicts_with_all = ["rule_profile", "demo"])]
+    pub(crate) pcc: Option<PathBuf>,
+    /// Built-in RAW rule profile (`wotc_official`, `wotc_canonical_35e`, `bahamut_inclusive`)
+    /// or path to a `.toml` / `.pcc` rule source.
+    #[arg(long = "rule-profile", alias = "profile", conflicts_with_all = ["pcc", "demo"])]
+    pub(crate) rule_profile: Option<String>,
+    /// Explicitly evaluate with the built-in 2-class demo engine (Fighter/Wizard only).
+    #[arg(long, conflicts_with_all = ["pcc", "rule_profile"])]
+    pub(crate) demo: bool,
+}
+
+/// Output format for subcommands that render either plain text or JSON.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub(crate) enum TextOrJsonFormat {
+    #[value(alias = "txt", alias = "plain")]
+    Text,
+    Json,
+}
+
+/// Output format for character-sheet evaluation and export subcommands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub(crate) enum CliOutputFormat {
+    #[value(alias = "txt", alias = "plain")]
+    Text,
+    #[value(alias = "md")]
+    Markdown,
+    Csv,
+    Json,
+    #[value(alias = "htm")]
+    Html,
+}
+
+impl From<CliOutputFormat> for OutputFormat {
+    fn from(value: CliOutputFormat) -> Self {
+        match value {
+            CliOutputFormat::Text => OutputFormat::Text,
+            CliOutputFormat::Markdown => OutputFormat::Markdown,
+            CliOutputFormat::Csv => OutputFormat::Csv,
+            CliOutputFormat::Json => OutputFormat::Json,
+            CliOutputFormat::Html => OutputFormat::Html,
+        }
+    }
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct ImportReportArgs {
+    pub(crate) pcc: PathBuf,
+    #[arg(long)]
+    pub(crate) json: bool,
+    /// Print the unsupported/legacy tag histograms instead of the summary.
+    #[arg(long)]
+    pub(crate) histogram: bool,
+    /// How many tags to show in the histogram (0 = all).
+    #[arg(long, default_value_t = 0)]
+    pub(crate) top: usize,
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct ListTemplatesArgs {
+    #[arg(long)]
+    pub(crate) pcc: PathBuf,
+    /// Case-insensitive substring filter on template id or name.
+    #[arg(long)]
+    pub(crate) search: Option<String>,
+    /// Only templates carrying this type tag (case-insensitive); repeatable.
+    #[arg(long = "type-tag")]
+    pub(crate) type_tags: Vec<String>,
+    /// Include CR / hit die / level adjustments / tags in the text output.
+    #[arg(long)]
+    pub(crate) with_details: bool,
+    #[arg(long, value_enum, ignore_case = true, default_value_t = TextOrJsonFormat::Text)]
+    pub(crate) format: TextOrJsonFormat,
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct ListVariantsArgs {
+    #[arg(long)]
+    pub(crate) pcc: PathBuf,
+    /// Case-insensitive substring filter on variant id or name.
+    #[arg(long)]
+    pub(crate) search: Option<String>,
+    /// Only variants applying to this class (case-insensitive).
+    #[arg(long = "class")]
+    pub(crate) class_id: Option<String>,
+    #[arg(long, value_enum, ignore_case = true, default_value_t = TextOrJsonFormat::Text)]
+    pub(crate) format: TextOrJsonFormat,
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct RecalculateArgs {
+    #[command(flatten)]
+    pub(crate) rules: PackSourceArgs,
+    pub(crate) pcg: PathBuf,
+    #[arg(long)]
+    pub(crate) summary: bool,
+    #[arg(long, value_enum, ignore_case = true, default_value_t = CliOutputFormat::Json)]
+    pub(crate) format: CliOutputFormat,
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct CreateArgs {
+    #[command(flatten)]
+    pub(crate) rules: PackSourceArgs,
+    #[arg(long)]
+    pub(crate) name: String,
+    #[arg(long)]
+    pub(crate) race: String,
+    #[arg(long = "class")]
+    pub(crate) class_id: String,
+    #[arg(long, default_value_t = 1)]
+    pub(crate) level: u32,
+    #[arg(long, default_value = "")]
+    pub(crate) alignment: String,
+    /// Apply a creature template by id or name; repeat per template.
+    #[arg(long = "template")]
+    pub(crate) templates: Vec<String>,
+    /// Stat assignment, e.g. `STR=14`; repeat per ability.
+    #[arg(long = "stat")]
+    pub(crate) stats: Vec<String>,
+    /// Validate stats against the 3.5e DMG point-buy budget.
+    #[arg(long)]
+    pub(crate) point_buy: Option<u32>,
+    /// Skill ranks, e.g. `Climb=4`; repeat per skill.
+    #[arg(long = "skill")]
+    pub(crate) skills: Vec<String>,
+    /// Ability selection, e.g. `FEAT=Power Attack`.
+    #[arg(long = "ability")]
+    pub(crate) abilities: Vec<String>,
+    /// Spell selection, e.g. `Magic Missile` or `Magic Missile=1`.
+    #[arg(long = "spell", value_parser = parse_spell_arg)]
+    pub(crate) spells: Vec<CreateSpell>,
+    #[arg(long = "equipment")]
+    pub(crate) equipment: Vec<String>,
+    /// Starting gold budget; equipment cost must fit.
+    #[arg(long)]
+    pub(crate) equipment_budget: Option<f64>,
+    /// Use the class's deterministic average starting gold as budget.
+    #[arg(long)]
+    pub(crate) starting_gold: bool,
+    #[arg(long)]
+    pub(crate) deity: Option<String>,
+    #[arg(long = "domain")]
+    pub(crate) domains: Vec<String>,
+    #[arg(long, value_enum, ignore_case = true, default_value_t = CliOutputFormat::Json)]
+    pub(crate) format: CliOutputFormat,
+    /// Write a native save envelope instead of printing the snapshot.
+    #[arg(long)]
+    pub(crate) out: Option<PathBuf>,
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct LevelUpArgs {
+    /// Native save envelope JSON written by `pcgen create`.
+    pub(crate) draft: PathBuf,
+    #[command(flatten)]
+    pub(crate) rules: PackSourceArgs,
+    #[arg(long = "class")]
+    pub(crate) class_id: String,
+    /// Explicit HP gained; when omitted, use the class HD average.
+    #[arg(long)]
+    pub(crate) hp: Option<i32>,
+    #[arg(long = "skill")]
+    pub(crate) skills: Vec<String>,
+    #[arg(long = "ability")]
+    pub(crate) abilities: Vec<String>,
+    #[arg(long = "spell", value_parser = parse_spell_arg)]
+    pub(crate) spells: Vec<CreateSpell>,
+    /// Apply an additional creature template by id or name; repeat per template.
+    #[arg(long = "template")]
+    pub(crate) templates: Vec<String>,
+    /// Replace the template list with `--template` instead of appending.
+    #[arg(long)]
+    pub(crate) replace_templates: bool,
+    /// Archetype / alternate ability variant id applied to this level.
+    #[arg(long)]
+    pub(crate) archetype: Option<String>,
+    /// Substitution-level variant id applied to this level.
+    #[arg(long)]
+    pub(crate) substitution_level: Option<String>,
+    /// Subclass / specialty selection applied to this level.
+    #[arg(long)]
+    pub(crate) subclass: Option<String>,
+    /// Extra Gestalt/multiclass lane, e.g. `--lane Wizard`; repeatable.
+    #[arg(long = "lane")]
+    pub(crate) lanes: Vec<String>,
+    /// HP gained for the matching `--lane` (same order); repeatable.
+    #[arg(long = "lane-hp")]
+    pub(crate) lane_hp: Vec<i32>,
+    /// Archetype id for the matching `--lane` (same order); repeatable.
+    #[arg(long = "lane-archetype")]
+    pub(crate) lane_archetype: Vec<String>,
+    /// Substitution-level variant id for the matching `--lane`; repeatable.
+    #[arg(long = "lane-substitution")]
+    pub(crate) lane_substitution: Vec<String>,
+    /// Subclass selection for the matching `--lane`; repeatable.
+    #[arg(long = "lane-subclass")]
+    pub(crate) lane_subclass: Vec<String>,
+    /// Print the resulting snapshot without writing the save.
+    #[arg(long)]
+    pub(crate) preview: bool,
+    /// Write the updated envelope here; otherwise print JSON to stdout.
+    #[arg(long)]
+    pub(crate) out: Option<PathBuf>,
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct ImportBundleArgs {
+    /// Bundle JSON file written by `export-all`.
+    pub(crate) bundle: PathBuf,
+    /// Directory to write `<id>.json` saves into.
+    pub(crate) dir: PathBuf,
+    /// Only import characters matching this `.pcc` or `.toml` rule source's fingerprint.
+    #[arg(long, conflicts_with = "rule_profile")]
+    pub(crate) pcc: Option<PathBuf>,
+    /// Only import characters matching this built-in rule profile or `.toml` path's fingerprint.
+    #[arg(long = "rule-profile", alias = "profile", conflicts_with = "pcc")]
+    pub(crate) rule_profile: Option<String>,
+    /// Print the fingerprint groups in the bundle instead of importing.
+    #[arg(long)]
+    pub(crate) list_groups: bool,
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct DeleteArgs {
+    /// Directory holding `<id>.json` character saves.
+    pub(crate) dir: PathBuf,
+    /// Character id to delete; repeatable.
+    #[arg(long = "id")]
+    pub(crate) ids: Vec<String>,
+    /// Delete every character in the directory.
+    #[arg(long)]
+    pub(crate) all: bool,
+    /// List what would be deleted without removing anything.
+    #[arg(long)]
+    pub(crate) dry_run: bool,
+}
+
+#[derive(Debug, Parser)]
+#[command(name = "pcgen", version, about = "PCGen-Rust character engine")]
+pub(crate) struct Cli {
+    #[command(subcommand)]
+    pub(crate) command: Command,
+}
+
+/// CLI subcommands.
+///
+/// The `Create` variant is much larger than the others, but this is a one-shot
+/// argv DTO, so the stack footprint does not matter; boxing the fields would
+/// only make the clap derive less readable.
+#[allow(clippy::large_enum_variant)]
+#[derive(Debug, Subcommand)]
+pub(crate) enum Command {
+    /// Render a built-in 2-class Gestalt demo snapshot (Fighter/Wizard only).
+    Demo,
+    /// Write a `.pcc` campaign to a normalised pack directory (build step).
+    ///
+    /// This is the expensive half: it interprets the PCGen data once and
+    /// persists the result.  `pack-info` then loads that directory without
+    /// interpreting any PCGen text.
+    Transpile {
+        #[arg(long)]
+        pcc: PathBuf,
+        /// Directory to write the pack into.
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Load a persisted pack directory and report what it holds.
+    PackInfo {
+        #[arg(long)]
+        pack: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Load a real `.pcc` graph and print raw import coverage.
+    ImportReport(ImportReportArgs),
+    /// List creature templates available in a `.pcc` campaign.
+    ListTemplates(ListTemplatesArgs),
+    /// List archetype / substitution variants and whether their `REPLACES`
+    /// targets actually resolve against the class's own feature lines.
+    ListVariants(ListVariantsArgs),
+    /// Parse a `.pcg` file into draft JSON.
+    ParsePcg {
+        pcg: PathBuf,
+        #[arg(long, value_enum, ignore_case = true, default_value_t = TextOrJsonFormat::Json)]
+        format: TextOrJsonFormat,
+    },
+    /// Recalculate a `.pcg` against a rule pack (defaults to `data/profiles/wotc_official.toml`).
+    Recalculate(RecalculateArgs),
+    /// Export a `.pcg` character to text, Markdown, CSV, JSON, or HTML
+    /// (defaults to `data/profiles/wotc_official.toml`; pass `--demo` explicitly for the built-in demo engine).
+    Export {
+        pcg: PathBuf,
+        #[command(flatten)]
+        rules: EvalRuleSourceArgs,
+        #[arg(long, value_enum, ignore_case = true, default_value_t = CliOutputFormat::Text)]
+        format: CliOutputFormat,
+    },
+    /// Evaluate a draft `.pcg` file against a rule pack
+    /// (defaults to `data/profiles/wotc_official.toml`; pass `--demo` explicitly for the built-in demo engine).
+    EvaluatePcg {
+        pcg: PathBuf,
+        #[command(flatten)]
+        rules: EvalRuleSourceArgs,
+        #[arg(long, value_enum, ignore_case = true, default_value_t = TextOrJsonFormat::Text)]
+        format: TextOrJsonFormat,
+    },
+    /// Evaluate a CharacterDraft JSON file against a rule pack
+    /// (defaults to `data/profiles/wotc_official.toml`; pass `--demo` explicitly for the built-in demo engine).
+    Evaluate {
+        draft: PathBuf,
+        #[command(flatten)]
+        rules: EvalRuleSourceArgs,
+        #[arg(long, value_enum, ignore_case = true, default_value_t = TextOrJsonFormat::Text)]
+        format: TextOrJsonFormat,
+    },
+    /// Create a new character and optionally write a native save envelope
+    /// (defaults to `data/profiles/wotc_official.toml`).
+    Create(CreateArgs),
+    /// Apply one level to a native save envelope
+    /// (defaults to `data/profiles/wotc_official.toml`).
+    LevelUp(LevelUpArgs),
+    /// Restore the version of a native character saved before its last write.
+    Undo {
+        /// Native save envelope JSON (id is read from the character).
+        draft: PathBuf,
+        /// Print the restored envelope instead of writing it back.
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Re-apply the most recently undone version of a native character.
+    Redo {
+        /// Native save envelope JSON (id is read from the character).
+        draft: PathBuf,
+        /// Print the re-applied envelope instead of writing it back.
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// List the saved revisions available to `undo` / `redo`.
+    History {
+        /// Native save envelope JSON (id is read from the character).
+        draft: PathBuf,
+        #[arg(long, value_enum, ignore_case = true, default_value_t = TextOrJsonFormat::Text)]
+        format: TextOrJsonFormat,
+    },
+    /// Bundle every native character under a directory into one JSON file.
+    ExportAll {
+        /// Directory holding `<id>.json` character saves.
+        dir: PathBuf,
+        /// Bundle path to write (defaults to stdout).
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+    /// Import a character bundle produced by `export-all`.
+    ImportBundle(ImportBundleArgs),
+    /// Delete one or more native characters from a directory.
+    Delete(DeleteArgs),
+}
+
+pub(crate) fn parse_pairs(values: &[String]) -> Result<BTreeMap<String, i32>> {
+    let mut out = BTreeMap::new();
+    for value in values {
+        let Some((key, raw)) = value.split_once('=') else {
+            bail!("expected KEY=VALUE, got {value:?}");
+        };
+        let key = key.trim().to_ascii_uppercase();
+        if key.is_empty() {
+            bail!("empty stat key in {value:?}");
+        }
+        let score: i32 = raw
+            .trim()
+            .parse()
+            .with_context(|| format!("invalid stat value in {value:?}"))?;
+        out.insert(key, score);
+    }
+    Ok(out)
+}
+
+pub(crate) fn parse_skill_pairs(values: &[String]) -> Result<BTreeMap<String, f64>> {
+    let mut out = BTreeMap::new();
+    for value in values {
+        let Some((key, raw)) = value.split_once('=') else {
+            bail!("expected SKILL=RANKS, got {value:?}");
+        };
+        let key = key.trim();
+        if key.is_empty() {
+            bail!("empty skill name in {value:?}");
+        }
+        let ranks: f64 = raw
+            .trim()
+            .parse()
+            .with_context(|| format!("invalid skill rank in {value:?}"))?;
+        if !ranks.is_finite() || ranks < 0.0 {
+            bail!("invalid skill rank in {value:?}");
+        }
+        out.insert(key.to_string(), ranks);
+    }
+    Ok(out)
+}
+
+pub(crate) fn parse_key_value_pairs(values: &[String]) -> Result<Vec<(String, String)>> {
+    let mut out = Vec::new();
+    for value in values {
+        let Some((key, raw)) = value.split_once('=') else {
+            bail!("expected CATEGORY=KEY, got {value:?}");
+        };
+        if key.trim().is_empty() || raw.trim().is_empty() {
+            bail!("empty category or key in {value:?}");
+        }
+        out.push((key.trim().to_string(), raw.trim().to_string()));
+    }
+    Ok(out)
+}
+
+pub(crate) fn parse_spell_arg(value: &str) -> Result<CreateSpell> {
+    let (name, level) = match value.split_once('=') {
+        Some((name, raw)) => {
+            let parsed = raw
+                .trim()
+                .parse::<u32>()
+                .with_context(|| format!("invalid spell level in {value:?}"))?;
+            (name.trim(), parsed)
+        }
+        None => (value.trim(), 0),
+    };
+    if name.is_empty() {
+        bail!("empty spell name in {value:?}");
+    }
+    Ok(CreateSpell {
+        name: name.to_string(),
+        level,
+        times_memorized: 1,
+        book: None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_spell_arg_validates_level_and_name() {
+        let leveled = parse_spell_arg("Fireball=3").unwrap();
+        assert_eq!(leveled.name, "Fireball");
+        assert_eq!(leveled.level, 3);
+
+        let cantrip = parse_spell_arg("Detect Magic=0").unwrap();
+        assert_eq!(cantrip.name, "Detect Magic");
+        assert_eq!(cantrip.level, 0);
+
+        let implicit = parse_spell_arg("Magic Missile").unwrap();
+        assert_eq!(implicit.name, "Magic Missile");
+        assert_eq!(implicit.level, 0);
+
+        for invalid in [
+            "Fireball=three",
+            "Fireball=-1",
+            "Fireball=",
+            "Fireball=1=2",
+            "=2",
+            "",
+            "   ",
+        ] {
+            assert!(
+                parse_spell_arg(invalid).is_err(),
+                "expected invalid spell {invalid:?} to fail instead of coercing to 0"
+            );
+        }
+    }
+
+    #[test]
+    fn cli_rejects_invalid_format_across_all_subcommands() {
+        let cases: &[&[&str]] = &[
+            &[
+                "pcgen",
+                "list-templates",
+                "--pcc",
+                "a.pcc",
+                "--format",
+                "jsno",
+            ],
+            &[
+                "pcgen",
+                "list-variants",
+                "--pcc",
+                "a.pcc",
+                "--format",
+                "jsno",
+            ],
+            &["pcgen", "parse-pcg", "a.pcg", "--format", "jsno"],
+            &[
+                "pcgen",
+                "recalculate",
+                "--pcc",
+                "a.pcc",
+                "a.pcg",
+                "--format",
+                "jsno",
+            ],
+            &["pcgen", "export", "a.pcg", "--format", "jsno"],
+            &["pcgen", "evaluate-pcg", "a.pcg", "--format", "jsno"],
+            &["pcgen", "evaluate", "a.json", "--format", "jsno"],
+            &[
+                "pcgen", "create", "--pcc", "a.pcc", "--name", "Hero", "--race", "Human",
+                "--class", "Fighter", "--format", "jsno",
+            ],
+            &[
+                "pcgen",
+                "create",
+                "--pcc",
+                "a.pcc",
+                "--name",
+                "Hero",
+                "--race",
+                "Human",
+                "--class",
+                "Fighter",
+                "--format",
+                "jsno",
+                "--out",
+                "hero.json",
+            ],
+            &["pcgen", "history", "hero.json", "--format", "jsno"],
+            // Text-or-JSON subcommands also reject HTML/markdown formats.
+            &["pcgen", "parse-pcg", "a.pcg", "--format", "html"],
+            &["pcgen", "history", "hero.json", "--format", "markdown"],
+        ];
+        for argv in cases {
+            assert!(
+                Cli::try_parse_from(*argv).is_err(),
+                "expected invalid --format to error for {argv:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn cli_accepts_valid_formats_case_insensitively_and_aliases() {
+        let parsed = Cli::try_parse_from(["pcgen", "parse-pcg", "a.pcg", "--format", "JSON"])
+            .expect("uppercase JSON should parse");
+        assert!(matches!(
+            parsed.command,
+            Command::ParsePcg {
+                format: TextOrJsonFormat::Json,
+                ..
+            }
+        ));
+
+        let parsed = Cli::try_parse_from(["pcgen", "history", "a.json", "--format", "txt"])
+            .expect("txt alias should parse");
+        assert!(matches!(
+            parsed.command,
+            Command::History {
+                format: TextOrJsonFormat::Text,
+                ..
+            }
+        ));
+
+        let parsed = Cli::try_parse_from(["pcgen", "export", "a.pcg", "--format", "MD"])
+            .expect("md alias should parse case-insensitively");
+        assert!(matches!(
+            parsed.command,
+            Command::Export {
+                format: CliOutputFormat::Markdown,
+                ..
+            }
+        ));
+        assert_eq!(
+            OutputFormat::from(CliOutputFormat::Markdown),
+            OutputFormat::Markdown
+        );
+        assert_eq!(
+            OutputFormat::from(CliOutputFormat::Html),
+            OutputFormat::Html
+        );
+        assert_eq!(OutputFormat::from(CliOutputFormat::Csv), OutputFormat::Csv);
+        assert_eq!(
+            OutputFormat::from(CliOutputFormat::Json),
+            OutputFormat::Json
+        );
+        assert_eq!(
+            OutputFormat::from(CliOutputFormat::Text),
+            OutputFormat::Text
+        );
+    }
+
+    #[test]
+    fn cli_rejects_invalid_spell_levels_on_create_and_level_up() {
+        assert!(Cli::try_parse_from([
+            "pcgen",
+            "create",
+            "--pcc",
+            "a.pcc",
+            "--name",
+            "Hero",
+            "--race",
+            "Human",
+            "--class",
+            "Wizard",
+            "--spell",
+            "Fireball=three",
+        ])
+        .is_err());
+
+        assert!(Cli::try_parse_from([
+            "pcgen",
+            "level-up",
+            "hero.json",
+            "--pcc",
+            "a.pcc",
+            "--class",
+            "Wizard",
+            "--spell",
+            "Fireball=-1",
+        ])
+        .is_err());
+
+        let ok = Cli::try_parse_from([
+            "pcgen",
+            "create",
+            "--pcc",
+            "a.pcc",
+            "--name",
+            "Hero",
+            "--race",
+            "Human",
+            "--class",
+            "Wizard",
+            "--spell",
+            "Fireball=3",
+            "--spell",
+            "Detect Magic",
+        ])
+        .expect("valid --spell flags should parse");
+        let Command::Create(args) = ok.command else {
+            panic!("expected Create");
+        };
+        assert_eq!(args.spells.len(), 2);
+        assert_eq!(args.spells[0].name, "Fireball");
+        assert_eq!(args.spells[0].level, 3);
+        assert_eq!(args.spells[1].name, "Detect Magic");
+        assert_eq!(args.spells[1].level, 0);
+    }
+
+    #[test]
+    fn parse_pairs_and_skill_pairs_reject_malformed_inputs() {
+        assert!(parse_pairs(&["=14".to_string()]).is_err());
+        assert!(parse_pairs(&["STR=bad".to_string()]).is_err());
+        assert!(parse_skill_pairs(&["=4".to_string()]).is_err());
+        assert!(parse_skill_pairs(&["Climb=-1".to_string()]).is_err());
+        assert!(parse_skill_pairs(&["Climb=NaN".to_string()]).is_err());
+        assert!(parse_skill_pairs(&["Climb=inf".to_string()]).is_err());
+        assert_eq!(
+            parse_skill_pairs(&["Climb=4.5".to_string()]).unwrap()["Climb"],
+            4.5
+        );
+    }
+
+    #[test]
+    fn parse_key_value_pairs_trims_and_rejects_empty_parts() {
+        let parsed =
+            parse_key_value_pairs(&[" FEAT = Power Attack ".to_string()]).expect("valid pair");
+        assert_eq!(
+            parsed,
+            vec![("FEAT".to_string(), "Power Attack".to_string())]
+        );
+        for invalid in ["NO_EQUALS", "=Power Attack", "FEAT=", " = "] {
+            assert!(
+                parse_key_value_pairs(&[invalid.to_string()]).is_err(),
+                "expected invalid pair {invalid:?} to fail"
+            );
+        }
+    }
+
+    #[test]
+    fn cli_rejects_conflicting_rule_source_flags_and_disallows_demo_on_builder_commands() {
+        let cases: &[&[&str]] = &[
+            &["pcgen", "evaluate-pcg", "a.pcg", "--pcc", "x.pcc", "--demo"],
+            &[
+                "pcgen",
+                "evaluate-pcg",
+                "a.pcg",
+                "--rule-profile",
+                "wotc_official",
+                "--demo",
+            ],
+            &[
+                "pcgen",
+                "evaluate-pcg",
+                "a.pcg",
+                "--pcc",
+                "x.pcc",
+                "--rule-profile",
+                "wotc_official",
+            ],
+            &["pcgen", "export", "a.pcg", "--pcc", "x.pcc", "--demo"],
+            &[
+                "pcgen",
+                "evaluate",
+                "a.json",
+                "--profile",
+                "wotc_official",
+                "--demo",
+            ],
+            &["pcgen", "recalculate", "a.pcg", "--demo"],
+            &[
+                "pcgen", "create", "--name", "Hero", "--race", "Human", "--class", "Fighter",
+                "--demo",
+            ],
+            &[
+                "pcgen",
+                "level-up",
+                "hero.json",
+                "--class",
+                "Fighter",
+                "--demo",
+            ],
+            &[
+                "pcgen",
+                "import-bundle",
+                "bundle.json",
+                "dir",
+                "--pcc",
+                "x.pcc",
+                "--rule-profile",
+                "wotc_official",
+            ],
+        ];
+        for argv in cases {
+            assert!(
+                Cli::try_parse_from(*argv).is_err(),
+                "expected CLI parse error for {argv:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn cli_parses_rule_profile_alias_and_explicit_demo_flags() {
+        let parsed = Cli::try_parse_from([
+            "pcgen",
+            "evaluate-pcg",
+            "a.pcg",
+            "--profile",
+            "wotc_canonical_35e",
+        ])
+        .expect("--profile alias should parse");
+        let Command::EvaluatePcg { rules, .. } = parsed.command else {
+            panic!("expected EvaluatePcg");
+        };
+        assert_eq!(rules.rule_profile.as_deref(), Some("wotc_canonical_35e"));
+        assert!(rules.pcc.is_none());
+        assert!(!rules.demo);
+
+        let demo_parsed = Cli::try_parse_from(["pcgen", "evaluate", "a.json", "--demo"])
+            .expect("explicit --demo should parse");
+        let Command::Evaluate { rules, .. } = demo_parsed.command else {
+            panic!("expected Evaluate");
+        };
+        assert!(rules.demo);
+        assert!(rules.pcc.is_none());
+        assert!(rules.rule_profile.is_none());
+
+        let recalc = Cli::try_parse_from(["pcgen", "recalculate", "a.pcg"])
+            .expect("recalculate should allow default rule profile");
+        let Command::Recalculate(args) = recalc.command else {
+            panic!("expected Recalculate");
+        };
+        assert!(args.rules.pcc.is_none());
+        assert!(args.rules.rule_profile.is_none());
+    }
+}
