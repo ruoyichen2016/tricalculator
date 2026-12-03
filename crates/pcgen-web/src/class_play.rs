@@ -413,13 +413,22 @@ fn render(state: &AppState, id: &str, view: &str, message: &str, is_error: bool)
 pub(super) async fn page(
     State(state): State<AppState>,
     Query(q): Query<EncounterQuery>,
-) -> Html<String> {
+) -> axum::response::Response {
     let flash = state.flash.take(q.flash);
-    let (msg, is_err) = match &flash {
-        Some(fl) => (fl.message.as_str(), fl.is_error),
-        None => ("", false),
-    };
-    Html(render(&state, &q.id, &q.view, msg, is_err))
+    let id = q.id.clone();
+    super::ui::render_blocking(
+        super::ui::Page::Encounter,
+        id,
+        "The encounter desk",
+        move || {
+            let (msg, is_err) = match &flash {
+                Some(fl) => (fl.message.as_str(), fl.is_error),
+                None => ("", false),
+            };
+            render(&state, &q.id, &q.view, msg, is_err)
+        },
+    )
+    .await
 }
 
 fn execute(
@@ -556,40 +565,36 @@ pub(super) async fn commit(
     Form(fields): Form<BTreeMap<String, String>>,
 ) -> axum::response::Response {
     let id = fields.get("id").cloned().unwrap_or_default();
+    let view = fields
+        .get("view")
+        .filter(|v| !v.is_empty() && v.as_str() != "all")
+        .cloned()
+        .unwrap_or_default();
     // Pre-resolve and load the rule engine off the async executor and before acquiring
     // `mutation_lock` so cold compilations never stall concurrent handlers.
-    let preloaded = match state.repository.load(&id) {
-        Ok(env) => match env.pcc.as_deref() {
-            Some(pcc) => {
-                let resolved = super::resolve_rule_path(&state.config, pcc);
-                load_engine(&state, &resolved)
-                    .await
-                    .map(|engine| (resolved, engine))
+    let preloaded = super::character_context::preload_engine(&state, &id)
+        .await
+        .ok();
+    let joined = {
+        let lock = state.mutation_lock.clone();
+        let _guard = lock.lock().await;
+        let state_for_save = state.clone();
+        let id_for_save = id.clone();
+        tokio::task::spawn_blocking(move || -> Result<String, String> {
+            let (mut env, engine) = super::character_context::load_with_preloaded(
+                &state_for_save,
+                &id_for_save,
+                preloaded.as_ref(),
+            )?;
+            let revision = value(&fields, "revision")?
+                .parse::<u64>()
+                .map_err(|_| "Invalid revision")?;
+            if revision != env.character.class_play.revision {
+                return Err(
+                    "Stale or already submitted form. Reload before performing another action."
+                        .into(),
+                );
             }
-            None => Err("Missing rules".into()),
-        },
-        Err(e) => Err(e.to_string()),
-    };
-    let _guard = state.mutation_lock.lock().await;
-    let result = (|| -> Result<String, String> {
-        let (preloaded_path, preloaded_engine) = preloaded?;
-        let mut env = state.repository.load(&id).map_err(|e| e.to_string())?;
-        env.character.refresh_build_projection()?;
-        let revision = value(&fields, "revision")?
-            .parse::<u64>()
-            .map_err(|_| "Invalid revision")?;
-        if revision != env.character.class_play.revision {
-            return Err(
-                "Stale or already submitted form. Reload before performing another action.".into(),
-            );
-        }
-        let current_pcc = env.pcc.as_deref().ok_or("Missing rules")?;
-        let current_path = super::resolve_rule_path(&state.config, current_pcc);
-        let engine = if current_path == preloaded_path {
-            preloaded_engine
-        } else {
-            cached_engine(&state, &current_path)?
-        };
         let facts = if value(&fields, "op")? == "magic_mantle_umd_reconcile" {
             env.character = engine.reconcile_magic_mantle_umd(
                 &env.character,
@@ -1123,15 +1128,18 @@ pub(super) async fn commit(
             env.character.class_play = result.state;
             result.facts
         };
-        state
+        state_for_save
             .repository
             .replace_current(&env)
             .map_err(|e| e.to_string())?;
         Ok(format!("Recorded. {}", facts.join(" · ")))
-    })();
-    let (message, is_error) = match result {
-        Ok(msg) => (msg, false),
-        Err(e) => (format!("Not recorded: {e}"), true),
+        })
+        .await
+    };
+    let (message, is_error) = match joined {
+        Ok(Ok(msg)) => (msg, false),
+        Ok(Err(e)) => (format!("Not recorded: {e}"), true),
+        Err(e) => (format!("Not recorded: blocking task failed: {e}"), true),
     };
     let tok_s = state
         .flash
@@ -1141,16 +1149,11 @@ pub(super) async fn commit(
             ..Default::default()
         })
         .to_string();
-    let view = fields
-        .get("view")
-        .map(String::as_str)
-        .filter(|v| !v.is_empty() && *v != "all")
-        .unwrap_or("");
     super::flash::see_other(super::flash::redirect_url(
         "/class-play",
         [
             ("id", id.as_str()),
-            ("view", view),
+            ("view", view.as_str()),
             ("flash", tok_s.as_str()),
         ],
     ))

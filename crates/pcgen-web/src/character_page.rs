@@ -2,14 +2,11 @@ use super::ui::{escape, url};
 use super::*;
 use std::fmt::Write;
 
-pub(super) async fn page(
-    State(state): State<AppState>,
-    Query(q): Query<character_context::CharacterQuery>,
-) -> Html<String> {
+fn render(state: &AppState, q: &character_context::CharacterQuery) -> String {
     let loaded = if q.id.is_empty() {
         None
     } else {
-        Some(character_context::load(&state, &q.id))
+        Some(character_context::load(state, &q.id))
     };
     let anchors: &[(&str, &str)] = if matches!(&loaded, Some(Ok(_))) {
         &[
@@ -88,7 +85,7 @@ pub(super) async fn page(
     } else {
         ui::character_bar(
             &mut out,
-            &state,
+            state,
             "/",
             &q.id,
             &[],
@@ -434,5 +431,16 @@ pub(super) async fn page(
         &mut out,
         "Rules, build history and encounter resources are separate",
     );
-    Html(out)
+    out
+}
+
+pub(super) async fn page(
+    State(state): State<AppState>,
+    Query(q): Query<character_context::CharacterQuery>,
+) -> axum::response::Response {
+    let id = q.id.clone();
+    ui::render_blocking(ui::Page::Workbench, id, "Character", move || {
+        render(&state, &q)
+    })
+    .await
 }

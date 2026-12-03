@@ -110,15 +110,23 @@ fn render(state: &AppState, id: &str, f: &BTreeMap<String, String>) -> String {
 pub(super) async fn page(
     State(state): State<AppState>,
     Query(q): Query<BTreeMap<String, String>>,
-) -> Html<String> {
-    let id = q.get("id").map(String::as_str).unwrap_or("");
-    let empty = BTreeMap::new();
-    let active = if q.contains_key("submitted") {
-        &q
-    } else {
-        &empty
-    };
-    Html(render(&state, id, active))
+) -> axum::response::Response {
+    let id = q.get("id").cloned().unwrap_or_default();
+    ui::render_blocking(
+        ui::Page::Cases,
+        id.clone(),
+        "The Joker stress case",
+        move || {
+            let empty = BTreeMap::new();
+            let active = if q.contains_key("submitted") {
+                &q
+            } else {
+                &empty
+            };
+            render(&state, &id, active)
+        },
+    )
+    .await
 }
 pub(super) async fn replay(Form(f): Form<BTreeMap<String, String>>) -> axum::response::Response {
     super::flash::redirect_form_map("/joker", f)

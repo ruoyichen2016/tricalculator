@@ -446,67 +446,95 @@ fn render(
 pub(super) async fn page(
     State(state): State<AppState>,
     Query(q): Query<EditorQuery>,
-) -> Html<String> {
+) -> axum::response::Response {
     let flash = state.flash.take(q.flash);
-    let (msg, is_err, submitted) = match &flash {
-        Some(fl) => (fl.message.as_str(), fl.is_error, fl.form_fields.as_ref()),
-        None => ("", false, None),
-    };
-    Html(render(&state, &q.id, &q.pcc, msg, is_err, submitted))
+    let id = q.id.clone();
+    super::ui::render_blocking(
+        super::ui::Page::Secondary,
+        id,
+        "Character setup",
+        move || {
+            let (msg, is_err, submitted) = match &flash {
+                Some(fl) => (fl.message.as_str(), fl.is_error, fl.form_fields.as_ref()),
+                None => ("", false, None),
+            };
+            render(&state, &q.id, &q.pcc, msg, is_err, submitted)
+        },
+    )
+    .await
 }
 pub(super) async fn save(
     State(state): State<AppState>,
     Form(fields): Form<BTreeMap<String, String>>,
 ) -> axum::response::Response {
-    let _guard = state.mutation_lock.lock().await;
     let id = fields.get("id").cloned().unwrap_or_default();
-    let result = (|| -> Result<String, String> {
-        if id.is_empty()
-            || !id
-                .bytes()
-                .all(|c| c.is_ascii_alphanumeric() || b"-_".contains(&c))
-        {
-            return Err("Use letters, digits, hyphens or underscores for the character ID".into());
-        }
-        let mut draft = match state.repository.load(&id) {
-            Ok(e) => e.character,
-            Err(BuilderError::NotFound(_)) => CharacterDraft::default(),
-            Err(error) => return Err(error.to_string()),
-        };
-        let previous_character = draft.clone();
-        let mut value = serde_json::to_value(&draft).map_err(|e| e.to_string())?;
-        for key in ["id", "name", "race_id", "alignment"] {
-            value[key] =
-                serde_json::Value::String(fields.get(key).ok_or(format!("Missing {key}"))?.clone());
-        }
-        for key in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
-            let n: i32 = fields
-                .get(key)
-                .ok_or(format!("Missing {key}"))?
-                .parse()
-                .map_err(|_| format!("{key} requires an integer"))?;
-            if n < 1 {
-                return Err(format!("{key} must be positive"));
-            }
-            value["stats"][key] = n.into();
-        }
-        draft = serde_json::from_value(value).map_err(|e| e.to_string())?;
-        let pcc = fields.get("pcc").ok_or("Missing rule database")?;
-        let engine = cached_engine(&state, &super::resolve_rule_path(&state.config, pcc))?;
-        let revision = fields
-            .get("revision")
-            .ok_or("Missing form revision")?
-            .parse::<u64>()
-            .map_err(|_| "Invalid revision")?;
-        if revision != draft.class_play.revision {
-            return Err(
-                "The character changed since this form was opened. Reload before saving.".into(),
-            );
-        }
-        if draft.build_history.is_some() {
-            return Err("This character uses acquisition history. Edit levels and choices on the Build page.".into());
-        }
-        super::editor_fields::apply(&fields, &mut draft, &engine)?;
+    let preloaded = match fields.get("pcc").cloned() {
+        Some(pcc) => super::load_rule_engine(&state, pcc).await.ok(),
+        None => None,
+    };
+    let joined = {
+        let lock = state.mutation_lock.clone();
+        let _guard = lock.lock().await;
+        let state_for_save = state.clone();
+        let id_for_save = id.clone();
+        tokio::task::spawn_blocking(move || {
+            let result = (|| -> Result<String, String> {
+                if id_for_save.is_empty()
+                    || !id_for_save
+                        .bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || b"-_".contains(&c))
+                {
+                    return Err(
+                        "Use letters, digits, hyphens or underscores for the character ID".into(),
+                    );
+                }
+                let mut draft = match state_for_save.repository.load(&id_for_save) {
+                    Ok(e) => e.character,
+                    Err(BuilderError::NotFound(_)) => CharacterDraft::default(),
+                    Err(error) => return Err(error.to_string()),
+                };
+                let previous_character = draft.clone();
+                let mut value = serde_json::to_value(&draft).map_err(|e| e.to_string())?;
+                for key in ["id", "name", "race_id", "alignment"] {
+                    value[key] = serde_json::Value::String(
+                        fields.get(key).ok_or(format!("Missing {key}"))?.clone(),
+                    );
+                }
+                for key in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
+                    let n: i32 = fields
+                        .get(key)
+                        .ok_or(format!("Missing {key}"))?
+                        .parse()
+                        .map_err(|_| format!("{key} requires an integer"))?;
+                    if n < 1 {
+                        return Err(format!("{key} must be positive"));
+                    }
+                    value["stats"][key] = n.into();
+                }
+                draft = serde_json::from_value(value).map_err(|e| e.to_string())?;
+                let pcc = fields.get("pcc").ok_or("Missing rule database")?;
+                let resolved = super::resolve_rule_path(&state_for_save.config, pcc);
+                let engine = match &preloaded {
+                    Some((preloaded_path, preloaded_engine)) if *preloaded_path == resolved => {
+                        preloaded_engine.clone()
+                    }
+                    _ => cached_engine(&state_for_save, &resolved)?,
+                };
+                let revision = fields
+                    .get("revision")
+                    .ok_or("Missing form revision")?
+                    .parse::<u64>()
+                    .map_err(|_| "Invalid revision")?;
+                if revision != draft.class_play.revision {
+                    return Err(
+                        "The character changed since this form was opened. Reload before saving."
+                            .into(),
+                    );
+                }
+                if draft.build_history.is_some() {
+                    return Err("This character uses acquisition history. Edit levels and choices on the Build page.".into());
+                }
+                super::editor_fields::apply(&fields, &mut draft, &engine)?;
 
         if let Some(class) = fields.get("next_class").filter(|c| !c.is_empty()) {
             engine.require_class_advancement(&draft, class)?;
@@ -786,7 +814,7 @@ pub(super) async fn save(
             engine.pack.header.data_ref.clone(),
         )
         .with_pcc(Some(pcc.clone()));
-        state
+        state_for_save
             .repository
             .replace_current(&envelope)
             .map_err(|e| e.to_string())?;
@@ -798,17 +826,26 @@ pub(super) async fn save(
                 snapshot.diagnostics.join("; ")
             )
         })
-    })();
-    let entry = match result {
-        Ok(message) => super::flash::FlashEntry {
+            })();
+            (result, fields)
+        })
+        .await
+    };
+    let entry = match joined {
+        Ok((Ok(message), _)) => super::flash::FlashEntry {
             message,
             is_error: false,
             ..Default::default()
         },
-        Err(error) => super::flash::FlashEntry {
+        Ok((Err(error), fields)) => super::flash::FlashEntry {
             message: format!("Not saved: {error}"),
             is_error: true,
             form_fields: Some(fields),
+            ..Default::default()
+        },
+        Err(error) => super::flash::FlashEntry {
+            message: format!("Not saved: blocking task failed: {error}"),
+            is_error: true,
             ..Default::default()
         },
     };

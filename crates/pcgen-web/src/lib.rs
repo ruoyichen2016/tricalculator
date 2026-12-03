@@ -7,7 +7,7 @@
 use axum::{
     extract::{Path as AxumPath, Query, State},
     http::StatusCode,
-    response::{Html, IntoResponse},
+    response::IntoResponse,
     routing::{get, post},
     Json, Router,
 };
@@ -16,7 +16,7 @@ use pcgen_builder::{
     CharacterRepository, CharacterSummary, CreateRequest, LevelUpRequest, NativeSaveEnvelope,
 };
 use pcgen_engine::{CharacterDraft, Engine};
-use pcgen_import::{compile_pcc_cached, parse_pcg_draft_file};
+use pcgen_import::parse_pcg_draft_file;
 use pcgen_output::{render_html, render_json};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -459,12 +459,12 @@ fn build_router(config: WebConfig, warmup: bool) -> Router {
                 .join("data/35e/wizards_of_the_coast/rsrd/basics/_rsrd_basics.pcc"),
             config.data_root.join("data/_all_35e3e.pcc"),
         ] {
-            if candidate.exists() {
-                let store = pack_cache.clone();
-                tokio::task::spawn_blocking(move || {
+            let store = pack_cache.clone();
+            tokio::task::spawn_blocking(move || {
+                if candidate.exists() {
                     let _ = store.load(&candidate);
-                });
-            }
+                }
+            });
         }
     }
     let state = AppState {
@@ -742,12 +742,31 @@ fn cached_engine(state: &AppState, pcc_path: &Path) -> Result<Arc<Engine>, Strin
     state.pack_cache.load(&confined)
 }
 
-async fn load_engine(state: &AppState, path: &Path) -> Result<Arc<Engine>, String> {
-    let confined = ensure_confined_path(&state.config, path.to_path_buf())?;
-    let store = state.pack_cache.clone();
-    tokio::task::spawn_blocking(move || store.load(&confined))
-        .await
-        .map_err(|error| error.to_string())?
+pub(crate) async fn load_rule_engine(
+    state: &AppState,
+    raw: String,
+) -> Result<(PathBuf, Arc<Engine>), String> {
+    let state = state.clone();
+    tokio::task::spawn_blocking(move || {
+        let resolved = resolve_rule_path(&state.config, &raw);
+        let engine = cached_engine(&state, &resolved)?;
+        Ok((resolved, engine))
+    })
+    .await
+    .map_err(|error| format!("blocking task failed: {error}"))?
+}
+
+fn blocking_api_response(
+    result: Result<Result<axum::response::Response, (StatusCode, String)>, tokio::task::JoinError>,
+) -> axum::response::Response {
+    match result {
+        Ok(Ok(response)) => response,
+        Ok(Err((status, message))) => api_error(status, message),
+        Err(error) => api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("blocking task failed: {error}"),
+        ),
+    }
 }
 
 async fn health() -> Json<serde_json::Value> {
@@ -766,39 +785,49 @@ fn api_error(status: StatusCode, message: impl Into<String>) -> axum::response::
 
 /// Report how the saved characters group by rules fingerprint.
 async fn bundle_groups(State(state): State<AppState>) -> impl IntoResponse {
-    let summaries = match state.repository.list() {
-        Ok(list) => list,
-        Err(error) => return api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
-    };
-    let mut envelopes = Vec::new();
-    for summary in &summaries {
-        match state.repository.load(&summary.id) {
-            Ok(envelope) => envelopes.push(envelope),
-            Err(error) => return api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
+    let result = tokio::task::spawn_blocking(move || {
+        let summaries = state
+            .repository
+            .list()
+            .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
+        let mut envelopes = Vec::new();
+        for summary in &summaries {
+            let envelope = state
+                .repository
+                .load(&summary.id)
+                .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
+            envelopes.push(envelope);
         }
-    }
-    Json(pcgen_builder::group_by_fingerprint(&envelopes)).into_response()
+        Ok(Json(pcgen_builder::group_by_fingerprint(&envelopes)).into_response())
+    })
+    .await;
+    blocking_api_response(result)
 }
 
 /// Download every saved character as a single JSON bundle.
 async fn export_bundle(State(state): State<AppState>) -> impl IntoResponse {
-    let summaries = match state.repository.list() {
-        Ok(list) => list,
-        Err(error) => return api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
-    };
-    let mut characters = Vec::new();
-    for summary in &summaries {
-        match state.repository.load(&summary.id) {
-            Ok(envelope) => characters.push(envelope),
-            Err(error) => return api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
+    let result = tokio::task::spawn_blocking(move || {
+        let summaries = state
+            .repository
+            .list()
+            .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
+        let mut characters = Vec::new();
+        for summary in &summaries {
+            let envelope = state
+                .repository
+                .load(&summary.id)
+                .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
+            characters.push(envelope);
         }
-    }
-    Json(serde_json::json!({
-        "schema": pcgen_builder::SAVE_SCHEMA,
-        "application_version": pcgen_builder::APPLICATION_VERSION,
-        "characters": characters,
-    }))
-    .into_response()
+        Ok(Json(serde_json::json!({
+            "schema": pcgen_builder::SAVE_SCHEMA,
+            "application_version": pcgen_builder::APPLICATION_VERSION,
+            "characters": characters,
+        }))
+        .into_response())
+    })
+    .await;
+    blocking_api_response(result)
 }
 
 #[derive(Debug, Deserialize)]
@@ -811,21 +840,28 @@ async fn delete_bundle(
     State(state): State<AppState>,
     Json(payload): Json<BundleDeletePayload>,
 ) -> impl IntoResponse {
-    let _guard = state.mutation_lock.lock().await;
-    let mut deleted = Vec::new();
-    let mut missing = Vec::new();
-    for id in &payload.ids {
-        match state.repository.delete(id) {
-            Ok(()) => deleted.push(id.clone()),
-            Err(BuilderError::NotFound(_)) => missing.push(id.clone()),
-            Err(error) => return api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
+    let lock = state.mutation_lock.clone();
+    let _guard = lock.lock().await;
+    let result = tokio::task::spawn_blocking(move || {
+        let mut deleted = Vec::new();
+        let mut missing = Vec::new();
+        for id in &payload.ids {
+            match state.repository.delete(id) {
+                Ok(()) => deleted.push(id.clone()),
+                Err(BuilderError::NotFound(_)) => missing.push(id.clone()),
+                Err(error) => {
+                    return Err((StatusCode::INTERNAL_SERVER_ERROR, error.to_string()));
+                }
+            }
         }
-    }
-    Json(serde_json::json!({
-        "deleted": deleted,
-        "missing": missing,
-    }))
-    .into_response()
+        Ok(Json(serde_json::json!({
+            "deleted": deleted,
+            "missing": missing,
+        }))
+        .into_response())
+    })
+    .await;
+    blocking_api_response(result)
 }
 
 #[derive(Debug, Deserialize)]
@@ -848,23 +884,28 @@ async fn import_bundle(
             ),
         );
     }
-    let _guard = state.mutation_lock.lock().await;
     let warnings = report.warnings();
-    let mut imported = Vec::new();
-    for envelope in &payload.characters {
-        if let Err(error) = state.repository.save(envelope) {
-            return api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string());
+    let lock = state.mutation_lock.clone();
+    let _guard = lock.lock().await;
+    let result = tokio::task::spawn_blocking(move || {
+        let mut imported = Vec::new();
+        for envelope in &payload.characters {
+            if let Err(error) = state.repository.save(envelope) {
+                return Err((StatusCode::INTERNAL_SERVER_ERROR, error.to_string()));
+            }
+            imported.push(summary_for(envelope));
         }
-        imported.push(summary_for(envelope));
-    }
-    (
-        StatusCode::CREATED,
-        Json(serde_json::json!({
-            "imported": imported,
-            "warnings": warnings,
-        })),
-    )
-        .into_response()
+        Ok((
+            StatusCode::CREATED,
+            Json(serde_json::json!({
+                "imported": imported,
+                "warnings": warnings,
+            })),
+        )
+            .into_response())
+    })
+    .await;
+    blocking_api_response(result)
 }
 
 #[derive(Debug, Deserialize)]
@@ -890,64 +931,66 @@ async fn characters(
     State(state): State<AppState>,
     Query(query): Query<CharactersQuery>,
 ) -> impl IntoResponse {
-    let list = match state.repository.list() {
-        Ok(list) => list,
-        Err(error) => return api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
-    };
-    let list = match query.pcc.as_deref() {
-        Some(pcc) if !pcc.trim().is_empty() => {
-            let pcc_path = resolve_path(&state.config.data_root, pcc);
-            let engine = match load_engine(&state, &pcc_path).await {
-                Ok(engine) => engine,
-                Err(error) => return api_error(StatusCode::BAD_REQUEST, error),
-            };
-            let fingerprint = engine.pack.header.rules_fingerprint.clone();
-            list.into_iter()
-                .filter(|summary| summary.rules_fingerprint == fingerprint)
-                .collect()
-        }
-        _ => list,
-    };
-    let needle = query.q.as_deref().map(str::to_lowercase);
-    let class = query.class.as_deref().map(str::to_lowercase);
-    let list: Vec<_> = list
-        .into_iter()
-        .filter(|summary| {
-            if let Some(needle) = &needle {
-                if !summary.name.to_lowercase().contains(needle)
-                    && !summary.id.to_lowercase().contains(needle)
-                {
-                    return false;
-                }
+    let result = tokio::task::spawn_blocking(move || {
+        let list = state
+            .repository
+            .list()
+            .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
+        let list = match query.pcc.as_deref() {
+            Some(pcc) if !pcc.trim().is_empty() => {
+                let pcc_path = resolve_path(&state.config.data_root, pcc);
+                let engine = cached_engine(&state, &pcc_path)
+                    .map_err(|error| (StatusCode::BAD_REQUEST, error))?;
+                let fingerprint = engine.pack.header.rules_fingerprint.clone();
+                list.into_iter()
+                    .filter(|summary| summary.rules_fingerprint == fingerprint)
+                    .collect()
             }
-            if let Some(class) = &class {
-                if !summary
-                    .class_ids
-                    .iter()
-                    .any(|id| id.to_lowercase() == *class)
-                {
-                    return false;
+            _ => list,
+        };
+        let needle = query.q.as_deref().map(str::to_lowercase);
+        let class = query.class.as_deref().map(str::to_lowercase);
+        let list: Vec<_> = list
+            .into_iter()
+            .filter(|summary| {
+                if let Some(needle) = &needle {
+                    if !summary.name.to_lowercase().contains(needle)
+                        && !summary.id.to_lowercase().contains(needle)
+                    {
+                        return false;
+                    }
                 }
-            }
-            if let Some(min) = query.min_level {
-                if summary.total_level < min {
-                    return false;
+                if let Some(class) = &class {
+                    if !summary
+                        .class_ids
+                        .iter()
+                        .any(|id| id.to_lowercase() == *class)
+                    {
+                        return false;
+                    }
                 }
-            }
-            if let Some(max) = query.max_level {
-                if summary.total_level > max {
-                    return false;
+                if let Some(min) = query.min_level {
+                    if summary.total_level < min {
+                        return false;
+                    }
                 }
-            }
-            true
-        })
-        .collect();
-    (StatusCode::OK, Json(list)).into_response()
+                if let Some(max) = query.max_level {
+                    if summary.total_level > max {
+                        return false;
+                    }
+                }
+                true
+            })
+            .collect();
+        Ok((StatusCode::OK, Json(list)).into_response())
+    })
+    .await;
+    blocking_api_response(result)
 }
 
-/// Evaluate a native save and build the response returned when opening a
-/// character or applying a level-up.
-async fn evaluate_envelope(state: &AppState, envelope: NativeSaveEnvelope) -> CharacterDetail {
+/// Evaluate a native save on a blocking worker thread and build the response
+/// returned when opening a character or applying a level-up.
+fn evaluate_envelope_blocking(state: &AppState, envelope: NativeSaveEnvelope) -> CharacterDetail {
     let undo_depth = state
         .repository
         .history_depth(&envelope.character.id)
@@ -959,7 +1002,7 @@ async fn evaluate_envelope(state: &AppState, envelope: NativeSaveEnvelope) -> Ch
     let (snapshot, html, error) = match envelope.pcc.as_deref() {
         Some(pcc) => {
             let pcc_path = resolve_rule_path(&state.config, pcc);
-            match load_engine(state, &pcc_path).await {
+            match cached_engine(state, &pcc_path) {
                 Ok(engine) => {
                     let evaluated = engine.evaluate(&envelope.character);
                     let snapshot = render_json(&evaluated)
@@ -987,21 +1030,33 @@ async fn evaluate_envelope(state: &AppState, envelope: NativeSaveEnvelope) -> Ch
     }
 }
 
+async fn evaluate_envelope(
+    state: &AppState,
+    envelope: NativeSaveEnvelope,
+) -> Result<CharacterDetail, String> {
+    let state = state.clone();
+    tokio::task::spawn_blocking(move || evaluate_envelope_blocking(&state, envelope))
+        .await
+        .map_err(|error| format!("blocking task failed: {error}"))
+}
+
 async fn character(
     State(state): State<AppState>,
     AxumPath(id): AxumPath<String>,
 ) -> impl IntoResponse {
-    match state.repository.load(&id) {
-        Ok(envelope) => (
+    let result = tokio::task::spawn_blocking(move || match state.repository.load(&id) {
+        Ok(envelope) => Ok((
             StatusCode::OK,
-            Json(evaluate_envelope(&state, envelope).await),
+            Json(evaluate_envelope_blocking(&state, envelope)),
         )
-            .into_response(),
+            .into_response()),
         Err(BuilderError::NotFound(_)) => {
-            api_error(StatusCode::NOT_FOUND, format!("character not found: {id}"))
+            Err((StatusCode::NOT_FOUND, format!("character not found: {id}")))
         }
-        Err(error) => api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
-    }
+        Err(error) => Err((StatusCode::INTERNAL_SERVER_ERROR, error.to_string())),
+    })
+    .await;
+    blocking_api_response(result)
 }
 
 /// Summarise the derived changes between two evaluated snapshots.
@@ -1071,78 +1126,97 @@ async fn level_up_character(
     AxumPath(id): AxumPath<String>,
     Json(body): Json<LevelUpFromRequest>,
 ) -> impl IntoResponse {
-    let pcc_path = resolve_rule_path(&state.config, &body.pcc);
-    let engine = match load_engine(&state, &pcc_path).await {
-        Ok(engine) => engine,
+    let (pcc_path, engine) = match load_rule_engine(&state, body.pcc).await {
+        Ok(loaded) => loaded,
         Err(error) => return api_error(StatusCode::BAD_REQUEST, error),
     };
-    let pack = &engine.pack;
-    let mut request = body.request;
-    map_level_up_request(pack, &mut request);
     if body.preview {
-        let envelope = match state.repository.load(&id) {
-            Ok(envelope) => envelope,
-            Err(BuilderError::NotFound(_)) => {
-                return api_error(StatusCode::NOT_FOUND, format!("character not found: {id}"))
-            }
-            Err(error) => return api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
-        };
-        let preview = match preview_level_up(pack, &envelope.character, &request, None) {
-            Ok(preview) => preview,
-            Err(error) => return api_error(StatusCode::BAD_REQUEST, error.to_string()),
-        };
-        let before = engine.evaluate(&envelope.character);
-        let evaluated = engine.evaluate(&preview);
-        let snapshot: Option<serde_json::Value> = render_json(&evaluated)
-            .ok()
-            .and_then(|text| serde_json::from_str(text.as_str()).ok());
-        return (
-            StatusCode::OK,
-            Json(serde_json::json!({
-                "preview": true,
-                "character": preview,
-                "snapshot": snapshot,
-                "delta": snapshot_delta(&before, &evaluated),
-                "html": render_html(&evaluated),
-            })),
-        )
-            .into_response();
+        let result = tokio::task::spawn_blocking(move || {
+            let pack = &engine.pack;
+            let mut request = body.request;
+            map_level_up_request(pack, &mut request);
+            let envelope = match state.repository.load(&id) {
+                Ok(envelope) => envelope,
+                Err(BuilderError::NotFound(_)) => {
+                    return Err((StatusCode::NOT_FOUND, format!("character not found: {id}")));
+                }
+                Err(error) => return Err((StatusCode::INTERNAL_SERVER_ERROR, error.to_string())),
+            };
+            let preview = preview_level_up(pack, &envelope.character, &request, None)
+                .map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))?;
+            let before = engine.evaluate(&envelope.character);
+            let evaluated = engine.evaluate(&preview);
+            let snapshot: Option<serde_json::Value> = render_json(&evaluated)
+                .ok()
+                .and_then(|text| serde_json::from_str(text.as_str()).ok());
+            Ok((
+                StatusCode::OK,
+                Json(serde_json::json!({
+                    "preview": true,
+                    "character": preview,
+                    "snapshot": snapshot,
+                    "delta": snapshot_delta(&before, &evaluated),
+                    "html": render_html(&evaluated),
+                })),
+            )
+                .into_response())
+        })
+        .await;
+        return blocking_api_response(result);
     }
     let envelope = {
-        let _guard = state.mutation_lock.lock().await;
-        let mut envelope = match state.repository.load(&id) {
-            Ok(envelope) => envelope,
-            Err(BuilderError::NotFound(_)) => {
-                return api_error(StatusCode::NOT_FOUND, format!("character not found: {id}"))
+        let lock = state.mutation_lock.clone();
+        let _guard = lock.lock().await;
+        let state_for_save = state.clone();
+        let saved = tokio::task::spawn_blocking(move || {
+            let pack = &engine.pack;
+            let mut request = body.request;
+            map_level_up_request(pack, &mut request);
+            let mut envelope = match state_for_save.repository.load(&id) {
+                Ok(envelope) => envelope,
+                Err(BuilderError::NotFound(_)) => {
+                    return Err((StatusCode::NOT_FOUND, format!("character not found: {id}")));
+                }
+                Err(error) => return Err((StatusCode::INTERNAL_SERVER_ERROR, error.to_string())),
+            };
+            if let Some(expected_rev) = body.revision {
+                if expected_rev != envelope.character.class_play.revision {
+                    return Err((
+                        StatusCode::CONFLICT,
+                        "stale revision: reload character before applying level-up".to_string(),
+                    ));
+                }
             }
-            Err(error) => return api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
-        };
-        if let Some(expected_rev) = body.revision {
-            if expected_rev != envelope.character.class_play.revision {
+            if let Err(error) = level_up_draft(pack, &mut envelope.character, &request) {
+                return Err((StatusCode::BAD_REQUEST, error.to_string()));
+            }
+            envelope.character.class_play.revision =
+                envelope.character.class_play.revision.saturating_add(1);
+            envelope.pcc = Some(relativize_rule_path(&state_for_save.config, &pcc_path));
+            envelope.rules_fingerprint = engine.pack.header.rules_fingerprint.clone();
+            envelope.data_ref = engine.pack.header.data_ref.clone();
+            state_for_save
+                .repository
+                .save(&envelope)
+                .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
+            Ok(envelope)
+        })
+        .await;
+        match saved {
+            Ok(Ok(envelope)) => envelope,
+            Ok(Err((status, message))) => return api_error(status, message),
+            Err(error) => {
                 return api_error(
-                    StatusCode::CONFLICT,
-                    "stale revision: reload character before applying level-up",
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    format!("blocking task failed: {error}"),
                 );
             }
         }
-        if let Err(error) = level_up_draft(pack, &mut envelope.character, &request) {
-            return api_error(StatusCode::BAD_REQUEST, error.to_string());
-        }
-        envelope.character.class_play.revision =
-            envelope.character.class_play.revision.saturating_add(1);
-        envelope.pcc = Some(relativize_rule_path(&state.config, &pcc_path));
-        envelope.rules_fingerprint = engine.pack.header.rules_fingerprint.clone();
-        envelope.data_ref = engine.pack.header.data_ref.clone();
-        if let Err(error) = state.repository.save(&envelope) {
-            return api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string());
-        }
-        envelope
     };
-    (
-        StatusCode::OK,
-        Json(evaluate_envelope(&state, envelope).await),
-    )
-        .into_response()
+    match evaluate_envelope(&state, envelope).await {
+        Ok(detail) => (StatusCode::OK, Json(detail)).into_response(),
+        Err(error) => api_error(StatusCode::INTERNAL_SERVER_ERROR, error),
+    }
 }
 
 /// Re-apply the most recently undone revision of a character.
@@ -1151,20 +1225,26 @@ async fn redo_character(
     AxumPath(id): AxumPath<String>,
 ) -> impl IntoResponse {
     let result = {
-        let _guard = state.mutation_lock.lock().await;
-        state.repository.redo(&id)
+        let lock = state.mutation_lock.clone();
+        let _guard = lock.lock().await;
+        let repo = state.repository.clone();
+        let id_clone = id.clone();
+        tokio::task::spawn_blocking(move || repo.redo(&id_clone)).await
     };
     match result {
-        Ok(envelope) => (
-            StatusCode::OK,
-            Json(evaluate_envelope(&state, envelope).await),
-        )
-            .into_response(),
-        Err(BuilderError::NotFound(_)) => api_error(
+        Ok(Ok(envelope)) => match evaluate_envelope(&state, envelope).await {
+            Ok(detail) => (StatusCode::OK, Json(detail)).into_response(),
+            Err(error) => api_error(StatusCode::INTERNAL_SERVER_ERROR, error),
+        },
+        Ok(Err(BuilderError::NotFound(_))) => api_error(
             StatusCode::NOT_FOUND,
             format!("nothing to redo for character: {id}"),
         ),
-        Err(error) => api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
+        Ok(Err(error)) => api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
+        Err(error) => api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("blocking task failed: {error}"),
+        ),
     }
 }
 
@@ -1173,32 +1253,36 @@ async fn character_history(
     State(state): State<AppState>,
     AxumPath(id): AxumPath<String>,
 ) -> impl IntoResponse {
-    match state.repository.load(&id) {
-        Ok(_) => {}
-        Err(BuilderError::NotFound(_)) => {
-            return api_error(StatusCode::NOT_FOUND, format!("character not found: {id}"))
+    let result = tokio::task::spawn_blocking(move || {
+        match state.repository.load(&id) {
+            Ok(_) => {}
+            Err(BuilderError::NotFound(_)) => {
+                return Err((StatusCode::NOT_FOUND, format!("character not found: {id}")));
+            }
+            Err(error) => return Err((StatusCode::INTERNAL_SERVER_ERROR, error.to_string())),
         }
-        Err(error) => return api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
-    }
-    let undo_depth = match state.repository.history_depth(&id) {
-        Ok(depth) => depth,
-        Err(error) => return api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
-    };
-    let redo_depth = match state.repository.redo_depth(&id) {
-        Ok(depth) => depth,
-        Err(error) => return api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
-    };
-    let versions = match state.repository.history(&id) {
-        Ok(versions) => versions,
-        Err(error) => return api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
-    };
-    Json(serde_json::json!({
-        "id": id,
-        "undo_depth": undo_depth,
-        "redo_depth": redo_depth,
-        "versions": versions,
-    }))
-    .into_response()
+        let undo_depth = state
+            .repository
+            .history_depth(&id)
+            .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
+        let redo_depth = state
+            .repository
+            .redo_depth(&id)
+            .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
+        let versions = state
+            .repository
+            .history(&id)
+            .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
+        Ok(Json(serde_json::json!({
+            "id": id,
+            "undo_depth": undo_depth,
+            "redo_depth": redo_depth,
+            "versions": versions,
+        }))
+        .into_response())
+    })
+    .await;
+    blocking_api_response(result)
 }
 
 /// Restore a specific revision of a character (1-based, oldest first).
@@ -1207,20 +1291,26 @@ async fn restore_character_version(
     AxumPath((id, index)): AxumPath<(String, usize)>,
 ) -> impl IntoResponse {
     let result = {
-        let _guard = state.mutation_lock.lock().await;
-        state.repository.restore_version(&id, index)
+        let lock = state.mutation_lock.clone();
+        let _guard = lock.lock().await;
+        let repo = state.repository.clone();
+        let id_clone = id.clone();
+        tokio::task::spawn_blocking(move || repo.restore_version(&id_clone, index)).await
     };
     match result {
-        Ok(envelope) => (
-            StatusCode::OK,
-            Json(evaluate_envelope(&state, envelope).await),
-        )
-            .into_response(),
-        Err(BuilderError::NotFound(_)) => api_error(
+        Ok(Ok(envelope)) => match evaluate_envelope(&state, envelope).await {
+            Ok(detail) => (StatusCode::OK, Json(detail)).into_response(),
+            Err(error) => api_error(StatusCode::INTERNAL_SERVER_ERROR, error),
+        },
+        Ok(Err(BuilderError::NotFound(_))) => api_error(
             StatusCode::NOT_FOUND,
             format!("no revision {index} for character: {id}"),
         ),
-        Err(error) => api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
+        Ok(Err(error)) => api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
+        Err(error) => api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("blocking task failed: {error}"),
+        ),
     }
 }
 
@@ -1230,20 +1320,26 @@ async fn undo_character(
     AxumPath(id): AxumPath<String>,
 ) -> impl IntoResponse {
     let result = {
-        let _guard = state.mutation_lock.lock().await;
-        state.repository.undo(&id)
+        let lock = state.mutation_lock.clone();
+        let _guard = lock.lock().await;
+        let repo = state.repository.clone();
+        let id_clone = id.clone();
+        tokio::task::spawn_blocking(move || repo.undo(&id_clone)).await
     };
     match result {
-        Ok(envelope) => (
-            StatusCode::OK,
-            Json(evaluate_envelope(&state, envelope).await),
-        )
-            .into_response(),
-        Err(BuilderError::NotFound(_)) => api_error(
+        Ok(Ok(envelope)) => match evaluate_envelope(&state, envelope).await {
+            Ok(detail) => (StatusCode::OK, Json(detail)).into_response(),
+            Err(error) => api_error(StatusCode::INTERNAL_SERVER_ERROR, error),
+        },
+        Ok(Err(BuilderError::NotFound(_))) => api_error(
             StatusCode::NOT_FOUND,
             format!("no previous version for character: {id}"),
         ),
-        Err(error) => api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
+        Ok(Err(error)) => api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
+        Err(error) => api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("blocking task failed: {error}"),
+        ),
     }
 }
 
@@ -1259,62 +1355,81 @@ async fn delete_character(
     State(state): State<AppState>,
     AxumPath(id): AxumPath<String>,
 ) -> impl IntoResponse {
-    let _guard = state.mutation_lock.lock().await;
-    match state.repository.delete(&id) {
-        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+    let lock = state.mutation_lock.clone();
+    let _guard = lock.lock().await;
+    let result = tokio::task::spawn_blocking(move || match state.repository.delete(&id) {
+        Ok(()) => Ok(StatusCode::NO_CONTENT.into_response()),
         Err(BuilderError::NotFound(_)) => {
-            api_error(StatusCode::NOT_FOUND, format!("character not found: {id}"))
+            Err((StatusCode::NOT_FOUND, format!("character not found: {id}")))
         }
-        Err(error) => api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
-    }
+        Err(error) => Err((StatusCode::INTERNAL_SERVER_ERROR, error.to_string())),
+    })
+    .await;
+    blocking_api_response(result)
 }
 
 async fn create_character(
     State(state): State<AppState>,
     Json(request): Json<CreateCharacterRequest>,
 ) -> impl IntoResponse {
-    let pcc_path = resolve_rule_path(&state.config, &request.pcc);
-    let pcg_path = match ensure_confined_path(
-        &state.config,
-        resolve_path(&state.config.data_root, &request.pcg),
-    ) {
-        Ok(path) => path,
-        Err(error) => return api_error(StatusCode::BAD_REQUEST, error),
+    let state_for_build = state.clone();
+    let prepared = tokio::task::spawn_blocking(move || {
+        let pcc_path = resolve_rule_path(&state_for_build.config, &request.pcc);
+        let pcg_path = ensure_confined_path(
+            &state_for_build.config,
+            resolve_path(&state_for_build.config.data_root, &request.pcg),
+        )
+        .map_err(|error| (StatusCode::BAD_REQUEST, error))?;
+        let engine = cached_engine(&state_for_build, &pcc_path)
+            .map_err(|error| (StatusCode::BAD_REQUEST, error))?;
+        let mut draft = parse_pcg_draft_file(&pcg_path)
+            .map(draft_from_pcg)
+            .map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))?;
+        if let Some(id) = request.id {
+            draft.id = id;
+        }
+        if draft.id.trim().is_empty() {
+            draft.id = pcg_path
+                .file_stem()
+                .and_then(|stem| stem.to_str())
+                .unwrap_or("character")
+                .to_string();
+        }
+        if let Some(name) = request.name {
+            draft.name = name;
+        }
+        let pcc_relative = relativize_rule_path(&state_for_build.config, &pcc_path);
+        let envelope = NativeSaveEnvelope::new(
+            draft,
+            engine.pack.header.rules_fingerprint.clone(),
+            engine.pack.header.data_ref.clone(),
+        )
+        .with_pcc(Some(pcc_relative));
+        let summary = summary_for(&envelope);
+        Ok((envelope, summary))
+    })
+    .await;
+    let (envelope, summary) = match prepared {
+        Ok(Ok(pair)) => pair,
+        Ok(Err((status, message))) => return api_error(status, message),
+        Err(error) => {
+            return api_error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("blocking task failed: {error}"),
+            );
+        }
     };
-    let engine = match load_engine(&state, &pcc_path).await {
-        Ok(engine) => engine,
-        Err(error) => return api_error(StatusCode::BAD_REQUEST, error),
-    };
-    let mut draft = match parse_pcg_draft_file(&pcg_path) {
-        Ok(pcg) => draft_from_pcg(pcg),
-        Err(error) => return api_error(StatusCode::BAD_REQUEST, error.to_string()),
-    };
-    if let Some(id) = request.id {
-        draft.id = id;
-    }
-    if draft.id.trim().is_empty() {
-        draft.id = pcg_path
-            .file_stem()
-            .and_then(|stem| stem.to_str())
-            .unwrap_or("character")
-            .to_string();
-    }
-    if let Some(name) = request.name {
-        draft.name = name;
-    }
-    let pcc_relative = relativize_rule_path(&state.config, &pcc_path);
-    let envelope = NativeSaveEnvelope::new(
-        draft,
-        engine.pack.header.rules_fingerprint.clone(),
-        engine.pack.header.data_ref.clone(),
-    )
-    .with_pcc(Some(pcc_relative));
-    let summary = summary_for(&envelope);
-    let _guard = state.mutation_lock.lock().await;
-    match state.repository.save(&envelope) {
-        Ok(()) => (StatusCode::CREATED, Json(summary)).into_response(),
-        Err(error) => api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
-    }
+    let lock = state.mutation_lock.clone();
+    let _guard = lock.lock().await;
+    let saved = tokio::task::spawn_blocking(move || {
+        state
+            .repository
+            .save(&envelope)
+            .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
+        Ok((StatusCode::CREATED, Json(summary)).into_response())
+    })
+    .await;
+    blocking_api_response(saved)
 }
 
 /// Curated catalogue assembled from the checked-in cohort or built-in defaults.
@@ -1327,47 +1442,120 @@ struct CuratedCatalog {
 
 /// Curated case list.  When the data root contains the PCGen test suite the
 /// standard cohort is offered; otherwise a small built-in list is used.
-async fn curated(State(state): State<AppState>) -> Json<CuratedResponse> {
-    let catalog = curated_cases(&state.config.data_root, &state.config.cohort_root);
-    Json(CuratedResponse {
-        cases: catalog.cases,
-        repeatable_abilities: catalog.repeatable_abilities,
-        class_choices: catalog.class_choices,
-        ability_candidates: catalog.ability_candidates,
-    })
+async fn curated(State(state): State<AppState>) -> impl IntoResponse {
+    match tokio::task::spawn_blocking(move || curated_cases(&state)).await {
+        Ok(catalog) => (
+            StatusCode::OK,
+            Json(CuratedResponse {
+                cases: catalog.cases,
+                repeatable_abilities: catalog.repeatable_abilities,
+                class_choices: catalog.class_choices,
+                ability_candidates: catalog.ability_candidates,
+            }),
+        )
+            .into_response(),
+        Err(error) => api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("blocking task failed: {error}"),
+        ),
+    }
 }
 
-fn curated_cases(data_root: &Path, cohort_root: &Path) -> CuratedCatalog {
-    let cohort = cohort_root
+fn has_parent_dir(path: &Path) -> bool {
+    path.components()
+        .any(|component| matches!(component, std::path::Component::ParentDir))
+}
+
+fn relativize_confined_path(config: &WebConfig, canonical: &Path) -> Option<String> {
+    for root in [&config.data_root, &config.cohort_root] {
+        if let Ok(canon_root) = std::fs::canonicalize(root) {
+            if let Ok(relative) = canonical.strip_prefix(&canon_root) {
+                let rel = relative.to_string_lossy().replace('\\', "/");
+                if !rel.is_empty() {
+                    return Some(rel);
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Resolve and strictly confine a curated catalog path to `data_root` or `cohort_root`.
+///
+/// Rejects path traversal (`..`), symlinks or absolute paths escaping both roots,
+/// non-file paths, and anything that cannot be expressed relative to a canonical root.
+fn confine_curated_path(config: &WebConfig, raw: &str) -> Option<(PathBuf, String)> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let path = Path::new(trimmed);
+    if has_parent_dir(path) {
+        return None;
+    }
+    let candidate = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        let in_data = config.data_root.join(path);
+        if std::fs::symlink_metadata(&in_data).is_ok() {
+            in_data
+        } else {
+            config.cohort_root.join(path)
+        }
+    };
+    let canonical = ensure_confined_path(config, candidate).ok()?;
+    if !canonical.is_file() {
+        return None;
+    }
+    let relative = relativize_confined_path(config, &canonical)?;
+    Some((canonical, relative))
+}
+
+fn curated_cases(state: &AppState) -> CuratedCatalog {
+    let cohort_candidate = state
+        .config
+        .cohort_root
         .join("tests")
         .join("fixtures")
         .join("differential")
         .join("broad_cohort.json");
-    if let Ok(text) = std::fs::read_to_string(&cohort) {
-        if let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) {
-            let mut cases = Vec::new();
-            if let Some(map) = value.get("cases").and_then(|cases| cases.as_object()) {
-                for (label, case) in map {
-                    let pcc = case.get("pcc").and_then(|value| value.as_str());
-                    let pcg = case.get("pcg").and_then(|value| value.as_str());
-                    if let (Some(pcc), Some(pcg)) = (pcc, pcg) {
-                        cases.push(CuratedCase {
-                            label: label.clone(),
-                            pcc: relativize(data_root, pcc),
-                            pcg: relativize(data_root, pcg),
-                        });
+    if let Ok(cohort) = ensure_confined_path(&state.config, cohort_candidate) {
+        if cohort.is_file() {
+            if let Ok(text) = std::fs::read_to_string(&cohort) {
+                if let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) {
+                    let mut cases: Vec<(CuratedCase, PathBuf)> = Vec::new();
+                    if let Some(map) = value.get("cases").and_then(|cases| cases.as_object()) {
+                        for (label, case) in map {
+                            let pcc = case.get("pcc").and_then(|value| value.as_str());
+                            let pcg = case.get("pcg").and_then(|value| value.as_str());
+                            if let (Some(pcc), Some(pcg)) = (pcc, pcg) {
+                                if let (Some((pcc_canon, pcc_rel)), Some((_, pcg_rel))) = (
+                                    confine_curated_path(&state.config, pcc),
+                                    confine_curated_path(&state.config, pcg),
+                                ) {
+                                    cases.push((
+                                        CuratedCase {
+                                            label: label.clone(),
+                                            pcc: pcc_rel,
+                                            pcg: pcg_rel,
+                                        },
+                                        pcc_canon,
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                    cases.sort_by(|left, right| left.0.label.cmp(&right.0.label));
+                    if let Some((_, first_pcc)) = cases.first() {
+                        let (repeatable, candidates) = campaign_candidates(state, first_pcc);
+                        return CuratedCatalog {
+                            cases: cases.into_iter().map(|(case, _)| case).collect(),
+                            repeatable_abilities: repeatable,
+                            class_choices: std::collections::BTreeMap::new(),
+                            ability_candidates: candidates,
+                        };
                     }
                 }
-            }
-            cases.sort_by(|left, right| left.label.cmp(&right.label));
-            if !cases.is_empty() {
-                let (repeatable, candidates) = campaign_candidates(data_root, &cases);
-                return CuratedCatalog {
-                    cases,
-                    repeatable_abilities: repeatable,
-                    class_choices: std::collections::BTreeMap::new(),
-                    ability_candidates: candidates,
-                };
             }
         }
     }
@@ -1392,19 +1580,17 @@ fn curated_cases(data_root: &Path, cohort_root: &Path) -> CuratedCatalog {
 
 /// Best-effort ability-category candidates for the first curated campaign.
 fn campaign_candidates(
-    data_root: &Path,
-    cases: &[CuratedCase],
+    state: &AppState,
+    first_pcc: &Path,
 ) -> (
     Vec<String>,
     std::collections::BTreeMap<String, AbilityCandidates>,
 ) {
     let mut candidates = std::collections::BTreeMap::new();
-    let Some(case) = cases.first() else {
+    let Ok(engine) = cached_engine(state, first_pcc) else {
         return (Vec::new(), candidates);
     };
-    let Ok((pack, _)) = compile_pcc_cached(resolve_path(data_root, &case.pcc)) else {
-        return (Vec::new(), candidates);
-    };
+    let pack = &engine.pack;
     let mut repeatable_set = std::collections::BTreeSet::new();
     for (id, ability) in &pack.abilities {
         if ability.stack == Some(true) || ability.multi == Some(true) {
@@ -1767,85 +1953,86 @@ async fn pack_options(
     State(state): State<AppState>,
     Query(query): Query<PackOptionsQuery>,
 ) -> impl IntoResponse {
-    let pcc_path = resolve_path(&state.config.data_root, &query.pcc);
-    let engine = match load_engine(&state, &pcc_path).await {
-        Ok(engine) => engine,
-        Err(error) => return api_error(StatusCode::BAD_REQUEST, error),
-    };
-    let pack = &engine.pack;
-    let options = PackOptions {
-        races: race_options(pack),
-        classes: class_options(pack),
-        skills: named_options(
-            pack.skills.values(),
-            |item| item.id.clone(),
-            |item| item.name.clone(),
-        ),
-        ability_categories: named_options(
-            pack.ability_categories.values(),
-            |item| item.id.clone(),
-            |item| item.name.clone(),
-        ),
-        variants: {
-            let mut class_features_cache: std::collections::HashMap<String, Vec<String>> =
-                std::collections::HashMap::new();
-            pack.variants
-                .values()
-                .map(|variant| {
-                    let kind =
-                        variant
-                            .kind
-                            .as_deref()
-                            .unwrap_or(if variant.id.contains(" ~ level ") {
+    let result = tokio::task::spawn_blocking(move || {
+        let pcc_path = resolve_path(&state.config.data_root, &query.pcc);
+        let engine =
+            cached_engine(&state, &pcc_path).map_err(|error| (StatusCode::BAD_REQUEST, error))?;
+        let pack = &engine.pack;
+        let options = PackOptions {
+            races: race_options(pack),
+            classes: class_options(pack),
+            skills: named_options(
+                pack.skills.values(),
+                |item| item.id.clone(),
+                |item| item.name.clone(),
+            ),
+            ability_categories: named_options(
+                pack.ability_categories.values(),
+                |item| item.id.clone(),
+                |item| item.name.clone(),
+            ),
+            variants: {
+                let mut class_features_cache: std::collections::HashMap<String, Vec<String>> =
+                    std::collections::HashMap::new();
+                pack.variants
+                    .values()
+                    .map(|variant| {
+                        let kind = variant.kind.as_deref().unwrap_or(
+                            if variant.id.contains(" ~ level ") {
                                 "substitution"
                             } else {
                                 "archetype"
-                            });
-                    let class_features: Vec<String> = variant
-                        .applies_to
-                        .as_deref()
-                        .map(|class_id| {
-                            class_features_cache
-                                .entry(class_id.to_ascii_lowercase())
-                                .or_insert_with(|| class_feature_lines(pack, class_id))
-                                .clone()
-                        })
-                        .unwrap_or_default();
-                    let matches_features = variant_matches_class_features(variant, &class_features);
-                    VariantOption {
-                        id: variant.id.clone(),
-                        name: variant.name.clone(),
-                        applies_to: variant.applies_to.clone(),
-                        kind: kind.to_string(),
-                        level: variant
-                            .id
-                            .rsplit_once(" ~ level ")
-                            .and_then(|(_, level)| level.trim().parse().ok()),
-                        replaces: variant.replaces.clone(),
-                        grants: variant.grants.clone(),
-                        matches_features,
-                    }
-                })
-                .collect()
-        },
-        deities: named_options(
-            pack.deities.values(),
-            |item| item.id.clone(),
-            |item| item.name.clone(),
-        ),
-        domains: named_options(
-            pack.domains.values(),
-            |item| item.id.clone(),
-            |item| item.name.clone(),
-        ),
-        alignments: named_options(
-            pack.alignments.values(),
-            |item| item.id.clone(),
-            |item| item.name.clone(),
-        ),
-        standard_point_buy_budget: pcgen_builder::point_buy::STANDARD_BUDGET,
-    };
-    Json(options).into_response()
+                            },
+                        );
+                        let class_features: Vec<String> = variant
+                            .applies_to
+                            .as_deref()
+                            .map(|class_id| {
+                                class_features_cache
+                                    .entry(class_id.to_ascii_lowercase())
+                                    .or_insert_with(|| class_feature_lines(pack, class_id))
+                                    .clone()
+                            })
+                            .unwrap_or_default();
+                        let matches_features =
+                            variant_matches_class_features(variant, &class_features);
+                        VariantOption {
+                            id: variant.id.clone(),
+                            name: variant.name.clone(),
+                            applies_to: variant.applies_to.clone(),
+                            kind: kind.to_string(),
+                            level: variant
+                                .id
+                                .rsplit_once(" ~ level ")
+                                .and_then(|(_, level)| level.trim().parse().ok()),
+                            replaces: variant.replaces.clone(),
+                            grants: variant.grants.clone(),
+                            matches_features,
+                        }
+                    })
+                    .collect()
+            },
+            deities: named_options(
+                pack.deities.values(),
+                |item| item.id.clone(),
+                |item| item.name.clone(),
+            ),
+            domains: named_options(
+                pack.domains.values(),
+                |item| item.id.clone(),
+                |item| item.name.clone(),
+            ),
+            alignments: named_options(
+                pack.alignments.values(),
+                |item| item.id.clone(),
+                |item| item.name.clone(),
+            ),
+            standard_point_buy_budget: pcgen_builder::point_buy::STANDARD_BUDGET,
+        };
+        Ok(Json(options).into_response())
+    })
+    .await;
+    blocking_api_response(result)
 }
 
 fn equip_slot_name(slot: pcgen_core::equipment::EquipSlot) -> &'static str {
@@ -1870,168 +2057,172 @@ async fn spell_search_options(
     State(state): State<AppState>,
     Query(query): Query<SpellOptionsQuery>,
 ) -> impl IntoResponse {
-    let pcc_path = resolve_path(&state.config.data_root, &query.pcc);
-    let engine = match load_engine(&state, &pcc_path).await {
-        Ok(engine) => engine,
-        Err(error) => return api_error(StatusCode::BAD_REQUEST, error),
-    };
-    let pack = &engine.pack;
-    let page = query.page.unwrap_or(1).max(1);
-    let page_size = query.page_size.unwrap_or(50).clamp(1, 200);
-    let search = query.search.as_deref().map(str::to_lowercase);
-    let prohibited: Vec<pcgen_core::ProhibitedSpell> = query
-        .prohibited
-        .as_deref()
-        .and_then(|raw| serde_json::from_str(raw).ok())
-        .unwrap_or_default();
+    let result = tokio::task::spawn_blocking(move || {
+        let pcc_path = resolve_path(&state.config.data_root, &query.pcc);
+        let engine =
+            cached_engine(&state, &pcc_path).map_err(|error| (StatusCode::BAD_REQUEST, error))?;
+        let pack = &engine.pack;
+        let page = query.page.unwrap_or(1).max(1);
+        let page_size = query.page_size.unwrap_or(50).clamp(1, 200);
+        let search = query.search.as_deref().map(str::to_lowercase);
+        let prohibited: Vec<pcgen_core::ProhibitedSpell> = query
+            .prohibited
+            .as_deref()
+            .and_then(|raw| serde_json::from_str(raw).ok())
+            .unwrap_or_default();
 
-    let mut items: Vec<SpellOption> = pack
-        .spells
-        .values()
-        .filter(|spell| {
-            // A Wizard must forbid two schools and a Cleric of an evil deity
-            // does not cast Good spells; until this filter existed both were
-            // offered anyway.
-            if prohibited.iter().any(|entry| entry.covers(spell)) {
-                return false;
-            }
-            if let Some(class) = &query.class {
-                if !spell
-                    .class_levels
-                    .keys()
-                    .any(|candidate| candidate.eq_ignore_ascii_case(class))
-                {
+        let mut items: Vec<SpellOption> = pack
+            .spells
+            .values()
+            .filter(|spell| {
+                // A Wizard must forbid two schools and a Cleric of an evil deity
+                // does not cast Good spells; until this filter existed both were
+                // offered anyway.
+                if prohibited.iter().any(|entry| entry.covers(spell)) {
                     return false;
                 }
-            }
-            if let Some(level) = query.level {
-                let level_match = spell.class_levels.values().any(|value| *value == level)
-                    || spell.level == level;
-                if !level_match {
-                    return false;
+                if let Some(class) = &query.class {
+                    if !spell
+                        .class_levels
+                        .keys()
+                        .any(|candidate| candidate.eq_ignore_ascii_case(class))
+                    {
+                        return false;
+                    }
                 }
-            }
-            if let Some(domain) = &query.domain {
-                if !spell
-                    .domains
-                    .iter()
-                    .any(|candidate| candidate.eq_ignore_ascii_case(domain))
-                {
-                    return false;
+                if let Some(level) = query.level {
+                    let level_match = spell.class_levels.values().any(|value| *value == level)
+                        || spell.level == level;
+                    if !level_match {
+                        return false;
+                    }
                 }
-            }
-            if let Some(school) = &query.school {
-                if !spell.school.eq_ignore_ascii_case(school) {
-                    return false;
+                if let Some(domain) = &query.domain {
+                    if !spell
+                        .domains
+                        .iter()
+                        .any(|candidate| candidate.eq_ignore_ascii_case(domain))
+                    {
+                        return false;
+                    }
                 }
-            }
-            if let Some(search) = &search {
-                if !spell.name.to_lowercase().contains(search)
-                    && !spell.id.to_lowercase().contains(search)
-                {
-                    return false;
+                if let Some(school) = &query.school {
+                    if !spell.school.eq_ignore_ascii_case(school) {
+                        return false;
+                    }
                 }
-            }
-            true
+                if let Some(search) = &search {
+                    if !spell.name.to_lowercase().contains(search)
+                        && !spell.id.to_lowercase().contains(search)
+                    {
+                        return false;
+                    }
+                }
+                true
+            })
+            .map(|spell| SpellOption {
+                id: spell.id.clone(),
+                name: spell.name.clone(),
+                school: spell.school.clone(),
+                class_levels: spell.class_levels.clone(),
+                domains: spell.domains.clone(),
+                is_psionic: spell.is_psionic,
+            })
+            .collect();
+        items.sort_by(|left, right| left.name.cmp(&right.name));
+        let total = items.len();
+        let start = ((page - 1) as usize * page_size as usize).min(total);
+        let end = (start + page_size as usize).min(total);
+        Ok(Json(SpellOptionsResponse {
+            meta: PageMeta {
+                page,
+                page_size,
+                total,
+                total_pages: total.div_ceil(page_size as usize) as u32,
+            },
+            items: items[start..end].to_vec(),
         })
-        .map(|spell| SpellOption {
-            id: spell.id.clone(),
-            name: spell.name.clone(),
-            school: spell.school.clone(),
-            class_levels: spell.class_levels.clone(),
-            domains: spell.domains.clone(),
-            is_psionic: spell.is_psionic,
-        })
-        .collect();
-    items.sort_by(|left, right| left.name.cmp(&right.name));
-    let total = items.len();
-    let start = ((page - 1) as usize * page_size as usize).min(total);
-    let end = (start + page_size as usize).min(total);
-    Json(SpellOptionsResponse {
-        meta: PageMeta {
-            page,
-            page_size,
-            total,
-            total_pages: total.div_ceil(page_size as usize) as u32,
-        },
-        items: items[start..end].to_vec(),
+        .into_response())
     })
-    .into_response()
+    .await;
+    blocking_api_response(result)
 }
 
 async fn equipment_search_options(
     State(state): State<AppState>,
     Query(query): Query<EquipmentOptionsQuery>,
 ) -> impl IntoResponse {
-    let pcc_path = resolve_path(&state.config.data_root, &query.pcc);
-    let engine = match load_engine(&state, &pcc_path).await {
-        Ok(engine) => engine,
-        Err(error) => return api_error(StatusCode::BAD_REQUEST, error),
-    };
-    let pack = &engine.pack;
-    let page = query.page.unwrap_or(1).max(1);
-    let page_size = query.page_size.unwrap_or(50).clamp(1, 200);
-    let search = query.search.as_deref().map(str::to_lowercase);
+    let result = tokio::task::spawn_blocking(move || {
+        let pcc_path = resolve_path(&state.config.data_root, &query.pcc);
+        let engine =
+            cached_engine(&state, &pcc_path).map_err(|error| (StatusCode::BAD_REQUEST, error))?;
+        let pack = &engine.pack;
+        let page = query.page.unwrap_or(1).max(1);
+        let page_size = query.page_size.unwrap_or(50).clamp(1, 200);
+        let search = query.search.as_deref().map(str::to_lowercase);
 
-    let mut items: Vec<EquipmentOption> = pack
-        .equipment
-        .values()
-        .filter(|item| {
-            if let Some(type_tag) = &query.type_tag {
-                if !item
-                    .type_tags
-                    .iter()
-                    .any(|candidate| candidate.eq_ignore_ascii_case(type_tag))
-                {
-                    return false;
+        let mut items: Vec<EquipmentOption> = pack
+            .equipment
+            .values()
+            .filter(|item| {
+                if let Some(type_tag) = &query.type_tag {
+                    if !item
+                        .type_tags
+                        .iter()
+                        .any(|candidate| candidate.eq_ignore_ascii_case(type_tag))
+                    {
+                        return false;
+                    }
                 }
-            }
-            if let Some(slot) = &query.slot {
-                if !equip_slot_name(item.slot).eq_ignore_ascii_case(slot) {
-                    return false;
+                if let Some(slot) = &query.slot {
+                    if !equip_slot_name(item.slot).eq_ignore_ascii_case(slot) {
+                        return false;
+                    }
                 }
-            }
-            if let Some(base_item) = &query.base_item {
-                if !item
-                    .base_item
-                    .as_deref()
-                    .is_some_and(|candidate| candidate.eq_ignore_ascii_case(base_item))
-                {
-                    return false;
+                if let Some(base_item) = &query.base_item {
+                    if !item
+                        .base_item
+                        .as_deref()
+                        .is_some_and(|candidate| candidate.eq_ignore_ascii_case(base_item))
+                    {
+                        return false;
+                    }
                 }
-            }
-            if let Some(search) = &search {
-                if !item.name.to_lowercase().contains(search)
-                    && !item.id.to_lowercase().contains(search)
-                {
-                    return false;
+                if let Some(search) = &search {
+                    if !item.name.to_lowercase().contains(search)
+                        && !item.id.to_lowercase().contains(search)
+                    {
+                        return false;
+                    }
                 }
-            }
-            true
+                true
+            })
+            .map(|item| EquipmentOption {
+                id: item.id.clone(),
+                name: item.name.clone(),
+                type_tags: item.type_tags.clone(),
+                slot: equip_slot_name(item.slot).to_string(),
+                base_item: item.base_item.clone(),
+                cost_gp: item.cost_gp,
+            })
+            .collect();
+        items.sort_by(|left, right| left.name.cmp(&right.name));
+        let total = items.len();
+        let start = ((page - 1) as usize * page_size as usize).min(total);
+        let end = (start + page_size as usize).min(total);
+        Ok(Json(EquipmentOptionsResponse {
+            meta: PageMeta {
+                page,
+                page_size,
+                total,
+                total_pages: total.div_ceil(page_size as usize) as u32,
+            },
+            items: items[start..end].to_vec(),
         })
-        .map(|item| EquipmentOption {
-            id: item.id.clone(),
-            name: item.name.clone(),
-            type_tags: item.type_tags.clone(),
-            slot: equip_slot_name(item.slot).to_string(),
-            base_item: item.base_item.clone(),
-            cost_gp: item.cost_gp,
-        })
-        .collect();
-    items.sort_by(|left, right| left.name.cmp(&right.name));
-    let total = items.len();
-    let start = ((page - 1) as usize * page_size as usize).min(total);
-    let end = (start + page_size as usize).min(total);
-    Json(EquipmentOptionsResponse {
-        meta: PageMeta {
-            page,
-            page_size,
-            total,
-            total_pages: total.div_ceil(page_size as usize) as u32,
-        },
-        items: items[start..end].to_vec(),
+        .into_response())
     })
-    .into_response()
+    .await;
+    blocking_api_response(result)
 }
 
 fn collect_has_entity_keys(predicate: &pcgen_core::Predicate, out: &mut Vec<String>) {
@@ -2080,193 +2271,199 @@ async fn race_search_options(
     State(state): State<AppState>,
     Query(query): Query<RaceOptionsQuery>,
 ) -> impl IntoResponse {
-    let pcc_path = resolve_path(&state.config.data_root, &query.pcc);
-    let engine = match load_engine(&state, &pcc_path).await {
-        Ok(engine) => engine,
-        Err(error) => return api_error(StatusCode::BAD_REQUEST, error),
-    };
-    let pack = &engine.pack;
-    let page = query.page.unwrap_or(1).max(1);
-    let page_size = query.page_size.unwrap_or(50).clamp(1, 200);
-    let search = query.search.as_deref().map(str::to_lowercase);
-    let mut categories: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
-    for race in pack.races.values() {
-        for tag in &race.type_tags {
-            categories.insert(tag.clone());
+    let result = tokio::task::spawn_blocking(move || {
+        let pcc_path = resolve_path(&state.config.data_root, &query.pcc);
+        let engine =
+            cached_engine(&state, &pcc_path).map_err(|error| (StatusCode::BAD_REQUEST, error))?;
+        let pack = &engine.pack;
+        let page = query.page.unwrap_or(1).max(1);
+        let page_size = query.page_size.unwrap_or(50).clamp(1, 200);
+        let search = query.search.as_deref().map(str::to_lowercase);
+        let mut categories: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+        for race in pack.races.values() {
+            for tag in &race.type_tags {
+                categories.insert(tag.clone());
+            }
         }
-    }
-    let mut items: Vec<RaceOptionDetail> = pack
-        .races
-        .values()
-        .filter(|race| {
-            if let Some(category) = &query.category {
-                if !race
-                    .type_tags
-                    .iter()
-                    .any(|tag| tag.eq_ignore_ascii_case(category))
-                {
-                    return false;
+        let mut items: Vec<RaceOptionDetail> = pack
+            .races
+            .values()
+            .filter(|race| {
+                if let Some(category) = &query.category {
+                    if !race
+                        .type_tags
+                        .iter()
+                        .any(|tag| tag.eq_ignore_ascii_case(category))
+                    {
+                        return false;
+                    }
                 }
-            }
-            if let Some(search) = &search {
-                if !race.name.to_lowercase().contains(search)
-                    && !race.display_name.to_lowercase().contains(search)
-                    && !race.id.to_lowercase().contains(search)
-                {
-                    return false;
+                if let Some(search) = &search {
+                    if !race.name.to_lowercase().contains(search)
+                        && !race.display_name.to_lowercase().contains(search)
+                        && !race.id.to_lowercase().contains(search)
+                    {
+                        return false;
+                    }
                 }
-            }
-            true
+                true
+            })
+            .map(|race| RaceOptionDetail {
+                uuid: stable_id("race", &race.id),
+                id: race.id.clone(),
+                name: race.name.clone(),
+                display_name: race.display_name.clone(),
+                serves_as: race.serves_as.clone(),
+                type_tags: race.type_tags.clone(),
+                size: race.size.clone(),
+                speed: race.movement.clone(),
+                ability_adjustments: race.ability_adjustments.clone(),
+                favored_class: race.favored_class.clone(),
+                playability: race.playability,
+                level_adjustment: race.level_adjustment,
+                racial_hd: race.racial_hd,
+            })
+            .collect();
+        items.sort_by(|left, right| left.display_name.cmp(&right.display_name));
+        let total = items.len();
+        let start = ((page - 1) as usize * page_size as usize).min(total);
+        let end = (start + page_size as usize).min(total);
+        Ok(Json(RaceOptionsResponse {
+            categories: categories.into_iter().collect(),
+            meta: PageMeta {
+                page,
+                page_size,
+                total,
+                total_pages: total.div_ceil(page_size as usize) as u32,
+            },
+            items: items[start..end].to_vec(),
         })
-        .map(|race| RaceOptionDetail {
-            uuid: stable_id("race", &race.id),
-            id: race.id.clone(),
-            name: race.name.clone(),
-            display_name: race.display_name.clone(),
-            serves_as: race.serves_as.clone(),
-            type_tags: race.type_tags.clone(),
-            size: race.size.clone(),
-            speed: race.movement.clone(),
-            ability_adjustments: race.ability_adjustments.clone(),
-            favored_class: race.favored_class.clone(),
-            playability: race.playability,
-            level_adjustment: race.level_adjustment,
-            racial_hd: race.racial_hd,
-        })
-        .collect();
-    items.sort_by(|left, right| left.display_name.cmp(&right.display_name));
-    let total = items.len();
-    let start = ((page - 1) as usize * page_size as usize).min(total);
-    let end = (start + page_size as usize).min(total);
-    Json(RaceOptionsResponse {
-        categories: categories.into_iter().collect(),
-        meta: PageMeta {
-            page,
-            page_size,
-            total,
-            total_pages: total.div_ceil(page_size as usize) as u32,
-        },
-        items: items[start..end].to_vec(),
+        .into_response())
     })
-    .into_response()
+    .await;
+    blocking_api_response(result)
 }
 
 async fn template_search_options(
     State(state): State<AppState>,
     Query(query): Query<TemplateOptionsQuery>,
 ) -> impl IntoResponse {
-    let pcc_path = resolve_path(&state.config.data_root, &query.pcc);
-    let engine = match load_engine(&state, &pcc_path).await {
-        Ok(engine) => engine,
-        Err(error) => return api_error(StatusCode::BAD_REQUEST, error),
-    };
-    let pack = &engine.pack;
-    let page = query.page.unwrap_or(1).max(1);
-    let page_size = query.page_size.unwrap_or(50).clamp(1, 200);
-    let search = query.search.as_deref().map(str::to_lowercase);
-    let mut items: Vec<TemplateOptionDetail> = pack
-        .templates
-        .values()
-        .filter(|template| {
-            if let Some(search) = &search {
-                if !template.name.to_lowercase().contains(search)
-                    && !template.id.to_lowercase().contains(search)
-                {
-                    return false;
+    let result = tokio::task::spawn_blocking(move || {
+        let pcc_path = resolve_path(&state.config.data_root, &query.pcc);
+        let engine =
+            cached_engine(&state, &pcc_path).map_err(|error| (StatusCode::BAD_REQUEST, error))?;
+        let pack = &engine.pack;
+        let page = query.page.unwrap_or(1).max(1);
+        let page_size = query.page_size.unwrap_or(50).clamp(1, 200);
+        let search = query.search.as_deref().map(str::to_lowercase);
+        let mut items: Vec<TemplateOptionDetail> = pack
+            .templates
+            .values()
+            .filter(|template| {
+                if let Some(search) = &search {
+                    if !template.name.to_lowercase().contains(search)
+                        && !template.id.to_lowercase().contains(search)
+                    {
+                        return false;
+                    }
                 }
-            }
-            true
+                true
+            })
+            .map(|template| TemplateOptionDetail {
+                uuid: stable_id("template", &template.id),
+                id: template.id.clone(),
+                name: template.name.clone(),
+                type_tags: template.type_tags.clone(),
+            })
+            .collect();
+        items.sort_by(|left, right| left.name.cmp(&right.name));
+        let total = items.len();
+        let start = ((page - 1) as usize * page_size as usize).min(total);
+        let end = (start + page_size as usize).min(total);
+        Ok(Json(TemplateOptionsResponse {
+            meta: PageMeta {
+                page,
+                page_size,
+                total,
+                total_pages: total.div_ceil(page_size as usize) as u32,
+            },
+            items: items[start..end].to_vec(),
         })
-        .map(|template| TemplateOptionDetail {
-            uuid: stable_id("template", &template.id),
-            id: template.id.clone(),
-            name: template.name.clone(),
-            type_tags: template.type_tags.clone(),
-        })
-        .collect();
-    items.sort_by(|left, right| left.name.cmp(&right.name));
-    let total = items.len();
-    let start = ((page - 1) as usize * page_size as usize).min(total);
-    let end = (start + page_size as usize).min(total);
-    Json(TemplateOptionsResponse {
-        meta: PageMeta {
-            page,
-            page_size,
-            total,
-            total_pages: total.div_ceil(page_size as usize) as u32,
-        },
-        items: items[start..end].to_vec(),
+        .into_response())
     })
-    .into_response()
+    .await;
+    blocking_api_response(result)
 }
 
 async fn ability_search_options(
     State(state): State<AppState>,
     Query(query): Query<AbilityOptionsQuery>,
 ) -> impl IntoResponse {
-    let pcc_path = resolve_path(&state.config.data_root, &query.pcc);
-    let engine = match load_engine(&state, &pcc_path).await {
-        Ok(engine) => engine,
-        Err(error) => return api_error(StatusCode::BAD_REQUEST, error),
-    };
-    let pack = &engine.pack;
-    let page = query.page.unwrap_or(1).max(1);
-    let page_size = query.page_size.unwrap_or(50).clamp(1, 200);
-    let search = query.search.as_deref().map(str::to_lowercase);
+    let result = tokio::task::spawn_blocking(move || {
+        let pcc_path = resolve_path(&state.config.data_root, &query.pcc);
+        let engine =
+            cached_engine(&state, &pcc_path).map_err(|error| (StatusCode::BAD_REQUEST, error))?;
+        let pack = &engine.pack;
+        let page = query.page.unwrap_or(1).max(1);
+        let page_size = query.page_size.unwrap_or(50).clamp(1, 200);
+        let search = query.search.as_deref().map(str::to_lowercase);
 
-    let mut items: Vec<AbilityOptionDetail> = pack
-        .abilities
-        .values()
-        .filter(|ability| {
-            if let Some(category) = &query.category {
-                if !ability
-                    .category
-                    .as_deref()
-                    .is_some_and(|candidate| candidate.eq_ignore_ascii_case(category))
-                {
-                    return false;
+        let mut items: Vec<AbilityOptionDetail> = pack
+            .abilities
+            .values()
+            .filter(|ability| {
+                if let Some(category) = &query.category {
+                    if !ability
+                        .category
+                        .as_deref()
+                        .is_some_and(|candidate| candidate.eq_ignore_ascii_case(category))
+                    {
+                        return false;
+                    }
                 }
-            }
-            if let Some(type_tag) = &query.type_tag {
-                if !ability
-                    .type_tags
-                    .iter()
-                    .any(|candidate| candidate.eq_ignore_ascii_case(type_tag))
-                {
-                    return false;
+                if let Some(type_tag) = &query.type_tag {
+                    if !ability
+                        .type_tags
+                        .iter()
+                        .any(|candidate| candidate.eq_ignore_ascii_case(type_tag))
+                    {
+                        return false;
+                    }
                 }
-            }
-            if let Some(search) = &search {
-                if !ability.name.to_lowercase().contains(search)
-                    && !ability.id.to_lowercase().contains(search)
-                {
-                    return false;
+                if let Some(search) = &search {
+                    if !ability.name.to_lowercase().contains(search)
+                        && !ability.id.to_lowercase().contains(search)
+                    {
+                        return false;
+                    }
                 }
-            }
-            true
+                true
+            })
+            .map(|ability| AbilityOptionDetail {
+                id: ability.id.clone(),
+                name: ability.name.clone(),
+                category: ability.category.clone(),
+                type_tags: ability.type_tags.clone(),
+                requires: ability_requires(pack, ability),
+            })
+            .collect();
+        items.sort_by(|left, right| left.name.cmp(&right.name));
+        let total = items.len();
+        let start = ((page - 1) as usize * page_size as usize).min(total);
+        let end = (start + page_size as usize).min(total);
+        Ok(Json(AbilityOptionsResponse {
+            meta: PageMeta {
+                page,
+                page_size,
+                total,
+                total_pages: total.div_ceil(page_size as usize) as u32,
+            },
+            items: items[start..end].to_vec(),
         })
-        .map(|ability| AbilityOptionDetail {
-            id: ability.id.clone(),
-            name: ability.name.clone(),
-            category: ability.category.clone(),
-            type_tags: ability.type_tags.clone(),
-            requires: ability_requires(pack, ability),
-        })
-        .collect();
-    items.sort_by(|left, right| left.name.cmp(&right.name));
-    let total = items.len();
-    let start = ((page - 1) as usize * page_size as usize).min(total);
-    let end = (start + page_size as usize).min(total);
-    Json(AbilityOptionsResponse {
-        meta: PageMeta {
-            page,
-            page_size,
-            total,
-            total_pages: total.div_ceil(page_size as usize) as u32,
-        },
-        items: items[start..end].to_vec(),
+        .into_response())
     })
-    .into_response()
+    .await;
+    blocking_api_response(result)
 }
 
 fn resolve_class_id(pack: &pcgen_ir::CompiledRulePack, value: &str) -> String {
@@ -2308,72 +2505,89 @@ async fn preview_character(
     State(state): State<AppState>,
     Json(body): Json<PreviewRequest>,
 ) -> impl IntoResponse {
-    let pcc_path = resolve_path(&state.config.data_root, &body.pcc);
-    let engine = match load_engine(&state, &pcc_path).await {
-        Ok(engine) => engine,
-        Err(error) => return api_error(StatusCode::BAD_REQUEST, error),
-    };
-    let pack = &engine.pack;
-    let mut request = body.request;
-    map_create_request_classes(pack, &mut request);
-    let draft = match create_draft(pack, &request) {
-        Ok(draft) => draft,
-        Err(error) => return api_error(StatusCode::BAD_REQUEST, error.to_string()),
-    };
-    let snapshot = engine.evaluate(&draft);
-    let values = serde_json::to_value(&snapshot).expect("snapshot serialization");
-    let ecl = engine.effective_character_level(&draft);
-    Json(serde_json::json!({
-        "rule_gaps": values["rule_gaps"],
-        "validity": values["validity"],
-        "ability_pool_usage": values["ability_pool_usage"],
-        "preview": {
-            "total_level": snapshot.total_level,
-            "ecl": snapshot.available(ecl),
+    let result = tokio::task::spawn_blocking(move || {
+        let pcc_path = resolve_path(&state.config.data_root, &body.pcc);
+        let engine =
+            cached_engine(&state, &pcc_path).map_err(|error| (StatusCode::BAD_REQUEST, error))?;
+        let pack = &engine.pack;
+        let mut request = body.request;
+        map_create_request_classes(pack, &mut request);
+        let draft = create_draft(pack, &request)
+            .map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))?;
+        let snapshot = engine.evaluate(&draft);
+        let values = serde_json::to_value(&snapshot).expect("snapshot serialization");
+        let ecl = engine.effective_character_level(&draft);
+        Ok(Json(serde_json::json!({
             "rule_gaps": values["rule_gaps"],
             "validity": values["validity"],
-            "stats": values["stats"],
-            "skill_points": values["skill_points"],
-            "feat_slots": values["feat_slots"],
-            "hit_points": values["hit_points"],
-            "base_attack_bonus": values["base_attack_bonus"],
-            "active_abilities": values["active_abilities"],
-            "templates": draft.templates,
-        },
-        "diagnostics": snapshot.diagnostics,
-    }))
-    .into_response()
+            "ability_pool_usage": values["ability_pool_usage"],
+            "preview": {
+                "total_level": snapshot.total_level,
+                "ecl": snapshot.available(ecl),
+                "rule_gaps": values["rule_gaps"],
+                "validity": values["validity"],
+                "stats": values["stats"],
+                "skill_points": values["skill_points"],
+                "feat_slots": values["feat_slots"],
+                "hit_points": values["hit_points"],
+                "base_attack_bonus": values["base_attack_bonus"],
+                "active_abilities": values["active_abilities"],
+                "templates": draft.templates,
+            },
+            "diagnostics": snapshot.diagnostics,
+        }))
+        .into_response())
+    })
+    .await;
+    blocking_api_response(result)
 }
 
 async fn create_character_from_request(
     State(state): State<AppState>,
     Json(body): Json<CreateFromRequest>,
 ) -> impl IntoResponse {
-    let pcc_path = resolve_rule_path(&state.config, &body.pcc);
-    let engine = match load_engine(&state, &pcc_path).await {
-        Ok(engine) => engine,
-        Err(error) => return api_error(StatusCode::BAD_REQUEST, error),
+    let state_for_build = state.clone();
+    let prepared = tokio::task::spawn_blocking(move || {
+        let pcc_path = resolve_rule_path(&state_for_build.config, &body.pcc);
+        let engine = cached_engine(&state_for_build, &pcc_path)
+            .map_err(|error| (StatusCode::BAD_REQUEST, error))?;
+        let pack = &engine.pack;
+        let mut request = body.request;
+        map_create_request_classes(pack, &mut request);
+        let draft = create_draft(pack, &request)
+            .map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))?;
+        let pcc_relative = relativize_rule_path(&state_for_build.config, &pcc_path);
+        let envelope = NativeSaveEnvelope::new(
+            draft,
+            engine.pack.header.rules_fingerprint.clone(),
+            engine.pack.header.data_ref.clone(),
+        )
+        .with_pcc(Some(pcc_relative));
+        let summary = summary_for(&envelope);
+        Ok((envelope, summary))
+    })
+    .await;
+    let (envelope, summary) = match prepared {
+        Ok(Ok(pair)) => pair,
+        Ok(Err((status, message))) => return api_error(status, message),
+        Err(error) => {
+            return api_error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("blocking task failed: {error}"),
+            );
+        }
     };
-    let pack = &engine.pack;
-    let mut request = body.request;
-    map_create_request_classes(pack, &mut request);
-    let draft = match create_draft(pack, &request) {
-        Ok(draft) => draft,
-        Err(error) => return api_error(StatusCode::BAD_REQUEST, error.to_string()),
-    };
-    let pcc_relative = relativize_rule_path(&state.config, &pcc_path);
-    let envelope = NativeSaveEnvelope::new(
-        draft,
-        engine.pack.header.rules_fingerprint.clone(),
-        engine.pack.header.data_ref.clone(),
-    )
-    .with_pcc(Some(pcc_relative));
-    let summary = summary_for(&envelope);
-    let _guard = state.mutation_lock.lock().await;
-    match state.repository.save(&envelope) {
-        Ok(()) => (StatusCode::CREATED, Json(summary)).into_response(),
-        Err(error) => api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
-    }
+    let lock = state.mutation_lock.clone();
+    let _guard = lock.lock().await;
+    let saved = tokio::task::spawn_blocking(move || {
+        state
+            .repository
+            .save(&envelope)
+            .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
+        Ok((StatusCode::CREATED, Json(summary)).into_response())
+    })
+    .await;
+    blocking_api_response(saved)
 }
 
 fn resolve_path(root: &Path, value: &str) -> PathBuf {
@@ -2598,7 +2812,7 @@ async fn magic_preview(
     AxumPath(id): AxumPath<String>,
     Json(request): Json<MagicPreviewRequest>,
 ) -> impl IntoResponse {
-    let result = (|| -> Result<serde_json::Value, String> {
+    let joined = tokio::task::spawn_blocking(move || -> Result<serde_json::Value, String> {
         let envelope = state.repository.load(&id).map_err(|e| e.to_string())?;
         let pcc = envelope
             .pcc
@@ -2616,16 +2830,22 @@ async fn magic_preview(
             serde_json::to_value(engine.cast_preview(&envelope.character, &request.cast)?)
                 .map_err(|e| e.to_string())
         }
-    })();
-    match result {
-        Ok(result) => (
+    })
+    .await;
+    match joined {
+        Ok(Ok(result)) => (
             StatusCode::OK,
             Json(serde_json::json!({"available":true,"result":result})),
         )
             .into_response(),
-        Err(error) => (
+        Ok(Err(error)) => (
             StatusCode::UNPROCESSABLE_ENTITY,
             Json(serde_json::json!({"available":false,"error":error})),
+        )
+            .into_response(),
+        Err(error) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({"available":false,"error":format!("blocking task failed: {error}")})),
         )
             .into_response(),
     }

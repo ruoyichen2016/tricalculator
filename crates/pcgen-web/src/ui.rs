@@ -1,4 +1,8 @@
 //! Shared page shell and presentation primitives. No rule calculations live here.
+use axum::{
+    http::StatusCode,
+    response::{Html, IntoResponse, Response},
+};
 use std::fmt::Write;
 pub(super) fn escape(s: &str) -> String {
     s.replace('&', "&amp;")
@@ -198,4 +202,35 @@ pub(super) fn character_bar(
         out.push_str("</div>");
     }
     out.push_str("</section>");
+}
+
+pub(super) fn error_page(page: Page, id: &str, title: &str, error: &str) -> String {
+    let mut out = start(page, id, title, "Unable to complete request.", &[]);
+    notice(&mut out, error, true);
+    finish(&mut out, "Request interrupted");
+    out
+}
+
+pub(super) async fn render_blocking<F>(
+    page: Page,
+    id: String,
+    title: &'static str,
+    f: F,
+) -> Response
+where
+    F: FnOnce() -> String + Send + 'static,
+{
+    match tokio::task::spawn_blocking(f).await {
+        Ok(html) => Html(html).into_response(),
+        Err(error) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Html(error_page(
+                page,
+                &id,
+                title,
+                &format!("Blocking render task failed: {error}"),
+            )),
+        )
+            .into_response(),
+    }
 }

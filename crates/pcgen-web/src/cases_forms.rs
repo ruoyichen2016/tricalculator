@@ -249,10 +249,7 @@ const CURATED_MINMAX_ORDER: &[(&str, &str)] = &[
     ),
 ];
 
-pub(super) async fn page(
-    State(state): State<AppState>,
-    Query(q): Query<Selection>,
-) -> Html<String> {
+fn render(state: &AppState, q: &Selection) -> String {
     let anchors: &[(&str, &str)] = if q.case.is_empty() {
         &[]
     } else {
@@ -319,7 +316,7 @@ pub(super) async fn page(
     if !q.case.is_empty() {
         let result = (|| -> Result<(), String> {
             let e = cached_engine(
-                &state,
+                state,
                 &state
                     .config
                     .cohort_root
@@ -422,5 +419,13 @@ pub(super) async fn page(
         &mut out,
         "A passing operation probe does not certify the original character",
     );
-    Html(out)
+    out
+}
+
+pub(super) async fn page(
+    State(state): State<AppState>,
+    Query(q): Query<Selection>,
+) -> axum::response::Response {
+    let id = q.id.clone();
+    ui::render_blocking(ui::Page::Cases, id, "Cases", move || render(&state, &q)).await
 }

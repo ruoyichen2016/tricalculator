@@ -508,124 +508,149 @@ fn render(
 pub(super) async fn page(
     State(state): State<AppState>,
     Query(q): Query<Selection>,
-) -> Html<String> {
+) -> axum::response::Response {
     let flash = state.flash.take(q.flash);
-    let (msg, is_err, plan) = match &flash {
-        Some(fl) => (fl.message.as_str(), fl.is_error, fl.cast_plan.as_ref()),
-        None => ("", false, None),
-    };
-    Html(render(&state, &q, msg, is_err, plan))
+    let id = q.id.clone();
+    ui::render_blocking(ui::Page::Spellcasting, id, "Spellcasting", move || {
+        let (msg, is_err, plan) = match &flash {
+            Some(fl) => (fl.message.as_str(), fl.is_error, fl.cast_plan.as_ref()),
+            None => ("", false, None),
+        };
+        render(&state, &q, msg, is_err, plan)
+    })
+    .await
 }
 
 pub(super) async fn action(
     State(state): State<AppState>,
     Form(f): Form<BTreeMap<String, String>>,
 ) -> axum::response::Response {
-    let _lock = state.mutation_lock.lock().await;
     let q = Selection {
         id: f.get("id").cloned().unwrap_or_default(),
         track: f.get("track").cloned().unwrap_or_default(),
         spell: f.get("spell").cloned().unwrap_or_default(),
         flash: None,
     };
-    let result = (|| -> Result<(String, Option<pcgen_engine::execution::CastPlan>), String> {
-        let (mut env, e) = character_context::load(&state, &q.id)?;
-        let revision = f
-            .get("revision")
-            .and_then(|s| s.parse::<u64>().ok())
-            .ok_or("Missing revision")?;
-        if revision != env.character.class_play.revision {
-            return Err("Character changed; reload this form".into());
-        }
-        if f.get("op").is_some_and(|op| op == "prepare_domain") {
-            if !q.track.eq_ignore_ascii_case("Cleric") {
-                return Err("Domain preparation uses the Cleric track".into());
-            }
-            env.character = e.prepare_cleric_domain_spell(
-                &env.character,
-                &q.spell,
-                f.get("domain_preparation_source")
-                    .map(String::as_str)
-                    .unwrap_or(""),
-                f.contains_key("actual_domain_preparation"),
-            )?;
-            state
-                .repository
-                .replace_current(&env)
-                .map_err(|error| error.to_string())?;
-            return Ok((
-                "One additional domain copy prepared with its slot origin. No spell was cast."
-                    .into(),
-                None,
-            ));
-        }
-        if f.get("op").is_some_and(|s| s == "prepare") {
-            let copies = f
-                .get("copies")
-                .and_then(|s| s.parse().ok())
-                .ok_or("Invalid preparation count")?;
-            env.character = e.prepare_spell(&env.character, &q.track, &q.spell, copies)?;
-            state
-                .repository
-                .replace_current(&env)
-                .map_err(|e| e.to_string())?;
-            return Ok(("Preparations recorded. No spell was cast.".into(), None));
-        }
-        let mut r = CastRequest {
-            class_id: q.track.clone(),
-            spell: q.spell.clone(),
-            inside_sanctum: f.contains_key("inside"),
-            spellguard_touch: f.contains_key("spellguard"),
-            tapestry: f.contains_key("tapestry"),
-            quiescent: f.contains_key("quiescent"),
-            ..Default::default()
-        };
-        for key in f.keys() {
-            if let Some(rule) = key.strip_prefix("meta:") {
-                r.metamagic.push(
-                    serde_json::from_value(serde_json::Value::String(rule.into()))
-                        .map_err(|_| "Unknown metamagic")?,
-                );
-            }
-        }
-        if r.tapestry {
-            r.tapestry_targets = Some(TapestryTargets {
-                recipients: f
-                    .get("recipients")
-                    .map(|s| {
-                        s.split(',')
-                            .map(str::trim)
-                            .filter(|s| !s.is_empty())
-                            .map(str::to_owned)
-                            .collect()
-                    })
-                    .unwrap_or_default(),
-                choice: f.get("choice").filter(|s| !s.trim().is_empty()).cloned(),
-            });
-        }
-        let plan = e.plan_cast(&env.character, &r)?;
-        let message = if f.get("op").is_some_and(|s| s == "commit") {
-            let result = e.execute_cast(&env.character, &r, revision)?;
-            env.character.class_play = result.state;
-            state
-                .repository
-                .replace_current(&env)
-                .map_err(|e| e.to_string())?;
-            result.facts.join(" ")
-        } else {
-            "Preview only. No resources spent.".into()
-        };
-        Ok((message, Some(plan)))
-    })();
-    let entry = match result {
-        Ok((message, cast_plan)) => super::flash::FlashEntry {
+    let preloaded = character_context::preload_engine(&state, &q.id).await.ok();
+    let joined = {
+        let lock = state.mutation_lock.clone();
+        let _lock = lock.lock().await;
+        let state_for_save = state.clone();
+        let q_id = q.id.clone();
+        let q_track = q.track.clone();
+        let q_spell = q.spell.clone();
+        tokio::task::spawn_blocking(
+            move || -> Result<(String, Option<pcgen_engine::execution::CastPlan>), String> {
+                let (mut env, e) = character_context::load_with_preloaded(
+                    &state_for_save,
+                    &q_id,
+                    preloaded.as_ref(),
+                )?;
+                let revision = f
+                    .get("revision")
+                    .and_then(|s| s.parse::<u64>().ok())
+                    .ok_or("Missing revision")?;
+                if revision != env.character.class_play.revision {
+                    return Err("Character changed; reload this form".into());
+                }
+                if f.get("op").is_some_and(|op| op == "prepare_domain") {
+                    if !q_track.eq_ignore_ascii_case("Cleric") {
+                        return Err("Domain preparation uses the Cleric track".into());
+                    }
+                    env.character = e.prepare_cleric_domain_spell(
+                        &env.character,
+                        &q_spell,
+                        f.get("domain_preparation_source")
+                            .map(String::as_str)
+                            .unwrap_or(""),
+                        f.contains_key("actual_domain_preparation"),
+                    )?;
+                    state_for_save
+                        .repository
+                        .replace_current(&env)
+                        .map_err(|error| error.to_string())?;
+                    return Ok((
+                        "One additional domain copy prepared with its slot origin. No spell was cast."
+                            .into(),
+                        None,
+                    ));
+                }
+                if f.get("op").is_some_and(|s| s == "prepare") {
+                    let copies = f
+                        .get("copies")
+                        .and_then(|s| s.parse().ok())
+                        .ok_or("Invalid preparation count")?;
+                    env.character =
+                        e.prepare_spell(&env.character, &q_track, &q_spell, copies)?;
+                    state_for_save
+                        .repository
+                        .replace_current(&env)
+                        .map_err(|e| e.to_string())?;
+                    return Ok(("Preparations recorded. No spell was cast.".into(), None));
+                }
+                let mut r = CastRequest {
+                    class_id: q_track.clone(),
+                    spell: q_spell.clone(),
+                    inside_sanctum: f.contains_key("inside"),
+                    spellguard_touch: f.contains_key("spellguard"),
+                    tapestry: f.contains_key("tapestry"),
+                    quiescent: f.contains_key("quiescent"),
+                    ..Default::default()
+                };
+                for key in f.keys() {
+                    if let Some(rule) = key.strip_prefix("meta:") {
+                        r.metamagic.push(
+                            serde_json::from_value(serde_json::Value::String(rule.into()))
+                                .map_err(|_| "Unknown metamagic")?,
+                        );
+                    }
+                }
+                if r.tapestry {
+                    r.tapestry_targets = Some(TapestryTargets {
+                        recipients: f
+                            .get("recipients")
+                            .map(|s| {
+                                s.split(',')
+                                    .map(str::trim)
+                                    .filter(|s| !s.is_empty())
+                                    .map(str::to_owned)
+                                    .collect()
+                            })
+                            .unwrap_or_default(),
+                        choice: f.get("choice").filter(|s| !s.trim().is_empty()).cloned(),
+                    });
+                }
+                let plan = e.plan_cast(&env.character, &r)?;
+                let message = if f.get("op").is_some_and(|s| s == "commit") {
+                    let result = e.execute_cast(&env.character, &r, revision)?;
+                    env.character.class_play = result.state;
+                    state_for_save
+                        .repository
+                        .replace_current(&env)
+                        .map_err(|e| e.to_string())?;
+                    result.facts.join(" ")
+                } else {
+                    "Preview only. No resources spent.".into()
+                };
+                Ok((message, Some(plan)))
+            },
+        )
+        .await
+    };
+    let entry = match joined {
+        Ok(Ok((message, cast_plan))) => super::flash::FlashEntry {
             message,
             is_error: false,
             cast_plan,
             ..Default::default()
         },
-        Err(e) => super::flash::FlashEntry {
+        Ok(Err(e)) => super::flash::FlashEntry {
             message: format!("Cannot execute: {e}"),
+            is_error: true,
+            ..Default::default()
+        },
+        Err(e) => super::flash::FlashEntry {
+            message: format!("Cannot execute: blocking task failed: {e}"),
             is_error: true,
             ..Default::default()
         },

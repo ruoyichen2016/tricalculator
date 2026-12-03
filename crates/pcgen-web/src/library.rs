@@ -210,21 +210,18 @@ fn render_book_governance(out: &mut String, engine: &Engine) {
     out.push_str("</ul></details></section>");
 }
 
-pub(super) async fn page(
-    State(state): State<AppState>,
-    Query(q): Query<LibraryQuery>,
-) -> Html<String> {
+fn render(state: &AppState, q: &LibraryQuery) -> String {
     let profiles = super::available_rule_profiles(&state.config);
     let loaded = if !q.id.is_empty() {
-        super::character_context::load(&state, &q.id).map(|(_, e)| e)
+        super::character_context::load(state, &q.id).map(|(_, e)| e)
     } else if !q.profile.is_empty() {
-        cached_engine(&state, &super::resolve_rule_path(&state.config, &q.profile))
+        cached_engine(state, &super::resolve_rule_path(&state.config, &q.profile))
     } else {
         let path = state
             .config
             .cohort_root
             .join(super::DEFAULT_RULE_PROFILE_REL);
-        cached_engine(&state, &path)
+        cached_engine(state, &path)
     };
     let engine = match loaded {
         Ok(e) => e,
@@ -238,7 +235,7 @@ pub(super) async fn page(
             );
             super::ui::notice(&mut out, &e, true);
             super::ui::finish(&mut out, "Rules unavailable");
-            return Html(out);
+            return out;
         }
     };
     let classes = super::character_context::classes(&engine);
@@ -729,5 +726,16 @@ pub(super) async fn page(
         &mut out,
         "Compiled rules shared by the library, editor and calculations",
     );
-    Html(out)
+    out
+}
+
+pub(super) async fn page(
+    State(state): State<AppState>,
+    Query(q): Query<LibraryQuery>,
+) -> axum::response::Response {
+    let id = q.id.clone();
+    super::ui::render_blocking(ui::Page::Library, id, "The rule library", move || {
+        render(&state, &q)
+    })
+    .await
 }

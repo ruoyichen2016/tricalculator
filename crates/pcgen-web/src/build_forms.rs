@@ -744,134 +744,167 @@ fn render(state: &AppState, q: &QueryForm, flash: Option<&super::flash::FlashEnt
 pub(super) async fn page(
     State(state): State<AppState>,
     Query(q): Query<QueryForm>,
-) -> Html<String> {
+) -> axum::response::Response {
     let flash = state.flash.take(q.flash);
-    Html(render(&state, &q, flash.as_ref()))
+    let id = q.id.clone();
+    ui::render_blocking(ui::Page::Studio, id, "Build", move || {
+        render(&state, &q, flash.as_ref())
+    })
+    .await
 }
 
 pub(super) async fn save(
     State(state): State<AppState>,
     Form(f): Form<BTreeMap<String, String>>,
 ) -> axum::response::Response {
-    let _lock = state.mutation_lock.lock().await;
     let q = QueryForm {
         id: f.get("id").cloned().unwrap_or_default(),
         level: f.get("level").and_then(|x| x.parse().ok()).unwrap_or(1),
         profile: f.get("pcc").cloned().unwrap_or_default(),
         flash: None,
     };
-    let get = |key: &str| -> Result<&str, String> {
-        f.get(key)
+    if f.get("op").is_some_and(|op| op == "create") {
+        let requested_pcc = f
+            .get("pcc")
             .map(|s| s.trim())
             .filter(|s| !s.is_empty())
-            .ok_or(format!("Missing {key}"))
-    };
-    if f.get("op").is_some_and(|op| op == "create") {
-        let create_res = (|| -> Result<(), String> {
-            let id = get("id")?;
-            if !id
-                .bytes()
-                .all(|c| c.is_ascii_alphanumeric() || b"-_".contains(&c))
-            {
-                return Err(
-                    "Use letters, digits, hyphens or underscores for the character ID".into(),
-                );
-            }
-            if state.repository.load(id).is_ok() {
-                return Err(format!("Character '{id}' already exists"));
-            }
-            let requested_pcc = f
-                .get("pcc")
-                .map(|s| s.trim())
-                .filter(|s| !s.is_empty())
-                .unwrap_or(super::DEFAULT_RULE_PROFILE_REL);
-            let pcc_path =
-                std::path::absolute(super::resolve_rule_path(&state.config, requested_pcc))
-                    .map_err(|e| e.to_string())?;
-            let engine = cached_engine(&state, &pcc_path)?;
-            let mut stats = BTreeMap::new();
-            for key in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
-                let score = get(key)?
-                    .parse::<i32>()
-                    .map_err(|_| "Invalid starting score")?;
-                if !(1..=100).contains(&score) {
-                    return Err("Starting score must be 1 through 100".into());
-                }
-                stats.insert(key.into(), score);
-            }
-            let class = get("class")?;
-            let def = engine.pack.classes.get(class).ok_or("Unknown class")?;
-            let hp = get("hp")?.parse::<i32>().map_err(|_| "Invalid HP roll")?;
-            let die = def
-                .hit_die
-                .trim_start_matches('d')
-                .parse::<i32>()
-                .map_err(|_| "Unknown hit die")?;
-            if hp < 1 || hp > die {
-                return Err("HP roll is outside the hit die".into());
-            }
-            let alignment = get("alignment")?.to_string();
-            let character_type = f
-                .get("character_type")
-                .map(|s| s.trim())
-                .filter(|s| !s.is_empty())
-                .unwrap_or("PC")
-                .to_string();
-            let race_id = get("race_id")?;
-            let race_def = engine.pack.races.get(race_id).or_else(|| {
-                engine.pack.races.values().find(|r| {
-                    r.id.eq_ignore_ascii_case(race_id) || r.name.eq_ignore_ascii_case(race_id)
-                })
-            });
-            if character_type.eq_ignore_ascii_case("PC") {
-                if let Some(race) = race_def {
-                    match race.playability {
-                        pcgen_core::RacePlayability::NonPlayable => {
-                            return Err(format!(
-                                "Race '{}' is non-playable (LA: —) and cannot be used for a PC",
-                                race.name
-                            ));
-                        }
-                        pcgen_core::RacePlayability::CohortOnly => {
-                            return Err(format!(
-                                "Race '{}' is cohort-only and cannot be used for a PC",
-                                race.name
-                            ));
-                        }
-                        pcgen_core::RacePlayability::Playable => {}
+            .unwrap_or(super::DEFAULT_RULE_PROFILE_REL)
+            .to_string();
+        let preloaded = super::load_rule_engine(&state, requested_pcc).await.ok();
+        let joined = {
+            let lock = state.mutation_lock.clone();
+            let _lock = lock.lock().await;
+            let state_for_save = state.clone();
+            tokio::task::spawn_blocking(move || {
+                let get = |key: &str| -> Result<&str, String> {
+                    f.get(key)
+                        .map(|s| s.trim())
+                        .filter(|s| !s.is_empty())
+                        .ok_or(format!("Missing {key}"))
+                };
+                let create_res = (|| -> Result<(), String> {
+                    let id = get("id")?;
+                    if !id
+                        .bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || b"-_".contains(&c))
+                    {
+                        return Err(
+                            "Use letters, digits, hyphens or underscores for the character ID"
+                                .into(),
+                        );
                     }
-                }
-            }
-            let mut draft = CharacterDraft {
-                id: id.into(),
-                name: get("name")?.into(),
-                race_id: race_id.into(),
-                alignment: alignment.clone(),
-                character_type,
-                stats: stats.clone(),
-                advancement: vec![pcgen_core::AdvancementFrame::single(1, class, 1, hp, 0)],
-                build_history: Some(BuildHistory {
-                    initial_stats: stats,
-                    initial_alignment: alignment,
-                    recorded_through: 1,
-                    events: vec![],
-                }),
-                ..CharacterDraft::default()
-            };
-            draft.refresh_build_projection()?;
-            draft.class_play.revision = 1;
-            let pcc_str = super::relativize_rule_path(&state.config, &pcc_path);
-            let env = NativeSaveEnvelope::new(
-                draft,
-                engine.pack.header.rules_fingerprint.clone(),
-                engine.pack.header.data_ref.clone(),
-            )
-            .with_pcc(Some(pcc_str));
-            state.repository.save(&env).map_err(|e| e.to_string())?;
-            Ok(())
-        })();
-        return match create_res {
-            Ok(()) => {
+                    if state_for_save.repository.load(id).is_ok() {
+                        return Err(format!("Character '{id}' already exists"));
+                    }
+                    let requested_pcc = f
+                        .get("pcc")
+                        .map(|s| s.trim())
+                        .filter(|s| !s.is_empty())
+                        .unwrap_or(super::DEFAULT_RULE_PROFILE_REL);
+                    let resolved =
+                        super::resolve_rule_path(&state_for_save.config, requested_pcc);
+                    let pcc_path = std::path::absolute(&resolved).map_err(|e| e.to_string())?;
+                    let engine = match &preloaded {
+                        Some((preloaded_path, preloaded_engine))
+                            if *preloaded_path == resolved =>
+                        {
+                            preloaded_engine.clone()
+                        }
+                        _ => cached_engine(&state_for_save, &pcc_path)?,
+                    };
+                    let mut stats = BTreeMap::new();
+                    for key in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
+                        let score = get(key)?
+                            .parse::<i32>()
+                            .map_err(|_| "Invalid starting score")?;
+                        if !(1..=100).contains(&score) {
+                            return Err("Starting score must be 1 through 100".into());
+                        }
+                        stats.insert(key.into(), score);
+                    }
+                    let class = get("class")?;
+                    let def = engine.pack.classes.get(class).ok_or("Unknown class")?;
+                    let hp = get("hp")?.parse::<i32>().map_err(|_| "Invalid HP roll")?;
+                    let die = def
+                        .hit_die
+                        .trim_start_matches('d')
+                        .parse::<i32>()
+                        .map_err(|_| "Unknown hit die")?;
+                    if hp < 1 || hp > die {
+                        return Err("HP roll is outside the hit die".into());
+                    }
+                    let alignment = get("alignment")?.to_string();
+                    let character_type = f
+                        .get("character_type")
+                        .map(|s| s.trim())
+                        .filter(|s| !s.is_empty())
+                        .unwrap_or("PC")
+                        .to_string();
+                    let race_id = get("race_id")?;
+                    let race_def = engine.pack.races.get(race_id).or_else(|| {
+                        engine.pack.races.values().find(|r| {
+                            r.id.eq_ignore_ascii_case(race_id)
+                                || r.name.eq_ignore_ascii_case(race_id)
+                        })
+                    });
+                    if character_type.eq_ignore_ascii_case("PC") {
+                        if let Some(race) = race_def {
+                            match race.playability {
+                                pcgen_core::RacePlayability::NonPlayable => {
+                                    return Err(format!(
+                                        "Race '{}' is non-playable (LA: —) and cannot be used for a PC",
+                                        race.name
+                                    ));
+                                }
+                                pcgen_core::RacePlayability::CohortOnly => {
+                                    return Err(format!(
+                                        "Race '{}' is cohort-only and cannot be used for a PC",
+                                        race.name
+                                    ));
+                                }
+                                pcgen_core::RacePlayability::Playable => {}
+                            }
+                        }
+                    }
+                    let mut draft = CharacterDraft {
+                        id: id.into(),
+                        name: get("name")?.into(),
+                        race_id: race_id.into(),
+                        alignment: alignment.clone(),
+                        character_type,
+                        stats: stats.clone(),
+                        advancement: vec![pcgen_core::AdvancementFrame::single(
+                            1, class, 1, hp, 0,
+                        )],
+                        build_history: Some(BuildHistory {
+                            initial_stats: stats,
+                            initial_alignment: alignment,
+                            recorded_through: 1,
+                            events: vec![],
+                        }),
+                        ..CharacterDraft::default()
+                    };
+                    draft.refresh_build_projection()?;
+                    draft.class_play.revision = 1;
+                    let pcc_str = super::relativize_rule_path(&state_for_save.config, &pcc_path);
+                    let env = NativeSaveEnvelope::new(
+                        draft,
+                        engine.pack.header.rules_fingerprint.clone(),
+                        engine.pack.header.data_ref.clone(),
+                    )
+                    .with_pcc(Some(pcc_str));
+                    state_for_save
+                        .repository
+                        .save(&env)
+                        .map_err(|e| e.to_string())?;
+                    Ok(())
+                })();
+                (create_res, f)
+            })
+            .await
+        };
+        return match joined {
+            Ok((Ok(()), _)) => {
                 let tok_s = state
                     .flash
                     .put(super::flash::FlashEntry {
@@ -889,7 +922,7 @@ pub(super) async fn save(
                     ],
                 ))
             }
-            Err(e) => {
+            Ok((Err(e), f)) => {
                 let restore_form = serde_json::to_value(&f).ok().map(|v| ("/build", v));
                 let tok_s = state
                     .flash
@@ -905,11 +938,42 @@ pub(super) async fn save(
                     [("flash", tok_s.as_str())],
                 ))
             }
+            Err(e) => {
+                let tok_s = state
+                    .flash
+                    .put(super::flash::FlashEntry {
+                        message: format!("Not saved: blocking task failed: {e}"),
+                        is_error: true,
+                        ..Default::default()
+                    })
+                    .to_string();
+                super::flash::see_other(super::flash::redirect_url(
+                    "/build",
+                    [("flash", tok_s.as_str())],
+                ))
+            }
         };
     }
 
-    let result = (|| -> Result<(), String> {
-        let (mut env, engine) = character_context::load(&state, &q.id)?;
+    let preloaded = character_context::preload_engine(&state, &q.id).await.ok();
+    let joined = {
+        let lock = state.mutation_lock.clone();
+        let _lock = lock.lock().await;
+        let state_for_save = state.clone();
+        let q_id = q.id.clone();
+        let q_level = q.level;
+        tokio::task::spawn_blocking(move || -> Result<(), String> {
+            let get = |key: &str| -> Result<&str, String> {
+                f.get(key)
+                    .map(|s| s.trim())
+                    .filter(|s| !s.is_empty())
+                    .ok_or(format!("Missing {key}"))
+            };
+            let (mut env, engine) = character_context::load_with_preloaded(
+                &state_for_save,
+                &q_id,
+                preloaded.as_ref(),
+            )?;
         let previous_character = env.character.clone();
         let d = &mut env.character;
         let revision = get("revision")?
@@ -957,7 +1021,7 @@ pub(super) async fn save(
                 });
             }
             "class" => {
-                if q.level == 0 || q.level > d.total_level() + 1 {
+                if q_level == 0 || q_level > d.total_level() + 1 {
                     return Err("Add consecutive levels only".into());
                 }
                 let lane2_class = f
@@ -968,7 +1032,7 @@ pub(super) async fn save(
                     return Err("This form edits single-lane builds; gestalt history requires a separate lane editor".into());
                 }
                 let class = get("class")?;
-                if q.level > d.total_level() {
+                if q_level > d.total_level() {
                     engine.require_class_advancement(d, class)?;
                     if let Some(secondary) = lane2_class {
                         engine.require_class_advancement(d, secondary)?;
@@ -984,7 +1048,7 @@ pub(super) async fn save(
                 if hp < 1 || hp > die {
                     return Err("HP roll is outside the hit die".into());
                 }
-                let mut frame = pcgen_core::AdvancementFrame::single(q.level, class, 1, hp, 0);
+                let mut frame = pcgen_core::AdvancementFrame::single(q_level, class, 1, hp, 0);
                 if let Some(track) = f.get("track").filter(|s| !s.trim().is_empty()) {
                     frame.lanes[0].advances.push(track.trim().into());
                 }
@@ -1015,7 +1079,7 @@ pub(super) async fn save(
                 if let Some(old) = d
                     .advancement
                     .iter_mut()
-                    .find(|f| f.character_level == q.level)
+                    .find(|f| f.character_level == q_level)
                 {
                     *old = frame;
                 } else {
@@ -1055,7 +1119,7 @@ pub(super) async fn save(
                 let h = d.build_history.as_mut().ok_or("Start a history first")?;
                 if [i, neighbor]
                     .iter()
-                    .any(|j| h.events.get(*j).is_none_or(|e| e.level != q.level))
+                    .any(|j| h.events.get(*j).is_none_or(|e| e.level != q_level))
                 {
                     return Err("Reorder acquisitions within the same level only".into());
                 }
@@ -1066,13 +1130,13 @@ pub(super) async fn save(
                     .parse::<usize>()
                     .map_err(|_| "Invalid event index")?;
                 let h = d.build_history.as_mut().ok_or("Start a history first")?;
-                if h.events.get(i).is_none_or(|e| e.level != q.level) {
+                if h.events.get(i).is_none_or(|e| e.level != q_level) {
                     return Err("Acquisition no longer exists at this level".into());
                 }
                 h.events.remove(i);
             }
             op => {
-                if q.level == 0 || q.level > d.total_level() {
+                if q_level == 0 || q_level > d.total_level() {
                     return Err("Record the class level before acquisitions".into());
                 }
                 let name = get("name")?.to_string();
@@ -1106,11 +1170,11 @@ pub(super) async fn save(
                     _ => return Err("Unknown acquisition action".into()),
                 };
                 let h = d.build_history.as_mut().ok_or("Start a history first")?;
-                let index = h.events.partition_point(|e| e.level <= q.level);
+                let index = h.events.partition_point(|e| e.level <= q_level);
                 h.events.insert(
                     index,
                     BuildEvent {
-                        level: q.level,
+                        level: q_level,
                         action,
                     },
                 );
@@ -1151,18 +1215,21 @@ pub(super) async fn save(
             .revision
             .checked_add(1)
             .ok_or("Revision overflow")?;
-        state
+        state_for_save
             .repository
             .replace_current(&env)
             .map_err(|e| e.to_string())?;
         Ok(())
-    })();
-    let (message, is_error) = match result {
-        Ok(()) => (
+        })
+        .await
+    };
+    let (message, is_error) = match joined {
+        Ok(Ok(())) => (
             "Saved acquisition inputs. Review the audit below.".into(),
             false,
         ),
-        Err(e) => (format!("Not saved: {e}"), true),
+        Ok(Err(e)) => (format!("Not saved: {e}"), true),
+        Err(e) => (format!("Not saved: blocking task failed: {e}"), true),
     };
     let tok_s = state
         .flash

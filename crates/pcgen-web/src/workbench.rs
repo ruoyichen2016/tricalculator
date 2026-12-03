@@ -614,20 +614,24 @@ fn render(state: &AppState, query: &PageQuery, result: &str) -> String {
 pub(super) async fn page(
     State(state): State<AppState>,
     Query(query): Query<PageQuery>,
-) -> Html<String> {
+) -> axum::response::Response {
     let flash = state.flash.take(query.flash);
-    let html = tokio::task::spawn_blocking(move || {
-        let raw = flash.as_ref().map(|fl| fl.raw_html.as_str()).unwrap_or("");
-        let rendered = render(&state, &query, raw);
-        if let Some((action, values)) = flash.and_then(|fl| fl.restore_form) {
-            restore_form(rendered, action, &values)
-        } else {
-            rendered
-        }
-    })
+    let id = query.id.clone();
+    super::ui::render_blocking(
+        super::ui::Page::Secondary,
+        id,
+        "Advanced operation tools",
+        move || {
+            let raw = flash.as_ref().map(|fl| fl.raw_html.as_str()).unwrap_or("");
+            let rendered = render(&state, &query, raw);
+            if let Some((action, values)) = flash.and_then(|fl| fl.restore_form) {
+                restore_form(rendered, action, &values)
+            } else {
+                rendered
+            }
+        },
+    )
     .await
-    .unwrap_or_else(|e| page_error(e.to_string()));
-    Html(html)
 }
 
 #[derive(Default, Deserialize, Serialize)]
@@ -856,6 +860,7 @@ pub(super) async fn cast(
     Form(form): Form<CastForm>,
 ) -> axum::response::Response {
     let state_for_flash = state.clone();
+    let id_for_fallback = form.id.clone();
     let (id, raw_html, values) = tokio::task::spawn_blocking(move || {
         let result = resolve_cast(&state, &form).unwrap_or_else(page_error);
         let values = serde_json::to_value(&form).expect("form contains only strings");
@@ -864,7 +869,7 @@ pub(super) async fn cast(
     .await
     .unwrap_or_else(|e| {
         (
-            String::new(),
+            id_for_fallback,
             page_error(e.to_string()),
             serde_json::Value::Null,
         )
@@ -958,6 +963,7 @@ pub(super) async fn metamagic(
     Form(form): Form<MetaForm>,
 ) -> axum::response::Response {
     let state_for_flash = state.clone();
+    let id_for_fallback = form.id.clone();
     let (id, raw_html, values) = tokio::task::spawn_blocking(move || {
         let result = resolve_meta(&state, &form).unwrap_or_else(page_error);
         let values = serde_json::to_value(&form).expect("form contains only strings");
@@ -966,7 +972,7 @@ pub(super) async fn metamagic(
     .await
     .unwrap_or_else(|e| {
         (
-            String::new(),
+            id_for_fallback,
             page_error(e.to_string()),
             serde_json::Value::Null,
         )
@@ -996,12 +1002,20 @@ pub(super) async fn school(
     State(state): State<AppState>,
     Form(form): Form<SchoolForm>,
 ) -> axum::response::Response {
+    let id_for_fallback = form.id.clone();
+    let preloaded = super::character_context::preload_engine(&state, &form.id)
+        .await
+        .ok();
     let lock = state.mutation_lock.clone();
     let _guard = lock.lock().await;
     let state_for_flash = state.clone();
     let (id, raw_html) = tokio::task::spawn_blocking(move || {
         let result = (|| -> Result<String, String> {
-            let (mut envelope, engine) = super::character_context::load(&state, &form.id)?;
+            let (mut envelope, engine) = super::character_context::load_with_preloaded(
+                &state,
+                &form.id,
+                preloaded.as_ref(),
+            )?;
             if envelope.character.build_history.is_some() {
                 return Err(
                     "Record this class choice on the Build page at its acquisition level".into(),
@@ -1059,7 +1073,7 @@ pub(super) async fn school(
         (form.id, result)
     })
     .await
-    .unwrap_or_else(|e| (String::new(), page_error(e.to_string())));
+    .unwrap_or_else(|e| (id_for_fallback, page_error(e.to_string())));
     let tok_s = state_for_flash
         .flash
         .put(super::flash::FlashEntry {
@@ -1309,6 +1323,7 @@ pub(super) async fn action(
     Form(form): Form<ActionForm>,
 ) -> axum::response::Response {
     let state_for_flash = state.clone();
+    let id_for_fallback = form.id.clone();
     let (id, raw_html, values) = tokio::task::spawn_blocking(move || {
         let result = resolve_action(&state, &form).unwrap_or_else(page_error);
         let values = serde_json::to_value(&form).expect("String form");
@@ -1317,7 +1332,7 @@ pub(super) async fn action(
     .await
     .unwrap_or_else(|e| {
         (
-            String::new(),
+            id_for_fallback,
             page_error(e.to_string()),
             serde_json::Value::Null,
         )
@@ -1384,6 +1399,7 @@ pub(super) async fn quiescent(
     Form(form): Form<QuiescentForm>,
 ) -> axum::response::Response {
     let state_for_flash = state.clone();
+    let id_for_fallback = form.id.clone();
     let (id, raw_html, values) = tokio::task::spawn_blocking(move || {
         let result = resolve_quiescent(&state, &form).unwrap_or_else(page_error);
         let values = serde_json::to_value(&form).expect("String form");
@@ -1392,7 +1408,7 @@ pub(super) async fn quiescent(
     .await
     .unwrap_or_else(|e| {
         (
-            String::new(),
+            id_for_fallback,
             page_error(e.to_string()),
             serde_json::Value::Null,
         )
