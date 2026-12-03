@@ -21,6 +21,17 @@
 → `scripts/test_package.py`。clippy 的豁免清单只在根 `Cargo.toml` 的
 `[workspace.lints.clippy]` 中维护，CI 与脚本不再各写一份。
 
+### 1.1 测试基础设施与集成套件组织
+
+- **`crates/pcgen-test-support`**（内部 dev-only workspace crate，`publish = false`）：按 feature 分层共享测试辅助代码，不破坏各 crate 的依赖边界：
+  - 默认 feature（仅依赖 `pcgen-core` + `pcgen-ir`）：`record` / `record_with_key` / `record_with_source`、`workspace_root`、`fixture_path`、`require_testdata`、`testdata_root`、`testdata_path`、`rsrd_root`、`rsrd_basics_pcc`、`base_stats`（`pcgen-ir` 的 dev-dependencies 只启用默认 feature，不引入 `pcgen-import` 或 `pcgen-engine`）；
+  - `import` feature（增加 `pcgen-import`）：`official_profile_path` / `bahamut_profile_path` / `canonical_35e_profile_path`、`compile_official_pack` / `compile_bahamut_pack` 以及进程内 `OnceLock` 缓存的 `official_pack` / `bahamut_pack` / `rsrd_pack`；
+  - `engine` feature（增加 `import` + `pcgen-engine`）：进程内 `OnceLock<Engine>` 单例 `official_engine` / `bahamut_engine` / `rsrd_engine`、`engine_from_records*` 与 `multiclass_draft`。
+- **合并与分域集成测试二进制**（减少测试链接开销，完整保留所有用例）：
+  - `pcgen-ir`：11 个降低/补丁/谓词测试模块合并为 `crates/pcgen-ir/tests/ir_lowering/`（`--test ir_lowering`）；
+  - `pcgen-engine`：29 个合成/规则级测试模块合并为 `crates/pcgen-engine/tests/engine_rules/`（`--test engine_rules`），25 个 `PRE*` 谓词模块归于 `crates/pcgen-engine/tests/predicates.rs`（`--test predicates`），`crates/pcgen-engine/tests/class_registry/` 按 8 个领域子模块 + `main.rs` 组织（`--test class_registry`，共享 `pcgen_test_support::official_engine()`）；
+  - 主要独立回归目标保持原名不变：`bonus_feat_tables`、`build_history`、`martial_case`、`incarnum_case`、`joker_case`、`minmax_verification`、`engine_pack_immutability`、`m0_subsystems`、`native_database`。
+
 ## 2. 数据依赖用例如何标记
 
 项目默认规则集为仓内自包含的模块化 RAW TOML 规则库（`data/books/` +
@@ -37,7 +48,7 @@
 - 需要外部 `.pcc`/`.lst` 数据的用例写成
   `#[cfg_attr(not(pcgen_testdata), ignore = "requires ../raw/pcgen-master PCGen data")]`，
   无数据时在报告中显示为 *ignored*，而不是失败或"假通过"。
-- 直接读取 RSRD 的辅助函数（`turning_rules.rs` 等）按以下顺序查找数据：
+- 直接读取 RSRD 的辅助函数（由 `pcgen-test-support` 统一提供，供 `engine_rules::turning_rules` 等复用）按以下顺序查找数据：
   `PCGEN_TESTDATA_DIR` → `<仓库>/../raw/pcgen-master` → `<仓库>/raw/pcgen-master`；
   找到数据但编译失败时**直接失败**，不再当作"缺数据"跳过。
 - `PCGEN_REQUIRE_DATA=1`：强制打开 `cfg(pcgen_testdata)`，缺数据即失败。
@@ -83,9 +94,11 @@ cargo 调用，本地默认 `--offline`，在 `CI` 环境变量存在时联网�
 
 ```bash
 cargo test -p pcgen-core --test fingerprint_stability
+cargo test -p pcgen-ir --test ir_lowering
 cargo test -p pcgen-engine --test bonus_feat_tables --test build_history \
   --test martial_case --test incarnum_case --test joker_case \
   --test minmax_verification --test engine_pack_immutability
+cargo test -p pcgen-engine --test engine_rules --test predicates
 cargo test -p pcgen-engine --test class_registry spell_saves   # 豁免路径一致性
 cargo test -p pcgen-cli --test cli_validation
 cargo test -p pcgen-web --test web_smoke --test async_and_curated_security
