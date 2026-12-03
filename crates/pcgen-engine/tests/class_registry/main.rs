@@ -2,7 +2,6 @@
 
 use pcgen_core::{magic::CastRequest, AdvancementFrame, DraftSpell};
 use pcgen_engine::{CharacterDraft, Engine};
-use std::{path::Path, sync::OnceLock};
 
 mod core_matrix;
 mod core_mechanics;
@@ -14,17 +13,7 @@ mod waves_4_to_7;
 mod waves_8_to_9;
 
 pub(crate) fn engine() -> &'static Engine {
-    static E: OnceLock<Engine> = OnceLock::new();
-    E.get_or_init(|| {
-        Engine::new(
-            pcgen_import::compile_toml_source(
-                Path::new(env!("CARGO_MANIFEST_DIR"))
-                    .join("../../data/profiles/wotc_official.toml")
-                    .as_path(),
-            )
-            .unwrap(),
-        )
-    })
+    pcgen_test_support::official_engine()
 }
 
 pub(crate) fn assert_wave_entities_unique_and_cited(e: &Engine, classes: &[&str], feats: &[&str]) {
