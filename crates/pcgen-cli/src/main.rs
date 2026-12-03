@@ -1,8 +1,9 @@
 use anyhow::{bail, Context, Result};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use pcgen_builder::{
-    create_draft, level_up_draft, preview_level_up, starting_gold_for_class, CharacterRepository,
-    CreateRequest, CreateSpell, LevelUpLane, LevelUpRequest, NativeSaveEnvelope,
+    create_draft_with_engine, level_up_draft, preview_level_up, starting_gold_for_class,
+    CharacterRepository, CreateRequest, CreateSpell, LevelUpLane, LevelUpRequest,
+    NativeSaveEnvelope,
 };
 use pcgen_core::{
     AdvancementFrame, AdvancementLane, AttackProgression, ClassDefinition, CompiledRulePack,
@@ -1495,18 +1496,19 @@ fn main() -> Result<()> {
                 deity,
                 domains,
             };
-            let draft = create_draft(&pack, &request)?;
+            let engine = Engine::new(pack);
+            let draft = create_draft_with_engine(&engine, &request)?;
             if let Some(path) = out {
                 let envelope = NativeSaveEnvelope::new(
                     draft,
-                    pack.header.rules_fingerprint.clone(),
-                    pack.header.data_ref.clone(),
+                    engine.pack().header.rules_fingerprint.clone(),
+                    engine.pack().header.data_ref.clone(),
                 )
                 .with_pcc(Some(source_path.display().to_string()));
                 save_envelope(&path, &envelope)?;
                 println!("{}", path.display());
             } else {
-                let snapshot = Engine::new(pack).evaluate(&draft);
+                let snapshot = engine.evaluate(&draft);
                 let output_format = OutputFormat::from(format);
                 print!("{}", render(&snapshot, output_format)?);
             }
@@ -1572,9 +1574,10 @@ fn main() -> Result<()> {
                 ),
             };
             if preview {
-                let engine = Engine::new(pack.clone());
+                let engine = Engine::new(pack);
                 let before = engine.evaluate(&envelope.character);
-                let preview_draft = preview_level_up(&pack, &envelope.character, &request, None)?;
+                let preview_draft =
+                    preview_level_up(engine.pack(), &envelope.character, &request, None)?;
                 let after = engine.evaluate(&preview_draft);
                 println!("{}", render_json(&after)?);
                 eprintln!(
