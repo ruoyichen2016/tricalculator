@@ -44,7 +44,7 @@ fn derived_class_formulas_propagate_errors_and_use_runtime_variables() {
         advancement: vec![AdvancementFrame::single(1, "Test", 1, 6, 0)],
         ..Default::default()
     };
-    let engine = Engine::new(pack.clone());
+    let engine = Engine::new(pack);
     let good = engine.evaluate(&draft);
     assert_eq!(good.base_attack_bonus, 5);
     assert_eq!(good.saves["Will"], 5);
@@ -55,7 +55,7 @@ fn derived_class_formulas_propagate_errors_and_use_runtime_variables() {
         .push(AdvancementLane::new("b", "Test", 1, 6, 0));
     assert_eq!(engine.evaluate(&gestalt).base_attack_bonus, 5);
 
-    let mut broken = pack;
+    let mut broken = engine.into_pack();
     let class = broken.classes.get_mut("Test").unwrap();
     class.base_attack_formula = Some("Missing+1".into());
     class.will_formula = Some("1/0".into());
@@ -97,7 +97,7 @@ fn derived_class_formulas_propagate_errors_and_use_runtime_variables() {
 
 #[test]
 fn derived_companion_and_creature_formulas_keep_master_scope_and_report_failures() {
-    let (mut pack, _) = lower_records(
+    let (pack, _) = lower_records(
         None,
         vec![],
         &[
@@ -126,7 +126,8 @@ fn derived_companion_and_creature_formulas_keep_master_scope_and_report_failures
         companions: vec![DraftCompanion::new("Familiar", 99)],
         ..Default::default()
     };
-    let snapshot = Engine::new(pack.clone()).evaluate(&draft);
+    let engine = Engine::new(pack);
+    let snapshot = engine.evaluate(&draft);
     assert_eq!(snapshot.spell_resistance, Some(9));
     assert_eq!(snapshot.companions[0].master_level, 3);
     assert_eq!(snapshot.companions[0].spell_resistance, Some(12));
@@ -139,6 +140,7 @@ fn derived_companion_and_creature_formulas_keep_master_scope_and_report_failures
         "{:?}",
         snapshot.diagnostics
     );
+    let mut pack = engine.into_pack();
     for row in pack.companion_mods.values_mut().flatten() {
         row.spell_resistance = Some("sqrt(-1)".into());
     }

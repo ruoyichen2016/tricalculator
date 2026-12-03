@@ -90,18 +90,19 @@ fn variable_graph_resolves_dependencies_and_reports_cycles() {
         ),
     ];
     let (pack, _) = lower_records(Some("3e".to_string()), vec!["graph".to_string()], &records);
+    let engine = Engine::new(pack);
     let draft = CharacterDraft {
         race_id: "Graph Race".to_string(),
         ..CharacterDraft::default()
     };
-    let snapshot = Engine::new(pack.clone()).evaluate(&draft);
+    let snapshot = engine.evaluate(&draft);
     assert_eq!(snapshot.variables.get("A"), Some(&2));
     assert_eq!(snapshot.variables.get("B"), Some(&1));
     let cycle_draft = CharacterDraft {
         race_id: "Cycle Race".to_string(),
         ..CharacterDraft::default()
     };
-    let cycle_snapshot = Engine::new(pack).evaluate(&cycle_draft);
+    let cycle_snapshot = engine.evaluate(&cycle_draft);
     assert!(cycle_snapshot
         .diagnostics
         .iter()
@@ -229,7 +230,8 @@ fn prepclevel_excludes_monster_hd() {
         ]),
         ..CharacterDraft::default()
     };
-    let snapshot = Engine::new(pack.clone()).evaluate(&draft);
+    let engine = Engine::new(pack);
+    let snapshot = engine.evaluate(&draft);
     // Giant is Monster (Racial) HD, so character class levels == 1.
     assert_eq!(snapshot.variables.get("ClassGate"), Some(&5));
 
@@ -243,7 +245,7 @@ fn prepclevel_excludes_monster_hd() {
             0,
             0,
         ));
-    let snapshot = Engine::new(pack).evaluate(&higher);
+    let snapshot = engine.evaluate(&higher);
     assert_eq!(snapshot.variables.get("ClassGate").copied().unwrap_or(0), 0);
 }
 
@@ -283,14 +285,14 @@ fn pretotalab_draft(class_name: &str, level: u32) -> CharacterDraft {
 
 #[test]
 fn pretotalab_gates_grants_by_class_bab() {
-    let pack = pretotalab_pack("Fighter", &[("BAB", "good")]);
-    let level_three = Engine::new(pack.clone()).evaluate(&pretotalab_draft("Fighter", 3));
+    let engine = Engine::new(pretotalab_pack("Fighter", &[("BAB", "good")]));
+    let level_three = engine.evaluate(&pretotalab_draft("Fighter", 3));
     assert!(level_three
         .active_abilities
         .iter()
         .any(|ability| ability.eq_ignore_ascii_case("Gated")));
 
-    let level_two = Engine::new(pack).evaluate(&pretotalab_draft("Fighter", 2));
+    let level_two = engine.evaluate(&pretotalab_draft("Fighter", 2));
     assert!(!level_two
         .active_abilities
         .iter()
@@ -299,14 +301,17 @@ fn pretotalab_gates_grants_by_class_bab() {
 
 #[test]
 fn pretotalab_counts_monster_hd() {
-    let pack = pretotalab_pack("Giant", &[("TYPE", "Monster"), ("BAB", "good")]);
-    let level_three = Engine::new(pack.clone()).evaluate(&pretotalab_draft("Giant", 3));
+    let engine = Engine::new(pretotalab_pack(
+        "Giant",
+        &[("TYPE", "Monster"), ("BAB", "good")],
+    ));
+    let level_three = engine.evaluate(&pretotalab_draft("Giant", 3));
     assert!(level_three
         .active_abilities
         .iter()
         .any(|ability| ability.eq_ignore_ascii_case("Gated")));
 
-    let level_two = Engine::new(pack).evaluate(&pretotalab_draft("Giant", 2));
+    let level_two = engine.evaluate(&pretotalab_draft("Giant", 2));
     assert!(!level_two
         .active_abilities
         .iter()
@@ -518,7 +523,8 @@ fn ac_bonus_stacking_policy_applies_same_type_rules() {
         vec!["ac-stacking".to_string()],
         &records,
     );
-    let armor = Engine::new(pack.clone()).evaluate(&CharacterDraft {
+    let engine = Engine::new(pack);
+    let armor = engine.evaluate(&CharacterDraft {
         race_id: "Armor Race".to_string(),
         ..CharacterDraft::default()
     });
@@ -526,7 +532,7 @@ fn ac_bonus_stacking_policy_applies_same_type_rules() {
     assert_eq!(armor.touch_ac, 10);
     assert_eq!(armor.flat_footed_ac, 13);
 
-    let dodge = Engine::new(pack).evaluate(&CharacterDraft {
+    let dodge = engine.evaluate(&CharacterDraft {
         race_id: "Dodge Race".to_string(),
         ..CharacterDraft::default()
     });
@@ -599,20 +605,21 @@ fn typed_bonus_stacking_applies_to_saves_skills_and_attack() {
         vec!["typed-bonus".to_string()],
         &records,
     );
-    let save = Engine::new(pack.clone()).evaluate(&CharacterDraft {
+    let engine = Engine::new(pack);
+    let save = engine.evaluate(&CharacterDraft {
         race_id: "Save Stack".to_string(),
         ..CharacterDraft::default()
     });
     assert_eq!(save.saves.get("Fortitude"), Some(&3));
 
-    let skill = Engine::new(pack.clone()).evaluate(&CharacterDraft {
+    let skill = engine.evaluate(&CharacterDraft {
         race_id: "Skill Stack".to_string(),
         skills: std::collections::BTreeMap::from([("Climb".to_string(), 1.0)]),
         ..CharacterDraft::default()
     });
     assert_eq!(skill.skills.get("Climb"), Some(&4));
 
-    let attack = Engine::new(pack).evaluate(&CharacterDraft {
+    let attack = engine.evaluate(&CharacterDraft {
         race_id: "Attack Stack".to_string(),
         ..CharacterDraft::default()
     });
@@ -647,13 +654,14 @@ fn formula_typed_bonus_keeps_bonus_type_and_stack_key() {
         &records,
     );
 
-    let nonstack = Engine::new(pack.clone()).evaluate(&CharacterDraft {
+    let engine = Engine::new(pack);
+    let nonstack = engine.evaluate(&CharacterDraft {
         race_id: "Formula Nonstack".to_string(),
         ..CharacterDraft::default()
     });
     assert_eq!(nonstack.saves.get("Fortitude"), Some(&3));
 
-    let stack = Engine::new(pack).evaluate(&CharacterDraft {
+    let stack = engine.evaluate(&CharacterDraft {
         race_id: "Formula Stack".to_string(),
         ..CharacterDraft::default()
     });
@@ -702,14 +710,15 @@ fn temp_bonus_applies_only_when_active_state_is_selected() {
         &records,
     );
 
-    let inactive = Engine::new(pack.clone()).evaluate(&CharacterDraft {
+    let engine = Engine::new(pack);
+    let inactive = engine.evaluate(&CharacterDraft {
         race_id: "Temp Race".to_string(),
         ..CharacterDraft::default()
     });
     assert_eq!(inactive.saves.get("Fortitude"), Some(&0));
     assert!(inactive.active_states.is_empty());
 
-    let active = Engine::new(pack.clone()).evaluate(&CharacterDraft {
+    let active = engine.evaluate(&CharacterDraft {
         race_id: "Temp Race".to_string(),
         active_states: vec!["Temp Race".to_string()],
         ..CharacterDraft::default()
@@ -717,7 +726,8 @@ fn temp_bonus_applies_only_when_active_state_is_selected() {
     assert_eq!(active.saves.get("Fortitude"), Some(&2));
     assert_eq!(active.active_states, vec!["Temp Race".to_string()]);
 
-    let race = pack
+    let race = engine
+        .pack()
         .entities
         .iter()
         .find(|entity| entity.id.key == "temp_race")
@@ -751,10 +761,11 @@ fn temp_bonus_from_spell_is_activated_by_state() {
         &records,
     );
 
-    let inactive = Engine::new(pack.clone()).evaluate(&CharacterDraft::default());
+    let engine = Engine::new(pack);
+    let inactive = engine.evaluate(&CharacterDraft::default());
     assert_eq!(inactive.attack_bonuses.get("TOHIT"), None);
 
-    let active = Engine::new(pack).evaluate(&CharacterDraft {
+    let active = engine.evaluate(&CharacterDraft {
         active_states: vec!["Bless".to_string()],
         ..CharacterDraft::default()
     });
@@ -778,13 +789,14 @@ fn equipment_temp_bonus_requires_equipped_type_and_active_state() {
         &records,
     );
 
-    let active_not_equipped = Engine::new(pack.clone()).evaluate(&CharacterDraft {
+    let engine = Engine::new(pack);
+    let active_not_equipped = engine.evaluate(&CharacterDraft {
         active_states: vec!["Temp Sword".to_string()],
         ..CharacterDraft::default()
     });
     assert_eq!(active_not_equipped.attack_bonuses.get("WEAPON.TOHIT"), None);
 
-    let active_equipped = Engine::new(pack).evaluate(&CharacterDraft {
+    let active_equipped = engine.evaluate(&CharacterDraft {
         equipment: vec!["Temp Sword".to_string()],
         active_states: vec!["Temp Sword".to_string()],
         ..CharacterDraft::default()

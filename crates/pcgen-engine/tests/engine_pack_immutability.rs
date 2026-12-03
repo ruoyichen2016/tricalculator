@@ -179,3 +179,66 @@ fn engine_new_discards_preexisting_runtime_cache_on_pack() {
         .get_or_build_runtime_cache(12345, |_| "fresh-marker".to_string());
     assert_eq!(*fresh, "fresh-marker");
 }
+
+#[test]
+fn engine_from_arc_shares_pack_and_clone_is_o1() {
+    let shared = std::sync::Arc::new(three_entity_pack());
+    let engine = Engine::from_arc(std::sync::Arc::clone(&shared));
+
+    assert!(std::sync::Arc::ptr_eq(&shared, &engine.pack_arc()));
+    assert_eq!(std::sync::Arc::strong_count(&shared), 2);
+
+    let cloned = engine.clone();
+    assert!(std::sync::Arc::ptr_eq(&shared, &cloned.pack_arc()));
+    assert!(std::sync::Arc::ptr_eq(
+        &engine.pack_arc(),
+        &cloned.pack_arc()
+    ));
+    assert_eq!(std::sync::Arc::strong_count(&shared), 3);
+
+    // into_pack on a shared Engine clones copy-on-write and leaves siblings untouched.
+    let mut extracted = cloned.into_pack();
+    assert_eq!(std::sync::Arc::strong_count(&shared), 2);
+    extracted.header.rules_fingerprint = "mutated-copy".into();
+    assert_eq!(engine.pack().header.rules_fingerprint, "fixed-fingerprint");
+
+    // Dropping the external Arc makes `engine` the sole owner; into_pack unwraps with zero clone.
+    drop(shared);
+    assert_eq!(std::sync::Arc::strong_count(&engine.pack_arc()), 2); // 1 in engine + 1 temp
+    let unique_pack = engine.into_pack();
+    assert_eq!(unique_pack.header.rules_fingerprint, "fixed-fingerprint");
+    assert_eq!(unique_pack.entities.len(), 3);
+}
+
+#[test]
+fn engine_from_arc_ignores_preexisting_runtime_cache_on_shared_pack() {
+    let mut pack = three_entity_pack();
+    let stale = pack.get_or_build_runtime_cache(99999, |_| "stale-shared-marker".to_string());
+    assert_eq!(*stale, "stale-shared-marker");
+
+    pack.entities[1].metadata.class_magic = Some(ClassMagic {
+        first_spell_level: 1,
+        ..ClassMagic::default()
+    });
+    pack.entities[1].effects.push(Effect {
+        phase: EffectPhase::Class,
+        condition: None,
+        action: EffectAction::DefineVariable {
+            name: "SharedArcVar".into(),
+            expression: "19".into(),
+        },
+        source: Provenance::new("test", "from_arc"),
+    });
+
+    let shared = std::sync::Arc::new(pack);
+    let engine = Engine::from_arc(std::sync::Arc::clone(&shared));
+    assert!(std::sync::Arc::ptr_eq(&shared, &engine.pack_arc()));
+    assert!(engine.class_magic_entity("Fighter").is_some());
+    assert_eq!(
+        engine
+            .apply_effects(&fighter_draft())
+            .variables
+            .get("SharedArcVar"),
+        Some(&19)
+    );
+}

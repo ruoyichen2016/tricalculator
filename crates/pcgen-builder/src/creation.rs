@@ -127,8 +127,30 @@ pub struct LevelUpRequest {
 
 /// Build a `CharacterDraft` from a creation request, validating against the
 /// compiled rule pack.
+///
+/// Prefer [`create_draft_with_engine`] when an [`pcgen_engine::Engine`] (or
+/// shared `Arc<CompiledRulePack>` via [`pcgen_engine::Engine::from_arc`]) is
+/// already available so skill-budget validation avoids cloning the rule pack.
 pub fn create_draft(
     pack: &CompiledRulePack,
+    request: &CreateRequest,
+) -> Result<CharacterDraft, BuilderError> {
+    create_draft_impl(pack, None, request)
+}
+
+/// Build a `CharacterDraft` from a creation request using an existing
+/// [`pcgen_engine::Engine`], reusing its shared `Arc<CompiledRulePack>` and
+/// cached effect index without cloning the rule pack.
+pub fn create_draft_with_engine(
+    engine: &pcgen_engine::Engine,
+    request: &CreateRequest,
+) -> Result<CharacterDraft, BuilderError> {
+    create_draft_impl(engine.pack(), Some(engine), request)
+}
+
+fn create_draft_impl(
+    pack: &CompiledRulePack,
+    engine: Option<&pcgen_engine::Engine>,
     request: &CreateRequest,
 ) -> Result<CharacterDraft, BuilderError> {
     let race_id = canonical_race(pack, &request.race)
@@ -390,21 +412,31 @@ pub fn create_draft(
         domains: request.domains.clone(),
         ..CharacterDraft::default()
     };
-    let snapshot = pcgen_engine::Engine::new(pack.clone()).evaluate(&draft);
-    if spent_skill_points > 0.0 && !snapshot.is_available() {
-        return Err(BuilderError::DerivedUnavailable(
-            snapshot.diagnostics.join("; "),
-        ));
-    }
-    let skill_budget = snapshot
-        .available(snapshot.skill_points)
-        .unwrap_or_default()
-        .max(0) as u32;
-    if spent_skill_points > f64::from(skill_budget) + 1e-9 {
-        return Err(BuilderError::SkillPointsExceeded {
-            spent: spent_skill_points,
-            budget: skill_budget,
-        });
+    if spent_skill_points > 0.0 {
+        let owned_engine;
+        let eval_engine = match engine {
+            Some(engine) => engine,
+            None => {
+                owned_engine = pcgen_engine::Engine::new(pack.clone());
+                &owned_engine
+            }
+        };
+        let snapshot = eval_engine.evaluate(&draft);
+        if !snapshot.is_available() {
+            return Err(BuilderError::DerivedUnavailable(
+                snapshot.diagnostics.join("; "),
+            ));
+        }
+        let skill_budget = snapshot
+            .available(snapshot.skill_points)
+            .unwrap_or_default()
+            .max(0) as u32;
+        if spent_skill_points > f64::from(skill_budget) + 1e-9 {
+            return Err(BuilderError::SkillPointsExceeded {
+                spent: spent_skill_points,
+                budget: skill_budget,
+            });
+        }
     }
 
     draft.id = crate::sanitize_id(&draft.id).unwrap_or_else(|_| "character".to_string());
@@ -1797,6 +1829,45 @@ mod tests {
         assert!(matches!(
             level_up_draft(&pack, &mut draft, &request),
             Err(BuilderError::UnknownTemplate(_))
+        ));
+    }
+
+    #[test]
+    fn create_draft_with_engine_matches_create_draft_and_enforces_skill_budget() {
+        let shared = std::sync::Arc::new(sample_pack());
+        let engine = pcgen_engine::Engine::from_arc(std::sync::Arc::clone(&shared));
+        engine.warm_index();
+
+        let valid = CreateRequest {
+            id: "arc-hero".to_string(),
+            name: "Arc Hero".to_string(),
+            race: "Human".to_string(),
+            class_id: "Fighter".to_string(),
+            level: 1,
+            skills: [("Climb".to_string(), 4.0)].into_iter().collect(),
+            ..CreateRequest::default()
+        };
+        let via_engine = create_draft_with_engine(&engine, &valid).unwrap();
+        let via_pack = create_draft(&shared, &valid).unwrap();
+        assert_eq!(via_engine, via_pack);
+        assert!(std::sync::Arc::ptr_eq(&shared, &engine.pack_arc()));
+
+        // Exceeding skill budget fails identically via create_draft_with_engine.
+        let over_budget = CreateRequest {
+            id: "arc-over".to_string(),
+            name: "Arc Over".to_string(),
+            race: "Human".to_string(),
+            class_id: "Fighter".to_string(),
+            level: 1,
+            stats: [("INT".to_string(), 6)].into_iter().collect(),
+            skills: [("Climb".to_string(), 4.0), ("Spellcraft".to_string(), 2.0)]
+                .into_iter()
+                .collect(),
+            ..CreateRequest::default()
+        };
+        assert!(matches!(
+            create_draft_with_engine(&engine, &over_budget),
+            Err(BuilderError::SkillPointsExceeded { .. })
         ));
     }
 }

@@ -88,7 +88,7 @@ fn draft_applied_template_satisfies_pretemplate() {
         ],
     );
     // The ability is not active for a plain Human, so no bonus either way.
-    let plain = Engine::new(pack.clone()).evaluate(&CharacterDraft {
+    let plain = Engine::new(pack).evaluate(&CharacterDraft {
         id: "h".to_string(),
         name: "H".to_string(),
         race_id: "Human".to_string(),
@@ -119,14 +119,15 @@ fn equipped_item_creature_traits_reach_snapshot() {
         vec!["equipment-traits".to_string()],
         &records,
     );
-    let unequipped = Engine::new(pack.clone()).evaluate(&CharacterDraft {
+    let engine = Engine::new(pack);
+    let unequipped = engine.evaluate(&CharacterDraft {
         race_id: "Human".to_string(),
         ..CharacterDraft::default()
     });
     assert_eq!(unequipped.reach_mult, None);
     assert_eq!(unequipped.spell_resistance, None);
 
-    let equipped = Engine::new(pack).evaluate(&CharacterDraft {
+    let equipped = engine.evaluate(&CharacterDraft {
         race_id: "Human".to_string(),
         equipment: vec!["Reach Boots".to_string()],
         ..CharacterDraft::default()
@@ -556,7 +557,8 @@ fn template_region_gates_preregion_by_prefix() {
     // With no region template PCGen reports the region as `None`, so every
     // positive region test fails and the negated one holds — including the
     // `Varisia` the *race* row declares, which is not a region at all.
-    let unset = Engine::new(pack.clone()).evaluate(&CharacterDraft {
+    let engine = Engine::new(pack);
+    let unset = engine.evaluate(&CharacterDraft {
         race_id: "Human".to_string(),
         ..CharacterDraft::default()
     });
@@ -565,7 +567,7 @@ fn template_region_gates_preregion_by_prefix() {
     assert!(!unset.variables.contains_key("SubregionOnly"));
     assert_eq!(unset.variables.get("NotWrong").copied(), Some(2));
 
-    let chosen = Engine::new(pack).evaluate(&CharacterDraft {
+    let chosen = engine.evaluate(&CharacterDraft {
         race_id: "Human".to_string(),
         templates: vec!["Regional Affinity (Artume)".to_string()],
         ..CharacterDraft::default()

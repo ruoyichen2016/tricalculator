@@ -60,7 +60,9 @@ fn preequip_primary_secondary_and_both_are_distinguished() {
         &records,
     );
 
-    let longsword = Engine::new(pack.clone()).evaluate(&CharacterDraft {
+    let engine = Engine::new(pack);
+
+    let longsword = engine.evaluate(&CharacterDraft {
         race_id: "Sword Trait".to_string(),
         equipment: vec!["Longsword".to_string()],
         ..CharacterDraft::default()
@@ -69,7 +71,7 @@ fn preequip_primary_secondary_and_both_are_distinguished() {
     assert!(!longsword.variables.contains_key("SecondaryOnly"));
     assert!(!longsword.variables.contains_key("BothOnly"));
 
-    let greatsword = Engine::new(pack.clone()).evaluate(&CharacterDraft {
+    let greatsword = engine.evaluate(&CharacterDraft {
         race_id: "Sword Trait".to_string(),
         equipment: vec!["Greatsword".to_string()],
         ..CharacterDraft::default()

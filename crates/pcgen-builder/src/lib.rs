@@ -8,8 +8,9 @@ pub mod creation;
 pub mod point_buy;
 
 pub use creation::{
-    apply_level_up, create_draft, equipment_cost, level_up_draft, preview_level_up,
-    starting_gold_for_class, CreateRequest, CreateSpell, LevelUpLane, LevelUpRequest,
+    apply_level_up, create_draft, create_draft_with_engine, equipment_cost, level_up_draft,
+    preview_level_up, starting_gold_for_class, CreateRequest, CreateSpell, LevelUpLane,
+    LevelUpRequest,
 };
 // `BundleReport`, `validate_bundle` and `validate_bundle_fingerprint` live in
 // this module and are exported at the crate root by virtue of being `pub`.

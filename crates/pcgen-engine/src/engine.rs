@@ -45,7 +45,7 @@ struct CreatureTraitAccumulator {
 }
 
 pub struct Engine {
-    pack: CompiledRulePack,
+    pack: Arc<CompiledRulePack>,
     effect_index: OnceLock<Arc<PackEffectIndex>>,
 }
 
@@ -64,7 +64,7 @@ impl std::fmt::Debug for Engine {
 impl Clone for Engine {
     fn clone(&self) -> Self {
         Self {
-            pack: self.pack.clone(),
+            pack: Arc::clone(&self.pack),
             effect_index: self.effect_index.clone(),
         }
     }
@@ -73,6 +73,19 @@ impl Clone for Engine {
 impl Engine {
     pub fn new(mut pack: CompiledRulePack) -> Self {
         pack.runtime_cache = Default::default();
+        Self {
+            pack: Arc::new(pack),
+            effect_index: OnceLock::new(),
+        }
+    }
+
+    /// Construct an engine backed by a shared immutable rule pack without
+    /// cloning `CompiledRulePack`.
+    ///
+    /// `Engine` owns an independent `OnceLock<Arc<PackEffectIndex>>` and never
+    /// reads `CompiledRulePack::runtime_cache`, so `from_arc` is immune to any
+    /// pre-existing `runtime_cache` entries on `pack`.
+    pub fn from_arc(pack: Arc<CompiledRulePack>) -> Self {
         Self {
             pack,
             effect_index: OnceLock::new(),
@@ -84,9 +97,17 @@ impl Engine {
         &self.pack
     }
 
-    /// Consume this engine and recover ownership of its compiled rule pack.
+    /// Shared handle to this engine's immutable compiled rule pack (O(1) refcount bump).
+    pub fn pack_arc(&self) -> Arc<CompiledRulePack> {
+        Arc::clone(&self.pack)
+    }
+
+    /// Consume this engine and recover an owned copy of its compiled rule pack.
+    ///
+    /// Unwraps the `Arc` with zero cloning when uniquely owned, or clones the
+    /// pack via `Arc::unwrap_or_clone` if another `Engine` or caller shares it.
     pub fn into_pack(self) -> CompiledRulePack {
-        self.pack
+        Arc::unwrap_or_clone(self.pack)
     }
 
     pub(crate) fn effect_index(&self) -> &Arc<PackEffectIndex> {
@@ -141,7 +162,7 @@ impl Engine {
 
     /// Override progression tables.  Useful for tests and small demos.
     pub fn with_progressions(self, progressions: BTreeMap<String, ClassProgress>) -> Self {
-        let mut pack = self.pack;
+        let mut pack = self.into_pack();
         pack.progressions = progressions;
         Self::new(pack)
     }
@@ -4716,5 +4737,53 @@ mod tests {
                 .map(|m| m.first_spell_level),
             Some(3)
         );
+    }
+
+    #[test]
+    fn engine_from_arc_pack_arc_clone_and_into_pack_ownership() {
+        let (mut pack, _) = pcgen_ir::lower_records(Some("35e".into()), Vec::new(), &[]);
+        pack.header.rules_fingerprint = "arc-zero-clone-probe".into();
+        pack.classes
+            .insert("Fighter".into(), ClassDefinition::new("Fighter", "Fighter"));
+
+        let shared = Arc::new(pack);
+        let original_fp_ptr = shared.header.rules_fingerprint.as_ptr();
+        let engine = Engine::from_arc(Arc::clone(&shared));
+        assert!(Arc::ptr_eq(&shared, &engine.pack_arc()));
+        assert_eq!(Arc::strong_count(&shared), 2);
+
+        // Clone shares the underlying Arc<CompiledRulePack> in O(1) without cloning the pack.
+        let cloned = engine.clone();
+        assert!(Arc::ptr_eq(&engine.pack_arc(), &cloned.pack_arc()));
+        assert_eq!(Arc::strong_count(&shared), 3);
+
+        // with_progressions on a shared Engine clones copy-on-write and leaves original untouched.
+        let mut custom = BTreeMap::new();
+        custom.insert(
+            "Fighter".to_string(),
+            ClassProgress::from_class(cloned.pack().classes.get("Fighter").unwrap()),
+        );
+        let with_prog = cloned.with_progressions(custom);
+        assert!(!Arc::ptr_eq(&engine.pack_arc(), &with_prog.pack_arc()));
+        assert!(with_prog.pack().progressions.contains_key("Fighter"));
+        assert!(!engine.pack().progressions.contains_key("Fighter"));
+        assert_eq!(Arc::strong_count(&shared), 2);
+
+        // into_pack when shared clones via Arc::unwrap_or_clone and preserves the original Arc.
+        let shared_copy = engine.clone();
+        let mut mutated = shared_copy.into_pack();
+        assert_ne!(mutated.header.rules_fingerprint.as_ptr(), original_fp_ptr);
+        mutated.header.rules_fingerprint = "shared-cow-mutation".into();
+        assert_eq!(
+            engine.pack().header.rules_fingerprint,
+            "arc-zero-clone-probe"
+        );
+
+        // into_pack when uniquely owned unwraps without cloning any heap buffer.
+        drop(shared);
+        assert_eq!(Arc::strong_count(&engine.pack), 1);
+        let owned = engine.into_pack();
+        assert_eq!(owned.header.rules_fingerprint.as_ptr(), original_fp_ptr);
+        assert!(owned.classes.contains_key("Fighter"));
     }
 }

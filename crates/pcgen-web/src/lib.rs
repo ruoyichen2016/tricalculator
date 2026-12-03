@@ -12,8 +12,9 @@ use axum::{
     Json, Router,
 };
 use pcgen_builder::{
-    create_draft, level_up_draft, preview_level_up, starting_gold_for_class, BuilderError,
-    CharacterRepository, CharacterSummary, CreateRequest, LevelUpRequest, NativeSaveEnvelope,
+    create_draft_with_engine, level_up_draft, preview_level_up, starting_gold_for_class,
+    BuilderError, CharacterRepository, CharacterSummary, CreateRequest, LevelUpRequest,
+    NativeSaveEnvelope,
 };
 use pcgen_engine::{CharacterDraft, Engine};
 use pcgen_import::parse_pcg_draft_file;
@@ -2509,10 +2510,9 @@ async fn preview_character(
         let pcc_path = resolve_path(&state.config.data_root, &body.pcc);
         let engine =
             cached_engine(&state, &pcc_path).map_err(|error| (StatusCode::BAD_REQUEST, error))?;
-        let pack = engine.pack();
         let mut request = body.request;
-        map_create_request_classes(pack, &mut request);
-        let draft = create_draft(pack, &request)
+        map_create_request_classes(engine.pack(), &mut request);
+        let draft = create_draft_with_engine(&engine, &request)
             .map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))?;
         let snapshot = engine.evaluate(&draft);
         let values = serde_json::to_value(&snapshot).expect("snapshot serialization");
@@ -2551,10 +2551,9 @@ async fn create_character_from_request(
         let pcc_path = resolve_rule_path(&state_for_build.config, &body.pcc);
         let engine = cached_engine(&state_for_build, &pcc_path)
             .map_err(|error| (StatusCode::BAD_REQUEST, error))?;
-        let pack = engine.pack();
         let mut request = body.request;
-        map_create_request_classes(pack, &mut request);
-        let draft = create_draft(pack, &request)
+        map_create_request_classes(engine.pack(), &mut request);
+        let draft = create_draft_with_engine(&engine, &request)
             .map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))?;
         let pcc_relative = relativize_rule_path(&state_for_build.config, &pcc_path);
         let envelope = NativeSaveEnvelope::new(
