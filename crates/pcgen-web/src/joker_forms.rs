@@ -22,7 +22,7 @@ fn render(state: &AppState, id: &str, f: &BTreeMap<String, String>) -> String {
             &state
                 .config
                 .cohort_root
-                .join("data/rules/rainbow-warweaver.rules.json"),
+                .join(super::DEFAULT_RULE_PROFILE_REL),
         )?;
         let c: JokerCase = serde_json::from_str(include_str!(
             "../../../tests/fixtures/forum-builds/joker.json"

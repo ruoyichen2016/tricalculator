@@ -453,9 +453,7 @@ fn build_router(config: WebConfig, warmup: bool) -> Router {
     let pack_cache = Arc::new(rules::RuleStore::default());
     if warmup {
         for candidate in [
-            config
-                .cohort_root
-                .join("data/rules/rainbow-warweaver.rules.json"),
+            config.cohort_root.join(DEFAULT_RULE_PROFILE_REL),
             config
                 .data_root
                 .join("data/35e/wizards_of_the_coast/rsrd/basics/_rsrd_basics.pcc"),
@@ -2387,13 +2385,16 @@ fn resolve_path(root: &Path, value: &str) -> PathBuf {
     }
 }
 
+pub(crate) const DEFAULT_RULE_PROFILE_REL: &str = "data/profiles/wotc_official.toml";
+
 pub(crate) fn resolve_rule_path(config: &WebConfig, value: &str) -> PathBuf {
     let trimmed = value.trim();
     if let Some(profile_rel) = match trimmed {
-        "wotc_official" => Some("data/profiles/wotc_official.toml"),
+        "wotc_official" | "rainbow-warweaver" | "data/rules/rainbow-warweaver.rules.json" => {
+            Some(DEFAULT_RULE_PROFILE_REL)
+        }
         "wotc_canonical_35e" => Some("data/profiles/wotc_canonical_35e.toml"),
         "bahamut_inclusive" => Some("data/profiles/bahamut_inclusive.toml"),
-        "rainbow-warweaver" => Some("data/rules/rainbow-warweaver.rules.json"),
         _ => None,
     } {
         let candidate = config.cohort_root.join(profile_rel);
@@ -2405,6 +2406,12 @@ pub(crate) fn resolve_rule_path(config: &WebConfig, value: &str) -> PathBuf {
 
     let path = Path::new(trimmed);
     if path.is_absolute() {
+        if !path.exists() && trimmed.ends_with(".rules.json") {
+            let fallback = config.cohort_root.join(DEFAULT_RULE_PROFILE_REL);
+            if fallback.exists() {
+                return fallback;
+            }
+        }
         return path.to_path_buf();
     }
     let in_data = config.data_root.join(path);
@@ -2415,19 +2422,21 @@ pub(crate) fn resolve_rule_path(config: &WebConfig, value: &str) -> PathBuf {
     if in_cohort.exists() {
         return in_cohort;
     }
+    if trimmed.ends_with(".rules.json") {
+        let fallback = config.cohort_root.join(DEFAULT_RULE_PROFILE_REL);
+        if fallback.exists() {
+            return fallback;
+        }
+    }
     in_data
 }
 
 pub(crate) fn available_rule_profiles(config: &WebConfig) -> Vec<(String, String, String)> {
-    let mut out = vec![(
-        String::new(),
-        "data/rules/rainbow-warweaver.rules.json".to_string(),
-        "Native Stress & MinMax Suite (200 classes)".to_string(),
-    )];
+    let mut out = Vec::new();
     for (slug, rel, label) in [
         (
             "wotc_official",
-            "data/profiles/wotc_official.toml",
+            DEFAULT_RULE_PROFILE_REL,
             "WotC Official 3.5e/3.0e + Dragon Magazine (RAW TOML)",
         ),
         (
@@ -2444,6 +2453,13 @@ pub(crate) fn available_rule_profiles(config: &WebConfig) -> Vec<(String, String
         if config.cohort_root.join(rel).exists() || config.data_root.join(rel).exists() {
             out.push((slug.to_string(), rel.to_string(), label.to_string()));
         }
+    }
+    if out.is_empty() {
+        out.push((
+            "wotc_official".to_string(),
+            DEFAULT_RULE_PROFILE_REL.to_string(),
+            "WotC Official 3.5e/3.0e + Dragon Magazine (RAW TOML)".to_string(),
+        ));
     }
     out
 }

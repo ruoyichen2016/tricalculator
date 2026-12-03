@@ -142,7 +142,7 @@ fn render_create_form(
 ) {
     let profiles = super::available_rule_profiles(&state.config);
     let active_rel = if selected_profile.is_empty() {
-        "data/rules/rainbow-warweaver.rules.json"
+        super::DEFAULT_RULE_PROFILE_REL
     } else {
         profiles
             .iter()
@@ -784,7 +784,7 @@ pub(super) async fn save(
                 .get("pcc")
                 .map(|s| s.trim())
                 .filter(|s| !s.is_empty())
-                .unwrap_or("data/rules/rainbow-warweaver.rules.json");
+                .unwrap_or(super::DEFAULT_RULE_PROFILE_REL);
             let pcc_path =
                 std::path::absolute(super::resolve_rule_path(&state.config, requested_pcc))
                     .map_err(|e| e.to_string())?;

@@ -29,6 +29,15 @@ if [ -z "$DATA" ]; then
             break
         fi
     done
+    # Self-contained RAW TOML profiles live directly under $DIR or $ROOT; no
+    # external PCGen data pack is required to run pcgen-web.
+    if [ -z "$DATA" ]; then
+        if [ -f "$DIR/data/profiles/wotc_official.toml" ]; then
+            DATA="$DIR"
+        elif [ -f "$ROOT/data/profiles/wotc_official.toml" ]; then
+            DATA="$ROOT"
+        fi
+    fi
 fi
 
 CHARACTERS="${PCGEN_CHARACTERS_ROOT:-$ROOT/characters}"

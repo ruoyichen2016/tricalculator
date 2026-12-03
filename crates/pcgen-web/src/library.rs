@@ -188,7 +188,7 @@ fn render_book_governance(out: &mut String, engine: &Engine) {
 
     let _ = write!(
         out,
-        "<details><summary>Complete Bahamut 117-manifest source catalog ({} manifests)</summary><ul>",
+        "<details><summary>Complete source catalog ({} manifests)</summary><ul>",
         books.len()
     );
     for b in books {
@@ -223,7 +223,7 @@ pub(super) async fn page(
         let path = state
             .config
             .cohort_root
-            .join("data/rules/rainbow-warweaver.rules.json");
+            .join(super::DEFAULT_RULE_PROFILE_REL);
         cached_engine(&state, &path)
     };
     let engine = match loaded {
@@ -276,9 +276,9 @@ pub(super) async fn page(
     );
     if q.id.is_empty() {
         out.push_str(r#"<label>Rule profile<select name="profile">"#);
-        for (slug, rel, label) in &profiles {
+        for (index, (slug, rel, label)) in profiles.iter().enumerate() {
             let is_sel = if q.profile.is_empty() {
-                slug.is_empty()
+                index == 0
             } else {
                 slug.eq_ignore_ascii_case(&q.profile) || rel.eq_ignore_ascii_case(&q.profile)
             };

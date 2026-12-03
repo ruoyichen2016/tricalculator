@@ -323,7 +323,7 @@ pub(super) async fn page(
                 &state
                     .config
                     .cohort_root
-                    .join("data/rules/rainbow-warweaver.rules.json"),
+                    .join(super::DEFAULT_RULE_PROFILE_REL),
             )?;
             let r = e.case_summary(&q.case)?;
             let probe_href = if q.id.is_empty() {

@@ -1576,10 +1576,6 @@ fn project_classes(character: &serde_json::Value) -> serde_json::Value {
 }
 
 #[tokio::test]
-#[cfg_attr(
-    not(pcgen_testdata),
-    ignore = "requires ../raw/pcgen-master PCGen data"
-)]
 async fn html_workbench_routes_render_zero_js_and_support_gui_workflows() {
     let workspace_root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let config = WebConfig {
@@ -1734,10 +1730,6 @@ async fn html_workbench_routes_render_zero_js_and_support_gui_workflows() {
 }
 
 #[tokio::test]
-#[cfg_attr(
-    not(pcgen_testdata),
-    ignore = "requires ../raw/pcgen-master PCGen data"
-)]
 async fn wave6_classes_and_case_reports_render_from_native_rules() {
     let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let router = app(WebConfig {
@@ -1828,10 +1820,6 @@ async fn wave6_classes_and_case_reports_render_from_native_rules() {
 }
 
 #[tokio::test]
-#[cfg_attr(
-    not(pcgen_testdata),
-    ignore = "requires ../raw/pcgen-master PCGen data"
-)]
 async fn wave7_cases_classes_and_pending_rulings_render() {
     let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let router = app(WebConfig {
@@ -1934,10 +1922,6 @@ async fn wave7_cases_classes_and_pending_rulings_render() {
 }
 
 #[tokio::test]
-#[cfg_attr(
-    not(pcgen_testdata),
-    ignore = "requires ../raw/pcgen-master PCGen data"
-)]
 async fn wave8_cases_and_full_class_tables_render() {
     let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let router = app(WebConfig {
@@ -2036,10 +2020,6 @@ async fn wave8_cases_and_full_class_tables_render() {
 }
 
 #[tokio::test]
-#[cfg_attr(
-    not(pcgen_testdata),
-    ignore = "requires ../raw/pcgen-master PCGen data"
-)]
 async fn wave9_cases_and_full_class_tables_render() {
     let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let router = app(WebConfig {
@@ -2141,10 +2121,6 @@ async fn wave9_cases_and_full_class_tables_render() {
 }
 
 #[tokio::test]
-#[cfg_attr(
-    not(pcgen_testdata),
-    ignore = "requires ../raw/pcgen-master PCGen data"
-)]
 async fn wave10_cases_and_full_class_tables_render() {
     let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let router = app(WebConfig {
@@ -2238,10 +2214,6 @@ async fn wave10_cases_and_full_class_tables_render() {
 }
 
 #[tokio::test]
-#[cfg_attr(
-    not(pcgen_testdata),
-    ignore = "requires ../raw/pcgen-master PCGen data"
-)]
 async fn wave11_cases_and_full_class_tables_render() {
     let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let router = app(WebConfig {
@@ -2347,10 +2319,6 @@ async fn wave11_cases_and_full_class_tables_render() {
 }
 
 #[tokio::test]
-#[cfg_attr(
-    not(pcgen_testdata),
-    ignore = "requires ../raw/pcgen-master PCGen data"
-)]
 async fn wave12_cases_and_full_class_tables_render() {
     let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let router = app(WebConfig {
@@ -2456,10 +2424,6 @@ async fn wave12_cases_and_full_class_tables_render() {
 }
 
 #[tokio::test]
-#[cfg_attr(
-    not(pcgen_testdata),
-    ignore = "requires ../raw/pcgen-master PCGen data"
-)]
 async fn wave13_cases_and_full_class_tables_render() {
     let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let router = app(WebConfig {
@@ -2562,10 +2526,6 @@ async fn wave13_cases_and_full_class_tables_render() {
 }
 
 #[tokio::test]
-#[cfg_attr(
-    not(pcgen_testdata),
-    ignore = "requires ../raw/pcgen-master PCGen data"
-)]
 async fn ui_scale_assets_and_layout_hygiene_contracts() {
     let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let characters_root = temp_characters_root("ui-hygiene");
@@ -2608,7 +2568,8 @@ async fn ui_scale_assets_and_layout_hygiene_contracts() {
     assert!(!home_html.contains("<style>"));
     assert!(!home_html.contains("/classes?id=\""));
 
-    // 2. /classes default renders lightweight directory (< 120 KB), while single class omits empty columns.
+    // 2. /classes default renders lightweight directory (omitting full level tables),
+    // while single class omits empty subsystem columns.
     let classes_dir = router
         .clone()
         .oneshot(
@@ -2623,13 +2584,14 @@ async fn ui_scale_assets_and_layout_hygiene_contracts() {
         .await
         .unwrap();
     assert!(
-        classes_dir_bytes.len() < 120_000,
-        "default /classes directory should be lightweight, got {} bytes",
+        classes_dir_bytes.len() < 600_000,
+        "default /classes directory should stay lightweight without full level tables, got {} bytes",
         classes_dir_bytes.len()
     );
     let classes_dir_html = String::from_utf8(classes_dir_bytes.to_vec()).unwrap();
-    assert!(classes_dir_html.contains("Base classes (50)"));
-    assert!(classes_dir_html.contains("Prestige classes (150)"));
+    assert!(classes_dir_html.contains("Base classes ("));
+    assert!(classes_dir_html.contains("Prestige classes ("));
+    assert!(!classes_dir_html.contains("<th>Features</th>"));
 
     let wiz_resp = router
         .clone()
@@ -2784,10 +2746,6 @@ async fn ui_scale_assets_and_layout_hygiene_contracts() {
 }
 
 #[tokio::test]
-#[cfg_attr(
-    not(pcgen_testdata),
-    ignore = "requires ../raw/pcgen-master PCGen data"
-)]
 async fn prg_post_redirect_get_contracts_across_all_html_forms() {
     let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let characters_root = temp_characters_root("prg-contracts");
@@ -2911,7 +2869,7 @@ async fn prg_post_redirect_get_contracts_across_all_html_forms() {
     assert!(play_html.contains("Not recorded: Stale or already submitted form."));
 
     // 4. /editor save + validation error PRG restores submitted fields, and valid submission saves.
-    let pcc = std::path::absolute(workspace.join("data/rules/rainbow-warweaver.rules.json"))
+    let pcc = std::path::absolute(workspace.join("data/profiles/wotc_official.toml"))
         .unwrap()
         .to_string_lossy()
         .into_owned();

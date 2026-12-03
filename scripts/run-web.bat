@@ -39,7 +39,7 @@ if not exist "%BIN%" (
     exit /b 1
 )
 
-rem ---- locate data pack ----
+rem ---- locate data pack (or self-contained RAW TOML workspace) ----
 if not "%PCGEN_DATA_ROOT%"=="" (
     set "DATA=%PCGEN_DATA_ROOT%"
 ) else (
@@ -51,8 +51,14 @@ if not "%PCGEN_DATA_ROOT%"=="" (
         set "DATA=%DIR%data\packs\rsrd35"
     ) else if exist "%ROOT%\data\packs\rsrd35" (
         set "DATA=%ROOT%\data\packs\rsrd35"
-    ) else (
+    ) else if exist "%ROOT%\..\raw\pcgen-master" (
         set "DATA=%ROOT%\..\raw\pcgen-master"
+    ) else if exist "%DIR%data\profiles\wotc_official.toml" (
+        set "DATA=%DIR%"
+    ) else if exist "%ROOT%\data\profiles\wotc_official.toml" (
+        set "DATA=%ROOT%"
+    ) else (
+        set "DATA=%ROOT%"
     )
 )
 

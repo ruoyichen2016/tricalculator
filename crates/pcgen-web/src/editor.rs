@@ -96,7 +96,7 @@ fn render(
                 state
                     .config
                     .cohort_root
-                    .join("data/rules/rainbow-warweaver.rules.json"),
+                    .join(super::DEFAULT_RULE_PROFILE_REL),
             )
             .expect("absolute rule path")
             .to_string_lossy()

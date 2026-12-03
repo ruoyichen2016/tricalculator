@@ -108,7 +108,7 @@ fn render(state: &AppState, id: &str, f: &BTreeMap<String, String>) -> String {
             &state
                 .config
                 .cohort_root
-                .join("data/rules/rainbow-warweaver.rules.json"),
+                .join(super::DEFAULT_RULE_PROFILE_REL),
         )?;
         Ok(engine.audit_martial_case(&c))
     })();

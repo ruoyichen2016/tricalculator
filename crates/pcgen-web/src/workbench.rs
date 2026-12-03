@@ -209,7 +209,7 @@ fn render(state: &AppState, query: &PageQuery, result: &str) -> String {
                 state
                     .config
                     .cohort_root
-                    .join("data/rules/rainbow-warweaver.rules.json")
+                    .join(super::DEFAULT_RULE_PROFILE_REL)
                     .canonicalize()
                     .map(|p| p.display().to_string())
                     .unwrap_or_default()
