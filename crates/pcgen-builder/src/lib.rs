@@ -21,20 +21,88 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use thiserror::Error;
 
 static TEMP_SEQ: AtomicU64 = AtomicU64::new(1);
+const REPOSITORY_LOCK_FILE: &str = ".repository.lock";
 
-fn repository_lock_for(root: &Path) -> Arc<Mutex<()>> {
-    static LOCKS: OnceLock<Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>> = OnceLock::new();
+fn repository_lock_for(root: &Path) -> Arc<RwLock<()>> {
+    static LOCKS: OnceLock<Mutex<HashMap<PathBuf, Arc<RwLock<()>>>>> = OnceLock::new();
     let canonical = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
     let table = LOCKS.get_or_init(|| Mutex::new(HashMap::new()));
     let mut guard = table.lock().unwrap_or_else(|p| p.into_inner());
     guard
         .entry(canonical)
-        .or_insert_with(|| Arc::new(Mutex::new(())))
+        .or_insert_with(|| Arc::new(RwLock::new(())))
         .clone()
+}
+
+/// RAII guard for a cross-process advisory file lock (`File::lock` / `lock_shared`).
+///
+/// The lock file itself is intentionally retained on disk after unlock to avoid
+/// the Unix inode-unlinking race where a waiter blocks on an unlinked inode
+/// while a newcomer creates and locks a new file at the same path.
+struct FileLockGuard {
+    file: fs::File,
+}
+
+impl FileLockGuard {
+    fn acquire_exclusive(lock_path: &Path) -> Result<Self, BuilderError> {
+        let file = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(lock_path)?;
+        loop {
+            match file.lock() {
+                Ok(()) => return Ok(Self { file }),
+                Err(err) if err.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(err) => return Err(err.into()),
+            }
+        }
+    }
+
+    fn acquire_shared(lock_path: &Path) -> Result<Option<Self>, BuilderError> {
+        let file = match fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(lock_path)
+        {
+            Ok(file) => file,
+            Err(err)
+                if matches!(
+                    err.kind(),
+                    std::io::ErrorKind::PermissionDenied | std::io::ErrorKind::ReadOnlyFilesystem
+                ) =>
+            {
+                match fs::File::open(lock_path) {
+                    Ok(file) => file,
+                    Err(open_err) if open_err.kind() == std::io::ErrorKind::NotFound => {
+                        return Ok(None);
+                    }
+                    Err(open_err) => return Err(open_err.into()),
+                }
+            }
+            Err(err) => return Err(err.into()),
+        };
+        loop {
+            match file.lock_shared() {
+                Ok(()) => return Ok(Some(Self { file })),
+                Err(err) if err.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(err) => return Err(err.into()),
+            }
+        }
+    }
+}
+
+impl Drop for FileLockGuard {
+    fn drop(&mut self) {
+        let _ = self.file.unlock();
+    }
 }
 
 fn write_file_atomic(target: &Path, bytes: &[u8]) -> Result<(), BuilderError> {
@@ -423,33 +491,65 @@ impl CharacterRepository {
         &self.root
     }
 
-    fn lock_root(&self) -> Result<Arc<Mutex<()>>, BuilderError> {
+    fn lock_file_path(&self) -> PathBuf {
+        self.root.join(REPOSITORY_LOCK_FILE)
+    }
+
+    /// Acquire both the in-process write lock and the cross-process exclusive
+    /// file lock around a mutating repository operation.
+    ///
+    /// Lock acquisition order is always: in-process lock -> OS file lock.
+    /// Drop order is the reverse: OS file lock unlocks first, then in-process lock.
+    fn with_exclusive_lock<T, F>(&self, op: F) -> Result<T, BuilderError>
+    where
+        F: FnOnce() -> Result<T, BuilderError>,
+    {
         fs::create_dir_all(&self.root)?;
-        Ok(repository_lock_for(&self.root))
+        let in_process = repository_lock_for(&self.root);
+        let _mem_guard = in_process.write().unwrap_or_else(|p| p.into_inner());
+        let _file_guard = FileLockGuard::acquire_exclusive(&self.lock_file_path())?;
+        op()
+    }
+
+    /// Acquire both the in-process read lock and the cross-process shared file
+    /// lock around a read-only repository operation when `self.root` exists.
+    fn with_shared_lock<T, F>(&self, op: F) -> Result<T, BuilderError>
+    where
+        F: FnOnce() -> Result<T, BuilderError>,
+    {
+        if !self.root.exists() {
+            let in_process = repository_lock_for(&self.root);
+            let _mem_guard = in_process.read().unwrap_or_else(|p| p.into_inner());
+            return op();
+        }
+        let in_process = repository_lock_for(&self.root);
+        let _mem_guard = in_process.read().unwrap_or_else(|p| p.into_inner());
+        let _file_guard = FileLockGuard::acquire_shared(&self.lock_file_path())?;
+        op()
     }
 
     pub fn save(&self, envelope: &NativeSaveEnvelope) -> Result<(), BuilderError> {
-        let lock = self.lock_root()?;
-        let _guard = lock.lock().unwrap_or_else(|p| p.into_inner());
         let id = sanitize_id(&envelope.character.id)?;
-        let final_path = self.path_for(&id)?;
         let bytes = serde_json::to_vec_pretty(envelope)?;
-        if final_path.exists() {
-            // Push the previous version onto the undo stack atomically before replacing
-            // the live file so a crash never leaves the character missing.
-            let existing = fs::read(&final_path)?;
-            let history = self.character_history_dir(&id);
-            fs::create_dir_all(&history)?;
-            let next = self.next_history_index(&history)?;
-            write_file_atomic(&history.join(format!("{next:06}.json")), &existing)?;
-        }
-        write_file_atomic(&final_path, &bytes)?;
-        // A fresh write invalidates any redo history.
-        let redo = self.character_redo_dir(&id);
-        if redo.exists() {
-            let _ = fs::remove_dir_all(&redo);
-        }
-        Ok(())
+        self.with_exclusive_lock(|| {
+            let final_path = self.path_for(&id)?;
+            if final_path.exists() {
+                // Push the previous version onto the undo stack atomically before replacing
+                // the live file so a crash never leaves the character missing.
+                let existing = fs::read(&final_path)?;
+                let history = self.character_history_dir(&id);
+                fs::create_dir_all(&history)?;
+                let next = self.next_history_index(&history)?;
+                write_file_atomic(&history.join(format!("{next:06}.json")), &existing)?;
+            }
+            write_file_atomic(&final_path, &bytes)?;
+            // A fresh write invalidates any redo history.
+            let redo = self.character_redo_dir(&id);
+            if redo.exists() {
+                let _ = fs::remove_dir_all(&redo);
+            }
+            Ok(())
+        })
     }
 
     /// Rolling replacement for the static workbench. No history or backup copy.
@@ -459,13 +559,13 @@ impl CharacterRepository {
             .character
             .refresh_build_projection()
             .map_err(BuilderError::DerivedUnavailable)?;
-        let lock = self.lock_root()?;
-        let _guard = lock.lock().unwrap_or_else(|p| p.into_inner());
         let id = sanitize_id(&projected.character.id)?;
-        let path = self.path_for(&id)?;
         let bytes = serde_json::to_vec_pretty(&projected)?;
-        write_file_atomic(&path, &bytes)?;
-        Ok(())
+        self.with_exclusive_lock(|| {
+            let path = self.path_for(&id)?;
+            write_file_atomic(&path, &bytes)?;
+            Ok(())
+        })
     }
 
     fn history_dir(&self) -> PathBuf {
@@ -558,27 +658,32 @@ impl CharacterRepository {
     /// List the saved revisions available to `undo` and `redo`, oldest first.
     pub fn history(&self, id: &str) -> Result<Vec<CharacterVersion>, BuilderError> {
         let id = sanitize_id(id)?;
-        let live = self.load(&id).ok();
-        let mut versions = Vec::new();
-        for (index, path) in self
-            .snapshot_entries(&self.character_history_dir(&id))?
-            .iter()
-            .enumerate()
-        {
-            if let Some(version) = self.snapshot_meta(path, index + 1, "undo", live.as_ref()) {
-                versions.push(version);
-            }
+        if !self.root.exists() {
+            return Ok(Vec::new());
         }
-        for (index, path) in self
-            .snapshot_entries(&self.character_redo_dir(&id))?
-            .iter()
-            .enumerate()
-        {
-            if let Some(version) = self.snapshot_meta(path, index + 1, "redo", live.as_ref()) {
-                versions.push(version);
+        self.with_shared_lock(|| {
+            let live = self.load_unlocked(&id).ok();
+            let mut versions = Vec::new();
+            for (index, path) in self
+                .snapshot_entries(&self.character_history_dir(&id))?
+                .iter()
+                .enumerate()
+            {
+                if let Some(version) = self.snapshot_meta(path, index + 1, "undo", live.as_ref()) {
+                    versions.push(version);
+                }
             }
-        }
-        Ok(versions)
+            for (index, path) in self
+                .snapshot_entries(&self.character_redo_dir(&id))?
+                .iter()
+                .enumerate()
+            {
+                if let Some(version) = self.snapshot_meta(path, index + 1, "redo", live.as_ref()) {
+                    versions.push(version);
+                }
+            }
+            Ok(versions)
+        })
     }
 
     /// Restore the `index`-th revision of `id` (1-based, oldest first).
@@ -590,47 +695,47 @@ impl CharacterRepository {
         id: &str,
         index: usize,
     ) -> Result<NativeSaveEnvelope, BuilderError> {
-        let lock = self.lock_root()?;
-        let _guard = lock.lock().unwrap_or_else(|p| p.into_inner());
         let id = sanitize_id(id)?;
-        if index == 0 {
+        if index == 0 || !self.root.exists() {
             return Err(BuilderError::NotFound(id));
         }
-        let undo_dir = self.character_history_dir(&id);
-        let undo_entries = self.snapshot_entries(&undo_dir)?;
-        let (source, push_dir) = if index <= undo_entries.len() {
-            (undo_entries[index - 1].clone(), undo_dir.clone())
-        } else {
-            let redo_index = index - undo_entries.len();
-            let redo_dir = self.character_redo_dir(&id);
-            let redo_entries = self.snapshot_entries(&redo_dir)?;
-            if redo_index > redo_entries.len() {
-                return Err(BuilderError::NotFound(id));
-            }
-            (redo_entries[redo_index - 1].clone(), redo_dir)
-        };
-        let bytes = fs::read(&source)?;
-        let mut envelope: NativeSaveEnvelope = serde_json::from_slice(&bytes)?;
-        envelope
-            .character
-            .refresh_build_projection()
-            .map_err(BuilderError::DerivedUnavailable)?;
-        self.swap_live_version(&id, &bytes, Some(&push_dir))?;
-        fs::remove_file(&source)?;
-        Ok(envelope)
+        self.with_exclusive_lock(|| {
+            let undo_dir = self.character_history_dir(&id);
+            let undo_entries = self.snapshot_entries(&undo_dir)?;
+            let (source, push_dir) = if index <= undo_entries.len() {
+                (undo_entries[index - 1].clone(), undo_dir.clone())
+            } else {
+                let redo_index = index - undo_entries.len();
+                let redo_dir = self.character_redo_dir(&id);
+                let redo_entries = self.snapshot_entries(&redo_dir)?;
+                if redo_index > redo_entries.len() {
+                    return Err(BuilderError::NotFound(id));
+                }
+                (redo_entries[redo_index - 1].clone(), redo_dir)
+            };
+            let bytes = fs::read(&source)?;
+            let mut envelope: NativeSaveEnvelope = serde_json::from_slice(&bytes)?;
+            envelope
+                .character
+                .refresh_build_projection()
+                .map_err(BuilderError::DerivedUnavailable)?;
+            self.swap_live_version(&id, &bytes, Some(&push_dir))?;
+            fs::remove_file(&source)?;
+            Ok(envelope)
+        })
     }
 
     /// Number of saved revisions available to `undo` for `id`.
     pub fn history_depth(&self, id: &str) -> Result<usize, BuilderError> {
         let id = sanitize_id(id)?;
-        let dir = self.character_history_dir(&id);
-        if !dir.exists() {
+        if !self.root.exists() {
             return Ok(0);
         }
-        Ok(fs::read_dir(dir)?
-            .filter_map(|entry| entry.ok())
-            .filter(|entry| entry.path().extension().and_then(|v| v.to_str()) == Some("json"))
-            .count())
+        self.with_shared_lock(|| {
+            Ok(self
+                .snapshot_entries(&self.character_history_dir(&id))?
+                .len())
+        })
     }
 
     /// True when a previous version of `id` is available for `undo`.
@@ -641,18 +746,23 @@ impl CharacterRepository {
     /// Inspect the next `undo` revision of `id` without modifying disk state.
     pub fn peek_undo(&self, id: &str) -> Result<NativeSaveEnvelope, BuilderError> {
         let id = sanitize_id(id)?;
-        let dir = self.character_history_dir(&id);
-        let entries = self.snapshot_entries(&dir)?;
-        let Some(backup) = entries.last() else {
+        if !self.root.exists() {
             return Err(BuilderError::NotFound(id));
-        };
-        let previous_bytes = fs::read(backup)?;
-        let mut envelope: NativeSaveEnvelope = serde_json::from_slice(&previous_bytes)?;
-        envelope
-            .character
-            .refresh_build_projection()
-            .map_err(BuilderError::DerivedUnavailable)?;
-        Ok(envelope)
+        }
+        self.with_shared_lock(|| {
+            let dir = self.character_history_dir(&id);
+            let entries = self.snapshot_entries(&dir)?;
+            let Some(backup) = entries.last() else {
+                return Err(BuilderError::NotFound(id));
+            };
+            let previous_bytes = fs::read(backup)?;
+            let mut envelope: NativeSaveEnvelope = serde_json::from_slice(&previous_bytes)?;
+            envelope
+                .character
+                .refresh_build_projection()
+                .map_err(BuilderError::DerivedUnavailable)?;
+            Ok(envelope)
+        })
     }
 
     /// Restore the previous saved revision of `id`.
@@ -660,24 +770,27 @@ impl CharacterRepository {
     /// Each call pops the newest undo entry and records the version it replaced
     /// on the redo stack, so `redo` can step forward again.
     pub fn undo(&self, id: &str) -> Result<NativeSaveEnvelope, BuilderError> {
-        let lock = self.lock_root()?;
-        let _guard = lock.lock().unwrap_or_else(|p| p.into_inner());
         let id = sanitize_id(id)?;
-        let dir = self.character_history_dir(&id);
-        let entries = self.snapshot_entries(&dir)?;
-        let Some(backup) = entries.last().cloned() else {
+        if !self.root.exists() {
             return Err(BuilderError::NotFound(id));
-        };
-        let previous_bytes = fs::read(&backup)?;
-        let mut envelope: NativeSaveEnvelope = serde_json::from_slice(&previous_bytes)?;
-        envelope
-            .character
-            .refresh_build_projection()
-            .map_err(BuilderError::DerivedUnavailable)?;
-        let redo = self.character_redo_dir(&id);
-        self.swap_live_version(&id, &previous_bytes, Some(&redo))?;
-        fs::remove_file(&backup)?;
-        Ok(envelope)
+        }
+        self.with_exclusive_lock(|| {
+            let dir = self.character_history_dir(&id);
+            let entries = self.snapshot_entries(&dir)?;
+            let Some(backup) = entries.last().cloned() else {
+                return Err(BuilderError::NotFound(id));
+            };
+            let previous_bytes = fs::read(&backup)?;
+            let mut envelope: NativeSaveEnvelope = serde_json::from_slice(&previous_bytes)?;
+            envelope
+                .character
+                .refresh_build_projection()
+                .map_err(BuilderError::DerivedUnavailable)?;
+            let redo = self.character_redo_dir(&id);
+            self.swap_live_version(&id, &previous_bytes, Some(&redo))?;
+            fs::remove_file(&backup)?;
+            Ok(envelope)
+        })
     }
 
     /// True when a `redo` is available for `id`.
@@ -688,49 +801,60 @@ impl CharacterRepository {
     /// Number of redo steps available for `id`.
     pub fn redo_depth(&self, id: &str) -> Result<usize, BuilderError> {
         let id = sanitize_id(id)?;
-        Ok(self.snapshot_entries(&self.character_redo_dir(&id))?.len())
+        if !self.root.exists() {
+            return Ok(0);
+        }
+        self.with_shared_lock(|| Ok(self.snapshot_entries(&self.character_redo_dir(&id))?.len()))
     }
 
     /// Inspect the next `redo` revision of `id` without modifying disk state.
     pub fn peek_redo(&self, id: &str) -> Result<NativeSaveEnvelope, BuilderError> {
         let id = sanitize_id(id)?;
-        let redo = self.character_redo_dir(&id);
-        let entries = self.snapshot_entries(&redo)?;
-        let Some(entry) = entries.last() else {
+        if !self.root.exists() {
             return Err(BuilderError::NotFound(id));
-        };
-        let bytes = fs::read(entry)?;
-        let mut envelope: NativeSaveEnvelope = serde_json::from_slice(&bytes)?;
-        envelope
-            .character
-            .refresh_build_projection()
-            .map_err(BuilderError::DerivedUnavailable)?;
-        Ok(envelope)
+        }
+        self.with_shared_lock(|| {
+            let redo = self.character_redo_dir(&id);
+            let entries = self.snapshot_entries(&redo)?;
+            let Some(entry) = entries.last() else {
+                return Err(BuilderError::NotFound(id));
+            };
+            let bytes = fs::read(entry)?;
+            let mut envelope: NativeSaveEnvelope = serde_json::from_slice(&bytes)?;
+            envelope
+                .character
+                .refresh_build_projection()
+                .map_err(BuilderError::DerivedUnavailable)?;
+            Ok(envelope)
+        })
     }
 
     /// Re-apply the most recently undone revision.
     pub fn redo(&self, id: &str) -> Result<NativeSaveEnvelope, BuilderError> {
-        let lock = self.lock_root()?;
-        let _guard = lock.lock().unwrap_or_else(|p| p.into_inner());
         let id = sanitize_id(id)?;
-        let redo = self.character_redo_dir(&id);
-        let entries = self.snapshot_entries(&redo)?;
-        let Some(entry) = entries.last().cloned() else {
+        if !self.root.exists() {
             return Err(BuilderError::NotFound(id));
-        };
-        let bytes = fs::read(&entry)?;
-        let mut envelope: NativeSaveEnvelope = serde_json::from_slice(&bytes)?;
-        envelope
-            .character
-            .refresh_build_projection()
-            .map_err(BuilderError::DerivedUnavailable)?;
-        let history = self.character_history_dir(&id);
-        self.swap_live_version(&id, &bytes, Some(&history))?;
-        fs::remove_file(&entry)?;
-        Ok(envelope)
+        }
+        self.with_exclusive_lock(|| {
+            let redo = self.character_redo_dir(&id);
+            let entries = self.snapshot_entries(&redo)?;
+            let Some(entry) = entries.last().cloned() else {
+                return Err(BuilderError::NotFound(id));
+            };
+            let bytes = fs::read(&entry)?;
+            let mut envelope: NativeSaveEnvelope = serde_json::from_slice(&bytes)?;
+            envelope
+                .character
+                .refresh_build_projection()
+                .map_err(BuilderError::DerivedUnavailable)?;
+            let history = self.character_history_dir(&id);
+            self.swap_live_version(&id, &bytes, Some(&history))?;
+            fs::remove_file(&entry)?;
+            Ok(envelope)
+        })
     }
 
-    pub fn load(&self, id: &str) -> Result<NativeSaveEnvelope, BuilderError> {
+    fn load_unlocked(&self, id: &str) -> Result<NativeSaveEnvelope, BuilderError> {
         let path = self.path_for(id)?;
         if !path.exists() {
             return Err(BuilderError::NotFound(id.to_string()));
@@ -750,51 +874,64 @@ impl CharacterRepository {
         Ok(envelope)
     }
 
+    pub fn load(&self, id: &str) -> Result<NativeSaveEnvelope, BuilderError> {
+        if self.live_path.is_none() && !self.root.exists() {
+            let _ = sanitize_id(id)?;
+            return Err(BuilderError::NotFound(id.to_string()));
+        }
+        self.with_shared_lock(|| self.load_unlocked(id))
+    }
+
     pub fn list(&self) -> Result<Vec<CharacterSummary>, BuilderError> {
         if !self.root.exists() {
             return Ok(Vec::new());
         }
-        let mut summaries = Vec::new();
-        for entry in fs::read_dir(&self.root)? {
-            let entry = entry?;
-            let path = entry.path();
-            if path.extension().and_then(|value| value.to_str()) != Some("json") {
-                continue;
+        self.with_shared_lock(|| {
+            let mut summaries = Vec::new();
+            for entry in fs::read_dir(&self.root)? {
+                let entry = entry?;
+                let path = entry.path();
+                if path.extension().and_then(|value| value.to_str()) != Some("json") {
+                    continue;
+                }
+                let Ok(bytes) = fs::read(&path) else {
+                    continue;
+                };
+                let Ok(envelope) = serde_json::from_slice::<NativeSaveEnvelope>(&bytes) else {
+                    continue;
+                };
+                summaries.push(summary(&envelope));
             }
-            let Ok(bytes) = fs::read(&path) else {
-                continue;
-            };
-            let Ok(envelope) = serde_json::from_slice::<NativeSaveEnvelope>(&bytes) else {
-                continue;
-            };
-            summaries.push(summary(&envelope));
-        }
-        summaries.sort_by(|left, right| {
-            left.name
-                .cmp(&right.name)
-                .then_with(|| left.id.cmp(&right.id))
-        });
-        Ok(summaries)
+            summaries.sort_by(|left, right| {
+                left.name
+                    .cmp(&right.name)
+                    .then_with(|| left.id.cmp(&right.id))
+            });
+            Ok(summaries)
+        })
     }
 
     pub fn delete(&self, id: &str) -> Result<(), BuilderError> {
-        let lock = self.lock_root()?;
-        let _guard = lock.lock().unwrap_or_else(|p| p.into_inner());
         let sanitized = sanitize_id(id)?;
-        let path = self.path_for(&sanitized)?;
-        if !path.exists() {
+        if self.live_path.is_none() && !self.root.exists() {
             return Err(BuilderError::NotFound(id.to_string()));
         }
-        fs::remove_file(path)?;
-        let history = self.character_history_dir(&sanitized);
-        if history.exists() {
-            let _ = fs::remove_dir_all(history);
-        }
-        let redo = self.character_redo_dir(&sanitized);
-        if redo.exists() {
-            let _ = fs::remove_dir_all(redo);
-        }
-        Ok(())
+        self.with_exclusive_lock(|| {
+            let path = self.path_for(&sanitized)?;
+            if !path.exists() {
+                return Err(BuilderError::NotFound(id.to_string()));
+            }
+            fs::remove_file(path)?;
+            let history = self.character_history_dir(&sanitized);
+            if history.exists() {
+                let _ = fs::remove_dir_all(history);
+            }
+            let redo = self.character_redo_dir(&sanitized);
+            if redo.exists() {
+                let _ = fs::remove_dir_all(redo);
+            }
+            Ok(())
+        })
     }
 
     fn path_for(&self, id: &str) -> Result<PathBuf, BuilderError> {
@@ -1335,5 +1472,422 @@ mod tests {
         // 20 total saves => 1 live + 19 history entries, zero lost or collided writes.
         assert_eq!(repo.history_depth("shared").unwrap(), 19);
         let _ = fs::remove_dir_all(root);
+    }
+
+    struct TempRootGuard(PathBuf);
+
+    impl Drop for TempRootGuard {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn spawn_lock_helper(
+        root: &Path,
+        mode: &str,
+        worker_id: u32,
+        steps: u32,
+    ) -> std::process::Child {
+        let exe = std::env::current_exe().expect("resolve current test executable");
+        std::process::Command::new(exe)
+            .args([
+                "--exact",
+                "tests::cross_process_lock_worker_helper",
+                "--nocapture",
+                "--test-threads=1",
+            ])
+            .env("PCGEN_BUILDER_LOCK_HELPER_ROOT", root)
+            .env("PCGEN_BUILDER_LOCK_HELPER_MODE", mode)
+            .env("PCGEN_BUILDER_LOCK_HELPER_WORKER", worker_id.to_string())
+            .env("PCGEN_BUILDER_LOCK_HELPER_STEPS", steps.to_string())
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .expect("spawn cross-process lock helper")
+    }
+
+    fn wait_for_stdout_marker(
+        stdout: &mut std::io::BufReader<std::process::ChildStdout>,
+        marker: &str,
+    ) {
+        use std::io::BufRead;
+        let mut line = String::new();
+        loop {
+            line.clear();
+            let read = stdout
+                .read_line(&mut line)
+                .expect("read helper stdout line");
+            assert!(read > 0, "helper exited before printing {marker:?}");
+            // Note: `libtest --nocapture` prints `test <name> ... ` without a trailing
+            // newline before invoking the test body, so the marker may share that line.
+            if line.contains(marker) {
+                return;
+            }
+        }
+    }
+
+    struct ChildGuard(Option<std::process::Child>);
+
+    impl ChildGuard {
+        fn new(child: std::process::Child) -> Self {
+            Self(Some(child))
+        }
+
+        fn child_mut(&mut self) -> &mut std::process::Child {
+            self.0.as_mut().expect("child already waited")
+        }
+
+        fn wait(mut self) -> std::process::ExitStatus {
+            self.0
+                .take()
+                .expect("child already waited")
+                .wait()
+                .expect("wait on child")
+        }
+    }
+
+    impl Drop for ChildGuard {
+        fn drop(&mut self) {
+            if let Some(mut child) = self.0.take() {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+        }
+    }
+
+    fn assert_lock_available(root: &Path) {
+        let lock_path = root.join(REPOSITORY_LOCK_FILE);
+        let file = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&lock_path)
+            .expect("open repository lock file");
+        file.try_lock()
+            .expect("repository lock should be released after operation completes");
+        file.unlock().expect("unlock probe lock");
+    }
+
+    #[test]
+    fn cross_process_lock_worker_helper() {
+        use std::io::{BufRead, Write};
+
+        let Some(root) = std::env::var_os("PCGEN_BUILDER_LOCK_HELPER_ROOT") else {
+            return;
+        };
+        let root = PathBuf::from(root);
+        let mode = std::env::var("PCGEN_BUILDER_LOCK_HELPER_MODE").unwrap_or_default();
+        match mode.as_str() {
+            "hold-exclusive" => {
+                fs::create_dir_all(&root).unwrap();
+                let _guard =
+                    FileLockGuard::acquire_exclusive(&root.join(REPOSITORY_LOCK_FILE)).unwrap();
+                println!("\nPCGEN_LOCK_HELD");
+                std::io::stdout().flush().unwrap();
+                let mut line = String::new();
+                let _ = std::io::stdin().lock().read_line(&mut line);
+            }
+            "hold-shared" => {
+                fs::create_dir_all(&root).unwrap();
+                let _guard =
+                    FileLockGuard::acquire_shared(&root.join(REPOSITORY_LOCK_FILE)).unwrap();
+                println!("\nPCGEN_LOCK_HELD");
+                std::io::stdout().flush().unwrap();
+                let mut line = String::new();
+                let _ = std::io::stdin().lock().read_line(&mut line);
+            }
+            "contend" => {
+                let worker = std::env::var("PCGEN_BUILDER_LOCK_HELPER_WORKER")
+                    .ok()
+                    .and_then(|v| v.parse::<u32>().ok())
+                    .unwrap_or(0);
+                let steps = std::env::var("PCGEN_BUILDER_LOCK_HELPER_STEPS")
+                    .ok()
+                    .and_then(|v| v.parse::<u32>().ok())
+                    .unwrap_or(5);
+                let repo = CharacterRepository::new(&root);
+                for step in 1..=steps {
+                    let env = NativeSaveEnvelope::new(
+                        sample_character("shared", &format!("P{worker}-{step}"), step),
+                        "fp",
+                        None,
+                    );
+                    repo.save(&env).unwrap();
+                }
+            }
+            other => panic!("unexpected lock helper mode: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn cross_process_exclusive_lock_blocks_other_process_until_released() {
+        use std::io::Write;
+        use std::sync::atomic::AtomicBool;
+        use std::time::Duration;
+
+        let guard = TempRootGuard(temp_root());
+        let root = guard.0.clone();
+        let repo = CharacterRepository::new(&root);
+        repo.save(&NativeSaveEnvelope::new(
+            sample_character("hero", "Hero V1", 1),
+            "fp",
+            None,
+        ))
+        .unwrap();
+        assert_lock_available(&root);
+
+        let mut child = ChildGuard::new(spawn_lock_helper(&root, "hold-exclusive", 0, 0));
+        let mut child_stdout = std::io::BufReader::new(child.child_mut().stdout.take().unwrap());
+        wait_for_stdout_marker(&mut child_stdout, "PCGEN_LOCK_HELD");
+
+        // While the child holds the OS exclusive lock, a non-blocking probe must report WouldBlock.
+        let probe = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(root.join(REPOSITORY_LOCK_FILE))
+            .unwrap();
+        assert!(matches!(
+            probe.try_lock(),
+            Err(fs::TryLockError::WouldBlock)
+        ));
+        drop(probe);
+
+        let write_done = Arc::new(AtomicBool::new(false));
+        let read_done = Arc::new(AtomicBool::new(false));
+        let write_flag = write_done.clone();
+        let read_flag = read_done.clone();
+        let writer_root = root.clone();
+        let reader_root = root.clone();
+
+        let writer = std::thread::spawn(move || {
+            let repo = CharacterRepository::new(&writer_root);
+            repo.save(&NativeSaveEnvelope::new(
+                sample_character("hero", "Hero V2", 2),
+                "fp",
+                None,
+            ))
+            .unwrap();
+            write_flag.store(true, Ordering::Release);
+        });
+        let reader = std::thread::spawn(move || {
+            let repo = CharacterRepository::new(&reader_root);
+            let loaded = repo.load("hero").unwrap();
+            read_flag.store(true, Ordering::Release);
+            loaded
+        });
+
+        std::thread::sleep(Duration::from_millis(60));
+        assert!(
+            !write_done.load(Ordering::Acquire),
+            "save() must block while another process holds the exclusive flock"
+        );
+        assert!(
+            !read_done.load(Ordering::Acquire),
+            "load() must block while another process holds the exclusive flock"
+        );
+
+        // Release the child's lock and confirm both blocked operations complete cleanly.
+        {
+            let mut stdin = child.child_mut().stdin.take().unwrap();
+            writeln!(stdin, "RELEASE").unwrap();
+        }
+        let status = child.wait();
+        assert!(status.success(), "lock helper failed: {status}");
+
+        writer.join().unwrap();
+        let _ = reader.join().unwrap();
+        assert!(write_done.load(Ordering::Acquire));
+        assert!(read_done.load(Ordering::Acquire));
+        assert_eq!(repo.load("hero").unwrap().character.total_level(), 2);
+        assert_eq!(repo.history_depth("hero").unwrap(), 1);
+        assert_lock_available(&root);
+    }
+
+    #[test]
+    fn cross_process_shared_lock_allows_readers_and_blocks_writer() {
+        use std::io::Write;
+        use std::sync::atomic::AtomicBool;
+        use std::time::Duration;
+
+        let guard = TempRootGuard(temp_root());
+        let root = guard.0.clone();
+        let repo = CharacterRepository::new(&root);
+        repo.save(&NativeSaveEnvelope::new(
+            sample_character("hero", "Hero V1", 1),
+            "fp",
+            None,
+        ))
+        .unwrap();
+
+        let mut child = ChildGuard::new(spawn_lock_helper(&root, "hold-shared", 0, 0));
+        let mut child_stdout = std::io::BufReader::new(child.child_mut().stdout.take().unwrap());
+        wait_for_stdout_marker(&mut child_stdout, "PCGEN_LOCK_HELD");
+
+        // Concurrent readers must succeed while another process holds a shared lock.
+        assert_eq!(repo.load("hero").unwrap().character.total_level(), 1);
+        assert_eq!(repo.list().unwrap().len(), 1);
+
+        // Writers must wait until the shared lock is released.
+        let write_done = Arc::new(AtomicBool::new(false));
+        let write_flag = write_done.clone();
+        let writer_root = root.clone();
+        let writer = std::thread::spawn(move || {
+            let repo = CharacterRepository::new(&writer_root);
+            repo.save(&NativeSaveEnvelope::new(
+                sample_character("hero", "Hero V2", 2),
+                "fp",
+                None,
+            ))
+            .unwrap();
+            write_flag.store(true, Ordering::Release);
+        });
+
+        std::thread::sleep(Duration::from_millis(60));
+        assert!(
+            !write_done.load(Ordering::Acquire),
+            "save() must block while another process holds a shared flock"
+        );
+
+        {
+            let mut stdin = child.child_mut().stdin.take().unwrap();
+            writeln!(stdin, "RELEASE").unwrap();
+        }
+        let status = child.wait();
+        assert!(status.success(), "lock helper failed: {status}");
+
+        writer.join().unwrap();
+        assert_eq!(repo.load("hero").unwrap().character.total_level(), 2);
+        assert_eq!(repo.history_depth("hero").unwrap(), 1);
+        assert_lock_available(&root);
+    }
+
+    #[test]
+    fn cross_process_concurrent_saves_are_serialized_without_data_loss() {
+        let guard = TempRootGuard(temp_root());
+        let root = guard.0.clone();
+        let steps_per_worker = 8u32;
+        let child_workers = 3u32;
+
+        let mut children: Vec<std::process::Child> = (1..=child_workers)
+            .map(|worker| spawn_lock_helper(&root, "contend", worker, steps_per_worker))
+            .collect();
+
+        // Contend from the parent process simultaneously.
+        let repo = CharacterRepository::new(&root);
+        for step in 1..=steps_per_worker {
+            let env = NativeSaveEnvelope::new(
+                sample_character("shared", &format!("Parent-{step}"), step),
+                "fp",
+                None,
+            );
+            repo.save(&env).unwrap();
+        }
+
+        for child in children.drain(..) {
+            let output = child.wait_with_output().unwrap();
+            assert!(
+                output.status.success(),
+                "child worker failed ({}): {}",
+                output.status,
+                String::from_utf8_lossy(&output.stderr)
+            );
+        }
+
+        let total_saves = (child_workers + 1) * steps_per_worker;
+        let loaded = repo.load("shared").unwrap();
+        assert_eq!(loaded.character.id, "shared");
+        assert_eq!(
+            repo.history_depth("shared").unwrap(),
+            (total_saves - 1) as usize
+        );
+        // `.repository.lock` must be invisible to list() and no temp files may remain.
+        let summaries = repo.list().unwrap();
+        assert_eq!(summaries.len(), 1);
+        assert_eq!(summaries[0].id, "shared");
+        for dir in [&root, &root.join(".history").join("shared")] {
+            for entry in fs::read_dir(dir).unwrap() {
+                let name = entry.unwrap().file_name().to_string_lossy().into_owned();
+                assert!(
+                    !name.ends_with(".tmp"),
+                    "leftover atomic temp file found: {name}"
+                );
+            }
+        }
+        assert_lock_available(&root);
+    }
+
+    #[test]
+    fn multi_handle_operations_and_error_paths_preserve_cleanup() {
+        let guard = TempRootGuard(temp_root());
+        let root = guard.0.clone();
+        let repo_a = CharacterRepository::new(&root);
+        let repo_b = CharacterRepository::new(&root);
+
+        // Read/missing operations on a non-existent root must not create it.
+        assert!(repo_a.list().unwrap().is_empty());
+        assert!(matches!(
+            repo_a.load("missing"),
+            Err(BuilderError::NotFound(_))
+        ));
+        assert!(repo_a.history("missing").unwrap().is_empty());
+        assert_eq!(repo_a.history_depth("missing").unwrap(), 0);
+        assert_eq!(repo_a.redo_depth("missing").unwrap(), 0);
+        assert!(matches!(
+            repo_a.delete("missing"),
+            Err(BuilderError::NotFound(_))
+        ));
+        assert!(
+            !root.exists(),
+            "missing/read operations should not create a nonexistent repository root"
+        );
+
+        // Saving through repo_a and mutating/reading through repo_b share locking cleanly.
+        repo_a
+            .save(&NativeSaveEnvelope::new(
+                sample_character("hero", "Hero V1", 1),
+                "fp",
+                None,
+            ))
+            .unwrap();
+        repo_b
+            .save(&NativeSaveEnvelope::new(
+                sample_character("hero", "Hero V2", 2),
+                "fp",
+                None,
+            ))
+            .unwrap();
+        assert_eq!(repo_a.history("hero").unwrap().len(), 1);
+        assert_eq!(repo_b.peek_undo("hero").unwrap().character.total_level(), 1);
+
+        // Erroring operations must always unlock the file lock cleanly.
+        assert!(matches!(
+            repo_a.undo("missing"),
+            Err(BuilderError::NotFound(_))
+        ));
+        assert_lock_available(&root);
+        assert!(matches!(
+            repo_b.redo("hero"),
+            Err(BuilderError::NotFound(_))
+        ));
+        assert_lock_available(&root);
+        assert!(matches!(
+            repo_a.delete("missing"),
+            Err(BuilderError::NotFound(_))
+        ));
+        assert_lock_available(&root);
+        assert!(matches!(
+            repo_b.restore_version("hero", 99),
+            Err(BuilderError::NotFound(_))
+        ));
+        assert_lock_available(&root);
+        assert!(matches!(
+            repo_a.save(&NativeSaveEnvelope::new(
+                sample_character("", "Bad", 1),
+                "fp",
+                None
+            )),
+            Err(BuilderError::InvalidId(_))
+        ));
+        assert_lock_available(&root);
     }
 }
