@@ -1,5 +1,5 @@
 use anyhow::{bail, Context, Result};
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
 use pcgen_builder::{
     create_draft, level_up_draft, preview_level_up, starting_gold_for_class, CharacterRepository,
     CreateRequest, CreateSpell, LevelUpLane, LevelUpRequest, NativeSaveEnvelope,
@@ -11,6 +11,39 @@ use pcgen_import::{compile_pcc, compile_pcc_cached, lower_records, parse_pcg_dra
 use pcgen_output::{render, render_json, render_text, OutputFormat};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+
+/// Output format for subcommands that render either plain text or JSON.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum TextOrJsonFormat {
+    #[value(alias = "txt", alias = "plain")]
+    Text,
+    Json,
+}
+
+/// Output format for character-sheet evaluation and export subcommands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum CliOutputFormat {
+    #[value(alias = "txt", alias = "plain")]
+    Text,
+    #[value(alias = "md")]
+    Markdown,
+    Csv,
+    Json,
+    #[value(alias = "htm")]
+    Html,
+}
+
+impl From<CliOutputFormat> for OutputFormat {
+    fn from(value: CliOutputFormat) -> Self {
+        match value {
+            CliOutputFormat::Text => OutputFormat::Text,
+            CliOutputFormat::Markdown => OutputFormat::Markdown,
+            CliOutputFormat::Csv => OutputFormat::Csv,
+            CliOutputFormat::Json => OutputFormat::Json,
+            CliOutputFormat::Html => OutputFormat::Html,
+        }
+    }
+}
 
 #[derive(Debug, Parser)]
 #[command(name = "pcgen", version, about = "PCGen-Rust character engine")]
@@ -73,8 +106,8 @@ enum Command {
         /// Include CR / hit die / level adjustments / tags in the text output.
         #[arg(long)]
         with_details: bool,
-        #[arg(long, default_value = "text")]
-        format: String,
+        #[arg(long, value_enum, ignore_case = true, default_value_t = TextOrJsonFormat::Text)]
+        format: TextOrJsonFormat,
     },
     /// List archetype / substitution variants and whether their `REPLACES`
     /// targets actually resolve against the class's own feature lines.
@@ -87,14 +120,14 @@ enum Command {
         /// Only variants applying to this class (case-insensitive).
         #[arg(long = "class")]
         class_id: Option<String>,
-        #[arg(long, default_value = "text")]
-        format: String,
+        #[arg(long, value_enum, ignore_case = true, default_value_t = TextOrJsonFormat::Text)]
+        format: TextOrJsonFormat,
     },
     /// Parse a `.pcg` file into draft JSON.
     ParsePcg {
         pcg: PathBuf,
-        #[arg(long, default_value = "json")]
-        format: String,
+        #[arg(long, value_enum, ignore_case = true, default_value_t = TextOrJsonFormat::Json)]
+        format: TextOrJsonFormat,
     },
     /// Recalculate a `.pcg` against a `.pcc` campaign.
     Recalculate {
@@ -103,28 +136,28 @@ enum Command {
         pcg: PathBuf,
         #[arg(long)]
         summary: bool,
-        #[arg(long, default_value = "json")]
-        format: String,
+        #[arg(long, value_enum, ignore_case = true, default_value_t = CliOutputFormat::Json)]
+        format: CliOutputFormat,
     },
     /// Export a `.pcg` character to text or JSON.
     Export {
         pcg: PathBuf,
         #[arg(long)]
         pcc: Option<PathBuf>,
-        #[arg(long, default_value = "text")]
-        format: String,
+        #[arg(long, value_enum, ignore_case = true, default_value_t = CliOutputFormat::Text)]
+        format: CliOutputFormat,
     },
     /// Evaluate a draft `.pcg` file.
     EvaluatePcg {
         pcg: PathBuf,
-        #[arg(long, default_value = "text")]
-        format: String,
+        #[arg(long, value_enum, ignore_case = true, default_value_t = TextOrJsonFormat::Text)]
+        format: TextOrJsonFormat,
     },
     /// Evaluate a CharacterDraft JSON file.
     Evaluate {
         draft: PathBuf,
-        #[arg(long, default_value = "text")]
-        format: String,
+        #[arg(long, value_enum, ignore_case = true, default_value_t = TextOrJsonFormat::Text)]
+        format: TextOrJsonFormat,
     },
     /// Create a new character and optionally write a native save envelope.
     Create {
@@ -156,8 +189,8 @@ enum Command {
         #[arg(long = "ability")]
         abilities: Vec<String>,
         /// Spell selection, e.g. `Magic Missile` or `Magic Missile=1`.
-        #[arg(long = "spell")]
-        spells: Vec<String>,
+        #[arg(long = "spell", value_parser = parse_spell_arg)]
+        spells: Vec<CreateSpell>,
         #[arg(long = "equipment")]
         equipment: Vec<String>,
         /// Starting gold budget; equipment cost must fit.
@@ -170,8 +203,8 @@ enum Command {
         deity: Option<String>,
         #[arg(long = "domain")]
         domains: Vec<String>,
-        #[arg(long, default_value = "json")]
-        format: String,
+        #[arg(long, value_enum, ignore_case = true, default_value_t = CliOutputFormat::Json)]
+        format: CliOutputFormat,
         /// Write a native save envelope instead of printing the snapshot.
         #[arg(long)]
         out: Option<PathBuf>,
@@ -191,8 +224,8 @@ enum Command {
         skills: Vec<String>,
         #[arg(long = "ability")]
         abilities: Vec<String>,
-        #[arg(long = "spell")]
-        spells: Vec<String>,
+        #[arg(long = "spell", value_parser = parse_spell_arg)]
+        spells: Vec<CreateSpell>,
         /// Apply an additional creature template by id or name; repeat per template.
         #[arg(long = "template")]
         templates: Vec<String>,
@@ -250,8 +283,8 @@ enum Command {
     History {
         /// Native save envelope JSON (id is read from the character).
         draft: PathBuf,
-        #[arg(long, default_value = "text")]
-        format: String,
+        #[arg(long, value_enum, ignore_case = true, default_value_t = TextOrJsonFormat::Text)]
+        format: TextOrJsonFormat,
     },
     /// Bundle every native character under a directory into one JSON file.
     ExportAll {
@@ -466,6 +499,9 @@ fn parse_pairs(values: &[String]) -> Result<BTreeMap<String, i32>> {
             bail!("expected KEY=VALUE, got {value:?}");
         };
         let key = key.trim().to_ascii_uppercase();
+        if key.is_empty() {
+            bail!("empty stat key in {value:?}");
+        }
         let score: i32 = raw
             .trim()
             .parse()
@@ -481,11 +517,18 @@ fn parse_skill_pairs(values: &[String]) -> Result<BTreeMap<String, f64>> {
         let Some((key, raw)) = value.split_once('=') else {
             bail!("expected SKILL=RANKS, got {value:?}");
         };
+        let key = key.trim();
+        if key.is_empty() {
+            bail!("empty skill name in {value:?}");
+        }
         let ranks: f64 = raw
             .trim()
             .parse()
             .with_context(|| format!("invalid skill rank in {value:?}"))?;
-        out.insert(key.trim().to_string(), ranks);
+        if !ranks.is_finite() || ranks < 0.0 {
+            bail!("invalid skill rank in {value:?}");
+        }
+        out.insert(key.to_string(), ranks);
     }
     Ok(out)
 }
@@ -504,35 +547,26 @@ fn parse_key_value_pairs(values: &[String]) -> Result<Vec<(String, String)>> {
     Ok(out)
 }
 
-fn parse_spells(values: &[String]) -> Result<Vec<CreateSpell>> {
-    let mut out = Vec::with_capacity(values.len());
-    for value in values {
-        let (name, level) = match value.split_once('=') {
-            Some((name, raw)) => {
-                let parsed = raw
-                    .trim()
-                    .parse::<u32>()
-                    .with_context(|| format!("invalid spell level in {value:?}"))?;
-                (name.trim(), parsed)
-            }
-            None => (value.trim(), 0),
-        };
-        if name.is_empty() {
-            bail!("empty spell name in {value:?}");
+fn parse_spell_arg(value: &str) -> Result<CreateSpell> {
+    let (name, level) = match value.split_once('=') {
+        Some((name, raw)) => {
+            let parsed = raw
+                .trim()
+                .parse::<u32>()
+                .with_context(|| format!("invalid spell level in {value:?}"))?;
+            (name.trim(), parsed)
         }
-        out.push(CreateSpell {
-            name: name.to_string(),
-            level,
-            times_memorized: 1,
-            book: None,
-        });
+        None => (value.trim(), 0),
+    };
+    if name.is_empty() {
+        bail!("empty spell name in {value:?}");
     }
-    Ok(out)
-}
-
-fn parse_output_format(name: &str) -> Result<OutputFormat> {
-    OutputFormat::from_name(name)
-        .ok_or_else(|| anyhow::anyhow!("unsupported output format: {name:?}"))
+    Ok(CreateSpell {
+        name: name.to_string(),
+        level,
+        times_memorized: 1,
+        book: None,
+    })
 }
 
 /// Restore the default `SIGPIPE` behaviour on Unix so that piping output into
@@ -863,102 +897,105 @@ fn main() -> Result<()> {
                 (targets, anchors)
             };
 
-            if format.eq_ignore_ascii_case("json") {
-                let rows: Vec<serde_json::Value> = matches
-                    .iter()
-                    .map(|variant| {
+            match format {
+                TextOrJsonFormat::Json => {
+                    let rows: Vec<serde_json::Value> = matches
+                        .iter()
+                        .map(|variant| {
+                            let (targets, anchors) = resolve(variant);
+                            serde_json::json!({
+                                "id": variant.id,
+                                "name": variant.name,
+                                "applies_to": variant.applies_to,
+                                "replaces": variant.replaces,
+                                "grants": variant.grants,
+                                "grant_entries": variant
+                                    .grant_entries()
+                                    .iter()
+                                    .map(|grant| serde_json::json!({
+                                        "name": grant.name,
+                                        "level": grant.level,
+                                        "class_id": grant.class_id,
+                                    }))
+                                    .collect::<Vec<_>>(),
+                                "class_skills": variant.class_skills,
+                                "replace_targets": targets
+                                    .iter()
+                                    .map(|(label, status)| serde_json::json!({
+                                        "target": label,
+                                        "resolved": *status == "resolved",
+                                    }))
+                                    .collect::<Vec<_>>(),
+                                "all_targets_resolved": targets
+                                    .iter()
+                                    .all(|(_, status)| *status == "resolved"),
+                                // When something missed, show what the class does
+                                // offer so the difference is inspectable.
+                                "available_anchors": if targets
+                                    .iter()
+                                    .any(|(_, status)| *status != "resolved")
+                                {
+                                    serde_json::Value::Array(
+                                        anchors
+                                            .iter()
+                                            .cloned()
+                                            .map(serde_json::Value::String)
+                                            .collect(),
+                                    )
+                                } else {
+                                    serde_json::Value::Null
+                                },
+                            })
+                        })
+                        .collect();
+                    println!("{}", serde_json::to_string_pretty(&rows)?);
+                }
+                TextOrJsonFormat::Text => {
+                    println!("variants: {}", matches.len());
+                    for variant in matches {
                         let (targets, anchors) = resolve(variant);
-                        serde_json::json!({
-                            "id": variant.id,
-                            "name": variant.name,
-                            "applies_to": variant.applies_to,
-                            "replaces": variant.replaces,
-                            "grants": variant.grants,
-                            "grant_entries": variant
+                        let missing: Vec<&String> = targets
+                            .iter()
+                            .filter(|(_, status)| *status != "resolved")
+                            .map(|(label, _)| label)
+                            .collect();
+                        let status = if missing.is_empty() {
+                            "ok".to_string()
+                        } else {
+                            // Say what the class does offer, rather than guessing
+                            // which anchor was meant: the supplement and the RSRD
+                            // disagree on some spellings, and a bare "unresolved"
+                            // hides whether that is the case.
+                            format!(
+                                "MISSING({}) [class offers: {}]",
+                                missing
+                                    .iter()
+                                    .map(|label| label.as_str())
+                                    .collect::<Vec<_>>()
+                                    .join(", "),
+                                anchors.join(" ")
+                            )
+                        };
+                        println!(
+                            "{}\t{}\tapplies_to={}\treplaces={}\tgrants={}\t{}",
+                            variant.id,
+                            variant.name,
+                            variant.applies_to.as_deref().unwrap_or("-"),
+                            variant.replaces.len(),
+                            // Show each grant with the level it is gained at, so an
+                            // ungated grant (level 1) is visible at a glance.
+                            variant
                                 .grant_entries()
                                 .iter()
-                                .map(|grant| serde_json::json!({
-                                    "name": grant.name,
-                                    "level": grant.level,
-                                    "class_id": grant.class_id,
-                                }))
-                                .collect::<Vec<_>>(),
-                            "class_skills": variant.class_skills,
-                            "replace_targets": targets
-                                .iter()
-                                .map(|(label, status)| serde_json::json!({
-                                    "target": label,
-                                    "resolved": *status == "resolved",
-                                }))
-                                .collect::<Vec<_>>(),
-                            "all_targets_resolved": targets
-                                .iter()
-                                .all(|(_, status)| *status == "resolved"),
-                            // When something missed, show what the class does
-                            // offer so the difference is inspectable.
-                            "available_anchors": if targets
-                                .iter()
-                                .any(|(_, status)| *status != "resolved")
-                            {
-                                serde_json::Value::Array(
-                                    anchors
-                                        .iter()
-                                        .cloned()
-                                        .map(serde_json::Value::String)
-                                        .collect(),
-                                )
-                            } else {
-                                serde_json::Value::Null
-                            },
-                        })
-                    })
-                    .collect();
-                println!("{}", serde_json::to_string_pretty(&rows)?);
-            } else {
-                println!("variants: {}", matches.len());
-                for variant in matches {
-                    let (targets, anchors) = resolve(variant);
-                    let missing: Vec<&String> = targets
-                        .iter()
-                        .filter(|(_, status)| *status != "resolved")
-                        .map(|(label, _)| label)
-                        .collect();
-                    let status = if missing.is_empty() {
-                        "ok".to_string()
-                    } else {
-                        // Say what the class does offer, rather than guessing
-                        // which anchor was meant: the supplement and the RSRD
-                        // disagree on some spellings, and a bare "unresolved"
-                        // hides whether that is the case.
-                        format!(
-                            "MISSING({}) [class offers: {}]",
-                            missing
-                                .iter()
-                                .map(|label| label.as_str())
+                                .map(|grant| match grant.level {
+                                    Some(level) => format!("{}@{}", grant.name, level),
+                                    None => format!("{}@1", grant.name),
+                                })
                                 .collect::<Vec<_>>()
-                                .join(", "),
-                            anchors.join(" ")
-                        )
-                    };
-                    println!(
-                        "{}\t{}\tapplies_to={}\treplaces={}\tgrants={}\t{}",
-                        variant.id,
-                        variant.name,
-                        variant.applies_to.as_deref().unwrap_or("-"),
-                        variant.replaces.len(),
-                        // Show each grant with the level it is gained at, so an
-                        // ungated grant (level 1) is visible at a glance.
-                        variant
-                            .grant_entries()
-                            .iter()
-                            .map(|grant| match grant.level {
-                                Some(level) => format!("{}@{}", grant.name, level),
-                                None => format!("{}@1", grant.name),
-                            })
-                            .collect::<Vec<_>>()
-                            .join(","),
-                        status
-                    );
+                                .join(","),
+                            status
+                        );
+                    }
                 }
             }
         }
@@ -997,54 +1034,57 @@ fn main() -> Result<()> {
                     true
                 })
                 .collect();
-            if format.eq_ignore_ascii_case("json") {
-                let rows: Vec<serde_json::Value> = matches
-                    .iter()
-                    .map(|template| {
-                        serde_json::json!({
-                            "id": template.id,
-                            "name": template.name,
-                            "type_tags": template.type_tags,
-                            "hit_die_override": template.hit_die_override,
-                            "add_levels": template.add_levels,
-                            "challenge_rating": template.traits.challenge_rating,
-                            "damage_reduction": template.traits.damage_reduction,
-                            "spell_resistance": template.traits.spell_resistance,
-                            "stat_minimums": template.stat_minimums,
+            match format {
+                TextOrJsonFormat::Json => {
+                    let rows: Vec<serde_json::Value> = matches
+                        .iter()
+                        .map(|template| {
+                            serde_json::json!({
+                                "id": template.id,
+                                "name": template.name,
+                                "type_tags": template.type_tags,
+                                "hit_die_override": template.hit_die_override,
+                                "add_levels": template.add_levels,
+                                "challenge_rating": template.traits.challenge_rating,
+                                "damage_reduction": template.traits.damage_reduction,
+                                "spell_resistance": template.traits.spell_resistance,
+                                "stat_minimums": template.stat_minimums,
+                            })
                         })
-                    })
-                    .collect();
-                println!("{}", serde_json::to_string_pretty(&rows)?);
-            } else {
-                println!("templates: {}", matches.len());
-                for template in matches {
-                    if !with_details {
-                        println!("{}\t{}", template.id, template.name);
-                        continue;
-                    }
-                    let mut details = Vec::new();
-                    if let Some(hit_die) = &template.hit_die_override {
-                        details.push(format!("hitdie={hit_die}"));
-                    }
-                    if let Some(cr) = &template.traits.challenge_rating {
-                        details.push(format!("cr={cr}"));
-                    }
-                    if !template.add_levels.is_empty() {
-                        let levels = template
-                            .add_levels
-                            .iter()
-                            .map(|(class, count)| format!("{class}+{count}"))
-                            .collect::<Vec<_>>()
-                            .join(",");
-                        details.push(format!("addlevel={levels}"));
-                    }
-                    if !template.type_tags.is_empty() {
-                        details.push(format!("tags={}", template.type_tags.join(",")));
-                    }
-                    if details.is_empty() {
-                        println!("{}\t{}", template.id, template.name);
-                    } else {
-                        println!("{}\t{}\t{}", template.id, template.name, details.join(" "));
+                        .collect();
+                    println!("{}", serde_json::to_string_pretty(&rows)?);
+                }
+                TextOrJsonFormat::Text => {
+                    println!("templates: {}", matches.len());
+                    for template in matches {
+                        if !with_details {
+                            println!("{}\t{}", template.id, template.name);
+                            continue;
+                        }
+                        let mut details = Vec::new();
+                        if let Some(hit_die) = &template.hit_die_override {
+                            details.push(format!("hitdie={hit_die}"));
+                        }
+                        if let Some(cr) = &template.traits.challenge_rating {
+                            details.push(format!("cr={cr}"));
+                        }
+                        if !template.add_levels.is_empty() {
+                            let levels = template
+                                .add_levels
+                                .iter()
+                                .map(|(class, count)| format!("{class}+{count}"))
+                                .collect::<Vec<_>>()
+                                .join(",");
+                            details.push(format!("addlevel={levels}"));
+                        }
+                        if !template.type_tags.is_empty() {
+                            details.push(format!("tags={}", template.type_tags.join(",")));
+                        }
+                        if details.is_empty() {
+                            println!("{}\t{}", template.id, template.name);
+                        } else {
+                            println!("{}\t{}\t{}", template.id, template.name, details.join(" "));
+                        }
                     }
                 }
             }
@@ -1052,10 +1092,9 @@ fn main() -> Result<()> {
         Command::ParsePcg { pcg, format } => {
             let draft = parse_pcg_draft_file(&pcg)
                 .with_context(|| format!("failed to read {}", pcg.display()))?;
-            if format.eq_ignore_ascii_case("text") {
-                println!("{:#?}", draft);
-            } else {
-                println!("{}", serde_json::to_string_pretty(&draft)?);
+            match format {
+                TextOrJsonFormat::Text => println!("{:#?}", draft),
+                TextOrJsonFormat::Json => println!("{}", serde_json::to_string_pretty(&draft)?),
             }
         }
         Command::Recalculate {
@@ -1069,7 +1108,7 @@ fn main() -> Result<()> {
             let (pack, _) = compile_pcc_cached(&pcc)
                 .with_context(|| format!("failed to import {}", pcc.display()))?;
             let snapshot = Engine::new(pack).evaluate(&draft_from_pcg(draft));
-            let output_format = parse_output_format(&format)?;
+            let output_format = OutputFormat::from(format);
             if summary && output_format == OutputFormat::Text {
                 print!("{}", render_text(&snapshot));
             } else {
@@ -1086,17 +1125,16 @@ fn main() -> Result<()> {
             } else {
                 demo_engine().evaluate(&draft_from_pcg(draft))
             };
-            let output_format = parse_output_format(&format)?;
+            let output_format = OutputFormat::from(format);
             print!("{}", render(&snapshot, output_format)?);
         }
         Command::EvaluatePcg { pcg, format } => {
             let draft = parse_pcg_draft_file(&pcg)
                 .with_context(|| format!("failed to read {}", pcg.display()))?;
             let snapshot = demo_engine().evaluate(&draft_from_pcg(draft));
-            if format.eq_ignore_ascii_case("json") {
-                println!("{}", render_json(&snapshot)?);
-            } else {
-                print!("{}", render_text(&snapshot));
+            match format {
+                TextOrJsonFormat::Json => println!("{}", render_json(&snapshot)?),
+                TextOrJsonFormat::Text => print!("{}", render_text(&snapshot)),
             }
         }
         Command::Evaluate { draft, format } => {
@@ -1106,10 +1144,9 @@ fn main() -> Result<()> {
                 .with_context(|| format!("failed to parse {}", draft.display()))?;
             let engine = demo_engine();
             let snapshot = engine.evaluate(&draft);
-            if format.eq_ignore_ascii_case("json") {
-                println!("{}", render_json(&snapshot)?);
-            } else {
-                print!("{}", render_text(&snapshot));
+            match format {
+                TextOrJsonFormat::Json => println!("{}", render_json(&snapshot)?),
+                TextOrJsonFormat::Text => print!("{}", render_text(&snapshot)),
             }
         }
         Command::Create {
@@ -1133,6 +1170,9 @@ fn main() -> Result<()> {
             format,
             out,
         } => {
+            let parsed_stats = parse_pairs(&stats)?;
+            let parsed_skills = parse_skill_pairs(&skills)?;
+            let parsed_abilities = parse_key_value_pairs(&abilities)?;
             let (pack, _) = compile_pcc_cached(&pcc)
                 .with_context(|| format!("failed to import {}", pcc.display()))?;
             let class_gold = starting_gold.then(|| starting_gold_for_class(&class_id));
@@ -1144,11 +1184,11 @@ fn main() -> Result<()> {
                 level,
                 alignment,
                 campaign: pcc.display().to_string(),
-                stats: parse_pairs(&stats)?,
+                stats: parsed_stats,
                 point_buy_budget: point_buy,
-                skills: parse_skill_pairs(&skills)?,
-                abilities: parse_key_value_pairs(&abilities)?,
-                spells: parse_spells(&spells)?,
+                skills: parsed_skills,
+                abilities: parsed_abilities,
+                spells,
                 equipment,
                 equipment_budget: equipment_budget.or(class_gold),
                 advancement: Vec::new(),
@@ -1168,7 +1208,7 @@ fn main() -> Result<()> {
                 println!("{}", path.display());
             } else {
                 let snapshot = Engine::new(pack).evaluate(&draft);
-                let output_format = parse_output_format(&format)?;
+                let output_format = OutputFormat::from(format);
                 print!("{}", render(&snapshot, output_format)?);
             }
         }
@@ -1193,6 +1233,8 @@ fn main() -> Result<()> {
             preview,
             out,
         } => {
+            let parsed_skills = parse_skill_pairs(&skills)?;
+            let parsed_abilities = parse_key_value_pairs(&abilities)?;
             let text = std::fs::read_to_string(&draft)
                 .with_context(|| format!("failed to read {}", draft.display()))?;
             let mut envelope: NativeSaveEnvelope = serde_json::from_str(&text)
@@ -1214,9 +1256,9 @@ fn main() -> Result<()> {
             let request = LevelUpRequest {
                 class_id,
                 hp_gained: hp,
-                skills: parse_skill_pairs(&skills)?,
-                abilities: parse_key_value_pairs(&abilities)?,
-                spells: parse_spells(&spells)?,
+                skills: parsed_skills,
+                abilities: parsed_abilities,
+                spells,
                 templates,
                 replace_templates,
                 archetype,
@@ -1321,43 +1363,47 @@ fn main() -> Result<()> {
             .with_live_path(&draft);
             let id = envelope.character.id.clone();
             let versions = repository.history(&id)?;
-            if format.eq_ignore_ascii_case("json") {
-                println!("{}", serde_json::to_string_pretty(&versions)?);
-            } else {
-                println!(
-                    "{}: {} revision(s) (undo {}, redo {})",
-                    id,
-                    versions.len(),
-                    repository.history_depth(&id)?,
-                    repository.redo_depth(&id)?
-                );
-                for version in &versions {
-                    let summary = &version.summary;
-                    let mut delta = Vec::new();
-                    if summary.level_delta != 0 {
-                        delta.push(format!("level {:+}", summary.level_delta));
-                    }
-                    if !summary.classes_removed.is_empty() {
-                        delta.push(format!("-class {}", summary.classes_removed.join(",")));
-                    }
-                    if !summary.classes_added.is_empty() {
-                        delta.push(format!("+class {}", summary.classes_added.join(",")));
-                    }
-                    if !summary.abilities_added.is_empty() {
-                        delta.push(format!("+ability {}", summary.abilities_added.join("; ")));
-                    }
-                    if !summary.abilities_removed.is_empty() {
-                        delta.push(format!("-ability {}", summary.abilities_removed.join("; ")));
-                    }
-                    let delta = if delta.is_empty() {
-                        String::new()
-                    } else {
-                        format!("  [{}]", delta.join(" "))
-                    };
+            match format {
+                TextOrJsonFormat::Json => {
+                    println!("{}", serde_json::to_string_pretty(&versions)?);
+                }
+                TextOrJsonFormat::Text => {
                     println!(
-                        "  #{:<3} L{:<3} {:<5} {}{}",
-                        version.index, version.total_level, version.stack, version.name, delta
+                        "{}: {} revision(s) (undo {}, redo {})",
+                        id,
+                        versions.len(),
+                        repository.history_depth(&id)?,
+                        repository.redo_depth(&id)?
                     );
+                    for version in &versions {
+                        let summary = &version.summary;
+                        let mut delta = Vec::new();
+                        if summary.level_delta != 0 {
+                            delta.push(format!("level {:+}", summary.level_delta));
+                        }
+                        if !summary.classes_removed.is_empty() {
+                            delta.push(format!("-class {}", summary.classes_removed.join(",")));
+                        }
+                        if !summary.classes_added.is_empty() {
+                            delta.push(format!("+class {}", summary.classes_added.join(",")));
+                        }
+                        if !summary.abilities_added.is_empty() {
+                            delta.push(format!("+ability {}", summary.abilities_added.join("; ")));
+                        }
+                        if !summary.abilities_removed.is_empty() {
+                            delta
+                                .push(format!("-ability {}", summary.abilities_removed.join("; ")));
+                        }
+                        let delta = if delta.is_empty() {
+                            String::new()
+                        } else {
+                            format!("  [{}]", delta.join(" "))
+                        };
+                        println!(
+                            "  #{:<3} L{:<3} {:<5} {}{}",
+                            version.index, version.total_level, version.stack, version.name, delta
+                        );
+                    }
                 }
             }
         }
@@ -1514,22 +1560,219 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parse_spells_rejects_non_numeric_level_and_empty_name() {
-        let ok = parse_spells(&["Fireball=3".to_string(), "Detect Magic".to_string()]).unwrap();
-        assert_eq!(ok.len(), 2);
-        assert_eq!(ok[0].name, "Fireball");
-        assert_eq!(ok[0].level, 3);
-        assert_eq!(ok[1].name, "Detect Magic");
-        assert_eq!(ok[1].level, 0);
+    fn parse_spell_arg_validates_level_and_name() {
+        let leveled = parse_spell_arg("Fireball=3").unwrap();
+        assert_eq!(leveled.name, "Fireball");
+        assert_eq!(leveled.level, 3);
 
-        assert!(parse_spells(&["Fireball=three".to_string()]).is_err());
-        assert!(parse_spells(&["=2".to_string()]).is_err());
+        let cantrip = parse_spell_arg("Detect Magic=0").unwrap();
+        assert_eq!(cantrip.name, "Detect Magic");
+        assert_eq!(cantrip.level, 0);
+
+        let implicit = parse_spell_arg("Magic Missile").unwrap();
+        assert_eq!(implicit.name, "Magic Missile");
+        assert_eq!(implicit.level, 0);
+
+        for invalid in [
+            "Fireball=three",
+            "Fireball=-1",
+            "Fireball=",
+            "Fireball=1=2",
+            "=2",
+            "",
+            "   ",
+        ] {
+            assert!(
+                parse_spell_arg(invalid).is_err(),
+                "expected invalid spell {invalid:?} to fail instead of coercing to 0"
+            );
+        }
     }
 
     #[test]
-    fn parse_output_format_rejects_unknown_format() {
-        assert_eq!(parse_output_format("json").unwrap(), OutputFormat::Json);
-        assert_eq!(parse_output_format("text").unwrap(), OutputFormat::Text);
-        assert!(parse_output_format("jsno").is_err());
+    fn cli_rejects_invalid_format_across_all_subcommands() {
+        let cases: &[&[&str]] = &[
+            &[
+                "pcgen",
+                "list-templates",
+                "--pcc",
+                "a.pcc",
+                "--format",
+                "jsno",
+            ],
+            &[
+                "pcgen",
+                "list-variants",
+                "--pcc",
+                "a.pcc",
+                "--format",
+                "jsno",
+            ],
+            &["pcgen", "parse-pcg", "a.pcg", "--format", "jsno"],
+            &[
+                "pcgen",
+                "recalculate",
+                "--pcc",
+                "a.pcc",
+                "a.pcg",
+                "--format",
+                "jsno",
+            ],
+            &["pcgen", "export", "a.pcg", "--format", "jsno"],
+            &["pcgen", "evaluate-pcg", "a.pcg", "--format", "jsno"],
+            &["pcgen", "evaluate", "a.json", "--format", "jsno"],
+            &[
+                "pcgen", "create", "--pcc", "a.pcc", "--name", "Hero", "--race", "Human",
+                "--class", "Fighter", "--format", "jsno",
+            ],
+            &[
+                "pcgen",
+                "create",
+                "--pcc",
+                "a.pcc",
+                "--name",
+                "Hero",
+                "--race",
+                "Human",
+                "--class",
+                "Fighter",
+                "--format",
+                "jsno",
+                "--out",
+                "hero.json",
+            ],
+            &["pcgen", "history", "hero.json", "--format", "jsno"],
+            // Text-or-JSON subcommands also reject HTML/markdown formats.
+            &["pcgen", "parse-pcg", "a.pcg", "--format", "html"],
+            &["pcgen", "history", "hero.json", "--format", "markdown"],
+        ];
+        for argv in cases {
+            assert!(
+                Cli::try_parse_from(*argv).is_err(),
+                "expected invalid --format to error for {argv:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn cli_accepts_valid_formats_case_insensitively_and_aliases() {
+        let parsed = Cli::try_parse_from(["pcgen", "parse-pcg", "a.pcg", "--format", "JSON"])
+            .expect("uppercase JSON should parse");
+        assert!(matches!(
+            parsed.command,
+            Command::ParsePcg {
+                format: TextOrJsonFormat::Json,
+                ..
+            }
+        ));
+
+        let parsed = Cli::try_parse_from(["pcgen", "history", "a.json", "--format", "txt"])
+            .expect("txt alias should parse");
+        assert!(matches!(
+            parsed.command,
+            Command::History {
+                format: TextOrJsonFormat::Text,
+                ..
+            }
+        ));
+
+        let parsed = Cli::try_parse_from(["pcgen", "export", "a.pcg", "--format", "MD"])
+            .expect("md alias should parse case-insensitively");
+        assert!(matches!(
+            parsed.command,
+            Command::Export {
+                format: CliOutputFormat::Markdown,
+                ..
+            }
+        ));
+        assert_eq!(
+            OutputFormat::from(CliOutputFormat::Markdown),
+            OutputFormat::Markdown
+        );
+        assert_eq!(
+            OutputFormat::from(CliOutputFormat::Html),
+            OutputFormat::Html
+        );
+        assert_eq!(OutputFormat::from(CliOutputFormat::Csv), OutputFormat::Csv);
+        assert_eq!(
+            OutputFormat::from(CliOutputFormat::Json),
+            OutputFormat::Json
+        );
+        assert_eq!(
+            OutputFormat::from(CliOutputFormat::Text),
+            OutputFormat::Text
+        );
+    }
+
+    #[test]
+    fn cli_rejects_invalid_spell_levels_on_create_and_level_up() {
+        assert!(Cli::try_parse_from([
+            "pcgen",
+            "create",
+            "--pcc",
+            "a.pcc",
+            "--name",
+            "Hero",
+            "--race",
+            "Human",
+            "--class",
+            "Wizard",
+            "--spell",
+            "Fireball=three",
+        ])
+        .is_err());
+
+        assert!(Cli::try_parse_from([
+            "pcgen",
+            "level-up",
+            "hero.json",
+            "--pcc",
+            "a.pcc",
+            "--class",
+            "Wizard",
+            "--spell",
+            "Fireball=-1",
+        ])
+        .is_err());
+
+        let ok = Cli::try_parse_from([
+            "pcgen",
+            "create",
+            "--pcc",
+            "a.pcc",
+            "--name",
+            "Hero",
+            "--race",
+            "Human",
+            "--class",
+            "Wizard",
+            "--spell",
+            "Fireball=3",
+            "--spell",
+            "Detect Magic",
+        ])
+        .expect("valid --spell flags should parse");
+        let Command::Create { spells, .. } = ok.command else {
+            panic!("expected Create");
+        };
+        assert_eq!(spells.len(), 2);
+        assert_eq!(spells[0].name, "Fireball");
+        assert_eq!(spells[0].level, 3);
+        assert_eq!(spells[1].name, "Detect Magic");
+        assert_eq!(spells[1].level, 0);
+    }
+
+    #[test]
+    fn parse_pairs_and_skill_pairs_reject_malformed_inputs() {
+        assert!(parse_pairs(&["=14".to_string()]).is_err());
+        assert!(parse_pairs(&["STR=bad".to_string()]).is_err());
+        assert!(parse_skill_pairs(&["=4".to_string()]).is_err());
+        assert!(parse_skill_pairs(&["Climb=-1".to_string()]).is_err());
+        assert!(parse_skill_pairs(&["Climb=NaN".to_string()]).is_err());
+        assert!(parse_skill_pairs(&["Climb=inf".to_string()]).is_err());
+        assert_eq!(
+            parse_skill_pairs(&["Climb=4.5".to_string()]).unwrap()["Climb"],
+            4.5
+        );
     }
 }
