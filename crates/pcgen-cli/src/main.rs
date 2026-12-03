@@ -1,16 +1,55 @@
 use anyhow::{bail, Context, Result};
-use clap::{Parser, Subcommand, ValueEnum};
+use clap::{Args, Parser, Subcommand, ValueEnum};
 use pcgen_builder::{
     create_draft, level_up_draft, preview_level_up, starting_gold_for_class, CharacterRepository,
     CreateRequest, CreateSpell, LevelUpLane, LevelUpRequest, NativeSaveEnvelope,
 };
-use pcgen_core::{AdvancementFrame, AdvancementLane};
+use pcgen_core::{
+    AdvancementFrame, AdvancementLane, AttackProgression, ClassDefinition, CompiledRulePack,
+    RaceDefinition, SaveProgression,
+};
 use pcgen_engine::{CharacterDraft, ClassProgress, Engine};
-use pcgen_import::draft_from_pcg;
-use pcgen_import::{compile_pcc, compile_pcc_cached, lower_records, parse_pcg_draft_file};
+use pcgen_import::{
+    compile_pcc, compile_pcc_cached, default_cache_dir, draft_from_pcg,
+    load_or_compile_rule_source, lower_records, parse_pcg_draft_file,
+};
 use pcgen_output::{render, render_json, render_text, OutputFormat};
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+const DEFAULT_RULE_PROFILE_REL: &str = "data/profiles/wotc_official.toml";
+
+/// Rule-source selection for commands that always require a real rule pack
+/// (no built-in demo engine fallback).
+#[derive(Debug, Args)]
+struct PackSourceArgs {
+    /// Path to a `.pcc` campaign or RAW `.toml` rule profile.
+    #[arg(long, conflicts_with = "rule_profile")]
+    pcc: Option<PathBuf>,
+    /// Built-in RAW rule profile (`wotc_official`, `wotc_canonical_35e`, `bahamut_inclusive`)
+    /// or path to a `.toml` / `.pcc` rule source.
+    #[arg(long = "rule-profile", alias = "profile", conflicts_with = "pcc")]
+    rule_profile: Option<String>,
+}
+
+/// Rule-source selection for evaluation and export commands.
+///
+/// Defaults to the self-contained RAW TOML profile (`data/profiles/wotc_official.toml`).
+/// Never silently falls back to the built-in 2-class demo engine; pass `--demo`
+/// explicitly to evaluate with the demo engine.
+#[derive(Debug, Args)]
+struct EvalRuleSourceArgs {
+    /// Path to a `.pcc` campaign or RAW `.toml` rule profile.
+    #[arg(long, conflicts_with_all = ["rule_profile", "demo"])]
+    pcc: Option<PathBuf>,
+    /// Built-in RAW rule profile (`wotc_official`, `wotc_canonical_35e`, `bahamut_inclusive`)
+    /// or path to a `.toml` / `.pcc` rule source.
+    #[arg(long = "rule-profile", alias = "profile", conflicts_with_all = ["pcc", "demo"])]
+    rule_profile: Option<String>,
+    /// Explicitly evaluate with the built-in 2-class demo engine (Fighter/Wizard only).
+    #[arg(long, conflicts_with_all = ["pcc", "rule_profile"])]
+    demo: bool,
+}
 
 /// Output format for subcommands that render either plain text or JSON.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -60,7 +99,7 @@ struct Cli {
 #[allow(clippy::large_enum_variant)]
 #[derive(Debug, Subcommand)]
 enum Command {
-    /// Render a built-in Gestalt demo snapshot.
+    /// Render a built-in 2-class Gestalt demo snapshot (Fighter/Wizard only).
     Demo,
     /// Write a `.pcc` campaign to a normalised pack directory (build step).
     ///
@@ -129,40 +168,48 @@ enum Command {
         #[arg(long, value_enum, ignore_case = true, default_value_t = TextOrJsonFormat::Json)]
         format: TextOrJsonFormat,
     },
-    /// Recalculate a `.pcg` against a `.pcc` campaign.
+    /// Recalculate a `.pcg` against a rule pack (defaults to `data/profiles/wotc_official.toml`).
     Recalculate {
-        #[arg(long)]
-        pcc: PathBuf,
+        #[command(flatten)]
+        rules: PackSourceArgs,
         pcg: PathBuf,
         #[arg(long)]
         summary: bool,
         #[arg(long, value_enum, ignore_case = true, default_value_t = CliOutputFormat::Json)]
         format: CliOutputFormat,
     },
-    /// Export a `.pcg` character to text or JSON.
+    /// Export a `.pcg` character to text, Markdown, CSV, JSON, or HTML
+    /// (defaults to `data/profiles/wotc_official.toml`; pass `--demo` explicitly for the built-in demo engine).
     Export {
         pcg: PathBuf,
-        #[arg(long)]
-        pcc: Option<PathBuf>,
+        #[command(flatten)]
+        rules: EvalRuleSourceArgs,
         #[arg(long, value_enum, ignore_case = true, default_value_t = CliOutputFormat::Text)]
         format: CliOutputFormat,
     },
-    /// Evaluate a draft `.pcg` file.
+    /// Evaluate a draft `.pcg` file against a rule pack
+    /// (defaults to `data/profiles/wotc_official.toml`; pass `--demo` explicitly for the built-in demo engine).
     EvaluatePcg {
         pcg: PathBuf,
+        #[command(flatten)]
+        rules: EvalRuleSourceArgs,
         #[arg(long, value_enum, ignore_case = true, default_value_t = TextOrJsonFormat::Text)]
         format: TextOrJsonFormat,
     },
-    /// Evaluate a CharacterDraft JSON file.
+    /// Evaluate a CharacterDraft JSON file against a rule pack
+    /// (defaults to `data/profiles/wotc_official.toml`; pass `--demo` explicitly for the built-in demo engine).
     Evaluate {
         draft: PathBuf,
+        #[command(flatten)]
+        rules: EvalRuleSourceArgs,
         #[arg(long, value_enum, ignore_case = true, default_value_t = TextOrJsonFormat::Text)]
         format: TextOrJsonFormat,
     },
-    /// Create a new character and optionally write a native save envelope.
+    /// Create a new character and optionally write a native save envelope
+    /// (defaults to `data/profiles/wotc_official.toml`).
     Create {
-        #[arg(long)]
-        pcc: PathBuf,
+        #[command(flatten)]
+        rules: PackSourceArgs,
         #[arg(long)]
         name: String,
         #[arg(long)]
@@ -209,12 +256,13 @@ enum Command {
         #[arg(long)]
         out: Option<PathBuf>,
     },
-    /// Apply one level to a native save envelope.
+    /// Apply one level to a native save envelope
+    /// (defaults to `data/profiles/wotc_official.toml`).
     LevelUp {
         /// Native save envelope JSON written by `pcgen create`.
         draft: PathBuf,
-        #[arg(long)]
-        pcc: PathBuf,
+        #[command(flatten)]
+        rules: PackSourceArgs,
         #[arg(long = "class")]
         class_id: String,
         /// Explicit HP gained; when omitted, use the class HD average.
@@ -300,9 +348,12 @@ enum Command {
         bundle: PathBuf,
         /// Directory to write `<id>.json` saves into.
         dir: PathBuf,
-        /// Only import characters matching this `.pcc`'s rules fingerprint.
-        #[arg(long)]
+        /// Only import characters matching this `.pcc` or `.toml` rule source's fingerprint.
+        #[arg(long, conflicts_with = "rule_profile")]
         pcc: Option<PathBuf>,
+        /// Only import characters matching this built-in rule profile or `.toml` path's fingerprint.
+        #[arg(long = "rule-profile", alias = "profile", conflicts_with = "pcc")]
+        rule_profile: Option<String>,
         /// Print the fingerprint groups in the bundle instead of importing.
         #[arg(long)]
         list_groups: bool,
@@ -323,8 +374,253 @@ enum Command {
     },
 }
 
+fn named_rule_profile_rel(slug: &str) -> Option<&'static str> {
+    match slug.trim().to_ascii_lowercase().as_str() {
+        "wotc_official" => Some(DEFAULT_RULE_PROFILE_REL),
+        "wotc_canonical_35e" => Some("data/profiles/wotc_canonical_35e.toml"),
+        "bahamut_inclusive" => Some("data/profiles/bahamut_inclusive.toml"),
+        _ => None,
+    }
+}
+
+fn non_empty_env(name: &str) -> Option<String> {
+    std::env::var(name)
+        .ok()
+        .map(|val| val.trim().to_string())
+        .filter(|val| !val.is_empty())
+}
+
+fn missing_profile_action_hint(allow_demo_hint: bool) -> &'static str {
+    if allow_demo_hint {
+        "Pass `--rule-profile <wotc_official|wotc_canonical_35e|bahamut_inclusive|PATH>` or `--pcc <PATH>`, \
+set `PCGEN_DATA_ROOT` to a directory containing `data/profiles/wotc_official.toml`, \
+or pass `--demo` explicitly to evaluate with the built-in 2-class Fighter/Wizard demo engine."
+    } else {
+        "Pass `--rule-profile <wotc_official|wotc_canonical_35e|bahamut_inclusive|PATH>` or `--pcc <PATH>`, \
+or set `PCGEN_DATA_ROOT` to a directory containing `data/profiles/wotc_official.toml`."
+    }
+}
+
+fn resolve_relative_in_roots(
+    rel: &str,
+    explicit_data_root: Option<&Path>,
+    cwd: Option<&Path>,
+    exe: Option<&Path>,
+    allow_demo_hint: bool,
+) -> Result<PathBuf> {
+    if let Some(root) = explicit_data_root {
+        let candidate = root.join(rel);
+        if candidate.is_file() {
+            return Ok(candidate);
+        }
+        bail!(
+            "rule profile `{rel}` not found at `{}` (from `PCGEN_DATA_ROOT={}`). {}",
+            candidate.display(),
+            root.display(),
+            missing_profile_action_hint(allow_demo_hint)
+        );
+    }
+
+    let mut searched = Vec::new();
+    if let Some(dir) = cwd {
+        for ancestor in dir.ancestors().take(6) {
+            let candidate = ancestor.join(rel);
+            if candidate.is_file() {
+                return Ok(candidate);
+            }
+        }
+        searched.push(format!("ancestors of cwd `{}`", dir.display()));
+    }
+    if let Some(exe_path) = exe {
+        for ancestor in exe_path.ancestors().skip(1).take(6) {
+            let candidate = ancestor.join(rel);
+            if candidate.is_file() {
+                return Ok(candidate);
+            }
+        }
+        if let Some(exe_dir) = exe_path.parent() {
+            searched.push(format!("ancestors of executable `{}`", exe_dir.display()));
+        }
+    }
+
+    let where_checked = if searched.is_empty() {
+        "no search roots available".to_string()
+    } else {
+        searched.join(" and ")
+    };
+    bail!(
+        "default RAW rule profile `{rel}` not found (checked {where_checked}). {}",
+        missing_profile_action_hint(allow_demo_hint)
+    )
+}
+
+fn resolve_profile_spec(
+    spec: &str,
+    explicit_data_root: Option<&Path>,
+    cwd: Option<&Path>,
+    exe: Option<&Path>,
+    allow_demo_hint: bool,
+) -> Result<PathBuf> {
+    let trimmed = spec.trim();
+    if trimmed.is_empty() {
+        bail!(
+            "rule profile cannot be empty. {}",
+            missing_profile_action_hint(allow_demo_hint)
+        );
+    }
+    if let Some(rel) = named_rule_profile_rel(trimmed) {
+        return resolve_relative_in_roots(rel, explicit_data_root, cwd, exe, allow_demo_hint);
+    }
+
+    let path = Path::new(trimmed);
+    if path.is_file() {
+        return Ok(path.to_path_buf());
+    }
+    if path.is_relative() {
+        if let Some(root) = explicit_data_root {
+            let candidate = root.join(path);
+            if candidate.is_file() {
+                return Ok(candidate);
+            }
+        } else if let Some(dir) = cwd {
+            let candidate = dir.join(path);
+            if candidate.is_file() {
+                return Ok(candidate);
+            }
+        }
+    }
+    bail!(
+        "rule profile `{trimmed}` not found; pass an existing `.toml`/`.pcc` path or a built-in profile name \
+(`wotc_official`, `wotc_canonical_35e`, `bahamut_inclusive`)."
+    )
+}
+
+fn resolve_rule_source_path_with_env(
+    pcc: Option<&Path>,
+    rule_profile: Option<&str>,
+    env_rule_profile: Option<&str>,
+    explicit_data_root: Option<&Path>,
+    cwd: Option<&Path>,
+    exe: Option<&Path>,
+    allow_demo_hint: bool,
+) -> Result<PathBuf> {
+    if let Some(path) = pcc {
+        if path.is_file() {
+            return Ok(path.to_path_buf());
+        }
+        if path.is_relative() {
+            if let Some(root) = explicit_data_root {
+                let candidate = root.join(path);
+                if candidate.is_file() {
+                    return Ok(candidate);
+                }
+            } else if let Some(dir) = cwd {
+                let candidate = dir.join(path);
+                if candidate.is_file() {
+                    return Ok(candidate);
+                }
+            }
+        }
+        bail!("rule source not found: {}", path.display());
+    }
+
+    if let Some(spec) = rule_profile {
+        return resolve_profile_spec(spec, explicit_data_root, cwd, exe, allow_demo_hint);
+    }
+
+    if let Some(spec) = env_rule_profile {
+        return resolve_profile_spec(spec, explicit_data_root, cwd, exe, allow_demo_hint);
+    }
+
+    resolve_relative_in_roots(
+        DEFAULT_RULE_PROFILE_REL,
+        explicit_data_root,
+        cwd,
+        exe,
+        allow_demo_hint,
+    )
+}
+
+fn resolve_rule_source_path(
+    pcc: Option<&Path>,
+    rule_profile: Option<&str>,
+    allow_demo_hint: bool,
+) -> Result<PathBuf> {
+    let env_rule_profile = non_empty_env("PCGEN_RULE_PROFILE");
+    let env_data_root = non_empty_env("PCGEN_DATA_ROOT").map(PathBuf::from);
+    let cwd = std::env::current_dir().ok();
+    let exe = std::env::current_exe().ok();
+    resolve_rule_source_path_with_env(
+        pcc,
+        rule_profile,
+        env_rule_profile.as_deref(),
+        env_data_root.as_deref(),
+        cwd.as_deref(),
+        exe.as_deref(),
+        allow_demo_hint,
+    )
+}
+
+fn load_rule_source(path: &Path) -> Result<CompiledRulePack> {
+    let cache_dir = default_cache_dir();
+    let loaded = load_or_compile_rule_source(path, cache_dir.as_deref())
+        .map_err(|err| anyhow::anyhow!("{err}"))
+        .with_context(|| format!("failed to load rule source {}", path.display()))?;
+    Ok(loaded.pack)
+}
+
+fn load_pack_from_args(
+    pcc: Option<&Path>,
+    rule_profile: Option<&str>,
+    allow_demo_hint: bool,
+) -> Result<(PathBuf, CompiledRulePack)> {
+    let source_path = resolve_rule_source_path(pcc, rule_profile, allow_demo_hint)?;
+    let pack = load_rule_source(&source_path)?;
+    Ok((source_path, pack))
+}
+
+fn resolve_evaluation_engine(rules: &EvalRuleSourceArgs) -> Result<Engine> {
+    if rules.demo {
+        eprintln!(
+            "[demo] evaluating with built-in 2-class demo engine (Fighter/Wizard only); \
+pass `--rule-profile` or `--pcc` for full rules"
+        );
+        return Ok(demo_engine());
+    }
+    let (_, pack) = load_pack_from_args(rules.pcc.as_deref(), rules.rule_profile.as_deref(), true)?;
+    Ok(Engine::new(pack))
+}
+
+/// Built-in 2-class demo engine (Fighter/Wizard only).
+///
+/// Strictly reserved for the explicit `pcgen demo` subcommand and explicit `--demo`
+/// opt-in on evaluation/export commands — NEVER used as a silent fallback when a
+/// real rule source is absent.
 fn demo_engine() -> Engine {
-    let (pack, _) = lower_records(Some("3e".to_string()), vec!["demo".to_string()], &[]);
+    let (mut pack, _) = lower_records(Some("3e".to_string()), vec!["demo".to_string()], &[]);
+    pack.races
+        .insert("Human".to_string(), RaceDefinition::new("Human", "Human"));
+
+    let mut fighter = ClassDefinition::new("Fighter", "Fighter");
+    fighter.hit_die = "d10".to_string();
+    fighter.attack_progression = AttackProgression::Full;
+    fighter.fortitude = SaveProgression::Good;
+    fighter.reflex = SaveProgression::Poor;
+    fighter.will = SaveProgression::Poor;
+    fighter.skill_points_per_level = 2;
+    fighter.class_skills = vec!["Climb".to_string()];
+    pack.classes.insert("Fighter".to_string(), fighter);
+
+    let mut wizard = ClassDefinition::new("Wizard", "Wizard");
+    wizard.hit_die = "d4".to_string();
+    wizard.attack_progression = AttackProgression::Half;
+    wizard.fortitude = SaveProgression::Poor;
+    wizard.reflex = SaveProgression::Poor;
+    wizard.will = SaveProgression::Good;
+    wizard.skill_points_per_level = 2;
+    wizard.class_skills = vec!["Spellcraft".to_string()];
+    pack.classes.insert("Wizard".to_string(), wizard);
+
     let mut progressions = BTreeMap::new();
     progressions.insert(
         "Fighter".to_string(),
@@ -588,6 +884,9 @@ fn main() -> Result<()> {
     let cli = Cli::parse();
     match cli.command {
         Command::Demo => {
+            eprintln!(
+                "[demo] rendering built-in Gestalt Demo with the 2-class demo engine (Fighter/Wizard only)"
+            );
             let engine = demo_engine();
             let snapshot = engine.evaluate(&demo_draft());
             print!("{}", render_text(&snapshot));
@@ -1098,15 +1397,15 @@ fn main() -> Result<()> {
             }
         }
         Command::Recalculate {
-            pcc,
+            rules,
             pcg,
             summary,
             format,
         } => {
             let draft = parse_pcg_draft_file(&pcg)
                 .with_context(|| format!("failed to read {}", pcg.display()))?;
-            let (pack, _) = compile_pcc_cached(&pcc)
-                .with_context(|| format!("failed to import {}", pcc.display()))?;
+            let (_, pack) =
+                load_pack_from_args(rules.pcc.as_deref(), rules.rule_profile.as_deref(), false)?;
             let snapshot = Engine::new(pack).evaluate(&draft_from_pcg(draft));
             let output_format = OutputFormat::from(format);
             if summary && output_format == OutputFormat::Text {
@@ -1115,34 +1414,34 @@ fn main() -> Result<()> {
                 print!("{}", render(&snapshot, output_format)?);
             }
         }
-        Command::Export { pcg, pcc, format } => {
+        Command::Export { pcg, rules, format } => {
             let draft = parse_pcg_draft_file(&pcg)
                 .with_context(|| format!("failed to read {}", pcg.display()))?;
-            let snapshot = if let Some(pcc) = pcc {
-                let (pack, _) = compile_pcc_cached(&pcc)
-                    .with_context(|| format!("failed to import {}", pcc.display()))?;
-                Engine::new(pack).evaluate(&draft_from_pcg(draft))
-            } else {
-                demo_engine().evaluate(&draft_from_pcg(draft))
-            };
+            let engine = resolve_evaluation_engine(&rules)?;
+            let snapshot = engine.evaluate(&draft_from_pcg(draft));
             let output_format = OutputFormat::from(format);
             print!("{}", render(&snapshot, output_format)?);
         }
-        Command::EvaluatePcg { pcg, format } => {
+        Command::EvaluatePcg { pcg, rules, format } => {
             let draft = parse_pcg_draft_file(&pcg)
                 .with_context(|| format!("failed to read {}", pcg.display()))?;
-            let snapshot = demo_engine().evaluate(&draft_from_pcg(draft));
+            let engine = resolve_evaluation_engine(&rules)?;
+            let snapshot = engine.evaluate(&draft_from_pcg(draft));
             match format {
                 TextOrJsonFormat::Json => println!("{}", render_json(&snapshot)?),
                 TextOrJsonFormat::Text => print!("{}", render_text(&snapshot)),
             }
         }
-        Command::Evaluate { draft, format } => {
+        Command::Evaluate {
+            draft,
+            rules,
+            format,
+        } => {
             let text = std::fs::read_to_string(&draft)
                 .with_context(|| format!("failed to read {}", draft.display()))?;
             let draft: CharacterDraft = serde_json::from_str(&text)
                 .with_context(|| format!("failed to parse {}", draft.display()))?;
-            let engine = demo_engine();
+            let engine = resolve_evaluation_engine(&rules)?;
             let snapshot = engine.evaluate(&draft);
             match format {
                 TextOrJsonFormat::Json => println!("{}", render_json(&snapshot)?),
@@ -1150,7 +1449,7 @@ fn main() -> Result<()> {
             }
         }
         Command::Create {
-            pcc,
+            rules,
             name,
             race,
             class_id,
@@ -1173,8 +1472,8 @@ fn main() -> Result<()> {
             let parsed_stats = parse_pairs(&stats)?;
             let parsed_skills = parse_skill_pairs(&skills)?;
             let parsed_abilities = parse_key_value_pairs(&abilities)?;
-            let (pack, _) = compile_pcc_cached(&pcc)
-                .with_context(|| format!("failed to import {}", pcc.display()))?;
+            let (source_path, pack) =
+                load_pack_from_args(rules.pcc.as_deref(), rules.rule_profile.as_deref(), false)?;
             let class_gold = starting_gold.then(|| starting_gold_for_class(&class_id));
             let request = CreateRequest {
                 id: String::new(),
@@ -1183,7 +1482,7 @@ fn main() -> Result<()> {
                 class_id,
                 level,
                 alignment,
-                campaign: pcc.display().to_string(),
+                campaign: source_path.display().to_string(),
                 stats: parsed_stats,
                 point_buy_budget: point_buy,
                 skills: parsed_skills,
@@ -1203,7 +1502,7 @@ fn main() -> Result<()> {
                     pack.header.rules_fingerprint.clone(),
                     pack.header.data_ref.clone(),
                 )
-                .with_pcc(Some(pcc.display().to_string()));
+                .with_pcc(Some(source_path.display().to_string()));
                 save_envelope(&path, &envelope)?;
                 println!("{}", path.display());
             } else {
@@ -1214,7 +1513,7 @@ fn main() -> Result<()> {
         }
         Command::LevelUp {
             draft,
-            pcc,
+            rules,
             class_id,
             hp,
             skills,
@@ -1251,8 +1550,8 @@ fn main() -> Result<()> {
                 .character
                 .refresh_build_projection()
                 .map_err(|error| anyhow::anyhow!("invalid build history: {error}"))?;
-            let (pack, _) = compile_pcc_cached(&pcc)
-                .with_context(|| format!("failed to import {}", pcc.display()))?;
+            let (source_path, pack) =
+                load_pack_from_args(rules.pcc.as_deref(), rules.rule_profile.as_deref(), false)?;
             let request = LevelUpRequest {
                 class_id,
                 hp_gained: hp,
@@ -1288,7 +1587,7 @@ fn main() -> Result<()> {
                 return Ok(());
             }
             level_up_draft(&pack, &mut envelope.character, &request)?;
-            envelope.pcc = Some(pcc.display().to_string());
+            envelope.pcc = Some(source_path.display().to_string());
             envelope.rules_fingerprint = pack.header.rules_fingerprint.clone();
             envelope.data_ref = pack.header.data_ref.clone();
             if let Some(path) = out {
@@ -1441,6 +1740,7 @@ fn main() -> Result<()> {
             bundle,
             dir,
             pcc,
+            rule_profile,
             list_groups,
         } => {
             let text = std::fs::read_to_string(&bundle)
@@ -1467,9 +1767,9 @@ fn main() -> Result<()> {
                 }
                 return Ok(());
             }
-            if let Some(pcc) = &pcc {
-                let (pack, _) = compile_pcc_cached(pcc)
-                    .with_context(|| format!("failed to import {}", pcc.display()))?;
+            if pcc.is_some() || rule_profile.is_some() {
+                let (_, pack) =
+                    load_pack_from_args(pcc.as_deref(), rule_profile.as_deref(), false)?;
                 let before = envelopes.len();
                 envelopes =
                     pcgen_builder::filter_by_fingerprint(envelopes, &pack.header.rules_fingerprint);
@@ -1773,6 +2073,193 @@ mod tests {
         assert_eq!(
             parse_skill_pairs(&["Climb=4.5".to_string()]).unwrap()["Climb"],
             4.5
+        );
+    }
+
+    #[test]
+    fn cli_rejects_conflicting_rule_source_flags_and_disallows_demo_on_builder_commands() {
+        let cases: &[&[&str]] = &[
+            &["pcgen", "evaluate-pcg", "a.pcg", "--pcc", "x.pcc", "--demo"],
+            &[
+                "pcgen",
+                "evaluate-pcg",
+                "a.pcg",
+                "--rule-profile",
+                "wotc_official",
+                "--demo",
+            ],
+            &[
+                "pcgen",
+                "evaluate-pcg",
+                "a.pcg",
+                "--pcc",
+                "x.pcc",
+                "--rule-profile",
+                "wotc_official",
+            ],
+            &["pcgen", "export", "a.pcg", "--pcc", "x.pcc", "--demo"],
+            &[
+                "pcgen",
+                "evaluate",
+                "a.json",
+                "--profile",
+                "wotc_official",
+                "--demo",
+            ],
+            &["pcgen", "recalculate", "a.pcg", "--demo"],
+            &[
+                "pcgen", "create", "--name", "Hero", "--race", "Human", "--class", "Fighter",
+                "--demo",
+            ],
+            &[
+                "pcgen",
+                "level-up",
+                "hero.json",
+                "--class",
+                "Fighter",
+                "--demo",
+            ],
+            &[
+                "pcgen",
+                "import-bundle",
+                "bundle.json",
+                "dir",
+                "--pcc",
+                "x.pcc",
+                "--rule-profile",
+                "wotc_official",
+            ],
+        ];
+        for argv in cases {
+            assert!(
+                Cli::try_parse_from(*argv).is_err(),
+                "expected CLI parse error for {argv:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn cli_parses_rule_profile_alias_and_explicit_demo_flags() {
+        let parsed = Cli::try_parse_from([
+            "pcgen",
+            "evaluate-pcg",
+            "a.pcg",
+            "--profile",
+            "wotc_canonical_35e",
+        ])
+        .expect("--profile alias should parse");
+        let Command::EvaluatePcg { rules, .. } = parsed.command else {
+            panic!("expected EvaluatePcg");
+        };
+        assert_eq!(rules.rule_profile.as_deref(), Some("wotc_canonical_35e"));
+        assert!(rules.pcc.is_none());
+        assert!(!rules.demo);
+
+        let demo_parsed = Cli::try_parse_from(["pcgen", "evaluate", "a.json", "--demo"])
+            .expect("explicit --demo should parse");
+        let Command::Evaluate { rules, .. } = demo_parsed.command else {
+            panic!("expected Evaluate");
+        };
+        assert!(rules.demo);
+        assert!(rules.pcc.is_none());
+        assert!(rules.rule_profile.is_none());
+
+        let recalc = Cli::try_parse_from(["pcgen", "recalculate", "a.pcg"])
+            .expect("recalculate should allow default rule profile");
+        let Command::Recalculate { rules, .. } = recalc.command else {
+            panic!("expected Recalculate");
+        };
+        assert!(rules.pcc.is_none());
+        assert!(rules.rule_profile.is_none());
+    }
+
+    #[test]
+    fn rule_source_resolution_errors_explicitly_when_profile_missing_without_demo_fallback() {
+        // Use a synthetic root outside the workspace tree (`cargo-safe.sh` points `TMPDIR`
+        // inside `.cache/tmp`, whose ancestors include the repository root).
+        let empty = Path::new("/nonexistent-pcgen-cli-root/subdir");
+        let fake_exe = empty.join("bin").join("pcgen");
+
+        let err_with_demo = resolve_rule_source_path_with_env(
+            None,
+            None,
+            None,
+            None,
+            Some(empty),
+            Some(&fake_exe),
+            true,
+        )
+        .expect_err("missing default profile must return error");
+        let msg = err_with_demo.to_string();
+        assert!(msg.contains(DEFAULT_RULE_PROFILE_REL), "msg={msg}");
+        assert!(msg.contains("--rule-profile"), "msg={msg}");
+        assert!(msg.contains("--pcc"), "msg={msg}");
+        assert!(msg.contains("--demo"), "msg={msg}");
+
+        let err_no_demo = resolve_rule_source_path_with_env(
+            None,
+            None,
+            None,
+            None,
+            Some(empty),
+            Some(&fake_exe),
+            false,
+        )
+        .expect_err("missing default profile must return error");
+        let msg_no_demo = err_no_demo.to_string();
+        assert!(
+            msg_no_demo.contains(DEFAULT_RULE_PROFILE_REL),
+            "msg={msg_no_demo}"
+        );
+        assert!(!msg_no_demo.contains("--demo"), "msg={msg_no_demo}");
+
+        // Explicit PCGEN_DATA_ROOT must NOT silently escape to cwd/exe ancestors.
+        let workspace_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let err_data_root = resolve_rule_source_path_with_env(
+            None,
+            None,
+            None,
+            Some(empty),
+            Some(&workspace_root),
+            Some(&workspace_root.join("target/debug/pcgen")),
+            true,
+        )
+        .expect_err("explicit empty PCGEN_DATA_ROOT must fail instead of falling back");
+        assert!(
+            err_data_root.to_string().contains("PCGEN_DATA_ROOT"),
+            "err={err_data_root}"
+        );
+
+        // Named slugs resolve cleanly against the workspace root.
+        for slug in ["wotc_official", "wotc_canonical_35e", "bahamut_inclusive"] {
+            let resolved = resolve_rule_source_path_with_env(
+                None,
+                Some(slug),
+                None,
+                Some(&workspace_root),
+                None,
+                None,
+                true,
+            )
+            .unwrap_or_else(|err| panic!("expected {slug} to resolve: {err}"));
+            assert!(resolved.is_file(), "expected file {}", resolved.display());
+        }
+
+        // Unknown slug produces an actionable error listing built-in profiles.
+        let unknown_err = resolve_rule_source_path_with_env(
+            None,
+            Some("no_such_profile"),
+            None,
+            Some(&workspace_root),
+            None,
+            None,
+            true,
+        )
+        .expect_err("unknown profile must fail");
+        let unknown_msg = unknown_err.to_string();
+        assert!(
+            unknown_msg.contains("wotc_official") && unknown_msg.contains("no_such_profile"),
+            "msg={unknown_msg}"
         );
     }
 }
