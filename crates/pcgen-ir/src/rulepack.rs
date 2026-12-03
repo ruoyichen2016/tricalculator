@@ -2788,7 +2788,10 @@ fn typed_digest(typed: &TypedDefinitions) -> String {
     for (key, rows) in &typed.companion_mods {
         parts.push(format!("companion-mod:{key}:{}", rows.len()));
         for row in rows {
-            parts.push(format!("companion-row:{row:?}"));
+            parts.push(format!(
+                "companion-row:{}",
+                pcgen_core::fingerprint::companion_mod_fingerprint(row)
+            ));
         }
     }
     for key in typed.sizes.keys() {
