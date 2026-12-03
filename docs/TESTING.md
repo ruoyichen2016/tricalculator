@@ -148,14 +148,14 @@ KIT / COMPANIONMOD / 怪物记录**均在范围内**（见 `PRODUCT_SCOPE.md`）
 数据版本升级时 baseline 的 `data_ref` 必须与
 `scripts/testdata.lock.json` 一致，否则门禁打印告警。
 
-`docs/TAG_WORKLIST.md` 由 DS-3E 生成，当前
+`docs/archive/TAG_WORKLIST.md` 由 DS-3E 生成，当前
 `unsupported_pending=0`、`legacy_pending=0`，三个数据集的
 `semantic_completion` 均为 **100.0%**。
 
-每个 pending tag 的 owner 划分见 [`docs/TAG_TRIAGE.md`](TAG_TRIAGE.md)：
+每个 pending tag 的 owner 划分见 [`docs/archive/TAG_TRIAGE.md`](archive/TAG_TRIAGE.md)：
 8 个展示/角色生成 tag 已改判 allowlist，其余全部归入 P4 任务；
 DS-35E 的 KIT 主瓶颈已由 `P4-KIT-1` 声明式 typed 导入解决；
-设计结论见 [`P4_KIT0_DESIGN.md`](P4_KIT0_DESIGN.md)：声明式导入优先，运行时
+设计结论见 [`archive/P4_KIT0_DESIGN.md`](archive/P4_KIT0_DESIGN.md)：声明式导入优先，运行时
 随机展开单独立项。P0 口径修正后，当前 DS-35E `semantic_completion`
 约 **100.0%**，DS-3E 约 **100.0%**，DS-PSI 约 **100.0%**；三个数据集
 unsupported pending 均为 0，且 gate 已显式检查该值。

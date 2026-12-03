@@ -3,9 +3,9 @@
 > 状态：**已落地最小可用切片（ALPHA）**。
 > 实现：`extensions/pf35e/`、`scripts/package_pf35e_extension.py`、
 > `scripts/pf35e_extension_gate.py`。
-> 相关：`docs/P5_PATHFINDER_ASSESSMENT.md`（原 deferred 结论）、
-> `docs/P5_PATHFINDER_TRIAL.md`（试运行记录）、
-> `docs/P7_PROFILE_SAVE_ENVELOPE_SPIKE.md`（profile 抽象）。
+> 相关：`docs/archive/P5_PATHFINDER_ASSESSMENT.md`（原 deferred 结论）、
+> `docs/archive/P5_PATHFINDER_TRIAL.md`（试运行记录）、
+> `docs/archive/P7_PROFILE_SAVE_ENVELOPE_SPIKE.md`（profile 抽象）。
 
 ## 1. 定位
 
@@ -29,7 +29,7 @@ Pathfinder 1e 在本项目里**不作为独立 game system，而是作为一个
 
 ## 2. 为什么不能直接拿官方 PF 数据当扩展
 
-实测结论（见 `P5_PATHFINDER_TRIAL.md` 与本次复核）：
+实测结论（见 `docs/archive/P5_PATHFINDER_TRIAL.md` 与本次复核）：
 
 - 官方 PF 数据声明 `ALLOWEDMODES:Pathfinder|Pathfinder_RPG`，与 `35e` 互斥；
 - PF 数据使用 3.5e 不存在的语义：`charbonusto(...)`、`Caster_Level_*`、

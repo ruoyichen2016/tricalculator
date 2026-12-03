@@ -28,7 +28,7 @@
   （实测 UA 产出 28 个变体），但这些资料**尚未纳入验收 cohort**：
   可用 ≠ 已验收。
 - KIT / COMPANIONMOD 声明式定义导入与统计（in scope，计入 DS-35E 分母）；
-  KIT 运行时随机展开（P4-KIT-2）deferred，见 `docs/P4_DECISIONS.md`。
+  KIT 运行时随机展开（P4-KIT-2）deferred，见 `docs/archive/P4_DECISIONS.md`。
 - 怪物记录（含 monster HD、natural attacks 等）计入范围与覆盖分母。
 
 ## 非目标

@@ -21,22 +21,10 @@ PCGen-Rust 是围绕统一 Rule IR、`CharacterDraft` / `CharacterSnapshot`
 - [`PRODUCT_SCOPE.md`](PRODUCT_SCOPE.md)
 - [`ROADMAP.md`](ROADMAP.md)
 - [`docs/TESTING.md`](docs/TESTING.md)
-- [`docs/TAG_TRIAGE.md`](docs/TAG_TRIAGE.md)
-- [`docs/P4_PRE3_SPELL_TYPE_DESIGN.md`](docs/P4_PRE3_SPELL_TYPE_DESIGN.md)
-- [`docs/P4_TEMP1_DESIGN.md`](docs/P4_TEMP1_DESIGN.md)
-- [`docs/P4_PSI1_DESIGN.md`](docs/P4_PSI1_DESIGN.md)
-- [`docs/P4_DECISIONS.md`](docs/P4_DECISIONS.md)
-- [`docs/P5_PATHFINDER_TRIAL.md`](docs/P5_PATHFINDER_TRIAL.md)
-- [`docs/P5_PATHFINDER_ASSESSMENT.md`](docs/P5_PATHFINDER_ASSESSMENT.md)
-- [`docs/P5_KIT_RUNTIME_DESIGN.md`](docs/P5_KIT_RUNTIME_DESIGN.md)
-- [`docs/P6_HTM_CSHEET.md`](docs/P6_HTM_CSHEET.md)
 - [`docs/COHORT_MATRIX.md`](docs/COHORT_MATRIX.md)
-- [`docs/DEEP_FIELDS.md`](docs/DEEP_FIELDS.md)
-- [`docs/P7_PROFILE_SAVE_ENVELOPE_SPIKE.md`](docs/P7_PROFILE_SAVE_ENVELOPE_SPIKE.md)
-- [`docs/M9_PERSONAL_BUILDER.md`](docs/M9_PERSONAL_BUILDER.md)
-- [`docs/M9_LOOP.md`](docs/M9_LOOP.md)
 - [`docs/M9_PACKAGING.md`](docs/M9_PACKAGING.md)
 - [`docs/M9_BETA_CHECKLIST.md`](docs/M9_BETA_CHECKLIST.md)
+- [`docs/archive/README.md`](docs/archive/README.md)（历史阶段设计 spike 与 sprint 记录归档，含 P4/P5/P6/P7、M9 进度、tag triage/worklist 与 deep-field 记录）
 - [`RELEASE_NOTES.md`](RELEASE_NOTES.md)
 
 ## 工作区
@@ -359,9 +347,9 @@ target/debug/pcgen list-variants --pcc <pcc> --class Fighter
 - 残余 `BONUS` unsupported 清零；broad oracle 全部字段 23/23（100%），
   known-diverging 0；
 - KIT / STARTPACK 声明式 typed 导入（P4-KIT-1，见
-  [`docs/P4_KIT0_DESIGN.md`](docs/P4_KIT0_DESIGN.md)）；DS-3E / DS-35E /
+  [`docs/archive/P4_KIT0_DESIGN.md`](docs/archive/P4_KIT0_DESIGN.md)）；DS-3E / DS-35E /
   DS-PSI 的 legacy 与 unsupported pending 均为 0，completion 100.0%；
-  KIT runtime / Pathfinder 决策见 [`docs/P4_DECISIONS.md`](docs/P4_DECISIONS.md)；
+  KIT runtime / Pathfinder 决策见 [`docs/archive/P4_DECISIONS.md`](docs/archive/P4_DECISIONS.md)；
 - P5-1：`.pcg` `APPLIEDTO` / `SUBCLASS` 进入 `draft.choices` / `class_subclasses`，
   engine 按 source entity 解析 `CHOOSE`，支持 `CLASS|ALL` / `CLASS|PC`，
   curated PCG 已无 unresolved choices；

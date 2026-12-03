@@ -1648,7 +1648,7 @@ cargo test -p pcgen-engine --test tree_scan -- --ignored --nocapture
 
 ### P4-SPELL-1 预研（已完成）
 
-- 新增 [`docs/P4_SPELL1_PRERESEARCH.md`](docs/P4_SPELL1_PRERESEARCH.md)：
+- 新增 [`docs/archive/P4_SPELL1_PRERESEARCH.md`](docs/archive/P4_SPELL1_PRERESEARCH.md)：
   按 category 统计 `DOMAINS` / `SPELLLEVEL` / `PROHIBITSPELL` /
   `ADDSPELLLEVEL` / `KNOWNSPELLSFROMSPECIALTY` / `SPELLBOOK` 与
   `PRESPELL` / `PRESPELLSCHOOL`，给出 S1 typed 定义 / S2 执行的分阶段验收。
@@ -1681,7 +1681,7 @@ cargo test -p pcgen-engine --test tree_scan -- --ignored --nocapture
 
 ### P4-KIT-0 KIT / STARTPACK 设计 spike（已完成）
 
-- 新增 [`docs/P4_KIT0_DESIGN.md`](docs/P4_KIT0_DESIGN.md)，明确 KIT/STARTPACK
+- 新增 [`docs/archive/P4_KIT0_DESIGN.md`](docs/archive/P4_KIT0_DESIGN.md)，明确 KIT/STARTPACK
   的两层范围：声明式 typed 导入优先（P4-KIT-1），运行时随机展开单独立项
   （P4-KIT-2，需产品确认）。
 - 记录 `OPTION` / `LOOKUP` / `VALUES` / `EQUIPBUY` / `APPLY` / `QTY` 的

@@ -1,7 +1,7 @@
 # PCGen-Rust Roadmap
 
 > 本文档是路线与状态的**唯一事实源**。Sprint 历史见 `MIGRATION.md`，
-> 测试/门禁与数据版本见 `docs/TESTING.md`，待迁移 tag 见 `docs/TAG_WORKLIST.md`。
+> 测试/门禁与数据版本见 `docs/TESTING.md`，待迁移 tag 见 `docs/archive/TAG_WORKLIST.md`。
 > 数字来自固定数据 `scripts/testdata.lock.json`
 > （ref `f91bd03f2dbe1145d5526b52aa3e48fcd0f2fc8d`）。
 
@@ -124,8 +124,8 @@
 ## M9：个人建卡器（进行中）
 
 > 目标：自用 + 普通朋友用，Web 建卡替代 PCGen；范围见
-> [`docs/M9_PERSONAL_BUILDER.md`](docs/M9_PERSONAL_BUILDER.md)，
-> 逐项执行状态见 [`docs/M9_LOOP.md`](docs/M9_LOOP.md)。
+> [`docs/archive/M9_PERSONAL_BUILDER.md`](docs/archive/M9_PERSONAL_BUILDER.md)，
+> 逐项执行状态见 [`docs/archive/M9_LOOP.md`](docs/archive/M9_LOOP.md)。
 
 - [x] M9-0 范围冻结：购点 / 3.0+3.5e / 打包数据 / Web 优先 / 无随机 KIT。
 - [x] M9-1 原生存档 + 角色仓库 + Web 角色管理
@@ -328,7 +328,7 @@
 - [x] 新增 `pcgen_core::skill_rules`（规则常量 + 官方出处引用）与
       `tests/srd_text_rules.rs`（3 个文字规则测试）。
 
-> **文档虚报的教训**：`docs/M9_PERSONAL_BUILDER.md` 第 24 行早已把
+> **文档虚报的教训**：`docs/archive/M9_PERSONAL_BUILDER.md` 第 24 行早已把
 > "跨职业技能、最大 rank 校验"列为**已完成**，但这些功能在代码中并不存在。
 > 本轮同步修正了该文档。**结论：能力声明必须以测试为准，而不是以文档为准。**
 
@@ -345,7 +345,7 @@
       "自洽校验"的 histogram 门禁升级为**双数据集、逐 tag 非回归**门禁
 - [x] 新增 `coverage_gate.py --write-coverage-baseline` 显式更新入口
 - [x] 文档同步：`docs/TESTING.md` 第 7 节、`PRODUCT_SCOPE.md`
-- [x] backlog triage：新增 [`docs/TAG_TRIAGE.md`](docs/TAG_TRIAGE.md)，
+- [x] backlog triage：新增 [`docs/archive/TAG_TRIAGE.md`](docs/archive/TAG_TRIAGE.md)，
       8 个展示/角色生成 tag 改判 allowlist；82 个 pending tag **全部有 owner**
       （新增 `P4-KIT-0` 等，见 P4-F）
 - [x] `P4-DEC-1`（KIT/COMPANIONMOD in scope；SIZE 数值保留）、
@@ -383,7 +383,7 @@
 - [x] bounded numeric tails：`ADD:SPELLCASTER|Arcane/Divine` PRC caster
       stacking；monster base HD 平均 HP。
 - [x] 范围决策：KIT runtime deferred、Pathfinder deferred；见
-      [`docs/P4_DECISIONS.md`](docs/P4_DECISIONS.md)。
+      [`docs/archive/P4_DECISIONS.md`](docs/archive/P4_DECISIONS.md)。
 - [x] 三数据集 pending 全部为 0，completion 100.0%；P4 closure matrix 已写入
       本文件顶部。
 
@@ -438,7 +438,7 @@
 - [x] CI 拆 `no-data` / `full-data`，gate 不再把 SKIP 当 PASS
 - [x] broad oracle：cohort + baseline + per-case 门禁
 - [x] 规则包 fingerprint（`pcgen-core::fingerprint`）+ snapshot/report provenance
-- [x] `unsupported_by_tag` / `legacy_by_tag` 直方图 + `docs/TAG_WORKLIST.md`
+- [x] `unsupported_by_tag` / `legacy_by_tag` 直方图 + `docs/archive/TAG_WORKLIST.md`
 - [x] 归档 README/ROADMAP/MIGRATION 进度数字（MIGRATION 明确标注为历史快照）
 
 ## P2：架构收口（已完成）
@@ -454,7 +454,7 @@
 - [x] 文档数字口径收口（MIGRATION 标注为历史快照；当前值以本文件顶部为准）
 - [x] `unsupported_by_tag` 接入 tagclass：allowlisted / pending / unsupported 三位一体，
       `semantic_completion` 分母改为 `lowered + legacy_pending + unsupported_pending`
-- [x] archive 114 测试 → 当前测试对照表（见 `docs/ARCHIVE_TEST_MAP.md`）
+- [x] archive 114 测试 → 当前测试对照表（见 `docs/archive/ARCHIVE_TEST_MAP.md`）
 - [x] broad oracle 固定“应算集合”（cohort `expectation` + `data_missing_limit`）
 - [x] archive differential 接入 full-data CI，并升级为 Java 裁决的三方差分
       （ARCHIVE-BUG / REGRESSION / DIVERGENCE 分类）
@@ -476,7 +476,7 @@ archive differential 改为 **三方差分**（archive vs new vs Java），由 J
 
 > P4 已重写为可验收任务。每项必须回答：目标是什么、用什么指标判断、
 > 由哪个门禁守住、什么条件下算完成、依赖/风险是什么。
-> `docs/ARCHIVE_TEST_MAP.md` 的 G1–G4 已链接到对应任务。
+> `docs/archive/ARCHIVE_TEST_MAP.md` 的 G1–G4 已链接到对应任务。
 >
 > 已完成基线：`CATEGORY` ability pool（941→0）、`PREMULT` 主体（113→1）、
 > BONUS 家族主体（167→4）、5 个 data-missing case 修复（0 data-missing）。
@@ -499,12 +499,12 @@ archive differential 改为 **三方差分**（archive vs new vs Java），由 J
 | P4-SPELL-1 / P4-SPELL-2 | completed | spell effect model、domain/prohibited/cost、arcane/divine PRC caster stacking |
 | P4-DEC-1 | closed | KIT runtime deferred / CompanionMod completed / SIZE numeric completed |
 | P4-DEC-2 | dropped | G3 XP / point buy out-of-scope |
-| P4-DEC-3 | deferred | Pathfinder 1e 明确在 P4 外，见 `docs/P4_DECISIONS.md` |
+| P4-DEC-3 | deferred | Pathfinder 1e 明确在 P4 外，见 `docs/archive/P4_DECISIONS.md` |
 | P4-DEC-4 | superseded | G4 由 Rule IR 取代 |
 | P4-DATA-1 | completed | monster HD / Java parity |
 | P4-KIT-0 | completed | KIT spike |
 | P4-KIT-1 | completed | declarative typed import |
-| P4-KIT-2 | deferred | runtime random expansion 不在 P4，见 `docs/P4_DECISIONS.md` |
+| P4-KIT-2 | deferred | runtime random expansion 不在 P4，见 `docs/archive/P4_DECISIONS.md` |
 | P4-TEMP-1 | completed | active-state |
 | P4-TEMP-2 | deferred | TEMPVALUE UI / `%CHOICE` 交互扩展，不在 P4 |
 | P4-RACE-1 / P4-RACE-2 | completed | `REACH` / `MOVECLONE` / `ATTACKCYCLE`、creature traits、monster HD |
@@ -568,7 +568,7 @@ archive differential 改为 **三方差分**（archive vs new vs Java），由 J
 
 ### P7 设计 spike：SystemProfile + SaveEnvelope（已完成，未实现）
 
-- 新增 [`docs/P7_PROFILE_SAVE_ENVELOPE_SPIKE.md`](docs/P7_PROFILE_SAVE_ENVELOPE_SPIKE.md)：
+- 新增 [`docs/archive/P7_PROFILE_SAVE_ENVELOPE_SPIKE.md`](docs/archive/P7_PROFILE_SAVE_ENVELOPE_SPIKE.md)：
   从 Tri20 抽取 `SystemProfile` 与 `SaveEnvelope` 设计，不搬代码。
 - `SystemProfile` 计划挂到 `CompiledPackHeader.profile`，覆盖
   `D20_30 / D20_35 / PF1 / MSRD` profile flags，并纳入
@@ -592,7 +592,7 @@ archive differential 改为 **三方差分**（archive vs new vs Java），由 J
 ### Sprint 3-L3b-1：深度字段门禁（已完成）
 
 - 新增 `scripts/deep_field_oracle.py`、`deep_field_cohort.json`、
-  `deep_field_baseline.json` 与 [`docs/DEEP_FIELDS.md`](docs/DEEP_FIELDS.md)。
+  `deep_field_baseline.json` 与 [`docs/archive/DEEP_FIELDS.md`](docs/archive/DEEP_FIELDS.md)。
 - 覆盖 `armor_bonus` / `shield_bonus` / `skill_total` / `spell_dc_max` /
   `caster_level_max` / `prepared_count`，攻击总额先作为 visibility。
 - 7 个代表 case、24 个 Java-gated 字段、14 条 owned known_gaps；
@@ -649,9 +649,9 @@ archive differential 改为 **三方差分**（archive vs new vs Java），由 J
 
 ### P5-14 KIT runtime 决策启动 + Pathfinder 立项评估（已完成）
 
-- `docs/P5_KIT_RUNTIME_DESIGN.md`：冻结 KIT runtime 启动条件
+- `docs/archive/P5_KIT_RUNTIME_DESIGN.md`：冻结 KIT runtime 启动条件
   （确定性 RNG、语义规范、Java 对照、独立门禁）；实现仍 deferred。
-- `docs/P5_PATHFINDER_ASSESSMENT.md`：评估完成，结论为
+- `docs/archive/P5_PATHFINDER_ASSESSMENT.md`：评估完成，结论为
   **deferred / 不立项**，并列出重新评估条件。
 - 两项均不阻塞当前 3e/3.5e 交付。
 
@@ -691,7 +691,7 @@ archive differential 改为 **三方差分**（archive vs new vs Java），由 J
   双重门控，避免误把已知法术当激活 buff。
 - **P5-9**：curated PCG 的 choice / pool / domain 状态进入 broad
   `choice_state` baseline；真实数据 Java 字段保持 23/23。
-- **P5-10**：`docs/P4_DECISIONS.md` 明确 KIT runtime / TEMPVALUE UI /
+- **P5-10**：`docs/archive/P4_DECISIONS.md` 明确 KIT runtime / TEMPVALUE UI /
   Pathfinder 均为 deferred；不启动，不阻塞当前核心路线。
 
 ### P5-6 / P5-7 真实角色正确性基线与 spell numeric（已完成）
@@ -729,7 +729,7 @@ archive differential 改为 **三方差分**（archive vs new vs Java），由 J
 - Pathfinder Core Rulebook 可完成语法导入与基础 recalculate；
 - 修复 Windows 路径、KEY-only support PCC、`|PRECAMPAIGN` 条件路径；
 - 结果级不可用：Pathfinder 专属模型、公式与 archetype/traits 仍缺失；
-- 正式结论仍为 deferred，详见 [`docs/P5_PATHFINDER_TRIAL.md`](docs/P5_PATHFINDER_TRIAL.md)。
+- 正式结论仍为 deferred，详见 [`docs/archive/P5_PATHFINDER_TRIAL.md`](docs/archive/P5_PATHFINDER_TRIAL.md)。
 
 ### P5-2 PCG 选择元数据与能力池诊断（已完成）
 
@@ -791,13 +791,13 @@ P4-PRE-5 额外清理 legacy_pending（不改变 unsupported 路径）：
 - **门禁**：`pcgen-ir/tests/predicate_lowering.rs` 新增用例；
   `coverage_gate.py` 断言这两个 tag 为 0；broad oracle baseline 无变化；
   curated Java 9/9。
-- **完成定义**：真实 3e SRD 报告为 0；`docs/TAG_WORKLIST.md` 更新；
+- **完成定义**：真实 3e SRD 报告为 0；`docs/archive/TAG_WORKLIST.md` 更新；
   残余 PREMULT 的解析边界写入文档。
 - **依赖/风险**：无；残余 PREMULT 可能是解析边界，需要先确认样本。
 
 #### P4-PRE-2 派生数值谓词（PRETOTALAB）
 
-- **状态**：已完成（真实 3e SRD `unsupported_tags` 35→25，`PRETOTALAB=0`；测试 95→99；时序设计见 [`docs/P4_PRE2_PRETOTALAB_DESIGN.md`](docs/P4_PRE2_PRETOTALAB_DESIGN.md)）。
+- **状态**：已完成（真实 3e SRD `unsupported_tags` 35→25，`PRETOTALAB=0`；测试 95→99；时序设计见 [`docs/archive/P4_PRE2_PRETOTALAB_DESIGN.md`](docs/archive/P4_PRE2_PRETOTALAB_DESIGN.md)）。
 - **目标**：定义并实现 `PRETOTALAB` 的求值时序。total BAB =
   progression BAB + 已生效 BAB modifier，且不引入循环求值。
 - **指标**：`PRETOTALAB=0`；`unsupported_tags <= 25`；
@@ -811,7 +811,7 @@ P4-PRE-5 额外清理 legacy_pending（不改变 unsupported 路径）：
 
 #### P4-PRE-3 法术类型 / 法术书谓词（PRESPELLTYPE / PRESPELLBOOK / PRESPELLCAST）
 
-- **状态**：**已完成**（设计见 [`docs/P4_PRE3_SPELL_TYPE_DESIGN.md`](docs/P4_PRE3_SPELL_TYPE_DESIGN.md)）。
+- **状态**：**已完成**（设计见 [`docs/archive/P4_PRE3_SPELL_TYPE_DESIGN.md`](docs/archive/P4_PRE3_SPELL_TYPE_DESIGN.md)）。
   DS-3E `unsupported_tags` 25→16、`PRESPELLTYPE`/`PRESPELLBOOK`/`PRESPELLCAST` 全 0；
   DS-35E 276→152（`PRESPELLTYPE`/`PRESPELLCAST`/`PRESIZEEQ`/`PRESIZEGTEQ` 清零，
   并顺带 lower 掉一批使用这些条件的 BONUS）。
@@ -970,7 +970,7 @@ P4-PRE-5 额外清理 legacy_pending（不改变 unsupported 路径）：
   P4-SPELL-2 已消费 `ADDDOMAINS` / `PROHIBITCOST` / `DONOTADD` /
   Spell `VARIANTS`：条件领域进入 `domain_spells`，禁止学派成本进入
   snapshot `prohibited_costs`，三数据集这些 tag pending 为 0。
-  预研见 [`docs/P4_SPELL1_PRERESEARCH.md`](docs/P4_SPELL1_PRERESEARCH.md)。
+  预研见 [`docs/archive/P4_SPELL1_PRERESEARCH.md`](docs/archive/P4_SPELL1_PRERESEARCH.md)。
   更完整的法术效果数值应用仍可继续扩展。
 - **目标**：建立 spell effect 模型，将 spell 定义降低为可执行 `Effect`，
   并在 `import-report` 新增 `spell_effects` 指标。
@@ -1044,12 +1044,12 @@ P4-PRE-5 额外清理 legacy_pending（不改变 unsupported 路径）：
 
 ### P4-F 新增域（由阶段 0 triage 派生）
 
-> 来源：[`docs/TAG_TRIAGE.md`](docs/TAG_TRIAGE.md)。目标是让每个 pending tag
+> 来源：[`docs/archive/TAG_TRIAGE.md`](docs/archive/TAG_TRIAGE.md)。目标是让每个 pending tag
 > 都有 owner。每项沿用同一验收模板：目标 / 指标 / 门禁 / 完成定义 / 依赖。
 
 - **P4-KIT-0 KIT / STARTPACK 设计 spike（已完成，DS-35E 主瓶颈 ~6,875 次）**
   - **状态**：设计 spike 已完成，结论见
-    [`docs/P4_KIT0_DESIGN.md`](docs/P4_KIT0_DESIGN.md)：先做声明式 typed 导入
+    [`docs/archive/P4_KIT0_DESIGN.md`](docs/archive/P4_KIT0_DESIGN.md)：先做声明式 typed 导入
     （P4-KIT-1），运行时确定性随机展开单独立项（P4-KIT-2，需产品确认）。
   - 目标：先判定 KIT/STARTPACK 应作为“声明式定义导入并统计”，还是“角色创建期
     确定性随机展开”；若进入运行时，再定义 `OPTION`/`LOOKUP`/`VALUES` 权重、
