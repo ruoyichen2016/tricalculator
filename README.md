@@ -38,8 +38,8 @@ PCGen-Rust 是围绕统一 Rule IR、`CharacterDraft` / `CharacterSnapshot`
 | `pcgen-engine` | `CharacterDraft → Engine(Arc<CompiledRulePack>) → CharacterSnapshot`（领域输入来自 `pcgen-core`，数据驱动奖励专长表与 `OnceLock` 资产缓存） |
 | `pcgen-builder` | 原生存档 envelope、角色仓库、建卡/升级应用服务（`create_draft_with_engine` 零整包克隆） |
 | `pcgen-output` | Snapshot text/json 渲染 |
-| `pcgen-cli` | `pcgen` 命令行（求值与建卡默认使用仓内 RAW TOML `data/profiles/wotc_official.toml`，`--demo` 仅显式启用） |
-| `pcgen-web` | 本地 HTTP API + 简单 Web 页面（axum） |
+| `pcgen-cli` | `pcgen` 命令行（按 `args`/`rules`/`helpers`/`commands/` 分模块；求值与建卡默认使用仓内 RAW TOML `data/profiles/wotc_official.toml`，`--demo` 仅显式启用） |
+| `pcgen-web` | 本地 HTTP API + 简单 Web 页面（axum；遭遇表单按 `class_resource_forms/` 与 `tracking_forms/` 分域模块化，采用强类型 `serde` 操作分发 `ClassResourceOp`/`TrackingOp`） |
 | `pcgen-test-support` | 内部 dev-only 测试辅助 crate（`publish = false`）：按 `default`/`import`/`engine` feature 分层提供 `RawRecord` 构造、`PCGEN_TESTDATA_DIR`/`PCGEN_REQUIRE_DATA` 定位与 `OnceLock` 规则包/引擎单例 |
 
 ## 构建与测试
