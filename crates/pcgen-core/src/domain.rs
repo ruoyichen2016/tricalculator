@@ -327,6 +327,30 @@ impl RaceDefinition {
     }
 }
 
+/// A data-driven bonus feat slot progression track declared on a class
+/// (e.g. Fighter combat bonus feats, Scout bonus feats, Dragon Shaman totem
+/// Skill Focus, Favored Soul deity weapon feats, Hexblade bonus feats,
+/// Knight bonus feats, Monk bonus feat tiers).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BonusFeatTrack {
+    /// Stable track or pool identifier (e.g. `"scout_bonus"`, `"dragon_shaman_skill_focus"`,
+    /// `"favored_soul_deity_weapon_focus"`, `"favored_soul_deity_weapon_specialization"`,
+    /// `"hexblade_bonus"`, `"knight_bonus_feat"`, `"monk_bonus_1"`, `"fighter_feat"`).
+    pub id: String,
+    /// Human-readable track name.
+    #[serde(default)]
+    pub name: String,
+    /// Sorted ascending class levels at which this track grants a bonus feat slot.
+    #[serde(default)]
+    pub levels: Vec<u32>,
+    /// Optional feat type tags eligible for this track (e.g. `["Fighter"]`, `["Metamagic"]`).
+    #[serde(default)]
+    pub allowed_types: Vec<String>,
+    /// Optional explicit feat name whitelist for this track.
+    #[serde(default)]
+    pub allowed_feats: Vec<String>,
+}
+
 /// Class definition, including level-row tables.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ClassDefinition {
@@ -452,6 +476,10 @@ pub struct ClassDefinition {
     /// the engine needs.
     #[serde(default)]
     pub spell_type: String,
+    /// Data-driven bonus feat slot tracks granted by this class, populated from
+    /// `feat_pools` and `bonus_feat_tracks` in RAW TOML / native definitions.
+    #[serde(default)]
+    pub bonus_feat_tracks: Vec<BonusFeatTrack>,
 }
 
 impl ClassDefinition {
@@ -527,6 +555,7 @@ impl ClassDefinition {
             level_do_not_add: BTreeMap::new(),
             level_spellcaster_advance: BTreeMap::new(),
             subclass_choice: None,
+            bonus_feat_tracks: Vec::new(),
         }
     }
 }

@@ -75,11 +75,11 @@ pub use advancement::{AdvancementFrame, AdvancementLane, LaneId};
 pub use algorithms::{strongly_connected_components, topological_sort};
 pub use domain::{
     AbilityCategoryDefinition, AbilityDefinition, AlignmentDefinition, AttackProgression,
-    CastingType, ClassDefinition, ClassProgression, CompanionBonus, CompanionModDefinition,
-    CreatureTraits, DeityDefinition, DomainDefinition, DomainSpell, EquipmentDefinition,
-    EquipmentModifierDefinition, KitDefinition, KitEntry, RaceDefinition, RacePlayability,
-    SaveProgression, SizeDefinition, SkillDefinition, SpellDefinition, SpellPowerType,
-    StatDefinition, TemplateDefinition, TemplateKind, TypedDefinitions,
+    BonusFeatTrack, CastingType, ClassDefinition, ClassProgression, CompanionBonus,
+    CompanionModDefinition, CreatureTraits, DeityDefinition, DomainDefinition, DomainSpell,
+    EquipmentDefinition, EquipmentModifierDefinition, KitDefinition, KitEntry, RaceDefinition,
+    RacePlayability, SaveProgression, SizeDefinition, SkillDefinition, SpellDefinition,
+    SpellPowerType, StatDefinition, TemplateDefinition, TemplateKind, TypedDefinitions,
 };
 pub use faith::{evaluate_faith, FaithDecision};
 pub use fingerprint::{

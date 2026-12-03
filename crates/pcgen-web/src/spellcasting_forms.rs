@@ -370,7 +370,7 @@ fn render(
             let state_eff = e.apply_effects(d);
             for entity in &e.pack().entities {
                 if let Some(rule) = entity.metadata.spell_rule {
-                    if (pcgen_engine::effects::ability_matches_draft(d, entity)
+                    if (pcgen_engine::effects::ability_matches_draft(e.pack(), d, entity)
                         || state_eff.active_abilities.contains(&entity.id.key))
                         && !matches!(
                             rule,

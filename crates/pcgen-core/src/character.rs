@@ -32,6 +32,32 @@ impl MonkBonusFeat {
             Self::ImprovedTrip => "Improved Trip",
         }
     }
+    pub fn form_key(self) -> &'static str {
+        match self {
+            Self::ImprovedGrapple => "improved_grapple",
+            Self::StunningFist => "stunning_fist",
+            Self::CombatReflexes => "combat_reflexes",
+            Self::DeflectArrows => "deflect_arrows",
+            Self::ImprovedDisarm => "improved_disarm",
+            Self::ImprovedTrip => "improved_trip",
+        }
+    }
+    pub fn from_name(name: &str) -> Option<Self> {
+        let trimmed = name.trim();
+        [
+            Self::ImprovedGrapple,
+            Self::StunningFist,
+            Self::CombatReflexes,
+            Self::DeflectArrows,
+            Self::ImprovedDisarm,
+            Self::ImprovedTrip,
+        ]
+        .into_iter()
+        .find(|feat| {
+            feat.name().eq_ignore_ascii_case(trimmed)
+                || feat.form_key().eq_ignore_ascii_case(trimmed)
+        })
+    }
 }
 
 /// Derived class summary, used by runtime aggregation and export.

@@ -1075,7 +1075,7 @@ impl Engine {
             let has = |name: &str| {
                 self.pack().entities.iter().any(|entity| {
                     entity.name.eq_ignore_ascii_case(name)
-                        && (crate::effects::ability_matches_draft(d, entity)
+                        && (crate::effects::ability_matches_draft(self.pack(), d, entity)
                             || snapshot.active_abilities.contains(&entity.id.key))
                 })
             };
@@ -2008,7 +2008,7 @@ impl Engine {
                     );
                 }
                 let entity=self.pack().entities.iter().find(|entity|entity.metadata.spell_rule==Some(*rule)
-                    && (crate::effects::ability_matches_draft(d,entity) || effects.active_abilities.contains(&entity.id.key)))
+                    && (crate::effects::ability_matches_draft(self.pack(), d, entity) || effects.active_abilities.contains(&entity.id.key)))
                     .ok_or_else(||format!("The retrieved variant requires an actually held metamagic feat: {rule:?}"))?;
                 for requirement in &entity.requirements {
                     if crate::effects::predicate_result(Some(requirement), &qualified, &effects)

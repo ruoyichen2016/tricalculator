@@ -770,7 +770,7 @@ impl Engine {
             && self.pack().entities.iter().any(|feat| {
                 (feat.name.eq_ignore_ascii_case("Guardian Spirit")
                     || feat.id.key.eq_ignore_ascii_case("guardian_spirit"))
-                    && crate::effects::ability_matches_draft(draft, feat)
+                    && crate::effects::ability_matches_draft(self.pack(), draft, feat)
             })
     }
     pub fn queue_guardian_spirit_spell_save(
@@ -883,11 +883,16 @@ impl Engine {
         draft: &CharacterDraft,
         name: &str,
     ) -> Result<CharacterDraft, String> {
-        const POOL: &str = "wu_jen_bonus_metamagic_1";
-        if draft.level_in_class("Wu Jen") == 0
-            || draft.build_history.is_none() && draft.level_in_class("Wu Jen") != 1
+        const POOL: &str = crate::bonus_feats::WU_JEN_BONUS_METAMAGIC_TRACK;
+        let Some(&slot_level) =
+            crate::bonus_feats::wu_jen_bonus_metamagic_levels(self.pack()).first()
+        else {
+            return Err("Wu Jen bonus metamagic feat slot is absent from the active rules".into());
+        };
+        if draft.level_in_class("Wu Jen") < slot_level
+            || draft.build_history.is_none() && draft.level_in_class("Wu Jen") != slot_level
         {
-            return Err("Select the Wu Jen bonus metamagic feat at class level 1 or through its actual historical acquisition frame".into());
+            return Err(format!("Select the Wu Jen bonus metamagic feat at class level {slot_level} or through its actual historical acquisition frame"));
         }
         if draft
             .abilities
@@ -902,7 +907,8 @@ impl Engine {
                 .iter()
                 .find(|frame| {
                     frame.lanes.iter().any(|lane| {
-                        lane.class_id.eq_ignore_ascii_case("Wu Jen") && lane.class_level == 1
+                        lane.class_id.eq_ignore_ascii_case("Wu Jen")
+                            && lane.class_level == slot_level
                     })
                 })
                 .map(|frame| frame.character_level)
@@ -939,7 +945,8 @@ impl Engine {
                 .abilities
                 .get(&definition.id.key)
                 .is_some_and(|ability| ability.multi == Some(true));
-            if !repeatable && crate::effects::ability_matches_draft(draft, definition) {
+            if !repeatable && crate::effects::ability_matches_draft(self.pack(), draft, definition)
+            {
                 return Err("This nonrepeatable feat was already acquired elsewhere; historical bonus selection cannot duplicate a later acquisition".into());
             }
             let mut updated = draft.clone();
@@ -988,7 +995,7 @@ impl Engine {
             .abilities
             .get(&feat.id.key)
             .is_some_and(|ability| ability.multi == Some(true));
-        if !repeatable && crate::effects::ability_matches_draft(draft, feat) {
+        if !repeatable && crate::effects::ability_matches_draft(self.pack(), draft, feat) {
             return Err("This nonrepeatable metamagic feat is already possessed".into());
         }
         if feat.requirements.iter().any(|requirement| {
@@ -1963,7 +1970,7 @@ impl Engine {
         let guardian = self.pack().entities.iter().any(|feat| {
             (feat.name.eq_ignore_ascii_case("Guardian Spirit")
                 || feat.id.key.eq_ignore_ascii_case("guardian_spirit"))
-                && crate::effects::ability_matches_draft(draft, feat)
+                && crate::effects::ability_matches_draft(self.pack(), draft, feat)
         });
         let limit = if guardian { 2 } else { 1 };
         let mut state = draft.class_play.clone();
@@ -2226,7 +2233,8 @@ pub(crate) fn sudden_granted(
 ) -> bool {
     if !draft.abilities.is_empty()
         && pack.entities.iter().rev().any(|e| {
-            e.metadata.sudden_rule == Some(rule) && crate::effects::ability_matches_draft(draft, e)
+            e.metadata.sudden_rule == Some(rule)
+                && crate::effects::ability_matches_draft(pack, draft, e)
         })
     {
         return true;

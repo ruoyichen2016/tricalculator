@@ -574,7 +574,7 @@ impl Engine {
             if concealed
                 && self.pack().entities.iter().any(|entity| {
                     entity.name.eq_ignore_ascii_case("Blind-Fight")
-                        && crate::effects::ability_matches_draft(d, entity)
+                        && crate::effects::ability_matches_draft(self.pack(), d, entity)
                 })
             {
                 concealed = r

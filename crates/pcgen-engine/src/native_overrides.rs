@@ -287,19 +287,23 @@ pub(crate) struct ActionOverrideRule {
     pub rationale: &'static str,
     pub structural_skip: bool,
     pub source: SourcePattern,
-    pub active_when: fn(&CharacterDraft) -> bool,
+    pub active_when: fn(&CompiledRulePack, &CharacterDraft) -> bool,
     pub intercept: ActionIntercept,
 }
 
-fn has_only_class_slot_skill_focus(draft: &CharacterDraft) -> bool {
+fn has_only_class_slot_skill_focus(pack: &CompiledRulePack, draft: &CharacterDraft) -> bool {
+    let scout_slots = crate::bonus_feats::scout_bonus_feat_levels(pack);
+    let dragon_slots = crate::bonus_feats::dragon_shaman_skill_focus_levels(pack);
+    let favored_soul_slots = crate::bonus_feats::favored_soul_deity_weapon_levels(pack);
     let has_class_slot = draft.scout_bonus_feats.iter().any(|(level, record)| {
-        draft.level_in_class("Scout") >= *level
+        scout_slots.contains(level)
+            && draft.level_in_class("Scout") >= *level
             && record.feat_name.eq_ignore_ascii_case("Skill Focus")
     }) || draft.dragon_skill_focus.iter().any(|(level, _)| {
-        [2, 8, 16].contains(level) && draft.level_in_class("Dragon Shaman") >= *level
+        dragon_slots.contains(level) && draft.level_in_class("Dragon Shaman") >= *level
     }) || draft.class_play.favored_soul_alternative_feats.iter().any(
         |(level, record)| {
-            [3, 12].contains(level)
+            favored_soul_slots.contains(level)
                 && draft.level_in_class("Favored Soul") >= *level
                 && record
                     .acquisition
@@ -320,7 +324,7 @@ pub(crate) static ACTION_OVERRIDE_RULES: &[ActionOverrideRule] = &[
         rationale: "Turn/Rebuke Undead base variables do not advance from Cleric while faith is inactive.",
         structural_skip: false,
         source: SourcePattern::Exact(&["turn_or_rebuke_undead"]),
-        active_when: |draft| !crate::cleric_faith::active(draft),
+        active_when: |_, draft| !crate::cleric_faith::active(draft),
         intercept: ActionIntercept::TurningVariables(&["turnlevelbase", "turndamageplusbase"]),
     },
     ActionOverrideRule {
@@ -329,7 +333,7 @@ pub(crate) static ACTION_OVERRIDE_RULES: &[ActionOverrideRule] = &[
         rationale: "Paladin turning contribution is conditional on current standing; sibling classes remain independent.",
         structural_skip: false,
         source: SourcePattern::Exact(&["paladin_~_turn_undead"]),
-        active_when: |_| true,
+        active_when: |_, _| true,
         intercept: ActionIntercept::PerVariableNames(&["turnlevelbase", "turndamageplusbase"]),
     },
     ActionOverrideRule {
@@ -341,7 +345,7 @@ pub(crate) static ACTION_OVERRIDE_RULES: &[ActionOverrideRule] = &[
             "dragon_shaman_~_natural_armor",
             "dragonshaman_~_natural_armor",
         ]),
-        active_when: |_| true,
+        active_when: |_, _| true,
         intercept: ActionIntercept::Targets(TargetFamily::ArmorClassAll),
     },
     ActionOverrideRule {
@@ -350,7 +354,7 @@ pub(crate) static ACTION_OVERRIDE_RULES: &[ActionOverrideRule] = &[
         rationale: "Ascetic Mage Charisma-to-AC substitution is resolved natively to avoid double-counting Wisdom.",
         structural_skip: false,
         source: SourcePattern::Exact(&["ascetic_mage"]),
-        active_when: |_| true,
+        active_when: |_, _| true,
         intercept: ActionIntercept::Targets(TargetFamily::ArmorClassAll),
     },
     ActionOverrideRule {
@@ -368,7 +372,7 @@ pub(crate) static ACTION_OVERRIDE_RULES: &[ActionOverrideRule] = &[
         rationale: "Divine Grace saving-throw bonus is applied natively with Paladin code-of-conduct standing.",
         structural_skip: false,
         source: SourcePattern::Exact(&["paladin_~_divine_grace"]),
-        active_when: |draft| draft.level_in_class("Paladin") > 0,
+        active_when: |_, draft| draft.level_in_class("Paladin") > 0,
         intercept: ActionIntercept::Targets(TargetFamily::SavingThrows),
     },
     ActionOverrideRule {
@@ -377,7 +381,7 @@ pub(crate) static ACTION_OVERRIDE_RULES: &[ActionOverrideRule] = &[
         rationale: "Monk speed and AC progression are applied natively with armor, shield, and load eligibility.",
         structural_skip: false,
         source: SourcePattern::Exact(&["monk_~_fast_movement", "monk_~_ac_bonus"]),
-        active_when: |draft| draft.level_in_class("Monk") > 0,
+        active_when: |_, draft| draft.level_in_class("Monk") > 0,
         intercept: ActionIntercept::Targets(TargetFamily::MovementOrBaseAc),
     },
     ActionOverrideRule {
@@ -386,7 +390,7 @@ pub(crate) static ACTION_OVERRIDE_RULES: &[ActionOverrideRule] = &[
         rationale: "Barbarian fast movement is applied natively with heavy-armor and load eligibility.",
         structural_skip: false,
         source: SourcePattern::Exact(&["barbarian_~_fast_movement"]),
-        active_when: |draft| draft.level_in_class("Barbarian") > 0,
+        active_when: |_, draft| draft.level_in_class("Barbarian") > 0,
         intercept: ActionIntercept::Targets(TargetFamily::MovementOrBaseAc),
     },
     ActionOverrideRule {
@@ -395,7 +399,7 @@ pub(crate) static ACTION_OVERRIDE_RULES: &[ActionOverrideRule] = &[
         rationale: "Ninja Wisdom-based AC bonus is applied natively with unarmored/unencumbered checks.",
         structural_skip: false,
         source: SourcePattern::Exact(&["ninja_~_ac_bonus"]),
-        active_when: |draft| draft.level_in_class("Ninja") > 0,
+        active_when: |_, draft| draft.level_in_class("Ninja") > 0,
         intercept: ActionIntercept::Targets(TargetFamily::MovementOrBaseAc),
     },
     ActionOverrideRule {
@@ -404,7 +408,7 @@ pub(crate) static ACTION_OVERRIDE_RULES: &[ActionOverrideRule] = &[
         rationale: "Weapon Finesse Dexterity substitution and shield ACP penalty are resolved per-attack natively.",
         structural_skip: true,
         source: SourcePattern::Exact(&["weapon_finesse"]),
-        active_when: |_| true,
+        active_when: |_, _| true,
         intercept: ActionIntercept::Targets(TargetFamily::FinesseAttack),
     },
 ];
@@ -419,6 +423,7 @@ fn action_target(action: &EffectAction) -> Option<&str> {
 
 /// Returns `true` when an entire `EffectAction` is superseded by a non-structural native override rule.
 pub(crate) fn action_suppressed(
+    pack: &CompiledRulePack,
     draft: &CharacterDraft,
     source_entity: Option<&EntityId>,
     action: &EffectAction,
@@ -428,7 +433,10 @@ pub(crate) fn action_suppressed(
     };
     let source_key = normalized(&source.key);
     ACTION_OVERRIDE_RULES.iter().any(|rule| {
-        if rule.structural_skip || !rule.source.matches(&source_key) || !(rule.active_when)(draft) {
+        if rule.structural_skip
+            || !rule.source.matches(&source_key)
+            || !(rule.active_when)(pack, draft)
+        {
             return false;
         }
         match rule.intercept {
@@ -460,6 +468,7 @@ pub(crate) fn action_suppressed(
 
 /// Returns `true` when an individual variable target inside `EffectAction::ModifyVariable` is suppressed.
 pub(crate) fn variable_target_suppressed(
+    pack: &CompiledRulePack,
     draft: &CharacterDraft,
     source_entity: Option<&EntityId>,
     variable_name: &str,
@@ -471,7 +480,7 @@ pub(crate) fn variable_target_suppressed(
     ACTION_OVERRIDE_RULES.iter().any(|rule| {
         !rule.structural_skip
             && rule.source.matches(&source_key)
-            && (rule.active_when)(draft)
+            && (rule.active_when)(pack, draft)
             && matches!(rule.intercept, ActionIntercept::PerVariableNames(vars) if vars.iter().any(|v| variable_name.eq_ignore_ascii_case(v)))
     })
 }
@@ -506,7 +515,7 @@ pub(crate) struct ChoiceSlotProvider {
     pub owner: &'static str,
     pub rationale: &'static str,
     pub mode: ChoiceSlotMode,
-    pub collect: fn(&CharacterDraft, &EntityId) -> Vec<String>,
+    pub collect: fn(&CompiledRulePack, &CharacterDraft, &EntityId) -> Vec<String>,
 }
 
 pub(crate) static CHOICE_SLOT_PROVIDERS: &[ChoiceSlotProvider] = &[
@@ -515,7 +524,7 @@ pub(crate) static CHOICE_SLOT_PROVIDERS: &[ChoiceSlotProvider] = &[
         owner: "Cleric (War Domain)",
         rationale: "War domain binds deity's favored weapon to Weapon Focus and Martial Weapon Proficiency.",
         mode: ChoiceSlotMode::Additive,
-        collect: |draft, entity| {
+        collect: |_, draft, entity| {
             crate::cleric_war::active_grant(draft)
                 .filter(|record| {
                     entity.key == record.focus_feat
@@ -530,14 +539,17 @@ pub(crate) static CHOICE_SLOT_PROVIDERS: &[ChoiceSlotProvider] = &[
         owner: "Scout",
         rationale: "Scout bonus-feat Rapid Reload binds its recorded crossbow kind.",
         mode: ChoiceSlotMode::Exclusive,
-        collect: |draft, entity| {
+        collect: |pack, draft, entity| {
             if !entity.key.eq_ignore_ascii_case("rapid_reload") {
                 return Vec::new();
             }
+            let scout_slots = crate::bonus_feats::scout_bonus_feat_levels(pack);
             draft
                 .scout_bonus_feats
                 .iter()
-                .filter(|(level, _)| draft.level_in_class("Scout") >= **level)
+                .filter(|(level, _)| {
+                    scout_slots.contains(level) && draft.level_in_class("Scout") >= **level
+                })
                 .filter_map(|(_, record)| match &record.choice {
                     Some(ClassFeatChoice::Crossbow { kind })
                         if record.feat_name.eq_ignore_ascii_case("Rapid Reload") =>
@@ -559,7 +571,7 @@ pub(crate) static CHOICE_SLOT_PROVIDERS: &[ChoiceSlotProvider] = &[
         owner: "Hexblade",
         rationale: "Hexblade bonus-feat Spell Focus / Greater Spell Focus binds its chosen school per slot.",
         mode: ChoiceSlotMode::Exclusive,
-        collect: |draft, entity| {
+        collect: |pack, draft, entity| {
             let lower = entity.key.to_ascii_lowercase();
             if !matches!(
                 lower.as_str(),
@@ -567,11 +579,12 @@ pub(crate) static CHOICE_SLOT_PROVIDERS: &[ChoiceSlotProvider] = &[
             ) {
                 return Vec::new();
             }
+            let hexblade_slots = crate::bonus_feats::hexblade_bonus_feat_levels(pack);
             draft
                 .hexblade_bonus_feats
                 .iter()
                 .filter(|(level, record)| {
-                    [5, 10, 15, 20].contains(level)
+                    hexblade_slots.contains(level)
                         && draft.level_in_class("Hexblade") >= **level
                         && record.feat_id == entity.key
                 })
@@ -587,10 +600,11 @@ pub(crate) static CHOICE_SLOT_PROVIDERS: &[ChoiceSlotProvider] = &[
         owner: "Knight",
         rationale: "Knight mounted bonus feat binds Lance to Weapon Focus.",
         mode: ChoiceSlotMode::Additive,
-        collect: |draft, entity| {
+        collect: |pack, draft, entity| {
+            let knight_slots = crate::bonus_feats::knight_bonus_feat_levels(pack);
             let active = entity.key.eq_ignore_ascii_case("weapon_focus")
                 && draft.knight_bonus_feats.iter().any(|(level, choice)| {
-                    [5, 10, 15].contains(level)
+                    knight_slots.contains(level)
                         && draft.level_in_class("Knight") >= *level
                         && choice.feat == KnightBonusFeat::WeaponFocusLance
                 });
@@ -604,18 +618,19 @@ pub(crate) static CHOICE_SLOT_PROVIDERS: &[ChoiceSlotProvider] = &[
     ChoiceSlotProvider {
         id: "favored_soul.deity_weapon_feats",
         owner: "Favored Soul",
-        rationale: "Favored Soul L3/L12 deity weapon feats bind the recorded deity weapon unless replaced by Deity's Favor.",
+        rationale: "Favored Soul deity weapon feats bind the recorded deity weapon unless replaced by Deity's Favor.",
         mode: ChoiceSlotMode::Additive,
-        collect: |draft, entity| {
+        collect: |pack, draft, entity| {
             if draft.class_play.favored_soul_deitys_favor.is_some() {
                 return Vec::new();
             }
+            let favored_soul_slots = crate::bonus_feats::favored_soul_deity_weapon_levels(pack);
             draft
                 .class_play
                 .favored_soul_weapon_feats
                 .iter()
                 .filter(|(level, record)| {
-                    [3, 12].contains(level)
+                    favored_soul_slots.contains(level)
                         && draft.level_in_class("Favored Soul") >= **level
                         && record.feat_id == entity.key
                 })
@@ -632,11 +647,12 @@ pub(crate) fn seed_skill_focus_bindings(
     choice_bindings: &mut BTreeMap<String, Vec<String>>,
 ) {
     if crate::dragon_aura::compatible_totem(pack, draft) {
+        let dragon_slots = crate::bonus_feats::dragon_shaman_skill_focus_levels(pack);
         let skills: Vec<String> = draft
             .dragon_skill_focus
             .iter()
             .filter(|(level, _)| {
-                [2, 8, 16].contains(level) && draft.level_in_class("Dragon Shaman") >= **level
+                dragon_slots.contains(level) && draft.level_in_class("Dragon Shaman") >= **level
             })
             .map(|(_, skill)| skill.clone())
             .collect();
@@ -647,8 +663,9 @@ pub(crate) fn seed_skill_focus_bindings(
                 .extend(skills);
         }
     }
+    let favored_soul_slots = crate::bonus_feats::favored_soul_deity_weapon_levels(pack);
     for (level, record) in &draft.class_play.favored_soul_alternative_feats {
-        if [3, 12].contains(level)
+        if favored_soul_slots.contains(level)
             && draft.level_in_class("Favored Soul") >= *level
             && record
                 .acquisition
@@ -674,6 +691,7 @@ pub(crate) fn seed_skill_focus_bindings(
 /// Applies registered native class-slot choice providers, returning `true` when an `Exclusive`
 /// provider handled the choice completely and `apply_choose` should return early.
 pub(crate) fn apply_native_slot_choices(
+    pack: &CompiledRulePack,
     draft: &CharacterDraft,
     source_entity: Option<&EntityId>,
     mut record: impl FnMut(String),
@@ -682,7 +700,7 @@ pub(crate) fn apply_native_slot_choices(
         return false;
     };
     for provider in CHOICE_SLOT_PROVIDERS {
-        let choices = (provider.collect)(draft, entity);
+        let choices = (provider.collect)(pack, draft, entity);
         if choices.is_empty() {
             continue;
         }
@@ -794,6 +812,7 @@ mod tests {
 
     #[test]
     fn class_gated_action_overrides_respect_class_levels_and_per_variable_scope() {
+        let pack = CompiledRulePack::default();
         let mut draft = CharacterDraft::default();
         let monk_speed = EntityId::new("35e", "rsrd", "ability", "Monk ~ Fast Movement");
         let move_mod = EffectAction::ModifyFormula {
@@ -804,19 +823,31 @@ mod tests {
             condition: None,
             source: Provenance::new("rsrd", "test"),
         };
-        assert!(!action_suppressed(&draft, Some(&monk_speed), &move_mod));
+        assert!(!action_suppressed(
+            &pack,
+            &draft,
+            Some(&monk_speed),
+            &move_mod
+        ));
         draft
             .advancement
             .push(AdvancementFrame::single(1, "Monk", 1, 8, 0));
-        assert!(action_suppressed(&draft, Some(&monk_speed), &move_mod));
+        assert!(action_suppressed(
+            &pack,
+            &draft,
+            Some(&monk_speed),
+            &move_mod
+        ));
 
         let paladin_turn = EntityId::new("35e", "rsrd", "ability", "Paladin ~ Turn Undead");
         assert!(variable_target_suppressed(
+            &pack,
             &draft,
             Some(&paladin_turn),
             "TurnLevelBase"
         ));
         assert!(!variable_target_suppressed(
+            &pack,
             &draft,
             Some(&paladin_turn),
             "UnrelatedPool"

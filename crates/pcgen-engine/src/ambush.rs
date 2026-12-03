@@ -598,7 +598,7 @@ impl Engine {
                 self.pack().entities.iter().any(|entity| {
                     entity.category == pcgen_core::EntityCategory::Feat
                         && entity.name.eq_ignore_ascii_case(name)
-                        && crate::effects::ability_matches_draft(d, entity)
+                        && crate::effects::ability_matches_draft(self.pack(), d, entity)
                 })
             })
         {
@@ -702,7 +702,7 @@ impl Engine {
                 entity.category == pcgen_core::EntityCategory::Feat
                     && entity.id.source == "dragon344_spellthief"
                     && entity.id.key == "burning_link_(dragon_344)"
-                    && crate::effects::ability_matches_draft(d, entity)
+                    && crate::effects::ability_matches_draft(self.pack(), d, entity)
             })
     }
     pub fn queue_burning_link(
@@ -1106,7 +1106,7 @@ impl Engine {
                 entity.category == pcgen_core::EntityCategory::Feat
                     && entity.id.source == "dragon344_spellthief"
                     && entity.id.key == "eldritch_erosion_(dragon_344)"
-                    && crate::effects::ability_matches_draft(d, entity)
+                    && crate::effects::ability_matches_draft(self.pack(), d, entity)
             })
     }
 

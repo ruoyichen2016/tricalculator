@@ -5,9 +5,9 @@
 //! re-exports them, because lowering produces them.
 
 use crate::domain::{
-    ClassDefinition, ClassProgression, DeityDefinition, DomainDefinition, EquipmentDefinition,
-    EquipmentModifierDefinition, RaceDefinition, SkillDefinition, SpellDefinition,
-    TemplateDefinition,
+    BonusFeatTrack, ClassDefinition, ClassProgression, DeityDefinition, DomainDefinition,
+    EquipmentDefinition, EquipmentModifierDefinition, RaceDefinition, SkillDefinition,
+    SpellDefinition, TemplateDefinition,
 };
 use crate::{
     AbilityCategoryDefinition, AbilityDefinition, AlignmentDefinition, CompanionModDefinition,
@@ -117,7 +117,7 @@ impl CampaignSource {
 }
 
 /// Runtime-facing rule pack.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct CompiledRulePack {
     #[serde(default)]
     pub maneuvers: BTreeMap<String, crate::martial::Maneuver>,
@@ -227,6 +227,84 @@ impl CompiledRulePack {
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         *guard = Some((signature, erased));
         built
+    }
+
+    /// Look up a class definition by ID or display name (case-insensitive).
+    pub fn class_definition(&self, class_id: &str) -> Option<&ClassDefinition> {
+        self.classes.get(class_id).or_else(|| {
+            self.classes.values().find(|class| {
+                class.id.eq_ignore_ascii_case(class_id) || class.name.eq_ignore_ascii_case(class_id)
+            })
+        })
+    }
+
+    /// All data-driven bonus feat slot tracks declared on `class_id`.
+    pub fn class_bonus_feat_tracks(&self, class_id: &str) -> &[BonusFeatTrack] {
+        self.class_definition(class_id)
+            .map(|class| class.bonus_feat_tracks.as_slice())
+            .unwrap_or(&[])
+    }
+
+    /// Look up a specific bonus feat track on `class_id` by track ID or name (case-insensitive).
+    pub fn bonus_feat_track(&self, class_id: &str, track_id: &str) -> Option<&BonusFeatTrack> {
+        self.class_bonus_feat_tracks(class_id).iter().find(|track| {
+            track.id.eq_ignore_ascii_case(track_id) || track.name.eq_ignore_ascii_case(track_id)
+        })
+    }
+
+    /// Bonus feat slot levels for a specific `(class_id, track_id)` pair.
+    ///
+    /// Returns an empty slice when the class or track is absent from the rule pack.
+    pub fn bonus_feat_track_levels(&self, class_id: &str, track_id: &str) -> &[u32] {
+        self.bonus_feat_track(class_id, track_id)
+            .map(|track| track.levels.as_slice())
+            .unwrap_or(&[])
+    }
+
+    /// Sorted, deduplicated union of bonus feat slot levels across the requested tracks of `class_id`.
+    pub fn bonus_feat_levels_for_tracks(&self, class_id: &str, track_ids: &[&str]) -> Vec<u32> {
+        let mut levels: Vec<u32> = track_ids
+            .iter()
+            .flat_map(|track_id| {
+                self.bonus_feat_track_levels(class_id, track_id)
+                    .iter()
+                    .copied()
+            })
+            .collect();
+        levels.sort_unstable();
+        levels.dedup();
+        levels
+    }
+
+    /// Sorted, deduplicated union of all bonus feat slot levels across every track on `class_id`.
+    pub fn class_bonus_feat_levels(&self, class_id: &str) -> Vec<u32> {
+        let mut levels: Vec<u32> = self
+            .class_bonus_feat_tracks(class_id)
+            .iter()
+            .flat_map(|track| track.levels.iter().copied())
+            .collect();
+        levels.sort_unstable();
+        levels.dedup();
+        levels
+    }
+
+    /// Sorted, deduplicated bonus feat slot levels on `class_id` whose track explicitly lists
+    /// `feat_name` in `allowed_feats` (case-insensitive).
+    pub fn class_bonus_feat_levels_for_feat(&self, class_id: &str, feat_name: &str) -> Vec<u32> {
+        let mut levels: Vec<u32> = self
+            .class_bonus_feat_tracks(class_id)
+            .iter()
+            .filter(|track| {
+                track
+                    .allowed_feats
+                    .iter()
+                    .any(|allowed| allowed.eq_ignore_ascii_case(feat_name))
+            })
+            .flat_map(|track| track.levels.iter().copied())
+            .collect();
+        levels.sort_unstable();
+        levels.dedup();
+        levels
     }
 }
 

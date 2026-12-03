@@ -475,6 +475,19 @@ fn default_recorded_state() -> CoverageState {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct TomlBonusFeatTrack {
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
+    pub levels: Vec<u32>,
+    #[serde(default)]
+    pub allowed_types: Vec<String>,
+    #[serde(default)]
+    pub allowed_feats: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TomlClass {
     pub id: String,
     pub name: String,
@@ -505,6 +518,8 @@ pub struct TomlClass {
     pub effects: Vec<Effect>,
     #[serde(default)]
     pub feat_pools: Vec<ClassFeatPool>,
+    #[serde(default)]
+    pub bonus_feat_tracks: Vec<TomlBonusFeatTrack>,
     #[serde(default)]
     pub casting: Option<NativeCasting>,
     #[serde(default)]
@@ -3823,6 +3838,16 @@ fn compile_books_into_pack(
                 } else {
                     pool.id.clone()
                 };
+                let mut track_levels = pool.levels.clone();
+                track_levels.sort_unstable();
+                track_levels.dedup();
+                class.bonus_feat_tracks.push(BonusFeatTrack {
+                    id: pool_id.clone(),
+                    name: pool.name.clone(),
+                    levels: track_levels,
+                    allowed_types: pool.allowed_types.clone(),
+                    allowed_feats: pool.allowed_feats.clone(),
+                });
                 let variable = format!("NativePool_{pool_id}");
                 let class_variable = formula_vocab::class_level_variable(&effective_id);
                 let expression = pool
@@ -3861,6 +3886,54 @@ fn compile_books_into_pack(
                         expression,
                     },
                     source: Provenance::new(&citation, format!("{effective_name} feat pool")),
+                });
+            }
+
+            for track in &cls.bonus_feat_tracks {
+                if track.id.trim().is_empty() {
+                    return Err(format!(
+                        "{}: bonus_feat_tracks entry on class `{}` has an empty id",
+                        book.id, effective_id
+                    ));
+                }
+                if track
+                    .levels
+                    .iter()
+                    .any(|level| *level == 0 || *level > cls.max_level)
+                {
+                    return Err(format!(
+                        "{}: bonus_feat_tracks `{}` on class `{}` has level outside 1..={}",
+                        book.id, track.id, effective_id, cls.max_level
+                    ));
+                }
+                let unique: BTreeSet<u32> = track.levels.iter().copied().collect();
+                if unique.len() != track.levels.len() {
+                    return Err(format!(
+                        "{}: bonus_feat_tracks `{}` on class `{}` contains duplicate levels",
+                        book.id, track.id, effective_id
+                    ));
+                }
+                let track_id = if is_superseded {
+                    format!("{}_{}", track.id, edition_badge.replace('.', ""))
+                } else {
+                    track.id.clone()
+                };
+                if class
+                    .bonus_feat_tracks
+                    .iter()
+                    .any(|existing| existing.id.eq_ignore_ascii_case(&track_id))
+                {
+                    return Err(format!(
+                        "{}: duplicate bonus_feat_tracks id `{}` on class `{}`",
+                        book.id, track_id, effective_id
+                    ));
+                }
+                class.bonus_feat_tracks.push(BonusFeatTrack {
+                    id: track_id,
+                    name: track.name.clone(),
+                    levels: unique.into_iter().collect(),
+                    allowed_types: track.allowed_types.clone(),
+                    allowed_feats: track.allowed_feats.clone(),
                 });
             }
 

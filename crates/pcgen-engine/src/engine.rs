@@ -653,9 +653,10 @@ impl Engine {
             });
         }
         all_typed_bonuses.extend(crate::dragon_aura::skill_bonuses(&self.pack, draft));
-        if crate::dragon_aura::compatible_totem(&self.pack, draft) {
+        if crate::dragon_aura::compatible_totem(self.pack(), draft) {
+            let dragon_slots = crate::bonus_feats::dragon_shaman_skill_focus_levels(self.pack());
             for (level, skill) in &draft.dragon_skill_focus {
-                if [2, 8, 16].contains(level) && draft.level_in_class("Dragon Shaman") >= *level {
+                if dragon_slots.contains(level) && draft.level_in_class("Dragon Shaman") >= *level {
                     all_typed_bonuses.push(crate::effects::TypedBonus {
                         target: format!("SKILL.{skill}"),
                         value: 3,
@@ -734,8 +735,9 @@ impl Engine {
                 });
             }
         }
+        let scout_slots = crate::bonus_feats::scout_bonus_feat_levels(self.pack());
         for (level, record) in &draft.scout_bonus_feats {
-            if [4, 8, 12, 16, 20].contains(level)
+            if scout_slots.contains(level)
                 && draft.level_in_class("Scout") >= *level
                 && record.feat_name.eq_ignore_ascii_case("Skill Focus")
             {
@@ -749,8 +751,9 @@ impl Engine {
                 }
             }
         }
+        let favored_soul_slots = crate::bonus_feats::favored_soul_deity_weapon_levels(self.pack());
         for (level, record) in &draft.class_play.favored_soul_alternative_feats {
-            if [3, 12].contains(level)
+            if favored_soul_slots.contains(level)
                 && draft.level_in_class("Favored Soul") >= *level
                 && record
                     .acquisition
@@ -1826,7 +1829,8 @@ impl Engine {
         let pack_index = self.effect_index();
         for &idx in &pack_index.trait_bearing_entities {
             let entity = &self.pack.entities[idx];
-            if !entity_is_active_for_traits(entity, draft, effect_state, &class_levels) {
+            if !entity_is_active_for_traits(self.pack(), entity, draft, effect_state, &class_levels)
+            {
                 continue;
             }
             merge_creature_traits(
@@ -4150,6 +4154,7 @@ fn merge_creature_traits(
 }
 
 fn entity_is_active_for_traits(
+    pack: &CompiledRulePack,
     entity: &pcgen_core::CompiledEntity,
     draft: &CharacterDraft,
     effect_state: &crate::effects::EffectState,
@@ -4182,7 +4187,7 @@ fn entity_is_active_for_traits(
                 })
         }
         pcgen_core::EntityCategory::Ability | pcgen_core::EntityCategory::Feat => {
-            crate::effects::ability_matches_draft(draft, entity)
+            crate::effects::ability_matches_draft(pack, draft, entity)
                 || effect_state.active_abilities.iter().any(|ability| {
                     ability.eq_ignore_ascii_case(&entity.id.key)
                         || ability.eq_ignore_ascii_case(&entity.name)

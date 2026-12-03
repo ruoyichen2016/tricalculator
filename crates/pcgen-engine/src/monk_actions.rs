@@ -833,7 +833,12 @@ impl Engine {
         d: &CharacterDraft,
         feat: pcgen_core::character::MonkBonusFeat,
     ) -> Result<CharacterDraft, String> {
-        let level = feat.class_level();
+        let Some(level) = crate::bonus_feats::monk_bonus_feat_level_for(self.pack(), feat) else {
+            return Err(format!(
+                "{} is not configured in any Monk bonus feat slot in the active rules",
+                feat.name()
+            ));
+        };
         if d.level_in_class("Monk") < level {
             return Err(format!("This selection requires Monk level {level}"));
         }

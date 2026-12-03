@@ -879,7 +879,7 @@ impl Engine {
                 let has = |name: &str| {
                     self.pack().entities.iter().any(|entity| {
                         entity.name.eq_ignore_ascii_case(name)
-                            && (crate::effects::ability_matches_draft(d, entity)
+                            && (crate::effects::ability_matches_draft(self.pack(), d, entity)
                                 || snapshot.active_abilities.contains(&entity.id.key))
                     })
                 };

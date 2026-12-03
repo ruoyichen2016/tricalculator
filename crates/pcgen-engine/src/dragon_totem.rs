@@ -270,15 +270,17 @@ impl Engine {
                 );
             }
         }
-        let slots = [2, 8, 16]
-            .into_iter()
+        let slot_levels = crate::bonus_feats::dragon_shaman_skill_focus_levels(self.pack());
+        let slots = slot_levels
+            .iter()
+            .copied()
             .filter(|slot| d.level_in_class("Dragon Shaman") >= *slot)
             .collect::<std::collections::BTreeSet<_>>();
         if slots != focus.keys().copied().collect() {
-            return Err(
-                "Provide one replacement for every acquired level-2/8/16 class Skill Focus reward"
-                    .into(),
-            );
+            return Err(format!(
+                "Provide one replacement for every acquired level-{} class Skill Focus reward",
+                crate::bonus_feats::format_level_slashes(slot_levels)
+            ));
         }
         let mut updated = d.clone();
         updated

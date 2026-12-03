@@ -31,9 +31,9 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
         );
     }
     super::bard_forms::render(out, id, d);
-    super::monk_forms::render(out, id, d);
+    super::monk_forms::render(out, id, d, engine);
     super::druid_forms::render(out, id, d, engine);
-    super::tracking_forms::render(out, id, d);
+    super::tracking_forms::render(out, id, d, engine);
     super::ardent_forms::render(out, id, engine, d);
     super::rogue_forms::render(out, id, d);
     super::paladin_forms::render(out, id, d, engine);
@@ -43,7 +43,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
     super::combat_forms::render(out, id, d, engine);
     out.push_str("<section id=\"tactical-actions\"><h2>Tactical actions</h2><p>Melee attacks, positioning, mounted combat and channeling.</p>");
     super::tactical_forms::render(out, id, d, engine);
-    super::knight_defense_forms::render(out, id, d);
+    super::knight_defense_forms::render(out, id, d, engine);
     super::mounted_forms::render(out, id, d);
     out.push_str("</section>");
     out.push_str("<section id=class-abilities><h2>Resolve class abilities</h2><p>Actions update encounter HP and saved resources together. Area abilities include every eligible actor in range; enter all required saves before submitting.</p>");

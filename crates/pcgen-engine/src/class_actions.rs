@@ -70,7 +70,7 @@ impl Engine {
         let Some(entity) = self.pack().entities.iter().find(|entity| {
             entity.category == pcgen_core::EntityCategory::Feat
                 && entity.name.eq_ignore_ascii_case(name)
-                && crate::effects::ability_matches_draft(d, entity)
+                && crate::effects::ability_matches_draft(self.pack(), d, entity)
         }) else {
             return false;
         };
@@ -786,7 +786,7 @@ impl Engine {
                         .iter()
                         .find(|e| {
                             e.metadata.spell_rule == Some(*rule)
-                                && crate::effects::ability_matches_draft(draft, e)
+                                && crate::effects::ability_matches_draft(self.pack(), draft, e)
                         })
                         .ok_or("The applied metamagic feat is not possessed")?;
                     if feat.requirements.iter().any(|p| {

@@ -1045,7 +1045,7 @@ pub(crate) fn apply_effects_with_index(
     if draft_has_ability_sources(draft) {
         for (idx, e) in pack.entities.iter().enumerate() {
             if e.category.is_ability_like()
-                && ability_matches_draft(draft, e)
+                && ability_matches_draft(pack, draft, e)
                 && !unavailable_class_source(pack, draft, &e.id.key)
             {
                 state.active_abilities.insert(e.id.key.clone());
@@ -1059,7 +1059,7 @@ pub(crate) fn apply_effects_with_index(
         pack_index
             .flaw_entities
             .iter()
-            .filter(|&&idx| ability_matches_draft(draft, &pack.entities[idx]))
+            .filter(|&&idx| ability_matches_draft(pack, draft, &pack.entities[idx]))
             .count()
     };
     if flaws_count > 2 {
@@ -1604,7 +1604,7 @@ fn apply_action(
     {
         return;
     }
-    if crate::native_overrides::action_suppressed(draft, source_entity, &effect.action) {
+    if crate::native_overrides::action_suppressed(pack, draft, source_entity, &effect.action) {
         return;
     }
     match &effect.action {
@@ -1661,7 +1661,12 @@ fn apply_action(
             ..
         } => {
             for name in names {
-                if crate::native_overrides::variable_target_suppressed(draft, source_entity, name) {
+                if crate::native_overrides::variable_target_suppressed(
+                    pack,
+                    draft,
+                    source_entity,
+                    name,
+                ) {
                     continue;
                 }
                 variables.bonus(
@@ -1799,7 +1804,7 @@ fn apply_choose(
     source_entity: Option<&pcgen_core::EntityId>,
     pack: &CompiledRulePack,
 ) {
-    if crate::native_overrides::apply_native_slot_choices(draft, source_entity, |choice| {
+    if crate::native_overrides::apply_native_slot_choices(pack, draft, source_entity, |choice| {
         record_choice(state, spec, choice, source_entity);
     }) {
         return;
@@ -2006,76 +2011,107 @@ fn contains_race_predicate(predicate: &Predicate) -> bool {
     }
 }
 
-pub fn ability_matches_draft(draft: &CharacterDraft, entity: &CompiledEntity) -> bool {
-    let cleric_war = entity.category == pcgen_core::EntityCategory::Feat
+pub fn ability_matches_draft(
+    pack: &CompiledRulePack,
+    draft: &CharacterDraft,
+    entity: &CompiledEntity,
+) -> bool {
+    let is_feat = entity.category == pcgen_core::EntityCategory::Feat;
+    let cleric_war = is_feat
         && crate::cleric_war::active_grant(draft).is_some_and(|record| {
             entity.id.key == record.focus_feat
                 || record.martial_feat.as_ref() == Some(&entity.id.key)
         });
-    let familiar_alertness = entity.category == pcgen_core::EntityCategory::Feat
+    let familiar_alertness = is_feat
         && entity.name.eq_ignore_ascii_case("Alertness")
         && crate::hexblade_familiar::alertness_active(&draft.class_play, "self");
-    let knight_grant = entity.category == pcgen_core::EntityCategory::Feat
-        && (draft.level_in_class("Knight") >= 2
-            && entity.name.eq_ignore_ascii_case("Mounted Combat")
-            || draft.knight_bonus_feats.iter().any(|(level, choice)| {
-                [5, 10, 15].contains(level)
-                    && draft.level_in_class("Knight") >= *level
-                    && entity.name.eq_ignore_ascii_case(choice.feat.name())
+    let knight_grant = is_feat
+        && ((entity.name.eq_ignore_ascii_case("Mounted Combat")
+            && draft.level_in_class("Knight") > 0
+            && crate::bonus_feats::class_auto_bonus_feat_level(pack, "Knight", "Mounted Combat")
+                .is_some_and(|lvl| draft.level_in_class("Knight") >= lvl))
+            || (!draft.knight_bonus_feats.is_empty() && {
+                let knight_slots = crate::bonus_feats::knight_bonus_feat_levels(pack);
+                let knight_level = draft.level_in_class("Knight");
+                draft.knight_bonus_feats.iter().any(|(level, choice)| {
+                    knight_slots.contains(level)
+                        && knight_level >= *level
+                        && entity.name.eq_ignore_ascii_case(choice.feat.name())
+                })
             }));
-    let monk_grant = draft.monk_bonus_feats.iter().any(|(level, feat)| {
-        *level == feat.class_level()
-            && draft.level_in_class("Monk") >= *level
-            && entity.name.eq_ignore_ascii_case(feat.name())
-    });
-    let scout_grant = entity.category == pcgen_core::EntityCategory::Feat
-        && draft.scout_bonus_feats.iter().any(|(level, choice)| {
-            [4, 8, 12, 16, 20].contains(level)
-                && draft.level_in_class("Scout") >= *level
+    let monk_grant = !draft.monk_bonus_feats.is_empty() && {
+        let monk_level = draft.level_in_class("Monk");
+        draft.monk_bonus_feats.iter().any(|(level, feat)| {
+            monk_level >= *level
+                && entity.name.eq_ignore_ascii_case(feat.name())
+                && crate::bonus_feats::monk_bonus_feat_levels_for(pack, *feat).contains(level)
+        })
+    };
+    let scout_grant = is_feat && !draft.scout_bonus_feats.is_empty() && {
+        let scout_slots = crate::bonus_feats::scout_bonus_feat_levels(pack);
+        let scout_level = draft.level_in_class("Scout");
+        draft.scout_bonus_feats.iter().any(|(level, choice)| {
+            scout_slots.contains(level) && scout_level >= *level && entity.id.key == choice.feat_id
+        })
+    };
+    let hexblade_grant = is_feat && !draft.hexblade_bonus_feats.is_empty() && {
+        let hexblade_slots = crate::bonus_feats::hexblade_bonus_feat_levels(pack);
+        let hexblade_level = draft.level_in_class("Hexblade");
+        draft.hexblade_bonus_feats.iter().any(|(level, choice)| {
+            hexblade_slots.contains(level)
+                && hexblade_level >= *level
                 && entity.id.key == choice.feat_id
-        });
-    let hexblade_grant = entity.category == pcgen_core::EntityCategory::Feat
-        && draft.hexblade_bonus_feats.iter().any(|(level, choice)| {
-            [5, 10, 15, 20].contains(level)
-                && draft.level_in_class("Hexblade") >= *level
-                && entity.id.key == choice.feat_id
-        });
-    let dragon_focus = entity.category == pcgen_core::EntityCategory::Feat
+        })
+    };
+    let dragon_focus = is_feat
+        && !draft.dragon_skill_focus.is_empty()
         && entity.name.eq_ignore_ascii_case("Skill Focus")
-        && draft.dragon_skill_focus.iter().any(|(level, _)| {
-            [2, 8, 16].contains(level) && draft.level_in_class("Dragon Shaman") >= *level
-        });
-    let favored_soul_grant = draft.class_play.favored_soul_deitys_favor.is_none()
-        && entity.category == pcgen_core::EntityCategory::Feat
-        && draft
-            .class_play
-            .favored_soul_weapon_feats
-            .iter()
-            .any(|(level, record)| {
-                [3, 12].contains(level)
-                    && draft.level_in_class("Favored Soul") >= *level
-                    && entity.id.key == record.feat_id
-                    && entity.name.eq_ignore_ascii_case(if *level == 3 {
-                        "Weapon Focus"
-                    } else {
-                        "Weapon Specialization"
-                    })
-                    && !record.weapon.trim().is_empty()
-                    && !record.source.trim().is_empty()
-            });
-    let favored_soul_alternative = draft.class_play.favored_soul_deitys_favor.is_none()
-        && entity.category == pcgen_core::EntityCategory::Feat
-        && draft
-            .class_play
-            .favored_soul_alternative_feats
-            .iter()
-            .any(|(level, record)| {
-                [3, 12].contains(level)
-                    && draft.level_in_class("Favored Soul") >= *level
-                    && entity.id.key == record.acquisition.feat_id
-                    && !record.weapon.trim().is_empty()
-                    && !record.source.trim().is_empty()
-            });
+        && {
+            let dragon_slots = crate::bonus_feats::dragon_shaman_skill_focus_levels(pack);
+            let dragon_level = draft.level_in_class("Dragon Shaman");
+            draft
+                .dragon_skill_focus
+                .iter()
+                .any(|(level, _)| dragon_slots.contains(level) && dragon_level >= *level)
+        };
+    let favored_soul_grant = is_feat
+        && !draft.class_play.favored_soul_weapon_feats.is_empty()
+        && draft.class_play.favored_soul_deitys_favor.is_none()
+        && {
+            let fs_level = draft.level_in_class("Favored Soul");
+            draft
+                .class_play
+                .favored_soul_weapon_feats
+                .iter()
+                .any(|(level, record)| {
+                    fs_level >= *level
+                        && entity.id.key == record.feat_id
+                        && !record.weapon.trim().is_empty()
+                        && !record.source.trim().is_empty()
+                        && crate::bonus_feats::favored_soul_deity_weapon_feat_for_level(
+                            pack, *level,
+                        )
+                        .is_some_and(|(expected, _)| entity.name.eq_ignore_ascii_case(expected))
+                })
+        };
+    let favored_soul_alternative = is_feat
+        && !draft.class_play.favored_soul_alternative_feats.is_empty()
+        && draft.class_play.favored_soul_deitys_favor.is_none()
+        && {
+            let favored_soul_slots = crate::bonus_feats::favored_soul_deity_weapon_levels(pack);
+            let fs_level = draft.level_in_class("Favored Soul");
+            draft
+                .class_play
+                .favored_soul_alternative_feats
+                .iter()
+                .any(|(level, record)| {
+                    favored_soul_slots.contains(level)
+                        && fs_level >= *level
+                        && entity.id.key == record.acquisition.feat_id
+                        && !record.weapon.trim().is_empty()
+                        && !record.source.trim().is_empty()
+                })
+        };
     cleric_war
         || familiar_alertness
         || favored_soul_alternative
@@ -2120,7 +2156,7 @@ fn draft_has_ability_sources(draft: &CharacterDraft) -> bool {
         || !draft.knight_bonus_feats.is_empty()
         || !draft.class_play.favored_soul_weapon_feats.is_empty()
         || !draft.class_play.favored_soul_alternative_feats.is_empty()
-        || draft.level_in_class("Knight") >= 2
+        || draft.level_in_class("Knight") > 0
         || crate::cleric_war::active_grant(draft).is_some()
         || crate::hexblade_familiar::alertness_active(&draft.class_play, "self")
 }
@@ -2190,7 +2226,7 @@ fn initial_entities(
                         })
                 }
                 category if category.is_ability_like() => {
-                    has_abilities && ability_matches_draft(draft, entity)
+                    has_abilities && ability_matches_draft(pack, draft, entity)
                 }
                 _ => false,
             };

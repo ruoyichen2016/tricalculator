@@ -19,6 +19,10 @@ will = "good"
 skill_points = 2
 class_skills = ["Concentration", "Craft (Alchemy)", "Craft (Armorsmithing)", "Craft (Weaponsmithing)", "Diplomacy", "Heal", "Jump", "Knowledge (Arcana)", "Profession", "Sense Motive", "Spellcraft", "TYPE.Craft", "TYPE.Profession"]
 page = 6
+bonus_feat_tracks = [
+  { id = "favored_soul_deity_weapon_focus", name = "Favored Soul Deity's Weapon Focus", levels = [3], allowed_feats = ["Weapon Focus"] },
+  { id = "favored_soul_deity_weapon_specialization", name = "Favored Soul Deity's Weapon Specialization", levels = [12], allowed_feats = ["Weapon Specialization"] },
+]
 features = [
   { level = 1, anchor = "spells", name = "Spontaneous Divine Spellcasting", summary = "Spontaneously casts known Cleric list spells; minimum Cha = 10 + spell level and bonus slots from Cha, save DC = 10 + spell level + Wis modifier (swap 1 known spell at L4 and every even level)." },
   { level = 1, name = "Weapon and Armor Proficiency", summary = "Favored souls are proficient with all simple weapons, with light and medium armor, and with shields (except tower shields). A favored soul is alos proficient with his diety's favored weapon.  Although a favored soul is not proficient with heavy armor, wearing it does not interfere with her spellcasting.", qualification = "not_assessed", execution = "not_implemented", note = "Level and RAW description recorded; no claim of a complete combat resolver.", anchor = "proficiencies" },

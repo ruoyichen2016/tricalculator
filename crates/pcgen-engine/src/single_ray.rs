@@ -130,7 +130,7 @@ impl Engine {
             crate::ninja_ghost::invisible_ranged_terms(d, &r.defense.target)?;
         let precise = self.pack().entities.iter().any(|entity| {
             entity.name.eq_ignore_ascii_case("Precise Shot")
-                && crate::effects::ability_matches_draft(d, entity)
+                && crate::effects::ability_matches_draft(self.pack(), d, entity)
         });
         let melee_penalty = if r.target_in_melee && !precise { 4 } else { 0 };
         let kiai_bonus = crate::samurai::kiai_bonus(d);

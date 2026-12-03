@@ -146,7 +146,8 @@ impl Engine {
         crate::augment_familiar::require_duration_metamagic(&def.name, metamagic)?;
         let has = |name: &str| {
             self.pack().entities.iter().any(|e| {
-                e.name.eq_ignore_ascii_case(name) && crate::effects::ability_matches_draft(d, e)
+                e.name.eq_ignore_ascii_case(name)
+                    && crate::effects::ability_matches_draft(self.pack(), d, e)
             })
         };
         let penetration_bonus = if use_feats {

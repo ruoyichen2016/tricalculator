@@ -590,6 +590,16 @@ pub(crate) fn compile_database_with_base_loader(
                             rule.id, pool.id
                         ));
                     }
+                    let mut track_levels = pool.levels.clone();
+                    track_levels.sort_unstable();
+                    track_levels.dedup();
+                    class.bonus_feat_tracks.push(BonusFeatTrack {
+                        id: pool.id.clone(),
+                        name: pool.name.clone(),
+                        levels: track_levels,
+                        allowed_types: pool.allowed_types.clone(),
+                        allowed_feats: pool.allowed_feats.clone(),
+                    });
                     let variable = format!("NativePool_{}", pool.id);
                     let class_variable = formula_vocab::class_level_variable(&rule.key);
                     let expression = pool

@@ -508,7 +508,7 @@ pub(crate) fn blind_melee_missed(
     }
     let blind_fight = engine.pack().entities.iter().any(|entity| {
         entity.name.eq_ignore_ascii_case("Blind-Fight")
-            && crate::effects::ability_matches_draft(d, entity)
+            && crate::effects::ability_matches_draft(engine.pack(), d, entity)
     });
     let mut missed = die <= chance;
     if missed && blind_fight && visual > 0 && chance == visual {
@@ -1869,25 +1869,26 @@ impl Engine {
             && crate::targeting::distance(origin, actor) <= 30
             && self.pack().entities.iter().any(|entity| {
                 entity.name.eq_ignore_ascii_case("Point Blank Shot")
-                    && crate::effects::ability_matches_draft(d, entity)
+                    && crate::effects::ability_matches_draft(self.pack(), d, entity)
             }) {
             1
         } else {
             0
         };
-        let native_focus_matches =
+        let native_focus_matches = self.favored_soul_weapon_focus_levels().iter().any(|slot| {
             d.class_play
                 .favored_soul_weapon_feats
-                .get(&3)
+                .get(slot)
                 .is_some_and(|record| {
                     record.weapon.eq_ignore_ascii_case(&eq.name)
                         || eq
                             .proficiency
                             .as_ref()
                             .is_some_and(|name| name.eq_ignore_ascii_case(&record.weapon))
-                });
+                })
+        });
         let ranged_weapon_focus = if ranged.is_some() && native_focus_matches {
-            self.favored_soul_weapon_bonus(d, eq, 3, snap.base_attack_bonus)
+            self.favored_soul_weapon_focus_bonus(d, eq, snap.base_attack_bonus)
         } else if ranged.is_some() {
             snap.attack_bonuses
                 .get(&format!("WEAPONPROF={}.TOHIT", eq.name))
@@ -1903,7 +1904,7 @@ impl Engine {
                             })
                             && self.pack().entities.iter().any(|entity| {
                                 entity.name.eq_ignore_ascii_case("Weapon Focus")
-                                    && crate::effects::ability_matches_draft(d, entity)
+                                    && crate::effects::ability_matches_draft(self.pack(), d, entity)
                             }),
                     )
                 })
@@ -1994,7 +1995,7 @@ impl Engine {
         let ranged_penalty = if let Some(terms) = ranged {
             let precise = self.pack().entities.iter().any(|entity| {
                 entity.name.eq_ignore_ascii_case("Precise Shot")
-                    && crate::effects::ability_matches_draft(d, entity)
+                    && crate::effects::ability_matches_draft(self.pack(), d, entity)
             });
             (crate::targeting::distance(origin, actor) / terms.range_increment * 2) as i32
                 + if terms.target_in_melee && !precise {
@@ -2030,7 +2031,7 @@ impl Engine {
             + if natural.is_none() {
                 self.knight_lance_focus_bonus(d, &eq.name)
                     .max(if ranged.is_none() {
-                        self.favored_soul_weapon_bonus(d, eq, 3, snap.base_attack_bonus)
+                        self.favored_soul_weapon_focus_bonus(d, eq, snap.base_attack_bonus)
                     } else {
                         0
                     })
@@ -3268,7 +3269,7 @@ impl Engine {
                 + i64::from(smite_damage)
                 + i64::from(ascetic_bonus)
                 + i64::from(if natural.is_none() {
-                    self.favored_soul_weapon_bonus(d, eq, 12, snap.base_attack_bonus)
+                    self.favored_soul_weapon_specialization_bonus(d, eq, snap.base_attack_bonus)
                 } else {
                     0
                 })

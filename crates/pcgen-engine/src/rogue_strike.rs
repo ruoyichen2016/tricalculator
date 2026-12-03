@@ -685,7 +685,7 @@ impl Engine {
         d.level_in_class("Lurk") > 0
             && self.pack().entities.iter().any(|entity| {
                 entity.name.eq_ignore_ascii_case(name)
-                    && crate::effects::ability_matches_draft(d, entity)
+                    && crate::effects::ability_matches_draft(self.pack(), d, entity)
             })
     }
     /// Lurk Master changes available augment choices only, not class level.

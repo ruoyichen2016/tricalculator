@@ -659,7 +659,7 @@ impl Engine {
         let total = self.skill_check_total(d, "Concentration", Some(die), true)?;
         let combat_casting = self.pack().entities.iter().any(|feat| {
             feat.name.eq_ignore_ascii_case("Combat Casting")
-                && crate::effects::ability_matches_draft(d, feat)
+                && crate::effects::ability_matches_draft(self.pack(), d, feat)
         });
         total
             .checked_add(if combat_casting { 4 } else { 0 })

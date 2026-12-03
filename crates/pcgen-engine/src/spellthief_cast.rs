@@ -113,7 +113,7 @@ impl Engine {
                 .filter(|name| {
                     self.pack().entities.iter().any(|entity| {
                         entity.name.eq_ignore_ascii_case(name)
-                            && crate::effects::ability_matches_draft(d, entity)
+                            && crate::effects::ability_matches_draft(self.pack(), d, entity)
                     })
                 })
                 .count() as i32;

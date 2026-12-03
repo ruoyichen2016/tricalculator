@@ -86,7 +86,7 @@ impl Engine {
                 entity.category == pcgen_core::EntityCategory::Feat
                     && entity.id.source == "dragon344_spellthief"
                     && entity.id.key == "weaken_the_heart_(dragon_344)"
-                    && crate::effects::ability_matches_draft(d, entity)
+                    && crate::effects::ability_matches_draft(self.pack(), d, entity)
             })
     }
     pub fn queue_weaken_heart_attack(

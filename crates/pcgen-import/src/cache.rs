@@ -24,7 +24,7 @@ use std::{
     time::UNIX_EPOCH,
 };
 
-const SNAPSHOT_MAGIC: &[u8; 8] = b"GLADPK01";
+const SNAPSHOT_MAGIC: &[u8; 8] = b"GLADPK02";
 const MAX_HEADER_BYTES: usize = 16 * 1024 * 1024;
 
 static TEMP_SEQ: AtomicU64 = AtomicU64::new(1);
@@ -643,5 +643,54 @@ publisher = "Test"
         );
 
         let _ = fs::remove_dir_all(&work);
+    }
+
+    #[test]
+    fn old_snapshot_magic_version_invalidates_and_rebuilds_with_bonus_feat_tracks() {
+        let profile =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/profiles/wotc_official.toml");
+        let cache_dir = temp_dir("magic-bump");
+
+        let cold = load_or_compile_rule_source(&profile, Some(&cache_dir)).expect("cold compile");
+        assert!(!cold.cache_hit);
+        assert_eq!(
+            cold.pack
+                .bonus_feat_track_levels("Dragon Shaman", "dragon_shaman_skill_focus"),
+            &[2, 8, 16]
+        );
+        assert_eq!(
+            cold.pack.bonus_feat_track_levels("Scout", "scout_bonus"),
+            &[4, 8, 12, 16, 20]
+        );
+
+        let canonical = fs::canonicalize(&profile).unwrap();
+        let snap_path = snapshot_file_path(&cache_dir, &canonical);
+        let mut bytes = fs::read(&snap_path).unwrap();
+        assert_eq!(&bytes[0..8], b"GLADPK02");
+        // Simulate a stale pre-bump GLADPK01 snapshot on disk.
+        bytes[0..8].copy_from_slice(b"GLADPK01");
+        fs::write(&snap_path, &bytes).unwrap();
+
+        let rebuilt = load_or_compile_rule_source(&profile, Some(&cache_dir))
+            .expect("old magic must invalidate and recompile cleanly");
+        assert!(
+            !rebuilt.cache_hit,
+            "GLADPK01 snapshot must miss and trigger authoritative rebuild"
+        );
+        assert_eq!(
+            rebuilt
+                .pack
+                .bonus_feat_track_levels("Favored Soul", "favored_soul_deity_weapon_focus"),
+            &[3]
+        );
+        let warm = load_or_compile_rule_source(&profile, Some(&cache_dir))
+            .expect("warm reload after rebuild");
+        assert!(warm.cache_hit);
+        assert_eq!(
+            warm.pack.classes["Dragon Shaman"].bonus_feat_tracks,
+            cold.pack.classes["Dragon Shaman"].bonus_feat_tracks
+        );
+
+        let _ = fs::remove_dir_all(&cache_dir);
     }
 }

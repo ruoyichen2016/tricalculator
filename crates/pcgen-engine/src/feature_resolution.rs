@@ -1100,7 +1100,7 @@ impl Engine {
                 }
                 let improved = self.pack().entities.iter().any(|e| {
                     e.name.eq_ignore_ascii_case("Improved Feint")
-                        && crate::effects::ability_matches_draft(d, e)
+                        && crate::effects::ability_matches_draft(self.pack(), d, e)
                 });
                 let action = if val(&f, "feint_move_action")? == 1 {
                     if improved {

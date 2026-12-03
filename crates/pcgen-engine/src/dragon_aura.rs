@@ -343,18 +343,20 @@ impl Engine {
                     .into(),
             );
         }
-        if ![2, 8, 16].contains(&slot)
+        let slot_levels = crate::bonus_feats::dragon_shaman_skill_focus_levels(self.pack());
+        if !slot_levels.contains(&slot)
             || d.level_in_class("Dragon Shaman") < slot
             || !at_acquisition
             || d.dragon_skill_focus.contains_key(&slot)
         {
-            return Err(
-                "Choose an acquired, unused Dragon Shaman Skill Focus slot at level 2, 8 or 16"
-                    .into(),
-            );
+            return Err(format!(
+                "Choose an acquired, unused Dragon Shaman Skill Focus slot at level {}",
+                crate::bonus_feats::format_level_list(slot_levels, "or")
+            ));
         }
-        if [2, 8, 16]
-            .into_iter()
+        if slot_levels
+            .iter()
+            .copied()
             .any(|earlier| earlier < slot && !d.dragon_skill_focus.contains_key(&earlier))
         {
             return Err("Resolve earlier Dragon Shaman Skill Focus rewards before later slots; later choices cannot establish an earlier slot's eligibility".into());
@@ -381,16 +383,18 @@ impl Engine {
             })
             .ok_or("Skill Focus is absent from the active feat catalog")?;
         let effects = self.apply_effects(d);
+        let scout_slots = crate::bonus_feats::scout_bonus_feat_levels(self.pack());
         let mut focused = d
             .dragon_skill_focus
             .iter()
             .filter(|(level, _)| {
-                [2, 8, 16].contains(level) && d.level_in_class("Dragon Shaman") >= **level
+                slot_levels.contains(level) && d.level_in_class("Dragon Shaman") >= **level
             })
             .map(|(_, name)| name.to_ascii_lowercase())
             .collect::<std::collections::BTreeSet<_>>();
         for (level, record) in &d.scout_bonus_feats {
-            if d.level_in_class("Scout") >= *level
+            if scout_slots.contains(level)
+                && d.level_in_class("Scout") >= *level
                 && record.feat_name.eq_ignore_ascii_case("Skill Focus")
             {
                 if let Some(pcgen_core::tactics::ClassFeatChoice::Skill { name }) = &record.choice {

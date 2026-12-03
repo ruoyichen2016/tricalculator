@@ -614,9 +614,10 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let effects = self.apply_effects(d);
         let proficient = crossbow_proficient(&effects, kind);
+        let scout_slots = crate::bonus_feats::scout_bonus_feat_levels(self.pack());
         let rapid = proficient
             && d.scout_bonus_feats.iter().any(|(level, record)| {
-                [4, 8, 12, 16, 20].contains(level)
+                scout_slots.contains(level)
                     && d.level_in_class("Scout") >= *level
                     && record.feat_name.eq_ignore_ascii_case("Rapid Reload")
                     && record.choice
@@ -684,14 +685,15 @@ impl Engine {
             "Spring Attack",
             "Track",
         ];
-        if ![4, 8, 12, 16, 20].contains(&slot)
+        let slot_levels = crate::bonus_feats::scout_bonus_feat_levels(self.pack());
+        if !slot_levels.contains(&slot)
             || d.level_in_class("Scout") < slot
             || d.scout_bonus_feats.contains_key(&slot)
         {
-            return Err(
-                "Choose an acquired, unrecorded Scout bonus slot at level 4, 8, 12, 16 or 20"
-                    .into(),
-            );
+            return Err(format!(
+                "Choose an acquired, unrecorded Scout bonus slot at level {}",
+                crate::bonus_feats::format_level_list(slot_levels, "or")
+            ));
         }
         let feat = self
             .pack()

@@ -6,7 +6,7 @@ use super::{
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
 
-pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
+pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &Engine) {
     if d.level_in_class("Monk") > 0
         || d.level_in_class("Barbarian") > 0
         || d.level_in_class("Scout") > 0
@@ -88,39 +88,19 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         );
         out.push_str("<button>Declare Stunning Fist</button></form></details>");
         out.push_str("<details><summary>Monk bonus feats</summary><p>These class selections waive normal prerequisites and do not spend general feat slots.</p>");
-        for (level, options) in [
-            (
-                1,
-                [
-                    ("improved_grapple", "Improved Grapple"),
-                    ("stunning_fist", "Stunning Fist"),
-                ],
-            ),
-            (
-                2,
-                [
-                    ("combat_reflexes", "Combat Reflexes"),
-                    ("deflect_arrows", "Deflect Arrows"),
-                ],
-            ),
-            (
-                6,
-                [
-                    ("improved_disarm", "Improved Disarm"),
-                    ("improved_trip", "Improved Trip"),
-                ],
-            ),
-        ] {
+        for (level, options) in engine.monk_bonus_feat_tiers() {
             if d.level_in_class("Monk") < level {
                 continue;
             }
             begin(out, id, d.class_play.revision, "monk_bonus_feat");
             out.push_str(&format!("<label>Monk level {level}<select name=feat>"));
-            for (key, name) in options {
+            for feat in options {
+                let key = feat.form_key();
+                let name = feat.name();
                 let selected = d
                     .monk_bonus_feats
                     .get(&level)
-                    .is_some_and(|feat| feat.name() == name);
+                    .is_some_and(|chosen| chosen.name() == name);
                 out.push_str(&format!(
                     "<option value=\"{key}\"{}>{name}</option>",
                     if selected { " selected" } else { "" }

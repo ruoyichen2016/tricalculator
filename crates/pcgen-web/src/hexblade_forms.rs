@@ -2,7 +2,7 @@
 use super::forms::{begin, checked, input, number, value};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
-pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
+pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &Engine) {
     let level = d.level_in_class("Hexblade");
     if level == 0 {
         return;
@@ -165,7 +165,12 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             }
         }
     }
-    for slot in [5, 10, 15, 20].into_iter().filter(|slot| level >= *slot) {
+    for slot in engine
+        .hexblade_bonus_feat_levels()
+        .iter()
+        .copied()
+        .filter(|slot| level >= *slot)
+    {
         if let Some(record) = d.hexblade_bonus_feats.get(&slot) {
             out.push_str(&format!(
                 "<p>Level {slot} bonus feat: {}.</p>",

@@ -273,6 +273,15 @@ fn merge_class(classes: &mut BTreeMap<String, ClassDefinition>, class: ClassDefi
             if !class.spell_list.is_empty() {
                 existing.spell_list = class.spell_list;
             }
+            for track in class.bonus_feat_tracks {
+                if !existing
+                    .bonus_feat_tracks
+                    .iter()
+                    .any(|prior| prior.id.eq_ignore_ascii_case(&track.id))
+                {
+                    existing.bonus_feat_tracks.push(track);
+                }
+            }
         }
         None => {
             classes.insert(class.id.clone(), class);

@@ -881,7 +881,7 @@ pub(super) async fn commit(
             vec!["Ritual ended; expenditure history retained without refund.".into()]
         } else if value(&fields, "op")? == "dragon_totem_complete" {
             let mut focus = std::collections::BTreeMap::new();
-            for slot in [2, 8, 16] {
+            for &slot in engine.dragon_shaman_skill_focus_levels() {
                 if env.character.level_in_class("Dragon Shaman") >= slot {
                     focus.insert(slot, value(&fields, &format!("focus_{slot}"))?.into());
                 }

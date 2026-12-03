@@ -172,7 +172,7 @@ impl Engine {
             .iter()
             .find(|e| {
                 e.metadata.spell_rule == Some(request.apply)
-                    && crate::effects::ability_matches_draft(draft, e)
+                    && crate::effects::ability_matches_draft(self.pack(), draft, e)
             })
             .ok_or("The incantatrix does not possess the applied metamagic feat")?;
         let state = self.apply_effects(draft);

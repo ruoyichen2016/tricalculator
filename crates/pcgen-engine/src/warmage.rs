@@ -34,7 +34,7 @@ pub(crate) fn edge(
             name.eq_ignore_ascii_case("Extra Edge") || name.eq_ignore_ascii_case("extra_edge")
         }) || engine.pack().entities.iter().any(|entity| {
             entity.name.eq_ignore_ascii_case("Extra Edge")
-                && crate::effects::ability_matches_draft(d, entity)
+                && crate::effects::ability_matches_draft(engine.pack(), d, entity)
         }));
     let effective = level
         .saturating_sub(crate::necromancy::negative_levels(&d.class_play, "self").max(0) as u32);

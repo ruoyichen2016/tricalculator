@@ -183,8 +183,12 @@ impl Engine {
         slot: u32,
         feat: pcgen_core::tactics::KnightBonusFeat,
     ) -> Result<CharacterDraft, String> {
-        if ![5, 10, 15].contains(&slot) || d.level_in_class("Knight") < slot {
-            return Err("Choose an acquired Knight level 5, 10 or 15 bonus slot".into());
+        let slot_levels = crate::bonus_feats::knight_bonus_feat_levels(self.pack());
+        if !slot_levels.contains(&slot) || d.level_in_class("Knight") < slot {
+            return Err(format!(
+                "Choose an acquired Knight level {} bonus slot",
+                crate::bonus_feats::format_level_list(slot_levels, "or")
+            ));
         }
         if d.knight_bonus_feats.contains_key(&slot) {
             return Err("This acquired Knight bonus feat is already recorded".into());
@@ -252,9 +256,10 @@ impl Engine {
     }
 
     pub(crate) fn knight_lance_focus_bonus(&self, d: &CharacterDraft, weapon: &str) -> i32 {
+        let slot_levels = crate::bonus_feats::knight_bonus_feat_levels(self.pack());
         if weapon.eq_ignore_ascii_case("Lance")
             && d.knight_bonus_feats.iter().any(|(level, choice)| {
-                [5, 10, 15].contains(level)
+                slot_levels.contains(level)
                     && d.level_in_class("Knight") >= *level
                     && choice.feat == pcgen_core::tactics::KnightBonusFeat::WeaponFocusLance
             })

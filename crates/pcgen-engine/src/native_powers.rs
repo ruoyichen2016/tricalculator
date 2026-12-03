@@ -746,7 +746,7 @@ impl Engine {
         let mut passed = true;
         let has_combat_manifestation = self.pack().entities.iter().any(|entity| {
             entity.name.eq_ignore_ascii_case("Combat Manifestation")
-                && crate::effects::ability_matches_draft(d, entity)
+                && crate::effects::ability_matches_draft(self.pack(), d, entity)
         });
         for (check_index, input) in request.checks.iter().enumerate() {
             if !seen.insert(format!("{:?}", input.distraction)) {

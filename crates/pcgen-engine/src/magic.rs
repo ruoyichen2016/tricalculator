@@ -13,7 +13,7 @@ pub(crate) fn has_battle_caster(pack: &CompiledRulePack, draft: &CharacterDraft)
     !draft.abilities.is_empty()
         && pack.entities.iter().rev().any(|entity| {
             entity.name.eq_ignore_ascii_case("Battle Caster")
-                && crate::effects::ability_matches_draft(draft, entity)
+                && crate::effects::ability_matches_draft(pack, draft, entity)
         })
 }
 pub(crate) fn base_armored_casting_rank(pack: &CompiledRulePack, track: &str, level: u32) -> u32 {
@@ -918,7 +918,7 @@ impl Engine {
                 .iter()
                 .find(|e| {
                     e.metadata.spell_rule == Some(rule)
-                        && (crate::effects::ability_matches_draft(draft, e)
+                        && (crate::effects::ability_matches_draft(self.pack(), draft, e)
                             || state.active_abilities.contains(&e.id.key))
                 })
                 .ok_or_else(|| format!("Required feat is not selected: {rule:?}"))?;

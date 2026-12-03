@@ -139,7 +139,7 @@ impl Engine {
         if !self.pack().entities.iter().any(|entity| {
             entity.category == pcgen_core::EntityCategory::Feat
                 && entity.name.eq_ignore_ascii_case(feat)
-                && crate::effects::ability_matches_draft(d, entity)
+                && crate::effects::ability_matches_draft(self.pack(), d, entity)
         }) {
             return Err(
                 "Acquire the corresponding item creation feat; Imbue Item does not waive it".into(),

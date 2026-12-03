@@ -87,7 +87,7 @@ pub(crate) fn power_attack_modifiers(
     if snapshot.stats.get("STR").copied().unwrap_or(0) < 13
         || !engine.pack().entities.iter().any(|entity| {
             entity.name.eq_ignore_ascii_case("Power Attack")
-                && crate::effects::ability_matches_draft(d, entity)
+                && crate::effects::ability_matches_draft(engine.pack(), d, entity)
         })
     {
         return (penalty, 0);
@@ -230,7 +230,7 @@ impl Engine {
         }
         let feat = self.pack().entities.iter().any(|entity| {
             entity.name.eq_ignore_ascii_case("Power Attack")
-                && crate::effects::ability_matches_draft(d, entity)
+                && crate::effects::ability_matches_draft(self.pack(), d, entity)
         });
         if !feat
             || snapshot.stats.get("STR").copied().unwrap_or(0) < 13
@@ -605,7 +605,7 @@ impl Engine {
             .any(|id| id.eq_ignore_ascii_case("improved_sunder"))
             || self.pack().entities.iter().any(|entity| {
                 entity.name.eq_ignore_ascii_case("Improved Sunder")
-                    && crate::effects::ability_matches_draft(d, entity)
+                    && crate::effects::ability_matches_draft(self.pack(), d, entity)
             })
             || crate::mantle_access::acquired(d, "Destruction")
                 && crate::psionic_focus::focused(&d.class_play);
@@ -670,7 +670,7 @@ impl Engine {
             + crate::bard_greatness::attack_delta(&d.class_play, "self")
             + self
                 .knight_lance_focus_bonus(d, &weapon.name)
-                .max(self.favored_soul_weapon_bonus(d, weapon, 3, snapshot.base_attack_bonus))
+                .max(self.favored_soul_weapon_focus_bonus(d, weapon, snapshot.base_attack_bonus))
             - if proficient { 0 } else { 4 }
             - crate::combat::attack_condition_penalty(&d.class_play, "self")
             - crate::combat::prone_melee_penalty(&d.class_play, "self");
@@ -773,7 +773,7 @@ impl Engine {
             if let Some(retry) = r.concealment_retry {
                 let blind_fight = self.pack().entities.iter().any(|entity| {
                     entity.name.eq_ignore_ascii_case("Blind-Fight")
-                        && crate::effects::ability_matches_draft(d, entity)
+                        && crate::effects::ability_matches_draft(self.pack(), d, entity)
                 });
                 if !concealed || !blind_fight || !(1..=100).contains(&retry) {
                     return Err("A concealment reroll requires Blind-Fight and an actual failed melee concealment roll".into());
@@ -852,28 +852,30 @@ impl Engine {
         } else {
             0
         };
-        let damage_modifier =
-            self.favored_soul_weapon_bonus(damage_d, weapon, 12, damage_snapshot.base_attack_bonus)
-                + strength_damage
-                + power_damage
-                + setup.enhancement as i32
-                + damage_morale
-                + crate::samurai::kiai_bonus(damage_d)
-                - silver
-                + solid
-                + crate::dragon_aura::bonus(
-                    self.pack(),
-                    damage_d,
-                    "self",
-                    pcgen_core::dragon_aura::DraconicAura::Power,
-                ) as i32
-                - crate::hexblade::curse_penalty(&damage_d.class_play, "self")
-                + crate::paladin::mount_death_penalty(damage_d)
-                - if crate::combat::condition(&damage_d.class_play, "self", "sickened") {
-                    2
-                } else {
-                    0
-                };
+        let damage_modifier = self.favored_soul_weapon_specialization_bonus(
+            damage_d,
+            weapon,
+            damage_snapshot.base_attack_bonus,
+        ) + strength_damage
+            + power_damage
+            + setup.enhancement as i32
+            + damage_morale
+            + crate::samurai::kiai_bonus(damage_d)
+            - silver
+            + solid
+            + crate::dragon_aura::bonus(
+                self.pack(),
+                damage_d,
+                "self",
+                pcgen_core::dragon_aura::DraconicAura::Power,
+            ) as i32
+            - crate::hexblade::curse_penalty(&damage_d.class_play, "self")
+            + crate::paladin::mount_death_penalty(damage_d)
+            - if crate::combat::condition(&damage_d.class_play, "self", "sickened") {
+                2
+            } else {
+                0
+            };
         let rolled_damage = r.damage_dice.iter().map(|die| i64::from(*die)).sum::<i64>();
         let damage_before_hardness = if hit {
             (rolled_damage + i64::from(damage_modifier)).max(1)

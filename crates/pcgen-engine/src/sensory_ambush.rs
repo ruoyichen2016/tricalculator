@@ -139,7 +139,7 @@ impl Engine {
                 entity.category == pcgen_core::EntityCategory::Feat
                     && entity.id.source == "dragon344_spellthief"
                     && entity.id.key == key
-                    && crate::effects::ability_matches_draft(d, entity)
+                    && crate::effects::ability_matches_draft(self.pack(), d, entity)
             })
     }
     pub fn dazzling_strike_available(&self, d: &CharacterDraft) -> bool {
@@ -151,7 +151,7 @@ impl Engine {
                 || self.pack().entities.iter().any(|entity| {
                     entity.category == pcgen_core::EntityCategory::Feat
                         && entity.name.eq_ignore_ascii_case("Improved Unarmed Strike")
-                        && crate::effects::ability_matches_draft(d, entity)
+                        && crate::effects::ability_matches_draft(self.pack(), d, entity)
                 }))
     }
     fn sensory_precision(

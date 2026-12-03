@@ -2125,7 +2125,7 @@ impl Engine {
         let passed = total > opposed || total == opposed && modifier > i64::from(other);
         let improved = self.pack().entities.iter().any(|entry| {
             entry.name.eq_ignore_ascii_case("Improved Feint")
-                && crate::effects::ability_matches_draft(d, entry)
+                && crate::effects::ability_matches_draft(self.pack(), d, entry)
         });
         let best = if !spend_focus && improved && d.level_in_class("Beguiler") >= 6 {
             "swift"

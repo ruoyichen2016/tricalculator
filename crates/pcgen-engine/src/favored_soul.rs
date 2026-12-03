@@ -245,8 +245,18 @@ impl Engine {
             }
             Ok(pcgen_core::class_play::DeityFavorDurationRuling {selected:selected.into(),source:evidence.trim().into()})
         }).transpose()?;
+        let focus_level = crate::bonus_feats::favored_soul_weapon_focus_levels(self.pack())
+            .first()
+            .copied()
+            .ok_or("Favored Soul deity weapon feat track is absent from the active rules")?;
+        let spec_level = crate::bonus_feats::favored_soul_weapon_specialization_levels(self.pack())
+            .first()
+            .copied()
+            .ok_or(
+                "Favored Soul deity weapon specialization track is absent from the active rules",
+            )?;
         let class_level = d.level_in_class("Favored Soul");
-        if class_level < 3
+        if class_level < focus_level
             || d.class_play.favored_soul_deitys_favor.is_none()
             || source.trim().is_empty()
             || source.len() > 1000
@@ -256,11 +266,13 @@ impl Engine {
         if d.class_play.deity_favor_uses.contains_key(casting) {
             return Err("Deity's Favor recipients were already chosen for this casting".into());
         }
-        if targets.is_empty() || targets.len() > 1000 || class_level < 12 && targets.len() > 1 {
-            return Err(
-                "Choose one affected ally; actual Favored Soul 12 permits multiple affected allies"
-                    .into(),
-            );
+        if targets.is_empty()
+            || targets.len() > 1000
+            || class_level < spec_level && targets.len() > 1
+        {
+            return Err(format!(
+                "Choose one affected ally; actual Favored Soul {spec_level} permits multiple affected allies"
+            ));
         }
         let cast = d
             .class_play
@@ -457,8 +469,17 @@ impl Engine {
         source: &str,
         historical_confirmed: bool,
     ) -> Result<PlayResult, String> {
-        if d.level_in_class("Favored Soul") < 3 || source.trim().is_empty() || source.len() > 1000 {
-            return Err("Deity's Favor requires actual Favored Soul 3 and a source".into());
+        let focus_level = crate::bonus_feats::favored_soul_weapon_focus_levels(self.pack())
+            .first()
+            .copied()
+            .ok_or("Favored Soul deity weapon feat track is absent from the active rules")?;
+        if d.level_in_class("Favored Soul") < focus_level
+            || source.trim().is_empty()
+            || source.len() > 1000
+        {
+            return Err(format!(
+                "Deity's Favor requires actual Favored Soul {focus_level} and a source"
+            ));
         }
         if d.class_play.favored_soul_deitys_favor.is_some() {
             return Err("Deity's Favor is already selected".into());
@@ -468,33 +489,65 @@ impl Engine {
         {
             return Err("Deity's Favor replaces both deity weapon bonus slots; existing original or alternative grants require historical retraining resolution first".into());
         }
-        if d.level_in_class("Favored Soul") > 3 && !historical_confirmed {
-            return Err("Confirm this sourced replacement was selected at Favored Soul 3; this operation does not retrain later acquired feats".into());
+        if d.level_in_class("Favored Soul") > focus_level && !historical_confirmed {
+            return Err(format!(
+                "Confirm this sourced replacement was selected at Favored Soul {focus_level}; this operation does not retrain later acquired feats"
+            ));
         }
         let mut state = d.class_play.clone();
         state.favored_soul_deitys_favor = Some(source.trim().into());
         crate::feature_resolution::finish(state,true,vec![format!("Deity's Favor selected instead of both deity weapon feat grants. Deity favored-weapon proficiency remains; no temporary HP, spell or action granted. Source: {source}")])
     }
 
-    pub(crate) fn favored_soul_weapon_bonus(
+    pub(crate) fn favored_soul_weapon_focus_bonus(
         &self,
         d: &CharacterDraft,
         weapon: &pcgen_core::EquipmentDefinition,
-        at: u32,
         bab: i32,
     ) -> i32 {
-        if d.level_in_class("Favored Soul") < at || d.class_play.favored_soul_deitys_favor.is_some()
-        {
+        let levels = crate::bonus_feats::favored_soul_weapon_focus_levels(self.pack());
+        self.favored_soul_weapon_bonus_for_levels(d, weapon, levels, "Weapon Focus", false, 1, bab)
+    }
+
+    pub(crate) fn favored_soul_weapon_specialization_bonus(
+        &self,
+        d: &CharacterDraft,
+        weapon: &pcgen_core::EquipmentDefinition,
+        bab: i32,
+    ) -> i32 {
+        let levels = crate::bonus_feats::favored_soul_weapon_specialization_levels(self.pack());
+        self.favored_soul_weapon_bonus_for_levels(
+            d,
+            weapon,
+            levels,
+            "Weapon Specialization",
+            true,
+            2,
+            bab,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn favored_soul_weapon_bonus_for_levels(
+        &self,
+        d: &CharacterDraft,
+        weapon: &pcgen_core::EquipmentDefinition,
+        slot_levels: &[u32],
+        expected: &str,
+        requires_focus: bool,
+        bonus: i32,
+        bab: i32,
+    ) -> i32 {
+        if d.class_play.favored_soul_deitys_favor.is_some() || bab < 1 {
             return 0;
         }
-        let Some(record) = d.class_play.favored_soul_weapon_feats.get(&at) else {
-            return 0;
-        };
-        let expected = if at == 3 {
-            "Weapon Focus"
-        } else if at == 12 {
-            "Weapon Specialization"
-        } else {
+        let class_level = d.level_in_class("Favored Soul");
+        let Some(record) = slot_levels
+            .iter()
+            .copied()
+            .filter(|at| class_level >= *at)
+            .find_map(|at| d.class_play.favored_soul_weapon_feats.get(&at))
+        else {
             return 0;
         };
         if record.source.trim().is_empty()
@@ -523,14 +576,14 @@ impl Engine {
                 .proficiency
                 .as_ref()
                 .is_some_and(|name| effects.weapon_proficiencies.contains(&normalize(name)));
-        if !proficient || bab < 1 {
+        if !proficient {
             return 0;
         }
-        if at == 12 {
+        if requires_focus {
             let focus = self.pack().entities.iter().any(|entity| {
                 entity.category == pcgen_core::EntityCategory::Feat
                     && entity.name.eq_ignore_ascii_case("Weapon Focus")
-                    && crate::effects::ability_matches_draft(d, entity)
+                    && crate::effects::ability_matches_draft(self.pack(), d, entity)
             });
             let matched = effects
                 .choice_bindings
@@ -548,11 +601,7 @@ impl Engine {
                 return 0;
             }
         }
-        if at == 3 {
-            1
-        } else {
-            2
-        }
+        bonus
     }
 
     pub fn acquire_favored_soul_alternative_feat(
@@ -577,10 +626,13 @@ impl Engine {
                 "Deity's Favor replaces this original and alternative bonus feat slot".into(),
             );
         }
-        if ![3, 12].contains(&at)
-            || d.level_in_class("Favored Soul") < at
-            || source.trim().is_empty()
-            || source.len() > 1000
+        let deity_levels = crate::bonus_feats::favored_soul_deity_weapon_levels(self.pack());
+        let Some((original, key)) =
+            crate::bonus_feats::favored_soul_deity_weapon_feat_for_level(self.pack(), at)
+        else {
+            return Err("Choose an acquired Favored Soul deity-weapon slot and source".into());
+        };
+        if d.level_in_class("Favored Soul") < at || source.trim().is_empty() || source.len() > 1000
         {
             return Err("Choose an acquired Favored Soul deity-weapon slot and source".into());
         }
@@ -604,11 +656,6 @@ impl Engine {
             return Err("Historical alternative-feat acquisition requires its original ability, skill, BAB and feat snapshot; current later prerequisites cannot qualify it".into());
         }
         let weapon = favored_weapon(self.pack(), d)?.ok_or("Acquire Favored Soul first")?;
-        let original = if at == 3 {
-            "Weapon Focus"
-        } else {
-            "Weapon Specialization"
-        };
         let original_entity = self
             .pack()
             .entities
@@ -622,12 +669,7 @@ impl Engine {
         if !snapshot.is_available() {
             return Err(snapshot.diagnostics.join("; "));
         }
-        let key = if at == 3 {
-            "weapon_focus"
-        } else {
-            "weapon_specialization"
-        };
-        if !crate::effects::ability_matches_draft(d, original_entity)
+        if !crate::effects::ability_matches_draft(self.pack(), d, original_entity)
             || !snapshot.choice_bindings.get(key).is_some_and(|choices| {
                 choices
                     .iter()
@@ -667,16 +709,18 @@ impl Engine {
             }
             None
         };
-        if crate::effects::ability_matches_draft(d, feat) {
+        if crate::effects::ability_matches_draft(self.pack(), d, feat) {
             if !skill_focus {
                 return Err("The alternative feat is already possessed; its repeatable acquisition requires a source-specific rule".into());
             }
+            let scout_slots = crate::bonus_feats::scout_bonus_feat_levels(self.pack());
+            let dragon_slots = crate::bonus_feats::dragon_shaman_skill_focus_levels(self.pack());
             let native_prior =
                 d.class_play
                     .favored_soul_alternative_feats
                     .iter()
                     .any(|(level, record)| {
-                        [3, 12].contains(level)
+                        deity_levels.contains(level)
                             && d.level_in_class("Favored Soul") >= *level
                             && record.acquisition.feat_id == feat.id.key
                     });
@@ -684,12 +728,12 @@ impl Engine {
                 id.eq_ignore_ascii_case(&feat.id.key) || id.eq_ignore_ascii_case(&feat.name)
             });
             let other_class_prior = d.scout_bonus_feats.iter().any(|(level, record)| {
-                d.level_in_class("Scout") >= *level
+                scout_slots.contains(level)
+                    && d.level_in_class("Scout") >= *level
                     && record.feat_name.eq_ignore_ascii_case("Skill Focus")
-            }) || d
-                .dragon_skill_focus
-                .iter()
-                .any(|(level, _)| d.level_in_class("Dragon Shaman") >= *level);
+            }) || d.dragon_skill_focus.iter().any(|(level, _)| {
+                dragon_slots.contains(level) && d.level_in_class("Dragon Shaman") >= *level
+            });
             if !native_prior || general_prior || other_class_prior {
                 return Err("Mixed-source repeated Skill Focus still requires complete target provenance before another acquisition".into());
             }
@@ -764,14 +808,21 @@ impl Engine {
         if d.class_play.favored_soul_deitys_favor.is_some() {
             return Err("Deity's Favor replaces both deity weapon feat grants".into());
         }
-        if ![3, 12].contains(&at)
-            || d.level_in_class("Favored Soul") < at
-            || source.trim().is_empty()
-            || source.len() > 1000
+        let deity_levels = crate::bonus_feats::favored_soul_deity_weapon_levels(self.pack());
+        let Some((name, key)) =
+            crate::bonus_feats::favored_soul_deity_weapon_feat_for_level(self.pack(), at)
+        else {
+            return Err(format!(
+                "Choose acquired Favored Soul level {} and a source for the deity weapon feat",
+                crate::bonus_feats::format_level_list(&deity_levels, "or")
+            ));
+        };
+        if d.level_in_class("Favored Soul") < at || source.trim().is_empty() || source.len() > 1000
         {
-            return Err(
-                "Choose acquired Favored Soul level 3 or 12 and a source for the deity weapon feat",
-            )?;
+            return Err(format!(
+                "Choose acquired Favored Soul level {} and a source for the deity weapon feat",
+                crate::bonus_feats::format_level_list(&deity_levels, "or")
+            ));
         }
         if d.class_play.favored_soul_weapon_feats.contains_key(&at)
             || d.class_play
@@ -786,11 +837,6 @@ impl Engine {
             )?;
         }
         let weapon = favored_weapon(self.pack(), d)?.ok_or("Acquire Favored Soul first")?;
-        let name = if at == 3 {
-            "Weapon Focus"
-        } else {
-            "Weapon Specialization"
-        };
         let feat = self
             .pack()
             .entities
@@ -804,12 +850,7 @@ impl Engine {
         if !snapshot.is_available() {
             return Err(snapshot.diagnostics.join("; "));
         }
-        let key = if at == 3 {
-            "weapon_focus"
-        } else {
-            "weapon_specialization"
-        };
-        if crate::effects::ability_matches_draft(d, feat)
+        if crate::effects::ability_matches_draft(self.pack(), d, feat)
             && snapshot
                 .choice_bindings
                 .get(key)
@@ -817,7 +858,7 @@ impl Engine {
         {
             return Err("Resolve the existing weapon feat target before determining whether the deity weapon feat is already possessed".into());
         }
-        let already = crate::effects::ability_matches_draft(d, feat)
+        let already = crate::effects::ability_matches_draft(self.pack(), d, feat)
             && snapshot.choice_bindings.get(key).is_some_and(|choices| {
                 choices
                     .iter()

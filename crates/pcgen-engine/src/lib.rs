@@ -11,6 +11,7 @@ pub mod bard;
 pub mod bard_freedom;
 pub mod bard_greatness;
 pub mod bard_heroics;
+pub mod bonus_feats;
 mod companion_feats;
 mod companion_scene;
 mod concentration;

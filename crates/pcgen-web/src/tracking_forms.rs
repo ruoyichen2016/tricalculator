@@ -34,7 +34,7 @@ fn spelleater_consumption_controls(out: &mut String, d: &CharacterDraft, spell_l
     }
 }
 
-pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
+pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &Engine) {
     if d.level_in_class("Cleric") > 0 {
         if d.domains
             .iter()
@@ -1226,8 +1226,18 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         }
         out.push_str("</details>");
     }
-    if d.level_in_class("Favored Soul") >= 3 || !d.class_play.favored_soul_weapon_feats.is_empty() {
-        out.push_str("<details><summary>Favored Soul deity weapon feats</summary><p>Class levels 3 and 12 grant Weapon Focus and Weapon Specialization for the actual deity favored weapon. Already possessing the matching feat permits the conditional alternative branch below. It supports the current acquisition frame, untargeted feats and Skill Focus with a catalog skill. Repeated native Skill Focus can select different skills. Mixed-source targeted acquisitions, other targets and historical alternatives remain incomplete.</p>");
+    let deity_weapon_levels = engine.favored_soul_deity_weapon_levels();
+    let min_deity_weapon_level = deity_weapon_levels.first().copied();
+    if min_deity_weapon_level.is_some_and(|min| d.level_in_class("Favored Soul") >= min)
+        || !d.class_play.favored_soul_weapon_feats.is_empty()
+        || !d.class_play.favored_soul_alternative_feats.is_empty()
+    {
+        let levels_and = pcgen_engine::bonus_feats::format_level_list(&deity_weapon_levels, "and");
+        let levels_or = pcgen_engine::bonus_feats::format_level_list(&deity_weapon_levels, "or");
+        let default_level = min_deity_weapon_level
+            .map(|level| level.to_string())
+            .unwrap_or_default();
+        out.push_str(&format!("<details><summary>Favored Soul deity weapon feats</summary><p>Class levels {levels_and} grant Weapon Focus and Weapon Specialization for the actual deity favored weapon. Already possessing the matching feat permits the conditional alternative branch below. It supports the current acquisition frame, untargeted feats and Skill Focus with a catalog skill. Repeated native Skill Focus can select different skills. Mixed-source targeted acquisitions, other targets and historical alternatives remain incomplete.</p>"));
         for (level, record) in &d.class_play.favored_soul_weapon_feats {
             out.push_str(&format!(
                 "<p>Class level {level}: {} ({}). Source: {}</p>",
@@ -1239,9 +1249,9 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         begin(out, id, d.class_play.revision, "favored_soul_weapon_feat");
         input(
             out,
-            "Acquisition class level (3 or 12)",
+            &format!("Acquisition class level ({levels_or})"),
             "acquisition_level",
-            "3",
+            &default_level,
             "number",
         );
         input(
@@ -1278,9 +1288,9 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         );
         input(
             out,
-            "Current acquisition class level (3 or 12)",
+            &format!("Current acquisition class level ({levels_or})"),
             "acquisition_level",
-            "3",
+            &default_level,
             "number",
         );
         input(
@@ -3492,7 +3502,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     super::favored_spirits_forms::render(out, id, d);
     super::paladin_detection_forms::render(out, id, d);
     super::samurai_forms::render(out, id, d);
-    super::hexblade_forms::render(out, id, d);
+    super::hexblade_forms::render(out, id, d, engine);
     super::spirit_shaman_forms::render(out, id, d);
     super::spirit_detection_forms::render(out, id, d);
     super::spirit_blessing_forms::render(out, id, d);
@@ -3754,7 +3764,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         );
         out.push_str("<button>Resolve source-spell distraction</button></form></details>");
     }
-    render_terrain(out, id, d);
+    render_terrain(out, id, d, engine);
     if d.choices
         .get("Dragon Shaman.Totem")
         .is_some_and(|totem| totem.eq_ignore_ascii_case("Blue"))
@@ -4241,7 +4251,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             );
             out.push_str("<button>Record this ritual day's expenditure</button></form>");
             begin(out, id, d.class_play.revision, "dragon_totem_complete");
-            for slot in [2, 8, 16] {
+            for &slot in engine.dragon_shaman_skill_focus_levels() {
                 if d.level_in_class("Dragon Shaman") >= slot {
                     input(
                         out,
@@ -4385,7 +4395,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             out.push_str("</details>");
         }
         out.push_str("<details><summary>Dragon Shaman Skill Focus</summary>");
-        for slot in [2, 8, 16] {
+        for &slot in engine.dragon_shaman_skill_focus_levels() {
             if d.level_in_class("Dragon Shaman") < slot {
                 continue;
             }
@@ -5160,7 +5170,7 @@ pub(super) fn execute(
     })
 }
 
-fn render_terrain(out: &mut String, id: &str, d: &CharacterDraft) {
+fn render_terrain(out: &mut String, id: &str, d: &CharacterDraft, engine: &Engine) {
     out.push_str("<details><summary>Next native melee attack: flanking</summary><p>One attack only, including melee touch and a miss. Declare a qualifying flank after resolving the partner's threat, opposite-side geometry and Improved Uncanny Dodge or other anti-flanking rules. This does not queue Sneak Attack damage.</p>");
     begin(out, id, d.class_play.revision, "native_melee_flank");
     input(out, "Flanked target actor ID", "target", "", "text");
@@ -7891,7 +7901,7 @@ fn render_terrain(out: &mut String, id: &str, d: &CharacterDraft) {
         begin(out, id, d.class_play.revision, "scout_crossbow_reload");
         out.push_str("<label>Crossbow type<select name=crossbow><option value=hand>Hand</option><option value=light>Light</option><option value=heavy>Heavy</option></select></label><button>Determine reload action</button></form></details>");
         out.push_str("<details><summary>Scout bonus feats</summary><p>Use one acquired class slot. Normal prerequisites apply. Skill Focus requires a skill target; Rapid Reload requires hand, light or heavy crossbow. Other unresolved choices are rejected.</p>");
-        for slot in [4, 8, 12, 16, 20] {
+        for &slot in engine.scout_bonus_feat_levels() {
             if d.level_in_class("Scout") < slot {
                 continue;
             }

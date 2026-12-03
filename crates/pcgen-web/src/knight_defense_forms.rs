@@ -2,7 +2,7 @@
 use super::forms::{begin, checked, input, number, value};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
-pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
+pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &Engine) {
     if d.level_in_class("Knight") == 0 {
         return;
     }
@@ -154,9 +154,13 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         );
         out.push_str("<p>External ability consequences remain in the external tracker. Successful retries mark this record ended; synchronize those consequences separately. Include source-specific conditional save bonuses in the scene defense facts.</p><button>Record external effect for a later retry</button></form></details>");
     }
-    if d.level_in_class("Knight") >= 5 {
+    let knight_slots = engine.knight_bonus_feat_levels();
+    if knight_slots
+        .iter()
+        .any(|&slot| d.level_in_class("Knight") >= slot)
+    {
         out.push_str("<details><summary>Knight bonus feats</summary><p>Class slots have a restricted list and retain normal feat prerequisites.</p>");
-        for slot in [5, 10, 15] {
+        for &slot in knight_slots {
             if d.level_in_class("Knight") < slot {
                 continue;
             }

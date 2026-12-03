@@ -122,13 +122,15 @@ impl Engine {
         name: &str,
         school: Option<&str>,
     ) -> Result<CharacterDraft, String> {
-        if ![5, 10, 15, 20].contains(&slot)
+        let slot_levels = crate::bonus_feats::hexblade_bonus_feat_levels(self.pack());
+        if !slot_levels.contains(&slot)
             || d.level_in_class("Hexblade") < slot
             || d.hexblade_bonus_feats.contains_key(&slot)
         {
-            return Err(
-                "Choose an acquired unspent Hexblade bonus feat slot at 5, 10, 15 or 20".into(),
-            );
+            return Err(format!(
+                "Choose an acquired unspent Hexblade bonus feat slot at {}",
+                crate::bonus_feats::format_level_list(slot_levels, "or")
+            ));
         }
         if d.build_history.is_some() {
             return Err("Historical Hexblade bonus feats need an ordered acquisition path".into());
@@ -181,7 +183,7 @@ impl Engine {
             id.eq_ignore_ascii_case(&feat.id.key) || id.eq_ignore_ascii_case(&feat.name)
         });
         if (snapshot.active_abilities.contains(&feat.id.key)
-            || crate::effects::ability_matches_draft(d, feat))
+            || crate::effects::ability_matches_draft(self.pack(), d, feat))
             && (!targeted || !native_same || general_same)
         {
             return Err("The feat is already active from another source; mixed targeted acquisition needs its own binding path".into());
@@ -207,7 +209,8 @@ impl Engine {
                 return Err("Greater Spell Focus requires a school".into());
             };
             let native = d.hexblade_bonus_feats.iter().any(|(slot, record)| {
-                d.level_in_class("Hexblade") >= *slot
+                slot_levels.contains(slot)
+                    && d.level_in_class("Hexblade") >= *slot
                     && record.feat_name.eq_ignore_ascii_case("Spell Focus")
                     && record.choice == choice
             });
