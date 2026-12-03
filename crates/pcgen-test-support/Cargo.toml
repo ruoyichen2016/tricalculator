@@ -1,0 +1,21 @@
+[package]
+name = "pcgen-test-support"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Internal feature-gated test fixtures and helpers shared across workspace integration suites."
+
+[features]
+default = []
+import = ["dep:pcgen-import"]
+engine = ["import", "dep:pcgen-engine"]
+
+[dependencies]
+pcgen-core = { path = "../pcgen-core" }
+pcgen-ir = { path = "../pcgen-ir" }
+pcgen-import = { path = "../pcgen-import", optional = true }
+pcgen-engine = { path = "../pcgen-engine", optional = true }
+
+[lints]
+workspace = true

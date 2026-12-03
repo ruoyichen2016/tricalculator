@@ -13,5 +13,8 @@ pcgen-formula = { path = "../pcgen-formula" }
 serde_json.workspace = true
 indexmap.workspace = true
 
+[dev-dependencies]
+pcgen-test-support = { path = "../pcgen-test-support" }
+
 [lints]
 workspace = true

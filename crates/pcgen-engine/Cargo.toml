@@ -19,6 +19,7 @@ pcgen-import = { path = "../pcgen-import" }
 # layering check reads the production tree, and production code must not
 # reach for the PCGen translator.
 pcgen-ir = { path = "../pcgen-ir" }
+pcgen-test-support = { path = "../pcgen-test-support", features = ["engine"] }
 
 [lints]
 workspace = true

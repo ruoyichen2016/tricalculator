@@ -472,6 +472,7 @@ dependencies = [
  "pcgen-formula",
  "pcgen-import",
  "pcgen-ir",
+ "pcgen-test-support",
  "serde",
  "serde_json",
  "thiserror",
@@ -493,6 +494,7 @@ dependencies = [
  "pcgen-core",
  "pcgen-formula",
  "pcgen-ir",
+ "pcgen-test-support",
  "postcard",
  "rmp-serde",
  "serde",
@@ -508,6 +510,7 @@ dependencies = [
  "indexmap",
  "pcgen-core",
  "pcgen-formula",
+ "pcgen-test-support",
  "serde",
  "serde_json",
  "thiserror",
@@ -520,6 +523,16 @@ dependencies = [
  "pcgen-core",
  "pcgen-engine",
  "serde_json",
+]
+
+[[package]]
+name = "pcgen-test-support"
+version = "0.1.0"
+dependencies = [
+ "pcgen-core",
+ "pcgen-engine",
+ "pcgen-import",
+ "pcgen-ir",
 ]
 
 [[package]]

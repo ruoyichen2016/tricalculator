@@ -11,6 +11,7 @@ members = [
     "crates/pcgen-cli",
     "crates/pcgen-transpile",
     "crates/pcgen-web",
+    "crates/pcgen-test-support",
 ]
 
 # A dev build was 15 GiB, and 92% of that was DWARF.  Measured, from clean:
