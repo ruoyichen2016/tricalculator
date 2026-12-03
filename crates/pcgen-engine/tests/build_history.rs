@@ -2,20 +2,22 @@ use pcgen_core::{
     actions::*, build::*, magic::CastRequest, AdvancementFrame, AdvancementLane, DraftSpell,
 };
 use pcgen_engine::{CharacterDraft, Engine};
-use std::{collections::BTreeMap, path::Path};
-#[test]
-#[cfg_attr(
-    not(pcgen_testdata),
-    ignore = "requires ../raw/pcgen-master PCGen data"
-)]
-fn chronology_projection_and_atomic_operation_boundaries() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let e = Engine::new(
-        pcgen_import::native::compile_database(
-            &root.join("data/rules/rainbow-warweaver.rules.json"),
+use std::{collections::BTreeMap, path::Path, sync::OnceLock};
+
+fn wotc_engine() -> &'static Engine {
+    static E: OnceLock<Engine> = OnceLock::new();
+    E.get_or_init(|| {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        Engine::new(
+            pcgen_import::compile_toml_source(&root.join("data/profiles/wotc_official.toml"))
+                .unwrap(),
         )
-        .unwrap(),
-    );
+    })
+}
+
+#[test]
+fn chronology_projection_and_atomic_operation_boundaries() {
+    let e = wotc_engine();
     let mut d = CharacterDraft {
         stats: BTreeMap::from([("CHA".into(), 30), ("INT".into(), 30)]),
         ..Default::default()
@@ -251,18 +253,8 @@ fn chronology_projection_and_atomic_operation_boundaries() {
 }
 
 #[test]
-#[cfg_attr(
-    not(pcgen_testdata),
-    ignore = "requires ../raw/pcgen-master PCGen data"
-)]
 fn gestalt_npc_dual_prestige_generates_npc_tag_and_preserves_evaluation() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let e = Engine::new(
-        pcgen_import::native::compile_database(
-            &root.join("data/rules/rainbow-warweaver.rules.json"),
-        )
-        .unwrap(),
-    );
+    let e = wotc_engine();
     let mut d = CharacterDraft {
         alignment: "LG".into(),
         stats: BTreeMap::from([

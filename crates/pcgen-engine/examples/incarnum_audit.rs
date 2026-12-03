@@ -4,9 +4,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let case: IncarnumCase = serde_json::from_str(&std::fs::read_to_string(
         root.join("tests/fixtures/forum-builds/warforged-umbral.json"),
     )?)?;
-    let pack = pcgen_import::native::compile_database(
-        &root.join("data/rules/rainbow-warweaver.rules.json"),
-    )?;
+    let pack = pcgen_import::compile_toml_source(&root.join("data/profiles/wotc_official.toml"))?;
     println!(
         "{}",
         serde_json::to_string_pretty(&Engine::new(pack).audit_incarnum_case(&case))?

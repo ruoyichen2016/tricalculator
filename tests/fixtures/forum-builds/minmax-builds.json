@@ -632,16 +632,16 @@
       "Psychic Warrior",
       "Psychic Warrior",
       "Psychic Warrior",
-      "Slayer",
-      "Slayer",
-      "Slayer",
-      "Slayer",
-      "Slayer",
-      "Slayer",
-      "Slayer",
-      "Slayer",
-      "Slayer",
-      "Slayer",
+      "Illithid Slayer",
+      "Illithid Slayer",
+      "Illithid Slayer",
+      "Illithid Slayer",
+      "Illithid Slayer",
+      "Illithid Slayer",
+      "Illithid Slayer",
+      "Illithid Slayer",
+      "Illithid Slayer",
+      "Illithid Slayer",
       "Psychic Warrior",
       "Psychic Warrior",
       "Psychic Warrior",
@@ -842,9 +842,9 @@
       "Rainbow Servant",
       "Rainbow Servant",
       "Rainbow Servant",
-      "Rainbow Servant",
-      "Rainbow Servant",
       "Sacred Exorcist",
+      "Rainbow Servant",
+      "Rainbow Servant",
       "Abjurant Champion",
       "Abjurant Champion",
       "Abjurant Champion"
@@ -1275,8 +1275,8 @@
       "Chameleon",
       "Factotum",
       "Factotum",
-      "Factotum",
       "Warblade",
+      "Factotum",
       "Warblade"
     ],
     "feats": [
@@ -1476,7 +1476,10 @@
         18,
         "Linked Power"
       ]
-    ]
+    ],
+    "choices": {
+      "Psion.Discipline": "Seer"
+    }
   },
   "swiftblade-gish": {
     "id": "swiftblade-gish",
@@ -1703,10 +1706,6 @@
     ],
     "feats": [
       [
-        1,
-        "Eldritch Glaive"
-      ],
-      [
         12,
         "Mindsight"
       ],
@@ -1908,11 +1907,11 @@
       "Soulbow",
       "Soulbow",
       "Soulbow",
-      "Slayer",
-      "Slayer",
-      "Slayer",
-      "Slayer",
-      "Slayer"
+      "Illithid Slayer",
+      "Illithid Slayer",
+      "Illithid Slayer",
+      "Illithid Slayer",
+      "Illithid Slayer"
     ],
     "feats": [
       [
@@ -2381,7 +2380,10 @@
         12,
         "Practiced Manifester (Psion)"
       ]
-    ]
+    ],
+    "choices": {
+      "Psion.Discipline": "Telepath"
+    }
   },
   "diplomancer-aura-king": {
     "id": "diplomancer-aura-king",
@@ -2434,7 +2436,10 @@
         12,
         "Double Draconic Aura"
       ]
-    ]
+    ],
+    "choices": {
+      "Dragon Shaman.Totem": "Bronze"
+    }
   },
   "sublime-fochlucan-lyrist": {
     "id": "sublime-fochlucan-lyrist",
@@ -2464,9 +2469,9 @@
     "active_states": [],
     "spells": [],
     "levels": [
-      "Rogue",
-      "Rogue",
       "Bard",
+      "Rogue",
+      "Rogue",
       "Bard",
       "Druid",
       "Druid",
@@ -2826,10 +2831,6 @@
       "Legacy Champion"
     ],
     "feats": [
-      [
-        3,
-        "Eldritch Glaive"
-      ],
       [
         12,
         "Quicken Spell-Like Ability"
@@ -3367,7 +3368,7 @@
       ],
       [
         15,
-        "Shadowblade"
+        "Shadow Blade"
       ],
       [
         18,
@@ -3497,10 +3498,10 @@
     "active_states": [],
     "spells": [],
     "levels": [
-      "Wizard",
-      "Wizard",
-      "Wizard",
       "Cleric",
+      "Wizard",
+      "Wizard",
+      "Wizard",
       "Cleric",
       "Cleric",
       "Geomancer",
@@ -3620,7 +3621,10 @@
         18,
         "Expanded Knowledge"
       ]
-    ]
+    ],
+    "choices": {
+      "Psion.Discipline": "Telepath"
+    }
   },
   "arcane-hierophant-theurge": {
     "id": "arcane-hierophant-theurge",
@@ -4872,7 +4876,10 @@
           "ranks": 1
         }
       }
-    ]
+    ],
+    "choices": {
+      "Psion.Discipline": "Shaper"
+    }
   },
   "warmind-sweeping-slayer": {
     "id": "warmind-sweeping-slayer",
@@ -4913,10 +4920,10 @@
       "War Mind",
       "War Mind",
       "War Mind",
-      "Slayer",
-      "Slayer",
-      "Slayer",
-      "Slayer"
+      "Illithid Slayer",
+      "Illithid Slayer",
+      "Illithid Slayer",
+      "Illithid Slayer"
     ],
     "feats": [
       [
@@ -10508,7 +10515,10 @@
           "ranks": 1
         }
       }
-    ]
+    ],
+    "choices": {
+      "Psion.Discipline": "Shaper"
+    }
   },
   "quori-mindhunter-ectopic": {
     "id": "quori-mindhunter-ectopic",
@@ -10715,7 +10725,10 @@
           "ranks": 1
         }
       }
-    ]
+    ],
+    "choices": {
+      "Psion.Discipline": "Shaper"
+    }
   },
   "mindspy-master-inquisitive": {
     "id": "mindspy-master-inquisitive",

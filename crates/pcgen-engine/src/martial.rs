@@ -20,6 +20,14 @@ pub struct Track {
     pub known: BTreeSet<String>,
     pub stances: BTreeSet<String>,
 }
+fn find_maneuver<'a>(pack: &'a pcgen_core::CompiledRulePack, name: &str) -> Option<&'a Maneuver> {
+    pack.maneuvers.get(name).or_else(|| {
+        pack.maneuvers
+            .iter()
+            .find(|(k, m)| k.eq_ignore_ascii_case(name) || m.name.eq_ignore_ascii_case(name))
+            .map(|(_, m)| m)
+    })
+}
 fn levels(d: &CharacterDraft, through: u32) -> BTreeMap<String, u32> {
     let mut result = BTreeMap::new();
     for frame in d
@@ -119,11 +127,7 @@ impl Engine {
                 let row = rule
                     .at_level(lane.class_level)
                     .ok_or("Missing martial class row")?;
-                let m = self
-                    .pack
-                    .maneuvers
-                    .get(&a.maneuver)
-                    .ok_or("Unknown maneuver")?;
+                let m = find_maneuver(&self.pack, &a.maneuver).ok_or("Unknown maneuver")?;
                 if !rule.disciplines.contains(&m.discipline) {
                     return Err("Discipline not offered by acquisition source".into());
                 }
@@ -148,10 +152,7 @@ impl Engine {
                     .collect::<BTreeSet<_>>()
                     .iter()
                     .filter(|n| {
-                        self.pack
-                            .maneuvers
-                            .get(**n)
-                            .is_some_and(|p| p.discipline == m.discipline)
+                        find_maneuver(&self.pack, n).is_some_and(|p| p.discipline == m.discipline)
                     })
                     .count();
                 if count < m.prerequisite_count as usize {
@@ -393,17 +394,14 @@ impl Engine {
         };
         let dex = (d.stats.get("DEX").copied().unwrap_or(10) - 10).div_euclid(2);
         let strength = (d.stats.get("STR").copied().unwrap_or(10) - 10).div_euclid(2);
-        let shadow_stance = self
-            .pack
-            .maneuvers
-            .get(&p.stance)
-            .is_some_and(|s| s.discipline == "Shadow Hand");
+        let shadow_stance =
+            find_maneuver(&self.pack, &p.stance).is_some_and(|s| s.discipline == "Shadow Hand");
         let discipline = if shadow_stance {
             3
         } else if audit.tracks.values().any(|t| {
-            t.known
-                .iter()
-                .any(|n| self.pack.maneuvers[n].discipline == "Shadow Hand")
+            t.known.iter().any(|n| {
+                find_maneuver(&self.pack, n).is_some_and(|m| m.discipline == "Shadow Hand")
+            })
         }) {
             1
         } else {
@@ -496,11 +494,7 @@ impl Engine {
                         Ok(1)
                     }
                     MartialAction::Initiate { track, maneuver } => {
-                        let m = self
-                            .pack
-                            .maneuvers
-                            .get(maneuver)
-                            .ok_or("Unknown maneuver")?;
+                        let m = find_maneuver(&self.pack, maneuver).ok_or("Unknown maneuver")?;
                         if !p.readied.get(track).is_some_and(|s| s.contains(maneuver))
                             || expended.contains(&(track.clone(), maneuver.clone()))
                         {
@@ -575,10 +569,7 @@ impl Engine {
                             (d.stats.get("STR").copied().unwrap_or(10) - 10).div_euclid(2);
                         let dex_mod =
                             (d.stats.get("DEX").copied().unwrap_or(10) - 10).div_euclid(2);
-                        let shadow = self
-                            .pack
-                            .maneuvers
-                            .get(&p.stance)
+                        let shadow = find_maneuver(&self.pack, &p.stance)
                             .is_some_and(|s| s.discipline == "Shadow Hand");
                         let sneak = p.stance == "Assassin's Stance"
                             && (p.denied_dex || p.flanking)

@@ -4,8 +4,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let case: JokerCase = serde_json::from_str(&std::fs::read_to_string(
         root.join("tests/fixtures/forum-builds/joker.json"),
     )?)?;
-    let engine = Engine::new(pcgen_import::native::compile_database(
-        &root.join("data/rules/rainbow-warweaver.rules.json"),
+    let engine = Engine::new(pcgen_import::compile_toml_source(
+        &root.join("data/profiles/wotc_official.toml"),
     )?);
     println!(
         "{}",

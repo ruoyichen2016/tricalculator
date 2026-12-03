@@ -23,17 +23,10 @@ fn character(class: &str, levels: u32) -> CharacterDraft {
     d
 }
 #[test]
-#[cfg_attr(
-    not(pcgen_testdata),
-    ignore = "requires ../raw/pcgen-master PCGen data"
-)]
 fn all_class_levels_before_joker_extremes() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let e = Engine::new(
-        pcgen_import::native::compile_database(
-            &root.join("data/rules/rainbow-warweaver.rules.json"),
-        )
-        .unwrap(),
+        pcgen_import::compile_toml_source(&root.join("data/profiles/wotc_official.toml")).unwrap(),
     );
     for (class, max, advanced) in [
         ("Favored Soul", 20, 0),

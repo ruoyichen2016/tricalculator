@@ -316,6 +316,8 @@ pub(crate) fn dc_bonus(
 }
 
 pub fn item_templates() -> Result<std::collections::BTreeMap<String, TriggerItem>, String> {
-    serde_json::from_str(include_str!("../../../data/rules/spell-trigger-items.json"))
-        .map_err(|e| e.to_string())
+    serde_json::from_str(include_str!(
+        "../../../data/books/dmg/spell_trigger_items.json"
+    ))
+    .map_err(|e| e.to_string())
 }

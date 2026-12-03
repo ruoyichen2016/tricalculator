@@ -2008,60 +2008,68 @@ impl Engine {
                         }
                     }
                 }
-                match self.deity(deity) {
-                    Some(definition) => {
-                        if definition.valid_for_deity == Some(false) {
-                            diagnostics
-                                .push(format!("deity `{deity}` is not valid for deity selection"));
-                        }
-                        if definition.valid_for_follower == Some(false) {
-                            diagnostics.push(format!("deity `{deity}` is not valid for followers"));
-                        }
-                        let catalog: Vec<String> = if draft.deity_domains.is_empty() {
-                            definition.domains.clone()
-                        } else {
-                            draft.deity_domains.clone()
-                        };
-                        for domain in &track.domains {
-                            if !catalog.is_empty()
-                                && !catalog.iter().any(|known| {
-                                    known.eq_ignore_ascii_case(domain)
-                                        || known.eq_ignore_ascii_case("ANY")
+                if deity.eq_ignore_ascii_case("none") {
+                    // PCGen / divine-philosophy sentinel: no patron deity.
+                } else {
+                    match self.deity(deity) {
+                        Some(definition) => {
+                            if definition.valid_for_deity == Some(false) {
+                                diagnostics.push(format!(
+                                    "deity `{deity}` is not valid for deity selection"
+                                ));
+                            }
+                            if definition.valid_for_follower == Some(false) {
+                                diagnostics
+                                    .push(format!("deity `{deity}` is not valid for followers"));
+                            }
+                            let catalog: Vec<String> = if draft.deity_domains.is_empty() {
+                                definition.domains.clone()
+                            } else {
+                                draft.deity_domains.clone()
+                            };
+                            for domain in &track.domains {
+                                if !catalog.is_empty()
+                                    && !catalog.iter().any(|known| {
+                                        known.eq_ignore_ascii_case(domain)
+                                            || known.eq_ignore_ascii_case("ANY")
+                                    })
+                                {
+                                    diagnostics.push(format!(
+                                        "domain `{domain}` is not granted by deity `{deity}`"
+                                    ));
+                                }
+                            }
+                            if let Some(alignment) = &definition.alignment {
+                                if !track.class_id.eq_ignore_ascii_case("Favored Soul")
+                                    && !alignment.eq_ignore_ascii_case(&draft.alignment)
+                                {
+                                    diagnostics.push(format!(
+                                        "deity `{deity}` alignment `{alignment}` does not match character alignment `{}`",
+                                        draft.alignment
+                                    ));
+                                }
+                            }
+                            if let Some(weapon) =
+                                definition.favored_weapon.as_ref().filter(|weapon| {
+                                    !track.class_id.eq_ignore_ascii_case("Favored Soul")
+                                        && !weapon.eq_ignore_ascii_case("ANY")
                                 })
                             {
-                                diagnostics.push(format!(
-                                    "domain `{domain}` is not granted by deity `{deity}`"
-                                ));
+                                let has_weapon = draft.equipment.iter().any(|item| {
+                                    item.eq_ignore_ascii_case(weapon)
+                                        || item
+                                            .to_ascii_lowercase()
+                                            .contains(&weapon.to_ascii_lowercase())
+                                });
+                                if !has_weapon {
+                                    diagnostics.push(format!(
+                                        "deity `{deity}` favored weapon `{weapon}` is not equipped"
+                                    ));
+                                }
                             }
                         }
-                        if let Some(alignment) = &definition.alignment {
-                            if !track.class_id.eq_ignore_ascii_case("Favored Soul")
-                                && !alignment.eq_ignore_ascii_case(&draft.alignment)
-                            {
-                                diagnostics.push(format!(
-                                    "deity `{deity}` alignment `{alignment}` does not match character alignment `{}`",
-                                    draft.alignment
-                                ));
-                            }
-                        }
-                        if let Some(weapon) = definition.favored_weapon.as_ref().filter(|weapon| {
-                            !track.class_id.eq_ignore_ascii_case("Favored Soul")
-                                && !weapon.eq_ignore_ascii_case("ANY")
-                        }) {
-                            let has_weapon = draft.equipment.iter().any(|item| {
-                                item.eq_ignore_ascii_case(weapon)
-                                    || item
-                                        .to_ascii_lowercase()
-                                        .contains(&weapon.to_ascii_lowercase())
-                            });
-                            if !has_weapon {
-                                diagnostics.push(format!(
-                                    "deity `{deity}` favored weapon `{weapon}` is not equipped"
-                                ));
-                            }
-                        }
+                        None => diagnostics.push(format!("unknown deity `{deity}`")),
                     }
-                    None => diagnostics.push(format!("unknown deity `{deity}`")),
                 }
             }
             for domain in &track.domains {
@@ -4074,6 +4082,10 @@ fn entity_is_active_for_traits(
         pcgen_core::EntityCategory::Template => effect_state.templates.iter().any(|template| {
             normalized_name(template) == normalized_name(&entity.id.key)
                 || normalized_name(template) == normalized_name(&entity.name)
+        }),
+        pcgen_core::EntityCategory::Class => class_levels.iter().any(|class_level| {
+            normalized_name(&class_level.class_id) == normalized_name(&entity.id.key)
+                || normalized_name(&class_level.class_id) == normalized_name(&entity.name)
         }),
         pcgen_core::EntityCategory::ClassLevel => {
             entity

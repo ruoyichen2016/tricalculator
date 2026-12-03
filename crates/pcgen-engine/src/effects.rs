@@ -926,6 +926,9 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
         }
     }
     let mut domains = BTreeSet::new();
+    if draft.level_in_class("Cleric") == 0 || crate::cleric_faith::active(draft) {
+        domains.extend(draft.domains.iter().map(|domain| normalized(domain)));
+    }
     for frame in &draft.advancement {
         for lane in &frame.lanes {
             if lane.class_id.eq_ignore_ascii_case("Cleric") && !crate::cleric_faith::active(draft) {
@@ -1121,6 +1124,21 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
             .count() as i32,
     );
     state.variables.insert(
+        "FontOfInspirationSelections".into(),
+        draft
+            .abilities
+            .iter()
+            .filter(|(category, name)| {
+                category.eq_ignore_ascii_case("FEAT")
+                    && (name
+                        .split_once(" (")
+                        .map_or(name.as_str(), |(base, _)| base)
+                        .eq_ignore_ascii_case("Font of Inspiration")
+                        || name.eq_ignore_ascii_case("font_of_inspiration"))
+            })
+            .count() as i32,
+    );
+    state.variables.insert(
         pcgen_core::formula_vocab::HIT_DICE.to_string(),
         state.hit_dice as i32,
     );
@@ -1190,10 +1208,41 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
         },
     );
     for entry in crate::engine::effective_class_levels(pack, draft) {
+        let lvl = entry.level as i32;
         state.variables.insert(
             pcgen_core::formula_vocab::class_level_variable(&entry.class_id),
-            entry.level as i32,
+            lvl,
         );
+        // Also expose plain snake_case and apostrophe-free class-level aliases
+        // used by authored RAW TOML formulas (e.g. `ClassLevel_frost_mage`,
+        // `ClassLevel_psychic_warrior`, `ClassLevel_natures_20warrior`).
+        let snake: String = entry
+            .class_id
+            .trim()
+            .chars()
+            .filter(|c| *c != '\'')
+            .map(|c| {
+                if c.is_ascii_alphanumeric() {
+                    c.to_ascii_lowercase()
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        if !snake.is_empty() {
+            state
+                .variables
+                .entry(format!("ClassLevel_{snake}"))
+                .or_insert(lvl);
+        }
+        if entry.class_id.contains('\'') {
+            state
+                .variables
+                .entry(pcgen_core::formula_vocab::class_level_variable(
+                    &entry.class_id.replace('\'', ""),
+                ))
+                .or_insert(lvl);
+        }
     }
     state
         .diagnostics
@@ -3527,10 +3576,11 @@ fn predicate_leaf_holds(
             true
         }
         Predicate::Domain { names } => names.iter().any(|name| {
+            let wanted = normalized(name);
             state
                 .domains
                 .iter()
-                .any(|domain| domain == name || domain.contains(name))
+                .any(|domain| domain == &wanted || domain.contains(&wanted))
         }),
         Predicate::HitDice { min, max } => {
             min.is_none_or(|min| state.hit_dice >= min)

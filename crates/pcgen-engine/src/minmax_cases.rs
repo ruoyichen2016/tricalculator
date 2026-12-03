@@ -273,7 +273,7 @@ impl MinMaxBuildCase {
                     frame.lanes[0].advances.push("Psion".into());
                 }
                 ("warmind-sweeping-slayer", "War Mind", _)
-                | ("warmind-sweeping-slayer", "Slayer", 2..=10) => {
+                | ("warmind-sweeping-slayer", "Illithid Slayer", 2..=10) => {
                     frame.lanes[0].advances.push("Psychic Warrior".into());
                 }
                 ("enlightened-fist-carmendine", "Enlightened Fist", 2..=5 | 7..=10)
@@ -357,6 +357,22 @@ impl MinMaxBuildCase {
                     .filter(|event| event.level <= through)
                     .cloned(),
             );
+            if through >= 1 {
+                for (key, value) in &self.choices {
+                    let already_recorded = events.iter().any(|event| {
+                        matches!(&event.action, Acquisition::Choice { key: k, .. } if k == key)
+                    });
+                    if !already_recorded {
+                        events.push(BuildEvent {
+                            level: 1,
+                            action: Acquisition::Choice {
+                                key: key.clone(),
+                                value: value.clone(),
+                            },
+                        });
+                    }
+                }
+            }
             events.sort_by_key(|event| event.level);
             draft.build_history = Some(BuildHistory {
                 initial_stats: self.stats.clone(),

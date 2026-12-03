@@ -1,19 +1,21 @@
 //! One focused numeric probe, not an endorsement of early-entry legality.
 use pcgen_core::AdvancementFrame;
 use pcgen_engine::{CharacterDraft, Engine};
-use std::{collections::BTreeMap, path::Path};
+use std::{collections::BTreeMap, path::Path, sync::OnceLock};
+
+fn wotc_engine() -> &'static Engine {
+    static E: OnceLock<Engine> = OnceLock::new();
+    E.get_or_init(|| {
+        let path =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/profiles/wotc_official.toml");
+        Engine::new(pcgen_import::compile_toml_source(&path).unwrap())
+    })
+}
 
 #[test]
-#[cfg_attr(
-    not(pcgen_testdata),
-    ignore = "requires ../raw/pcgen-master PCGen data"
-)]
 fn rainbow_native_progression_uses_one_casting_track() {
-    let path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/rules/rainbow-warweaver.rules.json");
-    let pack = pcgen_import::native::compile_database(&path).unwrap();
-    assert_eq!(pack.classes["Warmage"].hit_die, "d6");
-    let engine = Engine::new(pack);
+    let engine = wotc_engine();
+    assert_eq!(engine.pack.classes["Warmage"].hit_die, "d6");
     let mut draft = CharacterDraft {
         race_id: "Human".into(),
         stats: BTreeMap::from([
@@ -414,15 +416,9 @@ fn rainbow_native_progression_uses_one_casting_track() {
 }
 
 #[test]
-#[cfg_attr(
-    not(pcgen_testdata),
-    ignore = "requires ../raw/pcgen-master PCGen data"
-)]
 fn full_class_level_boundaries() {
     use pcgen_core::magic::{CastRequest, ClassActionRequest, SpellRule};
-    let path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/rules/rainbow-warweaver.rules.json");
-    let engine = Engine::new(pcgen_import::native::compile_database(&path).unwrap());
+    let engine = wotc_engine();
     let mut warmage = CharacterDraft::default();
     warmage.stats = BTreeMap::from([
         ("STR".into(), 10),
@@ -525,15 +521,9 @@ fn full_class_level_boundaries() {
 }
 
 #[test]
-#[cfg_attr(
-    not(pcgen_testdata),
-    ignore = "requires ../raw/pcgen-master PCGen data"
-)]
 fn class_awards_air_resources_and_spell_control_transitions() {
     use pcgen_core::class_play::*;
-    let path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/rules/rainbow-warweaver.rules.json");
-    let engine = Engine::new(pcgen_import::native::compile_database(&path).unwrap());
+    let engine = wotc_engine();
     let base = |warmage: u32, class: &str, levels: u32| {
         let mut d = CharacterDraft::default();
         d.stats = BTreeMap::from([
@@ -767,15 +757,9 @@ fn class_awards_air_resources_and_spell_control_transitions() {
 }
 
 #[test]
-#[cfg_attr(
-    not(pcgen_testdata),
-    ignore = "requires ../raw/pcgen-master PCGen data"
-)]
 fn single_class_resource_lifecycles_and_high_level_spell_list() {
     use pcgen_core::magic::*;
-    let path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/rules/rainbow-warweaver.rules.json");
-    let engine = Engine::new(pcgen_import::native::compile_database(&path).unwrap());
+    let engine = wotc_engine();
     let base = |class: &str, levels: u32| {
         let mut d = CharacterDraft::default();
         d.stats = BTreeMap::from([
@@ -1004,7 +988,7 @@ fn single_class_resource_lifecycles_and_high_level_spell_list() {
     };
     let cast = CastRequest {
         class_id: "Warmage".into(),
-        spell: "Fire Shield, Mass".into(),
+        spell: "Fire Shield (Mass)".into(),
         tapestry_targets: Some(targets.clone()),
         ..Default::default()
     };
@@ -1067,16 +1051,10 @@ fn seed_scene(d: &mut CharacterDraft, allies: u32) {
 }
 
 #[test]
-#[cfg_attr(
-    not(pcgen_testdata),
-    ignore = "requires ../raw/pcgen-master PCGen data"
-)]
 fn named_tapestry_geometry_and_spell_trigger_rules() {
     use pcgen_core::{class_play::*, magic::*};
     use pcgen_engine::targeting::distance;
-    let path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/rules/rainbow-warweaver.rules.json");
-    let engine = Engine::new(pcgen_import::native::compile_database(&path).unwrap());
+    let engine = wotc_engine();
     let mut d = CharacterDraft::default();
     d.stats = BTreeMap::from([
         ("STR".into(), 10),
@@ -1195,7 +1173,7 @@ fn named_tapestry_geometry_and_spell_trigger_rules() {
     assert!(engine
         .tapestry_targets(
             &d,
-            "Fire Shield, Mass",
+            "Fire Shield (Mass)",
             &mass,
             SpellRange::Medium,
             Some(200),
@@ -1207,7 +1185,7 @@ fn named_tapestry_geometry_and_spell_trigger_rules() {
     assert!(engine
         .tapestry_targets(
             &d,
-            "Fire Shield, Mass",
+            "Fire Shield (Mass)",
             &targets,
             SpellRange::Medium,
             Some(200),
@@ -1226,7 +1204,7 @@ fn named_tapestry_geometry_and_spell_trigger_rules() {
             penetration_bonus: 0,
             bypass_sr: false,
             cloaked_casting: None,
-            spell: "Fire Shield, Mass".into(),
+            spell: "Fire Shield (Mass)".into(),
             caster_level: 10,
             save_dc: 20,
             effective_level: 5,
@@ -1345,15 +1323,9 @@ fn named_tapestry_geometry_and_spell_trigger_rules() {
 }
 
 #[test]
-#[cfg_attr(
-    not(pcgen_testdata),
-    ignore = "requires ../raw/pcgen-master PCGen data"
-)]
 fn shared_staff_metamagic_and_initial_defenses() {
     use pcgen_core::{class_play::*, magic::*};
-    let path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/rules/rainbow-warweaver.rules.json");
-    let engine = Engine::new(pcgen_import::native::compile_database(&path).unwrap());
+    let engine = wotc_engine();
     let mut d = CharacterDraft::default();
     d.stats = BTreeMap::from([
         ("STR".into(), 10),
@@ -1574,15 +1546,9 @@ fn shared_staff_metamagic_and_initial_defenses() {
 }
 
 #[test]
-#[cfg_attr(
-    not(pcgen_testdata),
-    ignore = "requires ../raw/pcgen-master PCGen data"
-)]
 fn ongoing_energy_defenses_and_hp() {
     use pcgen_core::{class_play::*, magic::*};
-    let path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/rules/rainbow-warweaver.rules.json");
-    let engine = Engine::new(pcgen_import::native::compile_database(&path).unwrap());
+    let engine = wotc_engine();
     let mut d = CharacterDraft::default();
     d.stats = BTreeMap::from([
         ("STR".into(), 10),
@@ -1638,7 +1604,7 @@ fn ongoing_energy_defenses_and_hp() {
         powers: BTreeMap::from([(
             "acid".into(),
             TriggerPower {
-                spell: "Acid Arrow".into(),
+                spell: "Melf's Acid Arrow".into(),
                 spell_list: "Sorcerer".into(),
                 base_charges: 1,
                 heightened_level: None,
@@ -1801,7 +1767,7 @@ fn ongoing_energy_defenses_and_hp() {
         .class_play
         .cast_effects
         .iter()
-        .find(|(_, c)| c.spell == "Acid Arrow" && !c.ended)
+        .find(|(_, c)| c.spell == "Melf's Acid Arrow" && !c.ended)
         .unwrap()
         .0
         .clone();

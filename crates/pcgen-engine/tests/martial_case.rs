@@ -2,17 +2,10 @@ use pcgen_core::AdvancementFrame;
 use pcgen_engine::{martial::MartialAction, martial_case::MartialCase, CharacterDraft, Engine};
 use std::{collections::HashMap, path::Path};
 #[test]
-#[cfg_attr(
-    not(pcgen_testdata),
-    ignore = "requires ../raw/pcgen-master PCGen data"
-)]
 fn complete_class_rows_then_shadow_pounce_extremes() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let engine = Engine::new(
-        pcgen_import::native::compile_database(
-            &root.join("data/rules/rainbow-warweaver.rules.json"),
-        )
-        .unwrap(),
+        pcgen_import::compile_toml_source(&root.join("data/profiles/wotc_official.toml")).unwrap(),
     );
     // Exercise every class level before constructing the forum combination.
     for (class, max) in [
@@ -40,7 +33,16 @@ fn complete_class_rows_then_shadow_pounce_extremes() {
             }
         }
         for f in &magic.feature_values {
-            let vars = HashMap::from([("CLASSLEVEL".to_string(), f.at_level as i32)]);
+            let vars = HashMap::from([
+                ("CLASSLEVEL".to_string(), f.at_level as i32),
+                ("CHARLEVEL".to_string(), f.at_level as i32),
+                ("STR".to_string(), 4),
+                ("DEX".to_string(), 4),
+                ("CON".to_string(), 4),
+                ("INT".to_string(), 4),
+                ("WIS".to_string(), 4),
+                ("CHA".to_string(), 4),
+            ]);
             for v in f.values.values() {
                 pcgen_formula::Formula::parse(v)
                     .unwrap()

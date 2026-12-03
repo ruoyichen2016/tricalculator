@@ -206,12 +206,15 @@ pub(crate) fn ability_pool_usage(
                 .ability_list
                 .iter()
                 .any(|member| normalized_name(member) == key_norm);
+            let is_general_feat_selection = selected_pool.eq_ignore_ascii_case("FEAT")
+                && normalized_name(category_id) != "feat";
             let selected_here = normalized_name(selected_pool) == normalized_name(category_id)
                 || selected_pool.eq_ignore_ascii_case(&category.name)
-                || (category
-                    .category
-                    .as_deref()
-                    .is_some_and(|c| c.eq_ignore_ascii_case(selected_pool))
+                || (!is_general_feat_selection
+                    && category
+                        .category
+                        .as_deref()
+                        .is_some_and(|c| c.eq_ignore_ascii_case(selected_pool))
                     && explicit);
             let inferred = category.ability_list.is_empty()
                     // Typed pools (e.g. Fighter Feat) share a category with
