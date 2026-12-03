@@ -7,9 +7,12 @@
 
 use serde::{Deserialize, Serialize};
 use std::fmt;
-use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
 
 /// Exact rational number backed by a normalized `i64` numerator/denominator.
+///
+/// Arithmetic is exposed exclusively through checked operations (`checked_add`,
+/// `checked_sub`, `checked_mul`, `checked_div`, `checked_neg`) so overflow or
+/// division by zero returns `None` instead of panicking.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(try_from = "RawRational")]
 pub struct Rational {
@@ -189,56 +192,6 @@ impl From<Rational> for f64 {
     }
 }
 
-impl Neg for Rational {
-    type Output = Self;
-    fn neg(self) -> Self::Output {
-        self.checked_neg().expect("rational negation overflow")
-    }
-}
-
-impl Add for Rational {
-    type Output = Self;
-    fn add(self, rhs: Self) -> Self::Output {
-        self.checked_add(rhs).expect("rational addition overflow")
-    }
-}
-
-impl Sub for Rational {
-    type Output = Self;
-    fn sub(self, rhs: Self) -> Self::Output {
-        self.checked_sub(rhs)
-            .expect("rational subtraction overflow")
-    }
-}
-
-impl Mul for Rational {
-    type Output = Self;
-    fn mul(self, rhs: Self) -> Self::Output {
-        self.checked_mul(rhs)
-            .expect("rational multiplication overflow")
-    }
-}
-
-impl Div for Rational {
-    type Output = Self;
-    fn div(self, rhs: Self) -> Self::Output {
-        self.checked_div(rhs)
-            .expect("rational division by zero or overflow")
-    }
-}
-
-impl AddAssign for Rational {
-    fn add_assign(&mut self, rhs: Self) {
-        *self = *self + rhs;
-    }
-}
-
-impl SubAssign for Rational {
-    fn sub_assign(&mut self, rhs: Self) {
-        *self = *self - rhs;
-    }
-}
-
 impl PartialOrd for Rational {
     fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
         Some(self.cmp(other))
@@ -278,12 +231,86 @@ mod tests {
     fn normalizes_and_rounds_exactly() {
         let half = Rational::new(1, 2).unwrap();
         assert_eq!(half.to_string(), "1/2");
-        assert_eq!((half + half).to_string(), "1");
+        assert_eq!(half.checked_add(half).unwrap().to_string(), "1");
         assert_eq!(Rational::new(3, 2).unwrap().floor(), 1);
         assert_eq!(Rational::new(3, 2).unwrap().ceil(), 2);
         assert_eq!(Rational::new(-3, 2).unwrap().floor(), -2);
+        assert_eq!(Rational::new(-3, 2).unwrap().ceil(), -1);
         assert_eq!(Rational::new(5, 2).unwrap().round(), 3);
         assert_eq!(Rational::new(7, 2).unwrap().round(), 4);
+        assert_eq!(Rational::new(-5, 2).unwrap().round(), -3);
+        assert_eq!(Rational::new(0, -5).unwrap(), Rational::ZERO);
+    }
+
+    #[test]
+    fn checked_arithmetic_computes_exact_reduced_results() {
+        let half = Rational::new(1, 2).unwrap();
+        let third = Rational::new(1, 3).unwrap();
+        let three_quarters = Rational::new(3, 4).unwrap();
+
+        assert_eq!(half.checked_add(third), Some(Rational::new(5, 6).unwrap()));
+        assert_eq!(half.checked_sub(third), Some(Rational::new(1, 6).unwrap()));
+        assert_eq!(third.checked_sub(half), Some(Rational::new(-1, 6).unwrap()));
+        assert_eq!(
+            three_quarters.checked_mul(Rational::new(2, 3).unwrap()),
+            Some(half)
+        );
+        assert_eq!(
+            three_quarters.checked_div(half),
+            Some(Rational::new(3, 2).unwrap())
+        );
+        assert_eq!(half.checked_neg(), Some(Rational::new(-1, 2).unwrap()));
+        assert_eq!(Rational::ZERO.checked_neg(), Some(Rational::ZERO));
+        // Intermediate values that exceed i64 before reduction still succeed when reduced result fits.
+        let half_max = Rational::new(i64::MAX, 2).unwrap();
+        assert_eq!(
+            half_max.checked_add(half_max),
+            Some(Rational::from_integer(i64::MAX))
+        );
+    }
+
+    #[test]
+    fn checked_arithmetic_returns_none_on_overflow_and_divide_by_zero() {
+        let max = Rational::from_integer(i64::MAX);
+        let min = Rational::from_integer(i64::MIN);
+        let one = Rational::ONE;
+        let neg_one = Rational::from_integer(-1);
+
+        assert_eq!(max.checked_add(one), None);
+        assert_eq!(min.checked_sub(one), None);
+        assert_eq!(min.checked_neg(), None);
+        assert_eq!(min.checked_mul(neg_one), None);
+        assert_eq!(max.checked_mul(Rational::from_integer(2)), None);
+        assert_eq!(min.checked_div(neg_one), None);
+        assert_eq!(one.checked_div(Rational::ZERO), None);
+        assert_eq!(Rational::ZERO.checked_div(Rational::ZERO), None);
+
+        // Coprime large denominators whose LCM exceeds i64::MAX return None cleanly.
+        let a = Rational::new(1, i64::MAX).unwrap();
+        let b = Rational::new(1, i64::MAX - 1).unwrap();
+        assert_eq!(a.checked_add(b), None);
+        assert_eq!(a.checked_sub(b), None);
+        assert_eq!(a.checked_mul(b), None);
+    }
+
+    #[test]
+    fn ordering_display_and_conversions_work_at_boundaries() {
+        let min = Rational::from_integer(i64::MIN);
+        let max = Rational::from_integer(i64::MAX);
+        let neg_half = Rational::new(-1, 2).unwrap();
+        let half = Rational::new(1, 2).unwrap();
+
+        assert!(min < neg_half);
+        assert!(neg_half < Rational::ZERO);
+        assert!(Rational::ZERO < half);
+        assert!(half < max);
+        assert_eq!(Rational::from(3_i32), Rational::from(3_i64));
+        assert_eq!(f64::from(half), 0.5);
+        assert_eq!(Rational::from(42).to_string(), "42");
+        assert_eq!(neg_half.to_string(), "-1/2");
+        assert_eq!(max.floor(), i64::MAX);
+        assert_eq!(max.ceil(), i64::MAX);
+        assert_eq!(max.round(), i64::MAX);
     }
 
     #[test]
@@ -302,6 +329,10 @@ mod tests {
     fn deserialize_validates_and_normalizes() {
         let bad: Result<Rational, _> = serde_json::from_str(r#"{"numerator":1,"denominator":0}"#);
         assert!(bad.is_err());
+
+        let bad_overflow: Result<Rational, _> =
+            serde_json::from_str(&format!(r#"{{"numerator":1,"denominator":{}}}"#, i64::MIN));
+        assert!(bad_overflow.is_err());
 
         let unreduced: Rational =
             serde_json::from_str(r#"{"numerator":2,"denominator":4}"#).unwrap();
