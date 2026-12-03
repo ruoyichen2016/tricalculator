@@ -26,8 +26,8 @@ Current preparations + encounter state + operation request
 
 | Responsibility | Implementation | Boundary |
 |---|---|---|
-| Source ingestion | `pcgen-import`, `pcgen-ir`, `native.rs` | Read files, lower vocabulary, retain source provenance. No runtime source-text interpretation. |
-| Native rules | `data/rules/*.rules.json`, `CompiledRulePack` | Tables, predicates, casting policies, features and explicit pending mechanics. No character state. |
+| Source ingestion | `pcgen-import`, `pcgen-ir`, `books.rs` | Read modular RAW TOML books/profiles (and legacy `.pcc`/`.lst`), lower vocabulary, retain source provenance. No runtime source-text interpretation. |
+| Native rules | `data/books/`, `data/profiles/*.toml`, `CompiledRulePack` | Self-contained RAW tables, predicates, casting policies, features and explicit pending mechanics. No character state. |
 | Acquisition inputs | `core::advancement`, `core::build`, `CharacterDraft` | Ordered class frames and skill/feat/spell/choice/evidence events. No stored derived bonuses. |
 | Projection and qualification | `core::build`, `engine::build`, `engine::progression`, `engine::effects` | Reconstruct the relevant time and evaluate shared rule predicates. Never infer historical acquisitions from final totals. |
 | Operations | `engine::execution`, `magic`, `class_resources`, combat/effect resolvers | Read current resources, preview, revalidate, return a new state. No browser-owned resource balances. |

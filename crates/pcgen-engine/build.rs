@@ -1,13 +1,14 @@
-//! Detects the out-of-repo PCGen data snapshot used by data-dependent tests.
+//! Detects the out-of-repo PCGen `.pcc`/`.lst` snapshot used by legacy PCGen
+//! compatibility tests.
 //!
-//! `data/rules/rainbow-warweaver.rules.json` compiles on top of the RSRD basics
-//! campaign at `<workspace>/../raw/pcgen-master`.  That snapshot is not in the
-//! repository (CI runners do not have it), so tests that need it are marked
-//! `#[cfg_attr(not(pcgen_testdata), ignore = "...")]`: they show up as
-//! *ignored* rather than failing or silently passing.
+//! All native rules, MinMax builds, extreme cases, and Web tests compile
+//! directly from in-repo `data/books/` + `data/profiles/wotc_official.toml`
+//! and run without any external snapshot. Only legacy `.pcc`/`.lst` importer
+//! equivalence tests require `<workspace>/../raw/pcgen-master` and are marked
+//! `#[cfg_attr(not(pcgen_testdata), ignore = "...")]`.
 //!
-//! `PCGEN_REQUIRE_DATA=1` forces the cfg on, so a data job fails loudly when
-//! the snapshot is missing instead of skipping.
+//! `PCGEN_REQUIRE_DATA=1` forces the cfg on, so a full-data job fails loudly
+//! when the external PCGen snapshot is missing instead of skipping.
 use std::path::PathBuf;
 
 fn main() {

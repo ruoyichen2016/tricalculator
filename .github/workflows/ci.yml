@@ -69,8 +69,8 @@ jobs:
       PCGEN_REQUIRE_DATA: "1"
     steps:
       # Layout mirrors the developer machine: <ws>/pcgen-rust and
-      # <ws>/raw/pcgen-master, because data/rules/*.rules.json and the tests
-      # reference the snapshot as ../raw/pcgen-master relative to the repo.
+      # <ws>/raw/pcgen-master, used by legacy .pcc/.lst compatibility tests and
+      # data-pack packaging dry-runs.
       - uses: actions/checkout@v4
         with:
           path: pcgen-rust

@@ -63,10 +63,10 @@ cargo build -p pcgen-web
 cargo test -p pcgen-builder --lib level_up
 ```
 
-本地 Web GUI（无需外部数据即可启动服务）：
+本地 Web GUI（使用仓内自包含的 `data/profiles/wotc_official.toml`，无需任何外部数据即可启动与完整运行）：
 
 ```bash
-cargo run -p pcgen-web -- --data-root ../raw/pcgen-master --cohort-root .
+cargo run -p pcgen-web -- --data-root . --cohort-root .
 # 浏览器打开 http://127.0.0.1:8787
 ```
 
@@ -78,7 +78,7 @@ cargo run -p pcgen-web -- --data-root ../raw/pcgen-master --cohort-root .
 
 ```bash
 PCGEN_WEB_ADDR=0.0.0.0:8787 cargo run -p pcgen-web -- \
-  --data-root ../raw/pcgen-master --cohort-root . --allow-host 172.20.10.5
+  --data-root . --cohort-root . --allow-host 172.20.10.5
 # 或：PCGEN_WEB_ALLOWED_HOSTS=172.20.10.5,mypc.lan
 # `--allow-host '*'` 放行任意主机名（仅限可信网络）
 ```
@@ -385,7 +385,7 @@ archive 迁移。
 Build and clean intermediate compiler files with `scripts/build-web.sh`, then run:
 
 ```sh
-./dist/bin/pcgen-web --data-root ../raw/pcgen-master --cohort-root . --characters-root characters
+./dist/bin/pcgen-web --data-root . --cohort-root . --characters-root characters
 ```
 
 Open `/classes` for full class-level reference tables, `/editor` for the static

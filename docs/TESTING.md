@@ -23,22 +23,27 @@
 
 ## 2. 数据依赖用例如何标记
 
-`data/rules/rainbow-warweaver.rules.json`（原生规则库，Web 默认规则）以
-`../../../raw/pcgen-master/.../_rsrd_basics.pcc` 为底座，该快照不在仓库中。
+项目默认规则集为仓内自包含的模块化 RAW TOML 规则库（`data/books/` +
+`data/profiles/wotc_official.toml`），原 `data/rules/*.rules.json` 已退役。
+`pcgen-web` 全量测试、78 个 MinMax 构筑、三大极端案例与 `class_registry`
+均不再依赖 `../raw/pcgen-master`。
 
-- `crates/pcgen-engine/build.rs` 与 `crates/pcgen-web/build.rs` 检测
+仅少量面向旧版 PCGen `.pcc`/`.lst` 数据包的兼容/等价测试仍依赖外部
+`../raw/pcgen-master` 快照：
+
+- `crates/pcgen-engine/build.rs` 检测
   `<仓库>/../raw/pcgen-master/data/35e/wizards_of_the_coast/rsrd/basics/_rsrd_basics.pcc`，
   存在时设置 `cfg(pcgen_testdata)`。
-- 需要数据的用例写成
+- 需要外部 `.pcc`/`.lst` 数据的用例写成
   `#[cfg_attr(not(pcgen_testdata), ignore = "requires ../raw/pcgen-master PCGen data")]`，
-  无数据时在报告中显示为 *ignored*（目前 94 个），而不是失败或"假通过"。
+  无数据时在报告中显示为 *ignored*，而不是失败或"假通过"。
 - 直接读取 RSRD 的辅助函数（`turning_rules.rs` 等）按以下顺序查找数据：
   `PCGEN_TESTDATA_DIR` → `<仓库>/../raw/pcgen-master` → `<仓库>/raw/pcgen-master`；
   找到数据但编译失败时**直接失败**，不再当作"缺数据"跳过。
 - `PCGEN_REQUIRE_DATA=1`：强制打开 `cfg(pcgen_testdata)`，缺数据即失败。
   full-data job 使用它。
 
-新增需要外部数据的测试时，必须加上同样的 `cfg_attr`，否则 CI 会变红。
+新增需要外部 `.pcc`/`.lst` 数据的兼容测试时，必须加上同样的 `cfg_attr`，否则 CI 会变红。
 
 ## 3. CI
 
