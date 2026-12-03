@@ -20,8 +20,8 @@
 use crate::build::{CoverageState, FeatureCoverage};
 use crate::class_grant::{ClassGrant, GrantMode};
 use crate::domain::{
-    AttackProgression, ClassDefinition, ClassProgression, CompanionBonus, CompanionModDefinition,
-    CreatureTraits, SpellPowerType,
+    AttackProgression, BonusFeatTrack, ClassDefinition, ClassProgression, CompanionBonus,
+    CompanionModDefinition, CreatureTraits, SpellPowerType,
 };
 use crate::identity::EntityId;
 use crate::incarnum::{IncarnumClass, IncarnumLevel};
@@ -2657,11 +2657,33 @@ fn write_class_grant(hasher: &mut FingerprintHasher, grant: &ClassGrant) {
     hasher.end_struct();
 }
 
-/// Hash what each class level grants.
+fn write_bonus_feat_track(hasher: &mut FingerprintHasher, track: &BonusFeatTrack) {
+    let BonusFeatTrack {
+        id,
+        name,
+        levels,
+        allowed_types,
+        allowed_feats,
+    } = track;
+    hasher.begin_struct("BonusFeatTrack");
+    hasher.write_field("id");
+    hasher.write_str(id);
+    hasher.write_field("name");
+    hasher.write_str(name);
+    hasher.write_field("levels");
+    hasher.write_slice(levels, |h, &level| h.write_u32(level));
+    hasher.write_field("allowed_types");
+    hasher.write_str_slice(allowed_types);
+    hasher.write_field("allowed_feats");
+    hasher.write_str_slice(allowed_feats);
+    hasher.end_struct();
+}
+
+/// Hash what each class level grants, including data-driven bonus feat tracks.
 ///
 /// This used to hash `ClassProgression::features_by_level`, a copy of the same
 /// rows.  Hashing the class directly keeps the coverage now that the copy is
-/// gone.
+/// gone, and also covers `ClassDefinition::bonus_feat_tracks`.
 fn write_class_grants(hasher: &mut FingerprintHasher, class: &ClassDefinition) {
     hasher.begin_struct("ClassGrants");
     hasher.write_field("level_abilities");
@@ -2670,6 +2692,8 @@ fn write_class_grants(hasher: &mut FingerprintHasher, class: &ClassDefinition) {
         |h, &level| h.write_u32(level),
         |h, grants| h.write_slice(grants, write_class_grant),
     );
+    hasher.write_field("bonus_feat_tracks");
+    hasher.write_slice(&class.bonus_feat_tracks, write_bonus_feat_track);
     hasher.end_struct();
 }
 
@@ -2745,7 +2769,7 @@ pub struct RuleFingerprintInput<'a> {
     pub sources: &'a [String],
     pub entities: &'a [CompiledEntity],
     pub progressions: &'a BTreeMap<String, ClassProgression>,
-    /// Class definitions, hashed for their per-level grants.
+    /// Class definitions, hashed for their per-level grants and bonus feat tracks.
     pub classes: &'a BTreeMap<String, ClassDefinition>,
     pub variants: &'a BTreeMap<String, VariantDefinition>,
     /// Optional digest of typed definitions that are not (yet) expressible as

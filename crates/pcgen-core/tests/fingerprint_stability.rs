@@ -5,7 +5,7 @@
 //! 2. Exhaustive sensitivity across `CreatureTraits`, `TemporaryValue`,
 //!    `EntityMetadata` (including `ClassMagic`), `EffectPhase`, `EffectAction`,
 //!    `Predicate`, `EntityCategory`, `ClassProgression`, `ClassGrant`,
-//!    `VariantDefinition`, and `CompanionModDefinition`;
+//!    `BonusFeatTrack`, `VariantDefinition`, and `CompanionModDefinition`;
 //! 3. Order independence for unordered/map/set collections and order
 //!    sensitivity for ordered sequences;
 //! 4. Domain separation and prefix/concatenation collision resistance.
@@ -13,8 +13,8 @@
 use pcgen_core::build::{CoverageState, FeatureCoverage};
 use pcgen_core::class_grant::{ClassGrant, GrantMode};
 use pcgen_core::domain::{
-    AttackProgression, ClassDefinition, ClassProgression, CompanionBonus, CompanionModDefinition,
-    CreatureTraits, SpellPowerType,
+    AttackProgression, BonusFeatTrack, ClassDefinition, ClassProgression, CompanionBonus,
+    CompanionModDefinition, CreatureTraits, SpellPowerType,
 };
 use pcgen_core::fingerprint::{
     companion_mod_fingerprint, hash_parts, rules_fingerprint, stable_fingerprint,
@@ -500,6 +500,13 @@ fn rich_canonical_fixture() -> RichFixture {
             guards: vec!["PRELEVEL:MIN=1".to_string()],
         }],
     );
+    class_def.bonus_feat_tracks.push(BonusFeatTrack {
+        id: "duskblade_bonus".to_string(),
+        name: "Duskblade Bonus Feat".to_string(),
+        levels: vec![2, 10],
+        allowed_types: vec!["Combat".to_string()],
+        allowed_feats: vec!["Combat Casting".to_string()],
+    });
     let mut classes = BTreeMap::new();
     classes.insert("Duskblade".to_string(), class_def);
 
@@ -585,7 +592,7 @@ fn golden_rich_canonical_rulepack_fingerprint() {
         variants: &fixture.variants,
         typed_digest: "fnv1a64:deadbeefcafebabe",
     });
-    assert_eq!(digest, "fnv1a64:b53124bbea680f6d");
+    assert_eq!(digest, "fnv1a64:72eb66848e9e5560");
 }
 
 #[test]
@@ -1780,6 +1787,100 @@ fn sensitivity_variant_and_class_grants_and_companion_mod() {
     g_sel.mode = GrantMode::Selectable;
     assert_ne!(fp_grant(g_none.clone()), fp_grant(g_acf));
     assert_ne!(fp_grant(g_none), fp_grant(g_sel));
+
+    // ClassDefinition::bonus_feat_tracks exhaustive field + order + boundary sensitivity.
+    let fp_tracks = |tracks: Vec<BonusFeatTrack>| {
+        let mut class = ClassDefinition::new("scout", "Scout");
+        class.bonus_feat_tracks = tracks;
+        let mut classes = BTreeMap::new();
+        classes.insert("Scout".to_string(), class);
+        rules_fingerprint(&RuleFingerprintInput {
+            game_mode: "35e",
+            sources: &[],
+            entities: &[],
+            progressions: &BTreeMap::new(),
+            classes: &classes,
+            variants: &BTreeMap::new(),
+            typed_digest: "",
+        })
+    };
+    let base_track = BonusFeatTrack {
+        id: "scout_bonus".to_string(),
+        name: "Scout Bonus Feat".to_string(),
+        levels: vec![4, 8, 12, 16, 20],
+        allowed_types: vec!["Scout".to_string()],
+        allowed_feats: vec!["Dodge".to_string(), "Mobility".to_string()],
+    };
+    let empty_tracks_fp = fp_tracks(vec![]);
+    let base_track_fp = fp_tracks(vec![base_track.clone()]);
+    assert_ne!(empty_tracks_fp, base_track_fp);
+
+    let mut seen = BTreeSet::from([empty_tracks_fp, base_track_fp.clone()]);
+    let track_mutations: Vec<NamedMutator<BonusFeatTrack>> = vec![
+        ("id", Box::new(|t| t.id = "scout_alt".to_string())),
+        (
+            "name",
+            Box::new(|t| t.name = "Skirmisher Bonus".to_string()),
+        ),
+        (
+            "levels_changed",
+            Box::new(|t| t.levels = vec![4, 8, 12, 16, 19]),
+        ),
+        (
+            "levels_reordered",
+            Box::new(|t| t.levels = vec![8, 4, 12, 16, 20]),
+        ),
+        (
+            "allowed_types",
+            Box::new(|t| t.allowed_types.push("Fighter".to_string())),
+        ),
+        (
+            "allowed_feats",
+            Box::new(|t| t.allowed_feats.push("Spring Attack".to_string())),
+        ),
+    ];
+    for (label, mutate) in track_mutations {
+        let mut mutated = base_track.clone();
+        mutate(&mut mutated);
+        let fp = fp_tracks(vec![mutated]);
+        assert_ne!(
+            fp, base_track_fp,
+            "BonusFeatTrack mutation `{label}` must change fingerprint"
+        );
+        assert!(
+            seen.insert(fp),
+            "BonusFeatTrack mutation `{label}` collided with another digest"
+        );
+    }
+    // Track order sensitivity
+    let second_track = BonusFeatTrack {
+        id: "scout_extra".to_string(),
+        name: "Extra".to_string(),
+        levels: vec![6],
+        allowed_types: vec![],
+        allowed_feats: vec!["Track".to_string()],
+    };
+    assert_ne!(
+        fp_tracks(vec![base_track.clone(), second_track.clone()]),
+        fp_tracks(vec![second_track, base_track])
+    );
+    // Boundary separation between `allowed_types` and `allowed_feats`
+    assert_ne!(
+        fp_tracks(vec![BonusFeatTrack {
+            id: "t".to_string(),
+            name: String::new(),
+            levels: vec![1],
+            allowed_types: vec!["X".to_string()],
+            allowed_feats: vec![],
+        }]),
+        fp_tracks(vec![BonusFeatTrack {
+            id: "t".to_string(),
+            name: String::new(),
+            levels: vec![1],
+            allowed_types: vec![],
+            allowed_feats: vec!["X".to_string()],
+        }])
+    );
 
     // CompanionModDefinition sensitivity.
     let base_comp = sample_companion_mod();
