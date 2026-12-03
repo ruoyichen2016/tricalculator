@@ -33,7 +33,7 @@ Current preparations + encounter state + operation request
 | Operations | `engine::execution`, `magic`, `class_resources`, combat/effect resolvers | Read current resources, preview, revalidate, return a new state. No browser-owned resource balances. |
 | Storage and presentation | `pcgen-builder`, `pcgen-web`, CLI/output | Persist inputs and render engine results. No second UI rules engine. |
 
-Existing crates are sufficient. Formula evaluation remains in `pcgen-formula`; the engine depends on domain types rather than importer/IR internals. `web::rules::RuleStore` caches rule engines. Native changes retain source-qualified identities and referenced raw locations.
+Existing crates are sufficient. Formula evaluation remains in `pcgen-formula`; the engine depends on domain types rather than importer/IR internals. `Engine` encapsulates its `CompiledRulePack` privately (read-only via `Engine::pack()`, ownership recovery via `Engine::into_pack()`) and caches `PackEffectIndex` per `Engine` in a `OnceLock<Arc<PackEffectIndex>>`, preventing in-place mutation from staling derived indexes. `web::rules::RuleStore` caches rule engines. Native changes retain source-qualified identities and referenced raw locations.
 
 ## One class history, explicit acquisition order
 
@@ -69,7 +69,7 @@ The ordinary Build form edits single-lane class frames. Existing gestalt calcula
 
 The audit never equates an available snapshot with a legal build. Incomplete source-specific feat allocation, complete skill budgets, known-spell quotas and full retraining dependencies remain explicit coverage limits. Requirement lookup distinguishes real feats from same-named class bonus abilities; display names alone are insufficient identity.
 
-The three extreme cases use `audit_sequence` for acquisition checks. Their adapters retain supplied input, claims and bounded encounter assumptions. They no longer maintain separate BAB feat gates, early-entry rank arithmetic, alignment gates or Divine Metamagic acquisition timing. Source-specific faith notes and supported encounter effect models remain separate from the generic acquisition engine.
+The three extreme cases (`data/cases/{joker,shadow-pounce,warforged-umbral}.json`) use `audit_sequence` for acquisition checks. Their adapters retain supplied input, claims and bounded encounter assumptions. They no longer maintain separate BAB feat gates, early-entry rank arithmetic, alignment gates or Divine Metamagic acquisition timing. Source-specific faith notes and supported encounter effect models remain separate from the generic acquisition engine. The 78 MinMax build cases (`data/cases/minmax-builds.json`) are verified against structured assertions in `data/cases/minmax-expectations.json`, producing real pass/fail diagnostics rather than unconditional `"Verified"` labels.
 
 ## Spell access, knowledge, preparation and execution
 
@@ -108,11 +108,11 @@ Every save resolver uses one unconditional total, `Engine::effective_save_bonus`
 
 ## Persistence and local security
 
-- `CharacterRepository` writes through a temporary file, `fsync` and atomic `rename`; history entries are removed only after the swap succeeds. Writes are serialized per repository root inside one process. The CLI and the Web server do not lock against each other, so do not run both against the same characters directory concurrently.
+- `CharacterRepository` writes through a temporary file, `fsync` and atomic `rename`; history entries are removed only after the swap succeeds. Reads and writes acquire both an in-process per-root `RwLock` and an OS-level cross-process file lock (`std::fs::File::lock()` / `lock_shared()` on `<root>/.repository.lock`), serializing concurrent CLI and Web access safely against the same characters directory.
 - Two write paths exist by design: HTML forms use rolling replacement without history; `save` (JSON API, CLI) pushes the previous version to `.history/<id>/` and clears `.history/<id>.redo/`. `delete` removes the character and its history. `undo`/`redo --dry-run` only preview.
 - Character ids may not start with `.` or end with `.redo`.
-- The Web server has no authentication. It accepts loopback `Host` headers only, unless extra hosts are listed with `--allow-host` / `PCGEN_WEB_ALLOWED_HOSTS` (a concrete non-loopback bind IP is accepted automatically). State-changing requests must be same-origin (`Origin`/`Referer` host equals `Host`, and `Sec-Fetch-Site` is not cross-site).
-- Rule and `.pcg` paths from requests are canonicalized and must stay under `--data-root` or `--cohort-root`; errors do not echo host paths.
+- The Web server has no authentication. It accepts loopback `Host` headers only, unless extra hosts are listed with `--allow-host` / `PCGEN_WEB_ALLOWED_HOSTS` (a concrete non-loopback bind IP is accepted automatically). State-changing requests must be same-origin (`Origin`/`Referer` host equals `Host`, and `Sec-Fetch-Site` is not cross-site). All blocking HTML GET/POST handlers and JSON API endpoints (including `/api/curated`) offload rule-pack compilation and repository/filesystem I/O onto `tokio::task::spawn_blocking`.
+- Rule, `.pcg`, and `/api/curated` manifest/case paths are canonicalized and must stay strictly under `--data-root` or `--cohort-root` (rejecting traversal and escaped symlinks); errors and responses do not echo raw out-of-root host paths.
 - JSON level-up accepts an optional `revision`; a stale value returns 409. Successful level-ups bump `class_play.revision`, so open HTML forms become stale.
 
 ## Implementation coverage

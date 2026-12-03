@@ -84,7 +84,7 @@ PCGEN_WEB_ADDR=0.0.0.0:8787 cargo run -p pcgen-web -- \
 ```
 
 - 绑定到具体的非回环 IP 时，该 IP 自动放行；绑定 `0.0.0.0` 时需显式 `--allow-host`。
-- 请求中的 `pcc` / `pcg` 路径必须位于 `--data-root` 或 `--cohort-root` 之内。
+- 请求中的 `pcc` / `pcg` 与 `/api/curated` 案例/清单路径均经规范化并严格限制在 `--data-root` 或 `--cohort-root` 之内（拒绝路径穿越与越界符号链接）；所有阻塞型 HTML GET/POST 与 JSON API 处理器均通过 `tokio::task::spawn_blocking` 卸载规则编译与文件 I/O。
 - `POST /api/characters/{id}/level-up` 可带可选 `revision`；与存档不符时返回 409。
 
 GUI 主导航为 **Character → Build → Spellcasting → Encounter → Rules → Cases**，全部使用英文静态普通表单。
@@ -208,7 +208,7 @@ POST /api/characters/{id}/undo       # 无请求体；还原上一次写入前�
 通过 JSON API / CLI 写入时，旧版本会按序号压入 `<characters-root>/.history/<id>/`；
 `undo` 弹出最新一份并还原，`redo` 反向重做；任何新的写入都会清空 redo 栈；删除角色会一并删除其历史。
 （HTML 表单走滚动替换，不产生历史文件，见 ARCHITECTURE.md 的 Persistence 一节。）
-写入使用临时文件 + fsync + 原子 rename。CLI 与 Web 之间没有跨进程锁，不要同时对同一目录写入。CLI 等价命令：
+写入使用临时文件 + fsync + 原子 rename，并同时使用进程内读写锁与基于 `<characters-root>/.repository.lock` 的跨进程文件锁（`std::fs::File::lock` / `lock_shared`），并发 CLI 与 Web 写入会安全串行化。CLI 等价命令：
 
 ```bash
 cargo run -p pcgen-cli -- undo hero.json            # 还原
