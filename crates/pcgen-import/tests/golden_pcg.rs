@@ -3,12 +3,10 @@
 //! These are the migration of archive's golden character parsing tests.
 
 use pcgen_import::parse_pcg_draft_file;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 fn fixture(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/fixtures/pcg")
-        .join(name)
+    pcgen_test_support::fixture_path("pcg").join(name)
 }
 
 fn load(name: &str) -> pcgen_import::PcgDraft {

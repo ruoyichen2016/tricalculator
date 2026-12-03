@@ -1,14 +1,13 @@
 use pcgen_import::compile_pcc;
-use std::path::Path;
 
 #[test]
 fn real_srd_typed_smoke() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../raw/pcgen-master/data/3e/wizards_of_the_coast/srd/basics/srdbasic.pcc");
-    if !path.exists() {
-        eprintln!("skipping real SRD smoke: {} does not exist", path.display());
+    let Some(path) =
+        pcgen_test_support::testdata_path("data/3e/wizards_of_the_coast/srd/basics/srdbasic.pcc")
+    else {
+        eprintln!("skipping real SRD smoke: PCGen testdata not available");
         return;
-    }
+    };
     let (pack, report) = compile_pcc(&path).expect("real SRD should compile");
     assert!(pack.races.len() >= 50);
     assert!(pack.classes.len() >= 40);
@@ -23,17 +22,10 @@ fn real_srd_typed_smoke() {
 
 #[test]
 fn real_rsrd_companion_rows_are_preserved() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(
-        "../../../raw/pcgen-master/data/35e/wizards_of_the_coast/rsrd/basics/_rsrd_basics.pcc",
-    );
-    if !path.exists() {
-        eprintln!(
-            "skipping companion row check: {} does not exist",
-            path.display()
-        );
+    let Some(pack) = pcgen_test_support::rsrd_pack() else {
+        eprintln!("skipping companion row check: RSRD testdata not available");
         return;
-    }
-    let (pack, _) = compile_pcc(&path).expect("RSRD companion data should compile");
+    };
     let row_count: usize = pack.companion_mods.values().map(Vec::len).sum();
     assert!(
         row_count >= 100,

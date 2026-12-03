@@ -1,18 +1,11 @@
-use pcgen_import::compile_pcc;
-use std::path::Path;
-
 /// Monster classes have no static BAB table; their progression comes from
 /// `BONUS:COMBAT|BASEAB|classlevel()*3/4`.  `classlevel()` has *empty*
 /// parentheses, which a naive regex misses — that bug zeroed monster BAB.
 #[test]
 fn monster_class_bab_formula_is_evaluated() {
-    let pcc = Path::new(env!("CARGO_MANIFEST_DIR")).join(
-        "../../../raw/pcgen-master/data/35e/wizards_of_the_coast/rsrd/basics/_rsrd_basics.pcc",
-    );
-    if !pcc.exists() {
+    let Some(pack) = pcgen_test_support::rsrd_pack() else {
         return;
-    }
-    let (pack, _) = compile_pcc(&pcc).expect("compile RSRD basics");
+    };
     let giant = pack
         .progressions
         .iter()

@@ -1,11 +1,9 @@
 use pcgen_core::tagclass::TagClass;
 use pcgen_import::compile_pcc;
-use std::path::Path;
 
 #[test]
 fn legacy_split_partitions_legacy_tags() {
-    let path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/campaign-mini/mini.pcc");
+    let path = pcgen_test_support::fixture_path("campaign-mini/mini.pcc");
     if !path.exists() {
         return;
     }
@@ -37,8 +35,7 @@ fn legacy_split_partitions_legacy_tags() {
 
 #[test]
 fn each_histogram_key_lands_in_the_right_bucket() {
-    let path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/campaign-mini/mini.pcc");
+    let path = pcgen_test_support::fixture_path("campaign-mini/mini.pcc");
     if !path.exists() {
         return;
     }
@@ -64,8 +61,7 @@ fn each_histogram_key_lands_in_the_right_bucket() {
 
 #[test]
 fn semantic_completion_counts_unsupported_too() {
-    let path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/campaign-mini/mini.pcc");
+    let path = pcgen_test_support::fixture_path("campaign-mini/mini.pcc");
     if !path.exists() {
         return;
     }

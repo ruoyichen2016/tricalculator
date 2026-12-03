@@ -3,11 +3,10 @@ use pcgen_import::books::{
     validate_book_integrity, validate_catalog_parity, BookManifestFile, CatalogBookEntry,
 };
 use pcgen_import::{compile_toml_source, load_or_compile_rule_source};
-use std::path::{Path, PathBuf};
-
-fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
+use pcgen_test_support::{
+    bahamut_pack, canonical_35e_profile_path, official_pack, official_profile_path, workspace_root,
+};
+use std::path::PathBuf;
 
 fn temp_cache_dir(label: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
@@ -21,7 +20,7 @@ fn temp_cache_dir(label: &str) -> PathBuf {
 
 #[test]
 fn wotc_official_profile_prioritizes_official_tiers_migrates_30e_and_preserves_variants() {
-    let profile = workspace_root().join("data/profiles/wotc_official.toml");
+    let profile = official_profile_path();
     let cache = temp_cache_dir("official");
 
     let cold = load_or_compile_rule_source(&profile, Some(&cache)).expect("compile wotc_official");
@@ -220,13 +219,8 @@ fn wotc_official_profile_prioritizes_official_tiers_migrates_30e_and_preserves_v
 
 #[test]
 fn strict_canonical_and_inclusive_profiles_enforce_edition_and_third_party_boundaries() {
-    let official_path = workspace_root().join("data/profiles/wotc_official.toml");
-    let strict_path = workspace_root().join("data/profiles/wotc_canonical_35e.toml");
-    let inclusive_path = workspace_root().join("data/profiles/bahamut_inclusive.toml");
-
-    let official = load_or_compile_rule_source(&official_path, None)
-        .expect("compile official")
-        .pack;
+    let official = official_pack();
+    let strict_path = canonical_35e_profile_path();
     let strict = load_or_compile_rule_source(&strict_path, None)
         .expect("compile strict")
         .pack;
@@ -238,9 +232,7 @@ fn strict_canonical_and_inclusive_profiles_enforce_edition_and_third_party_bound
     assert!(!strict.spells.contains_key("Haste (3.0e)"));
     assert!(!strict.classes.contains_key("Psychic"));
 
-    let inclusive = load_or_compile_rule_source(&inclusive_path, None)
-        .expect("compile inclusive")
-        .pack;
+    let inclusive = bahamut_pack();
     assert!(
         inclusive.classes.contains_key("Psychic"),
         "inclusive profile must opt in Green Ronin 3rd-party Psychic"
@@ -306,10 +298,7 @@ fn strict_canonical_and_inclusive_profiles_enforce_edition_and_third_party_bound
 
 #[test]
 fn m0_variant_overrides_race_playability_and_30e_migrations() {
-    let official_path = workspace_root().join("data/profiles/wotc_official.toml");
-    let official = load_or_compile_rule_source(&official_path, None)
-        .expect("compile official")
-        .pack;
+    let official = official_pack();
 
     let cloistered = official
         .variants

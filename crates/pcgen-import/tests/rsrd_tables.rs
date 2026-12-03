@@ -1,17 +1,12 @@
 use pcgen_core::SaveKind;
 use pcgen_import::compile_pcc;
-use std::path::Path;
 
 #[test]
 fn rsrd_class_tables_parse() {
-    let pcc = Path::new(env!("CARGO_MANIFEST_DIR")).join(
-        "../../../raw/pcgen-master/data/35e/wizards_of_the_coast/rsrd/basics/_rsrd_basics.pcc",
-    );
-    if !pcc.exists() {
-        eprintln!("skipping RSRD table test: {} missing", pcc.display());
+    let Some(pack) = pcgen_test_support::rsrd_pack() else {
+        eprintln!("skipping RSRD table test: RSRD testdata missing");
         return;
-    }
-    let (pack, _) = compile_pcc(&pcc).expect("RSRD basics should compile");
+    };
     let fighter = pack.progressions.get("Fighter").expect("Fighter");
     assert_eq!(fighter.bab(4), 4);
     assert_eq!(fighter.save(4, SaveKind::Fortitude), 4);
@@ -32,12 +27,12 @@ fn rsrd_class_tables_parse() {
 
 #[test]
 fn killshot_real_campaign_compiles() {
-    let pcc = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../raw/pcgen-master/data/killshot/broken_ruler_games/killshot/killshot.pcc");
-    if !pcc.exists() {
-        eprintln!("skipping Killshot test: {} missing", pcc.display());
+    let Some(pcc) =
+        pcgen_test_support::testdata_path("data/killshot/broken_ruler_games/killshot/killshot.pcc")
+    else {
+        eprintln!("skipping Killshot test: PCGen testdata missing");
         return;
-    }
+    };
     let (pack, report) = compile_pcc(&pcc).expect("Killshot should compile");
     assert!(!pack.races.is_empty());
     assert!(!pack.classes.is_empty());

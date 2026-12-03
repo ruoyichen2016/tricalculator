@@ -1,13 +1,12 @@
 use pcgen_import::compile_pcc;
-use std::path::Path;
 
 #[test]
 fn equipment_weapon_and_modifier_metadata_is_typed() {
-    let pcc = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../raw/pcgen-master/data/3e/wizards_of_the_coast/srd/basics/_rsrd_basics.pcc");
-    if !pcc.exists() {
+    let Some(pcc) = pcgen_test_support::testdata_path(
+        "data/3e/wizards_of_the_coast/srd/basics/_rsrd_basics.pcc",
+    ) else {
         return;
-    }
+    };
     let (pack, report) = compile_pcc(&pcc).expect("compile RSRD basics");
 
     // A weapon should carry damage dice, a crit multiplier and a wield type.

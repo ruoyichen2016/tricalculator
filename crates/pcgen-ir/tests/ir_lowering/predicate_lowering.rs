@@ -1,24 +1,6 @@
 use pcgen_core::{EffectAction, Predicate};
-use pcgen_ir::{lower_records, RawRecord, RawTag, SourceRef};
-
-fn record(category: &str, name: &str, tags: &[(&str, &str)]) -> RawRecord {
-    let source = SourceRef::new("/tmp/pred.lst", 1, "pred.pcc");
-    RawRecord {
-        category: category.to_string(),
-        key: name.to_string(),
-        name: name.to_string(),
-        tags: tags
-            .iter()
-            .map(|(n, v)| RawTag {
-                name: (*n).to_string(),
-                value: (*v).to_string(),
-                source: source.clone(),
-            })
-            .collect(),
-        source,
-        raw: String::new(),
-    }
-}
+use pcgen_ir::lower_records;
+use pcgen_test_support::record;
 
 #[test]
 fn bonus_with_size_predicate_lowers_to_size_bounds() {

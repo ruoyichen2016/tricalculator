@@ -1,10 +1,8 @@
 use pcgen_import::compile_pcc;
-use std::path::Path;
 
 #[test]
 fn mini_campaign_records_tag_histograms() {
-    let path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/campaign-mini/mini.pcc");
+    let path = pcgen_test_support::fixture_path("campaign-mini/mini.pcc");
     if !path.exists() {
         return;
     }
@@ -27,8 +25,7 @@ fn mini_campaign_records_tag_histograms() {
 
 #[test]
 fn compiled_pack_has_stable_rules_fingerprint() {
-    let path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/campaign-mini/mini.pcc");
+    let path = pcgen_test_support::fixture_path("campaign-mini/mini.pcc");
     if !path.exists() {
         return;
     }

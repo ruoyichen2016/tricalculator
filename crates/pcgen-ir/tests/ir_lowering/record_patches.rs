@@ -13,33 +13,19 @@
 //! `Base.COPY=Copy` name and inherited none of the base's tags.
 
 use pcgen_ir::patched::apply_record_patches;
-use pcgen_ir::source::{RawRecord, RawTag, SourceRef};
+use pcgen_ir::source::RawRecord;
+use pcgen_test_support::record_with_key;
 
 /// A record as the tokenizer would build it:  strips  and
 /// everything from  on, so the patch pass can find the base.
 fn record(name: &str, category: &str, tags: &[(&str, &str)]) -> RawRecord {
-    let source = SourceRef::new("/tmp/patch.lst", 1, "patch.pcc");
-    RawRecord {
-        category: category.to_string(),
-        key: name
-            .trim_end_matches(".MOD")
-            .trim_end_matches(".FORGET")
-            .split(".COPY=")
-            .next()
-            .unwrap_or(name)
-            .to_string(),
-        name: name.to_string(),
-        tags: tags
-            .iter()
-            .map(|(n, v)| RawTag {
-                name: (*n).to_string(),
-                value: (*v).to_string(),
-                source: source.clone(),
-            })
-            .collect(),
-        source,
-        raw: String::new(),
-    }
+    let key = name
+        .trim_end_matches(".MOD")
+        .trim_end_matches(".FORGET")
+        .split(".COPY=")
+        .next()
+        .unwrap_or(name);
+    record_with_key(category, key, name, tags)
 }
 
 fn names(records: &[RawRecord]) -> Vec<String> {

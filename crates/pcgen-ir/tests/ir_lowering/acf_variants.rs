@@ -13,25 +13,11 @@
 //! variant was produced, so the whole 3.5e ACF mechanism was invisible even
 //! though the anchors already lined up.
 
-use pcgen_ir::{lower_records, RawRecord, RawTag, SourceRef};
+use pcgen_ir::{lower_records, RawRecord};
+use pcgen_test_support::{record as raw_record, record_with_key};
 
 fn record(name: &str, key: &str, tags: &[(&str, &str)]) -> RawRecord {
-    let source = SourceRef::new("/tmp/ua_abilities_class.lst", 1, "ua.pcc");
-    RawRecord {
-        category: "ABILITY".to_string(),
-        key: key.to_string(),
-        name: name.to_string(),
-        tags: tags
-            .iter()
-            .map(|(n, v)| RawTag {
-                name: (*n).to_string(),
-                value: (*v).to_string(),
-                source: source.clone(),
-            })
-            .collect(),
-        source,
-        raw: String::new(),
-    }
+    record_with_key("ABILITY", key, name, tags)
 }
 
 /// A minimal `CLASS:` header.
@@ -40,19 +26,7 @@ fn record(name: &str, key: &str, tags: &[(&str, &str)]) -> RawRecord {
 /// the pack loader refuses a variant naming an undeclared class, so a fixture
 /// that asserts an owner must declare the class too.
 fn class_record(name: &str) -> RawRecord {
-    let source = SourceRef::new("/tmp/ua_classes.lst", 1, "ua.pcc");
-    RawRecord {
-        category: "CLASS".to_string(),
-        key: name.to_string(),
-        name: name.to_string(),
-        tags: vec![RawTag {
-            name: "HD".to_string(),
-            value: "8".to_string(),
-            source: source.clone(),
-        }],
-        source,
-        raw: String::new(),
-    }
+    raw_record("CLASS", name, &[("HD", "8")])
 }
 
 fn lower(records: &[RawRecord]) -> pcgen_ir::CompiledRulePack {

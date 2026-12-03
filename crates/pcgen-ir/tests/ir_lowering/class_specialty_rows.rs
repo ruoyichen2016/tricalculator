@@ -8,25 +8,10 @@
 //! feature rows this way, while Fighter / Cleric (whose level rows precede any
 //! `SUBCLASS:` row) were unaffected.
 
-use pcgen_ir::{lower_records, RawRecord, RawTag, SourceRef};
+use pcgen_ir::{lower_records, RawRecord};
 
 fn record(name: &str, tags: &[(&str, &str)]) -> RawRecord {
-    let source = SourceRef::new("/tmp/rsrd_classes.lst", 1, "classes.pcc");
-    RawRecord {
-        category: "CLASS".to_string(),
-        key: name.to_string(),
-        name: name.to_string(),
-        tags: tags
-            .iter()
-            .map(|(n, v)| RawTag {
-                name: (*n).to_string(),
-                value: (*v).to_string(),
-                source: source.clone(),
-            })
-            .collect(),
-        source,
-        raw: String::new(),
-    }
+    pcgen_test_support::record("CLASS", name, tags)
 }
 
 /// The RSRD Wizard block, reduced: header, two schools, then level rows.

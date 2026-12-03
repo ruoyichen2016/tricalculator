@@ -1,12 +1,10 @@
 //! Integration tests for `.pcc` include graph loading.
 
 use pcgen_import::PccGraph;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 fn fixture(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/fixtures/pcc")
-        .join(name)
+    pcgen_test_support::fixture_path("pcc").join(name)
 }
 
 #[test]

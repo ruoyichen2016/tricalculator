@@ -4,29 +4,12 @@
 //! full RSRD, epic included), which the basics-only pack does not cover. Four
 //! tag kinds showed up there as unsupported.
 
-use pcgen_ir::{lower_records, RawRecord, RawTag, SourceRef};
-
-fn record(name: &str, tags: &[(&str, &str)]) -> RawRecord {
-    let source = SourceRef::new("/tmp/cohort.lst", 1, "cohort.pcc");
-    RawRecord {
-        category: "ABILITY".to_string(),
-        key: name.to_string(),
-        name: name.to_string(),
-        tags: tags
-            .iter()
-            .map(|(n, v)| RawTag {
-                name: (*n).to_string(),
-                value: (*v).to_string(),
-                source: source.clone(),
-            })
-            .collect(),
-        source,
-        raw: String::new(),
-    }
-}
+use pcgen_ir::lower_records;
+use pcgen_test_support::record;
 
 fn lowered(name: &str, tag: &str, value: &str) -> (Vec<String>, String) {
     let records = vec![record(
+        "ABILITY",
         name,
         &[("CATEGORY", "Special Ability"), (tag, value)],
     )];
