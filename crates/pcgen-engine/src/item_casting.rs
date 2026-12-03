@@ -28,7 +28,7 @@ impl Engine {
                 return Err("Power ID is required".into());
             }
             let spell = self
-                .pack
+                .pack()
                 .spells
                 .values()
                 .find(|s| {
@@ -85,7 +85,7 @@ impl Engine {
         }
         let power = item.powers.get(power_id).ok_or("Unknown item power")?;
         let spell = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|s| {
@@ -112,7 +112,7 @@ impl Engine {
                 .keys()
                 .any(|class| class.eq_ignore_ascii_case("Wizard"));
         if magic_domain_trigger {
-            if crate::magic::native_prohibited_schools(&self.pack, d)?
+            if crate::magic::native_prohibited_schools(self.pack(), d)?
                 .iter()
                 .chain(crate::wizard_specialization::choices(d)?.1.iter())
                 .any(|school| school.eq_ignore_ascii_case(&spell.school))
@@ -134,7 +134,7 @@ impl Engine {
             return Err(snap.diagnostics.join("; "));
         }
         let class = self
-            .pack
+            .pack()
             .classes
             .values()
             .find(|c| c.id.eq_ignore_ascii_case(&item.casting_track))
@@ -166,12 +166,13 @@ impl Engine {
                     .ok_or("Staff user's ability score unavailable")?
                     - 10)
                     .div_euclid(2);
-            let state = crate::apply_effects(&self.pack, d);
+            let state = self.apply_effects(d);
             if !state.diagnostics.is_empty() {
                 return Err(state.diagnostics.join("; "));
             }
             dc += crate::item_casting::dc_bonus(&state, &spell.school, &spell.name, &class.id);
-            if let Some(ability) = crate::magic::class_magic(&self.pack, &class.id)
+            if let Some(ability) = self
+                .class_magic(&class.id)
                 .and_then(|m| m.edge_ability.as_ref())
             {
                 edge = match spell.profile.hit_point_damage {

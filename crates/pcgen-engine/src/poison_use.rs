@@ -219,7 +219,7 @@ impl Engine {
             return Err("The weapon must be owned and physically available".into());
         }
         let definition = self
-            .pack
+            .pack()
             .equipment
             .get(weapon)
             .ok_or("Weapon definition unavailable")?;

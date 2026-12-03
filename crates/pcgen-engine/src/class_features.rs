@@ -40,7 +40,7 @@ impl Engine {
             return Err("Select an unfilled starting Intelligence bonus-language slot".into());
         }
         let entity = self
-            .pack
+            .pack()
             .entities
             .iter()
             .find(|entity| {
@@ -403,7 +403,7 @@ impl Engine {
             return Err("Free Wu Jen level spells must be selected at their actual class-level acquisition; later changes require historical backfill".into());
         }
         let definition = self
-            .pack
+            .pack()
             .classes
             .values()
             .find(|class| class.id.eq_ignore_ascii_case("Wu Jen"))
@@ -546,7 +546,7 @@ impl Engine {
             .abilities
             .iter()
             .filter(|(_, name)| {
-                self.pack.entities.iter().any(|feat| {
+                self.pack().entities.iter().any(|feat| {
                     feat.name.eq_ignore_ascii_case("Extra Spell Secret")
                         && (same_feat(name, &feat.name) || same_feat(name, &feat.id.key))
                 })
@@ -563,7 +563,7 @@ impl Engine {
             .as_ref()
             .ok_or("Extra Spell Secret acquisition history is missing")?;
         let definition = self
-            .pack
+            .pack()
             .entities
             .iter()
             .find(|feat| feat.name.eq_ignore_ascii_case("Extra Spell Secret"))
@@ -687,11 +687,11 @@ impl Engine {
             return Err(snapshot.diagnostics.join("; "));
         }
         let mut diagnostics = vec![];
-        let levels = crate::magic::casting_levels(&self.pack, draft, &mut diagnostics);
+        let levels = crate::magic::casting_levels(self.pack(), draft, &mut diagnostics);
         if !diagnostics.is_empty() {
             return Err(diagnostics.join("; "));
         }
-        let can_cast_second = self.pack.classes.values().any(|class| {
+        let can_cast_second = self.pack().classes.values().any(|class| {
             if !matches!(
                 class.spell_power,
                 pcgen_core::SpellPowerType::Arcane | pcgen_core::SpellPowerType::Divine
@@ -767,7 +767,7 @@ impl Engine {
     }
     pub fn has_guardian_spirit(&self, draft: &CharacterDraft) -> bool {
         draft.level_in_class("Wu Jen") > 0
-            && self.pack.entities.iter().any(|feat| {
+            && self.pack().entities.iter().any(|feat| {
                 (feat.name.eq_ignore_ascii_case("Guardian Spirit")
                     || feat.id.key.eq_ignore_ascii_case("guardian_spirit"))
                     && crate::effects::ability_matches_draft(draft, feat)
@@ -929,13 +929,13 @@ impl Engine {
                 .map(|(_, feat)| feat.clone())
                 .ok_or("Validated bonus feat disappeared")?;
             let definition = self
-                .pack
+                .pack()
                 .entities
                 .iter()
                 .find(|entity| entity.name.eq_ignore_ascii_case(&feat))
                 .ok_or("Validated feat definition disappeared")?;
             let repeatable = self
-                .pack
+                .pack()
                 .abilities
                 .get(&definition.id.key)
                 .is_some_and(|ability| ability.multi == Some(true));
@@ -965,7 +965,7 @@ impl Engine {
             return Ok(updated);
         }
         let feat = self
-            .pack
+            .pack()
             .entities
             .iter()
             .find(|feat| {
@@ -979,12 +979,12 @@ impl Engine {
         {
             return Err("Wu Jen's first-level bonus feat must be a metamagic feat".into());
         }
-        let state = crate::apply_effects(&self.pack, draft);
+        let state = self.apply_effects(draft);
         if !state.diagnostics.is_empty() {
             return Err(state.diagnostics.join("; "));
         }
         let repeatable = self
-            .pack
+            .pack()
             .abilities
             .get(&feat.id.key)
             .is_some_and(|ability| ability.multi == Some(true));
@@ -1960,7 +1960,7 @@ impl Engine {
         if !snapshot.is_available() {
             return Err(snapshot.diagnostics.join("; "));
         }
-        let guardian = self.pack.entities.iter().any(|feat| {
+        let guardian = self.pack().entities.iter().any(|feat| {
             (feat.name.eq_ignore_ascii_case("Guardian Spirit")
                 || feat.id.key.eq_ignore_ascii_case("guardian_spirit"))
                 && crate::effects::ability_matches_draft(draft, feat)
@@ -2004,8 +2004,9 @@ impl Engine {
         before: &CharacterDraft,
         after: &CharacterDraft,
     ) -> Result<(), String> {
-        learned_spells(&self.pack, after, "Beguiler")?;
-        let Some(learning) = crate::magic::class_magic(&self.pack, "Beguiler")
+        learned_spells(self.pack(), self.effect_index(), after, "Beguiler")?;
+        let Some(learning) = self
+            .class_magic("Beguiler")
             .and_then(|magic| magic.advanced_learning.as_ref())
         else {
             return Ok(());
@@ -2043,7 +2044,8 @@ impl Engine {
         isolated.choices.retain(|choice, _| {
             !choice.starts_with("Beguiler.AdvancedLearning.") || choice == &key
         });
-        let Ok(spells) = learned_spells(&self.pack, &isolated, "Beguiler") else {
+        let Ok(spells) = learned_spells(self.pack(), self.effect_index(), &isolated, "Beguiler")
+        else {
             return false;
         };
         let Some((name, _)) = spells.first() else {
@@ -2068,12 +2070,13 @@ impl Engine {
         before: &CharacterDraft,
         after: &CharacterDraft,
     ) -> Result<(), String> {
-        learned_spells(&self.pack, after, "Warmage")?;
+        learned_spells(self.pack(), self.effect_index(), after, "Warmage")?;
         let level = before.level_in_class("Warmage");
         if level == 0 {
             return Ok(());
         }
-        let Some(learning) = crate::magic::class_magic(&self.pack, "Warmage")
+        let Some(learning) = self
+            .class_magic("Warmage")
             .and_then(|magic| magic.advanced_learning.as_ref())
         else {
             return Ok(());
@@ -2115,7 +2118,8 @@ impl Engine {
         isolated
             .choices
             .retain(|choice, _| !choice.starts_with("Warmage.AdvancedLearning.") || choice == &key);
-        let Ok(spells) = learned_spells(&self.pack, &isolated, "Warmage") else {
+        let Ok(spells) = learned_spells(self.pack(), self.effect_index(), &isolated, "Warmage")
+        else {
             return false;
         };
         let Some((name, _)) = spells.first() else {
@@ -2134,7 +2138,11 @@ impl Engine {
         })
     }
 }
-pub(crate) fn validate_class_choices(pack: &CompiledRulePack, d: &CharacterDraft) -> Vec<String> {
+pub(crate) fn validate_class_choices(
+    pack: &CompiledRulePack,
+    pack_index: &crate::effects::PackEffectIndex,
+    d: &CharacterDraft,
+) -> Vec<String> {
     let mut errors = vec![];
     errors.extend(crate::rogue_strike::lurk_learning_errors(d));
     if let Err(error) = crate::favored_soul::validate_resistance_choices(d) {
@@ -2155,7 +2163,7 @@ pub(crate) fn validate_class_choices(pack: &CompiledRulePack, d: &CharacterDraft
         errors.push("Battle Caster requires an existing class ability to ignore arcane spell failure from armor; armor proficiency alone does not qualify".into());
     }
     for level in crate::engine::effective_class_levels(pack, d) {
-        if let Some(m) = crate::magic::class_magic(pack, &level.class_id) {
+        if let Some(m) = crate::magic::class_magic_with_index(pack, pack_index, &level.class_id) {
             for rule in m.choices.iter().filter(|r| r.at_level <= level.level) {
                 let chosen = d
                     .choices
@@ -2236,6 +2244,7 @@ pub(crate) fn sudden_granted(
 /// Returns selected additional spells only after validating their acquisition level.
 pub(crate) fn learned_spells(
     pack: &CompiledRulePack,
+    pack_index: &crate::effects::PackEffectIndex,
     draft: &CharacterDraft,
     track: &str,
 ) -> Result<Vec<(String, u32)>, String> {
@@ -2244,7 +2253,7 @@ pub(crate) fn learned_spells(
         if !class.class_id.eq_ignore_ascii_case(track) {
             continue;
         }
-        let Some(m) = crate::magic::class_magic(pack, track) else {
+        let Some(m) = crate::magic::class_magic_with_index(pack, pack_index, track) else {
             continue;
         };
         let Some(learning) = &m.advanced_learning else {
@@ -2347,10 +2356,10 @@ pub struct FeatureSummary {
 }
 impl Engine {
     pub fn class_features(&self, draft: &CharacterDraft) -> Vec<FeatureSummary> {
-        crate::engine::effective_class_levels(&self.pack, draft)
+        crate::engine::effective_class_levels(self.pack(), draft)
             .iter()
             .filter_map(|l| {
-                let m = crate::magic::class_magic(&self.pack, &l.class_id)?;
+                let m = self.class_magic(&l.class_id)?;
                 Some(FeatureSummary {
                     class_id: l.class_id.clone(),
                     level: l.level,
@@ -2448,11 +2457,13 @@ fn selected_level(
 }
 pub(crate) fn sudden_slots(
     pack: &CompiledRulePack,
+    pack_index: &crate::effects::PackEffectIndex,
     draft: &CharacterDraft,
 ) -> Result<Vec<SuddenReplacement>, String> {
     let mut slots = vec![];
     for class in crate::engine::effective_class_levels(pack, draft) {
-        let Some(m) = crate::magic::class_magic(pack, &class.class_id) else {
+        let Some(m) = crate::magic::class_magic_with_index(pack, pack_index, &class.class_id)
+        else {
             continue;
         };
         for grant in m.sudden_grants.iter().filter(|g| g.level <= class.level) {
@@ -2544,7 +2555,7 @@ impl Engine {
         before: &CharacterDraft,
         after: &CharacterDraft,
     ) -> Result<(), String> {
-        let Some(magic) = crate::magic::class_magic(&self.pack, "Warmage") else {
+        let Some(magic) = self.class_magic("Warmage") else {
             return Ok(());
         };
         let mut previous = Vec::new();
@@ -2567,11 +2578,11 @@ impl Engine {
                 .advancement
                 .retain(|frame| frame.character_level <= at);
             acquired.abilities.retain(|(pool, name)| {
-                selected_level(&self.pack, before, pool, name).is_none_or(|level| level <= at)
+                selected_level(self.pack(), before, pool, name).is_none_or(|level| level <= at)
             });
             // Later unfinished replacement fields cannot invalidate a feat
             // already legally acquired at this earlier advancement frame.
-            for entity in &self.pack.entities {
+            for entity in &self.pack().entities {
                 if let Some(class_magic) = &entity.metadata.class_magic {
                     for later in &class_magic.sudden_grants {
                         if acquired.level_in_class(&entity.name) < later.level {
@@ -2583,10 +2594,10 @@ impl Engine {
                     }
                 }
             }
-            let Ok(slots) = sudden_slots(&self.pack, &acquired) else {
+            let Ok(slots) = sudden_slots(self.pack(), self.effect_index(), &acquired) else {
                 continue;
             };
-            if validate_replacements(&self.pack, &acquired).is_err() {
+            if validate_replacements(self.pack(), self.effect_index(), &acquired).is_err() {
                 continue;
             }
             let pool = sudden_pool("Warmage", grant.level);
@@ -2596,7 +2607,7 @@ impl Engine {
                     .filter(|slot| slot.pool.eq_ignore_ascii_case(&pool)),
             );
         }
-        let retained = sudden_slots(&self.pack, after)?;
+        let retained = sudden_slots(self.pack(), self.effect_index(), after)?;
         for slot in previous
             .iter()
             .filter(|slot| slot.class_id.eq_ignore_ascii_case("Warmage"))
@@ -2621,14 +2632,15 @@ impl Engine {
         &self,
         draft: &CharacterDraft,
     ) -> Result<Vec<SuddenReplacement>, String> {
-        sudden_slots(&self.pack, draft)
+        sudden_slots(self.pack(), self.effect_index(), draft)
     }
 }
 pub(crate) fn validate_replacements(
     pack: &CompiledRulePack,
+    pack_index: &crate::effects::PackEffectIndex,
     draft: &CharacterDraft,
 ) -> Result<(), String> {
-    for slot in sudden_slots(pack, draft)? {
+    for slot in sudden_slots(pack, pack_index, draft)? {
         let Some(name) = slot.selected else {
             continue;
         };
@@ -2641,7 +2653,7 @@ pub(crate) fn validate_replacements(
                 && selected_level(pack, draft, pool, name)
                     .is_some_and(|at| at <= slot.character_level)
         });
-        let state = crate::apply_effects(pack, &before);
+        let state = crate::effects::apply_effects_with_index(pack, &before, pack_index);
         if !state.diagnostics.is_empty() {
             return Err(state.diagnostics.join("; "));
         }
@@ -2663,6 +2675,7 @@ pub(crate) fn validate_replacements(
 
 pub(crate) fn validate_sudden_feats(
     pack: &CompiledRulePack,
+    pack_index: &crate::effects::PackEffectIndex,
     draft: &CharacterDraft,
 ) -> Result<(), String> {
     for (pool, name) in &draft.abilities {
@@ -2685,7 +2698,7 @@ pub(crate) fn validate_sudden_feats(
         } else {
             before.abilities.retain(|(_, n)| !same_feat(n, name));
         }
-        let state = crate::apply_effects(pack, &before);
+        let state = crate::effects::apply_effects_with_index(pack, &before, pack_index);
         if !state.diagnostics.is_empty() {
             return Err(state.diagnostics.join("; "));
         }
@@ -2704,10 +2717,10 @@ pub(crate) fn validate_sudden_feats(
 
 impl Engine {
     pub fn class_proficiencies(&self, draft: &CharacterDraft) -> Vec<ProficiencyGrant> {
-        crate::engine::effective_class_levels(&self.pack, draft)
+        crate::engine::effective_class_levels(self.pack(), draft)
             .iter()
             .flat_map(|l| {
-                crate::magic::class_magic(&self.pack, &l.class_id)
+                self.class_magic(&l.class_id)
                     .into_iter()
                     .flat_map(|m| m.proficiencies.iter())
                     .filter(|g| g.level <= l.level)
@@ -2899,7 +2912,7 @@ impl Engine {
         if !snapshot.is_available() {
             return Err(snapshot.diagnostics.join("; "));
         }
-        resolve_feature_values(&self.pack, d, &snapshot.stats)
+        resolve_feature_values(self.pack(), d, &snapshot.stats)
     }
 }
 
@@ -2931,7 +2944,7 @@ impl Engine {
             .find(|name| name.eq_ignore_ascii_case(domain.trim()))
             .ok_or("Choose one of the character's selected domains, not an offered deity domain")?;
         if !self
-            .pack
+            .pack()
             .domains
             .keys()
             .any(|name| name.eq_ignore_ascii_case(selected))
@@ -2979,7 +2992,7 @@ impl Engine {
             );
         }
         let definition = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|s| {

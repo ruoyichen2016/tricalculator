@@ -32,7 +32,7 @@ fn build_class_href(id: &str, profile: &str, class: Option<&str>) -> String {
 }
 
 fn render_book_governance(out: &mut String, engine: &Engine) {
-    let books = &engine.pack.books;
+    let books = &engine.pack().books;
     if books.is_empty() {
         return;
     }
@@ -53,7 +53,7 @@ fn render_book_governance(out: &mut String, engine: &Engine) {
         .filter(|b| !b.umbrella && !b.active_in_profile)
         .count();
 
-    let policy_label = match engine.pack.header.legacy_policy {
+    let policy_label = match engine.pack().header.legacy_policy {
         pcgen_core::LegacyPolicy::SupersedeToVariant => {
             "3.5e Canonical + Errata primary; superseded 3.0e printings preserved as variants"
         }
@@ -68,7 +68,7 @@ fn render_book_governance(out: &mut String, engine: &Engine) {
         "<section id=\"source-governance\"><div class=\"section-heading\"><div><p class=\"eyebrow\">SOURCE GOVERNANCE</p><h2>{}</h2></div><span class=\"badge\">{} active books · {} RAW TOML ready · {} in progress · {} isolated</span></div><p>{}</p>",
         escape(
             engine
-                .pack
+                .pack()
                 .header
                 .profile_title
                 .as_deref()
@@ -166,13 +166,13 @@ fn render_book_governance(out: &mut String, engine: &Engine) {
         out.push_str("</ul></details>");
     }
 
-    if !engine.pack.edition_variants.is_empty() {
+    if !engine.pack().edition_variants.is_empty() {
         let _ = write!(
             out,
             "<details><summary>Preserved 3.0e &amp; earlier-printing variants ({})</summary><ul>",
-            engine.pack.edition_variants.len()
+            engine.pack().edition_variants.len()
         );
-        for ev in &engine.pack.edition_variants {
+        for ev in &engine.pack().edition_variants {
             let _ = write!(
                 out,
                 "<li><strong>{}</strong> [{}] — superseded by <code>{}</code> · {} ({})</li>",
@@ -489,7 +489,7 @@ fn render(state: &AppState, q: &LibraryQuery) -> String {
             );
         }
         let class_variants: Vec<_> = engine
-            .pack
+            .pack()
             .variants
             .values()
             .filter(|v| {
@@ -506,7 +506,7 @@ fn render(state: &AppState, q: &LibraryQuery) -> String {
             );
             for v in class_variants {
                 let cite = engine
-                    .pack
+                    .pack()
                     .entity_citations
                     .get(&format!("variant:{}", v.id))
                     .map(|s| format!(" ({s})"))

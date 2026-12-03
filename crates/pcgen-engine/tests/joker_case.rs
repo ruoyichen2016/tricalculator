@@ -37,7 +37,7 @@ fn all_class_levels_before_joker_extremes() {
         ("Sacred Exorcist", 10, 10),
         ("Incantatrix", 10, 10),
     ] {
-        let c = &e.pack.classes[class];
+        let c = &e.pack().classes[class];
         assert_eq!(c.max_level, max);
         assert_eq!(c.level_spellcaster_advance.len(), advanced);
         if class == "Favored Soul" {
@@ -51,14 +51,14 @@ fn all_class_levels_before_joker_extremes() {
             let d = character(class, n);
             assert_eq!(
                 e.evaluate(&d).base_attack_bonus,
-                e.pack.progressions[class].bab(n),
+                e.pack().progressions[class].bab(n),
                 "{class} {n}"
             );
         }
     }
     let mut fs = character("Favored Soul", 18);
     assert_eq!(
-        e.pack.classes["Favored Soul"].spell_power,
+        e.pack().classes["Favored Soul"].spell_power,
         SpellPowerType::Divine
     );
     let list = e.spell_catalog(&fs, "Favored Soul").unwrap();
@@ -108,7 +108,7 @@ fn all_class_levels_before_joker_extremes() {
         ("True Strike", false),
     ] {
         let p = &e
-            .pack
+            .pack()
             .spells
             .values()
             .find(|s| s.name == name)

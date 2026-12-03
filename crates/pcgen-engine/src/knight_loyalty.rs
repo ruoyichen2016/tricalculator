@@ -463,7 +463,7 @@ impl Engine {
             .get(key)
             .ok_or("Unknown fear casting")?;
         let spell = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|spell| {
@@ -644,7 +644,7 @@ impl Engine {
                 .get(key)
                 .ok_or("Unknown native casting")?;
             let spell = self
-                .pack
+                .pack()
                 .spells
                 .values()
                 .find(|spell| {

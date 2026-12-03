@@ -506,7 +506,7 @@ pub(crate) fn blind_melee_missed(
             "Blind melee percentiles must match the target and current encounter second".into(),
         );
     }
-    let blind_fight = engine.pack.entities.iter().any(|entity| {
+    let blind_fight = engine.pack().entities.iter().any(|entity| {
         entity.name.eq_ignore_ascii_case("Blind-Fight")
             && crate::effects::ability_matches_draft(d, entity)
     });
@@ -533,7 +533,7 @@ impl Engine {
             .weapon
             .as_ref()
             .ok_or("Save the selected melee weapon first")?;
-        if !self.pack.equipment.contains_key(&weapon.equipment) {
+        if !self.pack().equipment.contains_key(&weapon.equipment) {
             return Err("Selected weapon definition unavailable".into());
         }
         let mut state = d.class_play.clone();
@@ -1088,7 +1088,7 @@ impl Engine {
             });
         }
         let aura_dr = crate::dragon_aura::bonus(
-            &self.pack,
+            self.pack(),
             d,
             target,
             pcgen_core::dragon_aura::DraconicAura::Toughness,
@@ -1155,7 +1155,7 @@ impl Engine {
         mut setup: WeaponSetup,
     ) -> Result<WeaponSetup, String> {
         let eq = self
-            .pack
+            .pack()
             .equipment
             .get(&setup.equipment)
             .ok_or("Choose a known RAW weapon")?;
@@ -1558,7 +1558,7 @@ impl Engine {
             );
         }
         let eq = self
-            .pack
+            .pack()
             .equipment
             .get(&setup.equipment)
             .ok_or("Weapon definition unavailable")?;
@@ -1836,7 +1836,7 @@ impl Engine {
                 },
             );
         let masterwork = setup.masterwork || matches!(setup.material, WeaponMaterial::Adamantine);
-        let effects = crate::effects::apply_effects(&self.pack, d);
+        let effects = self.apply_effects(d);
         let normalized = |s: &str| s.trim().to_ascii_lowercase().replace(' ', "_");
         let proficient = ranged.is_some()
             && d.level_in_class("Ninja") > 0
@@ -1867,7 +1867,7 @@ impl Engine {
             .sum();
         let point_blank = if ranged.is_some()
             && crate::targeting::distance(origin, actor) <= 30
-            && self.pack.entities.iter().any(|entity| {
+            && self.pack().entities.iter().any(|entity| {
                 entity.name.eq_ignore_ascii_case("Point Blank Shot")
                     && crate::effects::ability_matches_draft(d, entity)
             }) {
@@ -1901,7 +1901,7 @@ impl Engine {
                                     .iter()
                                     .any(|choice| choice.trim().eq_ignore_ascii_case(&eq.name))
                             })
-                            && self.pack.entities.iter().any(|entity| {
+                            && self.pack().entities.iter().any(|entity| {
                                 entity.name.eq_ignore_ascii_case("Weapon Focus")
                                     && crate::effects::ability_matches_draft(d, entity)
                             }),
@@ -1992,7 +1992,7 @@ impl Engine {
             (0, 0)
         };
         let ranged_penalty = if let Some(terms) = ranged {
-            let precise = self.pack.entities.iter().any(|entity| {
+            let precise = self.pack().entities.iter().any(|entity| {
                 entity.name.eq_ignore_ascii_case("Precise Shot")
                     && crate::effects::ability_matches_draft(d, entity)
             });
@@ -3208,7 +3208,7 @@ impl Engine {
         )?;
         let draconic_power = if ranged.is_none() {
             i64::from(crate::dragon_aura::bonus(
-                &self.pack,
+                self.pack(),
                 d,
                 "self",
                 pcgen_core::dragon_aura::DraconicAura::Power,

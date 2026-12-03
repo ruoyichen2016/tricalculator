@@ -305,7 +305,7 @@ impl Engine {
         if !snapshot.is_available() {
             return Err(snapshot.diagnostics.join("; "));
         }
-        let base = crate::bab::derive_base_saves(&self.pack, d, &snapshot.variables)
+        let base = crate::bab::derive_base_saves(self.pack(), d, &snapshot.variables)
             .map_err(|error| error.to_string())?;
         let kinds = [
             pcgen_core::SaveKind::Fortitude,
@@ -877,7 +877,7 @@ impl Engine {
                     "Supply the actual caster-level d20 against nonwaived spell resistance",
                 )?;
                 let has = |name: &str| {
-                    self.pack.entities.iter().any(|entity| {
+                    self.pack().entities.iter().any(|entity| {
                         entity.name.eq_ignore_ascii_case(name)
                             && (crate::effects::ability_matches_draft(d, entity)
                                 || snapshot.active_abilities.contains(&entity.id.key))

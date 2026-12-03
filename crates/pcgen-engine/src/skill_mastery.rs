@@ -127,7 +127,7 @@ impl Engine {
         let mut names = BTreeSet::new();
         for skill in skills {
             let definition = self
-                .pack
+                .pack()
                 .skills
                 .values()
                 .find(|s| s.name.eq_ignore_ascii_case(skill) || s.id.eq_ignore_ascii_case(skill))
@@ -155,7 +155,7 @@ impl Engine {
             return false;
         }
         let Some(definition) = self
-            .pack
+            .pack()
             .skills
             .values()
             .find(|s| s.name.eq_ignore_ascii_case(skill) || s.id.eq_ignore_ascii_case(skill))
@@ -176,7 +176,7 @@ impl Engine {
                 selection.skills.len() == required
                     && unique.len() == required
                     && selection.skills.iter().all(|name| {
-                        self.pack
+                        self.pack()
                             .skills
                             .values()
                             .any(|s| s.name.eq_ignore_ascii_case(name))
@@ -246,7 +246,7 @@ impl Engine {
             crate::painful_strike::require_both_hands(&d.class_play, "self")?;
         }
         let definition = self
-            .pack
+            .pack()
             .skills
             .values()
             .find(|s| s.name.eq_ignore_ascii_case(skill) || s.id.eq_ignore_ascii_case(skill))
@@ -387,7 +387,7 @@ impl Engine {
         skill: &str,
     ) -> Result<f64, String> {
         let definition = self
-            .pack
+            .pack()
             .skills
             .values()
             .find(|s| s.name.eq_ignore_ascii_case(skill) || s.id.eq_ignore_ascii_case(skill))

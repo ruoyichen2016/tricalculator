@@ -216,7 +216,7 @@ impl Engine {
         let mut canonical = std::collections::BTreeMap::new();
         for (name, points) in purchases {
             let definition = self
-                .pack
+                .pack()
                 .skills
                 .values()
                 .find(|skill| {
@@ -412,7 +412,7 @@ impl Engine {
         let mut class_skills = std::collections::BTreeSet::new();
         for name in &base.class_skills {
             let skill = self
-                .pack
+                .pack()
                 .skills
                 .values()
                 .find(|skill| {
@@ -424,7 +424,7 @@ impl Engine {
         let mut skill_ranks_half = std::collections::BTreeMap::new();
         for (name, ranks) in &base.base_skill_ranks_half {
             let skill = self
-                .pack
+                .pack()
                 .skills
                 .values()
                 .find(|skill| {
@@ -469,7 +469,7 @@ impl Engine {
                 for (name, points) in purchases {
                     if *points == 0
                         || *points > 1000
-                        || !self.pack.skills.values().any(|skill| skill.name == *name)
+                        || !self.pack().skills.values().any(|skill| skill.name == *name)
                     {
                         return Err(
                             "Skill purchases require canonical skills and positive point amounts"
@@ -649,7 +649,7 @@ impl Engine {
             return Err("A willing companion must be within sharing/touch range with a clear path of effect".into());
         }
         let definition = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|definition| {
@@ -799,7 +799,7 @@ impl Engine {
             return Ok(0);
         }
         let definition = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|definition| {

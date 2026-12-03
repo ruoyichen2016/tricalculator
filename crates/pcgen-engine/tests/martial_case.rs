@@ -16,9 +16,9 @@ fn complete_class_rows_then_shadow_pounce_extremes() {
         ("Crinti Shadow Marauder", 5),
         ("Ruby Knight Vindicator", 10),
     ] {
-        assert_eq!(engine.pack.classes[class].max_level, max);
+        assert_eq!(engine.pack().classes[class].max_level, max);
         let magic = engine
-            .pack
+            .pack()
             .entities
             .iter()
             .find(|e| e.name == class && e.metadata.class_magic.is_some())
@@ -64,13 +64,13 @@ fn complete_class_rows_then_shadow_pounce_extremes() {
             let snapshot = engine.evaluate(&draft);
             assert_eq!(
                 snapshot.base_attack_bonus,
-                engine.pack.progressions[class].bab(n),
+                engine.pack().progressions[class].bab(n),
                 "{class} {n}"
             );
         }
     }
     let crusader = engine
-        .pack
+        .pack()
         .entities
         .iter()
         .find(|e| e.name == "Crusader" && e.metadata.class_magic.is_some())

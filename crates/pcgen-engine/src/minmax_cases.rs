@@ -1088,8 +1088,8 @@ impl Engine {
 
         let snap = self.evaluate(&draft);
         let mut casting_errors = Vec::new();
-        let tracks = crate::magic::casting_levels(&self.pack, &draft, &mut casting_errors);
-        let psionic_tracks = crate::magic::psionic_levels(&self.pack, &draft);
+        let tracks = crate::magic::casting_levels(self.pack(), &draft, &mut casting_errors);
+        let psionic_tracks = crate::magic::psionic_levels(self.pack(), &draft);
         let ctx = MinMaxEvalContext {
             draft: &draft,
             snap: &snap,

@@ -68,7 +68,7 @@ impl Engine {
         for name in &c.levels {
             let n = counts.entry(name.clone()).or_default();
             *n += 1;
-            if let Some(p) = self.pack.progressions.get(name) {
+            if let Some(p) = self.pack().progressions.get(name) {
                 bab += p.bab(*n) - p.bab(*n - 1);
             } else {
                 errors.push(format!("Unknown class {name}"));
@@ -88,7 +88,7 @@ impl Engine {
         }
         let mut saves = BTreeMap::new();
         for (name, n) in &counts {
-            if let Some(p) = self.pack.progressions.get(name) {
+            if let Some(p) = self.pack().progressions.get(name) {
                 for (key, kind) in [
                     ("Fortitude", pcgen_core::SaveKind::Fortitude),
                     ("Reflex", pcgen_core::SaveKind::Reflex),

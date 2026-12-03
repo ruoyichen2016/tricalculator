@@ -254,7 +254,7 @@ impl Engine {
                 ThrowsSequenceAttack::Melee { setup, strike } => {
                     let setup = self.validated_melee_weapon_setup(&working, setup.clone())?;
                     let item = self
-                        .pack
+                        .pack()
                         .equipment
                         .get(&setup.equipment)
                         .ok_or("Unknown ordinary iterative weapon")?;
@@ -305,7 +305,7 @@ impl Engine {
             .get(&attack.stock)
             .ok_or("Register actual shuriken quantity first")?;
         let item = self
-            .pack
+            .pack()
             .equipment
             .get(&attack.setup.equipment)
             .ok_or("Choose the stock's actual shuriken definition")?;
@@ -419,7 +419,7 @@ impl Engine {
         source: &str,
     ) -> Result<PlayResult, String> {
         let item = self
-            .pack
+            .pack()
             .equipment
             .get(equipment)
             .ok_or("Choose the actual shuriken equipment definition")?;
@@ -595,7 +595,7 @@ impl Engine {
             ]
             .iter()
             .all(|name| {
-                self.pack.entities.iter().any(|entity| {
+                self.pack().entities.iter().any(|entity| {
                     entity.category == pcgen_core::EntityCategory::Feat
                         && entity.name.eq_ignore_ascii_case(name)
                         && crate::effects::ability_matches_draft(d, entity)
@@ -698,7 +698,7 @@ impl Engine {
             && d.skills.iter().any(|(name, ranks)| {
                 name.eq_ignore_ascii_case("Knowledge (nature)") && *ranks >= 1.0
             })
-            && self.pack.entities.iter().any(|entity| {
+            && self.pack().entities.iter().any(|entity| {
                 entity.category == pcgen_core::EntityCategory::Feat
                     && entity.id.source == "dragon344_spellthief"
                     && entity.id.key == "burning_link_(dragon_344)"
@@ -1102,7 +1102,7 @@ impl Engine {
     }
     pub fn eldritch_erosion_available(&self, d: &CharacterDraft) -> bool {
         native_precision_dice(d) >= 3
-            && self.pack.entities.iter().any(|entity| {
+            && self.pack().entities.iter().any(|entity| {
                 entity.category == pcgen_core::EntityCategory::Feat
                     && entity.id.source == "dragon344_spellthief"
                     && entity.id.key == "eldritch_erosion_(dragon_344)"

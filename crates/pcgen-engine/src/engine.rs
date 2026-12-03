@@ -3,7 +3,7 @@
 use crate::bonuses::{stacked_components, BonusGroup, BonusPolicy};
 
 use crate::draft::{CharacterDraft, ClassLevelSummary};
-use crate::effects::apply_effects;
+use crate::effects::{apply_effects_with_index, EffectState, PackEffectIndex};
 use crate::progression::{find_progression, ClassProgress, ProgressSource};
 use crate::snapshot::CharacterSnapshot;
 use pcgen_core::domain::{ClassDefinition, EquipmentDefinition, RaceDefinition};
@@ -13,6 +13,7 @@ use pcgen_core::{
     SaveKind, VariantDefinition,
 };
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, OnceLock};
 
 type SpellcastingMaps = (
     BTreeMap<String, i32>,
@@ -43,19 +44,68 @@ struct CreatureTraitAccumulator {
     move_clone: Vec<String>,
 }
 
-#[derive(Debug, Clone)]
 pub struct Engine {
-    pub pack: CompiledRulePack,
+    pack: CompiledRulePack,
+    effect_index: OnceLock<Arc<PackEffectIndex>>,
+}
+
+impl std::fmt::Debug for Engine {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Engine")
+            .field("pack", &self.pack)
+            .field(
+                "effect_index_initialized",
+                &self.effect_index.get().is_some(),
+            )
+            .finish()
+    }
+}
+
+impl Clone for Engine {
+    fn clone(&self) -> Self {
+        Self {
+            pack: self.pack.clone(),
+            effect_index: self.effect_index.clone(),
+        }
+    }
 }
 
 impl Engine {
-    pub fn new(pack: CompiledRulePack) -> Self {
-        Self { pack }
+    pub fn new(mut pack: CompiledRulePack) -> Self {
+        pack.runtime_cache = Default::default();
+        Self {
+            pack,
+            effect_index: OnceLock::new(),
+        }
+    }
+
+    /// Immutable view of the compiled rule pack owned by this engine.
+    pub fn pack(&self) -> &CompiledRulePack {
+        &self.pack
+    }
+
+    /// Consume this engine and recover ownership of its compiled rule pack.
+    pub fn into_pack(self) -> CompiledRulePack {
+        self.pack
+    }
+
+    pub(crate) fn effect_index(&self) -> &Arc<PackEffectIndex> {
+        self.effect_index
+            .get_or_init(|| Arc::new(PackEffectIndex::build(&self.pack)))
+    }
+
+    /// Apply all effects reachable from the draft using this engine's immutable pack index cache.
+    pub fn apply_effects(&self, draft: &CharacterDraft) -> EffectState {
+        apply_effects_with_index(&self.pack, draft, self.effect_index())
+    }
+
+    pub(crate) fn class_magic(&self, id: &str) -> Option<&pcgen_core::magic::ClassMagic> {
+        crate::magic::class_magic_with_index(&self.pack, self.effect_index(), id)
     }
 
     /// Look up the compiled class entity carrying `ClassMagic` in O(1) via the cached pack index.
     pub fn class_magic_entity(&self, class_id: &str) -> Option<&pcgen_core::CompiledEntity> {
-        let index = crate::effects::pack_effect_index(&self.pack);
+        let index = self.effect_index();
         index
             .class_magic_by_name
             .get(&class_id.to_ascii_lowercase())
@@ -69,7 +119,7 @@ impl Engine {
 
     /// Return all classes that expose compiled `ClassMagic` progression tables.
     pub fn classes_with_magic(&self) -> Vec<&ClassDefinition> {
-        let index = crate::effects::pack_effect_index(&self.pack);
+        let index = self.effect_index();
         self.pack
             .classes
             .values()
@@ -86,13 +136,14 @@ impl Engine {
 
     /// Warm the internal entity/effect index ahead of incoming requests.
     pub fn warm_index(&self) {
-        let _ = crate::effects::pack_effect_index(&self.pack);
+        let _ = self.effect_index();
     }
 
     /// Override progression tables.  Useful for tests and small demos.
-    pub fn with_progressions(mut self, progressions: BTreeMap<String, ClassProgress>) -> Self {
-        self.pack.progressions = progressions;
-        self
+    pub fn with_progressions(self, progressions: BTreeMap<String, ClassProgress>) -> Self {
+        let mut pack = self.pack;
+        pack.progressions = progressions;
+        Self::new(pack)
     }
 
     pub(crate) fn find_psionic_power(&self, id_or_name: &str) -> Option<(String, String)> {
@@ -332,22 +383,30 @@ impl Engine {
         }
         let freedom_context = self.scout_freedom_context(draft);
         let draft = freedom_context.as_ref().unwrap_or(draft);
+        let pack_index = self.effect_index();
         let mut diagnostics = Vec::new();
         diagnostics.extend(crate::class_features::validate_class_choices(
-            &self.pack, draft,
+            &self.pack, pack_index, draft,
         ));
-        let effect_state = apply_effects(&self.pack, draft);
+        let effect_state = apply_effects_with_index(&self.pack, draft, pack_index);
         diagnostics.extend(effect_state.diagnostics.clone());
-        if let Err(error) = crate::class_features::validate_replacements(&self.pack, draft) {
+        if let Err(error) =
+            crate::class_features::validate_replacements(&self.pack, pack_index, draft)
+        {
             diagnostics.push(error);
         }
-        if let Err(error) = crate::class_features::validate_sudden_feats(&self.pack, draft) {
+        if let Err(error) =
+            crate::class_features::validate_sudden_feats(&self.pack, pack_index, draft)
+        {
             diagnostics.push(error);
         }
         for class in effective_class_levels(&self.pack, draft) {
-            if let Err(error) =
-                crate::class_features::learned_spells(&self.pack, draft, &class.class_id)
-            {
+            if let Err(error) = crate::class_features::learned_spells(
+                &self.pack,
+                pack_index,
+                draft,
+                &class.class_id,
+            ) {
                 diagnostics.push(error);
             }
         }
@@ -1280,11 +1339,11 @@ impl Engine {
                 })
             })
             .collect();
-        let pack_index = crate::effects::pack_effect_index(&self.pack);
         let prohibited_costs: BTreeMap<String, i32> = pack_index.prohibited_costs.clone();
         let ability_lists: BTreeMap<String, Vec<String>> = pack_index.ability_lists.clone();
         let ability_pools = crate::pools::ability_pools(
             &self.pack,
+            pack_index,
             &effect_state,
             draft,
             feat_slots,
@@ -1539,7 +1598,7 @@ impl Engine {
         let mut spell_access = BTreeMap::new();
         for track in caster_levels
             .keys()
-            .filter(|id| crate::magic::class_magic(&self.pack, id).is_some())
+            .filter(|id| self.class_magic(id).is_some())
         {
             if track.eq_ignore_ascii_case("Cleric") && !crate::cleric_faith::active(draft) {
                 continue;
@@ -1743,7 +1802,7 @@ impl Engine {
         let mut merged = CreatureTraitAccumulator::default();
         let class_levels = effective_class_levels(&self.pack, draft);
 
-        let pack_index = crate::effects::pack_effect_index(&self.pack);
+        let pack_index = self.effect_index();
         for &idx in &pack_index.trait_bearing_entities {
             let entity = &self.pack.entities[idx];
             if !entity_is_active_for_traits(entity, draft, effect_state, &class_levels) {
@@ -1913,7 +1972,7 @@ impl Engine {
             }
         }
         if draft.is_gestalt() {
-            let state = apply_effects(&self.pack, draft);
+            let state = self.apply_effects(draft);
             diagnostics.extend(state.diagnostics.clone());
             let source = ProgressSource {
                 draft,
@@ -2503,7 +2562,8 @@ impl Engine {
                     .contains(&pcgen_core::spelltheft::SpellthiefSubstitution::Trickster)
             {
                 effective_level as i32
-            } else if let Some(formula) = crate::magic::class_magic(&self.pack, &class.id)
+            } else if let Some(formula) = self
+                .class_magic(&class.id)
                 .and_then(|m| m.caster_level_formula.as_ref())
             {
                 let vars = std::collections::HashMap::from([(
@@ -2646,8 +2706,7 @@ impl Engine {
                 powers_known.insert(class_id.clone(), Vec::new());
                 continue;
             }
-            let psionic_meta =
-                crate::magic::class_magic(&self.pack, class_id).and_then(|m| m.psionic.as_ref());
+            let psionic_meta = self.class_magic(class_id).and_then(|m| m.psionic.as_ref());
             let stat = if divine_mind || ardent {
                 "WIS"
             } else {
@@ -3169,7 +3228,8 @@ impl Engine {
                 !l.class_id.eq_ignore_ascii_case("Paladin")
                     && (!l.class_id.eq_ignore_ascii_case("Cleric")
                         || crate::cleric_faith::active(draft))
-                    && crate::magic::class_magic(&self.pack, &l.class_id)
+                    && self
+                        .class_magic(&l.class_id)
                         .is_some_and(|m| m.turning_from_level.is_some_and(|n| l.level >= n))
             })
             .map(|l| l.level)
@@ -3190,7 +3250,7 @@ impl Engine {
                         || crate::cleric_faith::active(draft))
             })
             .filter_map(|l| {
-                crate::magic::class_magic(&self.pack, &l.class_id)
+                self.class_magic(&l.class_id)
                     .filter(|m| m.turning_from_level.is_some_and(|n| l.level >= n))
                     .and_then(|m| m.turning_mode)
             })
@@ -4517,4 +4577,144 @@ fn collect_divine_tracks(draft: &CharacterDraft) -> Vec<DivineTrack> {
         });
     }
     tracks
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pcgen_core::magic::ClassMagic;
+    use pcgen_core::{CompiledEntity, EntityCategory, EntityId, EntityMetadata};
+
+    fn class_entity_with_magic(key: &str, name: &str, first_spell_level: u32) -> CompiledEntity {
+        CompiledEntity {
+            id: EntityId::new("35e", "test", "class", key),
+            category: EntityCategory::Class,
+            name: name.to_string(),
+            type_tags: Vec::new(),
+            effects: Vec::new(),
+            requirements: Vec::new(),
+            legacy_tags: Vec::new(),
+            unsupported_tags: Vec::new(),
+            source: "test".to_string(),
+            ability_category: None,
+            temporary_value: None,
+            facts: BTreeMap::new(),
+            traits: pcgen_core::CreatureTraits::default(),
+            metadata: EntityMetadata {
+                class_magic: Some(ClassMagic {
+                    first_spell_level,
+                    ..ClassMagic::default()
+                }),
+                ..EntityMetadata::default()
+            },
+        }
+    }
+
+    #[test]
+    fn engine_pack_access_and_once_lock_cache_lifecycle() {
+        let (mut pack, _) = pcgen_ir::lower_records(Some("35e".into()), Vec::new(), &[]);
+        pack.classes
+            .insert("Fighter".into(), ClassDefinition::new("Fighter", "Fighter"));
+
+        let engine = Engine::new(pack);
+        assert!(engine.pack().classes.contains_key("Fighter"));
+        assert!(engine.effect_index.get().is_none());
+        assert!(format!("{engine:?}").contains("effect_index_initialized: false"));
+
+        // Cloning before warming leaves both unwarmed and independently lazy.
+        let unwarmed_clone = engine.clone();
+        assert!(unwarmed_clone.effect_index.get().is_none());
+
+        engine.warm_index();
+        assert!(engine.effect_index.get().is_some());
+        assert!(format!("{engine:?}").contains("effect_index_initialized: true"));
+
+        let first_idx = Arc::clone(engine.effect_index());
+        assert!(Arc::ptr_eq(&first_idx, engine.effect_index()));
+
+        // Cloning after warming safely shares the immutable Arc<PackEffectIndex>.
+        let warmed_clone = engine.clone();
+        assert!(Arc::ptr_eq(&first_idx, warmed_clone.effect_index()));
+
+        // with_progressions consumes self and resets the per-Engine cache cleanly.
+        let mut custom_progressions = BTreeMap::new();
+        custom_progressions.insert(
+            "Fighter".to_string(),
+            ClassProgress::from_class(warmed_clone.pack().classes.get("Fighter").unwrap()),
+        );
+        let with_prog = warmed_clone.with_progressions(custom_progressions);
+        assert!(with_prog.effect_index.get().is_none());
+        assert!(with_prog.pack().progressions.contains_key("Fighter"));
+        assert!(!Arc::ptr_eq(&first_idx, with_prog.effect_index()));
+
+        // into_pack recovers ownership; mutating and constructing a new Engine builds a fresh index.
+        let mut mutated_pack = with_prog.into_pack();
+        mutated_pack
+            .classes
+            .get_mut("Fighter")
+            .unwrap()
+            .type_tags
+            .push("EngineProbeTag".into());
+        let rebuilt = Engine::new(mutated_pack);
+        let rebuilt_idx = rebuilt.effect_index();
+        assert!(!Arc::ptr_eq(&first_idx, rebuilt_idx));
+        assert!(rebuilt_idx
+            .class_traits
+            .get("Fighter")
+            .is_some_and(|t| t.type_tags.iter().any(|tag| tag == "engineprobetag")));
+        assert!(!engine
+            .effect_index()
+            .class_traits
+            .get("Fighter")
+            .is_some_and(|t| t.type_tags.iter().any(|tag| tag == "engineprobetag")));
+    }
+
+    #[test]
+    fn engine_class_magic_matches_standalone_class_magic_precedence() {
+        let (mut pack, _) = pcgen_ir::lower_records(Some("35e".into()), Vec::new(), &[]);
+        pack.entities = vec![
+            class_entity_with_magic("base_key", "Test Class", 1),
+            class_entity_with_magic("override_key", "Test Class", 2),
+            class_entity_with_magic("spaced_class", "Spaced Display", 3),
+        ];
+
+        let engine = Engine::new(pack);
+        for query in [
+            "Test Class",
+            "test class",
+            "base_key",
+            "override_key",
+            "Spaced Class",
+            "spaced_class",
+            "Spaced Display",
+            "Unknown",
+        ] {
+            let indexed = engine.class_magic(query).map(|m| m.first_spell_level);
+            let standalone =
+                crate::magic::class_magic(engine.pack(), query).map(|m| m.first_spell_level);
+            let via_entity = engine
+                .class_magic_entity(query)
+                .and_then(|e| e.metadata.class_magic.as_ref())
+                .map(|m| m.first_spell_level);
+            assert_eq!(indexed, standalone, "mismatch for query `{query}`");
+            assert_eq!(indexed, via_entity, "entity mismatch for query `{query}`");
+        }
+        assert_eq!(
+            engine
+                .class_magic("Test Class")
+                .map(|m| m.first_spell_level),
+            Some(2),
+            "later entity with same display name must win"
+        );
+        assert_eq!(
+            engine.class_magic("base_key").map(|m| m.first_spell_level),
+            Some(1)
+        );
+        assert_eq!(
+            engine
+                .class_magic("Spaced Class")
+                .map(|m| m.first_spell_level),
+            Some(3)
+        );
+    }
 }

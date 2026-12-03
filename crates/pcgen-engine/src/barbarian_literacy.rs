@@ -15,7 +15,7 @@ impl Engine {
             }
             return Ok(true);
         }
-        let classes = crate::engine::effective_class_levels(&self.pack, &current);
+        let classes = crate::engine::effective_class_levels(self.pack(), &current);
         Ok(!classes
             .iter()
             .any(|entry| entry.class_id.eq_ignore_ascii_case("Barbarian") && entry.level > 0)
@@ -125,7 +125,7 @@ impl Engine {
         after: &CharacterDraft,
     ) -> Result<(), String> {
         if !self
-            .pack
+            .pack()
             .skills
             .values()
             .any(|skill| skill.name.eq_ignore_ascii_case("Forgery"))

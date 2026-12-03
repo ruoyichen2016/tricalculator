@@ -116,7 +116,7 @@ fn render(state: &AppState, query: &PageQuery, result: &str) -> String {
             let s = engine.evaluate(&envelope.character);
             for class in envelope.character.class_levels() {
                 if let Some(choice) = engine
-                    .pack
+                    .pack()
                     .entities
                     .iter()
                     .find(|e| e.name.eq_ignore_ascii_case(&class.class_id))
@@ -534,8 +534,8 @@ fn render(state: &AppState, query: &PageQuery, result: &str) -> String {
                 out.push_str("<p>Character spell access is unavailable until the reported errors are resolved.</p>");
             }
         } else {
-            let _=write!(out,"<details><summary>All loaded spells ({})</summary><table><thead><tr><th>Spell</th><th>School</th><th>Class levels</th></tr></thead><tbody>",engine.pack.spells.len());
-            for spell in engine.pack.spells.values() {
+            let _=write!(out,"<details><summary>All loaded spells ({})</summary><table><thead><tr><th>Spell</th><th>School</th><th>Class levels</th></tr></thead><tbody>",engine.pack().spells.len());
+            for spell in engine.pack().spells.values() {
                 let _ = write!(
                     out,
                     "<tr><td>{}</td><td>{}</td><td>{}</td></tr>",
@@ -583,7 +583,7 @@ fn render(state: &AppState, query: &PageQuery, result: &str) -> String {
                     out.push_str(
                         "</ul></details><details><summary>Native class features</summary>",
                     );
-                    for e in &engine.pack.entities {
+                    for e in &engine.pack().entities {
                         if let Some(m) = &e.metadata.class_magic {
                             let _ = write!(out, "<h3>{}</h3>", escape(&e.name));
                             if let Some(choice) = &m.school_choice {
@@ -1036,7 +1036,7 @@ pub(super) async fn school(
                 .iter()
                 .find_map(|level| {
                     engine
-                        .pack
+                        .pack()
                         .entities
                         .iter()
                         .find(|e| e.name.eq_ignore_ascii_case(&level.class_id))
@@ -1059,7 +1059,7 @@ pub(super) async fn school(
             if !snapshot.is_available() {
                 return Err(snapshot.diagnostics.join("; "));
             }
-            envelope.rules_fingerprint = engine.pack.header.rules_fingerprint.clone();
+            envelope.rules_fingerprint = engine.pack().header.rules_fingerprint.clone();
             state
                 .repository
                 .replace_current(&envelope)

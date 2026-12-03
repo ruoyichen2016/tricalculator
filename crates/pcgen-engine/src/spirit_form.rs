@@ -232,7 +232,7 @@ impl Engine {
             return Ok(false);
         }
         let definition = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|spell| {
@@ -572,7 +572,7 @@ impl Engine {
                 .ok_or("Supply the actual melee concealment percentile")?;
             concealed = roll <= concealment;
             if concealed
-                && self.pack.entities.iter().any(|entity| {
+                && self.pack().entities.iter().any(|entity| {
                     entity.name.eq_ignore_ascii_case("Blind-Fight")
                         && crate::effects::ability_matches_draft(d, entity)
                 })

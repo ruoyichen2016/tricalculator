@@ -657,7 +657,7 @@ impl Engine {
             return Err("Defensive Concentration requires a d20 from 1 to 20".into());
         }
         let total = self.skill_check_total(d, "Concentration", Some(die), true)?;
-        let combat_casting = self.pack.entities.iter().any(|feat| {
+        let combat_casting = self.pack().entities.iter().any(|feat| {
             feat.name.eq_ignore_ascii_case("Combat Casting")
                 && crate::effects::ability_matches_draft(d, feat)
         });

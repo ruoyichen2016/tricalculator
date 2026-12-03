@@ -653,7 +653,7 @@ impl Engine {
             .get(target)
             .cloned()
             .ok_or("Target protections unavailable")?;
-        crate::dragon_aura::add_resistance(&self.pack, d, target, &mut p);
+        crate::dragon_aura::add_resistance(self.pack(), d, target, &mut p);
         crate::divine_mind::add_energy_mantle_resistance(d, target, &mut p);
         let familiar_evasion =
             crate::hexblade_familiar::ordinary_profile_active(&d.class_play, target);

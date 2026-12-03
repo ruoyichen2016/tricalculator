@@ -78,7 +78,7 @@ impl Engine {
         }
         let (invisible_attack, invisible_ac, _) =
             crate::ninja_ghost::invisible_ranged_terms(d, &r.defense.target)?;
-        let precise = self.pack.entities.iter().any(|entity| {
+        let precise = self.pack().entities.iter().any(|entity| {
             entity.name.eq_ignore_ascii_case("Precise Shot")
                 && crate::effects::ability_matches_draft(d, entity)
         });

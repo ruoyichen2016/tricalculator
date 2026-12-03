@@ -737,7 +737,7 @@ impl Engine {
         let mut outcomes = Vec::new();
         let mut seen = std::collections::BTreeSet::new();
         let mut passed = true;
-        let has_combat_manifestation = self.pack.entities.iter().any(|entity| {
+        let has_combat_manifestation = self.pack().entities.iter().any(|entity| {
             entity.name.eq_ignore_ascii_case("Combat Manifestation")
                 && crate::effects::ability_matches_draft(d, entity)
         });

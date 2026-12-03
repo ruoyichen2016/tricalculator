@@ -523,7 +523,7 @@ impl Engine {
     }
 
     pub fn necromancy_diseases(&self) -> Vec<DiseaseRule> {
-        crate::magic::class_magic(&self.pack, "Dread Necromancer")
+        self.class_magic("Dread Necromancer")
             .map(|m| m.diseases.clone())
             .unwrap_or_default()
     }
@@ -607,7 +607,8 @@ impl Engine {
             if s.necromancy.armed_disease.is_some() {
                 return Err("A disease touch is already armed".into());
             }
-            let rule = crate::magic::class_magic(&self.pack, "Dread Necromancer")
+            let rule = self
+                .class_magic("Dread Necromancer")
                 .and_then(|m| m.diseases.iter().find(|x| x.name == name))
                 .ok_or("Unknown disease")?
                 .clone();
@@ -1407,19 +1408,19 @@ impl Engine {
                 } else {
                     let lane = frame.lanes.first().ok_or("Missing advancement lane")?;
                     let progression =
-                        crate::progression::find_progression(&self.pack, &lane.class_id)
+                        crate::progression::find_progression(self.pack(), &lane.class_id)
                             .ok_or("Missing lost-level class progression")?;
                     let progression =
                         crate::progression::spellthief_progression(d, &lane.class_id, progression);
                     let int = next.stats.get("INT").ok_or("INT unavailable")?;
                     let points = f64::from(crate::progression::skill_points_for_level(
                         &progression,
-                        crate::progression::find_race(&self.pack, &next.race_id),
+                        crate::progression::find_race(self.pack(), &next.race_id),
                         (int - 10).div_euclid(2),
                         false,
                     ));
                     let class_skills =
-                        crate::effects::class_skill_names_for_class(&self.pack, d, &lane.class_id);
+                        crate::effects::class_skill_names_for_class(self.pack(), d, &lane.class_id);
                     let mut used = 0.0;
                     let mut allocation = removed_ranks.clone();
                     if allocation.values().all(|n| *n == 0.0) {
@@ -1673,7 +1674,7 @@ impl Engine {
         {
             return Err("Dread Necromancer level 20 required".into());
         }
-        let humanoid = self.pack.races.get(&d.race_id).is_some_and(|r| {
+        let humanoid = self.pack().races.get(&d.race_id).is_some_and(|r| {
             r.traits
                 .race_type
                 .as_deref()
@@ -2284,7 +2285,7 @@ pub(crate) fn apply_timed_negative_levels(
                     continue;
                 }
                 let prepared = engine
-                    .pack
+                    .pack()
                     .classes
                     .values()
                     .find(|class| class.id.eq_ignore_ascii_case(track))
@@ -2304,7 +2305,7 @@ pub(crate) fn apply_timed_negative_levels(
                             continue;
                         }
                         let spell_level = engine
-                            .pack
+                            .pack()
                             .spells
                             .values()
                             .find(|spell| spell.name.eq_ignore_ascii_case(name))
@@ -2626,7 +2627,7 @@ impl Engine {
     /// Knowledge synergy changes the turning check, never turning damage or level.
     fn undead_turning_rank_synergy(&self, d: &CharacterDraft) -> Result<i32, String> {
         if !self
-            .pack
+            .pack()
             .skills
             .values()
             .any(|skill| skill.name.eq_ignore_ascii_case("Knowledge (religion)"))

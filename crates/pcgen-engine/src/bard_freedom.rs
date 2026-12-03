@@ -77,7 +77,7 @@ impl Engine {
                 );
             }
             let definition = self
-                .pack
+                .pack()
                 .spells
                 .values()
                 .find(|spell| {

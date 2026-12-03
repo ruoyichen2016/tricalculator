@@ -27,7 +27,8 @@ impl Engine {
         if before.level_in_class("Dragon Shaman") == 0 {
             return Ok(());
         }
-        let key = crate::magic::class_magic(&self.pack, "Dragon Shaman")
+        let key = self
+            .class_magic("Dragon Shaman")
             .and_then(|magic| {
                 magic
                     .choices
@@ -98,7 +99,8 @@ impl Engine {
                 "Recorded mentor Hit Dice cannot be below the asserted Dragon Shaman level".into(),
             );
         }
-        let magic = crate::magic::class_magic(&self.pack, "Dragon Shaman")
+        let magic = self
+            .class_magic("Dragon Shaman")
             .ok_or("Dragon Shaman rules unavailable")?;
         let rule = magic
             .choices
@@ -238,7 +240,8 @@ impl Engine {
                 "Completion requires all seven daily expenditures and one full elapsed week".into(),
             );
         }
-        let magic = crate::magic::class_magic(&self.pack, "Dragon Shaman")
+        let magic = self
+            .class_magic("Dragon Shaman")
             .ok_or("Dragon Shaman rules unavailable")?;
         let rule = magic
             .choices
@@ -282,7 +285,7 @@ impl Engine {
             .choices
             .insert(rule.key.clone(), ritual.new_totem.clone());
         updated.dragon_skill_focus.clear();
-        if !crate::dragon_aura::compatible_totem(&self.pack, &updated) {
+        if !crate::dragon_aura::compatible_totem(self.pack(), &updated) {
             return Err("Current alignment no longer permits the new totem".into());
         }
         for (slot, skill) in focus {

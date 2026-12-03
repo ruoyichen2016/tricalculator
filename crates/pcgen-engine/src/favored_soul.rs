@@ -507,14 +507,14 @@ impl Engine {
         {
             return 0;
         }
-        if !self.pack.entities.iter().any(|entity| {
+        if !self.pack().entities.iter().any(|entity| {
             entity.category == pcgen_core::EntityCategory::Feat
                 && entity.id.key == record.feat_id
                 && entity.name.eq_ignore_ascii_case(expected)
         }) {
             return 0;
         }
-        let effects = crate::effects::apply_effects(&self.pack, d);
+        let effects = self.apply_effects(d);
         let normalize = |name: &str| name.trim().to_ascii_lowercase().replace(' ', "_");
         let proficient = effects
             .weapon_proficiencies
@@ -527,7 +527,7 @@ impl Engine {
             return 0;
         }
         if at == 12 {
-            let focus = self.pack.entities.iter().any(|entity| {
+            let focus = self.pack().entities.iter().any(|entity| {
                 entity.category == pcgen_core::EntityCategory::Feat
                     && entity.name.eq_ignore_ascii_case("Weapon Focus")
                     && crate::effects::ability_matches_draft(d, entity)
@@ -603,14 +603,14 @@ impl Engine {
         if frame.character_level != d.total_level() {
             return Err("Historical alternative-feat acquisition requires its original ability, skill, BAB and feat snapshot; current later prerequisites cannot qualify it".into());
         }
-        let weapon = favored_weapon(&self.pack, d)?.ok_or("Acquire Favored Soul first")?;
+        let weapon = favored_weapon(self.pack(), d)?.ok_or("Acquire Favored Soul first")?;
         let original = if at == 3 {
             "Weapon Focus"
         } else {
             "Weapon Specialization"
         };
         let original_entity = self
-            .pack
+            .pack()
             .entities
             .iter()
             .find(|entity| {
@@ -637,7 +637,7 @@ impl Engine {
             return Err("An alternative requires the original feat already possessed for the deity's favored weapon before this acquisition".into());
         }
         let feat = self
-            .pack
+            .pack()
             .entities
             .iter()
             .find(|entity| {
@@ -650,7 +650,7 @@ impl Engine {
         let choice = if skill_focus {
             let skill = skill.ok_or("Select the actual catalog skill for Skill Focus")?;
             let definition = self
-                .pack
+                .pack()
                 .skills
                 .values()
                 .find(|definition| {
@@ -714,7 +714,7 @@ impl Engine {
                     .into(),
             );
         }
-        let state = crate::effects::apply_effects(&self.pack, d);
+        let state = self.apply_effects(d);
         let mut qualified = d.clone();
         qualified.stats = snapshot.stats.clone();
         for requirement in &feat.requirements {
@@ -785,14 +785,14 @@ impl Engine {
                 "Confirm that this deity and favored weapon match the actual earlier acquisition",
             )?;
         }
-        let weapon = favored_weapon(&self.pack, d)?.ok_or("Acquire Favored Soul first")?;
+        let weapon = favored_weapon(self.pack(), d)?.ok_or("Acquire Favored Soul first")?;
         let name = if at == 3 {
             "Weapon Focus"
         } else {
             "Weapon Specialization"
         };
         let feat = self
-            .pack
+            .pack()
             .entities
             .iter()
             .find(|entity| {

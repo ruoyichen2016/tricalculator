@@ -546,7 +546,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
     }
     if show_casting {
         let tracks = engine
-            .pack
+            .pack()
             .classes
             .values()
             .filter(|class| d.level_in_class(&class.id) > 0)

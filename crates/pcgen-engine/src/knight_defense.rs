@@ -190,7 +190,7 @@ impl Engine {
             return Err("This acquired Knight bonus feat is already recorded".into());
         }
         let entity = self
-            .pack
+            .pack()
             .entities
             .iter()
             .find(|entity| {
@@ -205,7 +205,7 @@ impl Engine {
         if snapshot.active_abilities.contains(&entity.id.key) {
             return Err("The character already has this feat; multiple Weapon Focus targets need a separate implementation".into());
         }
-        let state = crate::effects::apply_effects(&self.pack, d);
+        let state = self.apply_effects(d);
         let mut qualification = d.clone();
         qualification.stats = snapshot.stats.clone();
         for requirement in &entity.requirements {
@@ -222,7 +222,7 @@ impl Engine {
         }
         if feat == pcgen_core::tactics::KnightBonusFeat::WeaponFocusLance
             && !self
-                .pack
+                .pack()
                 .equipment
                 .values()
                 .any(|weapon| weapon.name.eq_ignore_ascii_case("Lance"))

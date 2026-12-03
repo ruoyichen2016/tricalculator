@@ -413,7 +413,7 @@ impl Engine {
                 if saved == Some(false)
                     && !crate::combat::immune(s, target, BodyImmunity::Paralysis)
                     && !crate::dragon_aura::body_immune(
-                        &self.pack,
+                        self.pack(),
                         draft,
                         target,
                         BodyImmunity::Paralysis,
@@ -464,7 +464,7 @@ impl Engine {
                 for (cl, id) in candidates {
                     if let Some(source) = s.cast_effects.get(&id) {
                         let instantaneous = self
-                            .pack
+                            .pack()
                             .spells
                             .values()
                             .find(|definition| {

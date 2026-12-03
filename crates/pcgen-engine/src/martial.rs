@@ -43,9 +43,7 @@ fn levels(d: &CharacterDraft, through: u32) -> BTreeMap<String, u32> {
 }
 impl Engine {
     fn martial_class(&self, name: &str) -> Option<&MartialClass> {
-        crate::magic::class_magic(&self.pack, name)?
-            .martial
-            .as_ref()
+        self.class_magic(name)?.martial.as_ref()
     }
     pub fn initiator_level(
         &self,
@@ -127,7 +125,7 @@ impl Engine {
                 let row = rule
                     .at_level(lane.class_level)
                     .ok_or("Missing martial class row")?;
-                let m = find_maneuver(&self.pack, &a.maneuver).ok_or("Unknown maneuver")?;
+                let m = find_maneuver(self.pack(), &a.maneuver).ok_or("Unknown maneuver")?;
                 if !rule.disciplines.contains(&m.discipline) {
                     return Err("Discipline not offered by acquisition source".into());
                 }
@@ -152,7 +150,7 @@ impl Engine {
                     .collect::<BTreeSet<_>>()
                     .iter()
                     .filter(|n| {
-                        find_maneuver(&self.pack, n).is_some_and(|p| p.discipline == m.discipline)
+                        find_maneuver(self.pack(), n).is_some_and(|p| p.discipline == m.discipline)
                     })
                     .count();
                 if count < m.prerequisite_count as usize {
@@ -376,7 +374,7 @@ impl Engine {
         }
         let bab: i32 = ls
             .iter()
-            .map(|(c, n)| self.pack.progressions.get(c).map_or(0, |p| p.bab(*n)))
+            .map(|(c, n)| self.pack().progressions.get(c).map_or(0, |p| p.bab(*n)))
             .sum();
         let main = if bab > 0 {
             ((bab - 1) / 5 + 1).min(4) as u32
@@ -395,12 +393,12 @@ impl Engine {
         let dex = (d.stats.get("DEX").copied().unwrap_or(10) - 10).div_euclid(2);
         let strength = (d.stats.get("STR").copied().unwrap_or(10) - 10).div_euclid(2);
         let shadow_stance =
-            find_maneuver(&self.pack, &p.stance).is_some_and(|s| s.discipline == "Shadow Hand");
+            find_maneuver(self.pack(), &p.stance).is_some_and(|s| s.discipline == "Shadow Hand");
         let discipline = if shadow_stance {
             3
         } else if audit.tracks.values().any(|t| {
             t.known.iter().any(|n| {
-                find_maneuver(&self.pack, n).is_some_and(|m| m.discipline == "Shadow Hand")
+                find_maneuver(self.pack(), n).is_some_and(|m| m.discipline == "Shadow Hand")
             })
         }) {
             1
@@ -494,7 +492,7 @@ impl Engine {
                         Ok(1)
                     }
                     MartialAction::Initiate { track, maneuver } => {
-                        let m = find_maneuver(&self.pack, maneuver).ok_or("Unknown maneuver")?;
+                        let m = find_maneuver(self.pack(), maneuver).ok_or("Unknown maneuver")?;
                         if !p.readied.get(track).is_some_and(|s| s.contains(maneuver))
                             || expended.contains(&(track.clone(), maneuver.clone()))
                         {
@@ -569,7 +567,7 @@ impl Engine {
                             (d.stats.get("STR").copied().unwrap_or(10) - 10).div_euclid(2);
                         let dex_mod =
                             (d.stats.get("DEX").copied().unwrap_or(10) - 10).div_euclid(2);
-                        let shadow = find_maneuver(&self.pack, &p.stance)
+                        let shadow = find_maneuver(self.pack(), &p.stance)
                             .is_some_and(|s| s.discipline == "Shadow Hand");
                         let sneak = p.stance == "Assassin's Stance"
                             && (p.denied_dex || p.flanking)

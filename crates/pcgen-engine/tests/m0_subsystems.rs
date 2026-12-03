@@ -103,7 +103,7 @@ fn cloistered_cleric_and_thug_variant_overrides_apply_in_engine() {
 
 #[test]
 fn non_playable_race_and_racial_hd_and_template_type_override() {
-    let mut pack = official_engine().pack;
+    let mut pack = official_engine().into_pack();
 
     let mut non_playable = RaceDefinition::new("Ogre", "Ogre");
     non_playable.playability = RacePlayability::NonPlayable;
@@ -203,7 +203,7 @@ fn non_playable_race_and_racial_hd_and_template_type_override() {
 
 #[test]
 fn equipment_modifiers_companion_mods_and_r3_subsystems_evaluate() {
-    let mut pack = official_engine().pack;
+    let mut pack = official_engine().into_pack();
 
     // Equipment + EquipmentModifier
     let mut breastplate = EquipmentDefinition::new("Breastplate", "Breastplate");
@@ -393,7 +393,7 @@ fn equipment_modifiers_companion_mods_and_r3_subsystems_evaluate() {
 
 #[test]
 fn substitution_level_override_hit_die_does_not_leak_across_levels() {
-    let mut pack = official_engine().pack;
+    let mut pack = official_engine().into_pack();
 
     let mut fighter_sub_2 =
         pcgen_core::VariantDefinition::new("Fighter", "Fighter Substitution ~ level 2");

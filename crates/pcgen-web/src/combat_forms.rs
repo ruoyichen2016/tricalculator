@@ -56,7 +56,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
         begin(out, id, d.class_play.revision, "combat_weapon");
         let setup = d.class_play.combat_state.weapon.as_ref();
         out.push_str("<label>RAW melee weapon<select name=equipment>");
-        for (name, w) in &e.pack.equipment {
+        for (name, w) in &e.pack().equipment {
             if w.damage.is_some() && w.type_tags.iter().any(|t| t.eq_ignore_ascii_case("Melee")) {
                 let _ = write!(
                     out,

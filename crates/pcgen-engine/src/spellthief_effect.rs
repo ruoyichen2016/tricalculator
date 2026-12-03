@@ -333,7 +333,7 @@ impl Engine {
             return crate::feature_resolution::finish(d.class_play.clone(),false,vec![format!("Steal Spell Effect attempted against {casting}: original caster level {} exceeds the current limit {cap}. No effect transfers or is suppressed; the committed touch or Sneak Attack substitution remains spent.",cast.caster_level)]);
         }
         let definition = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|spell| {

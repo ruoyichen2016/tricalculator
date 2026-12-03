@@ -126,12 +126,12 @@ impl Engine {
                 ),
                 energy_shield: if source == PhysicalWeaponSource::Melee {
                     let amount = 2 * crate::dragon_aura::bonus(
-                        &self.pack,
+                        self.pack(),
                         d,
                         target,
                         pcgen_core::dragon_aura::DraconicAura::EnergyShield,
                     );
-                    crate::dragon_aura::energy(&self.pack, d)
+                    crate::dragon_aura::energy(self.pack(), d)
                         .filter(|_| amount > 0)
                         .map(|energy| pcgen_core::dragon_aura::EnergyShieldHit {
                             energy,
@@ -250,7 +250,7 @@ impl Engine {
             return Err("Mounted Combat has already been attempted this actual round; advancing seconds does not refresh it".into());
         }
         let definition = self
-            .pack
+            .pack()
             .skills
             .values()
             .find(|skill| skill.name.eq_ignore_ascii_case("Ride"))

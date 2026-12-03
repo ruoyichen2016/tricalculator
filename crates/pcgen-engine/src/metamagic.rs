@@ -124,11 +124,11 @@ impl Engine {
         draft: &CharacterDraft,
         request: &MetamagicRequest,
     ) -> Result<MetamagicResolution, String> {
-        let levels = crate::engine::effective_class_levels(&self.pack, draft);
+        let levels = crate::engine::effective_class_levels(self.pack(), draft);
         let feature = levels
             .iter()
             .find_map(|l| {
-                crate::magic::class_magic(&self.pack, &l.class_id).and_then(|m| {
+                self.class_magic(&l.class_id).and_then(|m| {
                     m.metamagic_features
                         .iter()
                         .find(|f| f.mode == request.mode && l.level >= f.at_level)
@@ -144,7 +144,7 @@ impl Engine {
             _=>{}
         }
         let spell = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|s| {
@@ -163,11 +163,11 @@ impl Engine {
                 "Metamagic Effect requires a verified noninstantaneous spell effect".into(),
             );
         }
-        if request.mode == MetamagicMode::Effect && cost(&self.pack, request.apply)?.casting_only {
+        if request.mode == MetamagicMode::Effect && cost(self.pack(), request.apply)?.casting_only {
             return Err("A casting-only feat cannot change an existing effect".into());
         }
         let feat = self
-            .pack
+            .pack()
             .entities
             .iter()
             .find(|e| {
@@ -175,7 +175,7 @@ impl Engine {
                     && crate::effects::ability_matches_draft(draft, e)
             })
             .ok_or("The incantatrix does not possess the applied metamagic feat")?;
-        let state = crate::apply_effects(&self.pack, draft);
+        let state = self.apply_effects(draft);
         if !state.diagnostics.is_empty() {
             return Err(state.diagnostics.join("; "));
         }
@@ -225,7 +225,7 @@ impl Engine {
             }
             applied.push(*rule);
             let adjustment = transform(
-                &self.pack,
+                self.pack(),
                 spell,
                 *rule,
                 request.inside_sanctum,
@@ -234,11 +234,13 @@ impl Engine {
                 spell.profile.range,
                 &mut multiplier,
             )?;
-            if request.mode == MetamagicMode::Cooperative || !cost(&self.pack, *rule)?.casting_only
+            if request.mode == MetamagicMode::Cooperative || !cost(self.pack(), *rule)?.casting_only
             {
                 modified = modified
                     .checked_add(crate::class_features::improved_cost(
-                        &self.pack, draft, adjustment,
+                        self.pack(),
+                        draft,
+                        adjustment,
                     ))
                     .ok_or("Modified spell level overflow")?;
             }
@@ -249,10 +251,10 @@ impl Engine {
         let original_duration = duration.clone();
         modified = modified
             .checked_add(crate::class_features::improved_cost(
-                &self.pack,
+                self.pack(),
                 draft,
                 transform(
-                    &self.pack,
+                    self.pack(),
                     spell,
                     request.apply,
                     request.inside_sanctum,

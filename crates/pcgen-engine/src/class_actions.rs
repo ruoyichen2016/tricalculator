@@ -67,14 +67,14 @@ pub struct ClassActionResolution {
 }
 impl Engine {
     pub(crate) fn selected_class_pair_feat(&self, d: &CharacterDraft, name: &str) -> bool {
-        let Some(entity) = self.pack.entities.iter().find(|entity| {
+        let Some(entity) = self.pack().entities.iter().find(|entity| {
             entity.category == pcgen_core::EntityCategory::Feat
                 && entity.name.eq_ignore_ascii_case(name)
                 && crate::effects::ability_matches_draft(d, entity)
         }) else {
             return false;
         };
-        let mut state = crate::apply_effects(&self.pack, d);
+        let mut state = self.apply_effects(d);
         if !crate::paladin::standing_allows(d) {
             state.active_abilities.retain(|key| {
                 !key.trim()
@@ -114,7 +114,7 @@ impl Engine {
             return 0;
         }
         let extra_music = if self.selected_class_pair_feat(d, "Extra Music") {
-            self.pack
+            self.pack()
                 .entities
                 .iter()
                 .find(|entity| {
@@ -217,7 +217,7 @@ impl Engine {
             return Err("The actor cannot activate Ascetic Mage".into());
         }
         let class = self
-            .pack
+            .pack()
             .classes
             .get(track)
             .ok_or("Unknown daily spellcasting track")?;
@@ -245,7 +245,7 @@ impl Engine {
             .ok_or("Choose an available spell on this daily casting track")?;
         let level = selected.level;
         let mut errors = Vec::new();
-        let levels = crate::magic::casting_levels(&self.pack, d, &mut errors);
+        let levels = crate::magic::casting_levels(self.pack(), d, &mut errors);
         if !errors.is_empty() {
             return Err(errors.join("; "));
         }
@@ -257,7 +257,8 @@ impl Engine {
             .get(progression)
             .and_then(|row| row.get(level as usize))
             .ok_or("That daily spell level has not been acquired")?;
-        let minimum = crate::magic::class_magic(&self.pack, &class.id)
+        let minimum = self
+            .class_magic(&class.id)
             .map_or(0, |magic| magic.first_spell_level);
         if level < minimum || level > 9 {
             return Err("Unsupported daily spell level")?;
@@ -566,7 +567,7 @@ impl Engine {
         if !snapshot.is_available() {
             return Err(snapshot.diagnostics.join("; "));
         }
-        let levels = crate::engine::effective_class_levels(&self.pack, draft);
+        let levels = crate::engine::effective_class_levels(self.pack(), draft);
         let ability = |key: &str| {
             snapshot
                 .stats
@@ -593,7 +594,7 @@ impl Engine {
                 let (level, wings) = levels
                     .iter()
                     .find_map(|l| {
-                        crate::magic::class_magic(&self.pack, &l.class_id)?
+                        self.class_magic(&l.class_id)?
                             .wings
                             .as_ref()
                             .filter(|w| l.level >= w.at_level)
@@ -638,7 +639,7 @@ impl Engine {
                 let level = levels
                     .iter()
                     .find(|l| {
-                        crate::magic::class_magic(&self.pack, &l.class_id)
+                        self.class_magic(&l.class_id)
                             .is_some_and(|m| m.exorcism_from_level.is_some_and(|n| l.level >= n))
                     })
                     .ok_or("Exorcism is not acquired")?
@@ -678,7 +679,7 @@ impl Engine {
                 let feature = levels
                     .iter()
                     .find_map(|l| {
-                        crate::magic::class_magic(&self.pack, &l.class_id)?
+                        self.class_magic(&l.class_id)?
                             .detections
                             .iter()
                             .find(|f| l.level >= f.at_level && f.spell.eq_ignore_ascii_case(spell))
@@ -698,13 +699,13 @@ impl Engine {
                 members,
             } => {
                 if !levels.iter().any(|l| {
-                    crate::magic::class_magic(&self.pack, &l.class_id)
+                    self.class_magic(&l.class_id)
                         .is_some_and(|m| m.tapestry_from_level.is_some_and(|n| l.level >= n))
                 }) {
                     return Err("Eldritch Tapestry is not acquired".into());
                 }
                 let class = self
-                    .pack
+                    .pack()
                     .classes
                     .values()
                     .find(|c| {
@@ -746,7 +747,7 @@ impl Engine {
                 base_charges,
             } => {
                 if !levels.iter().any(|l| {
-                    crate::magic::class_magic(&self.pack, &l.class_id)
+                    self.class_magic(&l.class_id)
                         .is_some_and(|m| m.trigger_from_level.is_some_and(|n| l.level >= n))
                 }) {
                     return Err("Metamagic Spell Trigger is not acquired".into());
@@ -762,12 +763,12 @@ impl Engine {
                     );
                 }
                 let spell = self
-                    .pack
+                    .pack()
                     .spells
                     .values()
                     .find(|s| s.name.eq_ignore_ascii_case(spell))
                     .ok_or("Unknown trigger spell")?;
-                let state = crate::apply_effects(&self.pack, draft);
+                let state = self.apply_effects(draft);
                 let mut effective = 0;
                 let mut duration = spell.profile.duration.clone();
                 let mut multiplier = 1;
@@ -780,7 +781,7 @@ impl Engine {
                         return Err("A metamagic feat cannot be applied twice".into());
                     }
                     let feat = self
-                        .pack
+                        .pack()
                         .entities
                         .iter()
                         .find(|e| {
@@ -799,7 +800,7 @@ impl Engine {
                             .push("Still Spell has no benefit on spell-trigger items".into());
                     }
                     let delta = crate::metamagic::transform(
-                        &self.pack,
+                        self.pack(),
                         spell,
                         *rule,
                         false,
@@ -810,7 +811,9 @@ impl Engine {
                     )?;
                     cost = cost
                         .checked_add(crate::class_features::improved_cost(
-                            &self.pack, draft, delta,
+                            self.pack(),
+                            draft,
+                            delta,
                         ))
                         .ok_or("Charge cost overflow")?;
                 }
@@ -838,7 +841,7 @@ impl Engine {
                 let level = levels
                     .iter()
                     .find(|l| {
-                        crate::magic::class_magic(&self.pack, &l.class_id)
+                        self.class_magic(&l.class_id)
                             .is_some_and(|m| m.sacred_features)
                     })
                     .ok_or("Sacred Exorcist is not acquired")?
@@ -890,7 +893,7 @@ impl Engine {
                 let level = levels
                     .iter()
                     .find(|l| {
-                        crate::magic::class_magic(&self.pack, &l.class_id)
+                        self.class_magic(&l.class_id)
                             .is_some_and(|m| m.sacred_features)
                     })
                     .ok_or("Sacred Exorcist is not acquired")?
@@ -898,7 +901,7 @@ impl Engine {
                 let feature = levels
                     .iter()
                     .find_map(|l| {
-                        crate::magic::class_magic(&self.pack, &l.class_id)?
+                        self.class_magic(&l.class_id)?
                             .sacred_spells
                             .iter()
                             .find(|s| s.spell.eq_ignore_ascii_case(spell))

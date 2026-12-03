@@ -83,7 +83,7 @@ pub(super) fn render(out: &mut String, d: &CharacterDraft, engine: Option<&Engin
     out.push_str("<fieldset><legend>Add a feat</legend><label>Feat<input name=\"new_feat\" list=\"feat_catalog\"></label><label>Pool<select name=\"new_pool\"><option value=\"FEAT\">General feat</option>");
     if let Some(e) = engine {
         let pools = e.evaluate(d).ability_pools;
-        for (id, c) in &e.pack.ability_categories {
+        for (id, c) in &e.pack().ability_categories {
             if id != "feat"
                 && !id.contains("_sudden_")
                 && (c.category.as_deref() == Some("FEAT") || c.category.as_deref() == Some("Flaw"))
@@ -109,7 +109,7 @@ pub(super) fn render(out: &mut String, d: &CharacterDraft, engine: Option<&Engin
     out.push_str("</fieldset><datalist id=\"feat_catalog\">");
     if let Some(e) = engine {
         for a in e
-            .pack
+            .pack()
             .abilities
             .values()
             .filter(|a| matches!(a.category.as_deref(), Some("FEAT" | "Flaw")))
@@ -123,7 +123,7 @@ pub(super) fn render(out: &mut String, d: &CharacterDraft, engine: Option<&Engin
             Ok(slots) => slots,
             Err(error) => {
                 let _ = write!(out, "<p class=\"error\">{}</p>", escape(&error));
-                e.pack
+                e.pack()
                     .entities
                     .iter()
                     .flat_map(|entity| {
@@ -170,7 +170,7 @@ pub(super) fn render(out: &mut String, d: &CharacterDraft, engine: Option<&Engin
                     "Automatic grant; establish prior ownership for a replacement"
                 }
             );
-            for a in e.pack.abilities.values().filter(|a| {
+            for a in e.pack().abilities.values().filter(|a| {
                 a.type_tags
                     .iter()
                     .any(|t| t.eq_ignore_ascii_case("Metamagic"))
@@ -232,7 +232,7 @@ pub(super) fn render(out: &mut String, d: &CharacterDraft, engine: Option<&Engin
         .collect();
     let mut rules = BTreeMap::new();
     if let Some(e) = engine {
-        for entity in &e.pack.entities {
+        for entity in &e.pack().entities {
             if let Some(m) = &entity.metadata.class_magic {
                 for rule in m
                     .choices
@@ -305,7 +305,7 @@ pub(super) fn render(out: &mut String, d: &CharacterDraft, engine: Option<&Engin
         .into_iter()
         .find(|c| {
             engine.is_some_and(|e| {
-                e.pack
+                e.pack()
                     .classes
                     .get(&c.class_id)
                     .is_some_and(|c| c.spellcasting_ability.is_some())
@@ -409,7 +409,7 @@ pub(super) fn apply(
                 .parse::<i32>()
                 .map_err(|_| "Hit die roll must be an integer")?;
             let max = e
-                .pack
+                .pack()
                 .classes
                 .get(&l.class_id)
                 .ok_or("Unknown class")?
@@ -455,7 +455,7 @@ pub(super) fn apply(
     let new = get(f, "new_feat")?;
     if !new.is_empty() {
         if !e
-            .pack
+            .pack()
             .abilities
             .values()
             .any(|a| a.name.eq_ignore_ascii_case(new))

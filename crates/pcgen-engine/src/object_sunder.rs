@@ -85,7 +85,7 @@ pub(crate) fn power_attack_modifiers(
     // Losing a prerequisite cannot turn an already committed attack penalty
     // into free damage, or silently revise the round's original choice.
     if snapshot.stats.get("STR").copied().unwrap_or(0) < 13
-        || !engine.pack.entities.iter().any(|entity| {
+        || !engine.pack().entities.iter().any(|entity| {
             entity.name.eq_ignore_ascii_case("Power Attack")
                 && crate::effects::ability_matches_draft(d, entity)
         })
@@ -228,7 +228,7 @@ impl Engine {
         if !snapshot.is_available() {
             return Err(snapshot.diagnostics.join("; "));
         }
-        let feat = self.pack.entities.iter().any(|entity| {
+        let feat = self.pack().entities.iter().any(|entity| {
             entity.name.eq_ignore_ascii_case("Power Attack")
                 && crate::effects::ability_matches_draft(d, entity)
         });
@@ -258,7 +258,7 @@ impl Engine {
         weapon: &SunderDefendingWeapon,
     ) -> Result<(), String> {
         let definition = self
-            .pack
+            .pack()
             .equipment
             .get(&weapon.equipment)
             .ok_or("Select the defender's actual native weapon identity")?;
@@ -299,7 +299,7 @@ impl Engine {
             return Err("Register one new physical object identity, its actual holder, bounded normal hardness/current and maximum HP, and source evidence".into());
         }
         if let Some(equipment) = &object.equipment {
-            if !self.pack.equipment.contains_key(equipment) {
+            if !self.pack().equipment.contains_key(equipment) {
                 return Err("Object equipment identity is absent from the native catalog".into());
             }
         }
@@ -603,13 +603,13 @@ impl Engine {
             .active_abilities
             .iter()
             .any(|id| id.eq_ignore_ascii_case("improved_sunder"))
-            || self.pack.entities.iter().any(|entity| {
+            || self.pack().entities.iter().any(|entity| {
                 entity.name.eq_ignore_ascii_case("Improved Sunder")
                     && crate::effects::ability_matches_draft(d, entity)
             })
             || crate::mantle_access::acquired(d, "Destruction")
                 && crate::psionic_focus::focused(&d.class_play);
-        let effects = crate::effects::apply_effects(&self.pack, d);
+        let effects = self.apply_effects(d);
         if !effects.diagnostics.is_empty() {
             return Err(effects.diagnostics.join("; "));
         }
@@ -771,7 +771,7 @@ impl Engine {
                 .ok_or("Supply actual concealment percentile for the successful sunder attack")?;
             concealed = die <= concealment;
             if let Some(retry) = r.concealment_retry {
-                let blind_fight = self.pack.entities.iter().any(|entity| {
+                let blind_fight = self.pack().entities.iter().any(|entity| {
                     entity.name.eq_ignore_ascii_case("Blind-Fight")
                         && crate::effects::ability_matches_draft(d, entity)
                 });
@@ -862,7 +862,7 @@ impl Engine {
                 - silver
                 + solid
                 + crate::dragon_aura::bonus(
-                    &self.pack,
+                    self.pack(),
                     damage_d,
                     "self",
                     pcgen_core::dragon_aura::DraconicAura::Power,

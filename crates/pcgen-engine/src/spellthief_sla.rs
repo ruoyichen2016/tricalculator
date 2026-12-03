@@ -136,7 +136,7 @@ impl Engine {
                     .into(),
             );
         }
-        if !self.pack.spells.values().any(|spell| {
+        if !self.pack().spells.values().any(|spell| {
             spell.name.eq_ignore_ascii_case(&ability.spell)
                 || spell.id.eq_ignore_ascii_case(&ability.spell)
         }) {
@@ -546,7 +546,7 @@ impl Engine {
             }
         }
         let definition = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|spell| {

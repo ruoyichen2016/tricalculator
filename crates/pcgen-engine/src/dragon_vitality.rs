@@ -319,7 +319,7 @@ impl Engine {
     }
     pub fn begin_dragon_commune(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
-        crate::dragon_aura::require_power(&self.pack, d)?;
+        crate::dragon_aura::require_power(self.pack(), d)?;
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
         crate::native_charge::require_ordinary_action(d)?;
@@ -463,7 +463,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
     ) -> Result<pcgen_core::movement::DraconicFlight, String> {
-        crate::dragon_aura::require_power(&self.pack, d)?;
+        crate::dragon_aura::require_power(self.pack(), d)?;
         let features = self.class_feature_values(d)?;
         flight_from_features(d, &features)
     }
@@ -523,7 +523,7 @@ impl Engine {
         negative_levels: u32,
         selection: Option<(&[usize], &[usize])>,
     ) -> Result<PlayResult, String> {
-        crate::dragon_aura::require_power(&self.pack, d)?;
+        crate::dragon_aura::require_power(self.pack(), d)?;
         crate::spellthief::require_supernatural_use(d, "self")?;
         if let Some((drain, timed)) = selection {
             if drain.len().checked_add(timed.len()) != Some(negative_levels as usize) {

@@ -32,7 +32,7 @@ pub(crate) fn edge(
     let extra = level >= 4
         && (snapshot.active_abilities.iter().any(|name| {
             name.eq_ignore_ascii_case("Extra Edge") || name.eq_ignore_ascii_case("extra_edge")
-        }) || engine.pack.entities.iter().any(|entity| {
+        }) || engine.pack().entities.iter().any(|entity| {
             entity.name.eq_ignore_ascii_case("Extra Edge")
                 && crate::effects::ability_matches_draft(d, entity)
         }));

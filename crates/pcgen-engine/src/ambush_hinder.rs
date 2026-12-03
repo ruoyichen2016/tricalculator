@@ -69,12 +69,12 @@ impl Engine {
     pub fn hinder_available(&self, d: &CharacterDraft) -> bool {
         let scout = d.level_in_class("Scout");
         scout >= 5
-            && self.pack.entities.iter().any(|entity| {
+            && self.pack().entities.iter().any(|entity| {
                 entity.category == pcgen_core::EntityCategory::Feat
                     && entity.name.eq_ignore_ascii_case("Improved Initiative")
                     && crate::effects::ability_matches_draft(d, entity)
             })
-            && self.pack.entities.iter().any(|entity| {
+            && self.pack().entities.iter().any(|entity| {
                 entity.category == pcgen_core::EntityCategory::Feat
                     && entity.id.source == "dragon344_spellthief"
                     && entity.id.key == "hinder_(dragon_344)"

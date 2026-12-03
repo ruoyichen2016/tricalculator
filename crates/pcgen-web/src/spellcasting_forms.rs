@@ -124,7 +124,7 @@ fn render(
             escape(&q.id)
         );
         for c in d.class_levels() {
-            if e.pack
+            if e.pack()
                 .classes
                 .get(&c.class_id)
                 .is_some_and(|c| c.spellcasting_ability.is_some())
@@ -333,7 +333,7 @@ fn render(
                 s.power,
                 escape(&s.source_list)
             );
-            if e.pack
+            if e.pack()
                 .classes
                 .get(&track)
                 .is_some_and(|c| c.casting_type == pcgen_core::CastingType::Prepared)
@@ -367,8 +367,8 @@ fn render(
             }
             out.push_str("<fieldset><legend>Metamagic &amp; delivery options</legend>");
             let mut available = Vec::new();
-            let state_eff = pcgen_engine::apply_effects(&e.pack, d);
-            for entity in &e.pack.entities {
+            let state_eff = e.apply_effects(d);
+            for entity in &e.pack().entities {
                 if let Some(rule) = entity.metadata.spell_rule {
                     if (pcgen_engine::effects::ability_matches_draft(d, entity)
                         || state_eff.active_abilities.contains(&entity.id.key))

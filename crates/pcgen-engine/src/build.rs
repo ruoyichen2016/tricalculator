@@ -178,7 +178,7 @@ fn requirement_label(pre: &Predicate) -> String {
 impl Engine {
     fn acquisition_entity(&self, name: &str, feat: bool) -> Option<&CompiledEntity> {
         let base = name.split_once(" (").map(|(base, _)| base).unwrap_or(name);
-        let index = crate::effects::pack_effect_index(&self.pack);
+        let index = self.effect_index();
         let mut candidates = Vec::new();
         if let Some(list) = index.by_name.get(&crate::effects::normalized(name)) {
             candidates.extend(list.iter().copied());
@@ -192,7 +192,7 @@ impl Engine {
         candidates.dedup();
         candidates
             .into_iter()
-            .filter_map(|idx| self.pack.entities.get(idx))
+            .filter_map(|idx| self.pack().entities.get(idx))
             .find(|e| {
                 let category = if feat {
                     e.category == pcgen_core::EntityCategory::Feat
@@ -213,7 +213,7 @@ impl Engine {
         level: u32,
         complete: bool,
     ) -> Vec<RuleDecision> {
-        let state = crate::apply_effects(&self.pack, d);
+        let state = self.apply_effects(d);
         let mut out = Vec::new();
         for pre in &entity.requirements {
             if let Predicate::SkillRanks { specs, min_count } = pre {
@@ -310,7 +310,8 @@ impl Engine {
             )];
         };
         let mut out = self.requirements_at(d, entity, level, complete);
-        let repeatable = crate::effects::pack_effect_index(&self.pack)
+        let repeatable = self
+            .effect_index()
             .multi_ability_names
             .contains(&entity.name.to_ascii_lowercase());
         if !repeatable
@@ -386,7 +387,7 @@ impl Engine {
                 None,
             ));
         }
-        let pack_index = crate::effects::pack_effect_index(&self.pack);
+        let pack_index = self.effect_index();
         let find_identity_entity = |category: pcgen_core::EntityCategory, ident: &str| {
             let norm = crate::effects::normalized(ident);
             let mut idxs = Vec::new();
@@ -399,7 +400,7 @@ impl Engine {
             idxs.sort_unstable();
             idxs.dedup();
             idxs.into_iter()
-                .filter_map(|idx| self.pack.entities.get(idx))
+                .filter_map(|idx| self.pack().entities.get(idx))
                 .find(|e| {
                     e.category == category
                         && (e.id.key.eq_ignore_ascii_case(ident)
@@ -577,7 +578,7 @@ impl Engine {
             }
             let after = d.build_at(n, history.events.len()).unwrap();
             let mut errors = Vec::new();
-            crate::magic::casting_levels(&self.pack, &after, &mut errors);
+            crate::magic::casting_levels(self.pack(), &after, &mut errors);
             for e in errors {
                 if !out.decisions.iter().any(|r| r.explanation == e) {
                     out.decisions.push(decision(
@@ -602,7 +603,7 @@ impl Engine {
                     ));
                     let after = d.build_at(event.level, i + 1).unwrap();
                     let snapshot = self.evaluate(&after);
-                    let category = self.pack.ability_categories.iter().find(|(id, c)| {
+                    let category = self.pack().ability_categories.iter().find(|(id, c)| {
                         id.eq_ignore_ascii_case(pool) || c.name.eq_ignore_ascii_case(pool)
                     });
                     let valid = category.is_some_and(|(id, c)| {
@@ -649,7 +650,7 @@ impl Engine {
                     out.decisions.push(decision(event.level,new,DecisionStatus::NeedsRuling,format!("Retraining {old}: verify original acquisition-time prerequisites and dependencies before certifying this replacement"),None));
                 }
                 Acquisition::Skill { name, ranks } => {
-                    let state = crate::apply_effects(&self.pack, &before);
+                    let state = self.apply_effects(&before);
                     let cap = pcgen_core::skill_rules::max_rank(
                         event.level,
                         state.class_skills.contains(&name.to_ascii_lowercase()),
@@ -670,12 +671,12 @@ impl Engine {
                 Acquisition::Spell { spell } => {
                     let mut casting_errors = Vec::new();
                     let tracks =
-                        crate::magic::casting_levels(&self.pack, &before, &mut casting_errors);
+                        crate::magic::casting_levels(self.pack(), &before, &mut casting_errors);
                     let within_level = spell
                         .class_id
                         .as_ref()
                         .and_then(|track| {
-                            self.pack
+                            self.pack()
                                 .classes
                                 .get(track)
                                 .and_then(|c| tracks.get(track).and_then(|n| c.spell_slots.get(n)))

@@ -59,14 +59,14 @@ impl Engine {
             return Err("The permanent selected domain is no longer accessible; resolve its source-specific loss before casting".into());
         }
         let domain = self
-            .pack
+            .pack()
             .domains
             .iter()
             .find(|(id, _)| id.eq_ignore_ascii_case(&choice.domain))
             .map(|(_, value)| value)
             .ok_or("Selected domain definition unavailable")?;
         let spell = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|spell| spell.name.eq_ignore_ascii_case(&r.spell))
@@ -116,7 +116,7 @@ impl Engine {
             return Err("Supply the actual cumulative ordinary/domain spending and its source")?;
         }
         let definition = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|s| s.name.eq_ignore_ascii_case(spell) || s.id.eq_ignore_ascii_case(spell))
@@ -199,7 +199,7 @@ impl Engine {
             )?;
         }
         let spell = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|spell| spell.name.eq_ignore_ascii_case(&r.spell))
@@ -244,7 +244,7 @@ impl Engine {
                 .domains
                 .iter()
                 .filter_map(|id| {
-                    self.pack
+                    self.pack()
                         .domains
                         .iter()
                         .find(|(key, _)| key.eq_ignore_ascii_case(id))
@@ -282,7 +282,7 @@ impl Engine {
         let (_, morality) = cleric_alignment_axes(&d.alignment)?;
         if morality == 0 {
             if let Some(deity) = d.deity.as_deref().and_then(|name| {
-                self.pack.deities.values().find(|entry| {
+                self.pack().deities.values().find(|entry| {
                     entry.id.eq_ignore_ascii_case(name) || entry.name.eq_ignore_ascii_case(name)
                 })
             }) {
@@ -356,7 +356,7 @@ impl Engine {
             .split(|c: char| !c.is_ascii_alphabetic())
             .any(|word| word.eq_ignore_ascii_case(wanted))
             && self
-                .pack
+                .pack()
                 .spells
                 .values()
                 .find(|definition| definition.name.eq_ignore_ascii_case(spell))
@@ -405,7 +405,7 @@ impl Engine {
             return Err("Prepare a domain slot only before any current-cycle Cleric expenditure, following actual recovery")?;
         }
         let spell = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|spell| {
@@ -422,7 +422,7 @@ impl Engine {
             .domains
             .iter()
             .filter_map(|id| {
-                self.pack
+                self.pack()
                     .domains
                     .iter()
                     .find(|(key, _)| key.eq_ignore_ascii_case(id))
@@ -455,13 +455,13 @@ impl Engine {
             return Err("The additional domain preparation at this nonzero level must be unassigned; replacement requires a new preparation cycle")?;
         }
         let class = self
-            .pack
+            .pack()
             .classes
             .values()
             .find(|class| class.id.eq_ignore_ascii_case("Cleric"))
             .ok_or("Cleric casting track unavailable")?;
         let mut errors = Vec::new();
-        let tracks = crate::magic::casting_levels(&self.pack, &current, &mut errors);
+        let tracks = crate::magic::casting_levels(self.pack(), &current, &mut errors);
         if !errors.is_empty() {
             return Err(errors.join("; "));
         }
@@ -574,13 +574,13 @@ impl Engine {
             return Ok(Vec::new());
         }
         let class = self
-            .pack
+            .pack()
             .classes
             .values()
             .find(|class| class.id.eq_ignore_ascii_case("Cleric"))
             .ok_or("Cleric track unavailable")?;
         let mut errors = Vec::new();
-        let tracks = crate::magic::casting_levels(&self.pack, d, &mut errors);
+        let tracks = crate::magic::casting_levels(self.pack(), d, &mut errors);
         if !errors.is_empty() {
             return Err(errors.join("; "));
         }
@@ -608,14 +608,14 @@ impl Engine {
         let mut entries = std::collections::BTreeMap::new();
         for id in &d.domains {
             if let Some(domain) = self
-                .pack
+                .pack()
                 .domains
                 .iter()
                 .find(|(key, _)| key.eq_ignore_ascii_case(id))
                 .map(|(_, domain)| domain)
             {
                 for entry in &domain.domain_spells {
-                    if let Some(spell) = self.pack.spells.values().find(|spell| {
+                    if let Some(spell) = self.pack().spells.values().find(|spell| {
                         spell.name.eq_ignore_ascii_case(&entry.name)
                             && self
                                 .require_cleric_spell_alignment(d, &spell.descriptors)
@@ -628,7 +628,7 @@ impl Engine {
                 }
             }
         }
-        for spell in self.pack.spells.values() {
+        for spell in self.pack().spells.values() {
             if let Some(level) = spell
                 .class_levels
                 .iter()
@@ -700,7 +700,7 @@ impl Engine {
         }
         let mut alignments = vec![("Cleric", cleric_alignment_axes(&d.alignment)?)];
         if let Some(deity) = d.deity.as_deref().filter(|name| !name.trim().is_empty()) {
-            let definition=self.pack.deities.values().find(|entry|entry.id.eq_ignore_ascii_case(deity) || entry.name.eq_ignore_ascii_case(deity)).ok_or("Aligned Cleric spell requires the selected deity's actual catalog alignment; no alignment is inferred from its name")?;
+            let definition=self.pack().deities.values().find(|entry|entry.id.eq_ignore_ascii_case(deity) || entry.name.eq_ignore_ascii_case(deity)).ok_or("Aligned Cleric spell requires the selected deity's actual catalog alignment; no alignment is inferred from its name")?;
             alignments.push((
                 "deity",
                 cleric_alignment_axes(
@@ -766,7 +766,7 @@ impl Engine {
             .ok_or("Choose a currently selected replacement domain")?;
         if replacement.eq_ignore_ascii_case(&previous.domain)
             || !self
-                .pack
+                .pack()
                 .domains
                 .keys()
                 .any(|id| id.eq_ignore_ascii_case(replacement))
@@ -824,7 +824,7 @@ impl Engine {
         let fixed = if morality != 0 {
             Some(morality > 0)
         } else if let Some(deity) = d.deity.as_deref() {
-            self.pack
+            self.pack()
                 .deities
                 .values()
                 .find(|entry| {
@@ -892,7 +892,7 @@ impl Engine {
         spell_level: u32,
     ) -> Result<pcgen_core::class_play::ClericPreparationKinds, String> {
         let original = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|spell| {
@@ -976,7 +976,7 @@ impl Engine {
             .ok_or("Record the actual permanent neutral Cleric polarity before conversion")?;
         let wanted = if cure { "cure" } else { "inflict" };
         let spell = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|spell| spell.name.eq_ignore_ascii_case(&r.spell))

@@ -16,7 +16,7 @@ impl Engine {
             return Ok(0);
         }
         let definition = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|s| s.name.eq_ignore_ascii_case(spell) || s.id.eq_ignore_ascii_case(spell))
@@ -138,14 +138,14 @@ impl Engine {
         metamagic: &[SpellRule],
     ) -> Result<String, String> {
         let def = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|s| s.name.eq_ignore_ascii_case(spell) || s.id.eq_ignore_ascii_case(spell))
             .ok_or("Unknown spell")?;
         crate::augment_familiar::require_duration_metamagic(&def.name, metamagic)?;
         let has = |name: &str| {
-            self.pack.entities.iter().any(|e| {
+            self.pack().entities.iter().any(|e| {
                 e.name.eq_ignore_ascii_case(name) && crate::effects::ability_matches_draft(d, e)
             })
         };
@@ -634,7 +634,7 @@ impl Engine {
             false
         };
         let is_scrying = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|spell| {
@@ -698,7 +698,7 @@ impl Engine {
             facts.push("Recorded Ghost Mind failure prevents this scrying effect from detecting the ninja; other recipients remain independent.".into());
         }
         let fear_spell = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|spell| {
@@ -712,7 +712,7 @@ impl Engine {
                     .any(|descriptor| descriptor.eq_ignore_ascii_case("Fear"))
             });
         let native_name = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|spell| {
@@ -722,10 +722,10 @@ impl Engine {
             .map(|spell| spell.name.to_ascii_lowercase())
             .unwrap_or_else(|| cast.spell.to_ascii_lowercase());
         let resolve_sleep =
-            crate::dragon_aura::body_immune(&self.pack, d, &r.target, BodyImmunity::Sleep)
+            crate::dragon_aura::body_immune(self.pack(), d, &r.target, BodyImmunity::Sleep)
                 && matches!(native_name.as_str(), "sleep" | "deep slumber");
         let resolve_paralysis =
-            crate::dragon_aura::body_immune(&self.pack, d, &r.target, BodyImmunity::Paralysis)
+            crate::dragon_aura::body_immune(self.pack(), d, &r.target, BodyImmunity::Paralysis)
                 && (matches!(
                     cast.impact,
                     Some(pcgen_core::combat::TouchImpact::Ghoul { .. })
@@ -1266,7 +1266,7 @@ impl Engine {
                     && effect.target == "self"
                     && effect.expires > state.encounter.seconds
             })
-            && self.pack.spells.values().any(|s| {
+            && self.pack().spells.values().any(|s| {
                 (s.name.eq_ignore_ascii_case(&cast.spell) || s.id.eq_ignore_ascii_case(&cast.spell))
                     && s.school.eq_ignore_ascii_case("Enchantment")
             })

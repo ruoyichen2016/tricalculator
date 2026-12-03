@@ -159,7 +159,7 @@ impl Engine {
                     .defense
                     .as_ref()
                     .is_some_and(|rule| rule.spell_resistance)
-                || !self.pack.spells.values().any(|spell| {
+                || !self.pack().spells.values().any(|spell| {
                     spell.name.eq_ignore_ascii_case(&cast.spell)
                         && spell.profile.instantaneous == Some(false)
                 })
@@ -233,7 +233,7 @@ impl Engine {
             return Err("A creature's own spell or ability does not check against its SR".into());
         }
         let definition = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|spell| spell.name.eq_ignore_ascii_case(&cast.spell))

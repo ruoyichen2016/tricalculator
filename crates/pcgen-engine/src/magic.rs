@@ -346,8 +346,11 @@ pub fn casting_levels(
         .collect()
 }
 
-pub(crate) fn class_magic<'a>(pack: &'a CompiledRulePack, id: &str) -> Option<&'a ClassMagic> {
-    let pack_index = crate::effects::pack_effect_index(pack);
+pub(crate) fn class_magic_with_index<'a>(
+    pack: &'a CompiledRulePack,
+    pack_index: &crate::effects::PackEffectIndex,
+    id: &str,
+) -> Option<&'a ClassMagic> {
     pack_index
         .class_magic_by_name
         .get(&id.to_ascii_lowercase())
@@ -356,7 +359,33 @@ pub(crate) fn class_magic<'a>(pack: &'a CompiledRulePack, id: &str) -> Option<&'
                 .class_magic_by_name
                 .get(&crate::effects::normalized(id))
         })
-        .and_then(|&idx| pack.entities[idx].metadata.class_magic.as_ref())
+        .and_then(|&idx| pack.entities.get(idx))
+        .and_then(|entity| entity.metadata.class_magic.as_ref())
+}
+
+pub(crate) fn class_magic<'a>(pack: &'a CompiledRulePack, id: &str) -> Option<&'a ClassMagic> {
+    let lower = id.to_ascii_lowercase();
+    let norm = crate::effects::normalized(id);
+    let mut lower_match: Option<usize> = None;
+    let mut norm_match: Option<usize> = None;
+    for (index, entity) in pack.entities.iter().enumerate() {
+        if entity.metadata.class_magic.is_none() {
+            continue;
+        }
+        let name_lower = entity.name.to_ascii_lowercase();
+        let key_lower = entity.id.key.to_ascii_lowercase();
+        let nkey = crate::effects::normalized(&entity.id.key);
+        if name_lower == lower || (lower_match.is_none() && (key_lower == lower || nkey == lower)) {
+            lower_match = Some(index);
+        }
+        if name_lower == norm || (norm_match.is_none() && (key_lower == norm || nkey == norm)) {
+            norm_match = Some(index);
+        }
+    }
+    lower_match
+        .or(norm_match)
+        .and_then(|idx| pack.entities.get(idx))
+        .and_then(|entity| entity.metadata.class_magic.as_ref())
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct AccessibleSpell {
@@ -416,11 +445,11 @@ impl Engine {
             return self.spell_catalog(&draft.materialized()?, track);
         }
         let mut errors = Vec::new();
-        let tracks = casting_levels(&self.pack, draft, &mut errors);
+        let tracks = casting_levels(self.pack(), draft, &mut errors);
         if !errors.is_empty() {
             return Err(errors.join("; "));
         }
-        let c = find_class(&self.pack, track).ok_or("Unknown casting class")?;
+        let c = find_class(self.pack(), track).ok_or("Unknown casting class")?;
         let projected = self.spellthief_casting_projection(draft, c)?;
         let c = projected.as_ref().unwrap_or(c);
         if c.id.eq_ignore_ascii_case("Cleric") {
@@ -439,7 +468,7 @@ impl Engine {
             .len()
             .checked_sub(1)
             .ok_or("Empty spell-slot progression")? as u32;
-        let policy = class_magic(&self.pack, &c.id);
+        let policy = self.class_magic(&c.id);
         let trickster = c.id.eq_ignore_ascii_case("Spellthief")
             && draft
                 .spellthief_substitutions
@@ -450,13 +479,13 @@ impl Engine {
             policy.map(|m| m.first_spell_level).unwrap_or(0)
         };
         let all_known = policy.is_some_and(|m| m.knows_entire_list || m.prepared_entire_list);
-        let levels = crate::engine::effective_class_levels(&self.pack, draft);
+        let levels = crate::engine::effective_class_levels(self.pack(), draft);
         let access: Vec<_> = levels
             .iter()
             .filter(|level| {
                 !level.class_id.eq_ignore_ascii_case("Cleric") || crate::cleric_faith::active(draft)
             })
-            .filter_map(|l| class_magic(&self.pack, &l.class_id).map(|m| (l, m)))
+            .filter_map(|l| self.class_magic(&l.class_id).map(|m| (l, m)))
             .flat_map(|(l, m)| m.list_access.iter().filter(move |a| a.at_level <= l.level))
             .filter(|a| {
                 a.target_class
@@ -465,21 +494,22 @@ impl Engine {
                     && a.power.is_none_or(|p| p == c.spell_power)
             })
             .collect();
-        let learned = crate::class_features::learned_spells(&self.pack, draft, &c.id)?;
+        let learned =
+            crate::class_features::learned_spells(self.pack(), self.effect_index(), draft, &c.id)?;
         let domain_access: Vec<_> = levels
             .iter()
             .filter(|level| {
                 !level.class_id.eq_ignore_ascii_case("Cleric") || crate::cleric_faith::active(draft)
             })
-            .filter_map(|l| class_magic(&self.pack, &l.class_id).map(|m| (l, m)))
+            .filter_map(|l| self.class_magic(&l.class_id).map(|m| (l, m)))
             .flat_map(|(l, m)| m.domains.iter().filter(move |d| d.level <= l.level))
             .collect();
-        let mut prohibited = native_prohibited_schools(&self.pack, draft)?;
+        let mut prohibited = native_prohibited_schools(self.pack(), draft)?;
         if c.id.eq_ignore_ascii_case("Wizard") && draft.level_in_class("Wizard") > 0 {
             prohibited.extend(crate::wizard_specialization::choices(draft)?.1);
         }
         let mut result = Vec::new();
-        for spell in self.pack.spells.values() {
+        for spell in self.pack().spells.values() {
             let native = spell
                 .class_levels
                 .iter()
@@ -618,7 +648,7 @@ impl Engine {
                     })
             {
                 if let Some(domain) = self
-                    .pack
+                    .pack()
                     .domains
                     .iter()
                     .find(|(id, _)| id.eq_ignore_ascii_case(&choice.domain))
@@ -630,7 +660,7 @@ impl Engine {
                         .filter(|entry| entry.level >= minimum && entry.level <= max_level)
                     {
                         if let Some(spell) = self
-                            .pack
+                            .pack()
                             .spells
                             .values()
                             .find(|spell| spell.name.eq_ignore_ascii_case(&entry.name))
@@ -795,12 +825,12 @@ impl Engine {
             return Err("Spell is not known at the current progression; Versatile Spellcaster does not grant knowledge".into());
         }
         let spell = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|s| s.name.eq_ignore_ascii_case(&access.spell))
             .ok_or("Missing spell definition")?;
-        let c = find_class(&self.pack, &request.class_id).ok_or("Unknown casting class")?;
+        let c = find_class(self.pack(), &request.class_id).ok_or("Unknown casting class")?;
         let projected = self.spellthief_casting_projection(draft, c)?;
         let c = projected.as_ref().unwrap_or(c);
         if c.id.eq_ignore_ascii_case("Cleric") {
@@ -821,7 +851,7 @@ impl Engine {
         if c.id.eq_ignore_ascii_case("Paladin") && !crate::paladin::active(draft) {
             return Err("Paladin spellcasting is unavailable while fallen or not lawful good; record appropriate completed atonement before casting from this class".into());
         }
-        let state = crate::apply_effects(&self.pack, draft);
+        let state = self.apply_effects(draft);
         let mut component_profile = spell.profile.clone();
         if c.id.eq_ignore_ascii_case("Bard") {
             if component_modifications.contains(&SpellRule::Silent) {
@@ -883,7 +913,7 @@ impl Engine {
         }
         let require = |rule: SpellRule| -> Result<(), String> {
             let entity = self
-                .pack
+                .pack()
                 .entities
                 .iter()
                 .find(|e| {
@@ -915,7 +945,7 @@ impl Engine {
             .get(ability)
             .ok_or("Casting ability score is unavailable")?;
         let modifier = (score - 10).div_euclid(2);
-        let dc_ability = policy_dc_ability(&self.pack, &c.id).unwrap_or(ability);
+        let dc_ability = policy_dc_ability(self.pack(), &c.id).unwrap_or(ability);
         let dc_modifier = (snapshot
             .stats
             .get(dc_ability)
@@ -934,8 +964,8 @@ impl Engine {
                 &spell.descriptors,
             ))
             .ok_or("Domain caster-level bonus overflow")?;
-        for l in crate::engine::effective_class_levels(&self.pack, draft) {
-            if let Some(m) = class_magic(&self.pack, &l.class_id) {
+        for l in crate::engine::effective_class_levels(self.pack(), draft) {
+            if let Some(m) = self.class_magic(&l.class_id) {
                 for bonus in &m.descriptor_bonuses {
                     if l.level >= bonus.at_level
                         && spell
@@ -990,7 +1020,7 @@ impl Engine {
         let mut duration = spell.profile.duration.clone();
         let mut range = spell.profile.range;
         if request.spellguard_touch {
-            let level = crate::engine::effective_class_levels(&self.pack, draft)
+            let level = crate::engine::effective_class_levels(self.pack(), draft)
                 .iter()
                 .find(|c| c.class_id == "Spellguard of Silverymoon")
                 .map(|c| c.level)
@@ -1004,7 +1034,7 @@ impl Engine {
             // Spell Secret applies the transformation without requiring feat
             // possession, increasing spell/slot level, or spending a daily use.
             crate::metamagic::transform(
-                &self.pack,
+                self.pack(),
                 spell,
                 *rule,
                 request.inside_sanctum,
@@ -1022,7 +1052,7 @@ impl Engine {
             applied.push(*rule);
             let sudden = request.sudden.contains(rule);
             if sudden {
-                if !crate::class_features::sudden_granted(&self.pack, draft, *rule) {
+                if !crate::class_features::sudden_granted(self.pack(), draft, *rule) {
                     return Err("Sudden metamagic is not granted by an acquired class level".into());
                 }
                 let key = serde_rule_name(*rule);
@@ -1048,7 +1078,7 @@ impl Engine {
                 return Err("Sudden Quicken cannot use this selected spontaneous-delay ruling")?;
             }
             let adjustment = crate::metamagic::transform(
-                &self.pack,
+                self.pack(),
                 spell,
                 *rule,
                 request.inside_sanctum,
@@ -1057,7 +1087,7 @@ impl Engine {
                 range,
                 &mut range_multiplier,
             )?;
-            let adjustment = crate::class_features::improved_cost(&self.pack, draft, adjustment);
+            let adjustment = crate::class_features::improved_cost(self.pack(), draft, adjustment);
             if (sudden || instant) && request.divine_metamagic == Some(*rule) {
                 return Err("Choose only one payment method for each metamagic application".into());
             }
@@ -1068,13 +1098,13 @@ impl Engine {
                     return Err("Divine Metamagic requires a divine spell; cleric-list overlap does not suffice".into());
                 }
                 let selected = self
-                    .pack
+                    .pack()
                     .entities
                     .iter()
                     .find(|e| e.metadata.spell_rule == Some(*rule))
                     .ok_or("Missing metamagic definition")?;
                 let dmm = self
-                    .pack
+                    .pack()
                     .entities
                     .iter()
                     .find(|e| e.metadata.spell_rule == Some(SpellRule::DivineMetamagic))
@@ -1109,7 +1139,7 @@ impl Engine {
         }) {
             return Err("The retrieved variant's source spell level or adjusted slot cost changed; reconcile retrieval rather than silently changing its payment".into());
         }
-        let levels = crate::engine::effective_class_levels(&self.pack, draft);
+        let levels = crate::engine::effective_class_levels(self.pack(), draft);
         let turning_total = snapshot
             .turning
             .as_ref()
@@ -1150,15 +1180,15 @@ impl Engine {
             if !request.metamagic.contains(&rule) || request.sudden.contains(&rule) {
                 return Err("Instant Metamagic must identify one applied feat".into());
             }
-            let uses = crate::class_features::instant_uses(&self.pack, draft);
+            let uses = crate::class_features::instant_uses(self.pack(), draft);
             if request.instant_spent >= uses {
                 return Err("Instant Metamagic is unavailable or exhausted".into());
             }
             let adjusted = slot
                 + crate::class_features::improved_cost(
-                    &self.pack,
+                    self.pack(),
                     draft,
-                    crate::metamagic::cost(&self.pack, rule)?.slot_increase,
+                    crate::metamagic::cost(self.pack(), rule)?.slot_increase,
                 );
             let highest = snapshot
                 .spell_slots
@@ -1175,7 +1205,7 @@ impl Engine {
                 return Err("Instant Metamagic exceeds the highest castable slot".into());
             }
         }
-        let progression = casting_levels(&self.pack, draft, &mut Vec::new());
+        let progression = casting_levels(self.pack(), draft, &mut Vec::new());
         let table = c
             .spell_slots
             .get(&progression[&c.id])
@@ -1189,7 +1219,8 @@ impl Engine {
                 .contains(&pcgen_core::spelltheft::SpellthiefSubstitution::Trickster);
         if !trickster
             && paid_slot_level
-                < class_magic(&self.pack, &c.id)
+                < self
+                    .class_magic(&c.id)
                     .map(|m| m.first_spell_level)
                     .unwrap_or(0)
         {
@@ -1281,7 +1312,7 @@ impl Engine {
                 }
             }
         }
-        let track_magic = class_magic(&self.pack, &c.id);
+        let track_magic = self.class_magic(&c.id);
         let warmage_edge = match (
             track_magic.and_then(|m| m.edge_ability.as_ref()),
             spell.profile.hit_point_damage,
@@ -1330,8 +1361,8 @@ impl Engine {
                         .map(|l| l.level)
                         .ok_or("Casting class level unavailable")?;
                     let feature = track_magic.and_then(|m| m.armored_casting.as_ref());
-                    let base_rank = base_armored_casting_rank(&self.pack, &c.id, level);
-                    let armor_rank = if base_rank > 0 && has_battle_caster(&self.pack, draft) {
+                    let base_rank = base_armored_casting_rank(self.pack(), &c.id, level);
+                    let armor_rank = if base_rank > 0 && has_battle_caster(self.pack(), draft) {
                         base_rank + 1
                     } else {
                         base_rank
@@ -1397,7 +1428,7 @@ impl Engine {
             let (level, magic) = levels
                 .iter()
                 .find_map(|l| {
-                    class_magic(&self.pack, &l.class_id)
+                    self.class_magic(&l.class_id)
                         .filter(|m| m.tapestry_from_level.is_some_and(|n| l.level >= n))
                         .map(|m| (l.level, m))
                 })
@@ -1460,8 +1491,9 @@ impl Engine {
                 return Err(resolved.rejected.join("; "));
             }
         }
-        let supports_cloaked =
-            class_magic(&self.pack, &c.id).is_some_and(|magic| magic.cloaked_casting);
+        let supports_cloaked = self
+            .class_magic(&c.id)
+            .is_some_and(|magic| magic.cloaked_casting);
         let mut cloaked_targets = request.cloaked_target_sources.clone();
         if cloaked_targets.len() > 100 || (!supports_cloaked && !cloaked_targets.is_empty()) {
             return Err("Cloaked Casting target evidence requires the acquired class feature and at most 100 affected foes".into());
@@ -1534,7 +1566,7 @@ impl Engine {
         }
         if request.quick_cast {
             let quick =
-                crate::class_features::resolve_feature_values(&self.pack, draft, &snapshot.stats)?
+                crate::class_features::resolve_feature_values(self.pack(), draft, &snapshot.stats)?
                     .into_iter()
                     .find(|f| {
                         f.class_id.eq_ignore_ascii_case("Duskblade")
@@ -1647,7 +1679,7 @@ impl Engine {
             bypass_sr:cloaked && own_level>=20,
             damage,
             area_multiplier:if request.metamagic.contains(&SpellRule::Widen){2}else{1},
-            instant_uses_remaining:crate::class_features::instant_uses(&self.pack,draft).saturating_sub(request.instant_spent.saturating_add(u32::from(request.instant_metamagic.is_some()))),
+            instant_uses_remaining:crate::class_features::instant_uses(self.pack(),draft).saturating_sub(request.instant_spent.saturating_add(u32::from(request.instant_metamagic.is_some()))),
             warmage_edge, arcane_failure_percent, material_cost_gp, xp_cost,
             effect_timing: if request.quiescent {"Dormant until release; duration starts on release. A move action releases every stored spell in casting order; targets must be legal and in range at release."}else{"Effect starts when casting completes"}.into(),
             applied_metamagic: applied.clone(),
@@ -1718,13 +1750,13 @@ impl Engine {
             );
         }
         let entity = self
-            .pack
+            .pack()
             .entities
             .iter()
             .find(|e| e.name.eq_ignore_ascii_case(target) && e.metadata.class_magic.is_some())
             .ok_or("Class has no native entry model")?;
         let magic = entity.metadata.class_magic.as_ref().unwrap();
-        let state = crate::apply_effects(&self.pack, draft);
+        let state = self.apply_effects(draft);
         if !state.diagnostics.is_empty() {
             return Err(state.diagnostics.join("; "));
         }
@@ -1834,7 +1866,7 @@ impl Engine {
             });
         }
         if !magic.entry_spells_any.is_empty() {
-            let tracks = casting_levels(&self.pack, draft, &mut Vec::new());
+            let tracks = casting_levels(self.pack(), draft, &mut Vec::new());
             let mut known = false;
             for track in tracks.keys() {
                 for spell in self.spell_catalog(draft, track)? {

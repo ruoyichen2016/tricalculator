@@ -99,7 +99,7 @@ impl Engine {
                             .iter()
                             .any(|domain| domain.eq_ignore_ascii_case("Magic"))
                 });
-        let independent = crate::cleric_faith::independent_domain_grant(&self.pack, d, "Magic");
+        let independent = crate::cleric_faith::independent_domain_grant(self.pack(), d, "Magic");
         let cleric = if crate::cleric_faith::active(d) {
             d.level_in_class("Cleric")
         } else {
@@ -174,7 +174,7 @@ impl Engine {
             return Err("This physical inscription already has a scroll identity; aliases cannot create another use")?;
         }
         let spell = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|spell| {
@@ -232,7 +232,7 @@ impl Engine {
             return Err("Scroll reading requires sight; resolve blindness before activation")?;
         }
         let spell = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|spell| spell.name.eq_ignore_ascii_case(&scroll.spell))
@@ -244,7 +244,7 @@ impl Engine {
                 "Scroll Wizard-list level changed; reconcile its recorded physical identity",
             )?;
         }
-        if crate::magic::native_prohibited_schools(&self.pack, d)?
+        if crate::magic::native_prohibited_schools(self.pack(), d)?
             .iter()
             .chain(crate::wizard_specialization::choices(d)?.1.iter())
             .any(|school| school.eq_ignore_ascii_case(&spell.school))
@@ -475,7 +475,7 @@ impl Engine {
     pub(crate) fn scroll_decipher_synergy(&self, d: &CharacterDraft) -> Result<i32, String> {
         // Packs lacking this skill cannot establish a native rank entitlement.
         if !self
-            .pack
+            .pack()
             .skills
             .values()
             .any(|s| s.name.eq_ignore_ascii_case("Use Magic Device"))

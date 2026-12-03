@@ -135,7 +135,7 @@ fn light_anchors(
 impl Engine {
     fn sensory_feat(&self, d: &CharacterDraft, key: &str) -> bool {
         crate::ambush::native_precision_dice(d) >= 2
-            && self.pack.entities.iter().any(|entity| {
+            && self.pack().entities.iter().any(|entity| {
                 entity.category == pcgen_core::EntityCategory::Feat
                     && entity.id.source == "dragon344_spellthief"
                     && entity.id.key == key
@@ -148,7 +148,7 @@ impl Engine {
     pub fn ring_the_ear_available(&self, d: &CharacterDraft) -> bool {
         self.sensory_feat(d, "ring_the_ear_(dragon_344)")
             && (d.level_in_class("Monk") > 0
-                || self.pack.entities.iter().any(|entity| {
+                || self.pack().entities.iter().any(|entity| {
                     entity.category == pcgen_core::EntityCategory::Feat
                         && entity.name.eq_ignore_ascii_case("Improved Unarmed Strike")
                         && crate::effects::ability_matches_draft(d, entity)
@@ -255,7 +255,7 @@ impl Engine {
                     return Err("Resolve a modified illumination area from its actual casting profile before using Dazzling Strike".into());
                 }
                 let definition = self
-                    .pack
+                    .pack()
                     .spells
                     .values()
                     .find(|spell| {
@@ -295,7 +295,7 @@ impl Engine {
                             .get(&dark.casting)
                             .ok_or("Native illumination casting missing")?;
                         let dark_definition = self
-                            .pack
+                            .pack()
                             .spells
                             .values()
                             .find(|spell| {
@@ -443,7 +443,7 @@ impl Engine {
             .as_ref()
             .ok_or("Select the actual unarmed strike setup first")?;
         let weapon = self
-            .pack
+            .pack()
             .equipment
             .get(&setup.equipment)
             .ok_or("Native unarmed equipment unavailable")?;

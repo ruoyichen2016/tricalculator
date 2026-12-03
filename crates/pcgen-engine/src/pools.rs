@@ -1,5 +1,5 @@
 //! Ability pool capacity and expenditure are resolved together here.
-use crate::effects::{pack_effect_index, EffectState};
+use crate::effects::{apply_effects_with_index, EffectState, PackEffectIndex};
 use pcgen_core::{CharacterDraft, CompiledRulePack};
 use pcgen_formula::VariableResolver;
 use std::collections::BTreeMap;
@@ -8,12 +8,12 @@ fn normalized_name(value: &str) -> String {
 }
 pub(crate) fn ability_pools(
     pack: &CompiledRulePack,
+    pack_index: &PackEffectIndex,
     effect_state: &EffectState,
     draft: &CharacterDraft,
     feat_slots: u32,
     diagnostics: &mut Vec<String>,
 ) -> BTreeMap<String, i32> {
-    let pack_index = pack_effect_index(pack);
     let mut ability_pools: BTreeMap<String, i32> = pack
         .ability_categories
         .iter()
@@ -85,7 +85,7 @@ pub(crate) fn ability_pools(
             .entry("rogue_special_ability".into())
             .or_insert(0);
     }
-    match crate::class_features::sudden_slots(pack, draft) {
+    match crate::class_features::sudden_slots(pack, pack_index, draft) {
         Ok(slots) => {
             for slot in slots {
                 ability_pools.insert(slot.pool, i32::from(slot.available));
@@ -144,7 +144,7 @@ pub(crate) fn ability_pools(
             before
                 .abilities
                 .retain(|(_, name)| !name.eq_ignore_ascii_case(key));
-            let prior = crate::apply_effects(pack, &before);
+            let prior = apply_effects_with_index(pack, &before, pack_index);
             if feat
                 .requirements
                 .iter()

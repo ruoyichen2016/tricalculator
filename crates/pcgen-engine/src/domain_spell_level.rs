@@ -10,7 +10,7 @@ impl Engine {
     ) -> i32 {
         let mut domains = std::collections::BTreeSet::new();
         for domain in &d.domains {
-            if crate::cleric_faith::domain_available(&self.pack, d, domain) {
+            if crate::cleric_faith::domain_available(self.pack(), d, domain) {
                 domains.insert(domain.to_ascii_lowercase());
             }
         }
@@ -24,13 +24,14 @@ impl Engine {
         {
             domains.extend(lane.domains.iter().map(|name| name.to_ascii_lowercase()));
         }
-        for level in crate::engine::effective_class_levels(&self.pack, d)
+        for level in crate::engine::effective_class_levels(self.pack(), d)
             .iter()
             .filter(|level| {
                 !level.class_id.eq_ignore_ascii_case("Cleric") || crate::cleric_faith::active(d)
             })
         {
-            if let Some(magic) = crate::magic::class_magic(&self.pack, &level.class_id)
+            if let Some(magic) = self
+                .class_magic(&level.class_id)
                 .filter(|m| m.descriptor_bonuses.is_empty())
             {
                 domains.extend(
@@ -46,7 +47,7 @@ impl Engine {
             domains.iter().any(|id| {
                 id.eq_ignore_ascii_case(name)
                     || self
-                        .pack
+                        .pack()
                         .domains
                         .iter()
                         .find(|(key, _)| key.eq_ignore_ascii_case(id))

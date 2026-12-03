@@ -192,7 +192,7 @@ impl Engine {
             .get("INT")
             .ok_or("Intelligence unavailable")?;
         let class = self
-            .pack
+            .pack()
             .classes
             .values()
             .find(|class| class.id.eq_ignore_ascii_case("Wizard"))
@@ -236,7 +236,7 @@ impl Engine {
         }
         if let Some(school) = crate::wizard_specialization::choices(&d)?.0 {
             if !spells.iter().any(|spell| {
-                self.pack.spells.values().any(|definition| {
+                self.pack().spells.values().any(|definition| {
                     definition.name.eq_ignore_ascii_case(&spell.name)
                         && definition.school.eq_ignore_ascii_case(&school)
                 })

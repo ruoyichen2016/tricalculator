@@ -129,7 +129,7 @@ impl Engine {
         {
             let (specialty, bans) = choices(d)?;
             let definition = self
-                .pack
+                .pack()
                 .spells
                 .values()
                 .find(|definition| {

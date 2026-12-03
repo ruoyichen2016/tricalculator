@@ -28,7 +28,7 @@ impl Engine {
             );
         }
         let definition = self
-            .pack
+            .pack()
             .skills
             .values()
             .find(|skill| skill.name.eq_ignore_ascii_case("Use Magic Device"))

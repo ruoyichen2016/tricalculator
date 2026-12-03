@@ -216,7 +216,7 @@ impl Engine {
         target: &str,
         kind: pcgen_core::class_play::BodyImmunity,
     ) -> bool {
-        body_immune(&self.pack, d, target, kind)
+        body_immune(self.pack(), d, target, kind)
     }
     pub fn share_extraordinary_draconic_adaptation(
         &self,
@@ -225,7 +225,8 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
-        let effect = adaptation(&self.pack, d).ok_or("Acquire a compatible Draconic Adaptation")?;
+        let effect =
+            adaptation(self.pack(), d).ok_or("Acquire a compatible Draconic Adaptation")?;
         if d.level_in_class("Dragon Shaman") < 13 || effect.spell_like().is_some() {
             return Err("This operation shares an extraordinary adaptation at Dragon Shaman 13+; spell-like sharing must be selected during its activation".into());
         }
@@ -301,7 +302,7 @@ impl Engine {
         d: &CharacterDraft,
         target: &str,
     ) -> Option<pcgen_core::dragon_aura::DraconicAdaptation> {
-        let own = adaptation(&self.pack, d)?;
+        let own = adaptation(self.pack(), d)?;
         if target == "self" {
             return Some(own);
         }
@@ -319,15 +320,15 @@ impl Engine {
         &self,
         d: &CharacterDraft,
     ) -> Option<pcgen_core::dragon_aura::DraconicAdaptation> {
-        adaptation(&self.pack, d)
+        adaptation(self.pack(), d)
     }
     /// Query actual underwater capability without granting general suffocation immunity.
     pub fn dragon_shaman_breathes_underwater(&self, d: &CharacterDraft) -> bool {
-        adaptation(&self.pack, d)
+        adaptation(self.pack(), d)
             == Some(pcgen_core::dragon_aura::DraconicAdaptation::UnderwaterBreathing)
     }
     pub fn dragon_shaman_walks_on_ice(&self, d: &CharacterDraft) -> bool {
-        adaptation(&self.pack, d) == Some(pcgen_core::dragon_aura::DraconicAdaptation::IceWalking)
+        adaptation(self.pack(), d) == Some(pcgen_core::dragon_aura::DraconicAdaptation::IceWalking)
     }
     pub fn select_dragon_skill_focus(
         &self,
@@ -358,11 +359,11 @@ impl Engine {
         {
             return Err("Resolve earlier Dragon Shaman Skill Focus rewards before later slots; later choices cannot establish an earlier slot's eligibility".into());
         }
-        if !compatible_totem(&self.pack, d) {
+        if !compatible_totem(self.pack(), d) {
             return Err("Choose an alignment-compatible totem first".into());
         }
         let definition = self
-            .pack
+            .pack()
             .skills
             .values()
             .find(|definition| {
@@ -371,7 +372,7 @@ impl Engine {
             })
             .ok_or("Choose a catalog skill")?;
         let feat = self
-            .pack
+            .pack()
             .entities
             .iter()
             .find(|entity| {
@@ -379,7 +380,7 @@ impl Engine {
                     && entity.name.eq_ignore_ascii_case("Skill Focus")
             })
             .ok_or("Skill Focus is absent from the active feat catalog")?;
-        let effects = crate::effects::apply_effects(&self.pack, d);
+        let effects = self.apply_effects(d);
         let mut focused = d
             .dragon_skill_focus
             .iter()
@@ -409,7 +410,8 @@ impl Engine {
         if focused.contains(&definition.name.to_ascii_lowercase()) {
             return Err("Skill Focus cannot be selected twice for the same skill".into());
         }
-        let magic = crate::magic::class_magic(&self.pack, "Dragon Shaman")
+        let magic = self
+            .class_magic("Dragon Shaman")
             .ok_or("Dragon Shaman rules unavailable")?;
         let totem = magic
             .choices
@@ -425,7 +427,7 @@ impl Engine {
             .iter()
             .all(|name| focused.contains(&name.to_ascii_lowercase()));
         if expanded {
-            if !crate::effects::class_skill_names_for_class(&self.pack, d, "Dragon Shaman")
+            if !crate::effects::class_skill_names_for_class(self.pack(), d, "Dragon Shaman")
                 .contains(&definition.name.to_ascii_lowercase())
             {
                 return Err("After all totem skills have Skill Focus, choose another Dragon Shaman class skill".into());
@@ -552,7 +554,7 @@ impl Engine {
             return Err("Eligible wounds exceed missing HP".into());
         }
         let rate = if hp.current <= hp.maximum.div_euclid(2) {
-            bonus(&self.pack, d, "self", DraconicAura::Vigor)
+            bonus(self.pack(), d, "self", DraconicAura::Vigor)
         } else {
             0
         };
@@ -632,7 +634,7 @@ impl Engine {
         }
         if d.level_in_class("Dragon Shaman") == 0
             || !d.draconic_auras.contains(&aura)
-            || !compatible_totem(&self.pack, d)
+            || !compatible_totem(self.pack(), d)
         {
             return Err("Acquire this aura and select an alignment-compatible totem".into());
         }
@@ -667,6 +669,6 @@ impl Engine {
         )
     }
     pub fn draconic_aura_bonus(&self, d: &CharacterDraft, target: &str, aura: DraconicAura) -> u32 {
-        bonus(&self.pack, d, target, aura)
+        bonus(self.pack(), d, target, aura)
     }
 }

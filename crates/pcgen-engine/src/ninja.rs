@@ -198,7 +198,7 @@ impl Engine {
             return Err("Use an active casting with a bounded frozen caster level".into());
         }
         let definition = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|spell| {

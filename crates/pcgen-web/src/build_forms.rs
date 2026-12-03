@@ -200,7 +200,7 @@ fn render_create_form(
     out.push_str("</div><button>Create character &amp; start history</button></form>");
     if let Some(e) = &engine {
         let mut races: Vec<&str> = e
-            .pack
+            .pack()
             .races
             .values()
             .filter(|r| r.playability != pcgen_core::RacePlayability::NonPlayable)
@@ -617,13 +617,13 @@ fn render(state: &AppState, q: &QueryForm, flash: Option<&super::flash::FlashEnt
 
                 // Emit candidate datalists for zero-JS guided input
                 let mut skills: Vec<&str> =
-                    e.pack.skills.values().map(|s| s.name.as_str()).collect();
+                    e.pack().skills.values().map(|s| s.name.as_str()).collect();
                 skills.sort_unstable();
                 skills.dedup();
                 super::forms::datalist(&mut out, "build-skills", skills);
 
                 let mut feats: Vec<&str> = e
-                    .pack
+                    .pack()
                     .abilities
                     .values()
                     .filter(|a| matches!(a.category.as_deref(), Some("FEAT" | "Flaw")))
@@ -648,7 +648,7 @@ fn render(state: &AppState, q: &QueryForm, flash: Option<&super::flash::FlashEnt
                 super::forms::datalist(&mut out, "build-owned-feats", owned_feats);
 
                 let mut spells: Vec<&str> =
-                    e.pack.spells.values().map(|s| s.name.as_str()).collect();
+                    e.pack().spells.values().map(|s| s.name.as_str()).collect();
                 spells.sort_unstable();
                 spells.dedup();
                 super::forms::datalist(&mut out, "build-spells", spells);
@@ -665,7 +665,7 @@ fn render(state: &AppState, q: &QueryForm, flash: Option<&super::flash::FlashEnt
                 super::forms::datalist(&mut out, "build-tracks", tracks.iter().map(String::as_str));
 
                 let mut choice_keys = BTreeSet::new();
-                for entity in &e.pack.entities {
+                for entity in &e.pack().entities {
                     if let Some(m) = &entity.metadata.class_magic {
                         for rule in &m.choices {
                             choice_keys.insert(rule.key.clone());
@@ -823,7 +823,7 @@ pub(super) async fn save(
                         stats.insert(key.into(), score);
                     }
                     let class = get("class")?;
-                    let def = engine.pack.classes.get(class).ok_or("Unknown class")?;
+                    let def = engine.pack().classes.get(class).ok_or("Unknown class")?;
                     let hp = get("hp")?.parse::<i32>().map_err(|_| "Invalid HP roll")?;
                     let die = def
                         .hit_die
@@ -841,8 +841,8 @@ pub(super) async fn save(
                         .unwrap_or("PC")
                         .to_string();
                     let race_id = get("race_id")?;
-                    let race_def = engine.pack.races.get(race_id).or_else(|| {
-                        engine.pack.races.values().find(|r| {
+                    let race_def = engine.pack().races.get(race_id).or_else(|| {
+                        engine.pack().races.values().find(|r| {
                             r.id.eq_ignore_ascii_case(race_id)
                                 || r.name.eq_ignore_ascii_case(race_id)
                         })
@@ -889,8 +889,8 @@ pub(super) async fn save(
                     let pcc_str = super::relativize_rule_path(&state_for_save.config, &pcc_path);
                     let env = NativeSaveEnvelope::new(
                         draft,
-                        engine.pack.header.rules_fingerprint.clone(),
-                        engine.pack.header.data_ref.clone(),
+                        engine.pack().header.rules_fingerprint.clone(),
+                        engine.pack().header.data_ref.clone(),
                     )
                     .with_pcc(Some(pcc_str));
                     state_for_save
@@ -1038,7 +1038,7 @@ pub(super) async fn save(
                         engine.require_class_advancement(d, secondary)?;
                     }
                 }
-                let def = engine.pack.classes.get(class).ok_or("Unknown class")?;
+                let def = engine.pack().classes.get(class).ok_or("Unknown class")?;
                 let hp = get("hp")?.parse::<i32>().map_err(|_| "Invalid HP roll")?;
                 let die = def
                     .hit_die
@@ -1054,7 +1054,7 @@ pub(super) async fn save(
                 }
                 if let Some(c2) = lane2_class {
                     let def2 = engine
-                        .pack
+                        .pack()
                         .classes
                         .get(c2)
                         .ok_or("Unknown secondary class")?;

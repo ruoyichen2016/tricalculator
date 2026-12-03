@@ -134,7 +134,7 @@ impl Engine {
             return Err("Historical Hexblade bonus feats need an ordered acquisition path".into());
         }
         let feat = self
-            .pack
+            .pack()
             .entities
             .iter()
             .find(|entity| {
@@ -201,7 +201,7 @@ impl Engine {
         {
             return Err("This feat has an unresolved target choice".into());
         }
-        let state = crate::effects::apply_effects(&self.pack, d);
+        let state = self.apply_effects(d);
         if feat.name.eq_ignore_ascii_case("Greater Spell Focus") {
             let Some(pcgen_core::tactics::ClassFeatChoice::School { name }) = &choice else {
                 return Err("Greater Spell Focus requires a school".into());

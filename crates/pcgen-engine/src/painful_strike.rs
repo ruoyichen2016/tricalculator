@@ -214,7 +214,7 @@ impl Engine {
             ]
             .iter()
             .all(|name| {
-                self.pack.entities.iter().any(|entity| {
+                self.pack().entities.iter().any(|entity| {
                     entity.category == pcgen_core::EntityCategory::Feat
                         && entity.name.eq_ignore_ascii_case(name)
                         && crate::effects::ability_matches_draft(d, entity)
@@ -399,7 +399,7 @@ impl Engine {
             return false;
         }
         let selected = |key: &str| {
-            self.pack.entities.iter().any(|entity| {
+            self.pack().entities.iter().any(|entity| {
                 entity.category == pcgen_core::EntityCategory::Feat
                     && entity.id.source == "dragon344_spellthief"
                     && entity.id.key == key
@@ -407,7 +407,7 @@ impl Engine {
             })
         };
         if !selected("painful_strike_(dragon_344)")
-            || !self.pack.entities.iter().any(|entity| {
+            || !self.pack().entities.iter().any(|entity| {
                 entity.category == pcgen_core::EntityCategory::Feat
                     && entity.name.eq_ignore_ascii_case("Power Attack")
                     && crate::effects::ability_matches_draft(d, entity)

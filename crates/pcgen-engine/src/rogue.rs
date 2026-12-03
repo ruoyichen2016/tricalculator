@@ -378,7 +378,7 @@ impl Engine {
             .cast_effects
             .get(&retry.casting)
             .ok_or("Original effect unavailable")?;
-        if !self.pack.spells.values().any(|spell| {
+        if !self.pack().spells.values().any(|spell| {
             (spell.name.eq_ignore_ascii_case(&cast.spell)
                 || spell.id.eq_ignore_ascii_case(&cast.spell))
                 && spell.school.eq_ignore_ascii_case("Enchantment")

@@ -64,7 +64,7 @@ impl Engine {
             .map(|level| {
                 let mut diagnostics = Vec::new();
                 let tracks = crate::magic::casting_levels(
-                    &self.pack,
+                    self.pack(),
                     &case.character(level),
                     &mut diagnostics,
                 );

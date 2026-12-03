@@ -104,7 +104,7 @@ impl Engine {
         let (name, key) = match (skill, ability) {
             (Some(skill), None) => {
                 let definition = self
-                    .pack
+                    .pack()
                     .skills
                     .values()
                     .find(|entry| {

@@ -95,7 +95,7 @@ impl Engine {
         f: &ResolvedClassFeature,
     ) -> Result<PlayResult, String> {
         if f.class_id.eq_ignore_ascii_case("Dragon Shaman") {
-            crate::dragon_aura::require_power(&self.pack, d)?;
+            crate::dragon_aura::require_power(self.pack(), d)?;
             crate::spellthief::require_supernatural_use(d, "self")?;
         }
         crate::native_charge::require_ordinary_action(d)?;
@@ -109,8 +109,9 @@ impl Engine {
         {
             return Err("Breath weapon is recharging".into());
         }
-        let m =
-            crate::magic::class_magic(&self.pack, &f.class_id).ok_or("Class magic unavailable")?;
+        let m = self
+            .class_magic(&f.class_id)
+            .ok_or("Class magic unavailable")?;
         let rule = m
             .choices
             .iter()
@@ -589,7 +590,7 @@ impl Engine {
             held
         } else {
             let spell = self
-                .pack
+                .pack()
                 .spells
                 .values()
                 .find(|s| s.name.eq_ignore_ascii_case(&r.cast.spell))

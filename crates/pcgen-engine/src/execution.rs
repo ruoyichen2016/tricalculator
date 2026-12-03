@@ -90,7 +90,7 @@ impl Engine {
     ) -> Result<CharacterDraft, String> {
         let mut current = d.materialized()?;
         let class = self
-            .pack
+            .pack()
             .classes
             .get(track)
             .ok_or("Unknown casting track")?;
@@ -144,7 +144,7 @@ impl Engine {
             .ok_or("Spell is not available for preparation on this track")?;
         if copies > 0 && class.id.eq_ignore_ascii_case("Cleric") {
             let definition = self
-                .pack
+                .pack()
                 .spells
                 .values()
                 .find(|spell| spell.name.eq_ignore_ascii_case(&selected.spell))
@@ -174,7 +174,7 @@ impl Engine {
             }
         }
         let mut errors = Vec::new();
-        let tracks = crate::magic::casting_levels(&self.pack, &current, &mut errors);
+        let tracks = crate::magic::casting_levels(self.pack(), &current, &mut errors);
         if !errors.is_empty() {
             return Err(errors.join("; "));
         }

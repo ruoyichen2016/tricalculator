@@ -82,7 +82,7 @@ impl Engine {
         snapshot.is_available()
             && snapshot.base_attack_bonus >= 4
             && crate::ambush::native_precision_dice(d) >= 3
-            && self.pack.entities.iter().any(|entity| {
+            && self.pack().entities.iter().any(|entity| {
                 entity.category == pcgen_core::EntityCategory::Feat
                     && entity.id.source == "dragon344_spellthief"
                     && entity.id.key == "weaken_the_heart_(dragon_344)"
@@ -309,7 +309,7 @@ impl Engine {
         let (name, key) = match (skill, ability) {
             (Some(skill), None) => {
                 let definition = self
-                    .pack
+                    .pack()
                     .skills
                     .values()
                     .find(|entry| {

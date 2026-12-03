@@ -1073,7 +1073,7 @@ impl Engine {
                 return Err(snapshot.diagnostics.join("; "));
             }
             let has = |name: &str| {
-                self.pack.entities.iter().any(|entity| {
+                self.pack().entities.iter().any(|entity| {
                     entity.name.eq_ignore_ascii_case(name)
                         && (crate::effects::ability_matches_draft(d, entity)
                             || snapshot.active_abilities.contains(&entity.id.key))
@@ -1719,7 +1719,7 @@ impl Engine {
             .weapon
             .as_ref()
             .ok_or("Select the actual melee weapon first")?;
-        if !self.pack.equipment.contains_key(&weapon.equipment) {
+        if !self.pack().equipment.contains_key(&weapon.equipment) {
             return Err("Selected weapon definition unavailable".into());
         }
         let mut state = d.class_play.clone();
@@ -1978,7 +1978,7 @@ impl Engine {
         let mut selected = Vec::new();
         let mut names = std::collections::BTreeSet::new();
         let mut counts = std::collections::BTreeMap::<u32, u32>::new();
-        let effects = crate::effects::apply_effects(&self.pack, d);
+        let effects = self.apply_effects(d);
         let mut qualified = d.clone();
         qualified.stats = snapshot.stats.clone();
         for choice in spells {
@@ -1990,7 +1990,7 @@ impl Engine {
                     format!("{name}: unavailable on the current Spirit Shaman source list")
                 })?;
             let definition = self
-                .pack
+                .pack()
                 .spells
                 .values()
                 .find(|spell| spell.name.eq_ignore_ascii_case(&candidate.spell))
@@ -2007,7 +2007,7 @@ impl Engine {
                             .into(),
                     );
                 }
-                let entity=self.pack.entities.iter().find(|entity|entity.metadata.spell_rule==Some(*rule)
+                let entity=self.pack().entities.iter().find(|entity|entity.metadata.spell_rule==Some(*rule)
                     && (crate::effects::ability_matches_draft(d,entity) || effects.active_abilities.contains(&entity.id.key)))
                     .ok_or_else(||format!("The retrieved variant requires an actually held metamagic feat: {rule:?}"))?;
                 for requirement in &entity.requirements {
@@ -2026,7 +2026,7 @@ impl Engine {
                     heightened - candidate.level
                 } else {
                     let adjustment = crate::metamagic::transform(
-                        &self.pack,
+                        self.pack(),
                         definition,
                         *rule,
                         false,
@@ -2035,7 +2035,7 @@ impl Engine {
                         definition.profile.range,
                         &mut multiplier,
                     )?;
-                    crate::class_features::improved_cost(&self.pack, d, adjustment)
+                    crate::class_features::improved_cost(self.pack(), d, adjustment)
                 };
                 retrieval_level = retrieval_level
                     .checked_add(increase)

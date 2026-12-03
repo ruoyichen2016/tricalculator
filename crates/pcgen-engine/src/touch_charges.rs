@@ -15,7 +15,7 @@ impl Engine {
         let cast = s.cast_effects.get(key).ok_or("Casting unavailable")?;
 
         let profile = &self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|v| v.name == cast.spell)
@@ -260,7 +260,7 @@ impl Engine {
                 return crate::feature_resolution::finish(current.class_play, true, facts);
             }
             let definition = self
-                .pack
+                .pack()
                 .spells
                 .values()
                 .find(|spell| {

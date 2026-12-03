@@ -612,7 +612,7 @@ impl Engine {
         d: &CharacterDraft,
         kind: pcgen_core::tactics::CrossbowKind,
     ) -> Result<PlayResult, String> {
-        let effects = crate::effects::apply_effects(&self.pack, d);
+        let effects = self.apply_effects(d);
         let proficient = crossbow_proficient(&effects, kind);
         let rapid = proficient
             && d.scout_bonus_feats.iter().any(|(level, record)| {
@@ -694,7 +694,7 @@ impl Engine {
             );
         }
         let feat = self
-            .pack
+            .pack()
             .entities
             .iter()
             .find(|entity| {
@@ -717,7 +717,7 @@ impl Engine {
         let choice = if skill_focus {
             let skill = skill.ok_or("Choose a catalog skill for Skill Focus")?;
             let definition = self
-                .pack
+                .pack()
                 .skills
                 .values()
                 .find(|definition| {
@@ -779,7 +779,7 @@ impl Engine {
         {
             return Err("This targeted feat cannot be selected twice for the same target".into());
         }
-        let state = crate::effects::apply_effects(&self.pack, d);
+        let state = self.apply_effects(d);
         if let Some(pcgen_core::tactics::ClassFeatChoice::Crossbow { kind }) = &choice {
             if !crossbow_proficient(&state, *kind) {
                 return Err(

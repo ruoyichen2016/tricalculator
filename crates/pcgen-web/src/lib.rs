@@ -941,7 +941,7 @@ async fn characters(
                 let pcc_path = resolve_path(&state.config.data_root, pcc);
                 let engine = cached_engine(&state, &pcc_path)
                     .map_err(|error| (StatusCode::BAD_REQUEST, error))?;
-                let fingerprint = engine.pack.header.rules_fingerprint.clone();
+                let fingerprint = engine.pack().header.rules_fingerprint.clone();
                 list.into_iter()
                     .filter(|summary| summary.rules_fingerprint == fingerprint)
                     .collect()
@@ -1132,7 +1132,7 @@ async fn level_up_character(
     };
     if body.preview {
         let result = tokio::task::spawn_blocking(move || {
-            let pack = &engine.pack;
+            let pack = engine.pack();
             let mut request = body.request;
             map_level_up_request(pack, &mut request);
             let envelope = match state.repository.load(&id) {
@@ -1169,7 +1169,7 @@ async fn level_up_character(
         let _guard = lock.lock().await;
         let state_for_save = state.clone();
         let saved = tokio::task::spawn_blocking(move || {
-            let pack = &engine.pack;
+            let pack = engine.pack();
             let mut request = body.request;
             map_level_up_request(pack, &mut request);
             let mut envelope = match state_for_save.repository.load(&id) {
@@ -1193,8 +1193,8 @@ async fn level_up_character(
             envelope.character.class_play.revision =
                 envelope.character.class_play.revision.saturating_add(1);
             envelope.pcc = Some(relativize_rule_path(&state_for_save.config, &pcc_path));
-            envelope.rules_fingerprint = engine.pack.header.rules_fingerprint.clone();
-            envelope.data_ref = engine.pack.header.data_ref.clone();
+            envelope.rules_fingerprint = engine.pack().header.rules_fingerprint.clone();
+            envelope.data_ref = engine.pack().header.data_ref.clone();
             state_for_save
                 .repository
                 .save(&envelope)
@@ -1401,8 +1401,8 @@ async fn create_character(
         let pcc_relative = relativize_rule_path(&state_for_build.config, &pcc_path);
         let envelope = NativeSaveEnvelope::new(
             draft,
-            engine.pack.header.rules_fingerprint.clone(),
-            engine.pack.header.data_ref.clone(),
+            engine.pack().header.rules_fingerprint.clone(),
+            engine.pack().header.data_ref.clone(),
         )
         .with_pcc(Some(pcc_relative));
         let summary = summary_for(&envelope);
@@ -1590,7 +1590,7 @@ fn campaign_candidates(
     let Ok(engine) = cached_engine(state, first_pcc) else {
         return (Vec::new(), candidates);
     };
-    let pack = &engine.pack;
+    let pack = engine.pack();
     let mut repeatable_set = std::collections::BTreeSet::new();
     for (id, ability) in &pack.abilities {
         if ability.stack == Some(true) || ability.multi == Some(true) {
@@ -1701,7 +1701,7 @@ fn run_export(state: &AppState, request: &ExportRequest) -> anyhow::Result<Expor
     let snapshot = engine.evaluate(&draft);
     let exported = pcg_from_draft(&draft);
     let unresolved_choices = snapshot.unresolved_choices.clone();
-    let hints = unresolved_hints(&draft, &unresolved_choices, &engine.pack);
+    let hints = unresolved_hints(&draft, &unresolved_choices, engine.pack());
     Ok(ExportResponse {
         pcg: pcgen_import::write_pcg_draft_string(&exported)?,
         unresolved_choices,
@@ -1733,7 +1733,7 @@ fn run_recalculate(
     let ability_pool_usage =
         serde_json::to_value(snapshot.available(&snapshot.ability_pool_usage))?;
     let unresolved_choices = snapshot.unresolved_choices.clone();
-    let hints = unresolved_hints(&draft, &unresolved_choices, &engine.pack);
+    let hints = unresolved_hints(&draft, &unresolved_choices, engine.pack());
     Ok(RecalculateResponse {
         snapshot: snapshot_json,
         choices,
@@ -1957,7 +1957,7 @@ async fn pack_options(
         let pcc_path = resolve_path(&state.config.data_root, &query.pcc);
         let engine =
             cached_engine(&state, &pcc_path).map_err(|error| (StatusCode::BAD_REQUEST, error))?;
-        let pack = &engine.pack;
+        let pack = engine.pack();
         let options = PackOptions {
             races: race_options(pack),
             classes: class_options(pack),
@@ -2061,7 +2061,7 @@ async fn spell_search_options(
         let pcc_path = resolve_path(&state.config.data_root, &query.pcc);
         let engine =
             cached_engine(&state, &pcc_path).map_err(|error| (StatusCode::BAD_REQUEST, error))?;
-        let pack = &engine.pack;
+        let pack = engine.pack();
         let page = query.page.unwrap_or(1).max(1);
         let page_size = query.page_size.unwrap_or(50).clamp(1, 200);
         let search = query.search.as_deref().map(str::to_lowercase);
@@ -2156,7 +2156,7 @@ async fn equipment_search_options(
         let pcc_path = resolve_path(&state.config.data_root, &query.pcc);
         let engine =
             cached_engine(&state, &pcc_path).map_err(|error| (StatusCode::BAD_REQUEST, error))?;
-        let pack = &engine.pack;
+        let pack = engine.pack();
         let page = query.page.unwrap_or(1).max(1);
         let page_size = query.page_size.unwrap_or(50).clamp(1, 200);
         let search = query.search.as_deref().map(str::to_lowercase);
@@ -2275,7 +2275,7 @@ async fn race_search_options(
         let pcc_path = resolve_path(&state.config.data_root, &query.pcc);
         let engine =
             cached_engine(&state, &pcc_path).map_err(|error| (StatusCode::BAD_REQUEST, error))?;
-        let pack = &engine.pack;
+        let pack = engine.pack();
         let page = query.page.unwrap_or(1).max(1);
         let page_size = query.page_size.unwrap_or(50).clamp(1, 200);
         let search = query.search.as_deref().map(str::to_lowercase);
@@ -2352,7 +2352,7 @@ async fn template_search_options(
         let pcc_path = resolve_path(&state.config.data_root, &query.pcc);
         let engine =
             cached_engine(&state, &pcc_path).map_err(|error| (StatusCode::BAD_REQUEST, error))?;
-        let pack = &engine.pack;
+        let pack = engine.pack();
         let page = query.page.unwrap_or(1).max(1);
         let page_size = query.page_size.unwrap_or(50).clamp(1, 200);
         let search = query.search.as_deref().map(str::to_lowercase);
@@ -2403,7 +2403,7 @@ async fn ability_search_options(
         let pcc_path = resolve_path(&state.config.data_root, &query.pcc);
         let engine =
             cached_engine(&state, &pcc_path).map_err(|error| (StatusCode::BAD_REQUEST, error))?;
-        let pack = &engine.pack;
+        let pack = engine.pack();
         let page = query.page.unwrap_or(1).max(1);
         let page_size = query.page_size.unwrap_or(50).clamp(1, 200);
         let search = query.search.as_deref().map(str::to_lowercase);
@@ -2509,7 +2509,7 @@ async fn preview_character(
         let pcc_path = resolve_path(&state.config.data_root, &body.pcc);
         let engine =
             cached_engine(&state, &pcc_path).map_err(|error| (StatusCode::BAD_REQUEST, error))?;
-        let pack = &engine.pack;
+        let pack = engine.pack();
         let mut request = body.request;
         map_create_request_classes(pack, &mut request);
         let draft = create_draft(pack, &request)
@@ -2551,7 +2551,7 @@ async fn create_character_from_request(
         let pcc_path = resolve_rule_path(&state_for_build.config, &body.pcc);
         let engine = cached_engine(&state_for_build, &pcc_path)
             .map_err(|error| (StatusCode::BAD_REQUEST, error))?;
-        let pack = &engine.pack;
+        let pack = engine.pack();
         let mut request = body.request;
         map_create_request_classes(pack, &mut request);
         let draft = create_draft(pack, &request)
@@ -2559,8 +2559,8 @@ async fn create_character_from_request(
         let pcc_relative = relativize_rule_path(&state_for_build.config, &pcc_path);
         let envelope = NativeSaveEnvelope::new(
             draft,
-            engine.pack.header.rules_fingerprint.clone(),
-            engine.pack.header.data_ref.clone(),
+            engine.pack().header.rules_fingerprint.clone(),
+            engine.pack().header.data_ref.clone(),
         )
         .with_pcc(Some(pcc_relative));
         let summary = summary_for(&envelope);

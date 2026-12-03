@@ -42,7 +42,7 @@ pub(crate) struct PackEffectIndex {
 }
 
 impl PackEffectIndex {
-    fn build(pack: &CompiledRulePack) -> Self {
+    pub(crate) fn build(pack: &CompiledRulePack) -> Self {
         let class_traits: BTreeMap<String, ClassTraits> = pack
             .classes
             .iter()
@@ -247,39 +247,6 @@ impl PackEffectIndex {
             class_level_entities,
         }
     }
-}
-
-fn pack_index_signature(pack: &CompiledRulePack) -> u64 {
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    let mut mix = |bytes: &[u8]| {
-        for &b in bytes {
-            hash ^= u64::from(b);
-            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-        }
-        hash ^= 0xff;
-        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-    };
-    mix(pack.header.rules_fingerprint.as_bytes());
-    mix(&(pack.entities.len() as u64).to_le_bytes());
-    mix(&(pack.classes.len() as u64).to_le_bytes());
-    mix(&(pack.skills.len() as u64).to_le_bytes());
-    mix(&(pack.abilities.len() as u64).to_le_bytes());
-    mix(&(pack.ability_categories.len() as u64).to_le_bytes());
-    mix(&(pack.equipment.len() as u64).to_le_bytes());
-    if let Some(first) = pack.entities.first() {
-        mix(first.id.key.as_bytes());
-        mix(first.name.as_bytes());
-    }
-    if let Some(last) = pack.entities.last() {
-        mix(last.id.key.as_bytes());
-        mix(last.name.as_bytes());
-    }
-    hash
-}
-
-pub(crate) fn pack_effect_index(pack: &CompiledRulePack) -> Arc<PackEffectIndex> {
-    let signature = pack_index_signature(pack);
-    pack.get_or_build_runtime_cache(signature, PackEffectIndex::build)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -524,7 +491,22 @@ fn unavailable_class_source(pack: &CompiledRulePack, draft: &CharacterDraft, key
     crate::native_overrides::source_retracted(pack, draft, key)
 }
 
+/// Apply all effects reachable from the draft.
+///
+/// Standalone calls build a fresh `PackEffectIndex` from `pack` so in-place
+/// mutations to an unowned `CompiledRulePack` can never observe stale cached
+/// index data. Callers holding an [`crate::Engine`] should prefer
+/// [`crate::Engine::apply_effects`] to reuse the engine's immutable index cache.
 pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectState {
+    let pack_index = PackEffectIndex::build(pack);
+    apply_effects_with_index(pack, draft, &pack_index)
+}
+
+pub(crate) fn apply_effects_with_index(
+    pack: &CompiledRulePack,
+    draft: &CharacterDraft,
+    pack_index: &PackEffectIndex,
+) -> EffectState {
     if draft
         .equipment
         .iter()
@@ -537,11 +519,11 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
         available
             .equip_slots
             .retain(|item, _| !crate::druid_actions::equipment_is_melded(draft, item));
-        return apply_effects(pack, &available);
+        return apply_effects_with_index(pack, &available, pack_index);
     }
     if draft.build_history.is_some() {
         return match draft.materialized() {
-            Ok(d) => apply_effects(pack, &d),
+            Ok(d) => apply_effects_with_index(pack, &d, pack_index),
             Err(error) => EffectState {
                 diagnostics: vec![error],
                 ..Default::default()
@@ -553,7 +535,7 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
     if !draft.dragon_skill_focus.is_empty() && !crate::dragon_aura::compatible_totem(pack, draft) {
         let mut available = draft.clone();
         available.dragon_skill_focus.clear();
-        return apply_effects(pack, &available);
+        return apply_effects_with_index(pack, &available, pack_index);
     }
     // Resolve base size from the draft's race so PREBASESIZE* predicates work.
     let base_size = pack
@@ -572,14 +554,13 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
                 .collect()
         })
         .unwrap_or_default();
-    let pack_index = pack_effect_index(pack);
     let class_traits = pack_index.class_traits.clone();
     let ability_traits = pack_index.ability_traits.clone();
     let skill_types = pack_index.skill_types.clone();
     // `PRECSKILL` asks whether a skill is a *class skill*, which is a property of
     // the character's classes rather than of anything spent.  It has to be known
     // before the effect loop, like vision and the base saves.
-    let class_skills = character_class_skills(pack, draft, &skill_types);
+    let class_skills = character_class_skills(pack, draft, &skill_types, Some(pack_index));
     // `PRESPELLDESCRIPTOR` counts the character's known spells per descriptor, so
     // each draft spell has to be joined to its `DESCRIPTOR:` list here.
     let mut spell_descriptors: BTreeMap<String, Vec<u32>> = BTreeMap::new();
@@ -691,7 +672,7 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
             }
         })
         .collect();
-    let initial = initial_entities(pack, draft);
+    let initial = initial_entities(pack, pack_index, draft);
 
     let (
         spell_powers,
@@ -703,7 +684,8 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
     ) = derive_spellcasting_prereq(pack, draft);
     for (name, level) in crate::magic::psionic_levels(pack, draft) {
         let class = &pack.classes[&name];
-        let psionic_meta = crate::magic::class_magic(pack, &name).and_then(|m| m.psionic.as_ref());
+        let psionic_meta = crate::magic::class_magic_with_index(pack, pack_index, &name)
+            .and_then(|m| m.psionic.as_ref());
         let grade = if let Some(meta) = psionic_meta {
             if let Some(&max_lvl) = meta.max_power_level_by_level.get(&level.to_string()) {
                 max_lvl
@@ -878,17 +860,22 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
         .map(|(_, key)| normalized(key))
         .collect();
     for class in crate::engine::effective_class_levels(pack, draft) {
-        if let Some(magic) = crate::magic::class_magic(pack, &class.class_id) {
+        if let Some(magic) = crate::magic::class_magic_with_index(pack, pack_index, &class.class_id)
+        {
             for grant in magic
                 .proficiencies
                 .iter()
                 .filter(|g| g.level <= class.level)
             {
                 for group in &grant.weapon_groups {
-                    seed_weapon_bonus(pack, &mut weapon_proficiencies, &format!("TYPE.{group}"));
+                    seed_weapon_bonus(
+                        pack_index,
+                        &mut weapon_proficiencies,
+                        &format!("TYPE.{group}"),
+                    );
                 }
                 for weapon in &grant.weapons {
-                    seed_weapon_bonus(pack, &mut weapon_proficiencies, weapon);
+                    seed_weapon_bonus(pack_index, &mut weapon_proficiencies, weapon);
                 }
             }
         }
@@ -896,11 +883,11 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
     if let Some(record) =
         crate::cleric_war::active_grant(draft).filter(|record| record.martial_feat.is_some())
     {
-        seed_weapon_bonus(pack, &mut weapon_proficiencies, &record.weapon);
+        seed_weapon_bonus(pack_index, &mut weapon_proficiencies, &record.weapon);
     }
     let favored_soul_weapon = crate::favored_soul::favored_weapon(pack, draft);
     if let Ok(Some(weapon)) = &favored_soul_weapon {
-        seed_weapon_bonus(pack, &mut weapon_proficiencies, weapon);
+        seed_weapon_bonus(pack_index, &mut weapon_proficiencies, weapon);
     }
     let mut languages: BTreeSet<String> = BTreeSet::new();
     for (slot, selection) in &draft.creation_bonus_languages {
@@ -914,7 +901,7 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
                 continue;
             }
             for bonus in &entity.metadata.weapon_bonus {
-                seed_weapon_bonus(pack, &mut weapon_proficiencies, bonus);
+                seed_weapon_bonus(pack_index, &mut weapon_proficiencies, bonus);
             }
             for (from, to) in &entity.metadata.changed_proficiencies {
                 weapon_proficiencies.insert(normalized(from));
@@ -1041,7 +1028,7 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
     };
     state.diagnostics.extend(casting_errors);
     for class in crate::engine::effective_class_levels(pack, draft) {
-        if let Some(m) = crate::magic::class_magic(pack, &class.class_id) {
+        if let Some(m) = crate::magic::class_magic_with_index(pack, pack_index, &class.class_id) {
             for g in m.sudden_grants.iter().filter(|g| g.level <= class.level) {
                 if let Some(feat) = pack
                     .entities
@@ -1257,7 +1244,8 @@ pub fn apply_effects(pack: &CompiledRulePack, draft: &CharacterDraft) -> EffectS
     let mut seen = BTreeSet::new();
     let mut last = None;
     loop {
-        let (mut next, signature) = execute_effects(pack, draft, &initial, seed.clone(), &previous);
+        let (mut next, signature) =
+            execute_effects(pack, pack_index, draft, &initial, seed.clone(), &previous);
         if last.as_ref() == Some(&signature) {
             return next;
         }
@@ -1286,6 +1274,7 @@ struct Activation {
 
 fn execute_effects(
     pack: &CompiledRulePack,
+    pack_index: &PackEffectIndex,
     draft: &CharacterDraft,
     initial: &[usize],
     mut state: EffectState,
@@ -1327,7 +1316,6 @@ fn execute_effects(
     // `PREDR` reads the same kind of pre-loop snapshot: the character's own DR,
     // with each entry's own gate evaluated.
     let mut damage_reduction: BTreeMap<String, i32> = BTreeMap::new();
-    let pack_index = pack_effect_index(pack);
     for &index in &pack_index.dr_bearing_entities {
         let entity = &pack.entities[index];
         if !initial.contains(&index) && !condition_state.active_abilities.contains(&entity.id.key) {
@@ -1399,6 +1387,7 @@ fn execute_effects(
                     entity.category.clone(),
                     Some(&entity.id),
                     pack,
+                    pack_index,
                     draft,
                     &mut state,
                     condition_state,
@@ -1448,6 +1437,7 @@ fn execute_effects(
                             EntityCategory::Class,
                             None,
                             pack,
+                            pack_index,
                             draft,
                             &mut state,
                             condition_state,
@@ -1596,6 +1586,7 @@ fn apply_action(
     source_category: EntityCategory,
     source_entity: Option<&pcgen_core::EntityId>,
     pack: &CompiledRulePack,
+    pack_index: &PackEffectIndex,
     draft: &CharacterDraft,
     state: &mut EffectState,
     condition_state: &EffectState,
@@ -1727,13 +1718,13 @@ fn apply_action(
                 return;
             }
             if resolved.entity_type.eq_ignore_ascii_case("weaponprof") {
-                seed_weapon_bonus(pack, &mut state.weapon_proficiencies, &resolved.key);
+                seed_weapon_bonus(pack_index, &mut state.weapon_proficiencies, &resolved.key);
             } else if resolved.entity_type.eq_ignore_ascii_case("lang")
                 || resolved.entity_type.eq_ignore_ascii_case("language")
             {
                 state.languages.insert(normalized(&resolved.key));
             }
-            if let Some(target) = find_entity(pack, &resolved) {
+            if let Some(target) = find_entity(pack, pack_index, &resolved) {
                 if !ignore_prerequisites
                     && !grant_allowed(&pack.entities[target], draft, condition_state)
                 {
@@ -1754,7 +1745,6 @@ fn apply_action(
         }
         EffectAction::GrantByType { category, type_tag } => {
             if !type_tag.is_empty() {
-                let pack_index = pack_effect_index(pack);
                 let key = (category.to_ascii_lowercase(), type_tag.to_ascii_lowercase());
                 if let Some(indices) = pack_index.grant_by_type_candidates.get(&key) {
                     for &index in indices {
@@ -1782,7 +1772,7 @@ fn apply_action(
             let category = parts.next().unwrap_or_default();
             if category.eq_ignore_ascii_case("WEAPONPROF") {
                 for value in parts {
-                    seed_weapon_bonus(pack, &mut state.weapon_proficiencies, value);
+                    seed_weapon_bonus(pack_index, &mut state.weapon_proficiencies, value);
                 }
             } else if category.eq_ignore_ascii_case("LANG")
                 || category.eq_ignore_ascii_case("LANGBONUS")
@@ -2135,10 +2125,13 @@ fn draft_has_ability_sources(draft: &CharacterDraft) -> bool {
         || crate::hexblade_familiar::alertness_active(&draft.class_play, "self")
 }
 
-fn initial_entities(pack: &CompiledRulePack, draft: &CharacterDraft) -> Vec<usize> {
+fn initial_entities(
+    pack: &CompiledRulePack,
+    pack_index: &PackEffectIndex,
+    draft: &CharacterDraft,
+) -> Vec<usize> {
     let mut indexes = BTreeSet::new();
     let class_levels = crate::engine::effective_class_levels(pack, draft);
-    let pack_index = pack_effect_index(pack);
     let norm_race = normalized(&draft.race_id);
     if let Some(race_indices) = pack_index.by_key.get(&norm_race) {
         for &idx in race_indices {
@@ -2209,8 +2202,11 @@ fn initial_entities(pack: &CompiledRulePack, draft: &CharacterDraft) -> Vec<usiz
     indexes.into_iter().collect()
 }
 
-fn find_entity(pack: &CompiledRulePack, entity: &pcgen_core::EntityId) -> Option<usize> {
-    let pack_index = pack_effect_index(pack);
+fn find_entity(
+    pack: &CompiledRulePack,
+    pack_index: &PackEffectIndex,
+    entity: &pcgen_core::EntityId,
+) -> Option<usize> {
     let target_key = normalized(&entity.key);
     let mut candidate_indices: Vec<usize> = Vec::new();
     if let Some(indices) = pack_index.by_key.get(&target_key) {
@@ -3723,7 +3719,11 @@ pub(crate) fn bind_choices(
     normalized
 }
 
-fn seed_weapon_bonus(pack: &CompiledRulePack, proficiencies: &mut BTreeSet<String>, value: &str) {
+fn seed_weapon_bonus(
+    pack_index: &PackEffectIndex,
+    proficiencies: &mut BTreeSet<String>,
+    value: &str,
+) {
     let token = normalized(value);
     if token.is_empty() {
         return;
@@ -3734,7 +3734,6 @@ fn seed_weapon_bonus(pack: &CompiledRulePack, proficiencies: &mut BTreeSet<Strin
     {
         let kind = kind.trim().to_string();
         proficiencies.insert(format!("type.{kind}"));
-        let pack_index = pack_effect_index(pack);
         if let Some(items) = pack_index.weapon_prof_by_type.get(&kind) {
             proficiencies.extend(items.iter().cloned());
         }
@@ -3840,7 +3839,7 @@ fn skill_type_index(pack: &CompiledRulePack) -> BTreeMap<String, Vec<String>> {
 }
 /// Shared class-skill expansion for prerequisites and character creation.
 pub fn class_skill_names(pack: &CompiledRulePack, draft: &CharacterDraft) -> BTreeSet<String> {
-    character_class_skills(pack, draft, &skill_type_index(pack))
+    character_class_skills(pack, draft, &skill_type_index(pack), None)
 }
 /// Purchase cost belongs to the class whose level supplied the skill points;
 /// the union across all classes instead governs the ordinary rank ceiling.
@@ -3856,12 +3855,13 @@ pub(crate) fn class_skill_names_for_class(
             .retain(|lane| lane.class_id.eq_ignore_ascii_case(class_id));
     }
     isolated.advancement.retain(|frame| !frame.lanes.is_empty());
-    character_class_skills(pack, &isolated, &skill_type_index(pack))
+    character_class_skills(pack, &isolated, &skill_type_index(pack), None)
 }
 fn character_class_skills(
     pack: &CompiledRulePack,
     draft: &CharacterDraft,
     skill_types: &BTreeMap<String, Vec<String>>,
+    pack_index: Option<&PackEffectIndex>,
 ) -> BTreeSet<String> {
     let mut names: BTreeSet<String> = BTreeSet::new();
     let add = |entry: &str, names: &mut BTreeSet<String>| {
@@ -3901,7 +3901,11 @@ fn character_class_skills(
         add("Use Magic Device", &mut names);
     }
     for level in crate::engine::effective_class_levels(pack, draft) {
-        if let Some(m) = crate::magic::class_magic(pack, &level.class_id) {
+        let class_magic = match pack_index {
+            Some(index) => crate::magic::class_magic_with_index(pack, index, &level.class_id),
+            None => crate::magic::class_magic(pack, &level.class_id),
+        };
+        if let Some(m) = class_magic {
             for rule in m.choices.iter().filter(|r| r.at_level <= level.level) {
                 if let Some(option) = draft
                     .choices
@@ -4075,34 +4079,56 @@ mod tests {
     }
 
     #[test]
-    fn pack_effect_index_never_returns_stale_data_across_clone_or_reload() {
+    fn pack_effect_index_never_returns_stale_data_across_clone_or_inplace_mutation() {
         let (mut pack_a, _) = pcgen_ir::lower_records(Some("35e".into()), Vec::new(), &[]);
         pack_a.classes.insert(
             "Fighter".into(),
             pcgen_core::domain::ClassDefinition::new("Fighter", "Fighter"),
         );
-        let first_idx = pack_effect_index(&pack_a);
-        assert!(Arc::ptr_eq(&first_idx, &pack_effect_index(&pack_a)));
 
-        // Clone and modify a class trait in-place without changing entity/class/skill counts
-        // or the first entity key. The cloned pack must rebuild its own index.
-        let mut pack_b = pack_a.clone();
+        let engine_a = crate::Engine::new(pack_a.clone());
+        let first_idx = Arc::clone(engine_a.effect_index());
+        assert!(Arc::ptr_eq(&first_idx, engine_a.effect_index()));
+
+        // Cloning a warmed Engine shares the immutable Arc<PackEffectIndex>.
+        let engine_a_clone = engine_a.clone();
+        assert!(Arc::ptr_eq(&first_idx, engine_a_clone.effect_index()));
+
+        // Extract pack, mutate class type_tags in-place without changing collection lengths
+        // or first/last entity keys, and build a fresh Engine: must rebuild index cleanly.
+        let mut pack_b = engine_a_clone.into_pack();
         if let Some(class_def) = pack_b.classes.get_mut("Fighter") {
             class_def.type_tags.push("ReloadProbeTag".to_string());
         }
-        let idx_b = pack_effect_index(&pack_b);
-        assert!(!Arc::ptr_eq(&first_idx, &idx_b));
+        let engine_b = crate::Engine::new(pack_b);
+        let idx_b = engine_b.effect_index();
+        assert!(!Arc::ptr_eq(&first_idx, idx_b));
         assert!(idx_b
             .class_traits
             .values()
             .any(|t| t.type_tags.iter().any(|tag| tag == "reloadprobetag")));
+        // Original engine_a remains completely unaffected.
+        assert!(!engine_a
+            .effect_index()
+            .class_traits
+            .values()
+            .any(|t| t.type_tags.iter().any(|tag| tag == "reloadprobetag")));
 
-        // In-place mutation of pack_a that changes its signature also invalidates its cache.
-        pack_a.skills.insert(
-            "ProbeSkill".into(),
-            pcgen_core::domain::SkillDefinition::new("ProbeSkill", "ProbeSkill"),
-        );
-        let idx_a_after = pack_effect_index(&pack_a);
-        assert!(!Arc::ptr_eq(&first_idx, &idx_a_after));
+        // Standalone apply_effects on a mutable CompiledRulePack also never sees stale data,
+        // even when mutated in-place without changing collection lengths or entity keys.
+        let draft = CharacterDraft::default();
+        let before = apply_effects(&pack_a, &draft);
+        assert!(!before
+            .class_traits
+            .values()
+            .any(|t| t.type_tags.iter().any(|tag| tag == "inplacetag")));
+        if let Some(class_def) = pack_a.classes.get_mut("Fighter") {
+            class_def.type_tags.push("InPlaceTag".to_string());
+        }
+        let after = apply_effects(&pack_a, &draft);
+        assert!(after
+            .class_traits
+            .values()
+            .any(|t| t.type_tags.iter().any(|tag| tag == "inplacetag")));
     }
 }

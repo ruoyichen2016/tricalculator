@@ -692,7 +692,7 @@ impl Engine {
             }
         }
         if f.class_id.eq_ignore_ascii_case("Dragon Shaman") {
-            crate::dragon_aura::require_power(&self.pack, d)?;
+            crate::dragon_aura::require_power(self.pack(), d)?;
         }
         if !matches!(&resolution, FeatureResolution::FearAura { .. }) {
             crate::combat::require_attention(d)?;
@@ -1098,7 +1098,7 @@ impl Engine {
                 if success {
                     record_feint(&mut state, &r.target, true)?;
                 }
-                let improved = self.pack.entities.iter().any(|e| {
+                let improved = self.pack().entities.iter().any(|e| {
                     e.name.eq_ignore_ascii_case("Improved Feint")
                         && crate::effects::ability_matches_draft(d, e)
                 });

@@ -683,7 +683,7 @@ impl Engine {
     }
     fn lurk_feat_active(&self, d: &CharacterDraft, name: &str) -> bool {
         d.level_in_class("Lurk") > 0
-            && self.pack.entities.iter().any(|entity| {
+            && self.pack().entities.iter().any(|entity| {
                 entity.name.eq_ignore_ascii_case(name)
                     && crate::effects::ability_matches_draft(d, entity)
             })

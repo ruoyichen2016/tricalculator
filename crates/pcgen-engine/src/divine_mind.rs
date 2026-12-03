@@ -1515,7 +1515,7 @@ impl Engine {
         if life == 0 && mental == 0 {
             return Ok(0);
         }
-        let definition=self.pack.spells.values().find(|entry|entry.name.eq_ignore_ascii_case(spell) || entry.id.eq_ignore_ascii_case(spell)).ok_or("Life/Mental Power aura requires native effect descriptors before conditional saves")?;
+        let definition=self.pack().spells.values().find(|entry|entry.name.eq_ignore_ascii_case(spell) || entry.id.eq_ignore_ascii_case(spell)).ok_or("Life/Mental Power aura requires native effect descriptors before conditional saves")?;
         let death = definition
             .descriptors
             .iter()
@@ -1904,7 +1904,7 @@ impl Engine {
             );
         }
         let skill = self
-            .pack
+            .pack()
             .skills
             .values()
             .find(|skill| {
@@ -2123,7 +2123,7 @@ impl Engine {
             );
         }
         let passed = total > opposed || total == opposed && modifier > i64::from(other);
-        let improved = self.pack.entities.iter().any(|entry| {
+        let improved = self.pack().entities.iter().any(|entry| {
             entry.name.eq_ignore_ascii_case("Improved Feint")
                 && crate::effects::ability_matches_draft(d, entry)
         });
@@ -2884,7 +2884,7 @@ impl Engine {
             return Err("Select an unfilled acquired Divine Mind patron with actual source evidence; changing a patron requires a separate sourced transaction".into());
         }
         let definition = self
-            .pack
+            .pack()
             .deities
             .values()
             .find(|entry| {
@@ -2925,7 +2925,7 @@ impl Engine {
             return Err("Current alignment opposes the recorded deity".into());
         }
         let deity = self
-            .pack
+            .pack()
             .deities
             .values()
             .find(|deity| deity.id == patron.deity)

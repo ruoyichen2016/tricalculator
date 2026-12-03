@@ -217,7 +217,7 @@ impl Engine {
             return Err("Materialize only a successful, already paid, not-yet-materialized source SLA in its actual attempt second; a failed aura check cannot be overridden".into());
         }
         let definition = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|spell| {

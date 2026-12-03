@@ -81,7 +81,7 @@ pub(crate) fn end_incompatible_attention(state: &mut ClassPlay) {
 impl Engine {
     pub fn air_pool(&self, draft: &CharacterDraft) -> Result<AirPool, String> {
         let independently_granted =
-            crate::cleric_faith::independent_domain_grant(&self.pack, draft, "Air");
+            crate::cleric_faith::independent_domain_grant(self.pack(), draft, "Air");
         let selected = draft
             .domains
             .iter()
@@ -399,7 +399,7 @@ impl Engine {
                 .get(track)
                 .ok_or("Select an acquired casting track")?;
             let class = self
-                .pack
+                .pack()
                 .classes
                 .get(track)
                 .ok_or("Unknown casting track")?;
@@ -426,10 +426,10 @@ impl Engine {
                             .into(),
                     );
                 }
-                let acquired = crate::engine::effective_class_levels(&self.pack, draft)
+                let acquired = crate::engine::effective_class_levels(self.pack(), draft)
                     .iter()
                     .any(|l| {
-                        crate::magic::class_magic(&self.pack, &l.class_id).is_some_and(|m| {
+                        self.class_magic(&l.class_id).is_some_and(|m| {
                             match mode {
                                 ControlMode::Seize => m.seize_from_level,
                                 ControlMode::Snatch => m.snatch_from_level,

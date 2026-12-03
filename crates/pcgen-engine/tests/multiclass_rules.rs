@@ -186,8 +186,8 @@ fn raw_gestalt_skill_awards_and_base_save_requirements() {
         AdvancementLane::new("a", "Cleric", 1, 8, 0),
         AdvancementLane::new("b", "Wizard", 1, 4, 0),
     ];
-    let base =
-        pcgen_engine::bab::derive_base_saves(&engine.pack, &saves_draft, &BTreeMap::new()).unwrap();
+    let base = pcgen_engine::bab::derive_base_saves(engine.pack(), &saves_draft, &BTreeMap::new())
+        .unwrap();
     assert_eq!(base[&pcgen_core::SaveKind::Will], 2);
     assert_eq!(engine.evaluate(&saves_draft).saves["Will"], 2);
     // Low Intelligence applies the minimum before Human's racial award.

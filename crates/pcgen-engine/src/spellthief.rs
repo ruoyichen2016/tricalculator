@@ -84,7 +84,7 @@ impl Engine {
             return Err("Trickster is already selected".into());
         }
         let class = self
-            .pack
+            .pack()
             .classes
             .values()
             .find(|class| class.id.eq_ignore_ascii_case("Spellthief"))
@@ -119,7 +119,7 @@ impl Engine {
             return Err("Trickster conflicts with an acquired Spellthief substitution".into());
         }
         let bard = self
-            .pack
+            .pack()
             .classes
             .values()
             .find(|class| class.id.eq_ignore_ascii_case("Bard"))

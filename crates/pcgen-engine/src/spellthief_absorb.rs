@@ -38,7 +38,7 @@ impl Engine {
             return Err("Absorb Spell cannot absorb spell-like, area or effect spells".into());
         }
         let definition = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|spell| {

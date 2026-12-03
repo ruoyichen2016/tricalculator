@@ -225,7 +225,7 @@ impl Engine {
         if class == "Druid" && !crate::druid_actions::druid_abilities_available(draft) {
             return Err("The current alignment or unresolved Druid loss prevents Druid Wild Empathy; independently acquired Ranger Wild Empathy remains separate".into());
         }
-        let level = crate::engine::effective_class_levels(&self.pack, draft)
+        let level = crate::engine::effective_class_levels(self.pack(), draft)
             .iter()
             .find(|l| l.class_id.eq_ignore_ascii_case(class))
             .map_or(0, |l| l.level);
@@ -317,7 +317,7 @@ impl Engine {
         let charisma =
             (snapshot.stats.get("CHA").ok_or("Charisma unavailable")? - 10).div_euclid(2);
         let handle_ranks = if self
-            .pack
+            .pack()
             .skills
             .values()
             .any(|skill| skill.name.eq_ignore_ascii_case("Handle Animal"))

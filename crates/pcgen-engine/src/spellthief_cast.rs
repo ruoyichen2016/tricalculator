@@ -111,7 +111,7 @@ impl Engine {
             let penetration = 2 * ["Spell Penetration", "Greater Spell Penetration"]
                 .iter()
                 .filter(|name| {
-                    self.pack.entities.iter().any(|entity| {
+                    self.pack().entities.iter().any(|entity| {
                         entity.name.eq_ignore_ascii_case(name)
                             && crate::effects::ability_matches_draft(d, entity)
                     })
@@ -211,7 +211,7 @@ impl Engine {
             return Err("Rage prevents casting a stolen spell".into());
         }
         let definition = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|spell| {
@@ -248,7 +248,7 @@ impl Engine {
             component_profile.verbal = Some(true);
         }
         if crate::druid_actions::active_shape(d).is_some() {
-            let effects = crate::apply_effects(&self.pack, d);
+            let effects = self.apply_effects(d);
             if !effects.diagnostics.is_empty() {
                 return Err(effects.diagnostics.join("; "));
             }

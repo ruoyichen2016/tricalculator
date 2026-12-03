@@ -131,7 +131,7 @@ impl Engine {
             .get(source)
             .ok_or("Register the original caster")?;
         let definition = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|spell| spell.name.eq_ignore_ascii_case(&cast.spell))

@@ -222,7 +222,7 @@ fn render(
                 {
                     let _=write!(out,"<input type=\"hidden\" name=\"creation_language_slot\" value=\"{slot}\"><label>Bonus language for slot {slot}/{capacity}<select name=\"creation_bonus_language\"><option value=\"\">Leave unselected</option>");
                     let mut languages = e
-                        .pack
+                        .pack()
                         .entities
                         .iter()
                         .filter(|entity| {
@@ -328,7 +328,7 @@ fn render(
             } else if level == 1 || draft.build_history.is_some() {
                 out.push_str("<label>First-level Wu Jen bonus metamagic feat<select name=\"wu_jen_bonus_metamagic\"><option value=\"\">Leave unselected</option>");
                 let mut feats = e
-                    .pack
+                    .pack()
                     .entities
                     .iter()
                     .filter(|feat| {
@@ -408,7 +408,7 @@ fn render(
         }
         for entry in draft.class_levels() {
             if let Some(m) = e
-                .pack
+                .pack()
                 .entities
                 .iter()
                 .find(|c| c.name.eq_ignore_ascii_case(&entry.class_id))
@@ -538,7 +538,7 @@ pub(super) async fn save(
 
         if let Some(class) = fields.get("next_class").filter(|c| !c.is_empty()) {
             engine.require_class_advancement(&draft, class)?;
-            let definition = engine.pack.classes.get(class).ok_or("Unknown class")?;
+            let definition = engine.pack().classes.get(class).ok_or("Unknown class")?;
             let level = draft
                 .advancement
                 .iter()
@@ -810,8 +810,8 @@ pub(super) async fn save(
         let snapshot = engine.evaluate(&draft);
         let envelope = NativeSaveEnvelope::new(
             draft,
-            engine.pack.header.rules_fingerprint.clone(),
-            engine.pack.header.data_ref.clone(),
+            engine.pack().header.rules_fingerprint.clone(),
+            engine.pack().header.data_ref.clone(),
         )
         .with_pcc(Some(pcc.clone()));
         state_for_save

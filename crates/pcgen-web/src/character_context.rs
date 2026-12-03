@@ -58,8 +58,8 @@ pub(super) fn load_with_preloaded(
         }
         _ => cached_engine(state, &resolved)?,
     };
-    envelope.rules_fingerprint = engine.pack.header.rules_fingerprint.clone();
-    envelope.data_ref = engine.pack.header.data_ref.clone();
+    envelope.rules_fingerprint = engine.pack().header.rules_fingerprint.clone();
+    envelope.data_ref = engine.pack().header.data_ref.clone();
     Ok((envelope, engine))
 }
 
@@ -87,7 +87,7 @@ pub(super) fn classes(engine: &Engine) -> Vec<&pcgen_core::ClassDefinition> {
     // filter out monster racial HD pseudo-classes, companion carriers, ex-class states,
     // and hidden spell-list carriers so PC/Prestige class selection stays clean.
     engine
-        .pack
+        .pack()
         .classes
         .values()
         .filter(is_playable_class)
@@ -118,14 +118,14 @@ pub(super) fn first_casting_track(engine: &Engine, d: &pcgen_core::CharacterDraf
         .iter()
         .find(|l| {
             engine
-                .pack
+                .pack()
                 .classes
                 .get(&l.class_id)
                 .is_some_and(|c| c.spellcasting_ability.is_some() && !c.is_prestige)
         })
         .or_else(|| {
             levels.iter().find(|l| {
-                engine.pack.classes.get(&l.class_id).is_some_and(|c| {
+                engine.pack().classes.get(&l.class_id).is_some_and(|c| {
                     c.spellcasting_ability.is_some() && c.level_spellcaster_advance.is_empty()
                 })
             })

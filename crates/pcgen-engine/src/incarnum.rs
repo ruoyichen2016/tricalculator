@@ -83,9 +83,7 @@ impl Engine {
                 .push("Incarnum replay supports non-gestalt levels 1-20 only".into());
         }
         for (c, n) in &levels {
-            if let Some(i) =
-                crate::magic::class_magic(&self.pack, c).and_then(|m| m.incarnum.as_ref())
-            {
+            if let Some(i) = self.class_magic(c).and_then(|m| m.incarnum.as_ref()) {
                 if let Some(row) = i.at_level(*n) {
                     s.pool += row.essentia;
                     if row.soulmelds > 0 {
@@ -124,7 +122,7 @@ impl Engine {
         }
         // Permanent grants share the same pool. Temporary rage/infusion
         // counters deliberately do not become unconditional essentia.
-        let state = crate::apply_effects(&self.pack, d);
+        let state = self.apply_effects(d);
         let permanent = [
             "CobaltRageBonusEssentia",
             "AzureToughnessBonusEssentia",
@@ -174,8 +172,8 @@ impl Engine {
                 s.errors
                     .push(format!("{chakra}: more than one soulmeld bound"));
             }
-            let allowed_dynamic = if !self.pack.soulmelds.is_empty() {
-                self.pack
+            let allowed_dynamic = if !self.pack().soulmelds.is_empty() {
+                self.pack()
                     .soulmelds
                     .values()
                     .find(|def| {
@@ -204,8 +202,8 @@ impl Engine {
             }
         }
         for name in &shaped {
-            let known_soulmeld = if !self.pack.soulmelds.is_empty() {
-                self.pack.soulmelds.values().any(|def| {
+            let known_soulmeld = if !self.pack().soulmelds.is_empty() {
+                self.pack().soulmelds.values().any(|def| {
                     def.id.eq_ignore_ascii_case(name) || def.name.eq_ignore_ascii_case(name)
                 })
             } else {
@@ -497,7 +495,7 @@ impl Engine {
         let levels = class_levels(d);
         let bab = levels
             .iter()
-            .filter_map(|(c, n)| self.pack.progressions.get(c).map(|r| r.bab(*n)))
+            .filter_map(|(c, n)| self.pack().progressions.get(c).map(|r| r.bab(*n)))
             .sum();
         for (i, a) in p.actions.iter().enumerate() {
             let action = (|| -> Result<(), String> {

@@ -17,7 +17,7 @@ impl Engine {
         target: &str,
     ) -> bool {
         let requires_familiar = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|entry| {
@@ -267,7 +267,7 @@ impl Engine {
             .as_ref()
             .ok_or("Weave a tapestry first")?;
         let def = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|s| s.name.eq_ignore_ascii_case(spell) || s.id.eq_ignore_ascii_case(spell))

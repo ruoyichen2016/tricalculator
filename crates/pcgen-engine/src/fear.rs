@@ -229,7 +229,7 @@ impl Engine {
         }
         let dragon_resolve = r.target == "self"
             && d.level_in_class("Dragon Shaman") >= 4
-            && crate::dragon_aura::compatible_totem(&self.pack, d)
+            && crate::dragon_aura::compatible_totem(self.pack(), d)
             && origin.creature_type.eq_ignore_ascii_case("dragon");
         let previous_save = d
             .class_play

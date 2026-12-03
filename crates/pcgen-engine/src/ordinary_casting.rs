@@ -127,7 +127,7 @@ impl Engine {
             .filter(|class| !class.is_psionic && d.level_in_class(&class.id) > 0)
             .ok_or("Choose an actual native casting class")?;
         let spell = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|entry| {
@@ -248,7 +248,7 @@ impl Engine {
             .filter(|class| !class.is_psionic && d.level_in_class(&class.id) > 0)
             .ok_or("Choose an actual native casting class")?;
         let spell = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|entry| {
@@ -360,7 +360,7 @@ impl Engine {
             .filter(|class| !class.is_psionic && d.level_in_class(&class.id) > 0)
             .ok_or("Choose an actual native spellcasting class")?;
         let spell = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|entry| {

@@ -134,7 +134,7 @@ impl Engine {
             return Err("Register the original external caster".into());
         }
         let definition = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|spell| {
@@ -434,7 +434,7 @@ impl Engine {
         let mut known_names = std::collections::BTreeSet::new();
         for (id, spell) in spells {
             let definition = self
-                .pack
+                .pack()
                 .spells
                 .values()
                 .find(|definition| {
@@ -482,7 +482,7 @@ impl Engine {
                 || spell.level > 9
                 || spell.caster_level > 1000
                 || !(-100..=1000).contains(&spell.save_dc)
-                || !self.pack.spells.values().any(|definition| {
+                || !self.pack().spells.values().any(|definition| {
                     definition.name.eq_ignore_ascii_case(&spell.spell)
                         || definition.id.eq_ignore_ascii_case(&spell.spell)
                 })
@@ -498,7 +498,7 @@ impl Engine {
             }
             if matches!(&ledger.resources, SpellResources::Spontaneous { .. }) {
                 let canonical = self
-                    .pack
+                    .pack()
                     .spells
                     .values()
                     .find(|definition| {
@@ -802,7 +802,7 @@ impl Engine {
                 SpellResources::Spontaneous { known, .. } => known,
             };
             let selected_definition = self
-                .pack
+                .pack()
                 .spells
                 .values()
                 .find(|definition| {
@@ -814,7 +814,7 @@ impl Engine {
                 .values()
                 .filter(|other| other.level == spell.level)
                 .filter_map(|other| {
-                    self.pack.spells.values().find(|definition| {
+                    self.pack().spells.values().find(|definition| {
                         definition.name.eq_ignore_ascii_case(&other.spell)
                             || definition.id.eq_ignore_ascii_case(&other.spell)
                     })

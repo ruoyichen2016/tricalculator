@@ -18,16 +18,16 @@ fn engine() -> &'static Engine {
 
 fn assert_wave_entities_unique_and_cited(e: &Engine, classes: &[&str], feats: &[&str]) {
     for &name in classes {
-        assert!(e.pack.classes.contains_key(name), "missing class {name}");
+        assert!(e.pack().classes.contains_key(name), "missing class {name}");
         let count = e
-            .pack
+            .pack()
             .entities
             .iter()
             .filter(|ent| ent.category == pcgen_core::EntityCategory::Class && ent.name == name)
             .count();
         assert_eq!(count, 1, "{name} unique class registration");
         let cite = e
-            .pack
+            .pack()
             .entity_citations
             .get(&format!("class:{name}"))
             .map(String::as_str)
@@ -36,14 +36,14 @@ fn assert_wave_entities_unique_and_cited(e: &Engine, classes: &[&str], feats: &[
     }
     for &name in feats {
         let count = e
-            .pack
+            .pack()
             .entities
             .iter()
             .filter(|ent| ent.category == pcgen_core::EntityCategory::Feat && ent.name == name)
             .count();
         assert_eq!(count, 1, "{name} unique feat registration");
         let cite = e
-            .pack
+            .pack()
             .entity_citations
             .get(&format!("feat:{name}"))
             .map(String::as_str)
@@ -117,9 +117,10 @@ fn core_class_source_table_numeric_audit() {
         ("Sorcerer", "4", 2, &half, [&poor, &poor, &good]),
         ("Wizard", "4", 2, &half, [&poor, &poor, &good]),
     ] {
-        assert_eq!(e.pack.classes[class].hit_die, format!("d{hd}"), "{class}");
+        assert_eq!(e.pack().classes[class].hit_die, format!("d{hd}"), "{class}");
         assert_eq!(
-            e.pack.classes[class].skill_points_per_level, skills,
+            e.pack().classes[class].skill_points_per_level,
+            skills,
             "{class}"
         );
         for level in 1..=20 {
@@ -152,7 +153,7 @@ fn class_matrix_and_fixed_list_replacements() {
         ("Wizard", 10),
     ];
     for (class, bab20) in core {
-        let definition = &e.pack.classes[class];
+        let definition = &e.pack().classes[class];
         if definition.spellcasting_ability.is_some() {
             assert_eq!(
                 definition.spell_power,
@@ -274,7 +275,7 @@ fn class_matrix_and_fixed_list_replacements() {
         ] {
             for n in 1..=count {
                 let mut frame = AdvancementFrame::single(d.total_level() + 1, class, n, 3, 0);
-                if e.pack.classes[class]
+                if e.pack().classes[class]
                     .level_spellcaster_advance
                     .contains_key(&n)
                 {
@@ -422,7 +423,7 @@ fn phb2_source_rules_and_daunting_duration_ruling() {
     use pcgen_core::tactics::TacticalFacts;
     let e = engine();
     assert!(
-        e.pack.classes["Dragon Shaman"]
+        e.pack().classes["Dragon Shaman"]
             .class_skills
             .contains(&"Knowledge (Arcana)".into()),
         "PHB II errata p.1"
@@ -680,7 +681,7 @@ fn phb2_classes_and_prestige_entry_use_shared_rules() {
         assert!(s.is_available(), "{class}: {:?}", s.diagnostics);
         assert_eq!(s.base_attack_bonus, bab);
         let m = e
-            .pack
+            .pack()
             .entities
             .iter()
             .find(|r| r.name == class && r.metadata.class_magic.is_some())
@@ -2629,7 +2630,7 @@ fn core_skill_mastery_choices_and_stressed_weaving() {
     ));
     let mut skills = vec!["Craft (Weaving)".to_string()];
     skills.extend(
-        e.pack
+        e.pack()
             .skills
             .values()
             .filter(|s| s.name != "Craft (Weaving)")
@@ -3157,7 +3158,7 @@ fn expanded_base_and_prestige_classes_audit() {
         ("Soulknife", "d10", 15, 6, 12, 12),
         ("Wilder", "d6", 15, 6, 6, 12),
     ] {
-        let def = &e.pack.classes[class];
+        let def = &e.pack().classes[class];
         assert_eq!(def.hit_die, hd, "{class} hit die");
         assert!(!def.is_prestige, "{class} should be base class");
 
@@ -3259,9 +3260,9 @@ fn expanded_base_and_prestige_classes_audit() {
         "Frenzied Berserker",
         "Kensai",
     ] {
-        let def = &e.pack.classes[prestige];
+        let def = &e.pack().classes[prestige];
         assert!(def.is_prestige, "{prestige} should be marked as prestige");
-        let has_magic = e.pack.entities.iter().any(|ent| {
+        let has_magic = e.pack().entities.iter().any(|ent| {
             ent.name.eq_ignore_ascii_case(prestige)
                 && ent
                     .metadata
@@ -3411,18 +3412,18 @@ fn minmax_builds_and_full_classes_audit() {
 
     // Verify total registered PC classes reaches 200 (50 Base + 150 Prestige)
     assert!(
-        e.pack.classes.len() >= 200,
+        e.pack().classes.len() >= 200,
         "Expected at least 200 full-level classes in rulepack, found {}",
-        e.pack.classes.len()
+        e.pack().classes.len()
     );
 
     // Imported monster/NPC class entries are outside the native full-level inventory.
     let full_classes: Vec<_> = e
-        .pack
+        .pack()
         .entities
         .iter()
         .filter(|entity| entity.metadata.class_magic.is_some())
-        .filter_map(|entity| e.pack.classes.get(&entity.name))
+        .filter_map(|entity| e.pack().classes.get(&entity.name))
         .collect();
     assert!(full_classes.iter().filter(|c| !c.is_prestige).count() >= 50);
     assert!(full_classes.iter().filter(|c| c.is_prestige).count() >= 150);
@@ -3572,7 +3573,7 @@ fn minmax_builds_and_full_classes_audit() {
     ) in minmax_classes
     {
         let cls = e
-            .pack
+            .pack()
             .classes
             .get(name)
             .unwrap_or_else(|| panic!("Missing MinMax class `{name}`"));
@@ -3581,7 +3582,7 @@ fn minmax_builds_and_full_classes_audit() {
         assert_eq!(cls.is_prestige, is_prestige, "{name} is_prestige");
 
         let entity = e
-            .pack
+            .pack()
             .entities
             .iter()
             .find(|entity| entity.name == name && entity.metadata.class_magic.is_some())
@@ -3844,7 +3845,7 @@ fn minmax_builds_and_full_classes_audit() {
     assert_eq!(minmax_feats.len(), 176);
     for feat in minmax_feats {
         assert!(
-            e.pack
+            e.pack()
                 .entities
                 .iter()
                 .any(|ent| ent.name.eq_ignore_ascii_case(feat)),
@@ -3852,7 +3853,7 @@ fn minmax_builds_and_full_classes_audit() {
         );
     }
     assert!(
-        e.pack
+        e.pack()
             .invocations
             .values()
             .any(|inv| inv.name.eq_ignore_ascii_case("Eldritch Glaive")),
@@ -3974,7 +3975,7 @@ fn minmax_builds_and_full_classes_audit() {
             "sublime-fochlucan-lyrist: FochlucanUnboundActive"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks.get("Sublime Chord"), Some(&10));
         assert_eq!(tracks.get("Druid"), Some(&15));
@@ -4005,7 +4006,7 @@ fn minmax_builds_and_full_classes_audit() {
             "dragonfire-snowflake-bard: LyricThaumaturgeSonicMightActive"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks.get("Bard"), Some(&14));
         assert_eq!(
@@ -4039,7 +4040,7 @@ fn minmax_builds_and_full_classes_audit() {
             "noctumancer-shadow-lord: NoctumancerEldritchVortexActive"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks.get("Wizard"), Some(&17));
         assert_eq!(snap.caster_levels.get("Wizard"), Some(&20));
@@ -4067,7 +4068,7 @@ fn minmax_builds_and_full_classes_audit() {
             "spell-to-power-erudite: EruditeBonusFeatsCount"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert!(tracks.is_empty());
         assert_eq!(snap.manifester_levels["Erudite"], 20);
@@ -4118,7 +4119,7 @@ fn minmax_builds_and_full_classes_audit() {
             "hulking-bloodstorm-hurler: BladeStormHitAll"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert!(tracks.is_empty());
         assert_eq!(d.level_in_class("Hulking Hurler"), 3);
@@ -4148,7 +4149,7 @@ fn minmax_builds_and_full_classes_audit() {
             "uncanny-legacy-hellfire: LegacyChampionEffectiveClassAdvance"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks.get("Warlock"), Some(&16));
         let extra_dice = 2
@@ -4191,7 +4192,7 @@ fn minmax_builds_and_full_classes_audit() {
             "dweomerkeeper-supernatural-spell: DweomerkeeperCloakOfMysteriesReduction"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks["Cleric"], 19);
         assert!(snap.spell_slots["Cleric|9"] > 0);
@@ -4233,7 +4234,7 @@ fn minmax_builds_and_full_classes_audit() {
             "suel-arcanamach-virtuoso: AbjurantArmorBonus"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks["Suel Arcanamach"], 9);
         assert_eq!(tracks["Sublime Chord"], 4);
@@ -4289,7 +4290,7 @@ fn minmax_builds_and_full_classes_audit() {
             "shadow-pouncer-shadowlord: ShadowbladeDexToDamageActive"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert!(tracks.is_empty() || !tracks.contains_key("Cleric"));
     }
@@ -4329,7 +4330,7 @@ fn minmax_builds_and_full_classes_audit() {
             "supermount-halfling-outrider: BeastmasterEffectiveDruidLevel"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert!(tracks.is_empty() || !tracks.contains_key("Cleric"));
     }
@@ -4364,7 +4365,7 @@ fn minmax_builds_and_full_classes_audit() {
             "sand-shaper-dry-lich: SearingSpellIgnoreFireResistance"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks["Cleric"], 11);
         assert_eq!(tracks["Wizard"], 6);
@@ -4400,7 +4401,7 @@ fn minmax_builds_and_full_classes_audit() {
             "thrallherd-mind-controller: ThrallherdLeadershipScore"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert!(tracks.is_empty());
         let mut raw = d.clone();
@@ -4420,7 +4421,7 @@ fn minmax_builds_and_full_classes_audit() {
         .character(20);
     let sorc_snap = e.evaluate(&sorcadin);
     let mut sorc_errs = Vec::new();
-    let sorc_tracks = pcgen_engine::magic::casting_levels(&e.pack, &sorcadin, &mut sorc_errs);
+    let sorc_tracks = pcgen_engine::magic::casting_levels(e.pack(), &sorcadin, &mut sorc_errs);
     assert_eq!(sorc_snap.base_attack_bonus, 16);
     assert_eq!(sorc_tracks["Sorcerer"], 18);
     assert_eq!(
@@ -4463,7 +4464,7 @@ fn minmax_builds_and_full_classes_audit() {
         .character(20);
     let um_snap = e.evaluate(&um);
     let mut um_errs = Vec::new();
-    let um_tracks = pcgen_engine::magic::casting_levels(&e.pack, &um, &mut um_errs);
+    let um_tracks = pcgen_engine::magic::casting_levels(e.pack(), &um, &mut um_errs);
     assert_eq!(um_tracks["Wizard"], 18);
     assert_eq!(um_tracks["Beguiler"], 9);
     assert_eq!(um_snap.variables["UltimateMagusSpellPower"], 4);
@@ -4478,7 +4479,7 @@ fn minmax_builds_and_full_classes_audit() {
         .character(20);
     let kg_snap = e.evaluate(&kg);
     let mut kg_errs = Vec::new();
-    let kg_tracks = pcgen_engine::magic::casting_levels(&e.pack, &kg, &mut kg_errs);
+    let kg_tracks = pcgen_engine::magic::casting_levels(e.pack(), &kg, &mut kg_errs);
     assert_eq!(kg_tracks["Wizard"], 20);
     assert_eq!(kg_snap.variables["ShadowIllusionRealityBonus"], 20);
     assert_eq!(kg_snap.variables["CloakOfShadowMissChance"], 40);
@@ -4490,7 +4491,7 @@ fn minmax_builds_and_full_classes_audit() {
         .character(20);
     let ut_snap = e.evaluate(&ut);
     let mut ut_errs = Vec::new();
-    let ut_tracks = pcgen_engine::magic::casting_levels(&e.pack, &ut, &mut ut_errs);
+    let ut_tracks = pcgen_engine::magic::casting_levels(e.pack(), &ut, &mut ut_errs);
     assert_eq!(ut_tracks["Wizard"], 18);
     assert_eq!(ut_tracks["Ur-Priest"], 10);
     assert!(ut_snap.spell_slots["Wizard|9"] >= 2);
@@ -4505,7 +4506,7 @@ fn minmax_builds_and_full_classes_audit() {
         .character(20);
     let rkw_snap = e.evaluate(&rkw);
     let mut rkw_errs = Vec::new();
-    let rkw_tracks = pcgen_engine::magic::casting_levels(&e.pack, &rkw, &mut rkw_errs);
+    let rkw_tracks = pcgen_engine::magic::casting_levels(e.pack(), &rkw, &mut rkw_errs);
     assert_eq!(rkw_snap.base_attack_bonus, 17);
     assert_eq!(rkw_tracks["Cleric"], 17);
     assert_eq!(rkw_snap.caster_levels["Cleric"], 20);
@@ -4531,7 +4532,7 @@ fn minmax_builds_and_full_classes_audit() {
         .character(20);
     let mm_snap = e.evaluate(&mailman);
     let mut mm_errs = Vec::new();
-    let mm_tracks = pcgen_engine::magic::casting_levels(&e.pack, &mailman, &mut mm_errs);
+    let mm_tracks = pcgen_engine::magic::casting_levels(e.pack(), &mailman, &mut mm_errs);
     assert_eq!(mm_snap.base_attack_bonus, 9);
     assert_eq!(mm_tracks["Sorcerer"], 20);
     assert_eq!(mm_snap.caster_levels["Sorcerer"], 20);
@@ -4544,7 +4545,7 @@ fn minmax_builds_and_full_classes_audit() {
         .character(20);
     let rws_snap = e.evaluate(&rws);
     let mut rws_errs = Vec::new();
-    let rws_tracks = pcgen_engine::magic::casting_levels(&e.pack, &rws, &mut rws_errs);
+    let rws_tracks = pcgen_engine::magic::casting_levels(e.pack(), &rws, &mut rws_errs);
     assert_eq!(rws_snap.base_attack_bonus, 11);
     assert!(rws_tracks["Warmage"] >= 16);
     assert_eq!(rws_snap.caster_levels["Warmage"], 20);
@@ -4562,7 +4563,7 @@ fn minmax_builds_and_full_classes_audit() {
         .character(20);
     let jpg_snap = e.evaluate(&jpg);
     let mut jpg_errs = Vec::new();
-    let jpg_tracks = pcgen_engine::magic::casting_levels(&e.pack, &jpg, &mut jpg_errs);
+    let jpg_tracks = pcgen_engine::magic::casting_levels(e.pack(), &jpg, &mut jpg_errs);
     assert_eq!(jpg_snap.base_attack_bonus, 17);
     assert_eq!(jpg_tracks["Wizard"], 17);
     assert_eq!(jpg_snap.caster_levels["Wizard"], 20);
@@ -4576,7 +4577,7 @@ fn minmax_builds_and_full_classes_audit() {
         .character(20);
     let cod_snap = e.evaluate(&cod);
     let mut cod_errs = Vec::new();
-    let cod_tracks = pcgen_engine::magic::casting_levels(&e.pack, &cod, &mut cod_errs);
+    let cod_tracks = pcgen_engine::magic::casting_levels(e.pack(), &cod, &mut cod_errs);
     assert_eq!(cod_snap.base_attack_bonus, 11);
     assert_eq!(cod_tracks["Cleric"], 20);
     assert_eq!(cod_snap.caster_levels["Cleric"], 20);
@@ -4591,7 +4592,7 @@ fn minmax_builds_and_full_classes_audit() {
         .character(20);
     let am_snap = e.evaluate(&am);
     let mut am_errs = Vec::new();
-    let am_tracks = pcgen_engine::magic::casting_levels(&e.pack, &am, &mut am_errs);
+    let am_tracks = pcgen_engine::magic::casting_levels(e.pack(), &am, &mut am_errs);
     assert_eq!(am_tracks["Wizard"], 19);
     assert_eq!(am_snap.caster_levels["Wizard"], 19);
     assert_eq!(am_snap.variables["SoulBindingEffectiveLevel"], 13);
@@ -4642,7 +4643,7 @@ fn minmax_builds_and_full_classes_audit() {
         .character(20);
     let ct_snap = e.evaluate(&ct);
     let mut ct_errs = Vec::new();
-    let ct_tracks = pcgen_engine::magic::casting_levels(&e.pack, &ct, &mut ct_errs);
+    let ct_tracks = pcgen_engine::magic::casting_levels(e.pack(), &ct, &mut ct_errs);
     assert_eq!(ct_tracks["Wizard"], 17);
     assert_eq!(ct_snap.caster_levels["Wizard"], 20);
     assert_eq!(ct_snap.manifester_levels["Psion"], 17);
@@ -4654,7 +4655,7 @@ fn minmax_builds_and_full_classes_audit() {
         .character(20);
     let sb_snap = e.evaluate(&sb);
     let mut sb_errs = Vec::new();
-    let sb_tracks = pcgen_engine::magic::casting_levels(&e.pack, &sb, &mut sb_errs);
+    let sb_tracks = pcgen_engine::magic::casting_levels(e.pack(), &sb, &mut sb_errs);
     assert_eq!(sb_snap.base_attack_bonus, 17);
     assert_eq!(sb_tracks["Wizard"], 16);
     assert_eq!(sb_snap.caster_levels["Wizard"], 20);
@@ -4684,7 +4685,7 @@ fn minmax_builds_and_full_classes_audit() {
             "planar-shepherd: PlanarBubbleUses"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks.get("Druid").copied(), Some(20));
         assert_eq!(snap.caster_levels.get("Druid").copied(), Some(20));
@@ -4695,7 +4696,7 @@ fn minmax_builds_and_full_classes_audit() {
             .character(20);
         let snap = e.evaluate(&d);
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks.get("Warlock"), Some(&19));
         assert!(!snap.spell_slots.contains_key("Warlock"));
@@ -4805,7 +4806,7 @@ fn minmax_builds_and_full_classes_audit() {
             "malconvoker-summoner: FiendishLegionExtraCreature"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks.get("Wizard").copied(), Some(19));
         assert_eq!(snap.caster_levels.get("Wizard").copied(), Some(20));
@@ -4821,17 +4822,17 @@ fn wave4_entry_choices_and_subsystem_tracks_are_bounded() {
     let history = d.build_history.as_ref().unwrap();
     let before = d.build_at(8, history.events.len()).unwrap();
     let after = d.build_at(9, history.events.len()).unwrap();
-    assert!(!pcgen_engine::effects::class_skill_names(&e.pack, &before)
+    assert!(!pcgen_engine::effects::class_skill_names(e.pack(), &before)
         .contains("knowledge (religion)"));
     assert!(
-        pcgen_engine::effects::class_skill_names(&e.pack, &after).contains("knowledge (religion)")
+        pcgen_engine::effects::class_skill_names(e.pack(), &after).contains("knowledge (religion)")
     );
     let mut without_feat = after.clone();
     without_feat
         .abilities
         .retain(|(_, name)| name != "Knowledge Devotion");
     assert!(
-        !pcgen_engine::effects::class_skill_names(&e.pack, &without_feat)
+        !pcgen_engine::effects::class_skill_names(e.pack(), &without_feat)
             .contains("knowledge (religion)")
     );
     let mut invalid = after.clone();
@@ -4839,7 +4840,7 @@ fn wave4_entry_choices_and_subsystem_tracks_are_bounded() {
         .choices
         .insert("knowledge_devotion_skill".into(), "Use Magic Device".into());
     assert!(
-        !pcgen_engine::effects::class_skill_names(&e.pack, &invalid).contains("use magic device")
+        !pcgen_engine::effects::class_skill_names(e.pack(), &invalid).contains("use magic device")
     );
 
     let mut warlock = MinMaxBuildCase::load("hellfire-glaivelock")
@@ -4854,18 +4855,18 @@ fn wave4_entry_choices_and_subsystem_tracks_are_bounded() {
         .lanes[0]
         .advances = vec!["Wizard".into()];
     let mut errors = Vec::new();
-    pcgen_engine::magic::casting_levels(&e.pack, &warlock, &mut errors);
+    pcgen_engine::magic::casting_levels(e.pack(), &warlock, &mut errors);
     assert!(!errors.is_empty());
     assert_eq!(
-        e.pack.classes["Artificer"].spell_power,
+        e.pack().classes["Artificer"].spell_power,
         pcgen_core::SpellPowerType::Unknown
     );
     assert_eq!(
-        e.pack.classes["Artificer"].spell_slots[&5],
+        e.pack().classes["Artificer"].spell_slots[&5],
         vec![0, 3, 3, 1]
     );
     assert_eq!(
-        e.pack.classes["Beholder Mage"].spell_slots[&10],
+        e.pack().classes["Beholder Mage"].spell_slots[&10],
         vec![6, 6, 6, 6, 6, 6, 6, 6, 6, 5]
     );
     let incarnate = e.evaluate(&character("Incarnate", 20));
@@ -4902,7 +4903,7 @@ fn wave5_build_values_and_casting_tracks() {
             "dweomerkeeper-cheater: CloakOfMysteriesMetamagicReduction"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks.get("Cleric").copied(), Some(20));
         assert_eq!(snap.caster_levels.get("Cleric").copied(), Some(20));
@@ -4923,7 +4924,7 @@ fn wave5_build_values_and_casting_tracks() {
             "spelldancer-persister: ImprovedMetamagicReduction"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks.get("Wizard").copied(), Some(20));
         assert_eq!(snap.caster_levels.get("Wizard").copied(), Some(20));
@@ -4956,7 +4957,7 @@ fn wave5_build_values_and_casting_tracks() {
             "ordained-holy-warrior: OrdainedChampionWarCasterSwift"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks.get("Cleric").copied(), Some(15));
         assert_eq!(snap.caster_levels.get("Cleric").copied(), Some(19));
@@ -4979,7 +4980,7 @@ fn wave5_build_values_and_casting_tracks() {
             "halruaan-circle-archmage: HalruaanCircleLeaderActive"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks.get("Wizard").copied(), Some(20));
         assert_eq!(snap.caster_levels.get("Wizard").copied(), Some(20));
@@ -5000,7 +5001,7 @@ fn wave5_build_values_and_casting_tracks() {
             "thrallherd-overlord: ThrallherdTwofoldMaster"
         );
         let mut errors = Vec::new();
-        let _tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let _tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         let mut unpracticed = d.clone();
         unpracticed
@@ -5167,7 +5168,7 @@ fn wave5_advancement_and_entry_boundaries() {
         ),
         ("Ordained Champion", vec![2, 3, 5], vec!["Divine"]),
     ] {
-        let class = &e.pack.classes[name];
+        let class = &e.pack().classes[name];
         assert_eq!(
             class
                 .level_spellcaster_advance
@@ -5370,7 +5371,7 @@ fn wave6_feature_thresholds_and_advancement_tracks() {
         ),
         ("Uncanny Trickster", vec![2, 3], vec!["SPELLCASTER"]),
     ] {
-        let class = &e.pack.classes[name];
+        let class = &e.pack().classes[name];
         assert_eq!(
             class
                 .level_spellcaster_advance
@@ -5427,15 +5428,15 @@ fn wave6_erudite_manifesting_and_recorded_repertoire() {
         assert!(!snap.caster_levels.contains_key("Erudite"));
     }
     // Exercise repertoire eligibility directly against the native TOML psionic
-    // power catalog (`e.pack.powers`) without loading any external .pcc file.
+    // power catalog (`e.pack().powers`) without loading any external .pcc file.
     let first = e
-        .pack
+        .pack()
         .powers
         .values()
         .find(|power| power.classes.get("Psion") == Some(&1))
         .unwrap();
     let second = e
-        .pack
+        .pack()
         .powers
         .values()
         .find(|power| power.classes.get("Psion") == Some(&2))
@@ -5471,7 +5472,7 @@ fn wave6_erudite_manifesting_and_recorded_repertoire() {
         e.evaluate(&d).powers_known["Erudite"].is_empty(),
         "A mismatched recorded grade cannot establish a learned power"
     );
-    let erudite = &e.pack.classes["Erudite"];
+    let erudite = &e.pack().classes["Erudite"];
     assert!(erudite.is_psionic);
     assert_eq!(erudite.spellcasting_ability.as_deref(), Some("INT"));
     assert_eq!(
@@ -5511,10 +5512,10 @@ fn wave6_sources_prerequisites_and_boundaries() {
         "Brutal Throw",
     ];
     assert_wave_entities_unique_and_cited(e, &wave6_classes, &wave6_feats);
-    assert!(e.pack.invocations.contains_key("Eldritch Glaive"));
+    assert!(e.pack().invocations.contains_key("Eldritch Glaive"));
     for name in wave6_classes {
         let entity = e
-            .pack
+            .pack()
             .entities
             .iter()
             .find(|ent| ent.category == pcgen_core::EntityCategory::Class && ent.name == name)
@@ -5548,10 +5549,11 @@ fn wave6_sources_prerequisites_and_boundaries() {
         ("Hulking Hurler", 2),
     ] {
         assert_eq!(
-            e.pack.classes[name].skill_points_per_level, points,
+            e.pack().classes[name].skill_points_per_level,
+            points,
             "{name}"
         );
-        assert!(!e.pack.classes[name].class_skills.is_empty());
+        assert!(!e.pack().classes[name].class_skills.is_empty());
     }
     for (feat, stat, minimum) in [
         ("Dragonfire Inspiration", "CHA", 11),
@@ -5849,7 +5851,7 @@ fn wave7_feature_thresholds_and_casting_schedules() {
         ),
         ("Thrallherd", (2..=9).collect(), "Psionic"),
     ] {
-        let advances = &e.pack.classes[class].level_spellcaster_advance;
+        let advances = &e.pack().classes[class].level_spellcaster_advance;
         assert_eq!(
             advances.keys().copied().collect::<Vec<_>>(),
             levels,
@@ -5862,7 +5864,7 @@ fn wave7_feature_thresholds_and_casting_schedules() {
             "{class}"
         );
     }
-    let suel = &e.pack.classes["Suel Arcanamach"];
+    let suel = &e.pack().classes["Suel Arcanamach"];
     assert_eq!(suel.spellcasting_ability.as_deref(), Some("CHA"));
     assert_eq!(suel.casting_type, pcgen_core::CastingType::Spontaneous);
     assert_eq!(suel.spell_slots.len(), 10);
@@ -6067,7 +6069,7 @@ fn wave8_build_values_and_entry_evidence() {
             "arcane-hierophant-theurge: CompanionSpellbondRangeFeet"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         for track in ["Druid", "Wizard"] {
             assert_eq!(tracks[track], 17);
@@ -6132,7 +6134,7 @@ fn wave8_build_values_and_entry_evidence() {
             "frost-mage-cryomancer: FlashFrostBonusDamagePerLevel"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks["Wizard"], 20);
         assert_eq!(snap.caster_levels["Wizard"], 20);
@@ -6187,7 +6189,7 @@ fn wave8_build_values_and_entry_evidence() {
             "wild-fatespinner-savant: FatespinnerSealFateSavePenalty"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks["Wizard"], 19);
         assert_eq!(snap.caster_levels["Wizard"], 20);
@@ -6646,7 +6648,7 @@ fn wave8_feature_thresholds_and_advancement_tracks() {
         ("Constructor", 2, 10, vec!["Psionic"]),
         ("War Mind", 1, 10, vec!["Psionic"]),
     ] {
-        let advances = &e.pack.classes[class].level_spellcaster_advance;
+        let advances = &e.pack().classes[class].level_spellcaster_advance;
         assert_eq!(
             advances.keys().copied().collect::<Vec<_>>(),
             (start..=max).collect::<Vec<_>>(),
@@ -6717,7 +6719,7 @@ fn wave8_native_sources_uniqueness_and_grade_boundaries() {
     ] {
         let mut d = MinMaxBuildCase::load(id).unwrap().character(20);
         d.build_history = None;
-        let state = pcgen_engine::apply_effects(&e.pack, &d);
+        let state = e.apply_effects(&d);
         assert_eq!(
             state
                 .max_spell_level
@@ -6871,7 +6873,7 @@ fn wave9_build_values_and_historical_entries() {
             "enlightened-fist-carmendine: AbjurantArmorBonus"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks["Wizard"], 16);
         assert_eq!(snap.caster_levels["Wizard"], 20);
@@ -6936,7 +6938,7 @@ fn wave9_build_values_and_historical_entries() {
         raw.abilities
             .retain(|(_, n)| !n.starts_with("Practiced Manifester"));
         assert_eq!(e.evaluate(&raw).manifester_levels["Psychic Warrior"], 18);
-        let state = pcgen_engine::apply_effects(&e.pack, &raw);
+        let state = e.apply_effects(&raw);
         assert_eq!(
             state.max_spell_level[&pcgen_core::SpellPowerType::Psionic],
             6
@@ -7001,7 +7003,7 @@ fn wave9_build_values_and_historical_entries() {
             "runescarred-natures-warrior: RunescarredBerserkerRitualScarBonus"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks["Druid"], 6);
         assert_eq!(snap.caster_levels["Druid"], 6);
@@ -7081,7 +7083,7 @@ fn wave9_build_values_and_historical_entries() {
             "bone-knight-templar: BoneKnightDeathStrikeSaveOrDie"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks["Cleric"], 13);
         assert_eq!(snap.caster_levels["Cleric"], 17);
@@ -7159,7 +7161,7 @@ fn wave9_build_values_and_historical_entries() {
             "geometer-elemental-savant: ResidualMagicFreeMetamagicEcho"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks["Wizard"], 18);
         assert_eq!(snap.caster_levels["Wizard"], 20);
@@ -7289,7 +7291,7 @@ fn wave9_build_values_and_historical_entries() {
             report.checks.iter().all(|c| c.satisfied == Some(true)),
             "{id} -> {class}: {report:?}"
         );
-        if e.pack.classes[class].is_prestige {
+        if e.pack().classes[class].is_prestige {
             assert!(!report.checks.is_empty());
         }
     }
@@ -7526,7 +7528,7 @@ fn wave9_feature_thresholds_and_advancement_tracks() {
         ),
         ("Geometer", (1..=5).collect(), "Arcane"),
     ] {
-        let advances = &e.pack.classes[class].level_spellcaster_advance;
+        let advances = &e.pack().classes[class].level_spellcaster_advance;
         assert_eq!(
             advances.keys().copied().collect::<Vec<_>>(),
             levels,
@@ -7540,7 +7542,7 @@ fn wave9_feature_thresholds_and_advancement_tracks() {
         );
     }
     let entity = e
-        .pack
+        .pack()
         .entities
         .iter()
         .find(|r| r.name == "Nature's Warrior" && r.metadata.class_magic.is_some())
@@ -7798,7 +7800,7 @@ fn wave10_build_values_and_historical_entries() {
             "shadow-adept-wyrm-wizard: MidnightMetamagicBonusEssentia"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks["Wizard"], 19);
         assert_eq!(snap.caster_levels["Wizard"], 20);
@@ -7863,7 +7865,7 @@ fn wave10_build_values_and_historical_entries() {
             "stormlord-hammer-moradin: HammerOfMoradinDamageReduction"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks["Cleric"], 15);
         assert_eq!(snap.caster_levels["Cleric"], 19);
@@ -8177,7 +8179,7 @@ fn wave10_build_values_and_historical_entries() {
             "midnight-wyrm-savant: AzureToughnessBonusEssentia"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks["Wizard"], 18);
         assert_eq!(snap.caster_levels["Wizard"], 20);
@@ -8425,7 +8427,7 @@ fn wave10_feature_thresholds_and_casting_schedules() {
         ("Wyrm Wizard", vec![1, 3, 4, 5, 7, 8, 9, 10], "Arcane"),
         ("Stormlord", (1..=10).collect(), "Divine"),
     ] {
-        let advances = &e.pack.classes[class].level_spellcaster_advance;
+        let advances = &e.pack().classes[class].level_spellcaster_advance;
         assert_eq!(
             advances.keys().copied().collect::<Vec<_>>(),
             levels,
@@ -8448,7 +8450,7 @@ fn wave10_feature_thresholds_and_casting_schedules() {
         "Exemplar",
     ] {
         assert!(
-            e.pack.classes[class].level_spellcaster_advance.is_empty(),
+            e.pack().classes[class].level_spellcaster_advance.is_empty(),
             "{class}"
         );
     }
@@ -8490,10 +8492,10 @@ fn wave10_sources_grants_essentia_and_entry_boundaries() {
     let case = MinMaxBuildCase::load("shadow-adept-wyrm-wizard").unwrap();
     for level in [5, 6] {
         let d = case.character(level);
-        let state = pcgen_engine::apply_effects(&e.pack, &d);
+        let state = e.apply_effects(&d);
         for feat in ["Insidious Magic", "Pernicious Magic", "Tenacious Magic"] {
             let entity = e
-                .pack
+                .pack()
                 .entities
                 .iter()
                 .find(|entity| entity.name == feat)
@@ -8690,7 +8692,7 @@ fn wave11_build_values_and_historical_entries() {
             "sapphire-forgemaster-hierarch: IronsoulForgemasterForgeLoreMaxChakraTier"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks["Cleric"], 13);
         assert_eq!(snap.caster_levels["Cleric"], 17);
@@ -8758,7 +8760,7 @@ fn wave11_build_values_and_historical_entries() {
             "soulcaster-blood-magus: BloodMagusDamageReduction"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks["Wizard"], 18);
         assert_eq!(snap.caster_levels["Wizard"], 20);
@@ -8823,7 +8825,7 @@ fn wave11_build_values_and_historical_entries() {
             "sacred-fist-tattooed-monk: KiBlastForceOrbDice"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks["Cleric"], 12);
         assert_eq!(snap.caster_levels["Cleric"], 16);
@@ -8883,7 +8885,7 @@ fn wave11_build_values_and_historical_entries() {
             "knight-phantom-cavalier: CavalierUnstoppableChargeMultiplier"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks["Wizard"], 13);
         assert_eq!(snap.caster_levels["Wizard"], 17);
@@ -8948,7 +8950,7 @@ fn wave11_build_values_and_historical_entries() {
             "hospitaler-cavalier-champion: CavalierFullMountedAttackActive"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks["Cleric"], 8);
         assert_eq!(snap.caster_levels["Cleric"], 12);
@@ -9025,7 +9027,7 @@ fn wave11_build_values_and_historical_entries() {
             "blood-magus-skin-acolyte: AcolyteOfTheSkinIntBonus"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks["Wizard"], 15);
         assert_eq!(snap.caster_levels["Wizard"], 19);
@@ -9292,7 +9294,7 @@ fn wave11_feature_thresholds_and_casting_schedules() {
         ("Blood Magus", vec![2, 3, 4, 6, 7, 8, 9, 10], "Arcane"),
         ("Acolyte of the Skin", vec![2, 4, 6, 8, 10], "Arcane"),
     ] {
-        let advances = &e.pack.classes[class].level_spellcaster_advance;
+        let advances = &e.pack().classes[class].level_spellcaster_advance;
         assert_eq!(
             advances.keys().copied().collect::<Vec<_>>(),
             levels,
@@ -9307,7 +9309,7 @@ fn wave11_feature_thresholds_and_casting_schedules() {
     }
     for class in ["Ironsoul Forgemaster", "Tattooed Monk", "Cavalier"] {
         assert!(
-            e.pack.classes[class].level_spellcaster_advance.is_empty(),
+            e.pack().classes[class].level_spellcaster_advance.is_empty(),
             "{class}"
         );
     }
@@ -9387,9 +9389,9 @@ fn wave11_sources_essentia_and_prerequisite_boundaries() {
             .unwrap()
             .qualified
     );
-    let grants = pcgen_engine::apply_effects(&e.pack, &early);
+    let grants = e.apply_effects(&early);
     let stunning = e
-        .pack
+        .pack()
         .entities
         .iter()
         .find(|entity| entity.name == "Stunning Fist")
@@ -9397,7 +9399,7 @@ fn wave11_sources_essentia_and_prerequisite_boundaries() {
     assert!(grants.active_abilities.contains(&stunning.id.key));
     for name in wave11_feats {
         let feat_entity = e
-            .pack
+            .pack()
             .entities
             .iter()
             .find(|ent| ent.category == pcgen_core::EntityCategory::Feat && ent.name == name)
@@ -9570,7 +9572,7 @@ fn wave12_build_values_and_historical_entries() {
             "green-star-silver-pyromancer: SilverPyromancerHolyFireSacredRatio"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks["Wizard"], 14);
         assert_eq!(snap.caster_levels["Wizard"], 18);
@@ -9635,7 +9637,7 @@ fn wave12_build_values_and_historical_entries() {
             "stormcaster-wavekeeper-tempest: StormMagicWeatherCasterLevelBonus"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks["Druid"], 19);
         assert_eq!(snap.caster_levels["Druid"], 20);
@@ -10236,7 +10238,7 @@ fn wave12_feature_thresholds_and_advancement_schedules() {
         ),
         ("Wavekeeper", (1..=10).collect(), "Divine"),
     ] {
-        let advances = &e.pack.classes[class].level_spellcaster_advance;
+        let advances = &e.pack().classes[class].level_spellcaster_advance;
         assert_eq!(
             advances.keys().copied().collect::<Vec<_>>(),
             levels,
@@ -10258,7 +10260,7 @@ fn wave12_feature_thresholds_and_advancement_schedules() {
         "Fiendbinder",
     ] {
         assert!(
-            e.pack.classes[class].level_spellcaster_advance.is_empty(),
+            e.pack().classes[class].level_spellcaster_advance.is_empty(),
             "{class}"
         );
     }
@@ -10300,7 +10302,7 @@ fn wave12_additive_utterances_sources_and_feat_boundaries() {
     );
     for class in ["Brimstone Speaker", "Fiendbinder"] {
         let entity = e
-            .pack
+            .pack()
             .entities
             .iter()
             .find(|ent| ent.category == pcgen_core::EntityCategory::Class && ent.name == class)
@@ -10407,13 +10409,11 @@ fn wave12_additive_utterances_sources_and_feat_boundaries() {
     );
     let case = MinMaxBuildCase::load("bloodhound-dark-hunter").unwrap();
     let d = case.character(1);
-    assert!(pcgen_engine::apply_effects(&e.pack, &d)
-        .active_abilities
-        .contains("track"));
+    assert!(e.apply_effects(&d).active_abilities.contains("track"));
     assert!(!case.feats.iter().any(|(_, name)| name == "Track"));
     for name in wave12_feats {
         let feat_entity = e
-            .pack
+            .pack()
             .entities
             .iter()
             .find(|ent| ent.category == pcgen_core::EntityCategory::Feat && ent.name == name)
@@ -10467,7 +10467,7 @@ fn wave12_additive_utterances_sources_and_feat_boundaries() {
     }
     for name in ["Purify Spell", "Consecrate Spell"] {
         let feat_entity = e
-            .pack
+            .pack()
             .entities
             .iter()
             .find(|ent| ent.category == pcgen_core::EntityCategory::Feat && ent.name == name)
@@ -10551,7 +10551,7 @@ fn wave13_build_values_and_historical_entries() {
             "shining-blade-exorcist: HeroicSpiritExtraActionPoints"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks["Cleric"], 13);
         assert_eq!(snap.caster_levels["Cleric"], 17);
@@ -10626,7 +10626,7 @@ fn wave13_build_values_and_historical_entries() {
             "windwalker-darkwood-stalker: PhantomSparkSpeedBonusFeet"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks["Druid"], 13);
         assert_eq!(snap.caster_levels["Druid"], 17);
@@ -10700,7 +10700,7 @@ fn wave13_build_values_and_historical_entries() {
             "alchemist-savant-exorcist: ExorcistSilverFlameWardingFlameSRBonus"
         );
         let mut errors = Vec::new();
-        let tracks = pcgen_engine::magic::casting_levels(&e.pack, &d, &mut errors);
+        let tracks = pcgen_engine::magic::casting_levels(e.pack(), &d, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(tracks["Cleric"], 19);
         assert_eq!(snap.caster_levels["Cleric"], 20);
@@ -11238,7 +11238,7 @@ fn wave13_feature_thresholds_and_advancement_schedules() {
         ("Ectopic Adept", (2..=5).collect(), "Psionic"),
         ("Quori Mindhunter", (1..=4).collect(), "Psionic"),
     ] {
-        let advances = &e.pack.classes[class].level_spellcaster_advance;
+        let advances = &e.pack().classes[class].level_spellcaster_advance;
         assert_eq!(
             advances.keys().copied().collect::<Vec<_>>(),
             levels,
@@ -11253,7 +11253,7 @@ fn wave13_feature_thresholds_and_advancement_schedules() {
     }
     for class in ["Darkwood Stalker", "Mindspy", "Master Inquisitive"] {
         assert!(
-            e.pack.classes[class].level_spellcaster_advance.is_empty(),
+            e.pack().classes[class].level_spellcaster_advance.is_empty(),
             "{class}"
         );
     }
@@ -11295,7 +11295,7 @@ fn wave13_sources_feats_and_psionic_grade_boundaries() {
     );
     for name in wave13_feats {
         let feat_entity = e
-            .pack
+            .pack()
             .entities
             .iter()
             .find(|ent| ent.category == pcgen_core::EntityCategory::Feat && ent.name == name)
@@ -11357,7 +11357,7 @@ fn wave13_sources_feats_and_psionic_grade_boundaries() {
         for grade in [8, 9] {
             // Probe the real public entry predicate at the current progression,
             // without changing any level, power table or Practiced bonus.
-            let mut pack = e.pack.clone();
+            let mut pack = e.pack().clone();
             let probe = pack
                 .entities
                 .iter_mut()
@@ -11379,13 +11379,12 @@ fn wave13_sources_feats_and_psionic_grade_boundaries() {
     for id in ["windwalker-darkwood-stalker", "mindspy-master-inquisitive"] {
         let c = MinMaxBuildCase::load(id).unwrap();
         let d = c.character(1);
-        assert!(pcgen_engine::apply_effects(&e.pack, &d)
-            .active_abilities
-            .contains("track"));
+        assert!(e.apply_effects(&d).active_abilities.contains("track"));
         assert!(!c.feats.iter().any(|(_, name)| name == "Track"));
     }
     let c = MinMaxBuildCase::load("windwalker-darkwood-stalker").unwrap();
-    assert!(pcgen_engine::apply_effects(&e.pack, &c.character(3))
+    assert!(e
+        .apply_effects(&c.character(3))
         .active_abilities
         .contains("endurance"));
     assert!(!c.feats.iter().any(|(_, name)| name == "Endurance"));

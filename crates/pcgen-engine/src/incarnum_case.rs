@@ -121,7 +121,7 @@ impl Engine {
             let ls = class_levels(&d);
             let bab = ls
                 .iter()
-                .filter_map(|(n, l)| self.pack.progressions.get(n).map(|p| p.bab(*l)))
+                .filter_map(|(n, l)| self.pack().progressions.get(n).map(|p| p.bab(*l)))
                 .sum();
             let allocation = self.incarnum_snapshot(&d, &IncarnumLoadout::default());
             let sneak = (ls.get("Rogue").copied().unwrap_or(0) + 1) / 2

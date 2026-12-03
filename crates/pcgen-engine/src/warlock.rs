@@ -136,7 +136,7 @@ impl Engine {
             .iter()
             .find(|name| name.eq_ignore_ascii_case(&request.creation_feat))
             .ok_or("Select the corresponding supported item creation feat")?;
-        if !self.pack.entities.iter().any(|entity| {
+        if !self.pack().entities.iter().any(|entity| {
             entity.category == pcgen_core::EntityCategory::Feat
                 && entity.name.eq_ignore_ascii_case(feat)
                 && crate::effects::ability_matches_draft(d, entity)
@@ -151,7 +151,7 @@ impl Engine {
             return Err("A crafting project cannot change its corresponding creation feat".into());
         }
         let spell = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|spell| {
@@ -166,7 +166,7 @@ impl Engine {
         };
         let sourced_level = spell.class_levels.iter().any(|(track, spell_level)| {
             *spell_level == request.spell_level
-                && self.pack.classes.values().any(|class| {
+                && self.pack().classes.values().any(|class| {
                     class.id.eq_ignore_ascii_case(track) && class.spell_power == required_power
                 })
         });

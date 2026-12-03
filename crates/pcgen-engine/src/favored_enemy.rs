@@ -71,7 +71,7 @@ impl Engine {
             return Err("A core Ranger combat style is already selected and cannot be changed by another acquisition".into());
         }
         if !self
-            .pack
+            .pack()
             .entities
             .iter()
             .any(|entity| entity.name.eq_ignore_ascii_case(name))

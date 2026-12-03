@@ -47,7 +47,7 @@ impl Engine {
         }
         let deity=d.deity.as_deref().filter(|deity|!deity.trim().is_empty()).ok_or("A favored-weapon deity identity is required; a cause alone does not identify a weapon")?;
         let definition = self
-            .pack
+            .pack()
             .deities
             .values()
             .find(|entry| {
@@ -74,7 +74,7 @@ impl Engine {
             .filter(|weapon| !weapon.trim().is_empty())
             .ok_or("Selected deity has no explicit favored weapon")?;
         let proficiency = self
-            .pack
+            .pack()
             .entities
             .iter()
             .find(|entity| {
@@ -108,7 +108,7 @@ impl Engine {
             return Err("Exotic or unclassified favored weapons need their own proficiency eligibility workflow; War does not grant Exotic Weapon Proficiency")?;
         }
         let focus = self
-            .pack
+            .pack()
             .entities
             .iter()
             .find(|entity| {
@@ -118,7 +118,7 @@ impl Engine {
             .ok_or("Weapon Focus definition unavailable")?;
         let martial_feat = if martial {
             Some(
-                self.pack
+                self.pack()
                     .entities
                     .iter()
                     .find(|entity| {

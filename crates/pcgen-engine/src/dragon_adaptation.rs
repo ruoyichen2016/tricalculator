@@ -459,7 +459,7 @@ impl Engine {
         crate::combat::require_attention(d)?;
         crate::combat::require_confusion_spell_allowed(d)?;
         crate::native_charge::require_ordinary_action(d)?;
-        let adaptation = crate::dragon_aura::adaptation(&self.pack, d)
+        let adaptation = crate::dragon_aura::adaptation(self.pack(), d)
             .ok_or("Acquire a compatible Draconic Adaptation")?;
         let (spell,spell_level)=match adaptation {DraconicAdaptation::EndureElements=>("Endure Elements",1u32),DraconicAdaptation::SpiderClimb=>("Spider Climb",2),_=>return Err("This activation currently implements brass Endure Elements and copper Spider Climb only".into())};
         if magic_suppressed(&d.class_play, "self")
@@ -669,7 +669,7 @@ impl Engine {
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
         crate::combat::require_confusion_spell_allowed(d)?;
-        if crate::dragon_aura::adaptation(&self.pack, d) != Some(DraconicAdaptation::FeatherFall)
+        if crate::dragon_aura::adaptation(self.pack(), d) != Some(DraconicAdaptation::FeatherFall)
             || magic_suppressed(&d.class_play, "self")
             || d.class_play.encounter.rage.is_some()
             || !free_fall_confirmed

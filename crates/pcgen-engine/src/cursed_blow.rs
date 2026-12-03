@@ -64,7 +64,7 @@ impl Engine {
             return Err(snapshot.diagnostics.join("; "));
         }
         let class = self
-            .pack
+            .pack()
             .classes
             .values()
             .find(|class| class.id.eq_ignore_ascii_case(payment_class))
@@ -82,7 +82,7 @@ impl Engine {
                 .filter(|name| !name.trim().is_empty())
                 .ok_or("Name the unspent prepared spell to sacrifice")?;
             let definition = self
-                .pack
+                .pack()
                 .spells
                 .values()
                 .find(|spell| {

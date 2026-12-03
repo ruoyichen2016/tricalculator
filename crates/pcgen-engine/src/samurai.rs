@@ -319,12 +319,12 @@ impl Engine {
             );
         }
         let main = self
-            .pack
+            .pack()
             .equipment
             .get(&katana.equipment)
             .ok_or("Unknown katana")?;
         let off = self
-            .pack
+            .pack()
             .equipment
             .get(&wakizashi.equipment)
             .ok_or("Unknown wakizashi")?;
@@ -440,7 +440,7 @@ impl Engine {
             return Err("Record the DM's actual approval of an additional Samurai-compatible prestige class and its source".into());
         }
         let class = self
-            .pack
+            .pack()
             .classes
             .values()
             .find(|class| class.id.eq_ignore_ascii_case(class_id))
@@ -536,7 +536,7 @@ impl Engine {
             });
             result.class_play.samurai_kiai_bonus = None;
         }
-        for class in self.pack.classes.values() {
+        for class in self.pack().classes.values() {
             if class.id.eq_ignore_ascii_case("Samurai")
                 || ["Kensai", "Knight Protector", "Dwarven Defender"]
                     .iter()

@@ -56,7 +56,7 @@ fn apply(
 }
 impl Engine {
     pub fn available_invocations(&self, class_id: Option<&str>) -> Vec<&InvocationDefinition> {
-        self.pack
+        self.pack()
             .invocations
             .values()
             .filter(|inv| {
@@ -77,7 +77,7 @@ impl Engine {
                         .into(),
                 );
             }
-            apply(&self.pack, &mut known, *acquired, choice)?;
+            apply(self.pack(), &mut known, *acquired, choice)?;
         }
         Ok(known.into_iter().collect())
     }
@@ -98,18 +98,18 @@ impl Engine {
             return Err("Acquire the next Warlock invocation learning level first".into());
         }
         let choice = InvocationAcquisition {
-            learned: canonical(&self.pack, name)?.0,
+            learned: canonical(self.pack(), name)?.0,
             replacement: replacement
                 .map(|replacement| -> Result<InvocationReplacement, String> {
                     Ok(InvocationReplacement {
-                        old: canonical(&self.pack, &replacement.old)?.0,
-                        new: canonical(&self.pack, &replacement.new)?.0,
+                        old: canonical(self.pack(), &replacement.old)?.0,
+                        new: canonical(self.pack(), &replacement.new)?.0,
                     })
                 })
                 .transpose()?,
         };
         let mut known: BTreeSet<_> = known.into_iter().collect();
-        apply(&self.pack, &mut known, acquired, &choice)?;
+        apply(self.pack(), &mut known, acquired, &choice)?;
         let mut result = d.clone();
         result.warlock_invocations.insert(acquired, choice);
         result.class_play.revision = result

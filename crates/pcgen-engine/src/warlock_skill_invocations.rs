@@ -685,7 +685,7 @@ impl Engine {
         // invocation exemption by one category; it never exempts shields.
         let ignores_armor = matches!(r.armor.armor, ArmorWeight::None | ArmorWeight::Light)
             || r.armor.armor == ArmorWeight::Medium
-                && crate::magic::has_battle_caster(&self.pack, d);
+                && crate::magic::has_battle_caster(self.pack(), d);
         let armor_failure = if ignores_armor {
             0
         } else {
@@ -839,7 +839,7 @@ impl Engine {
                     event.damage_kind = Some(pcgen_core::combat::DamageKind::NegativeEnergy);
                 }
                 if r.blast_essence.is_some()
-                    && self.pack.entities.iter().any(|entity| {
+                    && self.pack().entities.iter().any(|entity| {
                         entity
                             .name
                             .eq_ignore_ascii_case("Ability Focus (Eldritch Blast)")
@@ -851,7 +851,7 @@ impl Engine {
                 event.penetration_bonus = 2 * ["Spell Penetration", "Greater Spell Penetration"]
                     .iter()
                     .filter(|name| {
-                        self.pack.entities.iter().any(|entity| {
+                        self.pack().entities.iter().any(|entity| {
                             entity.name.eq_ignore_ascii_case(name)
                                 && crate::effects::ability_matches_draft(d, entity)
                         })

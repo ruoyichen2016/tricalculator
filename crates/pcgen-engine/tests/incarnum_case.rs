@@ -15,9 +15,9 @@ fn all_class_levels_before_warforged_extremes() {
         ("Warblade", 20, 20, 0),
         ("Incandescent Champion", 10, 7, 8),
     ] {
-        assert_eq!(e.pack.classes[c].max_level, max);
+        assert_eq!(e.pack().classes[c].max_level, max);
         let m = e
-            .pack
+            .pack()
             .entities
             .iter()
             .find(|x| x.name == c && x.metadata.class_magic.is_some())
@@ -43,10 +43,10 @@ fn all_class_levels_before_warforged_extremes() {
         }
         assert_eq!(
             e.evaluate(&d).base_attack_bonus,
-            e.pack.progressions[c].bab(max),
+            e.pack().progressions[c].bab(max),
             "{c} {max}"
         );
-        assert_eq!(e.pack.progressions[c].bab(max), bab_end);
+        assert_eq!(e.pack().progressions[c].bab(max), bab_end);
         let s = e.incarnum_snapshot(&d, &IncarnumLoadout::default());
         assert!(s.errors.is_empty(), "{:?}", s.errors);
         assert_eq!(s.pool, essentia_end);

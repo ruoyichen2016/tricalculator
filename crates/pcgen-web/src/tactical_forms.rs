@@ -220,7 +220,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
         out.push_str("<label>Known touch spell<select name=spell>");
         if let Ok(spells) = e.spell_catalog(d, "Duskblade") {
             for s in spells.into_iter().filter(|s| s.known) {
-                if e.pack
+                if e.pack()
                     .spells
                     .values()
                     .any(|p| p.name == s.spell && p.profile.range == SpellRange::Touch)

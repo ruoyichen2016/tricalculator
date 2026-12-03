@@ -105,7 +105,7 @@ impl Engine {
         let die = state.tactics.next_cast_deafness_roll.take();
         let verbal = cast.class_id.eq_ignore_ascii_case("Bard")
             || self
-                .pack
+                .pack()
                 .spells
                 .values()
                 .find(|spell| spell.name.eq_ignore_ascii_case(&cast.spell))
@@ -152,8 +152,8 @@ impl Engine {
                 remaining: allowance.saturating_sub(spent),
             });
         };
-        for l in crate::engine::effective_class_levels(&self.pack, d) {
-            let Some(m) = crate::magic::class_magic(&self.pack, &l.class_id) else {
+        for l in crate::engine::effective_class_levels(self.pack(), d) {
+            let Some(m) = self.class_magic(&l.class_id) else {
                 continue;
             };
             if let Some(w) = m.wings.as_ref().filter(|w| l.level >= w.at_level) {
@@ -210,7 +210,7 @@ impl Engine {
                 );
             }
         }
-        for feature in crate::class_features::resolve_feature_values(&self.pack, d, &s.stats)? {
+        for feature in crate::class_features::resolve_feature_values(self.pack(), d, &s.stats)? {
             if let Some(allowance) = feature.daily_uses {
                 let key = format!("{}: {}", feature.class_id, feature.name);
                 let spent = *d.class_play.resources.daily.get(&key).unwrap_or(&0);
@@ -502,7 +502,7 @@ impl Engine {
         record_cast_costs(d, &mut state, &request, &cast, false)?;
         crate::feature_resolution::consume_spell_feints(&mut state);
         if self
-            .pack
+            .pack()
             .classes
             .get(&cast.class_id)
             .is_some_and(|c| c.casting_type == pcgen_core::CastingType::Prepared)
@@ -923,7 +923,7 @@ impl Engine {
         )?;
         crate::feature_resolution::consume_spell_feints(&mut state);
         if self
-            .pack
+            .pack()
             .classes
             .get(&cast.class_id)
             .is_some_and(|c| c.casting_type == pcgen_core::CastingType::Prepared)
@@ -1092,7 +1092,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         if includes_perceived_foe
             && self
-                .pack
+                .pack()
                 .spells
                 .values()
                 .find(|spell| {

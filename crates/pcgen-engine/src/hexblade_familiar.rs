@@ -383,7 +383,7 @@ impl Engine {
             .filter(|cast| !cast.ended)
             .ok_or("The original touch casting has ended")?;
         let definition = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|spell| {
@@ -730,7 +730,7 @@ impl Engine {
         }
         if let Some(attack) = attack.filter(|_| target_incorporeal) {
             let definition = self
-                .pack
+                .pack()
                 .spells
                 .values()
                 .find(|spell| {
@@ -906,7 +906,7 @@ impl Engine {
                 result.state.casting_planes.insert(key.clone(), plane);
             }
             let duration = self
-                .pack
+                .pack()
                 .spells
                 .values()
                 .find(|spell| {
@@ -1069,7 +1069,7 @@ impl Engine {
             );
         }
         let spell = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|spell| {
@@ -1220,11 +1220,11 @@ impl Engine {
             return Err("Ordinary familiar identity and master evidence are inconsistent".into());
         }
         let master_base = if master == "self" {
-            let effects = crate::effects::apply_effects(&self.pack, d);
+            let effects = self.apply_effects(d);
             if !effects.diagnostics.is_empty() {
                 return Err(effects.diagnostics.join("; "));
             }
-            let values = crate::bab::derive_base_saves(&self.pack, d, &effects.variables)
+            let values = crate::bab::derive_base_saves(self.pack(), d, &effects.variables)
                 .map_err(|error| format!("Master base saves unavailable: {error}"))?;
             [
                 values.get(&SaveKind::Fortitude).copied().unwrap_or(0),

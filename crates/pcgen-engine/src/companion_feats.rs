@@ -40,7 +40,7 @@ impl Engine {
             .companion_statistics_at_hd(d, selection, Some(hit_dice))?
             .ok_or("Companion statistics unavailable")?;
         let entity = self
-            .pack
+            .pack()
             .entities
             .iter()
             .find(|entity| {
@@ -108,7 +108,7 @@ impl Engine {
 
     pub(crate) fn companion_feat_matches(&self, held: &str, wanted: &str) -> bool {
         held.eq_ignore_ascii_case(wanted)
-            || self.pack.entities.iter().any(|entity| {
+            || self.pack().entities.iter().any(|entity| {
                 entity.category == pcgen_core::EntityCategory::Feat
                     && (entity.id.key.eq_ignore_ascii_case(held)
                         || entity.name.eq_ignore_ascii_case(held))
@@ -168,7 +168,7 @@ impl Engine {
             {
                 let matches = |held: &str, wanted: &AbilityRef| match wanted {
                     AbilityRef::Name(name) => self.companion_feat_matches(held, name),
-                    AbilityRef::Type(kind) => self.pack.entities.iter().any(|entity| {
+                    AbilityRef::Type(kind) => self.pack().entities.iter().any(|entity| {
                         entity.category == pcgen_core::EntityCategory::Feat
                             && self.companion_feat_matches(held, &entity.id.key)
                             && entity
@@ -194,7 +194,7 @@ impl Engine {
                 specs
                     .iter()
                     .filter(|spec| {
-                        self.pack.skills.values().any(|skill| {
+                        self.pack().skills.values().any(|skill| {
                             (if spec.is_type {
                                 skill
                                     .type_tags

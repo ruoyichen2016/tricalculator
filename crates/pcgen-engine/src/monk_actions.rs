@@ -448,7 +448,7 @@ impl Engine {
             .as_ref()
             .ok_or("Save the threatening melee weapon first")?;
         let weapon = self
-            .pack
+            .pack()
             .equipment
             .get(&setup.equipment)
             .ok_or("Unknown threatening weapon")?;
@@ -837,7 +837,7 @@ impl Engine {
         if d.level_in_class("Monk") < level {
             return Err(format!("This selection requires Monk level {level}"));
         }
-        if !self.pack.entities.iter().any(|entity| {
+        if !self.pack().entities.iter().any(|entity| {
             entity.category.is_ability_like() && entity.name.eq_ignore_ascii_case(feat.name())
         }) {
             return Err(format!("{} is absent from the active rules", feat.name()));
@@ -934,7 +934,7 @@ impl Engine {
         let mut weapons = Vec::with_capacity(strikes.len());
         for strike in strikes {
             let weapon = self
-                .pack
+                .pack()
                 .equipment
                 .get(&strike.weapon.equipment)
                 .ok_or("Unknown flurry weapon")?;
@@ -1302,7 +1302,7 @@ impl Engine {
             return Ok(false);
         }
         let definition = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|s| s.name.eq_ignore_ascii_case(spell) || s.id.eq_ignore_ascii_case(spell))

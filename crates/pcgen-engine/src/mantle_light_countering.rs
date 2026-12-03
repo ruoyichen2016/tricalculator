@@ -45,7 +45,7 @@ pub(crate) fn end_source_target(state: &mut ClassPlay, casting: &str, target: &s
 impl Engine {
     fn light_spell_definition(&self, spell: &str) -> Result<(String, bool), String> {
         let definition = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|entry| {

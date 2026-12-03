@@ -206,7 +206,7 @@ impl Engine {
         if !(1..=20).contains(&request.die) {
             return Err("Bardic knowledge requires an actual d20 roll from 1 to 20".into());
         }
-        let level = crate::engine::effective_class_levels(&self.pack, draft)
+        let level = crate::engine::effective_class_levels(self.pack(), draft)
             .iter()
             .find(|l| l.class_id.eq_ignore_ascii_case("Bard"))
             .map_or(0, |l| l.level);
@@ -225,7 +225,7 @@ impl Engine {
             .div_euclid(2);
         // Rank synergy is not based on the skill's final check modifier.
         let history_ranks = if self
-            .pack
+            .pack()
             .skills
             .values()
             .any(|skill| skill.name.eq_ignore_ascii_case("Knowledge (history)"))
@@ -739,7 +739,7 @@ impl Engine {
             return Ok(0);
         }
         let definition = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|s| s.name.eq_ignore_ascii_case(spell) || s.id.eq_ignore_ascii_case(spell))
@@ -844,7 +844,7 @@ impl Engine {
             return Err("Stop the current performance first".into());
         }
         let definition = self
-            .pack
+            .pack()
             .skills
             .values()
             .find(|s| s.name.eq_ignore_ascii_case(skill) || s.id.eq_ignore_ascii_case(skill))
@@ -1148,7 +1148,7 @@ impl Engine {
             return None;
         }
         let def = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|s| s.name.eq_ignore_ascii_case(spell) || s.id.eq_ignore_ascii_case(spell))?;
@@ -2035,7 +2035,7 @@ impl Engine {
             return Err("Use an unused completed non-touch Dispel Magic delivery targeted at this single effect, not a bound creature-wide delivery".into());
         }
         let definition = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|spell| {
@@ -2202,7 +2202,7 @@ impl Engine {
         minimum: f64,
     ) -> Result<bool, String> {
         let mut qualifies = false;
-        for skill in self.pack.skills.values().filter(|skill| {
+        for skill in self.pack().skills.values().filter(|skill| {
             skill.name.eq_ignore_ascii_case("Perform")
                 || skill.name.to_ascii_lowercase().starts_with("perform (")
                 || skill

@@ -88,7 +88,7 @@ impl Engine {
             return Err("Select an unused completed non-touch Dispel Magic delivery".into());
         }
         let definition = self
-            .pack
+            .pack()
             .spells
             .values()
             .find(|spell| {
@@ -285,7 +285,7 @@ impl Engine {
         crate::combat::require_attention(d)?;
         crate::combat::require_confusion_spell_allowed(d)?;
         crate::native_charge::require_ordinary_action(d)?;
-        if crate::dragon_aura::adaptation(&self.pack, d) != Some(DraconicAdaptation::Ventriloquism)
+        if crate::dragon_aura::adaptation(self.pack(), d) != Some(DraconicAdaptation::Ventriloquism)
             || crate::dragon_adaptation::magic_suppressed(&d.class_play, "self")
             || d.class_play.encounter.rage.is_some()
         {

@@ -15,7 +15,7 @@ fn wotc_engine() -> &'static Engine {
 #[test]
 fn rainbow_native_progression_uses_one_casting_track() {
     let engine = wotc_engine();
-    assert_eq!(engine.pack.classes["Warmage"].hit_die, "d6");
+    assert_eq!(engine.pack().classes["Warmage"].hit_die, "d6");
     let mut draft = CharacterDraft {
         race_id: "Human".into(),
         stats: BTreeMap::from([
