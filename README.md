@@ -31,14 +31,14 @@ PCGen-Rust 是围绕统一 Rule IR、`CharacterDraft` / `CharacterSnapshot`
 
 | crate | 作用 |
 |---|---|
-| `pcgen-core` | ID、精确有理数、Rule IR、Advancement、Gestalt、图算法、`EntityCategory`/`ChoiceKind` |
+| `pcgen-core` | ID、精确有理数、Rule IR、确定性结构化 `rules/v2` 指纹、Advancement、Gestalt、图算法、`EntityCategory`/`ChoiceKind` |
 | `pcgen-formula` | 公式解析与求值 |
 | `pcgen-ir` | 源规则编译：RawRecord、PatchOperation、typed lowering 与公式方言转换 |
-| `pcgen-import` | PCGen 文件格式：`.pcc` 图、`.lst` tokenize、`.pcg` 读写 |
-| `pcgen-engine` | `CharacterDraft → Engine → CharacterSnapshot`（领域输入来自 `pcgen-core`，公式使用 `pcgen-formula`） |
-| `pcgen-builder` | 原生存档 envelope、角色仓库、建卡/升级应用服务 |
+| `pcgen-import` | RAW TOML 书籍/Profile 与 PCGen `.pcc`/`.lst`/`.pcg` 编译，版本化 `.gladpack` 快照缓存（`GLADPK02`） |
+| `pcgen-engine` | `CharacterDraft → Engine(Arc<CompiledRulePack>) → CharacterSnapshot`（领域输入来自 `pcgen-core`，数据驱动奖励专长表与 `OnceLock` 资产缓存） |
+| `pcgen-builder` | 原生存档 envelope、角色仓库、建卡/升级应用服务（`create_draft_with_engine` 零整包克隆） |
 | `pcgen-output` | Snapshot text/json 渲染 |
-| `pcgen-cli` | `pcgen` 命令行 |
+| `pcgen-cli` | `pcgen` 命令行（求值与建卡默认使用仓内 RAW TOML `data/profiles/wotc_official.toml`，`--demo` 仅显式启用） |
 | `pcgen-web` | 本地 HTTP API + 简单 Web 页面（axum） |
 
 ## 构建与测试
@@ -148,10 +148,11 @@ python3 scripts/package_release.py --packs rsrd35,srd30 --zip
 
 ## M9 建卡命令（进行中）
 
+求值与建卡命令（`evaluate` / `evaluate-pcg` / `recalculate` / `export` / `create` / `level-up`）默认加载仓内自包含的 RAW TOML Profile（`data/profiles/wotc_official.toml`），可通过 `--rule-profile <名称|路径>` 或 `--pcc <路径>` 切换；2 职业内置示例引擎仅在 `evaluate` / `evaluate-pcg` / `export` 中显式传入 `--demo`（或运行 `demo` 子命令）时使用，绝不静默回退。
+
 ```bash
-# 3.5e 购点建卡，输出 snapshot
+# 使用默认 RAW TOML profile 3.5e 购点建卡，输出 snapshot（或通过 --pcc / --rule-profile 显式指定规则源）
 cargo run -p pcgen-cli -- create \
-  --pcc ../raw/pcgen-master/data/35e/wizards_of_the_coast/rsrd/basics/_rsrd_basics.pcc \
   --name "Hero" --race Human --class Fighter --level 3 --point-buy 25 \
   --stat STR=15 --stat DEX=14 --stat CON=13 --stat INT=12 --stat WIS=10 --stat CHA=8 \
   --skill Climb=4 --ability FEAT=Power Attack --equipment Longsword \

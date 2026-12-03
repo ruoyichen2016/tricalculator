@@ -24,8 +24,8 @@
 ## 2. 数据依赖用例如何标记
 
 项目默认规则集为仓内自包含的模块化 RAW TOML 规则库（`data/books/` +
-`data/profiles/wotc_official.toml`），原 `data/rules/*.rules.json` 已退役。
-`pcgen-web` 全量测试（含 `async_and_curated_security`）、78 个 MinMax 构筑及其结构化断言（`data/cases/minmax-builds.json` + `data/cases/minmax-expectations.json`，由 `minmax_verification` 覆盖）、三大极端案例（`data/cases/`）、`engine_pack_immutability` 与 `class_registry`
+`data/profiles/wotc_official.toml`，快照缓存魔数 `GLADPK02`），原 `data/rules/*.rules.json` 已退役。
+`pcgen-core` 的确定性指纹套件（`fingerprint_stability`，验证零 `{:?}` 结构化编码与 `BonusFeatTrack` 敏感性）、`pcgen-cli` 的规则源与校验套件（`cli_validation`）、`pcgen-web` 全量测试（含 `async_and_curated_security`）、78 个 MinMax 构筑及其结构化断言（`data/cases/minmax-builds.json` + `data/cases/minmax-expectations.json`，由 `minmax_verification` 覆盖）、三大极端案例（`data/cases/`）、`bonus_feat_tables`、`engine_pack_immutability` 与 `class_registry`
 均不再依赖 `../raw/pcgen-master`。
 
 仅少量面向旧版 PCGen `.pcc`/`.lst` 数据包的兼容/等价测试仍依赖外部
@@ -82,10 +82,12 @@ cargo 调用，本地默认 `--offline`，在 `CI` 环境变量存在时联网�
 修改共享施法/豁免/构建逻辑时，至少运行：
 
 ```bash
-cargo test -p pcgen-engine --test build_history --test martial_case \
-  --test incarnum_case --test joker_case --test minmax_verification \
-  --test engine_pack_immutability
+cargo test -p pcgen-core --test fingerprint_stability
+cargo test -p pcgen-engine --test bonus_feat_tables --test build_history \
+  --test martial_case --test incarnum_case --test joker_case \
+  --test minmax_verification --test engine_pack_immutability
 cargo test -p pcgen-engine --test class_registry spell_saves   # 豁免路径一致性
+cargo test -p pcgen-cli --test cli_validation
 cargo test -p pcgen-web --test web_smoke --test async_and_curated_security
 ```
 
