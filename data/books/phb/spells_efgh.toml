@@ -64,7 +64,7 @@ school = "Necromancy"
 class_levels = { Sorcerer = 4, Wizard = 4 }
 summary = "Ranged touch ray of negative energy inflicts 1d4 negative levels for 1 hour/level (max 15 hours; no save) or grants undead 1d4 x 5 temporary HP for 1 hour."
 page = 226
-profile = { verbal = true, somatic = true, material_or_focus = false, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "close", duration = "Instantaneous", instantaneous = true, discharged = false, ranged_touch = true, hit_point_damage = false, variable_numeric_effect = true, targets_creatures = true, impact = { kind = "enervation", critical_multiplier = 1 }, defense = { save = "none", on_save = "none", harmless = false, spell_resistance = true } }
+profile = { verbal = true, somatic = true, material_or_focus = false, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "close", duration = "Instantaneous", instantaneous = true, discharged = false, ranged_touch = true, hit_point_damage = false, variable_numeric_effect = true, targets_creatures = true, impact = { kind = "enervation", critical_multiplier = 1 }, defense = { save = "none", on_save = "none", harmless = false, spell_resistance = true }, damage_kind = { kind = "negative_energy" } }
 
 [[spells]]
 id = "Enlarge Person"
@@ -74,7 +74,7 @@ class_levels = { Sorcerer = 1, Wizard = 1 }
 domains = ["Strength"]
 summary = "Increases one humanoid creature's size by one category (+2 size Str, -2 size Dex, -1 attack/AC, larger weapon damage and reach) for 1 min./level."
 page = 226
-profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "full_round", range = "close", duration = "1 minute/level (D)", instantaneous = false, discharged = false, targets_creatures = true, defense = { save = "fortitude", on_save = "negates", harmless = false, spell_resistance = true } }
+profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "full_round", range = "close", duration = "1 minute/level", instantaneous = false, discharged = false, targets_creatures = true, defense = { save = "fortitude", on_save = "negates", harmless = false, spell_resistance = true }, harmless_or_willing = false, hit_point_damage = false, variable_numeric_effect = false, targeting = { living_only = false, allied_only = false, creature_types = ["humanoid"], choices = [], requires_willing = false } }
 
 [[spells]]
 id = "Entangle"
@@ -201,7 +201,7 @@ school = "Necromancy"
 class_levels = { Sorcerer = 2, Wizard = 2 }
 summary = "Grants 1d10 + 1/caster level (max +10) temporary hit points for 1 hour/level or until discharged."
 page = 229
-profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "personal", duration = "1 hour/level or until discharged", instantaneous = false, discharged = true, spellguard_defensive = true, harmless_or_willing = true, targets_creatures = true, variable_numeric_effect = true, defense = { save = "none", on_save = "none", harmless = false, spell_resistance = false } }
+profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "personal", duration = "1 hour/level or until discharged", instantaneous = false, discharged = true, spellguard_defensive = true, harmless_or_willing = true, targets_creatures = true, variable_numeric_effect = true, defense = { save = "none", on_save = "none", harmless = false, spell_resistance = false }, hit_point_damage = false, targeting = { living_only = false, allied_only = false, creature_types = [], choices = [], requires_willing = true } }
 
 [[spells]]
 id = "False Vision"
@@ -325,7 +325,7 @@ descriptors = ["Fire"]
 class_levels = { Sorcerer = 3, Wizard = 3 }
 summary = "20-ft.-radius spread deals 1d6 fire damage per caster level (maximum 10d6), Reflex half."
 page = 231
-profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "long", duration = "Instantaneous", instantaneous = true, discharged = false, energy = "fire", damage_kind = { kind = "energy", energy = "fire" }, hit_point_damage = true, variable_numeric_effect = true, widenable = true, damage = { dice = "min(CASTERLEVEL, 10)", die_sides = 6, flat = "0", packets = "1", area = true }, defense = { save = "reflex", on_save = "half", harmless = false, spell_resistance = true } }
+profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "long", duration = "Instantaneous", instantaneous = true, discharged = false, energy = "fire", damage_kind = { kind = "energy", energy = "fire" }, hit_point_damage = true, variable_numeric_effect = true, widenable = true, damage = { dice = "min(CASTERLEVEL,10)", die_sides = 6, flat = "0", packets = "1", area = true }, defense = { save = "reflex", on_save = "half", harmless = false, spell_resistance = true }, targets_creatures = false, harmless_or_willing = false }
 
 [[spells]]
 id = "Flame Arrow"
@@ -524,7 +524,7 @@ school = "Necromancy"
 class_levels = { Sorcerer = 2, Wizard = 2 }
 summary = "Paralyzes one touched living humanoid for 1d6+2 rounds (Fortitude negates) and causes the victim to emit a 10-ft.-radius carrion stench (Fortitude negates or sickened for 1d6+2 rounds)."
 page = 235
-profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "touch", duration = "1d6+2 rounds", instantaneous = false, discharged = false, variable_numeric_effect = true, targets_creatures = true, impact = { kind = "ghoul", radius_feet = 10 }, defense = { save = "fortitude", on_save = "negates", harmless = false, spell_resistance = true } }
+profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "touch", duration = "1d6+2 rounds", instantaneous = false, discharged = false, variable_numeric_effect = true, targets_creatures = true, impact = { kind = "ghoul", radius_feet = 10 }, defense = { save = "fortitude", on_save = "negates", harmless = false, spell_resistance = true }, hit_point_damage = false, affects_objects = false, targeting = { living_only = true, allied_only = false, creature_types = ["humanoid"], choices = [] } }
 
 [[spells]]
 id = "Giant Vermin"
@@ -866,7 +866,7 @@ class_levels = { Cleric = 6, Druid = 7 }
 domains = ["Healing"]
 summary = "Cures 10 HP per caster level (max 150 at CL 15) and immediately removes ability damage, blinded, confused, dazed, dazzled, deafened, diseased, exhausted, fatigued, feebleminded, insanity, nauseated, poisoned, sickened, and stunned; damages undead as Harm."
 page = 239
-profile = { verbal = true, somatic = true, material_or_focus = false, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "touch", duration = "Instantaneous", instantaneous = true, discharged = false, spellguard_defensive = true, harmless_or_willing = true, targets_creatures = true, impact = { kind = "heal" }, defense = { save = "will", on_save = "negates", harmless = true, spell_resistance = true } }
+profile = { verbal = true, somatic = true, material_or_focus = false, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "touch", duration = "Instantaneous", instantaneous = true, discharged = false, spellguard_defensive = true, harmless_or_willing = true, targets_creatures = true, impact = { kind = "heal" }, defense = { save = "will", on_save = "negates", harmless = true, spell_resistance = true }, targeting = { living_only = false, allied_only = false, creature_types = [], choices = [], requires_willing = false } }
 
 [[spells]]
 id = "Heal Mount"

@@ -156,9 +156,17 @@ page = 95
 id = "Dead Eye"
 name = "Dead Eye"
 feat_types = ["General", "Fighter"]
-requirements = [{ stat = { stat = "DEX", min = 17 } }, { total_bab = { min = 1 } }, { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Point Blank Shot" }, { kind = "name", value = "Weapon Focus" }], excluded = [], min_count = 2 } }]
 summary = "Errata p. 95 (BAB +1): Add your Dexterity bonus to damage rolls with ranged weapons in which you have Weapon Focus against targets within 30 ft. (does not apply vs. creatures immune to critical hits)."
 page = 95
+requirements = [
+  { stat = { stat = "DEX", min = 17 } },
+  { total_bab = { min = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Point Blank Shot" }], excluded = [], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Weapon Focus" }], excluded = [], min_count = 1 } },
+]
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "DeadEyeDexToRangedDamage30Ft", expression = "1" }, source = { source = "dc_w9", rule_id = "35e:dc_w9:feat:dead_eye:deadeyedextorangeddamage30ft", reason = "Dragon Compendium p. 95" } },
+]
 
 [[feats]]
 id = "Deceptive Dodge"

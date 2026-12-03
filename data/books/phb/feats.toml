@@ -8,86 +8,82 @@ format = "gladius.module"
 id = "Empower Spell"
 name = "Empower Spell"
 feat_types = ["Metamagic", "Wizard"]
-spell_rule = "empower"
-metamagic_cost = { slot_increase = 2, casting_only = false }
 summary = "All variable, numeric effects of an empowered spell are increased by one-half (+2 spell slot levels). Saving throws and opposed rolls are unaffected."
 page = 93
+spell_rule = "empower"
+metamagic_cost = { slot_increase = 2, casting_only = false }
 
 [[feats]]
 id = "Enlarge Spell"
 name = "Enlarge Spell"
 feat_types = ["Metamagic", "Wizard"]
-spell_rule = "enlarge"
-metamagic_cost = { slot_increase = 1, casting_only = false }
 summary = "Double the range of a spell with Close, Medium, or Long range (+1 spell slot level). Spells whose ranges are not defined by distance are unaffected."
 page = 94
+spell_rule = "enlarge"
+metamagic_cost = { slot_increase = 1, casting_only = false }
 
 [[feats]]
 id = "Extend Spell"
 name = "Extend Spell"
 feat_types = ["Metamagic", "Wizard"]
-spell_rule = "extend"
-metamagic_cost = { slot_increase = 1, casting_only = false }
 summary = "An extended spell lasts twice as long as normal (+1 spell slot level). Spells with concentration, instantaneous, or permanent duration are unaffected."
 page = 94
+spell_rule = "extend"
+metamagic_cost = { slot_increase = 1, casting_only = false }
 
 [[feats]]
 id = "Heighten Spell"
 name = "Heighten Spell"
 feat_types = ["Metamagic", "Wizard"]
-spell_rule = "heighten"
-metamagic_cost = { slot_increase = 0, casting_only = false }
 summary = "Cast a spell at a higher effective spell level (up to 9th), increasing save DCs and level-dependent effects; uses a spell slot of the heightened level."
 page = 95
+spell_rule = "heighten"
+metamagic_cost = { slot_increase = 0, casting_only = false }
 
 [[feats]]
 id = "Maximize Spell"
 name = "Maximize Spell"
 feat_types = ["Metamagic", "Wizard"]
-spell_rule = "maximize"
-metamagic_cost = { slot_increase = 3, casting_only = false }
 summary = "All variable, numeric effects of a maximized spell are maximized (+3 spell slot levels). If also empowered, gain maximum result plus half the normally rolled result."
 page = 97
+spell_rule = "maximize"
+metamagic_cost = { slot_increase = 3, casting_only = false }
 
 [[feats]]
 id = "Quicken Spell"
 name = "Quicken Spell"
 feat_types = ["Metamagic", "Wizard"]
-spell_rule = "quicken"
-metamagic_cost = { slot_increase = 4, casting_only = true }
 summary = "Cast a quickened spell as a swift action without provoking AoO (+4 spell slot levels; max 1/round; cannot apply to spontaneous spells or spells with casting time >1 full round)."
 page = 98
+spell_rule = "quicken"
+metamagic_cost = { slot_increase = 4, casting_only = true }
 
 [[feats]]
 id = "Silent Spell"
 name = "Silent Spell"
 feat_types = ["Metamagic", "Wizard"]
-spell_rule = "silent"
-metamagic_cost = { slot_increase = 1, casting_only = true }
 summary = "Cast a spell without verbal components (+1 spell slot level; Bard spells cannot be enhanced by Silent Spell)."
 page = 100
+spell_rule = "silent"
+metamagic_cost = { slot_increase = 1, casting_only = true }
 
 [[feats]]
 id = "Still Spell"
 name = "Still Spell"
 feat_types = ["Metamagic", "Wizard"]
-spell_rule = "still"
-metamagic_cost = { slot_increase = 1, casting_only = true }
 summary = "Cast a spell without somatic components (+1 spell slot level)."
 page = 101
+spell_rule = "still"
+metamagic_cost = { slot_increase = 1, casting_only = true }
 
 [[feats]]
 id = "Widen Spell"
 name = "Widen Spell"
 feat_types = ["Metamagic", "Wizard"]
-spell_rule = "widen"
-metamagic_cost = { slot_increase = 3, casting_only = false }
 summary = "Double all numeric area measurements of a burst, emanation, line, or spread spell (+3 spell slot levels)."
 page = 102
-
-# ==============================================================================
-# Item Creation Feats (8)
-# ==============================================================================
+spell_rule = "widen"
+metamagic_cost = { slot_increase = 3, casting_only = false }
 
 [[feats]]
 id = "Brew Potion"
@@ -517,6 +513,9 @@ feat_types = ["General", "Fighter"]
 requirements = [
   { stat = { stat = "STR", min = 13 } },
 ]
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "PowerAttackMax", expression = "BAB" }, source = { source = "PHB p.98", reason = "Power Attack maximum attack penalty" } },
+]
 summary = "Subtract up to BAB from melee attack rolls for +1 damage per -1 (+2 damage per -1 with two-handed weapons; +0 with light weapons)."
 page = 98
 supersedes = ["phb_30e:feat:Power Attack"]
@@ -847,11 +846,11 @@ page = 89
 id = "Augment Summoning"
 name = "Augment Summoning"
 feat_types = ["General"]
+summary = "Each creature you conjure with any summon spell gains a +4 enhancement bonus to Strength and Constitution for the spell's duration (requires Spell Focus (Conjuration))."
+page = 89
 requirements = [
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Spell Focus" }], excluded = [], min_count = 1 } },
 ]
-summary = "Each creature you conjure with any summon spell gains a +4 enhancement bonus to Strength and Constitution for the spell's duration (requires Spell Focus (Conjuration))."
-page = 89
 
 [[feats]]
 id = "Combat Casting"
@@ -922,17 +921,11 @@ id = "Extra Turning"
 name = "Extra Turning"
 feat_types = ["General"]
 repeatable = true
-requirements = [
-  { any = [
-    { special_ability = { prefixes = ["Turn undead", "Rebuke undead", "Turn or rebuke"], min_count = 1 } },
-    { class_requirement = { specs = [
-      { kind = "class", value = { class_id = "Cleric", min_level = 1 } },
-      { kind = "class", value = { class_id = "Paladin", min_level = 4 } },
-    ], min_count = 1 } },
-  ] },
-]
 summary = "Gain four additional daily uses of each turning or rebuking ability (stacks if taken multiple times; TurnTimesBase modifier omitted pending Cleric/Paladin TurnTimesBase definition in classes)."
 page = 94
+requirements = [
+  { any = [{ special_ability = { prefixes = ["Turn undead", "Rebuke undead", "Turn or rebuke"], min_count = 1 } }, { class_requirement = { specs = [{ kind = "class", value = { class_id = "Cleric", min_level = 1 } }, { kind = "class", value = { class_id = "Paladin", min_level = 4 } }], min_count = 1 } }] },
+]
 
 [[feats]]
 id = "Great Fortitude"
@@ -952,6 +945,9 @@ repeatable = true
 choice = { category = "SCHOOLS", types = ["SpellFocus"] }
 requirements = [
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Spell Focus" }], excluded = [], min_count = 1 } },
+]
+effects = [
+  { phase = "feat", action = { action = "modify_formula", target = "DC.SCHOOL.%LIST", expression = "1", source = { source = "PHB p.94", reason = "Greater Spell Focus +1 DC for chosen school" } }, source = { source = "PHB p.94", reason = "Greater Spell Focus" } },
 ]
 summary = "+1 bonus to Difficulty Class for all saving throws against spells from one chosen school for which you have Spell Focus (stacks with Spell Focus for +2 total; repeatable for different schools)."
 page = 94
@@ -1007,11 +1003,12 @@ page = 96
 id = "Iron Will"
 name = "Iron Will"
 feat_types = ["General"]
-effects = [
-  { phase = "feat", action = { action = "modify", modifier = { target = "SAVE.Will", operation = "add", value = { numerator = 2, denominator = 1 }, source = { source = "PHB", reason = "Iron Will" } } }, source = { source = "PHB", reason = "Iron Will" } },
-]
 summary = "+2 bonus on all Will saving throws."
 page = 97
+effects = [
+  { phase = "feat", action = { action = "modify", modifier = { target = "SAVE.Will", operation = "add", value = { numerator = 2, denominator = 1 }, source = { source = "PHB", reason = "Iron Will" } } }, source = { source = "PHB", reason = "Iron Will" } },
+  { phase = "feat", source = { source = "Revised SRD, Iron Will", line = 74, rule_id = "35e:rsrd:feat:iron_will", reason = "Will save bonus" }, action = { action = "modify_formula", target = "SAVE.Will", expression = "2", source = { source = "Revised SRD, Iron Will", line = 74, rule_id = "35e:rsrd:feat:iron_will", reason = "Will save bonus" } } },
+]
 
 [[feats]]
 id = "Leadership"
@@ -1057,15 +1054,11 @@ page = 97
 id = "Natural Spell"
 name = "Natural Spell"
 feat_types = ["General"]
-requirements = [
-  { stat = { stat = "WIS", min = 13 } },
-  { any = [
-    { special_ability = { prefixes = ["Wild Shape"], min_count = 1 } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Druid", min_level = 5 } }], min_count = 1 } },
-  ] },
-]
 summary = "Complete verbal and somatic components and use material/focus items melded into Wild Shape form."
 page = 98
+requirements = [
+  { stat = { stat = "WIS", min = 13 } },
+]
 
 [[feats]]
 id = "Negotiator"
@@ -1150,6 +1143,9 @@ name = "Spell Focus"
 feat_types = ["General"]
 repeatable = true
 choice = { category = "SCHOOLS", types = ["ALL"] }
+effects = [
+  { phase = "feat", action = { action = "modify_formula", target = "DC.SCHOOL.%LIST", expression = "1", source = { source = "PHB p.100", reason = "Spell Focus +1 DC for chosen school" } }, source = { source = "PHB p.100", reason = "Spell Focus" } },
+]
 summary = "+1 to Difficulty Class for all saving throws against spells from one chosen school of magic (repeatable for different schools)."
 page = 100
 
@@ -1222,3 +1218,60 @@ name = "Track"
 feat_types = ["General"]
 summary = "Use Survival checks to find and follow tracks across terrain (Ranger bonus feat at 1st level)."
 page = 101
+
+[[feats]]
+id = "Archery Combat Style"
+name = "Archery Combat Style"
+feat_types = ["SpecialAbility"]
+summary = "Ranger Combat Style (Archery): grants Rapid Shot (L2), Manyshot (L6), and Improved Precise Shot (L11) in light or no armor."
+page = 48
+
+[[feats]]
+id = "Two-Weapon Fighting Combat Style"
+name = "Two-Weapon Fighting Combat Style"
+feat_types = ["SpecialAbility"]
+summary = "Ranger Combat Style (Two-Weapon Combat): grants Two-Weapon Fighting (L2), Improved Two-Weapon Fighting (L6), and Greater Two-Weapon Fighting (L11) in light or no armor."
+page = 48
+
+[[feats]]
+id = "rogue_special_ability_~_improved_evasion"
+name = "Rogue Special Ability ~ Improved Evasion"
+feat_types = ["RogueSpecialAbility"]
+summary = "Rogue Special Ability: on a failed Reflex save against half-damage effects, take only half damage (no damage on a successful save)."
+page = 50
+
+[[feats]]
+id = "rogue_special_ability_~_skill_mastery"
+name = "Rogue Special Ability ~ Skill Mastery"
+feat_types = ["RogueSpecialAbility"]
+repeatable = true
+summary = "Rogue Special Ability: choose 3 + Intelligence modifier skills; you may take 10 on them even when stress and distractions would normally prevent it (repeatable)."
+page = 51
+
+[[feats]]
+id = "rogue_special_ability_~_slippery_mind"
+name = "Rogue Special Ability ~ Slippery Mind"
+feat_types = ["RogueSpecialAbility"]
+summary = "Rogue Special Ability: if affected by an enchantment spell or effect and fail your save, attempt it again 1 round later at the same DC."
+page = 51
+
+[[feats]]
+id = "rogue_special_ability_~_crippling_strike"
+name = "Rogue Special Ability ~ Crippling Strike"
+feat_types = ["RogueSpecialAbility"]
+summary = "Rogue Special Ability: opponents damaged by your sneak attack also take 2 points of Strength damage."
+page = 50
+
+[[feats]]
+id = "rogue_special_ability_~_defensive_roll"
+name = "Rogue Special Ability ~ Defensive Roll"
+feat_types = ["RogueSpecialAbility"]
+summary = "Rogue Special Ability (1/day): make a Reflex save (DC = damage dealt) to take half damage from an attack that would reduce you to 0 or fewer HP."
+page = 50
+
+[[feats]]
+id = "rogue_special_ability_~_opportunist"
+name = "Rogue Special Ability ~ Opportunist"
+feat_types = ["RogueSpecialAbility"]
+summary = "Rogue Special Ability (1/round): make an attack of opportunity against an opponent who has just been struck for damage in melee by another character."
+page = 50

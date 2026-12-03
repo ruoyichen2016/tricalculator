@@ -499,38 +499,32 @@ fortitude = "good"
 reflex = "poor"
 will = "poor"
 skill_points = 4
-class_skills = [
-  "Climb",
-  "TYPE.Craft",
-  "Handle Animal",
-  "Intimidate",
-  "Jump",
-  "Listen",
-  "Ride",
-  "Sense Motive",
-  "Survival",
-  "Swim",
-]
+class_skills = ["Climb", "TYPE.Craft", "Handle Animal", "Intimidate", "Jump", "Listen", "Ride", "Sense Motive", "Survival", "Swim"]
 page = 31
 requirements = [
-  { total_bab = { min = 7 } },
-  { skill_ranks = { specs = [{ name = "Craft", is_type = true, min_ranks = 5 }, { name = "Intimidate", is_type = false, min_ranks = 5 }, { name = "Sense Motive", is_type = false, min_ranks = 2 }], min_count = 3 } },
+  { total_bab = { min = 5 } },
+  { skill_ranks = { specs = [{ name = "Intimidate", is_type = false, min_ranks = 4 }, { name = "Survival", is_type = false, min_ranks = 5 }], min_count = 2 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Endurance" }], excluded = [], min_count = 1 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Iron Will" }], excluded = [], min_count = 1 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "type", value = "Lodge" }], excluded = [], min_count = 1 } },
-  { special_ability = { prefixes = ["Rage"], min_count = 1 } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "RunescarredBerserkerMaxRunescars", expression = "7" }, source = { source = "ue_w9", rule_id = "35e:ue_w9:class:runescarred_berserker:runescarredberserkermaxrunescars", reason = "Unapproachable East p. 31" } },
+  { phase = "class", action = { action = "define_variable", name = "RunescarredBerserkerMaxSpellLevel", expression = "min(5,floor((ClassLevel_runescarred_20berserker+1)/2))" }, source = { source = "ue_w9", rule_id = "35e:ue_w9:class:runescarred_berserker:runescarredberserkermaxspelllevel", reason = "Unapproachable East p. 31" } },
+  { phase = "class", action = { action = "define_variable", name = "RunescarredBerserkerExtraRageUses", expression = "floor((ClassLevel_runescarred_20berserker+1)/3)" }, source = { source = "ue_w9", rule_id = "35e:ue_w9:class:runescarred_berserker:runescarredberserkerextrarageuses", reason = "Unapproachable East p. 31" } },
+  { phase = "class", action = { action = "define_variable", name = "RunescarredBerserkerDRCold", expression = "if(ClassLevel_runescarred_20berserker>=9,3,if(ClassLevel_runescarred_20berserker>=6,2,if(ClassLevel_runescarred_20berserker>=3,1,0)))" }, source = { source = "ue_w9", rule_id = "35e:ue_w9:class:runescarred_berserker:runescarredberserkerdrcold", reason = "Unapproachable East p. 31" } },
+  { phase = "class", action = { action = "define_variable", name = "RunescarredBerserkerRitualScarBonus", expression = "floor((ClassLevel_runescarred_20berserker+2)/4)" }, source = { source = "ue_w9", rule_id = "35e:ue_w9:class:runescarred_berserker:runescarredberserkerritualscarbonus", reason = "Unapproachable East p. 31" } },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no new weapon, armor, or shield proficiencies (entry requires Rashemen region or Knowledge [Local: Rashemen] 2 ranks, Craft [Scarring] 5 ranks, Survivor or lodge initiation, Rage, and Berserker Lodge feat)." },
-  { level = 1, name = "Scribe Runescar (1st–5th)", summary = "Sp: Carve up to 7 dormant divine runescars onto your own skin (2 chest, 2 upper arms, 2 backs of hands, 1 face) from known Runescarred Berserker spells (Wis 10 + lvl required; 1 hr, 5 gp x spell lvl x CL + 1/25th XP, deals 1d6 dmg/spell lvl when carved; standard action touch activates on self/held gear only, immune to dispel)." },
-  { level = 2, name = "Extra Rage (+1/day)", summary = "Ex: Gain +1 daily use of Barbarian Rage (+2/day at 5th, +3/day at 9th)." },
-  { level = 3, name = "Ritual Scarring +1 & 2nd-Level Runescars", summary = "Ex: Scarred hide grants +1 natural armor bonus to AC (+2 at 6th, +3 at 9th); unlock 2nd-level Runescars." },
-  { level = 4, name = "Spawn of the Frost & Damage Reduction 1/—", summary = "Su/Ex: Gain Resistance to Cold 5 and DR 1/— (rises to DR 2/— at 7th and DR 3/— at 10th; overlaps with other class DR)." },
-  { level = 5, name = "Extra Rage (+2/day) & 3rd-Level Runescars", summary = "Gain a second extra daily Rage and unlock 3rd-level Runescars." },
-  { level = 6, name = "Ritual Scarring +2", summary = "Natural armor bonus from Ritual Scarring increases to +2." },
-  { level = 7, name = "Damage Reduction 2/— & 4th-Level Runescars", summary = "DR increases to 2/— and 4th-level Runescars unlock." },
-  { level = 8, name = "Greater Rage", summary = "Ex: Rage bonuses upgrade to +6 Str, +6 Con, and +3 morale bonus on Will saves (-2 AC)." },
-  { level = 9, name = "Extra Rage (+3/day), Ritual Scarring +3 & 5th-Level Runescars", summary = "Gain a third extra daily Rage, +3 Ritual Scarring natural armor, and 5th-level Runescars." },
-  { level = 10, name = "Damage Reduction 3/—", summary = "DR increases to 3/—." },
+  { level = 1, name = "Runescarred Berserker 1: Runescarred Berserker Max Runescars, Runescarred Berserker Max Spell Level, Runescarred Berserker Extra Rage Uses, Runescarred Berserker DRCold, Runescarred Berserker Ritual Scar Bonus", summary = "Unapproachable East p. 31, level 1: RunescarredBerserkerMaxRunescars = 7; RunescarredBerserkerMaxSpellLevel = min(5,floor((1+1)/2)); RunescarredBerserkerExtraRageUses = floor((1+1)/3); RunescarredBerserkerDRCold = if(1>=9,3,if(1>=6,2,if(1>=3,1,0))); RunescarredBerserkerRitualScarBonus = floor((1+2)/4).", qualification = "partial", execution = "partial", note = "Boundary: Runescar spell choices, crafting rituals and costs, rage activation, regional eligibility and the requested DRCold variable require explicit campaign and encounter context." },
+  { level = 2, name = "Runescarred Berserker 2: Runescarred Berserker Max Runescars, Runescarred Berserker Max Spell Level, Runescarred Berserker Extra Rage Uses, Runescarred Berserker DRCold, Runescarred Berserker Ritual Scar Bonus", summary = "Unapproachable East p. 31, level 2: RunescarredBerserkerMaxRunescars = 7; RunescarredBerserkerMaxSpellLevel = min(5,floor((2+1)/2)); RunescarredBerserkerExtraRageUses = floor((2+1)/3); RunescarredBerserkerDRCold = if(2>=9,3,if(2>=6,2,if(2>=3,1,0))); RunescarredBerserkerRitualScarBonus = floor((2+2)/4).", qualification = "partial", execution = "partial", note = "Boundary: Runescar spell choices, crafting rituals and costs, rage activation, regional eligibility and the requested DRCold variable require explicit campaign and encounter context." },
+  { level = 3, name = "Runescarred Berserker 3: Runescarred Berserker Max Runescars, Runescarred Berserker Max Spell Level, Runescarred Berserker Extra Rage Uses, Runescarred Berserker DRCold, Runescarred Berserker Ritual Scar Bonus", summary = "Unapproachable East p. 31, level 3: RunescarredBerserkerMaxRunescars = 7; RunescarredBerserkerMaxSpellLevel = min(5,floor((3+1)/2)); RunescarredBerserkerExtraRageUses = floor((3+1)/3); RunescarredBerserkerDRCold = if(3>=9,3,if(3>=6,2,if(3>=3,1,0))); RunescarredBerserkerRitualScarBonus = floor((3+2)/4).", qualification = "partial", execution = "partial", note = "Boundary: Runescar spell choices, crafting rituals and costs, rage activation, regional eligibility and the requested DRCold variable require explicit campaign and encounter context." },
+  { level = 4, name = "Runescarred Berserker 4: Runescarred Berserker Max Runescars, Runescarred Berserker Max Spell Level, Runescarred Berserker Extra Rage Uses, Runescarred Berserker DRCold, Runescarred Berserker Ritual Scar Bonus", summary = "Unapproachable East p. 31, level 4: RunescarredBerserkerMaxRunescars = 7; RunescarredBerserkerMaxSpellLevel = min(5,floor((4+1)/2)); RunescarredBerserkerExtraRageUses = floor((4+1)/3); RunescarredBerserkerDRCold = if(4>=9,3,if(4>=6,2,if(4>=3,1,0))); RunescarredBerserkerRitualScarBonus = floor((4+2)/4).", qualification = "partial", execution = "partial", note = "Boundary: Runescar spell choices, crafting rituals and costs, rage activation, regional eligibility and the requested DRCold variable require explicit campaign and encounter context." },
+  { level = 5, name = "Runescarred Berserker 5: Runescarred Berserker Max Runescars, Runescarred Berserker Max Spell Level, Runescarred Berserker Extra Rage Uses, Runescarred Berserker DRCold, Runescarred Berserker Ritual Scar Bonus", summary = "Unapproachable East p. 31, level 5: RunescarredBerserkerMaxRunescars = 7; RunescarredBerserkerMaxSpellLevel = min(5,floor((5+1)/2)); RunescarredBerserkerExtraRageUses = floor((5+1)/3); RunescarredBerserkerDRCold = if(5>=9,3,if(5>=6,2,if(5>=3,1,0))); RunescarredBerserkerRitualScarBonus = floor((5+2)/4).", qualification = "partial", execution = "partial", note = "Boundary: Runescar spell choices, crafting rituals and costs, rage activation, regional eligibility and the requested DRCold variable require explicit campaign and encounter context." },
+  { level = 6, name = "Runescarred Berserker 6: Runescarred Berserker Max Runescars, Runescarred Berserker Max Spell Level, Runescarred Berserker Extra Rage Uses, Runescarred Berserker DRCold, Runescarred Berserker Ritual Scar Bonus", summary = "Unapproachable East p. 31, level 6: RunescarredBerserkerMaxRunescars = 7; RunescarredBerserkerMaxSpellLevel = min(5,floor((6+1)/2)); RunescarredBerserkerExtraRageUses = floor((6+1)/3); RunescarredBerserkerDRCold = if(6>=9,3,if(6>=6,2,if(6>=3,1,0))); RunescarredBerserkerRitualScarBonus = floor((6+2)/4).", qualification = "partial", execution = "partial", note = "Boundary: Runescar spell choices, crafting rituals and costs, rage activation, regional eligibility and the requested DRCold variable require explicit campaign and encounter context." },
+  { level = 7, name = "Runescarred Berserker 7: Runescarred Berserker Max Runescars, Runescarred Berserker Max Spell Level, Runescarred Berserker Extra Rage Uses, Runescarred Berserker DRCold, Runescarred Berserker Ritual Scar Bonus", summary = "Unapproachable East p. 31, level 7: RunescarredBerserkerMaxRunescars = 7; RunescarredBerserkerMaxSpellLevel = min(5,floor((7+1)/2)); RunescarredBerserkerExtraRageUses = floor((7+1)/3); RunescarredBerserkerDRCold = if(7>=9,3,if(7>=6,2,if(7>=3,1,0))); RunescarredBerserkerRitualScarBonus = floor((7+2)/4).", qualification = "partial", execution = "partial", note = "Boundary: Runescar spell choices, crafting rituals and costs, rage activation, regional eligibility and the requested DRCold variable require explicit campaign and encounter context." },
+  { level = 8, name = "Runescarred Berserker 8: Runescarred Berserker Max Runescars, Runescarred Berserker Max Spell Level, Runescarred Berserker Extra Rage Uses, Runescarred Berserker DRCold, Runescarred Berserker Ritual Scar Bonus", summary = "Unapproachable East p. 31, level 8: RunescarredBerserkerMaxRunescars = 7; RunescarredBerserkerMaxSpellLevel = min(5,floor((8+1)/2)); RunescarredBerserkerExtraRageUses = floor((8+1)/3); RunescarredBerserkerDRCold = if(8>=9,3,if(8>=6,2,if(8>=3,1,0))); RunescarredBerserkerRitualScarBonus = floor((8+2)/4).", qualification = "partial", execution = "partial", note = "Boundary: Runescar spell choices, crafting rituals and costs, rage activation, regional eligibility and the requested DRCold variable require explicit campaign and encounter context." },
+  { level = 9, name = "Runescarred Berserker 9: Runescarred Berserker Max Runescars, Runescarred Berserker Max Spell Level, Runescarred Berserker Extra Rage Uses, Runescarred Berserker DRCold, Runescarred Berserker Ritual Scar Bonus", summary = "Unapproachable East p. 31, level 9: RunescarredBerserkerMaxRunescars = 7; RunescarredBerserkerMaxSpellLevel = min(5,floor((9+1)/2)); RunescarredBerserkerExtraRageUses = floor((9+1)/3); RunescarredBerserkerDRCold = if(9>=9,3,if(9>=6,2,if(9>=3,1,0))); RunescarredBerserkerRitualScarBonus = floor((9+2)/4).", qualification = "partial", execution = "partial", note = "Boundary: Runescar spell choices, crafting rituals and costs, rage activation, regional eligibility and the requested DRCold variable require explicit campaign and encounter context." },
+  { level = 10, name = "Runescarred Berserker 10: Runescarred Berserker Max Runescars, Runescarred Berserker Max Spell Level, Runescarred Berserker Extra Rage Uses, Runescarred Berserker DRCold, Runescarred Berserker Ritual Scar Bonus", summary = "Unapproachable East p. 31, level 10: RunescarredBerserkerMaxRunescars = 7; RunescarredBerserkerMaxSpellLevel = min(5,floor((10+1)/2)); RunescarredBerserkerExtraRageUses = floor((10+1)/3); RunescarredBerserkerDRCold = if(10>=9,3,if(10>=6,2,if(10>=3,1,0))); RunescarredBerserkerRitualScarBonus = floor((10+2)/4).", qualification = "partial", execution = "partial", note = "Boundary: Runescar spell choices, crafting rituals and costs, rage activation, regional eligibility and the requested DRCold variable require explicit campaign and encounter context." },
 ]
 [classes.casting]
 ability = "WIS"
@@ -562,6 +556,13 @@ known = [
 ]
 [classes.magic]
 first_spell_level = 1
+feature_values = [
+  { at_level = 1, name = "RunescarredBerserkerMaxRunescars", values = { value = "7" } },
+  { at_level = 1, name = "RunescarredBerserkerMaxSpellLevel", values = { value = "min(5,floor((CLASSLEVEL+1)/2))" } },
+  { at_level = 1, name = "RunescarredBerserkerExtraRageUses", values = { value = "floor((CLASSLEVEL+1)/3)" } },
+  { at_level = 1, name = "RunescarredBerserkerDRCold", values = { value = "if(CLASSLEVEL>=9,3,if(CLASSLEVEL>=6,2,if(CLASSLEVEL>=3,1,0)))" } },
+  { at_level = 1, name = "RunescarredBerserkerRitualScarBonus", values = { value = "floor((CLASSLEVEL+2)/4)" } },
+]
 
 [[classes]]
 id = "Shou Disciple"
@@ -689,41 +690,29 @@ fortitude = "poor"
 reflex = "good"
 will = "poor"
 skill_points = 4
-class_skills = [
-  "Appraise",
-  "Balance",
-  "Bluff",
-  "Climb",
-  "TYPE.Craft",
-  "Disguise",
-  "Escape Artist",
-  "Hide",
-  "Jump",
-  "Listen",
-  "Move Silently",
-  "Open Lock",
-  "TYPE.Profession",
-  "Search",
-  "Sleight of Hand",
-  "Spot",
-  "Tumble",
-  "Use Magic Device",
-  "Use Rope",
-]
+class_skills = ["Appraise", "Balance", "Bluff", "Climb", "TYPE.Craft", "Disguise", "Escape Artist", "Hide", "Jump", "Listen", "Move Silently", "Open Lock", "TYPE.Profession", "Search", "Sleight of Hand", "Spot", "Tumble", "Use Magic Device", "Use Rope"]
 page = 36
 requirements = [
-  { alignment = { allowed = ["LN", "LE", "TN", "NE", "CN", "CE"] } },
   { skill_ranks = { specs = [{ name = "Hide", is_type = false, min_ranks = 10 }, { name = "Move Silently", is_type = false, min_ranks = 10 }], min_count = 2 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Blind-Fight" }, { kind = "name", value = "Dodge" }, { kind = "name", value = "Mobility" }, { kind = "name", value = "Spring Attack" }], excluded = [], min_count = 4 } },
 ]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "ShadowlordShadowBlurPercent", expression = "if(ClassLevel_telflammar_20shadowlord>=3,20,0)" }, source = { source = "telflammar_shadowlord_w5", rule_id = "35e:telflammar_shadowlord_w5:telflammar_shadowlord:shadowlordshadowblurpercent", reason = "Telflammar Shadowlord: ShadowlordShadowBlurPercent (p. 36)" } },
+  { phase = "class", action = { action = "define_variable", name = "ShadowlordShadowPounceActive", expression = "if(ClassLevel_telflammar_20shadowlord>=4,1,0)" }, source = { source = "telflammar_shadowlord_w5", rule_id = "35e:telflammar_shadowlord_w5:telflammar_shadowlord:shadowlordshadowpounceactive", reason = "Telflammar Shadowlord: ShadowlordShadowPounceActive (p. 36)" } },
+  { phase = "class", action = { action = "define_variable", name = "ShadowlordShadowJumpFeet", expression = "20*ClassLevel_telflammar_20shadowlord" }, source = { source = "ue_minmax", rule_id = "35e:ue_minmax:class:telflammar_shadowlord:shadowlordshadowjumpfeet", reason = "Unapproachable East p. 36: ShadowlordShadowJumpFeet" } },
+  { phase = "class", action = { action = "define_variable", name = "ShadowlordShadowBlurActive", expression = "if(ClassLevel_telflammar_20shadowlord>=2,1,0)" }, source = { source = "ue_minmax", rule_id = "35e:ue_minmax:class:telflammar_shadowlord:shadowlordshadowbluractive", reason = "Unapproachable East p. 36: ShadowlordShadowBlurActive" } },
+  { phase = "class", action = { action = "define_variable", name = "ShadowlordShadowWalkUses", expression = "if(ClassLevel_telflammar_20shadowlord>=3,1,0)" }, source = { source = "ue_minmax", rule_id = "35e:ue_minmax:class:telflammar_shadowlord:shadowlordshadowwalkuses", reason = "Unapproachable East p. 36: ShadowlordShadowWalkUses" } },
+  { phase = "class", action = { action = "define_variable", name = "ShadowlordShadowPounce", expression = "if(ClassLevel_telflammar_20shadowlord>=4,1,0)" }, source = { source = "ue_minmax", rule_id = "35e:ue_minmax:class:telflammar_shadowlord:shadowlordshadowpounce", reason = "Unapproachable East p. 36: ShadowlordShadowPounce" } },
+  { phase = "class", action = { action = "define_variable", name = "ShadowlordShadowDiscorporation", expression = "if(ClassLevel_telflammar_20shadowlord>=5,1,0)" }, source = { source = "ue_minmax", rule_id = "35e:ue_minmax:class:telflammar_shadowlord:shadowlordshadowdiscorporation", reason = "Unapproachable East p. 36: ShadowlordShadowDiscorporation" } },
+  { phase = "class", action = { action = "define_variable", name = "ShadowlordDeathAttackDice", expression = "if(ClassLevel_telflammar_20shadowlord>=6,1,0)" }, source = { source = "ue_minmax", rule_id = "35e:ue_minmax:class:telflammar_shadowlord:shadowlorddeathattackdice", reason = "Unapproachable East p. 36: ShadowlordDeathAttackDice" } },
+]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no new weapon, armor, or shield proficiencies (entry requires Shadow-Walker template or shadow-jumping SLA, Sneak Attack +2d6, and Shadowmasters of Telflamm initiation)." },
-  { level = 1, name = "Shadowsight & Arcane Spells (1st–3rd)", summary = "Su: See normally through both natural and magical darkness out to 60 ft.; prepare and cast 1st–3rd-level Int-based arcane spells from a spellbook using the Telflammar Shadowlord spell list." },
-  { level = 2, name = "Shadow Blur", summary = "Su: Continuous blur effect (20% concealment miss chance) whenever in anything less than direct daylight or a daylight spell." },
-  { level = 3, name = "Shadow Walk (1/day)", summary = "Sp: Cast shadow walk 1/day (CL = class level; Shadow-Walker dimension door SLA also adds class level)." },
-  { level = 4, name = "Shadow Pounce", summary = "Ex: Whenever you use any spell, spell-like ability, or supernatural ability with the [Teleportation] subschool/descriptor, you may immediately execute a full attack upon arriving at your destination." },
-  { level = 5, name = "Shadow Discorporation", summary = "Su: If reduced to 0 or fewer hp in shadowy illumination/darkness, Reflex save (DC = damage dealt) dissolves body into shadowstuff and reforms at 1 hp at dusk within 1 mile." },
-  { level = 6, name = "Death Attack", summary = "Ex: 3-round study melee sneak attack forces Fortitude save (DC 10 + class level + Int mod; stacks with Assassin/Black Flame Zealot levels) or paralyzes/slays target." },
+  { level = 1, name = "Shadow jump", summary = "Unapproachable East p. 36, level 1: ShadowlordShadowJumpFeet = 20*1; ShadowlordShadowBlurActive = if(1>=2,1,0); ShadowlordShadowWalkUses = if(1>=3,1,0); ShadowlordShadowPounce = if(1>=4,1,0); ShadowlordShadowDiscorporation = if(1>=5,1,0); ShadowlordDeathAttackDice = if(1>=6,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Regional and sneak-attack entry, shadow routes and additional attacks after teleportation require explicit table evidence." },
+  { level = 2, name = "Shadow blur", summary = "Unapproachable East p. 36, level 2: ShadowlordShadowJumpFeet = 20*2; ShadowlordShadowBlurActive = if(2>=2,1,0); ShadowlordShadowWalkUses = if(2>=3,1,0); ShadowlordShadowPounce = if(2>=4,1,0); ShadowlordShadowDiscorporation = if(2>=5,1,0); ShadowlordDeathAttackDice = if(2>=6,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Regional and sneak-attack entry, shadow routes and additional attacks after teleportation require explicit table evidence." },
+  { level = 3, name = "Shadow walk", summary = "Unapproachable East p. 36, level 3: ShadowlordShadowJumpFeet = 20*3; ShadowlordShadowBlurActive = if(3>=2,1,0); ShadowlordShadowWalkUses = if(3>=3,1,0); ShadowlordShadowPounce = if(3>=4,1,0); ShadowlordShadowDiscorporation = if(3>=5,1,0); ShadowlordDeathAttackDice = if(3>=6,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Regional and sneak-attack entry, shadow routes and additional attacks after teleportation require explicit table evidence." },
+  { level = 4, name = "Shadow pounce", summary = "Unapproachable East p. 36, level 4: ShadowlordShadowJumpFeet = 20*4; ShadowlordShadowBlurActive = if(4>=2,1,0); ShadowlordShadowWalkUses = if(4>=3,1,0); ShadowlordShadowPounce = if(4>=4,1,0); ShadowlordShadowDiscorporation = if(4>=5,1,0); ShadowlordDeathAttackDice = if(4>=6,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Regional and sneak-attack entry, shadow routes and additional attacks after teleportation require explicit table evidence." },
+  { level = 5, name = "Shadow discorporation", summary = "Unapproachable East p. 36, level 5: ShadowlordShadowJumpFeet = 20*5; ShadowlordShadowBlurActive = if(5>=2,1,0); ShadowlordShadowWalkUses = if(5>=3,1,0); ShadowlordShadowPounce = if(5>=4,1,0); ShadowlordShadowDiscorporation = if(5>=5,1,0); ShadowlordDeathAttackDice = if(5>=6,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Regional and sneak-attack entry, shadow routes and additional attacks after teleportation require explicit table evidence." },
+  { level = 6, name = "Death attack", summary = "Unapproachable East p. 36, level 6: ShadowlordShadowJumpFeet = 20*6; ShadowlordShadowBlurActive = if(6>=2,1,0); ShadowlordShadowWalkUses = if(6>=3,1,0); ShadowlordShadowPounce = if(6>=4,1,0); ShadowlordShadowDiscorporation = if(6>=5,1,0); ShadowlordDeathAttackDice = if(6>=6,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Regional and sneak-attack entry, shadow routes and additional attacks after teleportation require explicit table evidence." },
 ]
 [classes.casting]
 ability = "INT"
@@ -739,6 +728,14 @@ slots = [
 ]
 [classes.magic]
 first_spell_level = 1
+feature_values = [
+  { at_level = 1, name = "ShadowlordShadowJumpFeet", values = { value = "20*CLASSLEVEL" } },
+  { at_level = 1, name = "ShadowlordShadowBlurActive", values = { value = "if(CLASSLEVEL>=2,1,0)" } },
+  { at_level = 1, name = "ShadowlordShadowWalkUses", values = { value = "if(CLASSLEVEL>=3,1,0)" } },
+  { at_level = 1, name = "ShadowlordShadowPounce", values = { value = "if(CLASSLEVEL>=4,1,0)" } },
+  { at_level = 1, name = "ShadowlordShadowDiscorporation", values = { value = "if(CLASSLEVEL>=5,1,0)" } },
+  { at_level = 1, name = "ShadowlordDeathAttackDice", values = { value = "if(CLASSLEVEL>=6,1,0)" } },
+]
 
 [[classes]]
 id = "Thayan Slaver"

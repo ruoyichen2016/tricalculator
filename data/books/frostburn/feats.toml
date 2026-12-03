@@ -43,12 +43,11 @@ page = 46
 id = "Beckon the Frozen"
 name = "Beckon the Frozen"
 feat_types = ["General"]
-requirements = [
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Augment Summoning" }], excluded = [], min_count = 1 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Spell Focus (Conjuration)" }, { kind = "name", value = "Spell Focus" }], excluded = [], min_count = 1 } },
-]
 summary = "Creatures you summon with any Summon Monster or Summon Nature's Ally spell gain the Cold subtype (cold immunity, fire vulnerability) and deal an extra +1d6 cold damage with their natural weapons."
 page = 47
+requirements = [
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Augment Summoning" }], excluded = [], min_count = 1 } },
+]
 
 [[feats]]
 id = "Blindsight (5-Ft. Radius)"
@@ -81,17 +80,17 @@ page = 47
 [[feats]]
 id = "Cold Focus"
 name = "Cold Focus"
-feat_types = ["General", "Wizard"]
-effects = [
-  { phase = "feat", action = { action = "define_variable", name = "ColdFocusDCBonus", expression = "1" }, source = { source = "Frostburn p.47", reason = "Cold Focus" } },
-]
+feat_types = ["General"]
 summary = "Add +1 to the Difficulty Class for all saving throws against spells you cast with the [Cold] descriptor."
 page = 47
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "ColdFocusDCBonus", expression = "1" }, source = { source = "fb_w8", rule_id = "35e:fb_w8:feat:cold_focus:coldfocusdcbonus", reason = "Frostburn p. 47" } },
+]
 
 [[feats]]
 id = "Cold Spell Specialization"
 name = "Cold Spell Specialization"
-feat_types = ["General", "Wizard"]
+feat_types = ["General"]
 requirements = [
   { stat = { stat = "CON", min = 13 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Cold Focus" }], excluded = [], min_count = 1 } },
@@ -131,24 +130,27 @@ page = 48
 id = "Frozen Berserker"
 name = "Frozen Berserker"
 feat_types = ["General"]
-requirements = [
-  { any = [
-    { special_ability = { prefixes = ["Rage", "Whirling Frenzy", "Frenzy", "Ferocity"], min_count = 1 } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Barbarian", min_level = 1 } }], min_count = 1 } },
-  ] },
-]
 summary = "While raging, you gain the Cold subtype: complete immunity to cold damage, accompanied by vulnerability to fire (+50% damage from fire effects)."
 page = 48
+requirements = [
+  { any = [{ special_ability = { prefixes = ["Rage", "Whirling Frenzy", "Frenzy", "Ferocity"], min_count = 1 } }, { class_requirement = { specs = [{ kind = "class", value = { class_id = "Barbarian", min_level = 1 } }], min_count = 1 } }] },
+]
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "FrozenBerserkerColdSubtypeActive", expression = "1" }, source = { source = "fb_w10", rule_id = "35e:fb_w10:feat:frozen_berserker:frozenberserkercoldsubtypeactive", reason = "Frostburn p. 48" } },
+]
 
 [[feats]]
 id = "Frozen Magic"
 name = "Frozen Magic"
-feat_types = ["General", "Wizard"]
-requirements = [
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Cold Focus" }], excluded = [], min_count = 1 } },
-]
+feat_types = ["General"]
 summary = "In cold areas (at or below 40°F), you cast [Cold] descriptor spells at +1 caster level; in extreme cold (below -20°F), you cast [Cold] descriptor spells at +2 caster level."
 page = 48
+requirements = [
+  { stat = { stat = "CON", min = 13 } },
+]
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "FrozenMagicColdCLBonus", expression = "2" }, source = { source = "fb_w8", rule_id = "35e:fb_w8:feat:frozen_magic:frozenmagiccoldclbonus", reason = "Frostburn p. 48" } },
+]
 
 [[feats]]
 id = "Frozen Wild Shape"
@@ -167,15 +169,15 @@ page = 48
 [[feats]]
 id = "Greater Cold Focus"
 name = "Greater Cold Focus"
-feat_types = ["General", "Wizard"]
+feat_types = ["General"]
+summary = "Add an additional +1 to the Difficulty Class for all saving throws against spells you cast with the [Cold] descriptor (+2 total stacking with Cold Focus)."
+page = 48
 requirements = [
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Cold Focus" }], excluded = [], min_count = 1 } },
 ]
 effects = [
-  { phase = "feat", action = { action = "modify_variable", names = ["ColdFocusDCBonus"], expression = "1", source = { source = "Frostburn p.48", reason = "Greater Cold Focus" } }, source = { source = "Frostburn p.48", reason = "Greater Cold Focus" } },
+  { phase = "feat", action = { action = "define_variable", name = "GreaterColdFocusDCBonus", expression = "1" }, source = { source = "fb_w8", rule_id = "35e:fb_w8:feat:greater_cold_focus:greatercoldfocusdcbonus", reason = "Frostburn p. 48" } },
 ]
-summary = "Add an additional +1 to the Difficulty Class for all saving throws against spells you cast with the [Cold] descriptor (+2 total stacking with Cold Focus)."
-page = 48
 
 [[feats]]
 id = "Ice Harmonics"
@@ -247,15 +249,16 @@ page = 49
 [[feats]]
 id = "Piercing Cold"
 name = "Piercing Cold"
-feat_types = ["Metamagic", "Wizard"]
-metamagic_cost = { slot_increase = 1, casting_only = false }
-requirements = [
-  { any = [
-    { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Cold Focus" }, { kind = "name", value = "Snowcasting" }], excluded = [], min_count = 1 } },
-  ] },
-]
+feat_types = ["Metamagic", "General"]
 summary = "Cold-descriptor spells only (+1 spell slot level): ignores all resistance to cold, and deals half damage to creatures normally immune to cold (creatures with the [Cold] subtype remain completely immune)."
 page = 49
+metamagic_cost = { slot_increase = 1, casting_only = false }
+requirements = [
+  { any = [{ ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Cold Focus" }, { kind = "name", value = "Snowcasting" }], excluded = [], min_count = 1 } }] },
+]
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "PiercingColdIgnoreColdResistance", expression = "1" }, source = { source = "fb_w8", rule_id = "35e:fb_w8:feat:piercing_cold:piercingcoldignorecoldresistance", reason = "Frostburn p. 49" } },
+]
 
 [[feats]]
 id = "Primeval Wild Shape"
@@ -284,26 +287,25 @@ page = 49
 [[feats]]
 id = "Snowcasting"
 name = "Snowcasting"
-feat_types = ["General", "Wizard"]
+feat_types = ["General"]
+summary = "Add a handful of snow or ice (move action to gather unless already held; Eschew Materials does not apply) as an extra material component when casting any spell: the spell gains the [Cold] descriptor, or if it already has the [Cold] descriptor, its effective spell level for save DCs and level-dependent checks increases by +1."
+page = 50
 requirements = [
   { stat = { stat = "CON", min = 13 } },
 ]
-summary = "Add a handful of snow or ice (move action to gather unless already held; Eschew Materials does not apply) as an extra material component when casting any spell: the spell gains the [Cold] descriptor, or if it already has the [Cold] descriptor, its effective spell level for save DCs and level-dependent checks increases by +1."
-page = 50
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "SnowcastingColdDescriptorAdded", expression = "1" }, source = { source = "fb_w8", rule_id = "35e:fb_w8:feat:snowcasting:snowcastingcolddescriptoradded", reason = "Frostburn p. 50" } },
+]
 
 [[feats]]
 id = "Snowflake Wardance"
 name = "Snowflake Wardance"
 feat_types = ["General", "BardicMusic"]
-requirements = [
-  { skill_ranks = { specs = [{ name = "Perform (Dance)", min_ranks = 6 }], min_count = 1 } },
-  { any = [
-    { special_ability = { prefixes = ["Bardic Music"], min_count = 1 } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Bard", min_level = 1 } }], min_count = 1 } },
-  ] },
-]
 summary = "Free action expends 1 daily Bardic Music use (light/no armor, no shield, light load only) for Perform (Dance) ranks rounds: add your Charisma modifier to melee attack rolls (stacking with Str or Dex) with any slashing melee weapon wielded in one hand; become fatigued for 10 minutes when the dance ends."
 page = 50
+requirements = [
+  { skill_ranks = { specs = [{ name = "Perform (Dance)", is_type = false, min_ranks = 6 }], min_count = 1 } },
+]
 
 [[feats]]
 id = "Snowrunner"

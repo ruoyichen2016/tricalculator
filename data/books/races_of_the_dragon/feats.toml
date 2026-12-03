@@ -177,21 +177,15 @@ page = 101
 [[feats]]
 id = "Practical Metamagic"
 name = "Practical Metamagic"
-feat_types = ["General"]
+feat_types = ["General", "Metamagic"]
 repeatable = true
-requirements = [
-  { any = [
-    { race_matches = { specs = [{ kind = "subtype", value = "Dragonblood" }, { kind = "creature_type", value = "Dragon" }], min_count = 1 } },
-    { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Dragontouched" }], excluded = [], min_count = 1 } },
-  ] },
-  { skill_ranks = { specs = [{ name = "Spellcraft", is_type = false, min_ranks = 8 }], min_count = 1 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "type", value = "Metamagic" }], excluded = [], min_count = 1 } },
-  { casting_type_is = { prepared = false } },
-  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 3 }], count = 1 } },
-]
-choice = { category = "FEAT", types = ["Metamagic"] }
 summary = "Choose 1 Metamagic feat you know: when applying it to a spontaneously cast spell, reduce its spell slot level adjustment by 1, to a minimum of +1 level above the spell's base level (repeatable for different metamagic feats)."
 page = 101
+choice = { category = "FEAT", types = ["Metamagic"] }
+requirements = [
+  { skill_ranks = { specs = [{ name = "Spellcraft", is_type = false, min_ranks = 8 }], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "type", value = "Metamagic" }], excluded = [], min_count = 1 } },
+]
 
 [[feats]]
 id = "Reinforced Wings"
@@ -207,13 +201,12 @@ page = 101
 id = "Versatile Spellcaster"
 name = "Versatile Spellcaster"
 feat_types = ["General"]
-requirements = [
-  { casting_type_is = { prepared = false } },
-  { spell_type = { specs = [{ spell_type = "ANY", min_level = 1 }], count = 1 } },
-]
-spell_rule = "versatile"
 summary = "Expend two spell slots of the same level to cast any spell you know that is one spell level higher."
 page = 101
+spell_rule = "versatile"
+requirements = [
+  { all = [] },
+]
 
 [[feats]]
 id = "Wyrmgrafter"

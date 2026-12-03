@@ -11,12 +11,12 @@ format = "gladius.module"
 id = "Arcane Strike"
 name = "Arcane Strike"
 feat_types = ["General"]
+summary = "Free action: sacrifice one prepared arcane spell or arcane spell slot (1st+) to gain +1 attack per spell level and +1d4 damage per spell level with one chosen melee weapon (or unarmed/natural weapons) for 1 round."
+page = 96
 requirements = [
   { total_bab = { min = 4 } },
   { spell_type = { specs = [{ spell_type = "Arcane", min_level = 3 }], count = 1 } },
 ]
-summary = "Free action: sacrifice one prepared arcane spell or arcane spell slot (1st+) to gain +1 attack per spell level and +1d4 damage per spell level with one chosen melee weapon (or unarmed/natural weapons) for 1 round."
-page = 96
 
 [[feats]]
 id = "Arterial Strike"
@@ -101,11 +101,11 @@ page = 97
 id = "Destructive Rage"
 name = "Destructive Rage"
 feat_types = ["General"]
+summary = "While raging or frenzying, gain +8 bonus on Strength checks to break open doors or break inanimate, immobile objects."
+page = 97
 requirements = [
   { special_ability = { prefixes = ["Rage", "Frenzy", "Whirling Frenzy"], min_count = 1 } },
 ]
-summary = "While raging or frenzying, gain +8 bonus on Strength checks to break open doors or break inanimate, immobile objects."
-page = 97
 
 [[feats]]
 id = "Eagle Claw Attack"
@@ -150,11 +150,11 @@ id = "Extra Rage"
 name = "Extra Rage"
 feat_types = ["General"]
 repeatable = true
+summary = "Rage or frenzy +2 additional times per day (repeatable; effects stack)."
+page = 98
 requirements = [
   { special_ability = { prefixes = ["Rage", "Frenzy", "Whirling Frenzy"], min_count = 1 } },
 ]
-summary = "Rage or frenzy +2 additional times per day (repeatable; effects stack)."
-page = 98
 
 [[feats]]
 id = "Extra Smiting"
@@ -237,13 +237,16 @@ page = 99
 id = "Flick of the Wrist"
 name = "Flick of the Wrist"
 feat_types = ["General"]
+summary = "Draw a light weapon and make a melee attack with it in the same round to catch your target flat-footed for that single attack (max 1/round and 1/combat per opponent)."
+page = 99
 requirements = [
   { stat = { stat = "DEX", min = 17 } },
   { skill_ranks = { specs = [{ name = "Sleight of Hand", is_type = false, min_ranks = 5 }], min_count = 1 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Quick Draw" }], excluded = [], min_count = 1 } },
 ]
-summary = "Draw a light weapon and make a melee attack with it in the same round to catch your target flat-footed for that single attack (max 1/round and 1/combat per opponent)."
-page = 99
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "FlickOfTheWristFlatFootedAttack", expression = "1" }, source = { source = "cw_minmax", rule_id = "35e:cw_minmax:feat:flick_of_the_wrist:flickofthewristflatfootedattack", reason = "Complete Warrior p. 99" } },
+]
 
 [[feats]]
 id = "Flying Kick"
@@ -441,23 +444,22 @@ page = 101
 id = "Intimidating Rage"
 name = "Intimidating Rage"
 feat_types = ["General"]
+summary = "While raging or frenzying, designate one foe within 30 ft. as a free action (1/rage) and roll Intimidate to demoralize; if shaken, foe stays shaken as long as it remains within 30 ft. and your rage continues."
+page = 102
 requirements = [
   { special_ability = { prefixes = ["Rage", "Frenzy", "Whirling Frenzy"], min_count = 1 } },
 ]
-summary = "While raging or frenzying, designate one foe within 30 ft. as a free action (1/rage) and roll Intimidate to demoralize; if shaken, foe stays shaken as long as it remains within 30 ft. and your rage continues."
-page = 102
 
 [[feats]]
 id = "Karmic Strike"
 name = "Karmic Strike"
 feat_types = ["General"]
-requirements = [
-  { stat = { stat = "DEX", min = 13 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Combat Expertise" }], excluded = [], min_count = 1 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Dodge" }], excluded = [], min_count = 1 } },
-]
 summary = "Activate on your turn to take a -4 AC penalty and make an AoO against any melee opponent that hits you in melee (resolved immediately after the foe's attack)."
 page = 102
+requirements = [
+  { stat = { stat = "DEX", min = 13 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Combat Expertise" }, { kind = "name", value = "Dodge" }], excluded = [], min_count = 2 } },
+]
 
 [[feats]]
 id = "Kiai Shout"
@@ -559,14 +561,17 @@ page = 103
 id = "Ranged Pin"
 name = "Ranged Pin"
 feat_types = ["General", "Fighter"]
+summary = "Perform a ranged grapple attempt within 30 ft. using a piercing/slashing ranged weapon against a clothed/winged foe within 5 ft. of a wall or tree; success pins foe in place (no damage) until freed (DC 15 Str or Escape Artist standard action)."
+page = 104
 requirements = [
-  { stat = { stat = "DEX", min = 15 } },
   { total_bab = { min = 5 } },
+  { stat = { stat = "DEX", min = 15 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Point Blank Shot" }], excluded = [], min_count = 1 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Precise Shot" }], excluded = [], min_count = 1 } },
 ]
-summary = "Perform a ranged grapple attempt within 30 ft. using a piercing/slashing ranged weapon against a clothed/winged foe within 5 ft. of a wall or tree; success pins foe in place (no damage) until freed (DC 15 Str or Escape Artist standard action)."
-page = 104
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "RangedPinGrappleActive", expression = "1" }, source = { source = "cw_w10", rule_id = "35e:cw_w10:feat:ranged_pin:rangedpingrappleactive", reason = "Complete Warrior p. 104" } },
+]
 
 [[feats]]
 id = "Ranged Sunder"
@@ -610,13 +615,16 @@ page = 105
 id = "Sharp-Shooting"
 name = "Sharp-Shooting"
 feat_types = ["General", "Fighter"]
+summary = "Targets with cover receive only a +2 cover bonus to AC against your ranged attacks instead of +4 (no effect against foes with no cover or total cover)."
+page = 105
 requirements = [
   { total_bab = { min = 3 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Point Blank Shot" }], excluded = [], min_count = 1 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Precise Shot" }], excluded = [], min_count = 1 } },
 ]
-summary = "Targets with cover receive only a +2 cover bonus to AC against your ranged attacks instead of +4 (no effect against foes with no cover or total cover)."
-page = 105
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "SharpShootingCoverBonusDivisor", expression = "2" }, source = { source = "cw_w10", rule_id = "35e:cw_w10:feat:sharp-shooting:sharpshootingcoverbonusdivisor", reason = "Complete Warrior p. 105" } },
+]
 
 [[feats]]
 id = "Shield Charge"
@@ -680,14 +688,12 @@ page = 105
 id = "Zen Archery"
 name = "Zen Archery"
 feat_types = ["General"]
+summary = "Use Wisdom modifier instead of Dexterity modifier on ranged attack rolls."
+page = 105
 requirements = [
   { stat = { stat = "WIS", min = 13 } },
   { total_bab = { min = 1 } },
 ]
-summary = "Use Wisdom modifier instead of Dexterity modifier on ranged attack rolls."
-page = 105
-
-# --- Divine Feats (6, pp. 106–108 + 2004-09 Errata) ---
 
 [[feats]]
 id = "Divine Cleansing"
@@ -702,15 +708,14 @@ page = 106
 [[feats]]
 id = "Divine Might"
 name = "Divine Might"
-feat_types = ["Divine"]
+feat_types = ["Divine", "General"]
+summary = "Free action: spend 1 turn or rebuke undead attempt to add your Charisma bonus to weapon damage rolls for 1 full round."
+page = 106
 requirements = [
   { stat = { stat = "STR", min = 13 } },
   { stat = { stat = "CHA", min = 13 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Power Attack" }], excluded = [], min_count = 1 } },
-  { special_ability = { prefixes = ["Turn", "Rebuke", "Command Undead"], min_count = 1 } },
 ]
-summary = "Free action: spend 1 turn or rebuke undead attempt to add your Charisma bonus to weapon damage rolls for 1 full round."
-page = 106
 
 [[feats]]
 id = "Divine Resistance"
@@ -830,13 +835,13 @@ page = 111
 id = "Shock Trooper"
 name = "Shock Trooper"
 feat_types = ["Tactical", "Fighter"]
+summary = "Unlocks 3 shock maneuvers: Directed Bull Rush (angle bull-rushed foe 1 square left or right per square pushed back), Domino Rush (bull rushing one foe into another grants free trip against both), and Heedless Charge (shift Power Attack penalty >= -5 on a charge from your attack roll onto your AC)."
+page = 112
 requirements = [
   { total_bab = { min = 6 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Improved Bull Rush" }], excluded = [], min_count = 1 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Power Attack" }], excluded = [], min_count = 1 } },
 ]
-summary = "Unlocks 3 shock maneuvers: Directed Bull Rush (angle bull-rushed foe 1 square left or right per square pushed back), Domino Rush (bull rushing one foe into another grants free trip against both), and Heedless Charge (shift Power Attack penalty >= -5 on a charge from your attack roll onto your AC)."
-page = 112
 
 [[feats]]
 id = "Sun School"

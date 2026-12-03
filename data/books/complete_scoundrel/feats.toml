@@ -512,18 +512,14 @@ page = 82
 id = "Ascetic Stalker"
 name = "Ascetic Stalker"
 feat_types = ["General", "Monk"]
-requirements = [
-  { any = [
-    { special_ability = { prefixes = ["Ki Power"], min_count = 1 } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Ninja", min_level = 2 } }], min_count = 1 } },
-  ] },
-  { any = [
-    { special_ability = { prefixes = ["Ki Strike (Magic)", "Ki Strike"], min_count = 1 } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Monk", min_level = 4 } }], min_count = 1 } },
-  ] },
-]
 summary = "Monk and Ninja levels stack for ki pool size (1/2 combined level + Wis bonus), unarmed strike damage, and Ki Strike progression. Selectable as a Monk bonus feat at 1st, 2nd, or 6th level."
 page = 73
+requirements = [
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Improved Unarmed Strike" }], excluded = [], min_count = 1 } },
+]
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "AsceticStalkerMonkNinjaStackingActive", expression = "1" }, source = { source = "cs_w11", rule_id = "35e:cs_w11:feat:ascetic_stalker:asceticstalkermonkninjastackingactive", reason = "Complete Scoundrel p. 73" } },
+]
 
 [[feats]]
 id = "Cool Head"
@@ -546,18 +542,15 @@ page = 76
 id = "Daring Outlaw"
 name = "Daring Outlaw"
 feat_types = ["General"]
-requirements = [
-  { any = [
-    { special_ability = { prefixes = ["Grace"], min_count = 1 } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Swashbuckler", min_level = 2 } }], min_count = 1 } },
-  ] },
-  { any = [
-    { variable = { name = "SneakAttackDice", min = 2 } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Rogue", min_level = 3 } }], min_count = 1 } },
-  ] },
-]
 summary = "Rogue and Swashbuckler levels stack for Grace Reflex save competence bonus, Swashbuckler dodge AC bonus, and Rogue Sneak Attack dice."
 page = 76
+requirements = [
+  { any = [{ special_ability = { prefixes = ["Grace"], min_count = 1 } }, { class_requirement = { specs = [{ kind = "class", value = { class_id = "Swashbuckler", min_level = 2 } }], min_count = 1 } }] },
+  { any = [{ variable = { name = "SneakAttackDice", min = 2 } }, { class_requirement = { specs = [{ kind = "class", value = { class_id = "Rogue", min_level = 3 } }], min_count = 1 } }] },
+]
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "DaringOutlawSneakAttackDice", expression = "floor((ClassLevel_rogue+ClassLevel_swashbuckler+1)/2)" }, source = { source = "cs_minmax", rule_id = "35e:cs_minmax:daring_outlaw:sneak_attack", reason = "Daring Outlaw stacks Rogue and Swashbuckler levels for Sneak Attack dice" } },
+]
 
 [[feats]]
 id = "Daring Warrior"
@@ -619,15 +612,12 @@ page = 77
 [[feats]]
 id = "Improved Skirmish"
 name = "Improved Skirmish"
-feat_types = ["General", "Scout"]
-requirements = [
-  { any = [
-    { special_ability = { prefixes = ["Skirmish +2d6"], min_count = 1 } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Scout", min_level = 5 } }], min_count = 1 } },
-  ] },
-]
+feat_types = ["General", "Scout", "Fighter"]
 summary = "Moving at least 20 ft. from your starting position in a round increases your Skirmish bonus by +2d6 damage and +2 competence AC. Selectable as a Scout bonus feat."
 page = 78
+requirements = [
+  { any = [{ special_ability = { prefixes = ["Skirmish +2d6"], min_count = 1 } }, { class_requirement = { specs = [{ kind = "class", value = { class_id = "Scout", min_level = 5 } }], min_count = 1 } }, { variable = { name = "NativeScoutSkirmishDice", min = 2 } }] },
+]
 
 [[feats]]
 id = "Martial Stalker"
@@ -754,23 +744,13 @@ page = 81
 [[feats]]
 id = "Swift Hunter"
 name = "Swift Hunter"
-feat_types = ["General", "Scout"]
-requirements = [
-  { any = [
-    { special_ability = { prefixes = ["Favored Enemy"], min_count = 1 } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Ranger", min_level = 1 } }], min_count = 1 } },
-  ] },
-  { any = [
-    { special_ability = { prefixes = ["Skirmish +1d6/+1", "Skirmish +2d6"], min_count = 1 } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Scout", min_level = 3 } }], min_count = 1 } },
-  ] },
-]
+feat_types = ["General", "Scout", "Fighter"]
 summary = "Ranger and Scout levels stack for Skirmish damage/AC and for Favored Enemy count/bonus progression; apply Skirmish extra damage to your Favored Enemies even if normally immune to critical hits or precision damage. Selectable as a Scout bonus feat."
 page = 81
-
-# ------------------------------------------------------------------------------
-# Section 5: Interaction Skill Tricks (6)
-# ------------------------------------------------------------------------------
+requirements = [
+  { any = [{ special_ability = { prefixes = ["Favored Enemy"], min_count = 1 } }, { class_requirement = { specs = [{ kind = "class", value = { class_id = "Ranger", min_level = 1 } }], min_count = 1 } }] },
+  { any = [{ special_ability = { prefixes = ["Skirmish +1d6/+1", "Skirmish +2d6"], min_count = 1 } }, { class_requirement = { specs = [{ kind = "class", value = { class_id = "Scout", min_level = 3 } }], min_count = 1 } }] },
+]
 
 [[feats]]
 id = "Assume Quirk"

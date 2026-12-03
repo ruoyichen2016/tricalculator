@@ -527,42 +527,21 @@ fortitude = "poor"
 reflex = "poor"
 will = "good"
 skill_points = 4
-class_skills = [
-  "Climb",
-  "Concentration",
-  "Diplomacy",
-  "Heal",
-  "Hide",
-  "Jump",
-  "Knowledge (Nature)",
-  "Knowledge (Religion)",
-  "Move Silently",
-  "Ride",
-  "Search",
-  "Spot",
-  "Survival",
-  "Swim",
-]
+class_skills = ["Climb", "Concentration", "Diplomacy", "Heal", "Hide", "Jump", "Knowledge (Nature)", "Knowledge (Religion)", "Move Silently", "Ride", "Search", "Spot", "Survival", "Swim", "TYPE.Craft", "Handle Animal", "Knowledge (Geography)", "Listen", "TYPE.Profession", "Spellcraft"]
 page = 211
 requirements = [
-  { race_matches = { specs = [
-    { kind = "name", value = "Human" },
-    { kind = "name", value = "Half-Elf" },
-    { kind = "name", value = "Air Genasi" },
-    { kind = "name", value = "Lesser Air Genasi" },
-  ], min_count = 1 } },
   { total_bab = { min = 5 } },
-  { skill_ranks = { specs = [
-    { name = "Hide", is_type = false, min_ranks = 5 },
-    { name = "Move Silently", is_type = false, min_ranks = 5 },
-    { name = "Survival", is_type = false, min_ranks = 5 },
-  ], min_count = 3 } },
-  { ability_requirement = { category = "FEAT", wanted = [
-    { kind = "name", value = "Lightning Reflexes" },
-    { kind = "name", value = "Track" },
-    { kind = "name", value = "Weapon Focus" },
-  ], excluded = [], min_count = 3 } },
-  { spell_type = { specs = [{ spell_type = "Divine", min_level = 1 }], count = 1 } },
+  { skill_ranks = { specs = [{ name = "Hide", is_type = false, min_ranks = 5 }, { name = "Move Silently", is_type = false, min_ranks = 5 }, { name = "Survival", is_type = false, min_ranks = 5 }], min_count = 3 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Lightning Reflexes" }], excluded = [], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Track" }], excluded = [], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Weapon Focus" }], excluded = [], min_count = 1 } },
+  { spellcasting_level = { level = 1, scope = "divine" } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "WindwalkerAirAndColdResistance", expression = "if(ClassLevel_windwalker>=7,15,if(ClassLevel_windwalker>=3,10,if(ClassLevel_windwalker>=1,5,0)))" }, source = { source = "fap_w13", rule_id = "35e:fap_w13:class:windwalker:windwalkerairandcoldresistance", reason = "Faiths and Pantheons p. 210" } },
+  { phase = "class", action = { action = "define_variable", name = "WindwalkerWindsongBonus", expression = "floor((ClassLevel_windwalker+1)/3)" }, source = { source = "fap_w13", rule_id = "35e:fap_w13:class:windwalker:windwalkerwindsongbonus", reason = "Faiths and Pantheons p. 210" } },
+  { phase = "class", action = { action = "define_variable", name = "WindwalkerFlightSpeedFeet", expression = "if(ClassLevel_windwalker>=10,100,if(ClassLevel_windwalker>=4,60,0))" }, source = { source = "fap_w13", rule_id = "35e:fap_w13:class:windwalker:windwalkerflightspeedfeet", reason = "Faiths and Pantheons p. 210" } },
+  { phase = "class", action = { action = "define_variable", name = "WindwalkerAirMasteryActive", expression = "if(ClassLevel_windwalker>=2,1,0)" }, source = { source = "fap_w13", rule_id = "35e:fap_w13:class:windwalker:windwalkerairmasteryactive", reason = "Faiths and Pantheons p. 210" } },
 ]
 advancement = [
   { level = 1, scope = "divine" },
@@ -577,19 +556,25 @@ advancement = [
   { level = 10, scope = "divine" },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Proficient with all simple and martial weapons, light and medium armor, and shields (requires patron Shaundakul, Weapon Focus [Greatsword], visiting 3+ regions, and 1+ hour of prior flight)." },
-  { level = 1, name = "Air and Travel Spells, Soft Fall & +1 Divine Spellcasting", summary = "Add all Air and Travel domain spells to your divine spell list; fall any distance as feather fall at will (Su); +1 level of existing divine spellcasting class." },
-  { level = 2, name = "Cold Resistance 5 & +1 Divine Spellcasting", summary = "Ex: Gain cold resistance 5 (rising to 10 at 4th, 15 at 6th, and 20 at 8th); +1 divine spellcasting." },
-  { level = 3, name = "Air Walk, Portalsense & +1 Divine Spellcasting", summary = "Use air walk at will (Sp, self only) and detect active/inactive portals within 60 ft. via Search DC 20 (Su); +1 divine spellcasting." },
-  { level = 4, name = "Cold Resistance 10 & +1 Divine Spellcasting", summary = "Cold resistance increases to 10; +1 divine spellcasting." },
-  { level = 5, name = "Smite Fiend 1/day & +1 Divine Spellcasting", summary = "Su: 1/day (2/day at 9th) melee greatsword/weapon strike against an evil outsider adds +Cha bonus on attack and +Windwalker level damage; +1 divine spellcasting." },
-  { level = 6, name = "Cold Resistance 15 & +1 Divine Spellcasting", summary = "Cold resistance increases to 15; +1 divine spellcasting." },
-  { level = 7, name = "Windsong & +1 Divine Spellcasting", summary = "Su: Hear whispers on the wind granting Blindsense 30 ft. and +4 insight bonus on Listen and Initiative checks; +1 divine spellcasting." },
-  { level = 8, name = "Cold Resistance 20 & +1 Divine Spellcasting", summary = "Cold resistance increases to 20; +1 divine spellcasting." },
-  { level = 9, name = "Smite Fiend 2/day & +1 Divine Spellcasting", summary = "Use Smite Fiend 2/day; +1 divine spellcasting." },
-  { level = 10, name = "Ride the Winds & +1 Divine Spellcasting", summary = "Su: Fly at 100 ft. (good maneuverability) at will, and bestow fly on up to 1 companion/2 levels for 1 hour/day; +1 divine spellcasting." },
+  { level = 1, name = "Windwalker 1: Windwalker Air And Cold Resistance, Windwalker Windsong Bonus, Windwalker Flight Speed Feet, Windwalker Air Mastery Active / +1 divine", summary = "Faiths and Pantheons p. 210, level 1: WindwalkerAirAndColdResistance = if(1>=7,15,if(1>=3,10,if(1>=1,5,0))); WindwalkerWindsongBonus = floor((1+1)/3); WindwalkerFlightSpeedFeet = if(1>=10,100,if(1>=4,60,0)); WindwalkerAirMasteryActive = if(1>=2,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Shaundakul membership, windsong recipients, flight conditions, air mastery and resistance applicability require explicit campaign and environmental evidence." },
+  { level = 2, name = "Windwalker 2: Windwalker Air And Cold Resistance, Windwalker Windsong Bonus, Windwalker Flight Speed Feet, Windwalker Air Mastery Active / +1 divine", summary = "Faiths and Pantheons p. 210, level 2: WindwalkerAirAndColdResistance = if(2>=7,15,if(2>=3,10,if(2>=1,5,0))); WindwalkerWindsongBonus = floor((2+1)/3); WindwalkerFlightSpeedFeet = if(2>=10,100,if(2>=4,60,0)); WindwalkerAirMasteryActive = if(2>=2,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Shaundakul membership, windsong recipients, flight conditions, air mastery and resistance applicability require explicit campaign and environmental evidence." },
+  { level = 3, name = "Windwalker 3: Windwalker Air And Cold Resistance, Windwalker Windsong Bonus, Windwalker Flight Speed Feet, Windwalker Air Mastery Active / +1 divine", summary = "Faiths and Pantheons p. 210, level 3: WindwalkerAirAndColdResistance = if(3>=7,15,if(3>=3,10,if(3>=1,5,0))); WindwalkerWindsongBonus = floor((3+1)/3); WindwalkerFlightSpeedFeet = if(3>=10,100,if(3>=4,60,0)); WindwalkerAirMasteryActive = if(3>=2,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Shaundakul membership, windsong recipients, flight conditions, air mastery and resistance applicability require explicit campaign and environmental evidence." },
+  { level = 4, name = "Windwalker 4: Windwalker Air And Cold Resistance, Windwalker Windsong Bonus, Windwalker Flight Speed Feet, Windwalker Air Mastery Active / +1 divine", summary = "Faiths and Pantheons p. 210, level 4: WindwalkerAirAndColdResistance = if(4>=7,15,if(4>=3,10,if(4>=1,5,0))); WindwalkerWindsongBonus = floor((4+1)/3); WindwalkerFlightSpeedFeet = if(4>=10,100,if(4>=4,60,0)); WindwalkerAirMasteryActive = if(4>=2,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Shaundakul membership, windsong recipients, flight conditions, air mastery and resistance applicability require explicit campaign and environmental evidence." },
+  { level = 5, name = "Windwalker 5: Windwalker Air And Cold Resistance, Windwalker Windsong Bonus, Windwalker Flight Speed Feet, Windwalker Air Mastery Active / +1 divine", summary = "Faiths and Pantheons p. 210, level 5: WindwalkerAirAndColdResistance = if(5>=7,15,if(5>=3,10,if(5>=1,5,0))); WindwalkerWindsongBonus = floor((5+1)/3); WindwalkerFlightSpeedFeet = if(5>=10,100,if(5>=4,60,0)); WindwalkerAirMasteryActive = if(5>=2,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Shaundakul membership, windsong recipients, flight conditions, air mastery and resistance applicability require explicit campaign and environmental evidence." },
+  { level = 6, name = "Windwalker 6: Windwalker Air And Cold Resistance, Windwalker Windsong Bonus, Windwalker Flight Speed Feet, Windwalker Air Mastery Active / +1 divine", summary = "Faiths and Pantheons p. 210, level 6: WindwalkerAirAndColdResistance = if(6>=7,15,if(6>=3,10,if(6>=1,5,0))); WindwalkerWindsongBonus = floor((6+1)/3); WindwalkerFlightSpeedFeet = if(6>=10,100,if(6>=4,60,0)); WindwalkerAirMasteryActive = if(6>=2,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Shaundakul membership, windsong recipients, flight conditions, air mastery and resistance applicability require explicit campaign and environmental evidence." },
+  { level = 7, name = "Windwalker 7: Windwalker Air And Cold Resistance, Windwalker Windsong Bonus, Windwalker Flight Speed Feet, Windwalker Air Mastery Active / +1 divine", summary = "Faiths and Pantheons p. 210, level 7: WindwalkerAirAndColdResistance = if(7>=7,15,if(7>=3,10,if(7>=1,5,0))); WindwalkerWindsongBonus = floor((7+1)/3); WindwalkerFlightSpeedFeet = if(7>=10,100,if(7>=4,60,0)); WindwalkerAirMasteryActive = if(7>=2,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Shaundakul membership, windsong recipients, flight conditions, air mastery and resistance applicability require explicit campaign and environmental evidence." },
+  { level = 8, name = "Windwalker 8: Windwalker Air And Cold Resistance, Windwalker Windsong Bonus, Windwalker Flight Speed Feet, Windwalker Air Mastery Active / +1 divine", summary = "Faiths and Pantheons p. 210, level 8: WindwalkerAirAndColdResistance = if(8>=7,15,if(8>=3,10,if(8>=1,5,0))); WindwalkerWindsongBonus = floor((8+1)/3); WindwalkerFlightSpeedFeet = if(8>=10,100,if(8>=4,60,0)); WindwalkerAirMasteryActive = if(8>=2,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Shaundakul membership, windsong recipients, flight conditions, air mastery and resistance applicability require explicit campaign and environmental evidence." },
+  { level = 9, name = "Windwalker 9: Windwalker Air And Cold Resistance, Windwalker Windsong Bonus, Windwalker Flight Speed Feet, Windwalker Air Mastery Active / +1 divine", summary = "Faiths and Pantheons p. 210, level 9: WindwalkerAirAndColdResistance = if(9>=7,15,if(9>=3,10,if(9>=1,5,0))); WindwalkerWindsongBonus = floor((9+1)/3); WindwalkerFlightSpeedFeet = if(9>=10,100,if(9>=4,60,0)); WindwalkerAirMasteryActive = if(9>=2,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Shaundakul membership, windsong recipients, flight conditions, air mastery and resistance applicability require explicit campaign and environmental evidence." },
+  { level = 10, name = "Windwalker 10: Windwalker Air And Cold Resistance, Windwalker Windsong Bonus, Windwalker Flight Speed Feet, Windwalker Air Mastery Active / +1 divine", summary = "Faiths and Pantheons p. 210, level 10: WindwalkerAirAndColdResistance = if(10>=7,15,if(10>=3,10,if(10>=1,5,0))); WindwalkerWindsongBonus = floor((10+1)/3); WindwalkerFlightSpeedFeet = if(10>=10,100,if(10>=4,60,0)); WindwalkerAirMasteryActive = if(10>=2,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Shaundakul membership, windsong recipients, flight conditions, air mastery and resistance applicability require explicit campaign and environmental evidence." },
 ]
 [classes.magic]
 proficiencies = [
   { level = 1, weapon_groups = ["Simple", "Martial"], weapons = [], armor = ["light", "medium"], shields = ["buckler", "light", "heavy"] },
 ]
+feature_values = [
+  { at_level = 1, name = "WindwalkerAirAndColdResistance", values = { value = "if(CLASSLEVEL>=7,15,if(CLASSLEVEL>=3,10,if(CLASSLEVEL>=1,5,0)))" } },
+  { at_level = 1, name = "WindwalkerWindsongBonus", values = { value = "floor((CLASSLEVEL+1)/3)" } },
+  { at_level = 1, name = "WindwalkerFlightSpeedFeet", values = { value = "if(CLASSLEVEL>=10,100,if(CLASSLEVEL>=4,60,0))" } },
+  { at_level = 1, name = "WindwalkerAirMasteryActive", values = { value = "if(CLASSLEVEL>=2,1,0)" } },
+]
+

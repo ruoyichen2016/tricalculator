@@ -163,11 +163,12 @@ page = 44
 id = "Minor Shapeshift"
 name = "Minor Shapeshift"
 feat_types = ["Reserve", "Wizard"]
-requirements = [
-  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 4 }, { spell_type = "Divine", min_level = 4 }], count = 1 } },
-]
 summary = "Su (Reserve: 4th+ Polymorph spell): Swift action grants for spell level rounds one of: Might (+2 melee dmg), Mobility (+2 competence Balance/Climb/Jump/Swim), Savagery (1d6 Medium primary claw), Speed (+5 ft. enhancement to existing mode), or Vigor (temp HP = HD). Secondary: +1 competence bonus to CL for Polymorph spells."
 page = 45
+requirements = [
+  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 9 }], min_count = 1 } },
+  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 4 }], count = 1 } },
+]
 
 [[feats]]
 id = "Mystic Backlash"
@@ -326,17 +327,16 @@ page = 45
 [[feats]]
 id = "Residual Magic"
 name = "Residual Magic"
-feat_types = ["Tactical"]
-requirements = [
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "type", value = "Metamagic" }], excluded = [], min_count = 1 } },
-  { skill_ranks = { specs = [{ name = "Spellcraft", is_type = false, min_ranks = 12 }], min_count = 1 } },
-]
+feat_types = ["Tactical", "General"]
 summary = "Grants 2 consecutive-round maneuvers: Enduring Potency (cast a spell from a slot, then activate the same spell from a scroll or wand next round using your own CL and save DC) and Lingering Metamagic (cast a metamagic-modified spell, then cast the same spell unmodified next round with 1 of those metamagic feats applied free)."
 page = 46
-
-# ==============================================================================
-# Heritage Feats — Fey & Fiendish (10)
-# ==============================================================================
+requirements = [
+  { skill_ranks = { specs = [{ name = "Spellcraft", is_type = false, min_ranks = 12 }], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "type", value = "Metamagic" }], excluded = [], min_count = 1 } },
+]
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "ResidualMagicFreeMetamagicEcho", expression = "1" }, source = { source = "cm_w9", rule_id = "35e:cm_w9:feat:residual_magic:residualmagicfreemetamagicecho", reason = "Complete Mage p. 46" } },
+]
 
 [[feats]]
 id = "Fey Heritage"
@@ -469,28 +469,22 @@ page = 37
 id = "Captivating Melody"
 name = "Captivating Melody"
 feat_types = ["General"]
-requirements = [
-  { has_spell_type = { spell_type = "Arcane" } },
-  { any = [
-    { special_ability = { prefixes = ["Bardic Music"], min_count = 1 } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Bard", min_level = 1 } }], min_count = 1 } },
-  ] },
-]
 summary = "Swift action: expend 1 Bardic Music use and pass Perform DC (15 + spell level) to grant +2 save DC to your next Enchantment or Illusion spell cast before end of turn."
 page = 40
+requirements = [
+  { has_spell_type = { spell_type = "Arcane" } },
+  { any = [{ special_ability = { prefixes = ["Bardic Music"], min_count = 1 } }, { class_requirement = { specs = [{ kind = "class", value = { class_id = "Bard", min_level = 1 } }], min_count = 1 } }] },
+]
 
 [[feats]]
 id = "Cloudy Conjuration"
 name = "Cloudy Conjuration"
 feat_types = ["General", "Wizard"]
-requirements = [
-  { any = [
-    { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Spell Focus (Conjuration)" }, { kind = "name", value = "Spell Focus" }], excluded = [], min_count = 1 } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Wizard", min_level = 1 } }], min_count = 1 } },
-  ] },
-]
 summary = "When casting a Conjuration spell, manifest a 5-ft.-radius sickening smoke cloud (concealment, living creatures inside sickened, no save, poison immunity negates; your conjured creatures immune) in/adjacent to your or target's space for 1 round."
 page = 40
+requirements = [
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Spell Focus" }], excluded = [], min_count = 1 } },
+]
 
 [[feats]]
 id = "Dazzling Illusion"
@@ -638,31 +632,25 @@ page = 44
 id = "Melodic Casting"
 name = "Melodic Casting"
 feat_types = ["General"]
+summary = "Substitute Perform checks whenever a Concentration check is required for spells/SLAs, and cast spells or activate command-word/spell-trigger/spell-completion items while maintaining Bardic Music."
+page = 44
 requirements = [
   { skill_ranks = { specs = [{ name = "Perform", is_type = true, min_ranks = 4 }], min_count = 1 } },
   { skill_ranks = { specs = [{ name = "Spellcraft", is_type = false, min_ranks = 4 }], min_count = 1 } },
-  { any = [
-    { special_ability = { prefixes = ["Bardic Music"], min_count = 1 } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Bard", min_level = 1 } }], min_count = 1 } },
-  ] },
+  { any = [{ special_ability = { prefixes = ["Bardic Music"], min_count = 1 } }, { class_requirement = { specs = [{ kind = "class", value = { class_id = "Bard", min_level = 1 } }], min_count = 1 } }] },
 ]
-summary = "Substitute Perform checks whenever a Concentration check is required for spells/SLAs, and cast spells or activate command-word/spell-trigger/spell-completion items while maintaining Bardic Music."
-page = 44
 
 [[feats]]
 id = "Metamagic School Focus"
 name = "Metamagic School Focus"
 feat_types = ["General", "Wizard"]
 repeatable = true
-choice = { category = "SCHOOLS", types = ["ALL"] }
-requirements = [
-  { any = [
-    { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Spell Focus" }], excluded = [], min_count = 1 } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Wizard", min_level = 1 } }], min_count = 1 } },
-  ] },
-]
 summary = "Choose 1 school in which you have Spell Focus or Wizard specialization: 3/day (or up to 3 prepared spells at a time) reduce by 1 level the slot cost of a metamagic feat applied to a spell of that school (Wizard bonus feat eligible; repeatable for different schools)."
 page = 45
+choice = { category = "SCHOOLS", types = ["ALL"] }
+requirements = [
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Spell Focus" }], excluded = [], min_count = 1 } },
+]
 
 [[feats]]
 id = "Metamagic Spell Trigger"

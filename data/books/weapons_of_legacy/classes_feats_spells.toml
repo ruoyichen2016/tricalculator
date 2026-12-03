@@ -22,18 +22,14 @@ fortitude = "poor"
 reflex = "poor"
 will = "good"
 skill_points = 4
-class_skills = [
-  "Concentration",
-  "Decipher Script",
-  "Gather Information",
-  "Knowledge (History)",
-  "Use Magic Device",
-]
+class_skills = ["Concentration", "Decipher Script", "Gather Information", "Knowledge (History)", "Use Magic Device", "TYPE.Standard"]
 page = 19
 requirements = [
-  { character_level = { min = 10 } },
   { skill_ranks = { specs = [{ name = "Knowledge (History)", is_type = false, min_ranks = 5 }], min_count = 1 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Least Legacy" }], excluded = [], min_count = 1 } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "LegacyChampionEffectiveClassAdvance", expression = "floor(ClassLevel_legacy_20champion*4/5)" }, source = { source = "legacy_champion_w6", rule_id = "35e:legacy_champion_w6:class:legacy_champion:legacychampioneffectiveclassadvance", reason = "Legacy Champion p. 19: LegacyChampionEffectiveClassAdvance" } },
+  { phase = "class", action = { action = "define_variable", name = "LegacyChampionBonusLegacyUses", expression = "1+floor(ClassLevel_legacy_20champion/3)" }, source = { source = "legacy_champion_w6", rule_id = "35e:legacy_champion_w6:class:legacy_champion:legacychampionbonuslegacyuses", reason = "Legacy Champion p. 19: LegacyChampionBonusLegacyUses" } },
 ]
 feat_pools = [
   { id = "legacy_champion_bonus_feats", name = "Legacy Champion Bonus Legacy Feat", levels = [4, 8], allowed_types = ["Legacy"] },
@@ -49,29 +45,24 @@ advancement = [
   { level = 10, scope = "any" },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency & Prior Class Skills", summary = "Gains no new weapon or armor proficiencies; retains all class skills from every previous class in addition to Legacy Champion class skills. Special entry requirement: must possess an item of legacy." },
-  { level = 1, name = "Bond of Lore", summary = "Ex: Add Legacy Champion class level as an insight bonus on Knowledge (History) checks relating to your item of legacy." },
-  { level = 1, name = "Reduced Ritual Cost (Lesser)", summary = "After succeeding on the Knowledge (History) check to learn your chosen legacy item's lesser ritual, perform the ritual and gain Lesser Legacy without paying its gp cost (all other ritual tasks and personal costs still apply)." },
-  { level = 2, name = "Existing Class Features (+1 Level)", summary = "Advance effective class level and class features (spells per day/known, manifesting, invocations, sneak attack, turn undead, monk abilities, bonus feats, etc., excluding HD, BAB, base saves, and skill points) of one prior class at every level except 1st and 7th (8/10 total)." },
-  { level = 2, name = "Replace Legacy Ability (Least)", summary = "Ex: Permanently replace any one least legacy ability of your item with any least ability from Founding Legacies Menu A (p. 182)." },
-  { level = 3, name = "Extra Legacy Ability Use (Least)", summary = "Su: Permanently select one daily-use-limited least ability of your legacy item to gain +1 use/day (max +1 extra daily use per individual ability)." },
-  { level = 4, name = "Bonus Legacy Feat (1st)", summary = "Gain 1 bonus Legacy feat for which you meet the prerequisites." },
-  { level = 5, name = "Replace Legacy Ability (Lesser)", summary = "Ex: Permanently replace one least or lesser legacy ability of your item with any ability from Menu A (least) or Menu D (lesser, p. 189), respectively." },
-  { level = 6, name = "Extra Legacy Ability Use (Lesser)", summary = "Su: Permanently select one daily-use-limited lesser (or unchosen least) legacy ability of your item to gain +1 use/day." },
-  { level = 7, name = "Reduced Ritual Cost (Greater)", summary = "Perform your chosen legacy item's greater legacy ritual and gain Greater Legacy without paying its gp cost (all other ritual tasks and personal costs still apply)." },
-  { level = 8, name = "Bonus Legacy Feat (2nd)", summary = "Gain a 2nd bonus Legacy feat for which you meet the prerequisites." },
-  { level = 9, name = "Extra Legacy Ability Use (Greater)", summary = "Su: Permanently select one daily-use-limited greater (or unchosen lesser/least) legacy ability of your item to gain +1 use/day." },
-  { level = 10, name = "Replace Legacy Ability (Greater)", summary = "Ex: Permanently replace one least, lesser, or greater legacy ability of your item with any ability from Menu A (least), Menu D (lesser), or Menu G (greater, p. 196), respectively." },
+  { level = 1, name = "Legacy abilities; bonus legacy use", summary = "Weapons of Legacy p. 19, class level 1: Legacy abilities; bonus legacy use; LegacyChampionEffectiveClassAdvance = floor(1*4/5); LegacyChampionBonusLegacyUses = 1+floor(1/3).", qualification = "partial", execution = "partial", note = "Boundary: Legacy-item ownership and advancement of noncasting class features beyond their printed maximum require an explicit DM ruling." },
+  { level = 2, name = "Effective class advancement / +1 any", summary = "Weapons of Legacy p. 19, class level 2: Effective class advancement; LegacyChampionEffectiveClassAdvance = floor(2*4/5); LegacyChampionBonusLegacyUses = 1+floor(2/3) ; advances the selected any track(s).", qualification = "partial", execution = "partial", note = "Boundary: Legacy-item ownership and advancement of noncasting class features beyond their printed maximum require an explicit DM ruling." },
+  { level = 3, name = "Continuing Legacy Champion features / +1 any", summary = "Weapons of Legacy p. 19, class level 3: Continuing Legacy Champion features; LegacyChampionEffectiveClassAdvance = floor(3*4/5); LegacyChampionBonusLegacyUses = 1+floor(3/3) ; advances the selected any track(s).", qualification = "partial", execution = "partial", note = "Boundary: Legacy-item ownership and advancement of noncasting class features beyond their printed maximum require an explicit DM ruling." },
+  { level = 4, name = "Continuing Legacy Champion features / +1 any", summary = "Weapons of Legacy p. 19, class level 4: Continuing Legacy Champion features; LegacyChampionEffectiveClassAdvance = floor(4*4/5); LegacyChampionBonusLegacyUses = 1+floor(4/3) ; advances the selected any track(s).", qualification = "partial", execution = "partial", note = "Boundary: Legacy-item ownership and advancement of noncasting class features beyond their printed maximum require an explicit DM ruling." },
+  { level = 5, name = "Continuing Legacy Champion features / +1 any", summary = "Weapons of Legacy p. 19, class level 5: Continuing Legacy Champion features; LegacyChampionEffectiveClassAdvance = floor(5*4/5); LegacyChampionBonusLegacyUses = 1+floor(5/3) ; advances the selected any track(s).", qualification = "partial", execution = "partial", note = "Boundary: Legacy-item ownership and advancement of noncasting class features beyond their printed maximum require an explicit DM ruling." },
+  { level = 6, name = "Continuing Legacy Champion features / +1 any", summary = "Weapons of Legacy p. 19, class level 6: Continuing Legacy Champion features; LegacyChampionEffectiveClassAdvance = floor(6*4/5); LegacyChampionBonusLegacyUses = 1+floor(6/3) ; advances the selected any track(s).", qualification = "partial", execution = "partial", note = "Boundary: Legacy-item ownership and advancement of noncasting class features beyond their printed maximum require an explicit DM ruling." },
+  { level = 7, name = "Bonus legacy use", summary = "Weapons of Legacy p. 19, class level 7: Bonus legacy use; LegacyChampionEffectiveClassAdvance = floor(7*4/5); LegacyChampionBonusLegacyUses = 1+floor(7/3).", qualification = "partial", execution = "partial", note = "Boundary: Legacy-item ownership and advancement of noncasting class features beyond their printed maximum require an explicit DM ruling." },
+  { level = 8, name = "Continuing Legacy Champion features / +1 any", summary = "Weapons of Legacy p. 19, class level 8: Continuing Legacy Champion features; LegacyChampionEffectiveClassAdvance = floor(8*4/5); LegacyChampionBonusLegacyUses = 1+floor(8/3) ; advances the selected any track(s).", qualification = "partial", execution = "partial", note = "Boundary: Legacy-item ownership and advancement of noncasting class features beyond their printed maximum require an explicit DM ruling." },
+  { level = 9, name = "Continuing Legacy Champion features / +1 any", summary = "Weapons of Legacy p. 19, class level 9: Continuing Legacy Champion features; LegacyChampionEffectiveClassAdvance = floor(9*4/5); LegacyChampionBonusLegacyUses = 1+floor(9/3) ; advances the selected any track(s).", qualification = "partial", execution = "partial", note = "Boundary: Legacy-item ownership and advancement of noncasting class features beyond their printed maximum require an explicit DM ruling." },
+  { level = 10, name = "Continuing Legacy Champion features / +1 any", summary = "Weapons of Legacy p. 19, class level 10: Continuing Legacy Champion features; LegacyChampionEffectiveClassAdvance = floor(10*4/5); LegacyChampionBonusLegacyUses = 1+floor(10/3) ; advances the selected any track(s).", qualification = "partial", execution = "partial", note = "Boundary: Legacy-item ownership and advancement of noncasting class features beyond their printed maximum require an explicit DM ruling." },
 ]
 [classes.magic]
 feature_values = [
   { at_level = 1, name = "Bond of Lore", values = { insight_bonus = "CLASSLEVEL" }, classification = { kind = "extraordinary", source = "WL p.20" } },
   { at_level = 3, name = "Extra Legacy Ability Use", values = { extra_abilities = "floor(CLASSLEVEL/3)" }, classification = { kind = "supernatural", source = "WL p.20" } },
+  { at_level = 1, name = "LegacyChampionEffectiveClassAdvance", values = { value = "floor(CLASSLEVEL*4/5)" } },
+  { at_level = 1, name = "LegacyChampionBonusLegacyUses", values = { value = "1+floor(CLASSLEVEL/3)" } },
 ]
-
-# ------------------------------------------------------------------------------
-# Section 2: Legacy Feats (10 Heroic Legacy Feats, pp. 13–16; 1 Epic Feat, p. 219)
-# ------------------------------------------------------------------------------
 
 [[feats]]
 id = "Channel Legacy"

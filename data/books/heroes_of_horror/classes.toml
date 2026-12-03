@@ -19,49 +19,39 @@ fortitude = "good"
 reflex = "poor"
 will = "good"
 skill_points = 4
-class_skills = [
-  "Concentration",
-  "TYPE.Craft",
-  "Decipher Script",
-  "Diplomacy",
-  "Gather Information",
-  "Heal",
-  "TYPE.Knowledge",
-  "TYPE.Profession",
-  "Search",
-  "Spellcraft",
-]
+class_skills = ["Concentration", "TYPE.Craft", "Decipher Script", "Diplomacy", "Gather Information", "Heal", "TYPE.Knowledge", "TYPE.Profession", "Search", "Spellcraft"]
+page = 82
 effects = [
-  { phase = "class", action = { action = "define_variable", name = "DarkKnowledgeUses", expression = "3+floor(ClassLevel_archivist/3)" }, source = { source = "heroes_of_horror", reason = "Archivist Dark Knowledge daily uses" } },
-  { phase = "class", action = { action = "define_variable", name = "ArchivistLoreMasteryBonus", expression = "if(ClassLevel_archivist>=17,6,if(ClassLevel_archivist>=9,4,if(ClassLevel_archivist>=2,2,0)))" }, source = { source = "heroes_of_horror", reason = "Archivist Lore Mastery bonus" } },
   { phase = "class", action = { action = "modify_formula", target = "SKILL.Decipher Script", expression = "if(ClassLevel_archivist>=2,2,0)", source = { source = "heroes_of_horror", reason = "Lore Mastery +2 Decipher Script" } }, source = { source = "heroes_of_horror", reason = "Lore Mastery +2 Decipher Script" } },
+  { phase = "class", action = { action = "define_variable", name = "DarkKnowledgeUses", expression = "3+floor(ClassLevel_archivist/3)" }, source = { source = "hoh_archivist", rule_id = "35e:hoh_archivist:archivist:darkknowledgeuses", reason = "Dark Knowledge daily uses" } },
+  { phase = "class", action = { action = "define_variable", name = "ArchivistLoreMasteryBonus", expression = "if(ClassLevel_archivist>=17,6,if(ClassLevel_archivist>=9,4,if(ClassLevel_archivist>=2,2,0)))" }, source = { source = "hoh_archivist", rule_id = "35e:hoh_archivist:archivist:archivistloremasterybonus", reason = "Lore Mastery bonus" } },
+  { phase = "class", action = { action = "modify_formula", target = "SKILL.Decipher Script", expression = "if(ClassLevel_archivist>=2,2,0)", source = { source = "hoh_archivist", rule_id = "35e:hoh_archivist:archivist:skill.decipher_script", reason = "Lore Mastery +2 Decipher Script" } }, source = { source = "hoh_archivist", rule_id = "35e:hoh_archivist:archivist:skill.decipher_script", reason = "Lore Mastery +2 Decipher Script" } },
 ]
 feat_pools = [
-  { id = "archivist_bonus_feat", name = "Archivist Bonus Feat", levels = [10, 20], allowed_types = ["Metamagic", "ItemCreation"], allowed_feats = ["Spell Focus", "Skill Focus"] },
+  { id = "archivist_bonus_feat", name = "Archivist Bonus Feat", levels = [10, 20], allowed_types = ["Metamagic", "ItemCreation"] },
 ]
-page = 82
 features = [
-  { level = 1, anchor = "archivist_proficiencies", name = "Weapon and Armor Proficiency", summary = "Proficient with all simple weapons and with light and medium armor, but not with shields." },
+  { level = 1, anchor = "dark_knowledge_tactics", name = "Dark Knowledge (Tactics) 3/day", summary = "Ex: Move action (3/day + 1/day per 3 levels) rolls DC 15 Knowledge against aberrations (Dungeoneering), elementals/outsiders (The Planes), magical beasts (Arcana), or undead (Religion) within 60 ft. for 1 min: allies gain +1 attack (+2 at check 25+, +3 at check 35+)." },
+  { level = 1, name = "Dark Knowledge (Tactics) 3/day, Prayerbook, Scribe Scroll", summary = "Dark Knowledge (Ex) 3/day: Knowledge check (DC 15) grants allies +1 to +3 bonus on attack rolls against aberrations, elementals, magical beasts, outsiders, or undead. Prepares divine spells from a prayerbook and gains Scribe Scroll.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "archivist_proficiencies" },
   { level = 1, anchor = "prayerbook_casting", name = "Prayerbook & Divine Spellcasting", summary = "Prepares divine spells from a prayerbook (starts with all 0-level Cleric spells + 3 + Int mod 1st-level Cleric spells; gains 2 free Cleric spells per new level and can transcribe any divine scroll). Minimum Int = 10 + spell level and save DC = 10 + spell level + Int mod; bonus daily slots use Wisdom." },
   { level = 1, anchor = "scribe_scroll", name = "Scribe Scroll", summary = "Gain Scribe Scroll as a bonus feat at 1st level." },
-  { level = 1, anchor = "dark_knowledge_tactics", name = "Dark Knowledge (Tactics) 3/day", summary = "Ex: Move action (3/day + 1/day per 3 levels) rolls DC 15 Knowledge against aberrations (Dungeoneering), elementals/outsiders (The Planes), magical beasts (Arcana), or undead (Religion) within 60 ft. for 1 min: allies gain +1 attack (+2 at check 25+, +3 at check 35+)." },
-  { level = 2, anchor = "lore_mastery_2", name = "Lore Mastery", summary = "Ex: Gain +2 bonus on all Decipher Script checks and +2 bonus on one chosen Knowledge skill (select an additional Knowledge skill at 7th, 13th, and 17th level)." },
-  { level = 3, name = "Dark Knowledge 4/day", summary = "Dark Knowledge daily uses increase to 4/day." },
-  { level = 4, anchor = "still_mind", name = "Still Mind", summary = "Ex: +2 bonus on saving throws against spells and effects from the Enchantment school." },
-  { level = 5, anchor = "dark_knowledge_puissance", name = "Dark Knowledge (Puissance)", summary = "Ex: Dark Knowledge option grants allies within 60 ft. +1 saving throw bonus against target creature's abilities (+2 at check 25+, +3 at check 35+)." },
-  { level = 6, name = "Dark Knowledge 5/day", summary = "Dark Knowledge daily uses increase to 5/day." },
-  { level = 7, anchor = "lore_mastery_7", name = "Lore Mastery (2nd Knowledge)", summary = "Ex: Apply +2 Lore Mastery bonus to a second chosen Knowledge skill." },
-  { level = 8, anchor = "dark_knowledge_foe", name = "Dark Knowledge (Foe)", summary = "Ex: Dark Knowledge option grants allies +1d6 weapon damage against target creatures (+2d6 at check 25+, +3d6 at check 35+)." },
-  { level = 9, name = "Dark Knowledge 6/day", summary = "Dark Knowledge daily uses increase to 6/day." },
-  { level = 10, anchor = "bonus_feat_10", name = "Bonus Feat", summary = "Gain a bonus feat chosen from Skill Focus (any Knowledge), Spell Focus, any Metamagic feat, or any Item Creation feat." },
-  { level = 11, anchor = "dark_knowledge_dread_secret", name = "Dark Knowledge (Dread Secret)", summary = "Ex: Dark Knowledge option against a single target dazzles it for 1 round (dazes 1 round at check 25+, stuns 1 round or dazes stun-immune targets at check 35+)." },
-  { level = 12, name = "Dark Knowledge 7/day", summary = "Dark Knowledge daily uses increase to 7/day." },
-  { level = 13, anchor = "lore_mastery_13", name = "Lore Mastery (3rd Knowledge)", summary = "Ex: Apply +2 Lore Mastery bonus to a third chosen Knowledge skill." },
-  { level = 14, anchor = "dark_knowledge_foreknowledge", name = "Dark Knowledge (Foreknowledge)", summary = "Ex: Dark Knowledge option grants allies within 30 ft. +1 insight bonus to AC against target creature's attacks (+2 at check 25+, +3 at check 35+)." },
-  { level = 15, name = "Dark Knowledge 8/day", summary = "Dark Knowledge daily uses increase to 8/day." },
-  { level = 17, anchor = "lore_mastery_17", name = "Lore Mastery (4th Knowledge)", summary = "Ex: Apply +2 Lore Mastery bonus to a fourth chosen Knowledge skill." },
-  { level = 18, name = "Dark Knowledge 9/day", summary = "Dark Knowledge daily uses increase to 9/day." },
-  { level = 20, anchor = "bonus_feat_20", name = "Bonus Feat", summary = "Gain a second bonus feat chosen from Skill Focus (any Knowledge), Spell Focus, any Metamagic feat, or any Item Creation feat." },
+  { level = 2, name = "Lore Mastery", summary = "Gains +2 bonus on Decipher Script checks and +2 bonus on a chosen Knowledge skill.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "lore_mastery_2" },
+  { level = 3, name = "Dark Knowledge 4/day", summary = "Dark Knowledge uses increase to 4/day.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 4, name = "Still Mind", summary = "+2 bonus on saving throws against enchantment spells and effects.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "still_mind" },
+  { level = 5, name = "Dark Knowledge (Puissance)", summary = "Dark Knowledge can grant allies within 60 ft +1 to +3 on saving throws against target creature's abilities.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "dark_knowledge_puissance" },
+  { level = 6, name = "Dark Knowledge 5/day", summary = "Dark Knowledge uses increase to 5/day.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 7, name = "Lore Mastery", summary = "Gains +2 bonus on an additional Knowledge skill.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "lore_mastery_7" },
+  { level = 8, name = "Dark Knowledge (Foe)", summary = "Dark Knowledge can add +1d6 to +3d6 bonus weapon damage against target creature types.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "dark_knowledge_foe" },
+  { level = 9, name = "Dark Knowledge 6/day", summary = "Dark Knowledge uses increase to 6/day.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 10, name = "Bonus Feat", summary = "Select a metamagic, item creation, or Knowledge-related bonus feat.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "bonus_feat_10" },
+  { level = 11, name = "Dark Knowledge (Dread Secret)", summary = "Dark Knowledge can daze a target creature for 1 round (DC 25 provides stun on high check margins).", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "dark_knowledge_dread_secret" },
+  { level = 12, name = "Dark Knowledge 7/day", summary = "Dark Knowledge uses increase to 7/day.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 13, name = "Lore Mastery", summary = "Gains +2 bonus on an additional Knowledge skill.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "lore_mastery_13" },
+  { level = 14, name = "Dark Knowledge (Foreknowledge)", summary = "Dark Knowledge grants allies +1 to +3 insight bonus to AC against target creatures.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "dark_knowledge_foreknowledge" },
+  { level = 15, name = "Dark Knowledge 8/day", summary = "Dark Knowledge uses increase to 8/day.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 17, name = "Lore Mastery", summary = "Gains +2 bonus on an additional Knowledge skill.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "lore_mastery_17" },
+  { level = 18, name = "Dark Knowledge 9/day", summary = "Dark Knowledge uses increase to 9/day.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 20, name = "Bonus Feat", summary = "Select a metamagic, item creation, or Knowledge-related bonus feat.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "bonus_feat_20" },
 ]
 [classes.casting]
 ability = "INT"
@@ -97,15 +87,13 @@ bonus_feats = [
 list_access = [
   { at_level = 1, list = "Cleric", divine_unless_on = [] },
   { at_level = 1, list = "Druid", divine_unless_on = [] },
-  { at_level = 1, list = "Paladin", divine_unless_on = [] },
-  { at_level = 1, list = "Ranger", divine_unless_on = [] },
 ]
 proficiencies = [
   { level = 1, weapon_groups = ["Simple"], weapons = [], armor = ["light", "medium"], shields = [] },
 ]
 feature_values = [
   { at_level = 1, name = "Dark Knowledge", values = { tactics_bonus = "1" }, daily_uses = "3+floor(CLASSLEVEL/3)", classification = { kind = "extraordinary", source = "Heroes of Horror p.83" } },
-  { at_level = 2, name = "Lore Mastery", values = { bonus = "2", knowledge_choices = "1+if(CLASSLEVEL>=7,1,0)+if(CLASSLEVEL>=13,1,0)+if(CLASSLEVEL>=17,1,0)" }, classification = { kind = "extraordinary", source = "Heroes of Horror p.84" } },
+  { at_level = 2, name = "Lore Mastery", values = { bonus = "if(CLASSLEVEL>=17,6,if(CLASSLEVEL>=9,4,2))", knowledge_choices = "1+if(CLASSLEVEL>=7,1,0)+if(CLASSLEVEL>=13,1,0)+if(CLASSLEVEL>=17,1,0)" }, classification = { kind = "extraordinary", source = "Heroes of Horror p.84" } },
   { at_level = 4, name = "Still Mind", values = { enchantment_save_bonus = "2" }, classification = { kind = "extraordinary", source = "Heroes of Horror p.84" } },
 ]
 
@@ -122,48 +110,36 @@ fortitude = "poor"
 reflex = "poor"
 will = "good"
 skill_points = 2
-class_skills = [
-  "Bluff",
-  "Concentration",
-  "TYPE.Craft",
-  "Decipher Script",
-  "Disguise",
-  "Hide",
-  "Intimidate",
-  "Knowledge (Arcana)",
-  "Knowledge (Religion)",
-  "TYPE.Profession",
-  "Spellcraft",
-]
+class_skills = ["Bluff", "Concentration", "TYPE.Craft", "Decipher Script", "Disguise", "Hide", "Intimidate", "Knowledge (Arcana)", "Knowledge (Religion)", "TYPE.Profession", "Spellcraft"]
+page = 84
 requirements = [
   { alignment = { allowed = ["LN", "TN", "CN", "LE", "NE", "CE"] } },
 ]
-page = 84
 features = [
-  { level = 1, anchor = "dn_proficiencies", name = "Weapon and Armor Proficiency & Armored Mage (Light)", summary = "Proficient with all simple weapons, one chosen martial weapon, and light armor (no shields); ignore arcane spell failure from light armor when casting Dread Necromancer spells." },
-  { level = 1, anchor = "dn_spells", name = "Spontaneous Necromantic Spellcasting", summary = "Spontaneously casts Cha-based arcane spells (1st–9th level, no cantrips), automatically knowing every spell on the Dread Necromancer list upon unlocking each spell level." },
   { level = 1, anchor = "charnel_touch", name = "Charnel Touch", summary = "Su: At-will melee touch (max 1/round) deals 1d8 + 1 per 4 class levels negative energy damage to living foes, or heals undead for 1 + 1 per 4 class levels HP (deliverable via Spectral Hand)." },
+  { level = 1, name = "Charnel Touch; Rebuke Undead; Light Armor; One Martial Weapon", summary = "", anchor = "dn_proficiencies" },
   { level = 1, anchor = "rebuke_undead", name = "Rebuke Undead", summary = "Su: Rebuke or command undead (3 + Cha mod)/day as an evil Cleric of equal class level." },
-  { level = 2, anchor = "lich_body_2", name = "Lich Body (DR 2/bludgeoning and magic)", summary = "Ex: Gain DR 2/bludgeoning and magic (increases to DR 4 at L7, DR 6 at L11, and DR 8 at L15)." },
-  { level = 3, anchor = "negative_energy_burst", name = "Negative Energy Burst 1/day", summary = "Su: Standard action 5-ft.-radius burst deals 1d4/level negative energy damage to living creatures (Will DC 10 + 1/2 level + Cha mod halves) and heals undead equally (2/day at L8, 3/day at L13, 4/day at L18)." },
-  { level = 4, anchor = "advanced_learning_4", name = "Advanced Learning", summary = "Ex: Add 1 Cleric or Wizard Necromancy spell (up to highest spell level known; use lower level if on both lists) to Dread Necromancer spell list (repeats at L8, L12, L16, L20)." },
+  { level = 1, anchor = "dn_spells", name = "Spontaneous Necromantic Spellcasting", summary = "Spontaneously casts Cha-based arcane spells (1st–9th level, no cantrips), automatically knowing every spell on the Dread Necromancer list upon unlocking each spell level." },
+  { level = 2, name = "Lich Body DR 2 / bludgeoning and magic", summary = "", anchor = "lich_body_2" },
+  { level = 3, name = "Negative Energy Burst 1/day", summary = "", anchor = "negative_energy_burst" },
+  { level = 4, name = "Advanced Learning; Mental Bastion +2", summary = "", anchor = "advanced_learning_4" },
   { level = 4, anchor = "mental_bastion_4", name = "Mental Bastion +2", summary = "Ex: +2 bonus on saving throws against sleep, stunning, paralysis, poison, and disease (+4 at L14)." },
-  { level = 5, anchor = "fear_aura", name = "Fear Aura", summary = "Su: Free action 5-ft.-radius aura forces enemies to pass Will save (DC 10 + 1/2 level + Cha mod) or become shaken (24-hr immunity on save)." },
-  { level = 6, anchor = "scabrous_touch", name = "Scabrous Touch 1/day", summary = "Su: Swift action empowers next Charnel Touch to inflict Contagion disease immediately with no incubation (Fortitude DC 10 + 1/2 level + Cha mod negates; 2/day at L11, 3/day at L16)." },
-  { level = 7, anchor = "summon_familiar", name = "Lich Body (DR 4) & Summon Familiar", summary = "Lich Body rises to DR 4/bludgeoning and magic; obtain an evil familiar chosen from Imp, Quasit, Vargouille, or Ghostly Visage (retains native type; can deliver Charnel/Scabrous/Enervating Touch)." },
-  { level = 8, anchor = "undead_mastery", name = "Advanced Learning, Negative Energy Burst 2/day & Undead Mastery", summary = "Created undead gain +4 enhancement to Str and Dex and +2 HP/HD; Animate Dead controls (4 + Cha bonus) HD/level and Control Undead affects (2 + Cha bonus) HD/level." },
-  { level = 9, anchor = "negative_energy_resistance", name = "Negative Energy Resistance", summary = "Ex: +4 bonus on saving throws against negative energy effects, including energy drain, ability drain, and Inflict spells." },
-  { level = 10, anchor = "light_fortification", name = "Light Fortification (25%)", summary = "Ex: 25% immunity to extra damage from critical hits and sneak attacks (rises to 50% at L17)." },
-  { level = 11, name = "Lich Body (DR 6) & Scabrous Touch 2/day", summary = "Lich Body rises to DR 6/bludgeoning and magic; Scabrous Touch usable 2/day." },
-  { level = 12, anchor = "enervating_touch", name = "Advanced Learning & Enervating Touch", summary = "Su: Swift action empowers Charnel Touch to bestow up to 2 negative levels per hit from a daily pool of floor(class level / 2) negative levels (Fortitude removal DC 10 + 1/2 level + Cha mod)." },
-  { level = 13, name = "Negative Energy Burst 3/day", summary = "Negative Energy Burst usable 3/day." },
-  { level = 14, name = "Mental Bastion +4", summary = "Mental Bastion saving throw bonus increases to +4." },
-  { level = 15, name = "Lich Body (DR 8)", summary = "Lich Body reaches DR 8/bludgeoning and magic." },
-  { level = 16, name = "Advanced Learning & Scabrous Touch 3/day", summary = "Gain 4th Advanced Learning spell; Scabrous Touch usable 3/day." },
-  { level = 17, name = "Enervating Touch (1/level) & Moderate Fortification (50%)", summary = "Daily Enervating Touch pool increases to equal class level; critical hit fortification increases to 50%." },
-  { level = 18, name = "Negative Energy Burst 4/day", summary = "Negative Energy Burst usable 4/day." },
-  { level = 19, anchor = "craft_wondrous_item", name = "Craft Wondrous Item", summary = "Gain Craft Wondrous Item as a bonus feat." },
-  { level = 20, anchor = "lich_transformation", name = "Advanced Learning & Lich Transformation", summary = "Gain 5th Advanced Learning spell; humanoid Dread Necromancer transforms into an Undead Lich (no Con score, all HD rerolled as d12s, free phylactery with 0 gp/XP cost)." },
+  { level = 5, name = "Fear Aura", summary = "", anchor = "fear_aura" },
+  { level = 6, name = "Scabrous Touch 1/day", summary = "", anchor = "scabrous_touch" },
+  { level = 7, name = "Lich Body DR 4; Improved Familiar", summary = "", anchor = "summon_familiar" },
+  { level = 8, name = "Advanced Learning; Negative Energy Burst 2/day; Undead Mastery", summary = "", anchor = "undead_mastery" },
+  { level = 9, name = "Negative Energy Resistance +4", summary = "", anchor = "negative_energy_resistance" },
+  { level = 10, name = "Light Fortification 25%", summary = "", anchor = "light_fortification" },
+  { level = 11, name = "Lich Body DR 6; Scabrous Touch 2/day", summary = "" },
+  { level = 12, name = "Advanced Learning; Enervating Touch", summary = "", anchor = "enervating_touch" },
+  { level = 13, name = "Negative Energy Burst 3/day", summary = "" },
+  { level = 14, name = "Mental Bastion +4", summary = "" },
+  { level = 15, name = "Lich Body DR 8", summary = "" },
+  { level = 16, name = "Advanced Learning; Scabrous Touch 3/day", summary = "" },
+  { level = 17, name = "Enervating Touch improved; Fortification 50%", summary = "" },
+  { level = 18, name = "Negative Energy Burst 4/day", summary = "" },
+  { level = 19, name = "Craft Wondrous Item", summary = "", anchor = "craft_wondrous_item" },
+  { level = 20, name = "Advanced Learning; Humanoid Lich Transformation", summary = "", anchor = "lich_transformation" },
 ]
 [classes.casting]
 ability = "CHA"
@@ -226,8 +202,6 @@ diseases = [
   { name = "Shakes", dc = 13, damage = { DEX = 8 }, blindness = false, drain = false },
   { name = "Slimy Doom", dc = 14, damage = { CON = 4 }, blindness = false, drain = true },
 ]
-
-# --- Prestige Classes (6) ---
 
 [[classes]]
 id = "Corrupt Avenger"

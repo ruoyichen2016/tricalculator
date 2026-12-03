@@ -127,13 +127,12 @@ page = 137
 [[feats]]
 id = "Dwarven Armor Proficiency"
 name = "Dwarven Armor Proficiency"
-feat_types = ["Racial", "Fighter"]
-requirements = [
-  { race_matches = { specs = [{ kind = "subtype", value = "Dwarf" }, { kind = "name", value = "Dwarf" }, { kind = "pattern", value = "Dwarf%" }], min_count = 1 } },
-  { armor_prof = { categories = ["heavy"] } },
-]
+feat_types = ["Racial", "Fighter", "General"]
 summary = "Gain proficiency with battle plate, interlocking plate, interlocking scale, and mountain plate exotic armors (Fighter bonus feat)."
 page = 138
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "DwarvenArmorProficiencyActive", expression = "1" }, source = { source = "ros_w13", rule_id = "35e:ros_w13:feat:dwarven_armor_proficiency:dwarvenarmorproficiencyactive", reason = "Races of Stone p. 138" } },
+]
 
 [[feats]]
 id = "Earth Adept"
@@ -201,28 +200,27 @@ page = 138
 id = "Earth Sense"
 name = "Earth Sense"
 feat_types = ["General"]
-requirements = [
-  { stat = { stat = "CON", min = 13 } },
-  { stat = { stat = "WIS", min = 13 } },
-  { not = { race_matches = { specs = [{ kind = "subtype", value = "Air" }, { kind = "subtype", value = "Aquatic" }], min_count = 1 } } },
-]
 summary = "While touching the ground, spend a move action to sense the count and direction (not exact square) of grounded creatures within 20 ft. ([Air] and [Aquatic] creatures cannot take this feat)."
 page = 138
+pending = ["Earth Sense: situational spell transformation/action semantics are not yet executable."]
+requirements = [
+  { not = { race_matches = { min_count = 1, specs = [{ kind = "subtype", value = "Air" }, { kind = "subtype", value = "Aquatic" }] } } },
+  { stat = { min = 13, stat = "CON" } },
+  { stat = { stat = "WIS", min = 13 } },
+]
 
 [[feats]]
 id = "Earth Spell"
 name = "Earth Spell"
 feat_types = ["General"]
-requirements = [
-  { stat = { stat = "CON", min = 13 } },
-  { stat = { stat = "WIS", min = 13 } },
-  { ability_requirement = { category = "FEAT", wanted = [
-    { kind = "name", value = "Earth Sense" },
-    { kind = "name", value = "Heighten Spell" },
-  ], excluded = [], min_count = 2 } },
-]
 summary = "While standing on stone or unworked earth, Heighten Spell raises a spell's effective level by +1 extra level above the slot used and increases caster level by +N (where N = slot increase); excludes [Air], [Fire], and [Water] spells."
 page = 138
+spell_rule = "earth"
+requirements = [
+  { ability_requirement = { category = "FEAT", excluded = [], min_count = 2, wanted = [{ kind = "name", value = "Earth Sense" }, { kind = "name", value = "Heighten Spell" }] } },
+  { stat = { min = 13, stat = "CON" } },
+  { stat = { stat = "WIS", min = 13 } },
+]
 
 [[feats]]
 id = "Earth's Warding"
@@ -493,12 +491,14 @@ page = 142
 id = "Mountain Warrior"
 name = "Mountain Warrior"
 feat_types = ["General", "Fighter"]
-requirements = [
-  { total_bab = { min = 3 } },
-  { skill_ranks = { specs = [{ name = "Survival", is_type = false, min_ranks = 5 }], min_count = 1 } },
-]
 summary = "From higher ground, gain +1 melee damage (in addition to +1 melee attack) and +1 ranged attack; foes on higher ground lose their +1 melee attack bonus against you; gain +2 Balance on steep slopes (Fighter bonus feat)."
 page = 142
+requirements = [
+  { skill_ranks = { specs = [{ name = "Survival", is_type = false, min_ranks = 5 }], min_count = 1 } },
+]
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "MountainWarriorHighGroundBonus", expression = "1" }, source = { source = "ros_w10", rule_id = "35e:ros_w10:feat:mountain_warrior:mountainwarriorhighgroundbonus", reason = "Races of Stone p. 142" } },
+]
 
 [[feats]]
 id = "Natural Trickster"

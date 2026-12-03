@@ -37,11 +37,11 @@ page = 55
 id = "Battle Blessing"
 name = "Battle Blessing"
 feat_types = ["General"]
-requirements = [
-  { class_requirement = { specs = [{ kind = "class", value = { class_id = "Paladin", min_level = 4 } }], min_count = 1 } },
-]
 summary = "Cast standard-action Paladin spells as a swift action and full-round Paladin spells as a standard action."
 page = 55
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "BattleBlessingSwiftPaladinSpells", expression = "1" }, source = { source = "cc_minmax", rule_id = "35e:cc_minmax:feat:battle_blessing:battleblessingswiftpaladinspells", reason = "Complete Champion p. 55" } },
+]
 
 [[feats]]
 id = "Bestial Charge"
@@ -195,14 +195,13 @@ page = 60
 [[feats]]
 id = "Knowledge Devotion"
 name = "Knowledge Devotion"
-feat_types = ["Domain"]
-repeatable = false
-choice = { category = "SKILL", types = ["Knowledge"] }
-requirements = [
-  { skill_ranks = { specs = [{ name = "Knowledge", is_type = true, min_ranks = 5 }], min_count = 1 } },
-]
+feat_types = ["Domain", "General"]
 summary = "Permanently add 1 chosen Knowledge skill as a class skill for all classes. Once per creature type per combat (requires 1+ rank in matching Knowledge), roll Knowledge to gain an insight bonus on attack and damage rolls vs that creature type for the encounter: <=15 (+1), 16–25 (+2), 26–30 (+3), 31–35 (+4), 36+ (+5) (Ex)."
 page = 60
+choice = { category = "SKILL", types = ["Knowledge"] }
+requirements = [
+  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 5 }], min_count = 1 } },
+]
 
 [[feats]]
 id = "Law Devotion"
@@ -347,7 +346,7 @@ page = 62
 [[feats]]
 id = "Travel Devotion"
 name = "Travel Devotion"
-feat_types = ["Domain"]
+feat_types = ["Domain", "General"]
 repeatable = true
 summary = "1/day swift action (1 min.): each round, move up to your speed as a swift action (cannot also take a 5-ft. step in the same round). Repeatable (+1/day); or expend 2 turn/rebuke uses per extra use."
 page = 62

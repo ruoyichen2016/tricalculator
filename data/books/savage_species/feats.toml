@@ -31,11 +31,11 @@ id = "Assume Supernatural Ability"
 name = "Assume Supernatural Ability"
 feat_types = ["General"]
 repeatable = true
+summary = "Req: Wis 13, magical ability to assume a new form. Gain 1 chosen supernatural ability of an assumed polymorph/wild shape form (save DC uses your Con/Cha + 1/2 HD; -2 on attacks/saves/checks while using it and Will DC 19 required under combat stress)."
+page = 30
 requirements = [
   { stat = { stat = "WIS", min = 13 } },
 ]
-summary = "Req: Wis 13, magical ability to assume a new form. Gain 1 chosen supernatural ability of an assumed polymorph/wild shape form (save DC uses your Con/Cha + 1/2 HD; -2 on attacks/saves/checks while using it and Will DC 19 required under combat stress)."
-page = 30
 
 [[feats]]
 id = "Blowhard"

@@ -49,11 +49,16 @@ page = 28
 id = "Carmendine Monk"
 name = "Carmendine Monk"
 feat_types = ["General"]
-requirements = [
-  { stat = { stat = "INT", min = 13 } },
-]
 summary = "Req: Int 13, Zealots of the Written Word monk order member. Substitute Int bonus for Wis bonus on Monk AC bonus and Stunning Fist / Quivering Palm save DCs; study thesis notes 1 hour daily to treat Monk level as +2 higher for AC bonus, unarmed damage, OR unarmored speed bonus for 24 hours."
 page = 28
+requirements = [
+  { stat = { stat = "INT", min = 13 } },
+  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 4 }], min_count = 1 } },
+]
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "CarmendineMonkIntToACActive", expression = "1" }, source = { source = "cov_w9", rule_id = "35e:cov_w9:feat:carmendine_monk:carmendinemonkinttoacactive", reason = "Champions of Valor p. 28" } },
+  { phase = "feat", action = { action = "define_variable", name = "CarmendineMonkEffectiveLevelBonus", expression = "2" }, source = { source = "cov_w9", rule_id = "35e:cov_w9:feat:carmendine_monk:carmendinemonkeffectivelevelbonus", reason = "Champions of Valor p. 28" } },
+]
 
 [[feats]]
 id = "Defender of the Homeland"
@@ -425,19 +430,14 @@ page = 34
 id = "Sword of the Arcane Order"
 name = "Sword of the Arcane Order"
 feat_types = ["General"]
-requirements = [
-  { deity = { names = ["Azuth", "Mystra"], min_count = 1 } },
-  { class_requirement = { specs = [
-    { kind = "class", value = { class_id = "Paladin", min_level = 4 } },
-    { kind = "class", value = { class_id = "Ranger", min_level = 4 } },
-  ], min_count = 1 } },
-]
 summary = "Req: Paladin 4th (Azuth or Mystra) or Ranger 4th (Mystra); member of Knights of the Mystic Fire, Order of the Shooting Star, or Swords of the High One. Prepare Wizard spells in your Paladin or Ranger spell slots (requires Int 10 + spell level, Int-based DCs, prepared from own spellbook or borrowed spellbook via Spellcraft); Paladin and Ranger levels stack with Wizard levels to determine Wizard caster level."
 page = 34
-
-# ------------------------------------------------------------------------------
-# Section 2: Chapter 2 CoV-Exclusive Sanctified & Valor Spells (28, pp. 52–59)
-# ------------------------------------------------------------------------------
+requirements = [
+  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 4 }], min_count = 1 } },
+]
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "SwordOfTheArcaneOrderWizardSlots", expression = "1" }, source = { source = "cor_minmax", rule_id = "35e:cor_minmax:feat:sword_of_the_arcane_order:swordofthearcaneorderwizardslots", reason = "Champions of Valor p. 34" } },
+]
 
 [[spells]]
 id = "Animate with the Spirit"

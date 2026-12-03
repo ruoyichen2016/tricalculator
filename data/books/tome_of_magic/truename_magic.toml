@@ -37,53 +37,38 @@ fortitude = "poor"
 reflex = "poor"
 will = "good"
 skill_points = 4
-class_skills = [
-  "Concentration",
-  "TYPE.Craft",
-  "TYPE.Knowledge",
-  "Perform (Oratory)",
-  "Truespeak",
-  "Use Magic Device",
-]
+class_skills = ["Concentration", "TYPE.Craft", "TYPE.Knowledge", "Perform (Oratory)", "Truespeak", "Use Magic Device"]
+page = 198
 effects = [
-  { phase = "class", action = { action = "define_variable", name = "TruenamerEvolvingMindKnown", expression = "ClassLevel_truenamer" }, source = { source = "Tome of Magic, p.198", reason = "Lexicon of the Evolving Mind utterances known" } },
-  { phase = "class", action = { action = "define_variable", name = "TruenamerCraftedToolKnown", expression = "if(ClassLevel_truenamer>=4,1+floor((ClassLevel_truenamer-4)/3),0)" }, source = { source = "Tome of Magic, p.198", reason = "Lexicon of the Crafted Tool utterances known" } },
-  { phase = "class", action = { action = "define_variable", name = "TruenamerPerfectedMapKnown", expression = "if(ClassLevel_truenamer>=8,1+floor((ClassLevel_truenamer-8)/3),0)" }, source = { source = "Tome of Magic, p.198", reason = "Lexicon of the Perfected Map utterances known" } },
-  { phase = "class", action = { action = "define_variable", name = "TruenamerKnowledgeFocusBonus", expression = "3*floor((ClassLevel_truenamer+1)/3)" }, source = { source = "Tome of Magic, p.200", reason = "Cumulative Knowledge Focus bonus" } },
+  { phase = "class", action = { action = "define_variable", name = "TruenamerEvolvingMindKnown", expression = "ClassLevel_truenamer" }, source = { source = "truenamer_w5", rule_id = "35e:truenamer_w5:truenamer:truenamerevolvingmindknown", reason = "Truenamer: TruenamerEvolvingMindKnown (p. 198)" } },
+  { phase = "class", action = { action = "define_variable", name = "TruenamerCraftedToolKnown", expression = "if(ClassLevel_truenamer>=4,1+floor((ClassLevel_truenamer-4)/3),0)" }, source = { source = "truenamer_w5", rule_id = "35e:truenamer_w5:truenamer:truenamercraftedtoolknown", reason = "Truenamer: TruenamerCraftedToolKnown (p. 198)" } },
+  { phase = "class", action = { action = "define_variable", name = "TruenamerPerfectedMapKnown", expression = "if(ClassLevel_truenamer>=8,1+floor((ClassLevel_truenamer-8)/3),0)" }, source = { source = "truenamer_w5", rule_id = "35e:truenamer_w5:truenamer:truenamerperfectedmapknown", reason = "Truenamer: TruenamerPerfectedMapKnown (p. 198)" } },
+  { phase = "class", action = { action = "define_variable", name = "TruenamerKnowledgeFocusBonus", expression = "3*floor((ClassLevel_truenamer+1)/3)" }, source = { source = "truenamer_w5", rule_id = "35e:truenamer_w5:truenamer:truenamerknowledgefocusbonus", reason = "Truenamer: TruenamerKnowledgeFocusBonus (p. 198)" } },
 ]
 feat_pools = [
   { id = "truenamer_bonus_recitation", name = "Truenamer Bonus Recitation Feat", levels = [8, 15], allowed_types = ["Recitation"] },
 ]
-page = 198
 features = [
-  { level = 1, anchor = "truenamer_proficiencies", name = "Weapon and Armor Proficiency", summary = "Proficient with simple weapons and light armor (not shields); utterances have no somatic components and suffer no arcane spell failure from armor." },
-  { level = 1, anchor = "known_personal_truename", name = "Known Personal Truename", summary = "Know your own personal truename (+4 bonus on Truespeak checks to pronounce it against DC 15 + 2 x HD + 2, and +4 save/resistance bonus against others' truename magic targeting you)." },
-  { level = 1, anchor = "utterances", name = "Utterances (Evolving Mind 1st)", summary = "Speak spell-like utterances via Truespeak checks (creature DC 15 + 2 x CR; save DC 10 + 1/2 Truenamer level + Cha mod), subject to Law of Resistance (+2 DC per prior daily success) and Law of Sequence (1 active copy per utterance)." },
-  { level = 2, name = "Knowledge Focus (+3)", summary = "Gain a permanent +3 bonus on one chosen Knowledge skill (repeatable on same or different Knowledge skills at 5th, 8th, 11th, 14th, 17th, and 20th level) (Ex)." },
-  { level = 4, name = "Utterances (Evolving Mind 2nd, Crafted Tool 1st)", summary = "Unlock 2nd-level Evolving Mind utterances and 1st-level Crafted Tool item utterances." },
-  { level = 5, name = "Knowledge Focus", summary = "Gain a second +3 Knowledge Focus bonus (Ex)." },
-  { level = 6, name = "Bonus Feat (Truename Research)", summary = "Gain Truename Research as a bonus feat." },
-  { level = 7, name = "Utterances (Evolving Mind 3rd, Crafted Tool 2nd)", summary = "Unlock 3rd-level Evolving Mind and 2nd-level Crafted Tool utterances." },
-  { level = 8, anchor = "bonus_recitation_8", name = "Bonus Recitation Feat", summary = "Gain one Recitation feat for which you meet the prerequisites." },
-  { level = 8, name = "Knowledge Focus", summary = "Gain a third +3 Knowledge Focus bonus (Ex)." },
-  { level = 8, name = "Utterances (Perfected Map 1st)", summary = "Unlock 1st-level Perfected Map area/terrain utterances." },
-  { level = 9, name = "See the Named", summary = "1/day scry for 1 round (no focus or Will save) on a creature whose personal truename you know via a successful Truespeak check (Su)." },
-  { level = 10, name = "Utterances (Evolving Mind 4th)", summary = "Unlock 4th-level Evolving Mind utterances." },
-  { level = 11, name = "Knowledge Focus", summary = "Gain a fourth +3 Knowledge Focus bonus (Ex)." },
-  { level = 11, name = "Utterances (Crafted Tool 3rd)", summary = "Unlock 3rd-level Crafted Tool utterances." },
-  { level = 12, name = "Utterances (Perfected Map 2nd)", summary = "Unlock 2nd-level Perfected Map utterances." },
-  { level = 13, name = "Sending", summary = "3/day send a message as sending (CL = Truenamer level) to a creature whose personal truename you know via a Truespeak check (DC 15 + 2 x CR) (Su)." },
-  { level = 13, name = "Utterances (Evolving Mind 5th)", summary = "Unlock 5th-level Evolving Mind utterances." },
-  { level = 14, name = "Knowledge Focus", summary = "Gain a fifth +3 Knowledge Focus bonus (Ex)." },
-  { level = 15, anchor = "bonus_recitation_15", name = "Bonus Recitation Feat", summary = "Gain a second Recitation bonus feat." },
-  { level = 15, name = "Utterances (Crafted Tool 4th)", summary = "Unlock 4th-level Crafted Tool utterances." },
-  { level = 16, name = "Utterances (Evolving Mind 6th, Perfected Map 3rd)", summary = "Unlock 6th-level Evolving Mind and 3rd-level Perfected Map utterances." },
-  { level = 17, name = "Knowledge Focus", summary = "Gain a sixth +3 Knowledge Focus bonus (Ex)." },
-  { level = 17, name = "Speak unto the Masses", summary = "Apply an Evolving Mind utterance simultaneously to multiple creatures of the same creature type within 30 ft. (base DC set by highest-CR target, +2 DC per extra target) (Su)." },
-  { level = 19, name = "Utterances (Crafted Tool 5th)", summary = "Unlock 5th-level Crafted Tool utterances." },
-  { level = 20, name = "Knowledge Focus", summary = "Gain a seventh +3 Knowledge Focus bonus (Ex)." },
-  { level = 20, name = "Say My Name and I Am There", summary = "Invest a true nickname with cosmic power: whenever any creature speaks it aloud (no Truespeak check needed), you know who spoke it and may teleport to their location as word of recall (Su)." },
-  { level = 20, name = "Utterances (Perfected Map 4th)", summary = "Unlock 4th-level Perfected Map utterances." },
+  { level = 1, name = "Known personal truename; evolving mind utterances; knowledge focus", summary = "Tome of Magic p. 198: TruenamerEvolvingMindKnown = 1; TruenamerCraftedToolKnown = if(1>=4,1+floor((1-4)/3),0); TruenamerPerfectedMapKnown = if(1>=8,1+floor((1-8)/3),0); TruenamerKnowledgeFocusBonus = 3*floor((1+1)/3).", qualification = "implemented", execution = "partial", note = "Boundary: Utterance selection, Truespeak checks and repeated-use resistance require target and encounter context.", anchor = "known_personal_truename" },
+  { level = 2, name = "Core feature progression", summary = "Tome of Magic p. 198: TruenamerEvolvingMindKnown = 2; TruenamerCraftedToolKnown = if(2>=4,1+floor((2-4)/3),0); TruenamerPerfectedMapKnown = if(2>=8,1+floor((2-8)/3),0); TruenamerKnowledgeFocusBonus = 3*floor((2+1)/3).", qualification = "implemented", execution = "partial", note = "Boundary: Utterance selection, Truespeak checks and repeated-use resistance require target and encounter context." },
+  { level = 3, name = "Core feature progression", summary = "Tome of Magic p. 198: TruenamerEvolvingMindKnown = 3; TruenamerCraftedToolKnown = if(3>=4,1+floor((3-4)/3),0); TruenamerPerfectedMapKnown = if(3>=8,1+floor((3-8)/3),0); TruenamerKnowledgeFocusBonus = 3*floor((3+1)/3).", qualification = "implemented", execution = "partial", note = "Boundary: Utterance selection, Truespeak checks and repeated-use resistance require target and encounter context." },
+  { level = 4, name = "Crafted tool utterances", summary = "Tome of Magic p. 198: TruenamerEvolvingMindKnown = 4; TruenamerCraftedToolKnown = if(4>=4,1+floor((4-4)/3),0); TruenamerPerfectedMapKnown = if(4>=8,1+floor((4-8)/3),0); TruenamerKnowledgeFocusBonus = 3*floor((4+1)/3).", qualification = "implemented", execution = "partial", note = "Boundary: Utterance selection, Truespeak checks and repeated-use resistance require target and encounter context." },
+  { level = 5, name = "Core feature progression", summary = "Tome of Magic p. 198: TruenamerEvolvingMindKnown = 5; TruenamerCraftedToolKnown = if(5>=4,1+floor((5-4)/3),0); TruenamerPerfectedMapKnown = if(5>=8,1+floor((5-8)/3),0); TruenamerKnowledgeFocusBonus = 3*floor((5+1)/3).", qualification = "implemented", execution = "partial", note = "Boundary: Utterance selection, Truespeak checks and repeated-use resistance require target and encounter context." },
+  { level = 6, name = "Truename research", summary = "Tome of Magic p. 198: TruenamerEvolvingMindKnown = 6; TruenamerCraftedToolKnown = if(6>=4,1+floor((6-4)/3),0); TruenamerPerfectedMapKnown = if(6>=8,1+floor((6-8)/3),0); TruenamerKnowledgeFocusBonus = 3*floor((6+1)/3).", qualification = "implemented", execution = "partial", note = "Boundary: Utterance selection, Truespeak checks and repeated-use resistance require target and encounter context." },
+  { level = 7, name = "Core feature progression", summary = "Tome of Magic p. 198: TruenamerEvolvingMindKnown = 7; TruenamerCraftedToolKnown = if(7>=4,1+floor((7-4)/3),0); TruenamerPerfectedMapKnown = if(7>=8,1+floor((7-8)/3),0); TruenamerKnowledgeFocusBonus = 3*floor((7+1)/3).", qualification = "implemented", execution = "partial", note = "Boundary: Utterance selection, Truespeak checks and repeated-use resistance require target and encounter context." },
+  { level = 8, name = "Perfected map utterances", summary = "Tome of Magic p. 198: TruenamerEvolvingMindKnown = 8; TruenamerCraftedToolKnown = if(8>=4,1+floor((8-4)/3),0); TruenamerPerfectedMapKnown = if(8>=8,1+floor((8-8)/3),0); TruenamerKnowledgeFocusBonus = 3*floor((8+1)/3).", qualification = "implemented", execution = "partial", note = "Boundary: Utterance selection, Truespeak checks and repeated-use resistance require target and encounter context.", anchor = "bonus_recitation_8" },
+  { level = 9, name = "See the named", summary = "Tome of Magic p. 198: TruenamerEvolvingMindKnown = 9; TruenamerCraftedToolKnown = if(9>=4,1+floor((9-4)/3),0); TruenamerPerfectedMapKnown = if(9>=8,1+floor((9-8)/3),0); TruenamerKnowledgeFocusBonus = 3*floor((9+1)/3).", qualification = "implemented", execution = "partial", note = "Boundary: Utterance selection, Truespeak checks and repeated-use resistance require target and encounter context." },
+  { level = 10, name = "Core feature progression", summary = "Tome of Magic p. 198: TruenamerEvolvingMindKnown = 10; TruenamerCraftedToolKnown = if(10>=4,1+floor((10-4)/3),0); TruenamerPerfectedMapKnown = if(10>=8,1+floor((10-8)/3),0); TruenamerKnowledgeFocusBonus = 3*floor((10+1)/3).", qualification = "implemented", execution = "partial", note = "Boundary: Utterance selection, Truespeak checks and repeated-use resistance require target and encounter context." },
+  { level = 11, name = "Core feature progression", summary = "Tome of Magic p. 198: TruenamerEvolvingMindKnown = 11; TruenamerCraftedToolKnown = if(11>=4,1+floor((11-4)/3),0); TruenamerPerfectedMapKnown = if(11>=8,1+floor((11-8)/3),0); TruenamerKnowledgeFocusBonus = 3*floor((11+1)/3).", qualification = "implemented", execution = "partial", note = "Boundary: Utterance selection, Truespeak checks and repeated-use resistance require target and encounter context." },
+  { level = 12, name = "Core feature progression", summary = "Tome of Magic p. 198: TruenamerEvolvingMindKnown = 12; TruenamerCraftedToolKnown = if(12>=4,1+floor((12-4)/3),0); TruenamerPerfectedMapKnown = if(12>=8,1+floor((12-8)/3),0); TruenamerKnowledgeFocusBonus = 3*floor((12+1)/3).", qualification = "implemented", execution = "partial", note = "Boundary: Utterance selection, Truespeak checks and repeated-use resistance require target and encounter context." },
+  { level = 13, name = "Sending", summary = "Tome of Magic p. 198: TruenamerEvolvingMindKnown = 13; TruenamerCraftedToolKnown = if(13>=4,1+floor((13-4)/3),0); TruenamerPerfectedMapKnown = if(13>=8,1+floor((13-8)/3),0); TruenamerKnowledgeFocusBonus = 3*floor((13+1)/3).", qualification = "implemented", execution = "partial", note = "Boundary: Utterance selection, Truespeak checks and repeated-use resistance require target and encounter context." },
+  { level = 14, name = "Core feature progression", summary = "Tome of Magic p. 198: TruenamerEvolvingMindKnown = 14; TruenamerCraftedToolKnown = if(14>=4,1+floor((14-4)/3),0); TruenamerPerfectedMapKnown = if(14>=8,1+floor((14-8)/3),0); TruenamerKnowledgeFocusBonus = 3*floor((14+1)/3).", qualification = "implemented", execution = "partial", note = "Boundary: Utterance selection, Truespeak checks and repeated-use resistance require target and encounter context." },
+  { level = 15, name = "Core feature progression", summary = "Tome of Magic p. 198: TruenamerEvolvingMindKnown = 15; TruenamerCraftedToolKnown = if(15>=4,1+floor((15-4)/3),0); TruenamerPerfectedMapKnown = if(15>=8,1+floor((15-8)/3),0); TruenamerKnowledgeFocusBonus = 3*floor((15+1)/3).", qualification = "implemented", execution = "partial", note = "Boundary: Utterance selection, Truespeak checks and repeated-use resistance require target and encounter context.", anchor = "bonus_recitation_15" },
+  { level = 16, name = "Core feature progression", summary = "Tome of Magic p. 198: TruenamerEvolvingMindKnown = 16; TruenamerCraftedToolKnown = if(16>=4,1+floor((16-4)/3),0); TruenamerPerfectedMapKnown = if(16>=8,1+floor((16-8)/3),0); TruenamerKnowledgeFocusBonus = 3*floor((16+1)/3).", qualification = "implemented", execution = "partial", note = "Boundary: Utterance selection, Truespeak checks and repeated-use resistance require target and encounter context." },
+  { level = 17, name = "Speak unto the masses", summary = "Tome of Magic p. 198: TruenamerEvolvingMindKnown = 17; TruenamerCraftedToolKnown = if(17>=4,1+floor((17-4)/3),0); TruenamerPerfectedMapKnown = if(17>=8,1+floor((17-8)/3),0); TruenamerKnowledgeFocusBonus = 3*floor((17+1)/3).", qualification = "implemented", execution = "partial", note = "Boundary: Utterance selection, Truespeak checks and repeated-use resistance require target and encounter context." },
+  { level = 18, name = "Core feature progression", summary = "Tome of Magic p. 198: TruenamerEvolvingMindKnown = 18; TruenamerCraftedToolKnown = if(18>=4,1+floor((18-4)/3),0); TruenamerPerfectedMapKnown = if(18>=8,1+floor((18-8)/3),0); TruenamerKnowledgeFocusBonus = 3*floor((18+1)/3).", qualification = "implemented", execution = "partial", note = "Boundary: Utterance selection, Truespeak checks and repeated-use resistance require target and encounter context." },
+  { level = 19, name = "Core feature progression", summary = "Tome of Magic p. 198: TruenamerEvolvingMindKnown = 19; TruenamerCraftedToolKnown = if(19>=4,1+floor((19-4)/3),0); TruenamerPerfectedMapKnown = if(19>=8,1+floor((19-8)/3),0); TruenamerKnowledgeFocusBonus = 3*floor((19+1)/3).", qualification = "implemented", execution = "partial", note = "Boundary: Utterance selection, Truespeak checks and repeated-use resistance require target and encounter context." },
+  { level = 20, name = "Say my name and I am there", summary = "Tome of Magic p. 198: TruenamerEvolvingMindKnown = 20; TruenamerCraftedToolKnown = if(20>=4,1+floor((20-4)/3),0); TruenamerPerfectedMapKnown = if(20>=8,1+floor((20-8)/3),0); TruenamerKnowledgeFocusBonus = 3*floor((20+1)/3).", qualification = "implemented", execution = "partial", note = "Boundary: Utterance selection, Truespeak checks and repeated-use resistance require target and encounter context." },
 ]
 [classes.magic]
 save_dc_ability = "CHA"
@@ -101,10 +86,10 @@ feature_values = [
 ]
 [classes.magic.truenaming]
 ability = "INT"
-evolving_mind_known_by_level = { "1" = 1, "2" = 2, "3" = 3, "4" = 4, "5" = 5, "6" = 6, "7" = 7, "8" = 8, "9" = 9, "10" = 10, "11" = 11, "12" = 12, "13" = 13, "14" = 14, "15" = 15, "16" = 16, "17" = 17, "18" = 18, "19" = 19, "20" = 20 }
-crafted_tool_known_by_level = { "1" = 0, "2" = 0, "3" = 0, "4" = 1, "5" = 1, "6" = 1, "7" = 2, "8" = 2, "9" = 2, "10" = 3, "11" = 3, "12" = 3, "13" = 4, "14" = 4, "15" = 4, "16" = 5, "17" = 5, "18" = 5, "19" = 6, "20" = 6 }
-perfected_map_known_by_level = { "1" = 0, "2" = 0, "3" = 0, "4" = 0, "5" = 0, "6" = 0, "7" = 0, "8" = 1, "9" = 1, "10" = 1, "11" = 2, "12" = 2, "13" = 2, "14" = 3, "15" = 3, "16" = 3, "17" = 4, "18" = 4, "19" = 4, "20" = 5 }
-max_level_by_lexicon_and_level = { evolving_mind = { "1" = 1, "2" = 1, "3" = 1, "4" = 2, "5" = 2, "6" = 2, "7" = 3, "8" = 3, "9" = 3, "10" = 4, "11" = 4, "12" = 4, "13" = 5, "14" = 5, "15" = 5, "16" = 6, "17" = 6, "18" = 6, "19" = 6, "20" = 6 }, crafted_tool = { "1" = 0, "2" = 0, "3" = 0, "4" = 1, "5" = 1, "6" = 1, "7" = 2, "8" = 2, "9" = 2, "10" = 2, "11" = 3, "12" = 3, "13" = 3, "14" = 3, "15" = 4, "16" = 4, "17" = 4, "18" = 4, "19" = 5, "20" = 5 }, perfected_map = { "1" = 0, "2" = 0, "3" = 0, "4" = 0, "5" = 0, "6" = 0, "7" = 0, "8" = 1, "9" = 1, "10" = 1, "11" = 1, "12" = 2, "13" = 2, "14" = 2, "15" = 2, "16" = 3, "17" = 3, "18" = 3, "19" = 3, "20" = 4 } }
+evolving_mind_known_by_level = { 1 = 1, 2 = 2, 3 = 3, 4 = 4, 5 = 5, 6 = 6, 7 = 7, 8 = 8, 9 = 9, 10 = 10, 11 = 11, 12 = 12, 13 = 13, 14 = 14, 15 = 15, 16 = 16, 17 = 17, 18 = 18, 19 = 19, 20 = 20 }
+crafted_tool_known_by_level = { 1 = 0, 2 = 0, 3 = 0, 4 = 1, 5 = 1, 6 = 1, 7 = 2, 8 = 2, 9 = 2, 10 = 3, 11 = 3, 12 = 3, 13 = 4, 14 = 4, 15 = 4, 16 = 5, 17 = 5, 18 = 5, 19 = 6, 20 = 6 }
+perfected_map_known_by_level = { 1 = 0, 2 = 0, 3 = 0, 4 = 0, 5 = 0, 6 = 0, 7 = 0, 8 = 1, 9 = 1, 10 = 1, 11 = 2, 12 = 2, 13 = 2, 14 = 3, 15 = 3, 16 = 3, 17 = 4, 18 = 4, 19 = 4, 20 = 5 }
+max_level_by_lexicon_and_level = { evolving_mind = { 1 = 1, 2 = 1, 3 = 1, 4 = 2, 5 = 2, 6 = 2, 7 = 3, 8 = 3, 9 = 3, 10 = 4, 11 = 4, 12 = 4, 13 = 5, 14 = 5, 15 = 5, 16 = 6, 17 = 6, 18 = 6, 19 = 6, 20 = 6 }, crafted_tool = { 1 = 0, 2 = 0, 3 = 0, 4 = 1, 5 = 1, 6 = 1, 7 = 2, 8 = 2, 9 = 2, 10 = 2, 11 = 3, 12 = 3, 13 = 3, 14 = 3, 15 = 4, 16 = 4, 17 = 4, 18 = 4, 19 = 5, 20 = 5 }, perfected_map = { 1 = 0, 2 = 0, 3 = 0, 4 = 0, 5 = 0, 6 = 0, 7 = 0, 8 = 1, 9 = 1, 10 = 1, 11 = 1, 12 = 2, 13 = 2, 14 = 2, 15 = 2, 16 = 3, 17 = 3, 18 = 3, 19 = 3, 20 = 4 } }
 law_of_resistance = true
 law_of_sequence = true
 
@@ -202,41 +187,39 @@ fortitude = "good"
 reflex = "poor"
 will = "good"
 skill_points = 4
-class_skills = [
-  "Concentration",
-  "TYPE.Craft",
-  "Diplomacy",
-  "Heal",
-  "Intimidate",
-  "Knowledge (Arcana)",
-  "Knowledge (History)",
-  "Knowledge (Religion)",
-  "Knowledge (The Planes)",
-  "Perform (Oratory)",
-  "Sense Motive",
-  "Truespeak",
-]
+class_skills = ["Concentration", "TYPE.Craft", "Diplomacy", "Heal", "Intimidate", "Knowledge (Arcana)", "Knowledge (History)", "Knowledge (Religion)", "Knowledge (The Planes)", "Perform (Oratory)", "Sense Motive", "Truespeak", "Jump", "TYPE.Perform", "Ride", "Speak Language", "Spellcraft"]
+page = 212
 requirements = [
-  { alignment = { allowed = ["LG", "NG", "CG"] } },
   { total_bab = { min = 3 } },
-  { skill_ranks = { specs = [{ name = "Knowledge (Religion)", is_type = false, min_ranks = 8 }, { name = "Knowledge (The Planes)", is_type = false, min_ranks = 8 }, { name = "Truespeak", is_type = false, min_ranks = 8 }], min_count = 3 } },
+  { skill_ranks = { specs = [{ name = "Knowledge (Religion)", is_type = false, min_ranks = 8 }, { name = "Knowledge (The Planes)", is_type = false, min_ranks = 8 }], min_count = 2 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Skill Focus (Knowledge (Religion))" }], excluded = [], min_count = 1 } },
 ]
 effects = [
   { phase = "class", action = { action = "modify_variable", names = ["TruenamerEvolvingMindKnown"], expression = "floor((ClassLevel_brimstone_20speaker*4)/5)", source = { source = "Tome of Magic, p.213", reason = "Brimstone Speaker advances Evolving Mind utterances (8/10)" } }, source = { source = "Tome of Magic, p.213", reason = "Brimstone Speaker advances Evolving Mind utterances (8/10)" } },
+  { phase = "class", action = { action = "define_variable", name = "BrimstoneSpeakerDelightOfBrimstoneFireDice", expression = "floor((ClassLevel_brimstone_20speaker+2)/3)" }, source = { source = "tom_w12", rule_id = "35e:tom_w12:class:brimstone_speaker:brimstonespeakerdelightofbrimstonefiredice", reason = "Tome of Magic p. 221" } },
+  { phase = "class", action = { action = "define_variable", name = "BrimstoneSpeakerTongueOfFireUses", expression = "floor((ClassLevel_brimstone_20speaker+1)/3)" }, source = { source = "tom_w12", rule_id = "35e:tom_w12:class:brimstone_speaker:brimstonespeakertongueoffireuses", reason = "Tome of Magic p. 221" } },
+  { phase = "class", action = { action = "define_variable", name = "BrimstoneSpeakerHeavenlyFireFlightActive", expression = "if(ClassLevel_brimstone_20speaker>=6,1,0)" }, source = { source = "tom_w12", rule_id = "35e:tom_w12:class:brimstone_speaker:brimstonespeakerheavenlyfireflightactive", reason = "Tome of Magic p. 221" } },
+  { phase = "class", action = { action = "define_variable", name = "BrimstoneSpeakerSummonCriosphinxActive", expression = "if(ClassLevel_brimstone_20speaker>=10,1,0)" }, source = { source = "tom_w12", rule_id = "35e:tom_w12:class:brimstone_speaker:brimstonespeakersummoncriosphinxactive", reason = "Tome of Magic p. 221" } },
 ]
-page = 212
 features = [
-  { level = 1, name = "Tongue of Flame (1d6)", summary = "Personal Truespeak check as swift action: wreathe melee weapons in sacred fire dealing +1d6 fire damage (+2d6 at 4th, +3d6 at 7th, +4d6 at 10th) for 5 rounds, plus grant fire resistance 10 (Su)." },
-  { level = 2, name = "Brimstone Blast (3d6)", summary = "Standard action personal Truespeak check: 60-ft. ranged touch ray dealing 3d6 fire damage (+2d6 every 2 levels thereafter: 5d6 at 4th, 7d6 at 6th, 9d6 at 8th, 11d6 at 10th) (Su)." },
-  { level = 2, name = "Utterances Known", summary = "Learn +1 Lexicon of the Evolving Mind utterance (and advance max Evolving Mind level) at 2nd, 3rd, 4th, 5th, 7th, 8th, 9th, and 10th level (8/10)." },
-  { level = 3, name = "Summon Fiery Servant (Hound Archon)", summary = "1/day Truespeak check summons a fiery celestial ally (hound archon at 3rd, bralani at 6th, trumpet archon/planetar tier at 9th) for 5 rounds (Su)." },
-  { level = 5, name = "Brimstone Cone", summary = "Shape Brimstone Blast into a 30-ft. cone (Reflex half) by adding +5 to the Truespeak DC (Su)." },
-  { level = 10, name = "Heavenly Fire", summary = "Half of all fire damage dealt by Tongue of Flame and Brimstone Blast becomes pure sacred damage ignoring fire resistance and immunity (Su)." },
+  { level = 1, name = "Brimstone Speaker 1: Brimstone Speaker Delight Of Brimstone Fire Dice, Brimstone Speaker Tongue Of Fire Uses, Brimstone Speaker Heavenly Fire Flight Active, Brimstone Speaker Summon Criosphinx Active", summary = "Tome of Magic p. 221, level 1: BrimstoneSpeakerDelightOfBrimstoneFireDice = floor((1+2)/3); BrimstoneSpeakerTongueOfFireUses = floor((1+1)/3); BrimstoneSpeakerHeavenlyFireFlightActive = if(1>=6,1,0); BrimstoneSpeakerSummonCriosphinxActive = if(1>=10,1,0). Add floor((1*4)/5) to TruenamerEvolvingMindKnown.", qualification = "partial", execution = "partial", note = "Boundary: The requested additive utterance count does not choose utterances; fire use expenditure, flight, summon identity and religious training require explicit choices and encounter resolution." },
+  { level = 2, name = "Brimstone Speaker 2: Brimstone Speaker Delight Of Brimstone Fire Dice, Brimstone Speaker Tongue Of Fire Uses, Brimstone Speaker Heavenly Fire Flight Active, Brimstone Speaker Summon Criosphinx Active", summary = "Tome of Magic p. 221, level 2: BrimstoneSpeakerDelightOfBrimstoneFireDice = floor((2+2)/3); BrimstoneSpeakerTongueOfFireUses = floor((2+1)/3); BrimstoneSpeakerHeavenlyFireFlightActive = if(2>=6,1,0); BrimstoneSpeakerSummonCriosphinxActive = if(2>=10,1,0). Add floor((2*4)/5) to TruenamerEvolvingMindKnown.", qualification = "partial", execution = "partial", note = "Boundary: The requested additive utterance count does not choose utterances; fire use expenditure, flight, summon identity and religious training require explicit choices and encounter resolution." },
+  { level = 3, name = "Brimstone Speaker 3: Brimstone Speaker Delight Of Brimstone Fire Dice, Brimstone Speaker Tongue Of Fire Uses, Brimstone Speaker Heavenly Fire Flight Active, Brimstone Speaker Summon Criosphinx Active", summary = "Tome of Magic p. 221, level 3: BrimstoneSpeakerDelightOfBrimstoneFireDice = floor((3+2)/3); BrimstoneSpeakerTongueOfFireUses = floor((3+1)/3); BrimstoneSpeakerHeavenlyFireFlightActive = if(3>=6,1,0); BrimstoneSpeakerSummonCriosphinxActive = if(3>=10,1,0). Add floor((3*4)/5) to TruenamerEvolvingMindKnown.", qualification = "partial", execution = "partial", note = "Boundary: The requested additive utterance count does not choose utterances; fire use expenditure, flight, summon identity and religious training require explicit choices and encounter resolution." },
+  { level = 4, name = "Brimstone Speaker 4: Brimstone Speaker Delight Of Brimstone Fire Dice, Brimstone Speaker Tongue Of Fire Uses, Brimstone Speaker Heavenly Fire Flight Active, Brimstone Speaker Summon Criosphinx Active", summary = "Tome of Magic p. 221, level 4: BrimstoneSpeakerDelightOfBrimstoneFireDice = floor((4+2)/3); BrimstoneSpeakerTongueOfFireUses = floor((4+1)/3); BrimstoneSpeakerHeavenlyFireFlightActive = if(4>=6,1,0); BrimstoneSpeakerSummonCriosphinxActive = if(4>=10,1,0). Add floor((4*4)/5) to TruenamerEvolvingMindKnown.", qualification = "partial", execution = "partial", note = "Boundary: The requested additive utterance count does not choose utterances; fire use expenditure, flight, summon identity and religious training require explicit choices and encounter resolution." },
+  { level = 5, name = "Brimstone Speaker 5: Brimstone Speaker Delight Of Brimstone Fire Dice, Brimstone Speaker Tongue Of Fire Uses, Brimstone Speaker Heavenly Fire Flight Active, Brimstone Speaker Summon Criosphinx Active", summary = "Tome of Magic p. 221, level 5: BrimstoneSpeakerDelightOfBrimstoneFireDice = floor((5+2)/3); BrimstoneSpeakerTongueOfFireUses = floor((5+1)/3); BrimstoneSpeakerHeavenlyFireFlightActive = if(5>=6,1,0); BrimstoneSpeakerSummonCriosphinxActive = if(5>=10,1,0). Add floor((5*4)/5) to TruenamerEvolvingMindKnown.", qualification = "partial", execution = "partial", note = "Boundary: The requested additive utterance count does not choose utterances; fire use expenditure, flight, summon identity and religious training require explicit choices and encounter resolution." },
+  { level = 6, name = "Brimstone Speaker 6: Brimstone Speaker Delight Of Brimstone Fire Dice, Brimstone Speaker Tongue Of Fire Uses, Brimstone Speaker Heavenly Fire Flight Active, Brimstone Speaker Summon Criosphinx Active", summary = "Tome of Magic p. 221, level 6: BrimstoneSpeakerDelightOfBrimstoneFireDice = floor((6+2)/3); BrimstoneSpeakerTongueOfFireUses = floor((6+1)/3); BrimstoneSpeakerHeavenlyFireFlightActive = if(6>=6,1,0); BrimstoneSpeakerSummonCriosphinxActive = if(6>=10,1,0). Add floor((6*4)/5) to TruenamerEvolvingMindKnown.", qualification = "partial", execution = "partial", note = "Boundary: The requested additive utterance count does not choose utterances; fire use expenditure, flight, summon identity and religious training require explicit choices and encounter resolution." },
+  { level = 7, name = "Brimstone Speaker 7: Brimstone Speaker Delight Of Brimstone Fire Dice, Brimstone Speaker Tongue Of Fire Uses, Brimstone Speaker Heavenly Fire Flight Active, Brimstone Speaker Summon Criosphinx Active", summary = "Tome of Magic p. 221, level 7: BrimstoneSpeakerDelightOfBrimstoneFireDice = floor((7+2)/3); BrimstoneSpeakerTongueOfFireUses = floor((7+1)/3); BrimstoneSpeakerHeavenlyFireFlightActive = if(7>=6,1,0); BrimstoneSpeakerSummonCriosphinxActive = if(7>=10,1,0). Add floor((7*4)/5) to TruenamerEvolvingMindKnown.", qualification = "partial", execution = "partial", note = "Boundary: The requested additive utterance count does not choose utterances; fire use expenditure, flight, summon identity and religious training require explicit choices and encounter resolution." },
+  { level = 8, name = "Brimstone Speaker 8: Brimstone Speaker Delight Of Brimstone Fire Dice, Brimstone Speaker Tongue Of Fire Uses, Brimstone Speaker Heavenly Fire Flight Active, Brimstone Speaker Summon Criosphinx Active", summary = "Tome of Magic p. 221, level 8: BrimstoneSpeakerDelightOfBrimstoneFireDice = floor((8+2)/3); BrimstoneSpeakerTongueOfFireUses = floor((8+1)/3); BrimstoneSpeakerHeavenlyFireFlightActive = if(8>=6,1,0); BrimstoneSpeakerSummonCriosphinxActive = if(8>=10,1,0). Add floor((8*4)/5) to TruenamerEvolvingMindKnown.", qualification = "partial", execution = "partial", note = "Boundary: The requested additive utterance count does not choose utterances; fire use expenditure, flight, summon identity and religious training require explicit choices and encounter resolution." },
+  { level = 9, name = "Brimstone Speaker 9: Brimstone Speaker Delight Of Brimstone Fire Dice, Brimstone Speaker Tongue Of Fire Uses, Brimstone Speaker Heavenly Fire Flight Active, Brimstone Speaker Summon Criosphinx Active", summary = "Tome of Magic p. 221, level 9: BrimstoneSpeakerDelightOfBrimstoneFireDice = floor((9+2)/3); BrimstoneSpeakerTongueOfFireUses = floor((9+1)/3); BrimstoneSpeakerHeavenlyFireFlightActive = if(9>=6,1,0); BrimstoneSpeakerSummonCriosphinxActive = if(9>=10,1,0). Add floor((9*4)/5) to TruenamerEvolvingMindKnown.", qualification = "partial", execution = "partial", note = "Boundary: The requested additive utterance count does not choose utterances; fire use expenditure, flight, summon identity and religious training require explicit choices and encounter resolution." },
+  { level = 10, name = "Brimstone Speaker 10: Brimstone Speaker Delight Of Brimstone Fire Dice, Brimstone Speaker Tongue Of Fire Uses, Brimstone Speaker Heavenly Fire Flight Active, Brimstone Speaker Summon Criosphinx Active", summary = "Tome of Magic p. 221, level 10: BrimstoneSpeakerDelightOfBrimstoneFireDice = floor((10+2)/3); BrimstoneSpeakerTongueOfFireUses = floor((10+1)/3); BrimstoneSpeakerHeavenlyFireFlightActive = if(10>=6,1,0); BrimstoneSpeakerSummonCriosphinxActive = if(10>=10,1,0). Add floor((10*4)/5) to TruenamerEvolvingMindKnown.", qualification = "partial", execution = "partial", note = "Boundary: The requested additive utterance count does not choose utterances; fire use expenditure, flight, summon identity and religious training require explicit choices and encounter resolution." },
 ]
 [classes.magic]
 feature_values = [
   { at_level = 1, name = "TruenamerEvolvingMindKnown", values = { added = "floor((CLASSLEVEL*4)/5)" } },
+  { at_level = 1, name = "BrimstoneSpeakerDelightOfBrimstoneFireDice", values = { value = "floor((CLASSLEVEL+2)/3)" } },
+  { at_level = 1, name = "BrimstoneSpeakerTongueOfFireUses", values = { value = "floor((CLASSLEVEL+1)/3)" } },
+  { at_level = 1, name = "BrimstoneSpeakerHeavenlyFireFlightActive", values = { value = "if(CLASSLEVEL>=6,1,0)" } },
+  { at_level = 1, name = "BrimstoneSpeakerSummonCriosphinxActive", values = { value = "if(CLASSLEVEL>=10,1,0)" } },
 ]
 
 [[classes]]
@@ -306,41 +289,31 @@ fortitude = "poor"
 reflex = "poor"
 will = "good"
 skill_points = 4
-class_skills = [
-  "Bluff",
-  "Concentration",
-  "TYPE.Craft",
-  "Diplomacy",
-  "Intimidate",
-  "Knowledge (Arcana)",
-  "Knowledge (History)",
-  "Knowledge (Religion)",
-  "Knowledge (The Planes)",
-  "Sense Motive",
-  "Speak Language",
-  "Spellcraft",
-  "Truespeak",
-  "Use Magic Device",
-]
+class_skills = ["Bluff", "Concentration", "TYPE.Craft", "Diplomacy", "Intimidate", "Knowledge (Arcana)", "Knowledge (History)", "Knowledge (Religion)", "Knowledge (The Planes)", "Sense Motive", "Speak Language", "Spellcraft", "Truespeak", "Use Magic Device"]
+page = 222
 requirements = [
-  { alignment = { allowed = ["LN", "TN", "CN", "LE", "NE", "CE"] } },
-  { skill_ranks = { specs = [{ name = "Knowledge (Religion)", is_type = false, min_ranks = 4 }, { name = "Knowledge (The Planes)", is_type = false, min_ranks = 8 }, { name = "Truespeak", is_type = false, min_ranks = 8 }], min_count = 3 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Truename Research" }], excluded = [], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Concentration", is_type = false, min_ranks = 4 }, { name = "Knowledge (Arcana)", is_type = false, min_ranks = 8 }, { name = "Knowledge (The Planes)", is_type = false, min_ranks = 8 }], min_count = 3 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Utterance Focus" }], excluded = [], min_count = 1 } },
 ]
 effects = [
   { phase = "class", action = { action = "modify_variable", names = ["TruenamerEvolvingMindKnown"], expression = "floor((ClassLevel_fiendbinder*4)/5)", source = { source = "Tome of Magic, p.222", reason = "Fiendbinder advances Evolving Mind utterances (8/10)" } }, source = { source = "Tome of Magic, p.222", reason = "Fiendbinder advances Evolving Mind utterances (8/10)" } },
+  { phase = "class", action = { action = "define_variable", name = "FiendbinderBindFiendMaxCR", expression = "4+ClassLevel_fiendbinder" }, source = { source = "tom_w12", rule_id = "35e:tom_w12:class:fiendbinder:fiendbinderbindfiendmaxcr", reason = "Tome of Magic p. 226" } },
+  { phase = "class", action = { action = "define_variable", name = "FiendbinderGiftOfTheFiendCount", expression = "floor((ClassLevel_fiendbinder+1)/3)" }, source = { source = "tom_w12", rule_id = "35e:tom_w12:class:fiendbinder:fiendbindergiftofthefiendcount", reason = "Tome of Magic p. 226" } },
+  { phase = "class", action = { action = "define_variable", name = "FiendbinderCallForthFiendActive", expression = "if(ClassLevel_fiendbinder>=4,1,0)" }, source = { source = "tom_w12", rule_id = "35e:tom_w12:class:fiendbinder:fiendbindercallforthfiendactive", reason = "Tome of Magic p. 226" } },
+  { phase = "class", action = { action = "define_variable", name = "FiendbinderSummonTormentedSoulUses", expression = "if(ClassLevel_fiendbinder>=9,2,if(ClassLevel_fiendbinder>=3,1,0))" }, source = { source = "tom_w12", rule_id = "35e:tom_w12:class:fiendbinder:fiendbindersummontormentedsouluses", reason = "Tome of Magic p. 226" } },
+  { phase = "class", action = { action = "define_variable", name = "FiendbinderDoubleFiendBindActive", expression = "if(ClassLevel_fiendbinder>=10,1,0)" }, source = { source = "tom_w12", rule_id = "35e:tom_w12:class:fiendbinder:fiendbinderdoublefiendbindactive", reason = "Tome of Magic p. 226" } },
 ]
-page = 222
 features = [
-  { level = 1, name = "Bind Fiend", summary = "Perform a 1-hour truename ritual (gold cost = 100 gp x fiend CR) to bind an evil outsider whose personal truename you know (max CR = 4 + Fiendbinder level) into compelled service (Su)." },
-  { level = 2, name = "Gift of the Fiend (1st)", summary = "Claim 1 trait from a bound fiend (energy resistance 10, poison immunity, telepathy, or DR 5/good or silver/cold iron; +1 gift at 5th and 8th level) (Su)." },
-  { level = 2, name = "Utterances Known", summary = "Learn +1 Lexicon of the Evolving Mind utterance (and advance max Evolving Mind level) at 2nd, 3rd, 4th, 5th, 7th, 8th, 9th, and 10th level (8/10)." },
-  { level = 3, name = "Summon Tormented Soul (1/day)", summary = "1/day summon a tormented ghostly spirit to harry foes for rounds equal to class level (2/day at 9th level) (Su)." },
-  { level = 4, name = "Call Forth Fiend", summary = "Standard action Truespeak check: instantly conjure your bound fiend to an adjacent space from anywhere on the planes (Su)." },
-  { level = 5, name = "Gift of the Fiend (2nd)", summary = "Maintain 2 concurrent Gifts of the Fiend (Su)." },
-  { level = 8, name = "Gift of the Fiend (3rd)", summary = "Maintain 3 concurrent Gifts of the Fiend (Su)." },
-  { level = 9, name = "Summon Tormented Soul (2/day)", summary = "Summon Tormented Soul increases to 2/day (Su)." },
-  { level = 10, name = "Double Fiend Bind", summary = "Command two bound fiends simultaneously or command both in a single swift action each round (Su)." },
+  { level = 1, name = "Fiendbinder 1: Fiendbinder Bind Fiend Max CR, Fiendbinder Gift Of The Fiend Count, Fiendbinder Call Forth Fiend Active, Fiendbinder Summon Tormented Soul Uses, Fiendbinder Double Fiend Bind Active", summary = "Tome of Magic p. 226, level 1: FiendbinderBindFiendMaxCR = 4+1; FiendbinderGiftOfTheFiendCount = floor((1+1)/3); FiendbinderCallForthFiendActive = if(1>=4,1,0); FiendbinderSummonTormentedSoulUses = if(1>=9,2,if(1>=3,1,0)); FiendbinderDoubleFiendBindActive = if(1>=10,1,0). Add floor((1*4)/5) to TruenamerEvolvingMindKnown.", qualification = "partial", execution = "partial", note = "Boundary: The requested additive utterance count does not select utterances; fiend identity and CR, binding contracts, gifts, calls and tormented-soul uses require explicit choices and encounter context." },
+  { level = 2, name = "Fiendbinder 2: Fiendbinder Bind Fiend Max CR, Fiendbinder Gift Of The Fiend Count, Fiendbinder Call Forth Fiend Active, Fiendbinder Summon Tormented Soul Uses, Fiendbinder Double Fiend Bind Active", summary = "Tome of Magic p. 226, level 2: FiendbinderBindFiendMaxCR = 4+2; FiendbinderGiftOfTheFiendCount = floor((2+1)/3); FiendbinderCallForthFiendActive = if(2>=4,1,0); FiendbinderSummonTormentedSoulUses = if(2>=9,2,if(2>=3,1,0)); FiendbinderDoubleFiendBindActive = if(2>=10,1,0). Add floor((2*4)/5) to TruenamerEvolvingMindKnown.", qualification = "partial", execution = "partial", note = "Boundary: The requested additive utterance count does not select utterances; fiend identity and CR, binding contracts, gifts, calls and tormented-soul uses require explicit choices and encounter context." },
+  { level = 3, name = "Fiendbinder 3: Fiendbinder Bind Fiend Max CR, Fiendbinder Gift Of The Fiend Count, Fiendbinder Call Forth Fiend Active, Fiendbinder Summon Tormented Soul Uses, Fiendbinder Double Fiend Bind Active", summary = "Tome of Magic p. 226, level 3: FiendbinderBindFiendMaxCR = 4+3; FiendbinderGiftOfTheFiendCount = floor((3+1)/3); FiendbinderCallForthFiendActive = if(3>=4,1,0); FiendbinderSummonTormentedSoulUses = if(3>=9,2,if(3>=3,1,0)); FiendbinderDoubleFiendBindActive = if(3>=10,1,0). Add floor((3*4)/5) to TruenamerEvolvingMindKnown.", qualification = "partial", execution = "partial", note = "Boundary: The requested additive utterance count does not select utterances; fiend identity and CR, binding contracts, gifts, calls and tormented-soul uses require explicit choices and encounter context." },
+  { level = 4, name = "Fiendbinder 4: Fiendbinder Bind Fiend Max CR, Fiendbinder Gift Of The Fiend Count, Fiendbinder Call Forth Fiend Active, Fiendbinder Summon Tormented Soul Uses, Fiendbinder Double Fiend Bind Active", summary = "Tome of Magic p. 226, level 4: FiendbinderBindFiendMaxCR = 4+4; FiendbinderGiftOfTheFiendCount = floor((4+1)/3); FiendbinderCallForthFiendActive = if(4>=4,1,0); FiendbinderSummonTormentedSoulUses = if(4>=9,2,if(4>=3,1,0)); FiendbinderDoubleFiendBindActive = if(4>=10,1,0). Add floor((4*4)/5) to TruenamerEvolvingMindKnown.", qualification = "partial", execution = "partial", note = "Boundary: The requested additive utterance count does not select utterances; fiend identity and CR, binding contracts, gifts, calls and tormented-soul uses require explicit choices and encounter context." },
+  { level = 5, name = "Fiendbinder 5: Fiendbinder Bind Fiend Max CR, Fiendbinder Gift Of The Fiend Count, Fiendbinder Call Forth Fiend Active, Fiendbinder Summon Tormented Soul Uses, Fiendbinder Double Fiend Bind Active", summary = "Tome of Magic p. 226, level 5: FiendbinderBindFiendMaxCR = 4+5; FiendbinderGiftOfTheFiendCount = floor((5+1)/3); FiendbinderCallForthFiendActive = if(5>=4,1,0); FiendbinderSummonTormentedSoulUses = if(5>=9,2,if(5>=3,1,0)); FiendbinderDoubleFiendBindActive = if(5>=10,1,0). Add floor((5*4)/5) to TruenamerEvolvingMindKnown.", qualification = "partial", execution = "partial", note = "Boundary: The requested additive utterance count does not select utterances; fiend identity and CR, binding contracts, gifts, calls and tormented-soul uses require explicit choices and encounter context." },
+  { level = 6, name = "Fiendbinder 6: Fiendbinder Bind Fiend Max CR, Fiendbinder Gift Of The Fiend Count, Fiendbinder Call Forth Fiend Active, Fiendbinder Summon Tormented Soul Uses, Fiendbinder Double Fiend Bind Active", summary = "Tome of Magic p. 226, level 6: FiendbinderBindFiendMaxCR = 4+6; FiendbinderGiftOfTheFiendCount = floor((6+1)/3); FiendbinderCallForthFiendActive = if(6>=4,1,0); FiendbinderSummonTormentedSoulUses = if(6>=9,2,if(6>=3,1,0)); FiendbinderDoubleFiendBindActive = if(6>=10,1,0). Add floor((6*4)/5) to TruenamerEvolvingMindKnown.", qualification = "partial", execution = "partial", note = "Boundary: The requested additive utterance count does not select utterances; fiend identity and CR, binding contracts, gifts, calls and tormented-soul uses require explicit choices and encounter context." },
+  { level = 7, name = "Fiendbinder 7: Fiendbinder Bind Fiend Max CR, Fiendbinder Gift Of The Fiend Count, Fiendbinder Call Forth Fiend Active, Fiendbinder Summon Tormented Soul Uses, Fiendbinder Double Fiend Bind Active", summary = "Tome of Magic p. 226, level 7: FiendbinderBindFiendMaxCR = 4+7; FiendbinderGiftOfTheFiendCount = floor((7+1)/3); FiendbinderCallForthFiendActive = if(7>=4,1,0); FiendbinderSummonTormentedSoulUses = if(7>=9,2,if(7>=3,1,0)); FiendbinderDoubleFiendBindActive = if(7>=10,1,0). Add floor((7*4)/5) to TruenamerEvolvingMindKnown.", qualification = "partial", execution = "partial", note = "Boundary: The requested additive utterance count does not select utterances; fiend identity and CR, binding contracts, gifts, calls and tormented-soul uses require explicit choices and encounter context." },
+  { level = 8, name = "Fiendbinder 8: Fiendbinder Bind Fiend Max CR, Fiendbinder Gift Of The Fiend Count, Fiendbinder Call Forth Fiend Active, Fiendbinder Summon Tormented Soul Uses, Fiendbinder Double Fiend Bind Active", summary = "Tome of Magic p. 226, level 8: FiendbinderBindFiendMaxCR = 4+8; FiendbinderGiftOfTheFiendCount = floor((8+1)/3); FiendbinderCallForthFiendActive = if(8>=4,1,0); FiendbinderSummonTormentedSoulUses = if(8>=9,2,if(8>=3,1,0)); FiendbinderDoubleFiendBindActive = if(8>=10,1,0). Add floor((8*4)/5) to TruenamerEvolvingMindKnown.", qualification = "partial", execution = "partial", note = "Boundary: The requested additive utterance count does not select utterances; fiend identity and CR, binding contracts, gifts, calls and tormented-soul uses require explicit choices and encounter context." },
+  { level = 9, name = "Fiendbinder 9: Fiendbinder Bind Fiend Max CR, Fiendbinder Gift Of The Fiend Count, Fiendbinder Call Forth Fiend Active, Fiendbinder Summon Tormented Soul Uses, Fiendbinder Double Fiend Bind Active", summary = "Tome of Magic p. 226, level 9: FiendbinderBindFiendMaxCR = 4+9; FiendbinderGiftOfTheFiendCount = floor((9+1)/3); FiendbinderCallForthFiendActive = if(9>=4,1,0); FiendbinderSummonTormentedSoulUses = if(9>=9,2,if(9>=3,1,0)); FiendbinderDoubleFiendBindActive = if(9>=10,1,0). Add floor((9*4)/5) to TruenamerEvolvingMindKnown.", qualification = "partial", execution = "partial", note = "Boundary: The requested additive utterance count does not select utterances; fiend identity and CR, binding contracts, gifts, calls and tormented-soul uses require explicit choices and encounter context." },
+  { level = 10, name = "Fiendbinder 10: Fiendbinder Bind Fiend Max CR, Fiendbinder Gift Of The Fiend Count, Fiendbinder Call Forth Fiend Active, Fiendbinder Summon Tormented Soul Uses, Fiendbinder Double Fiend Bind Active", summary = "Tome of Magic p. 226, level 10: FiendbinderBindFiendMaxCR = 4+10; FiendbinderGiftOfTheFiendCount = floor((10+1)/3); FiendbinderCallForthFiendActive = if(10>=4,1,0); FiendbinderSummonTormentedSoulUses = if(10>=9,2,if(10>=3,1,0)); FiendbinderDoubleFiendBindActive = if(10>=10,1,0). Add floor((10*4)/5) to TruenamerEvolvingMindKnown.", qualification = "partial", execution = "partial", note = "Boundary: The requested additive utterance count does not select utterances; fiend identity and CR, binding contracts, gifts, calls and tormented-soul uses require explicit choices and encounter context." },
 ]
 [classes.magic]
 feature_values = [
@@ -351,13 +324,6 @@ feature_values = [
   { at_level = 1, name = "FiendbinderDoubleFiendBindActive", values = { value = "if(CLASSLEVEL>=10,1,0)" } },
   { at_level = 1, name = "TruenamerEvolvingMindKnown", values = { added = "floor((CLASSLEVEL*4)/5)" } },
 ]
-
-# ==============================================================================
-# Truename Utterances (65 — pp. 236–253)
-# 43 Evolving Mind (1st–6th), 10 Crafted Tool (1st–5th), 12 Perfected Map (1st–4th)
-# ==============================================================================
-
-# --- Lexicon of the Evolving Mind: 1st-Level Utterances (6) ---
 
 [[utterances]]
 id = "Defensive Edge"
@@ -1335,22 +1301,16 @@ page = 251
 id = "Empower Utterance"
 name = "Empower Utterance"
 feat_types = ["General"]
-requirements = [
-  { skill_ranks = { specs = [{ name = "Truespeak", is_type = false, min_ranks = 9 }], min_count = 1 } },
-]
-effects = [
-  { phase = "feat", action = { action = "define_variable", name = "EmpowerUtteranceActive", expression = "1" }, source = { source = "Tome of Magic, p.228", reason = "Empower Utterance" } },
-]
 summary = "Increase an utterance's Truespeak DC by +10 to increase all variable numeric effects of that utterance by +50%."
 page = 228
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "EmpowerUtteranceActive", expression = "1" }, source = { source = "tom_w12", rule_id = "35e:tom_w12:feat:empower_utterance:empowerutteranceactive", reason = "Tome of Magic p. 214" } },
+]
 
 [[feats]]
 id = "Enlarge Utterance"
 name = "Enlarge Utterance"
 feat_types = ["General"]
-requirements = [
-  { skill_ranks = { specs = [{ name = "Truespeak", is_type = false, min_ranks = 6 }], min_count = 1 } },
-]
 summary = "Increase an utterance's Truespeak DC by +5 to double the utterance's range."
 page = 228
 
@@ -1358,14 +1318,11 @@ page = 228
 id = "Extend Utterance"
 name = "Extend Utterance"
 feat_types = ["General"]
-requirements = [
-  { skill_ranks = { specs = [{ name = "Truespeak", is_type = false, min_ranks = 6 }], min_count = 1 } },
-]
-effects = [
-  { phase = "feat", action = { action = "define_variable", name = "ExtendUtteranceActive", expression = "1" }, source = { source = "Tome of Magic, p.228", reason = "Extend Utterance" } },
-]
 summary = "Increase an utterance's Truespeak DC by +5 to double its non-instantaneous duration."
 page = 228
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "ExtendUtteranceActive", expression = "1" }, source = { source = "tom_w12", rule_id = "35e:tom_w12:feat:extend_utterance:extendutteranceactive", reason = "Tome of Magic p. 214" } },
+]
 
 [[feats]]
 id = "Focused Lexicon"
@@ -1411,14 +1368,11 @@ page = 229
 id = "Quicken Utterance"
 name = "Quicken Utterance"
 feat_types = ["General"]
-requirements = [
-  { skill_ranks = { specs = [{ name = "Truespeak", is_type = false, min_ranks = 12 }], min_count = 1 } },
-]
-effects = [
-  { phase = "feat", action = { action = "define_variable", name = "QuickenUtteranceActive", expression = "1" }, source = { source = "Tome of Magic, p.229", reason = "Quicken Utterance" } },
-]
 summary = "Increase an utterance's Truespeak DC by +20 to speak that utterance as a swift action without provoking attacks of opportunity."
 page = 229
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "QuickenUtteranceActive", expression = "1" }, source = { source = "tom_w12", rule_id = "35e:tom_w12:feat:quicken_utterance:quickenutteranceactive", reason = "Tome of Magic p. 215" } },
+]
 
 [[feats]]
 id = "Truename Rebuttal"
@@ -1452,11 +1406,11 @@ id = "Utterance Focus"
 name = "Utterance Focus"
 feat_types = ["General"]
 repeatable = true
-effects = [
-  { phase = "feat", action = { action = "define_variable", name = "UtteranceFocusDCBonus", expression = "1" }, source = { source = "Tome of Magic, p.230", reason = "Utterance Focus" } },
-]
 summary = "Choose one known utterance that allows a saving throw: add +1 to the saving throw DC of that utterance."
 page = 230
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "UtteranceFocusDCBonus", expression = "1" }, source = { source = "tom_w12", rule_id = "35e:tom_w12:feat:utterance_focus:utterancefocusdcbonus", reason = "Tome of Magic p. 216" } },
+]
 
 [[feats]]
 id = "Utterance of the Crafted Tool"

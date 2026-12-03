@@ -23,56 +23,37 @@ fortitude = "good"
 reflex = "poor"
 will = "good"
 skill_points = 2
-class_skills = [
-  "Bluff",
-  "Concentration",
-  "TYPE.Craft",
-  "Decipher Script",
-  "Diplomacy",
-  "Gather Information",
-  "Intimidate",
-  "Knowledge (Arcana)",
-  "Knowledge (History)",
-  "Knowledge (Religion)",
-  "Knowledge (The Planes)",
-  "TYPE.Profession",
-  "Sense Motive",
-]
+class_skills = ["Bluff", "Concentration", "TYPE.Craft", "Decipher Script", "Diplomacy", "Gather Information", "Intimidate", "Knowledge (Arcana)", "Knowledge (History)", "Knowledge (Religion)", "Knowledge (The Planes)", "TYPE.Profession", "Sense Motive"]
+page = 9
 effects = [
-  { phase = "class", action = { action = "define_variable", name = "SoulBindingEffectiveLevel", expression = "ClassLevel_binder" }, source = { source = "Tome of Magic, p.10", reason = "Effective Binder level for Soul Binding" } },
-  { phase = "class", action = { action = "define_variable", name = "BinderMaxVestigesBound", expression = "if(ClassLevel_binder>=20,4,if(ClassLevel_binder>=14,3,if(ClassLevel_binder>=8,2,1)))" }, source = { source = "Tome of Magic, p.10", reason = "Maximum simultaneous vestiges bound" } },
-  { phase = "class", action = { action = "define_variable", name = "PactAugmentationCount", expression = "if(ClassLevel_binder>=20,5,if(ClassLevel_binder>=16,4,if(ClassLevel_binder>=10,3,if(ClassLevel_binder>=5,2,if(ClassLevel_binder>=2,1,0)))))" }, source = { source = "Tome of Magic, p.11", reason = "Active Pact Augmentation selections" } },
+  { phase = "class", action = { action = "define_variable", name = "SoulBindingEffectiveLevel", expression = "ClassLevel_binder" }, source = { source = "tom_minmax", rule_id = "35e:tom_minmax:binder:soulbindingeffectivelevel", reason = "Effective Binder level for Soul Binding" } },
+  { phase = "class", action = { action = "define_variable", name = "BinderMaxVestigesBound", expression = "if(ClassLevel_binder>=20,4,if(ClassLevel_binder>=14,3,if(ClassLevel_binder>=8,2,1)))" }, source = { source = "tom_minmax", rule_id = "35e:tom_minmax:binder:bindermaxvestigesbound", reason = "Maximum number of vestiges bound simultaneously" } },
+  { phase = "class", action = { action = "define_variable", name = "PactAugmentationCount", expression = "if(ClassLevel_binder>=20,5,if(ClassLevel_binder>=16,4,if(ClassLevel_binder>=10,3,if(ClassLevel_binder>=5,2,if(ClassLevel_binder>=2,1,0)))))" }, source = { source = "tom_minmax", rule_id = "35e:tom_minmax:binder:pactaugmentationcount", reason = "Number of Pact Augmentation abilities active" } },
 ]
 feat_pools = [
   { id = "binder_bonus_feat", name = "Binder Bonus Feat", levels = [4, 11, 18], allowed_types = ["Pact"], allowed_feats = ["Armor Proficiency (Medium)", "Armor Proficiency (Heavy)", "Diligent", "Investigator", "Martial Weapon Proficiency", "Negotiator", "Persuasive", "Shield Proficiency"] },
 ]
-page = 9
 features = [
-  { level = 1, anchor = "binder_proficiencies", name = "Weapon and Armor Proficiency", summary = "Proficient with all simple weapons and light armor (not shields); armor and shields impose no failure chance on vestige-granted abilities." },
-  { level = 1, anchor = "soul_binding", name = "Soul Binding (1 vestige, max 1st)", summary = "Draw a 5-ft. seal and perform a 1-minute binding ritual (1d20 + effective Binder level + Cha mod vs. vestige binding DC) to bind 1 vestige of up to 1st level for 24 hours; save DCs of vestige abilities equal 10 + 1/2 effective Binder level + Cha mod (Su)." },
-  { level = 2, anchor = "pact_augmentation_1", name = "Pact Augmentation (1 ability)", summary = "While bound to at least one vestige, select 1 augmentation (stackable): +5 hp, energy resistance 5 (acid/cold/electricity/fire/sonic), +1 insight saving throws, DR 1/-, +1 insight AC, +1 insight attack rolls, +1 insight damage rolls, or +2 insight initiative (Su)." },
-  { level = 2, anchor = "suppress_sign", name = "Suppress Sign", summary = "When maintaining a good pact, mentally hide or display any bound vestige's physical sign as a swift/free mental effort (Ex)." },
-  { level = 3, name = "Soul Binding (max 2nd)", summary = "Maximum bindable vestige level increases to 2nd." },
-  { level = 4, anchor = "binder_bonus_feat_4", name = "Bonus Feat", summary = "Gain a bonus feat from the Binder bonus feat list (Pact Magic feats or Armor Proficiency [medium/heavy], Diligent, Investigator, Martial Weapon Proficiency, Negotiator, Persuasive, Shield Proficiency)." },
-  { level = 5, name = "Pact Augmentation (2 abilities)", summary = "Select 2 Pact Augmentation abilities (identical choices stack)." },
-  { level = 5, name = "Soul Binding (max 3rd)", summary = "Maximum bindable vestige level increases to 3rd." },
-  { level = 6, anchor = "soul_guardian_fear", name = "Soul Guardian (Immune to Fear)", summary = "Gain immunity to fear effects while bound to a vestige (Su)." },
-  { level = 7, name = "Soul Binding (max 4th)", summary = "Maximum bindable vestige level increases to 4th." },
-  { level = 8, name = "Soul Binding (2 vestiges)", summary = "Bind up to 2 vestiges simultaneously." },
-  { level = 9, anchor = "soul_guardian_slippery_mind", name = "Soul Guardian (Slippery Mind)", summary = "Gain slippery mind (second Will save 1 round later against enchantments) while bound to a vestige (Su)." },
-  { level = 10, name = "Pact Augmentation (3 abilities)", summary = "Select 3 Pact Augmentation abilities." },
-  { level = 10, name = "Soul Binding (max 5th)", summary = "Maximum bindable vestige level increases to 5th." },
-  { level = 11, anchor = "binder_bonus_feat_11", name = "Bonus Feat", summary = "Gain a second bonus feat from the Binder bonus feat list." },
-  { level = 12, name = "Soul Binding (max 6th)", summary = "Maximum bindable vestige level increases to 6th." },
-  { level = 13, anchor = "soul_guardian_energy_drain", name = "Soul Guardian (Immune to Energy Drain)", summary = "Gain immunity to energy drain and negative levels while bound to a vestige (Su)." },
-  { level = 14, name = "Soul Binding (3 vestiges)", summary = "Bind up to 3 vestiges simultaneously." },
-  { level = 15, name = "Soul Binding (max 7th)", summary = "Maximum bindable vestige level increases to 7th." },
-  { level = 16, name = "Pact Augmentation (4 abilities)", summary = "Select 4 Pact Augmentation abilities." },
-  { level = 17, name = "Soul Binding (max 8th)", summary = "Maximum bindable vestige level reaches 8th." },
-  { level = 18, anchor = "binder_bonus_feat_18", name = "Bonus Feat", summary = "Gain a third bonus feat from the Binder bonus feat list." },
-  { level = 19, anchor = "soul_guardian_mind_blank", name = "Soul Guardian (Mind Blank)", summary = "Gain immunity to all mind-affecting spells and abilities and divination scrying as mind blank while bound to a vestige (Su)." },
-  { level = 20, name = "Pact Augmentation (5 abilities)", summary = "Select 5 Pact Augmentation abilities." },
-  { level = 20, name = "Soul Binding (4 vestiges)", summary = "Bind up to 4 vestiges simultaneously." },
+  { level = 1, name = "Soul Binding (1 vestige, max 1st level)", summary = "Make pacts with vestiges using a binding check (1d20 + effective Binder level + CHA).", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "binder_proficiencies" },
+  { level = 2, name = "Pact Augmentation (1 ability), Suppress Sign", summary = "Suppress the physical sign of a good pact at will; choose 1 Pact Augmentation (+5 HP, energy resist 5, +1 save/hit/dmg/AC, or DR 1/-).", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "pact_augmentation_1" },
+  { level = 3, name = "Soul Binding (max 2nd level)", summary = "Can bind vestiges up to 2nd level.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 4, name = "Bonus Feat", summary = "Gain a bonus Binder feat (Improved Binding, Expel Vestige, Sudden Ability Focus, etc.).", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "binder_bonus_feat_4" },
+  { level = 5, name = "Pact Augmentation (2 abilities), Soul Binding (max 3rd level)", summary = "Choose 2 Pact Augmentations; bind vestiges up to 3rd level.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 6, name = "Soul Guardian (immune to fear)", summary = "Gain immunity to fear effects while bound to a vestige.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "soul_guardian_fear" },
+  { level = 7, name = "Soul Binding (max 4th level)", summary = "Can bind vestiges up to 4th level.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 8, name = "Soul Binding (2 vestiges)", summary = "Can remain bound to up to 2 vestiges simultaneously.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 9, name = "Soul Guardian (slippery mind)", summary = "Reroll a failed Will save against an enchantment effect 1 round later while bound to a vestige.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "soul_guardian_slippery_mind" },
+  { level = 10, name = "Pact Augmentation (3 abilities), Soul Binding (max 5th level)", summary = "Choose 3 Pact Augmentations; bind vestiges up to 5th level.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 11, name = "Bonus Feat", summary = "Gain a bonus Binder feat.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "binder_bonus_feat_11" },
+  { level = 12, name = "Soul Binding (max 6th level)", summary = "Can bind vestiges up to 6th level.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 13, name = "Soul Guardian (immune to energy drain)", summary = "Gain immunity to energy drain and negative levels while bound to a vestige.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "soul_guardian_energy_drain" },
+  { level = 14, name = "Soul Binding (3 vestiges)", summary = "Can remain bound to up to 3 vestiges simultaneously.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 15, name = "Soul Binding (max 7th level)", summary = "Can bind vestiges up to 7th level.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 16, name = "Pact Augmentation (4 abilities)", summary = "Choose 4 Pact Augmentations.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 17, name = "Soul Binding (max 8th level)", summary = "Can bind vestiges up to 8th level.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 18, name = "Bonus Feat", summary = "Gain a bonus Binder feat.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "binder_bonus_feat_18" },
+  { level = 19, name = "Soul Guardian (mind blank)", summary = "Protected by constant Mind Blank while bound to a vestige.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "soul_guardian_mind_blank" },
+  { level = 20, name = "Pact Augmentation (5 abilities), Soul Binding (4 vestiges)", summary = "Choose 5 Pact Augmentations and bind up to 4 vestiges simultaneously.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
 ]
 [classes.magic]
 proficiencies = [
@@ -83,10 +64,10 @@ feature_values = [
   { at_level = 2, name = "Pact Augmentation", values = { augmentations = "if(CLASSLEVEL>=20,5,if(CLASSLEVEL>=16,4,if(CLASSLEVEL>=10,3,if(CLASSLEVEL>=5,2,1))))" } },
 ]
 [classes.magic.pact_binding]
-max_vestige_level_by_level = { "1" = 1, "2" = 1, "3" = 2, "4" = 2, "5" = 3, "6" = 3, "7" = 4, "8" = 4, "9" = 4, "10" = 5, "11" = 5, "12" = 6, "13" = 6, "14" = 6, "15" = 7, "16" = 7, "17" = 8, "18" = 8, "19" = 8, "20" = 8 }
-simultaneous_vestiges_by_level = { "1" = 1, "2" = 1, "3" = 1, "4" = 1, "5" = 1, "6" = 1, "7" = 1, "8" = 2, "9" = 2, "10" = 2, "11" = 2, "12" = 2, "13" = 2, "14" = 3, "15" = 3, "16" = 3, "17" = 3, "18" = 3, "19" = 3, "20" = 4 }
-pact_augmentations_by_level = { "1" = 0, "2" = 1, "3" = 1, "4" = 1, "5" = 2, "6" = 2, "7" = 2, "8" = 2, "9" = 2, "10" = 3, "11" = 3, "12" = 3, "13" = 3, "14" = 3, "15" = 3, "16" = 4, "17" = 4, "18" = 4, "19" = 4, "20" = 5 }
-soul_guardian_immunities = { "6" = ["fear"], "7" = ["fear"], "8" = ["fear"], "9" = ["fear", "slippery_mind"], "10" = ["fear", "slippery_mind"], "11" = ["fear", "slippery_mind"], "12" = ["fear", "slippery_mind"], "13" = ["fear", "slippery_mind", "energy_drain", "negative_levels"], "14" = ["fear", "slippery_mind", "energy_drain", "negative_levels"], "15" = ["fear", "slippery_mind", "energy_drain", "negative_levels"], "16" = ["fear", "slippery_mind", "energy_drain", "negative_levels"], "17" = ["fear", "slippery_mind", "energy_drain", "negative_levels"], "18" = ["fear", "slippery_mind", "energy_drain", "negative_levels"], "19" = ["fear", "slippery_mind", "energy_drain", "negative_levels", "mind_affecting"], "20" = ["fear", "slippery_mind", "energy_drain", "negative_levels", "mind_affecting"] }
+max_vestige_level_by_level = { 1 = 1, 2 = 1, 3 = 2, 4 = 2, 5 = 3, 6 = 3, 7 = 4, 8 = 4, 9 = 4, 10 = 5, 11 = 5, 12 = 6, 13 = 6, 14 = 6, 15 = 7, 16 = 7, 17 = 8, 18 = 8, 19 = 8, 20 = 8 }
+simultaneous_vestiges_by_level = { 1 = 1, 2 = 1, 3 = 1, 4 = 1, 5 = 1, 6 = 1, 7 = 1, 8 = 2, 9 = 2, 10 = 2, 11 = 2, 12 = 2, 13 = 2, 14 = 3, 15 = 3, 16 = 3, 17 = 3, 18 = 3, 19 = 3, 20 = 4 }
+pact_augmentations_by_level = { 1 = 0, 2 = 1, 3 = 1, 4 = 1, 5 = 2, 6 = 2, 7 = 2, 8 = 2, 9 = 2, 10 = 3, 11 = 3, 12 = 3, 13 = 3, 14 = 3, 15 = 3, 16 = 4, 17 = 4, 18 = 4, 19 = 4, 20 = 5 }
+soul_guardian_immunities = { 6 = ["fear"], 7 = ["fear"], 8 = ["fear"], 9 = ["fear", "slippery_mind"], 10 = ["fear", "slippery_mind"], 11 = ["fear", "slippery_mind"], 12 = ["fear", "slippery_mind"], 13 = ["fear", "slippery_mind", "energy_drain", "negative_levels"], 14 = ["fear", "slippery_mind", "energy_drain", "negative_levels"], 15 = ["fear", "slippery_mind", "energy_drain", "negative_levels"], 16 = ["fear", "slippery_mind", "energy_drain", "negative_levels"], 17 = ["fear", "slippery_mind", "energy_drain", "negative_levels"], 18 = ["fear", "slippery_mind", "energy_drain", "negative_levels"], 19 = ["fear", "slippery_mind", "energy_drain", "negative_levels", "mind_affecting"], 20 = ["fear", "slippery_mind", "energy_drain", "negative_levels", "mind_affecting"] }
 
 [[classes]]
 id = "Anima Mage"
@@ -101,27 +82,17 @@ fortitude = "poor"
 reflex = "poor"
 will = "good"
 skill_points = 2
-class_skills = [
-  "Bluff",
-  "Concentration",
-  "TYPE.Craft",
-  "Decipher Script",
-  "Diplomacy",
-  "Intimidate",
-  "TYPE.Knowledge",
-  "TYPE.Profession",
-  "Spellcraft",
-]
+class_skills = ["Bluff", "Concentration", "TYPE.Craft", "Decipher Script", "Diplomacy", "Intimidate", "TYPE.Knowledge", "TYPE.Profession", "Spellcraft", "Knowledge (Arcana)", "Knowledge (History)", "Knowledge (Religion)", "Knowledge (The Planes)"]
+page = 50
 requirements = [
-  { alignment = { allowed = ["LN", "TN", "CN", "LE", "NE", "CE"] } },
-  { skill_ranks = { specs = [{ name = "Intimidate", is_type = false, min_ranks = 4 }, { name = "Knowledge (The Planes)", is_type = false, min_ranks = 4 }], min_count = 2 } },
+  { skill_ranks = { specs = [{ name = "Intimidate", is_type = false, min_ranks = 4 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Knowledge (The Planes)", is_type = false, min_ranks = 4 }], min_count = 1 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "type", value = "Metamagic" }], excluded = [], min_count = 1 } },
   { spell_type = { specs = [{ spell_type = "Arcane", min_level = 2 }], count = 1 } },
-  { variable = { name = "SoulBindingEffectiveLevel", min = 3 } },
 ]
 effects = [
   { phase = "class", action = { action = "modify_variable", names = ["SoulBindingEffectiveLevel"], expression = "ClassLevel_anima_20mage", source = { source = "Tome of Magic, p.50", reason = "Anima Mage advances Soul Binding level" } }, source = { source = "Tome of Magic, p.50", reason = "Anima Mage advances Soul Binding level" } },
-  { phase = "class", action = { action = "define_variable", name = "VestigeMetamagicUses", expression = "if(ClassLevel_anima_20mage>=9,3,if(ClassLevel_anima_20mage>=7,2,if(ClassLevel_anima_20mage>=5,1,0)))" }, source = { source = "Tome of Magic, p.50", reason = "Vestige Metamagic daily uses" } },
+  { phase = "class", action = { action = "define_variable", name = "VestigeMetamagicUses", expression = "if(ClassLevel_anima_20mage>=9,3,if(ClassLevel_anima_20mage>=7,2,if(ClassLevel_anima_20mage>=5,1,0)))" }, source = { source = "tom_minmax", rule_id = "35e:tom_minmax:anima_mage:vestigemetamagicuses", reason = "Vestige Metamagic daily free metamagic uses" } },
 ]
 advancement = [
   { level = 1, scope = "arcane" },
@@ -135,16 +106,17 @@ advancement = [
   { level = 9, scope = "arcane" },
   { level = 10, scope = "arcane" },
 ]
-page = 50
 features = [
-  { level = 1, name = "Soul Binding Bonus", summary = "Stack Anima Mage levels with Binder levels for binding checks, vestige-granted ability scaling, max vestige level, and simultaneous vestiges bound." },
-  { level = 1, name = "Spellcasting", summary = "Advance spells per day, caster level, and spells known in a previous arcane spellcasting class at every Anima Mage level (10/10)." },
-  { level = 2, name = "Exploit Vestige", summary = "1/day take -5 on a binding check and forgo 1 vestige-granted ability; on a good pact, gain 1 bonus arcane spell slot of any castable level for 24 hours (Su)." },
-  { level = 3, name = "Vestigial Awareness", summary = "Gain +2 bonus on initiative checks for the duration of any good pact with a vestige (Su)." },
-  { level = 5, name = "Vestige Metamagic (1/day)", summary = "1/day swift action: suppress all abilities of 1 currently active bound vestige for 5 rounds to apply any possessed Metamagic feat to a spell cast this round at +0 slot adjustment (Su)." },
-  { level = 7, name = "Vestige Metamagic (2/day)", summary = "Vestige Metamagic increases to 2/day (Su)." },
-  { level = 9, name = "Vestige Metamagic (3/day)", summary = "Vestige Metamagic increases to 3/day (Su)." },
-  { level = 10, name = "Vestige Casting", summary = "1/day cast any prepared arcane spell or available spontaneous arcane slot as an immediate action with automatic Silent Spell and Still Spell benefits (Su)." },
+  { level = 1, name = "Soul Binding +1, +1 Arcane Spellcaster Level", summary = "Advances both Soul Binding and Arcane spellcasting.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 2, name = "Exploit Vestige, Soul Binding +1, +1 Arcane Spellcaster Level", summary = "Forgo one bound vestige's abilities to gain an extra spell slot of your highest arcane spell level.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 3, name = "Vestigeagig (+1 initiative), Soul Binding +1, +1 Arcane Spellcaster Level", summary = "Gain +1 bonus on initiative checks while bound to a vestige.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 4, name = "Soul Binding +1, +1 Arcane Spellcaster Level", summary = "Continues dual Soul Binding and Arcane progression.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 5, name = "Vestige Metamagic 1/day, Soul Binding +1, +1 Arcane Spellcaster Level", summary = "Suspend a bound vestige for 5 rounds to apply any metamagic feat you know to a spell without increasing its level or casting time (1/day).", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 6, name = "Vestigeagig (+2 initiative), Soul Binding +1, +1 Arcane Spellcaster Level", summary = "Initiative bonus while bound increases to +2.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 7, name = "Vestige Metamagic 2/day, Soul Binding +1, +1 Arcane Spellcaster Level", summary = "Vestige Metamagic uses increase to 2/day.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 8, name = "Soul Binding +1, +1 Arcane Spellcaster Level", summary = "Continues dual Soul Binding and Arcane progression.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 9, name = "Vestige Metamagic 3/day, Vestigeagig (+3 initiative), Soul Binding +1, +1 Arcane Spellcaster Level", summary = "Vestige Metamagic 3/day; initiative bonus increases to +3.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 10, name = "Vestige Casting, Soul Binding +1, +1 Arcane Spellcaster Level", summary = "Cast any arcane spell as an immediate action 1/day by suspending a bound vestige for 5 rounds.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
 ]
 [classes.magic]
 feature_values = [
@@ -801,12 +773,12 @@ page = 73
 id = "Expel Vestige"
 name = "Expel Vestige"
 feat_types = ["General", "Pact"]
-requirements = [
-  { skill_ranks = { specs = [{ name = "Concentration", is_type = false, min_ranks = 4 }, { name = "Knowledge (The Planes)", is_type = false, min_ranks = 4 }], min_count = 2 } },
-  { variable = { name = "SoulBindingEffectiveLevel", min = 1 } },
-]
 summary = "1/day perform a binding check against a currently bound vestige's DC to expel it early and bind a replacement vestige (-10 penalty on the replacement binding check for 24 hours)."
 page = 73
+requirements = [
+  { skill_ranks = { specs = [{ name = "Concentration", is_type = false, min_ranks = 4 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Knowledge (The Planes)", is_type = false, min_ranks = 4 }], min_count = 1 } },
+]
 
 [[feats]]
 id = "Extend Supernatural Ability"
@@ -867,15 +839,14 @@ page = 73
 id = "Improved Binding"
 name = "Improved Binding"
 feat_types = ["General", "Pact"]
+summary = "Treat your effective Binder level as 2 higher specifically for determining the highest-level vestige you can bind."
+page = 74
 requirements = [
   { skill_ranks = { specs = [{ name = "Intimidate", is_type = false, min_ranks = 4 }], min_count = 1 } },
-  { variable = { name = "SoulBindingEffectiveLevel", min = 1 } },
 ]
 effects = [
   { phase = "feat", action = { action = "modify_variable", names = ["SoulBindingEffectiveLevel"], expression = "2", source = { source = "Tome of Magic, p.74", reason = "Improved Binding +2 effective Binder level for max vestige qualification" } }, source = { source = "Tome of Magic, p.74", reason = "Improved Binding +2 effective Binder level for max vestige qualification" } },
 ]
-summary = "Treat your effective Binder level as 2 higher specifically for determining the highest-level vestige you can bind."
-page = 74
 
 [[feats]]
 id = "Practiced Binder"

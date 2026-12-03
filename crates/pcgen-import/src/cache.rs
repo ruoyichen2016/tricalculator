@@ -560,26 +560,16 @@ mod tests {
     }
 
     #[test]
-    fn native_rules_json_snapshot_round_trips_with_two_tier_base_cache() {
-        let rules_json = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../data/rules/rainbow-warweaver.rules.json");
-        if !rules_json.exists() {
-            return;
-        }
-        let base_pcc = crate::native::read_database(&rules_json)
-            .ok()
-            .map(|db| crate::native::base_path(&rules_json, &db));
-        if base_pcc.is_none_or(|p| !p.exists()) {
-            return;
-        }
+    fn toml_official_profile_snapshot_round_trips_from_cache() {
+        let profile =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/profiles/wotc_official.toml");
+        assert!(profile.exists(), "missing {}", profile.display());
 
-        let cache_dir = temp_dir("native-rules");
-        let cold =
-            load_or_compile_rule_source(&rules_json, Some(&cache_dir)).expect("cold native load");
+        let cache_dir = temp_dir("toml-official");
+        let cold = load_or_compile_rule_source(&profile, Some(&cache_dir)).expect("cold toml load");
         assert!(!cold.cache_hit);
 
-        let warm =
-            load_or_compile_rule_source(&rules_json, Some(&cache_dir)).expect("warm native load");
+        let warm = load_or_compile_rule_source(&profile, Some(&cache_dir)).expect("warm toml load");
         assert!(warm.cache_hit);
         assert_eq!(cold.pack, warm.pack);
 

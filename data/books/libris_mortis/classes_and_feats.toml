@@ -927,9 +927,9 @@ page = 26
 id = "Fell Drain"
 name = "Fell Drain"
 feat_types = ["Metamagic"]
-metamagic_cost = { slot_increase = 2, casting_only = false }
 summary = "Damaging spell (+2 spell slot levels): any living creature dealt damage by the spell also gains 1 negative level that vanishes harmlessly after CL hours (max 15 hours) if the target survives."
 page = 27
+metamagic_cost = { slot_increase = 2, casting_only = false }
 
 [[feats]]
 id = "Fell Frighten"

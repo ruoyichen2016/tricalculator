@@ -289,12 +289,9 @@ name = "Shield"
 school = "Abjuration"
 descriptors = ["Force"]
 class_levels = { Sorcerer = 1, Wizard = 1 }
-domains = []
-is_psionic = false
 summary = "Creates an invisible mobile disk of force providing a +4 shield bonus to AC (applies vs. incorporeal touch) and negating magic missile attacks directed at you."
 page = 278
-supersedes = []
-profile = { verbal = true, somatic = true, material_or_focus = false, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "personal", duration = "1 minute/level (D)", instantaneous = false, discharged = false, harmless_or_willing = true, targets_creatures = true, affects_objects = false, spellguard_defensive = true, hit_point_damage = false, variable_numeric_effect = false, widenable = false, defense = { save = "none", on_save = "none", harmless = true, spell_resistance = false }, impact = { kind = "shield" } }
+profile = { verbal = true, somatic = true, material_or_focus = false, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "personal", duration = "1 minute/level (D)", instantaneous = false, discharged = false, harmless_or_willing = true, targets_creatures = true, affects_objects = false, spellguard_defensive = true, hit_point_damage = false, variable_numeric_effect = false, widenable = false, defense = { save = "none", on_save = "none", harmless = true, spell_resistance = false }, impact = { kind = "shield" }, targeting = { living_only = false, allied_only = false, creature_types = [], choices = [], requires_willing = true } }
 
 [[spells]]
 id = "Shield Other"
@@ -313,14 +310,10 @@ profile = { verbal = true, somatic = true, material_or_focus = true, material_co
 id = "Shield of Faith"
 name = "Shield of Faith"
 school = "Abjuration"
-descriptors = []
 class_levels = { Cleric = 1 }
-domains = []
-is_psionic = false
 summary = "Grants touched creature a +2 deflection bonus to AC, +1 per 6 caster levels (maximum +5 at CL 18)."
 page = 278
-supersedes = []
-profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "touch", duration = "1 minute/level", instantaneous = false, discharged = false, harmless_or_willing = true, targets_creatures = true, affects_objects = false, spellguard_defensive = true, hit_point_damage = false, variable_numeric_effect = false, widenable = false, defense = { save = "will", on_save = "negates", harmless = true, spell_resistance = true } }
+profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "touch", duration = "1 minute/level", instantaneous = false, discharged = false, harmless_or_willing = true, targets_creatures = true, affects_objects = false, spellguard_defensive = true, hit_point_damage = false, variable_numeric_effect = false, widenable = false, defense = { save = "will", on_save = "negates", harmless = true, spell_resistance = true }, targeting = { living_only = false, allied_only = false, creature_types = [], choices = [], requires_willing = false } }
 
 [[spells]]
 id = "Shield of Law"
@@ -354,12 +347,9 @@ name = "Shocking Grasp"
 school = "Evocation"
 descriptors = ["Electricity"]
 class_levels = { Sorcerer = 1, Wizard = 1 }
-domains = []
-is_psionic = false
 summary = "Melee touch attack (+3 vs. targets wearing or made of metal) deals 1d6 electricity damage per caster level (maximum 5d6)."
 page = 279
-supersedes = []
-profile = { verbal = true, somatic = true, material_or_focus = false, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "touch", duration = "Instantaneous", instantaneous = true, discharged = false, harmless_or_willing = false, targets_creatures = true, affects_objects = true, energy = "electricity", damage_kind = { kind = "energy", energy = "electricity" }, damage = { dice = "min(CASTERLEVEL, 5)", die_sides = 6, flat = "0", packets = "1", area = false }, hit_point_damage = true, variable_numeric_effect = true, widenable = false, defense = { save = "none", on_save = "none", harmless = false, spell_resistance = true } }
+profile = { verbal = true, somatic = true, material_or_focus = false, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "touch", duration = "Instantaneous", instantaneous = true, discharged = false, harmless_or_willing = false, targets_creatures = true, affects_objects = true, energy = "electricity", damage_kind = { kind = "energy", energy = "electricity" }, damage = { dice = "min(CASTERLEVEL,5)", die_sides = 6, flat = "0", packets = "1", area = false }, hit_point_damage = true, variable_numeric_effect = true, widenable = false, defense = { save = "none", on_save = "none", harmless = false, spell_resistance = true } }
 
 [[spells]]
 id = "Shout"
@@ -802,14 +792,11 @@ profile = { verbal = true, somatic = true, material_or_focus = true, material_co
 id = "Stoneskin"
 name = "Stoneskin"
 school = "Abjuration"
-descriptors = []
 class_levels = { Druid = 5, Sorcerer = 4, Wizard = 4 }
 domains = ["Earth", "Strength"]
-is_psionic = false
 summary = "Grants touched creature DR 10/adamantine until it absorbs 10 damage per caster level (maximum 150 points); requires 250 gp diamond dust."
 page = 284
-supersedes = []
-profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 250, xp_cost = 0, casting_time = "standard", range = "touch", duration = "10 minutes/level or until discharged", instantaneous = false, discharged = true, harmless_or_willing = true, targets_creatures = true, affects_objects = false, hit_point_damage = false, variable_numeric_effect = false, widenable = false, defense = { save = "will", on_save = "negates", harmless = true, spell_resistance = true } }
+profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 250, xp_cost = 0, casting_time = "standard", range = "touch", duration = "10 minutes/level or until discharged", instantaneous = false, discharged = true, harmless_or_willing = true, targets_creatures = true, affects_objects = false, hit_point_damage = false, variable_numeric_effect = false, widenable = false, defense = { save = "will", on_save = "negates", harmless = true, spell_resistance = true }, targeting = { living_only = false, allied_only = false, creature_types = [], choices = [], requires_willing = false } }
 
 [[spells]]
 id = "Storm of Vengeance"
@@ -1418,14 +1405,10 @@ profile = { verbal = true, somatic = false, material_or_focus = true, material_c
 id = "Touch of Fatigue"
 name = "Touch of Fatigue"
 school = "Necromancy"
-descriptors = []
 class_levels = { Sorcerer = 0, Wizard = 0 }
-domains = []
-is_psionic = false
 summary = "Melee touch attack channels negative energy to fatigue the target for 1 round/level (Fortitude negates)."
 page = 294
-supersedes = []
-profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "touch", duration = "1 round/level", instantaneous = false, discharged = false, harmless_or_willing = false, targets_creatures = true, affects_objects = false, hit_point_damage = false, variable_numeric_effect = false, widenable = false, defense = { save = "fortitude", on_save = "negates", harmless = false, spell_resistance = true }, impact = { kind = "fatigue", seconds = "6*CASTERLEVEL" } }
+profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "touch", duration = "1 round/level", instantaneous = false, discharged = false, harmless_or_willing = false, targets_creatures = true, affects_objects = false, hit_point_damage = false, variable_numeric_effect = false, widenable = false, defense = { save = "fortitude", on_save = "negates", harmless = false, spell_resistance = true }, impact = { kind = "fatigue", seconds = "6*CASTERLEVEL" }, targeting = { living_only = false, allied_only = false, creature_types = [], choices = [] } }
 
 [[spells]]
 id = "Touch of Idiocy"
@@ -1434,11 +1417,8 @@ school = "Enchantment"
 subschool = "Compulsion"
 descriptors = ["Mind-Affecting"]
 class_levels = { Sorcerer = 2, Wizard = 2 }
-domains = []
-is_psionic = false
 summary = "Melee touch attack inflicts a 1d6 penalty to Intelligence, Wisdom, and Charisma (minimum 1) for 10 minutes/level (no save)."
 page = 294
-supersedes = []
 profile = { verbal = true, somatic = true, material_or_focus = false, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "touch", duration = "10 minutes/level", instantaneous = false, discharged = false, harmless_or_willing = false, targets_creatures = true, affects_objects = false, hit_point_damage = false, variable_numeric_effect = true, widenable = false, defense = { save = "none", on_save = "none", harmless = false, spell_resistance = true }, impact = { kind = "idiocy", seconds = "600*CASTERLEVEL" }, targeting = { living_only = true, allied_only = false, creature_types = [], choices = [] } }
 
 [[spells]]
@@ -1658,14 +1638,10 @@ profile = { verbal = true, somatic = true, material_or_focus = true, material_co
 id = "Vampiric Touch"
 name = "Vampiric Touch"
 school = "Necromancy"
-descriptors = []
 class_levels = { Sorcerer = 3, Wizard = 3 }
-domains = []
-is_psionic = false
 summary = "Melee touch attack deals 1d6 damage per 2 caster levels (max 10d6) and grants you temporary hit points equal to damage dealt (max target's current HP + 10) for 1 hour."
 page = 298
-supersedes = []
-profile = { verbal = true, somatic = true, material_or_focus = false, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "touch", duration = "Instantaneous / 1 hour", instantaneous = true, discharged = false, harmless_or_willing = false, targets_creatures = true, affects_objects = false, damage_kind = { kind = "untyped" }, damage = { dice = "max(1, min(floor(CASTERLEVEL/2), 10))", die_sides = 6, flat = "0", packets = "1", area = false }, hit_point_damage = true, variable_numeric_effect = true, widenable = false, defense = { save = "none", on_save = "none", harmless = false, spell_resistance = true }, impact = { kind = "vampiric", temporary_seconds = 3600 }, targeting = { living_only = true, allied_only = false, creature_types = [], choices = [] } }
+profile = { verbal = true, somatic = true, material_or_focus = false, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "touch", duration = "Instantaneous / 1 hour", instantaneous = true, discharged = false, harmless_or_willing = false, targets_creatures = true, affects_objects = false, damage_kind = { kind = "untyped" }, damage = { dice = "min(floor(CASTERLEVEL/2),10)", die_sides = 6, flat = "0", packets = "1", area = false }, hit_point_damage = true, variable_numeric_effect = true, widenable = false, defense = { save = "none", on_save = "none", harmless = false, spell_resistance = true }, impact = { kind = "vampiric", temporary_seconds = 3600 }, targeting = { living_only = true, allied_only = false, creature_types = [], choices = [] } }
 
 [[spells]]
 id = "Veil"
@@ -1741,10 +1717,8 @@ school = "Evocation"
 descriptors = ["Fire"]
 class_levels = { Druid = 5, Sorcerer = 4, Wizard = 4 }
 domains = ["Fire"]
-is_psionic = false
 summary = "Creates an immobile curtain or ring of violet fire radiating 2d4 fire damage to 10 ft. and 1d4 to 20 ft. on one side, and dealing 2d6 + 1/level (max +20) fire damage to creatures passing through (double vs. undead)."
 page = 298
-supersedes = []
 profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "medium", duration = "Concentration + 1 round/level", instantaneous = false, discharged = false, harmless_or_willing = false, targets_creatures = false, affects_objects = false, energy = "fire", damage_kind = { kind = "energy", energy = "fire" }, hit_point_damage = true, variable_numeric_effect = true, widenable = false, defense = { save = "none", on_save = "none", harmless = false, spell_resistance = true } }
 
 [[spells]]
@@ -1753,12 +1727,9 @@ name = "Wall of Force"
 school = "Evocation"
 descriptors = ["Force"]
 class_levels = { Sorcerer = 5, Wizard = 5 }
-domains = []
-is_psionic = false
 summary = "Creates an invisible, immobile vertical plane of force up to 1 10-ft. square/level immune to all normal damage and most spells (destroyed by disintegrate, rod of cancellation, sphere of annihilation, or Mordenkainen's disjunction)."
 page = 298
-supersedes = []
-profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "close", duration = "1 round/level (D)", instantaneous = false, discharged = false, harmless_or_willing = false, targets_creatures = false, affects_objects = false, hit_point_damage = false, variable_numeric_effect = false, widenable = false, defense = { save = "none", on_save = "none", harmless = false, spell_resistance = false } }
+profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "close", duration = "1 round/level", instantaneous = false, discharged = false, harmless_or_willing = false, targets_creatures = false, affects_objects = false, hit_point_damage = false, variable_numeric_effect = false, widenable = false, defense = { save = "none", on_save = "none", harmless = false, spell_resistance = false } }
 
 [[spells]]
 id = "Wall of Ice"
@@ -1766,11 +1737,8 @@ name = "Wall of Ice"
 school = "Evocation"
 descriptors = ["Cold"]
 class_levels = { Sorcerer = 4, Wizard = 4 }
-domains = []
-is_psionic = false
 summary = "Creates an anchored plane (1 10-ft. square/level, 1 in. thick/level, 3 HP/in.) or hemisphere of ice (Reflex negates disruption if adjacent); breaching a plane leaves frigid air dealing 1d6 + 1/level cold damage."
 page = 299
-supersedes = []
 profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "medium", duration = "1 minute/level", instantaneous = false, discharged = false, harmless_or_willing = false, targets_creatures = false, affects_objects = false, energy = "cold", damage_kind = { kind = "energy", energy = "cold" }, hit_point_damage = true, variable_numeric_effect = true, widenable = false, defense = { save = "reflex", on_save = "negates", harmless = false, spell_resistance = true } }
 
 [[spells]]

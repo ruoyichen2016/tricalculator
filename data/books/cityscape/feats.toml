@@ -67,12 +67,12 @@ page = 61
 id = "Invisible Spell"
 name = "Invisible Spell"
 feat_types = ["Metamagic"]
+summary = "Modify any spell (+0 slot adjustment) to suppress all visual manifestations of its magical effect while keeping range, area, targets, components, and secondary nonmagical consequences unchanged; creatures using detect magic, see invisibility, or true seeing perceive the spell normally."
+page = 61
 metamagic_cost = { slot_increase = 0, casting_only = false }
 requirements = [
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "type", value = "Metamagic" }], excluded = [], min_count = 1 } },
 ]
-summary = "Modify any spell (+0 slot adjustment) to suppress all visual manifestations of its magical effect while keeping range, area, targets, components, and secondary nonmagical consequences unchanged; creatures using detect magic, see invisibility, or true seeing perceive the spell normally."
-page = 61
 
 [[feats]]
 id = "Primary Contact"

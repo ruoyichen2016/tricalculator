@@ -34,41 +34,37 @@ page = 103
 id = "Ascetic Hunter"
 name = "Ascetic Hunter"
 feat_types = ["General"]
-requirements = [
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Improved Unarmed Strike" }], excluded = [], min_count = 1 } },
-  { any = [
-    { special_ability = { prefixes = ["Favored Enemy"], min_count = 1 } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Ranger", min_level = 1 } }], min_count = 1 } },
-  ] },
-]
 summary = "Monk and Ranger levels stack for unarmed strike damage; add 1/2 Favored Enemy bonus to Stunning Fist DC against favored enemies; multiclass freely between Monk and Ranger while remaining lawful."
 page = 105
+requirements = [
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Improved Unarmed Strike" }], excluded = [], min_count = 1 } },
+]
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "AsceticHunterMonkRangerStackingActive", expression = "1" }, source = { source = "cad_w11", rule_id = "35e:cad_w11:feat:ascetic_hunter:ascetichuntermonkrangerstackingactive", reason = "Complete Adventurer p. 105" } },
+]
 
 [[feats]]
 id = "Ascetic Knight"
 name = "Ascetic Knight"
 feat_types = ["General"]
-requirements = [
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Improved Unarmed Strike" }], excluded = [], min_count = 1 } },
-  { any = [
-    { special_ability = { prefixes = ["Smite Evil"], min_count = 1 } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Paladin", min_level = 1 } }], min_count = 1 } },
-  ] },
-]
 summary = "Monk and Paladin levels stack for unarmed strike damage and Smite Evil bonus damage; multiclass freely between Monk and Paladin while remaining Lawful Good."
 page = 105
+requirements = [
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Improved Unarmed Strike" }], excluded = [], min_count = 1 } },
+]
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "AsceticKnightMonkPaladinStackingActive", expression = "1" }, source = { source = "cad_w11", rule_id = "35e:cad_w11:feat:ascetic_knight:asceticknightmonkpaladinstackingactive", reason = "Complete Adventurer p. 105" } },
+]
 
 [[feats]]
 id = "Ascetic Mage"
 name = "Ascetic Mage"
 feat_types = ["General"]
-requirements = [
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Improved Unarmed Strike" }], excluded = [], min_count = 1 } },
-  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 2 }], count = 1 } },
-  { casting_type_is = { prepared = false } },
-]
 summary = "Swift action: sacrifice an arcane spell slot for +spell level on unarmed attack and damage rolls for 1 round; Monk and Sorcerer levels stack for unarmored AC bonus, using Cha instead of Wis; multiclass freely between Monk and Sorcerer while remaining lawful."
 page = 105
+requirements = [
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Improved Unarmed Strike" }], excluded = [], min_count = 1 } },
+]
 
 [[feats]]
 id = "Ascetic Rogue"
@@ -198,19 +194,15 @@ page = 107
 id = "Devoted Tracker"
 name = "Devoted Tracker"
 feat_types = ["General"]
-requirements = [
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Track" }], excluded = [], min_count = 1 } },
-  { any = [
-    { special_ability = { prefixes = ["Smite Evil"], min_count = 1 } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Paladin", min_level = 1 } }], min_count = 1 } },
-  ] },
-  { any = [
-    { special_ability = { prefixes = ["Wild Empathy"], min_count = 1 } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Ranger", min_level = 1 } }, { kind = "class", value = { class_id = "Druid", min_level = 1 } }], min_count = 1 } },
-  ] },
-]
 summary = "Paladin and Ranger levels stack for Smite Evil damage and Wild Empathy; may designate Paladin Special Mount as your Animal Companion to combine both sets of benefits; multiclass freely between Paladin and Ranger while remaining Lawful Good."
 page = 108
+requirements = [
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Track" }], excluded = [], min_count = 1 } },
+]
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "DevotedTrackerSupermountActive", expression = "1" }, source = { source = "cad_minmax", rule_id = "35e:cad_minmax:feat:devoted_tracker:devotedtrackersupermountactive", reason = "Complete Adventurer p. 108" } },
+  { phase = "feat", action = { action = "define_variable", name = "DevotedTrackerSmiteEvilDamageBonus", expression = "ClassLevel_paladin + ClassLevel_ranger" }, source = { source = "cad_minmax", rule_id = "35e:cad_minmax:feat:devoted_tracker:devotedtrackersmiteevildamagebonus", reason = "Complete Adventurer p. 108" } },
+]
 
 [[feats]]
 id = "Disguise Spell"
@@ -264,14 +256,11 @@ id = "Extra Music"
 name = "Extra Music"
 feat_types = ["General"]
 repeatable = true
-requirements = [
-  { any = [
-    { special_ability = { prefixes = ["Bardic Music"], min_count = 1 } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Bard", min_level = 1 } }], min_count = 1 } },
-  ] },
-]
 summary = "+4 daily uses of Bardic Music (repeatable; stacks)."
 page = 109
+requirements = [
+  { any = [{ special_ability = { prefixes = ["Bardic Music"], min_count = 1 } }, { class_requirement = { specs = [{ kind = "class", value = { class_id = "Bard", min_level = 1 } }], min_count = 1 } }] },
+]
 
 [[feats]]
 id = "Extraordinary Concentration"
@@ -390,12 +379,12 @@ page = 110
 id = "Leap Attack"
 name = "Leap Attack"
 feat_types = ["General"]
+summary = "Errata 2005-08: combine a charge with a horizontal Jump covering >= 10 ft. ending threatening target (ignoring rough terrain jumped over) to deal +100% normal Power Attack bonus damage (or x3 Power Attack bonus damage with a two-handed weapon)."
+page = 110
 requirements = [
   { skill_ranks = { specs = [{ name = "Jump", is_type = false, min_ranks = 8 }], min_count = 1 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Power Attack" }], excluded = [], min_count = 1 } },
 ]
-summary = "Errata 2005-08: combine a charge with a horizontal Jump covering >= 10 ft. ending threatening target (ignoring rough terrain jumped over) to deal +100% normal Power Attack bonus damage (or x3 Power Attack bonus damage with a two-handed weapon)."
-page = 110
 
 [[feats]]
 id = "Lingering Song"
@@ -461,12 +450,15 @@ page = 111
 id = "Oversized Two-Weapon Fighting"
 name = "Oversized Two-Weapon Fighting"
 feat_types = ["General", "Fighter"]
+summary = "Treat a one-handed weapon wielded in your off hand as a light weapon when determining Two-Weapon Fighting penalties (Fighter bonus feat)."
+page = 111
 requirements = [
   { stat = { stat = "STR", min = 13 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Two-Weapon Fighting" }], excluded = [], min_count = 1 } },
 ]
-summary = "Treat a one-handed weapon wielded in your off hand as a light weapon when determining Two-Weapon Fighting penalties (Fighter bonus feat)."
-page = 111
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "OversizedTwoWeaponFightingActive", expression = "1" }, source = { source = "cad_w8", rule_id = "35e:cad_w8:feat:oversized_two-weapon_fighting:oversizedtwoweaponfightingactive", reason = "Complete Adventurer p. 111" } },
+]
 
 [[feats]]
 id = "Power Throw"
@@ -511,15 +503,14 @@ page = 112
 id = "Staggering Strike"
 name = "Staggering Strike"
 feat_types = ["General"]
-requirements = [
-  { total_bab = { min = 6 } },
-  { any = [
-    { variable = { name = "SneakAttackDice", min = 1 } },
-    { special_ability = { prefixes = ["Sneak Attack"], min_count = 1 } },
-  ] },
-]
 summary = "Target damaged by your melee Sneak Attack must pass a Fortitude save (DC = damage dealt) or be staggered for 1 round (or until healed >= 1 hp or given DC 15 Heal)."
 page = 112
+requirements = [
+  { total_bab = { min = 6 } },
+]
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "StaggeringStrikeActive", expression = "1" }, source = { source = "cad_w9", rule_id = "35e:cad_w9:feat:staggering_strike:staggeringstrikeactive", reason = "Complete Adventurer p. 112" } },
+]
 
 [[feats]]
 id = "Subsonics"
@@ -590,20 +581,15 @@ page = 113
 [[feats]]
 id = "Lyric Spell"
 name = "Lyric Spell"
-feat_types = ["BardicMusic"]
+feat_types = ["BardicMusic", "General"]
+summary = "Spend (1 + spell level) daily Bardic Music uses as part of casting to cast any known spontaneous arcane spell without expending a spell slot (cannot combine with Silent Spell)."
+page = 113
 requirements = [
   { skill_ranks = { specs = [{ name = "Perform", is_type = true, min_ranks = 9 }], min_count = 1 } },
   { spell_type = { specs = [{ spell_type = "Arcane", min_level = 2 }], count = 1 } },
   { casting_type_is = { prepared = false } },
-  { any = [
-    { special_ability = { prefixes = ["Bardic Music"], min_count = 1 } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Bard", min_level = 1 } }], min_count = 1 } },
-  ] },
+  { any = [{ special_ability = { prefixes = ["Bardic Music"], min_count = 1 } }, { class_requirement = { specs = [{ kind = "class", value = { class_id = "Bard", min_level = 1 } }], min_count = 1 } }] },
 ]
-summary = "Spend (1 + spell level) daily Bardic Music uses as part of casting to cast any known spontaneous arcane spell without expending a spell slot (cannot combine with Silent Spell)."
-page = 113
-
-# --- Wild Feats (p. 114) ---
 
 [[feats]]
 id = "Blindsense"

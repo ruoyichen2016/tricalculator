@@ -359,18 +359,19 @@ fortitude = "poor"
 reflex = "poor"
 will = "good"
 skill_points = 4
-class_skills = ["Concentration", "Craft (Alchemy)", "Craft (Armorsmithing)", "Craft (Weaponsmithing)", "Decipher Script", "Diplomacy", "Knowledge (Arcana)", "Knowledge (Religion)", "Perform (Oratory)", "Perform (String Instruments)", "Profession", "Sense Motive", "Spellcraft", "Use Magic Device"]
+class_skills = ["Concentration", "Craft (Alchemy)", "Craft (Armorsmithing)", "Craft (Weaponsmithing)", "Decipher Script", "Diplomacy", "Knowledge (Arcana)", "Knowledge (Religion)", "Perform (Oratory)", "Perform (String Instruments)", "Profession", "Sense Motive", "Spellcraft", "Use Magic Device", "TYPE.Craft", "TYPE.Perform", "TYPE.Profession"]
 page = 61
+pending = ["Spell Knowledge selections, sanctified/exalted spell list and noncasting class actions are descriptive; no automatic acquisition or combat resolution."]
 requirements = [
+  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", min_ranks = 9 }, { name = "Knowledge (Religion)", min_ranks = 4 }], min_count = 2 } },
+  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 3 }], count = 1 } },
   { alignment = { allowed = ["LG", "NG", "CG"] } },
   { base_save = { save = "Will", min = 5 } },
-  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 9 }, { name = "Knowledge (Religion)", is_type = false, min_ranks = 4 }], min_count = 2 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Consecrate Spell" }, { kind = "name", value = "Purify Spell" }], excluded = [], min_count = 2 } },
-  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 3 }], count = 1 } },
-  { casting_type_is = { prepared = false } },
 ]
 feat_pools = [
   { id = "exalted_arcanist_bonus", name = "Exalted Arcanist Bonus Exalted Feat", levels = [3, 5], allowed_types = ["Exalted"] },
+  { id = "exalted_arcanist_exalted", name = "Exalted Arcanist bonus feats", levels = [3, 5], allowed_types = ["Exalted"] },
 ]
 advancement = [
   { level = 2, scope = "arcane" },
@@ -379,12 +380,18 @@ advancement = [
   { level = 5, scope = "arcane" },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
-  { level = 1, name = "Exalted Spell List & Spell Knowledge", summary = "Add Exalted Arcanist spells to arcane spell list (1st–3rd at L1, 4th–5th at L2, 6th–7th at L3, 8th–9th at L4) and immediately learn 2 new arcane spells of any castable level." },
-  { level = 2, name = "Faster Consecrate & Spells per Day (+1 Arcane)", summary = "Ex: Apply Consecrate Spell spontaneously without increasing casting time; +1 arcane spellcasting at levels 2–5." },
-  { level = 3, name = "Bonus Exalted Feat", summary = "Select a bonus Exalted feat." },
-  { level = 4, name = "Faster Purify", summary = "Ex: Apply Purify Spell spontaneously without increasing casting time." },
-  { level = 5, name = "Sanctified Spells & Bonus Exalted Feat", summary = "Spontaneously cast any Sanctified spell as if it were among your spells known; select a second bonus Exalted feat." },
+  { level = 1, name = "Exalted Spell List", summary = "An exalted arcanist gains access to spells that do not normally appear on arcane spellcasters' spell lists. The exalted arcanist's spell list additions appear below. At 1st level, an exalted arcanist adds the spells of up to 3rd level to her spell list, and each additional exalted arcanist level grants her access to two more spell levels on the spell list. She does not automatically know these spells, but can choose them as spells known.", qualification = "not_assessed", execution = "not_implemented", note = "Level and RAW description recorded; no claim of a complete combat resolver." },
+  { level = 1, name = "Spell Knowledge", summary = "At 1st level, an exalted arcanist learns two new arcane spells of any level up to the maximum spell level she can cast. These can be spells from her normal spell list or from the exalted spell list that appears below. She does not gain any extra spell slots at this level.", qualification = "not_assessed", execution = "not_implemented", note = "Level and RAW description recorded; no claim of a complete combat resolver." },
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "Exalted arcanists gain no proficiency with any weapon or armor.", qualification = "not_assessed", execution = "not_implemented", note = "Level and RAW description recorded; no claim of a complete combat resolver." },
+  { level = 2, name = "Faster Consecrate", summary = "At 2nd level, an exalted arcanist can spontaneously cast spells with the Consecrate Spell feat without extending the spells' casting time.", qualification = "not_assessed", execution = "not_implemented", note = "Level and RAW description recorded; no claim of a complete combat resolver." },
+  { level = 3, name = "Bonus Exalted Feat", summary = "At 3rd level, and again at 5th level, an exalted arcanist gains a bonus feat. This feat must be chosen from the exalted feats that appear in Chapter 4.", qualification = "not_assessed", execution = "not_implemented", note = "Level and RAW description recorded; no claim of a complete combat resolver." },
+  { level = 4, name = "Faster Purify", summary = "At 4th level, an exalted arcanist can spontaneously cast spells with the Purify Spell feat without extending the spells' casting time.", qualification = "not_assessed", execution = "not_implemented", note = "Level and RAW description recorded; no claim of a complete combat resolver." },
+  { level = 5, name = "Bonus Exalted Feat", summary = "Second bonus exalted feat; first is at level 3, not level 2.", qualification = "not_assessed", execution = "not_implemented", note = "Level and RAW description recorded; no claim of a complete combat resolver." },
+  { level = 5, name = "Sanctified Spells", summary = "A 5th-level exalted arcanist can use sanctified spells as though they were among her spells known.", qualification = "not_assessed", execution = "not_implemented", note = "Level and RAW description recorded; no claim of a complete combat resolver." },
+]
+[classes.magic]
+entry_states = [
+  "Good alignment; base Will +5; Consecrate Spell and Purify Spell; spontaneous arcane casting",
 ]
 
 [[classes]]

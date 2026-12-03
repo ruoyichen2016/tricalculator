@@ -18,27 +18,23 @@ fortitude = "good"
 reflex = "good"
 will = "poor"
 skill_points = 2
-class_skills = ["Balance", "Climb", "Handle Animal", "Intimidate", "Jump", "Listen", "Move Silently", "Sense Motive", "Spot", "Survival", "Swim"]
+class_skills = ["Balance", "Climb", "Handle Animal", "Intimidate", "Jump", "Listen", "Move Silently", "Sense Motive", "Spot", "Survival", "Swim", "Hide"]
 page = 80
 requirements = [
   { total_bab = { min = 4 } },
-  { skill_ranks = { specs = [{ name = "Handle Animal", is_type = false, min_ranks = 4 }, { name = "Survival", is_type = false, min_ranks = 4 }], min_count = 2 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Great Fortitude" }], excluded = [], min_count = 1 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Improved Unarmed Strike" }], excluded = [], min_count = 1 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Power Attack" }], excluded = [], min_count = 1 } },
 ]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "FistOfTheForestConToAC", expression = "1" }, source = { source = "cc_w4", rule_id = "35e:cc_w4:class:fist_of_the_forest:fistoftheforestcontoac", reason = "FistOfTheForestConToAC" } },
+  { phase = "class", action = { action = "define_variable", name = "FeralTranceDexBonus", expression = "4" }, source = { source = "cc_w4", rule_id = "35e:cc_w4:class:fist_of_the_forest:feraltrancedexbonus", reason = "FeralTranceDexBonus" } },
+  { phase = "class", action = { action = "define_variable", name = "FeralTranceUses", expression = "if(ClassLevel_fist_20of_20the_20forest>=3,2,1)" }, source = { source = "cc_w4", rule_id = "35e:cc_w4:class:fist_of_the_forest:feraltranceuses", reason = "FeralTranceUses" } },
+]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no new weapon, armor, or shield proficiencies." },
-  { level = 1, name = "AC Bonus", summary = "Add Constitution bonus (if positive) to AC while unarmored and unencumbered (Ex)." },
-  { level = 1, name = "Fast Movement", summary = "+10 ft. to base land speed in no, light, or medium armor when not carrying a heavy load; stacks with Fast Movement from other classes (Ex)." },
-  { level = 1, name = "Feral Trance 1/day", summary = "Enter battle trance for 3 + Con mod rounds: +4 Dex, +2 unarmed damage, and 1 bite attack (1d6 + Str mod) at highest BAB during a full attack; rage-equivalent skill limits and post-trance fatigue; combines with Barbarian Rage (Su)." },
-  { level = 1, name = "Primal Living", summary = "Must sleep outdoors and forage/hunt/beg/steal rather than buy food; >3 violations in a month suspends class features until 30 consecutive days of primal living or atonement (Ex)." },
-  { level = 1, name = "Unarmed Damage (1d8)", summary = "Medium base unarmed strike deals 1d8 damage, or advances 1 step on the Monk unarmed damage progression if already 1d8+ (Ex)." },
-  { level = 2, name = "Uncanny Dodge", summary = "Retains Dexterity bonus to AC while flat-footed; grants Improved Uncanny Dodge if Uncanny Dodge is already held (Ex)." },
-  { level = 2, name = "Untamed Strike", summary = "Unarmed strikes count as magic weapons for overcoming DR; if already magic, gain lesser ghost touch (50% chance to deal full damage to incorporeal targets) (Su)." },
-  { level = 3, name = "Feral Trance 2/day", summary = "Feral Trance usable 2/day (Su)." },
-  { level = 3, name = "Scent", summary = "Detect creatures within 30 ft. (60 ft. downwind, 15 ft. upwind) and track by smell (Su)." },
-  { level = 3, name = "Unarmed Damage (1d10)", summary = "Medium base unarmed strike increases to 1d10, or advances another Monk unarmed damage step (Ex)." },
+  { level = 1, name = "AC Bonus (CON), Fast Movement, Feral Trance 1/day, Primal Living, Unarmed Damage", summary = "Complete Champion, Fist of the Forest p. 80. Level 1: AC Bonus (CON), Fast Movement, Feral Trance 1/day, Primal Living, Unarmed Damage; see feature_values for level-scaled resources.", qualification = "partial", execution = "partial", note = "Boundary: Handle Animal/Survival ranks, primal-living vows and membership require explicit table evidence." },
+  { level = 2, name = "Uncanny Dodge, Untamed Strike", summary = "Complete Champion, Fist of the Forest p. 80. Level 2: Uncanny Dodge, Untamed Strike; see feature_values for level-scaled resources.", qualification = "partial", execution = "partial", note = "Boundary: Handle Animal/Survival ranks, primal-living vows and membership require explicit table evidence." },
+  { level = 3, name = "Feral Trance 2/day, Scent, Improved Unarmed Damage", summary = "Complete Champion, Fist of the Forest p. 80. Level 3: Feral Trance 2/day, Scent, Improved Unarmed Damage; see feature_values for level-scaled resources.", qualification = "partial", execution = "partial", note = "Boundary: Handle Animal/Survival ranks, primal-living vows and membership require explicit table evidence." },
 ]
 [classes.magic]
 feature_values = [
@@ -46,6 +42,9 @@ feature_values = [
   { at_level = 1, name = "Feral Trance", values = { dex_bonus = "4", unarmed_damage_bonus = "2", bite_dice = "1d6" }, daily_uses = "1 + floor(CLASSLEVEL/3)", classification = { kind = "supernatural", source = "CC p.80" } },
   { at_level = 2, name = "Untamed Strike", values = { incorporeal_full_damage_percent = "50" }, classification = { kind = "supernatural", source = "CC p.81" } },
   { at_level = 3, name = "Scent", values = { range_feet = "30" }, classification = { kind = "supernatural", source = "CC p.81" } },
+  { at_level = 1, name = "FistOfTheForestConToAC", values = { value = "1" } },
+  { at_level = 1, name = "FeralTranceDexBonus", values = { value = "4" } },
+  { at_level = 1, name = "FeralTranceUses", values = { value = "if(CLASSLEVEL>=3,2,1)" } },
 ]
 
 [[classes]]
@@ -219,14 +218,16 @@ fortitude = "good"
 reflex = "poor"
 will = "good"
 skill_points = 2
-class_skills = ["Concentration", "Craft", "Heal", "Intimidate", "Knowledge (Arcana)", "Knowledge (Nobility and Royalty)", "Knowledge (Religion)", "Knowledge (The Planes)", "Profession", "Ride", "Spellcraft"]
+class_skills = ["Concentration", "Craft", "Heal", "Intimidate", "Knowledge (Arcana)", "Knowledge (Nobility and Royalty)", "Knowledge (Religion)", "Knowledge (The Planes)", "Profession", "Ride", "Spellcraft", "TYPE.Craft", "TYPE.Profession"]
 page = 90
 requirements = [
-  { alignment = { allowed = ["LG", "LN", "LE", "NG", "NE"] } },
   { skill_ranks = { specs = [{ name = "Knowledge (Religion)", is_type = false, min_ranks = 7 }], min_count = 1 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Weapon Focus" }], excluded = [], min_count = 1 } },
-  { known_spell = { names = ["Magic Weapon"] } },
-  { spell_type = { specs = [{ spell_type = "Divine", min_level = 1 }], count = 1 } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "OrdainedChampionChannelSpellActive", expression = "if(ClassLevel_ordained_20champion>=3,1,0)" }, source = { source = "ordained_champion_w5", rule_id = "35e:ordained_champion_w5:ordained_champion:ordainedchampionchannelspellactive", reason = "Ordained Champion: OrdainedChampionChannelSpellActive (p. 90)" } },
+  { phase = "class", action = { action = "define_variable", name = "OrdainedChampionFistOfTheGodsActive", expression = "if(ClassLevel_ordained_20champion>=4,1,0)" }, source = { source = "ordained_champion_w5", rule_id = "35e:ordained_champion_w5:ordained_champion:ordainedchampionfistofthegodsactive", reason = "Ordained Champion: OrdainedChampionFistOfTheGodsActive (p. 90)" } },
+  { phase = "class", action = { action = "define_variable", name = "OrdainedChampionWarCasterSwift", expression = "if(ClassLevel_ordained_20champion>=5,1,0)" }, source = { source = "ordained_champion_w5", rule_id = "35e:ordained_champion_w5:ordained_champion:ordainedchampionwarcasterswift", reason = "Ordained Champion: OrdainedChampionWarCasterSwift (p. 90)" } },
 ]
 advancement = [
   { level = 2, scope = "divine" },
@@ -234,32 +235,26 @@ advancement = [
   { level = 5, scope = "divine" },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no new weapon, armor, or shield proficiencies." },
-  { level = 1, name = "Bonus Domain", summary = "Clerics gain War as a 3rd domain (or another deity domain if War is already held); non-Clerics add War domain spells to their class spell list." },
-  { level = 1, name = "Combat Feats", summary = "At 1st level, may permanently sacrifice 1 or 2 non-War domain granted powers to gain an equal number of Fighter bonus feats." },
-  { level = 1, name = "Continued Advancement", summary = "Ordained Champion levels stack with existing classes for turn/rebuke undead and level-dependent domain granted powers." },
-  { level = 1, name = "Modified Spontaneous Casting", summary = "Clerics replace spontaneous cure/inflict conversion with spontaneous conversion of prepared Cleric spells into War domain spells of equal or lower level (Ex)." },
-  { level = 2, name = "Spellcasting (+1 Existing Divine Class)", summary = "Advances spells per day, spells known, and caster level in an existing divine spellcasting class at 2nd, 3rd, and 5th levels." },
-  { level = 2, name = "Diehard", summary = "Gain Diehard as a bonus feat (ignoring prerequisites), or any qualifying feat if Diehard is already held." },
-  { level = 2, name = "Smite", summary = "Swift action, expend 1 turn/rebuke undead attempt: next melee attack gains +Cha mod to attack and +effective turning level to damage against any foe (Su)." },
-  { level = 3, name = "Channel Spell", summary = "Move action (Errata): expend a prepared spell or slot with casting time <=1 standard action targeting 1+ creatures to store in 1 melee weapon (up to 8 hours); discharges on next hit affecting struck target only (normal save/SR) (Su)." },
-  { level = 3, name = "Divine Bulwark", summary = "Swift action: sacrifice a prepared spell or slot of level L to gain DR (1 + L)/chaotic for class level rounds (nonstacking) (Sp)." },
-  { level = 4, name = "Fist of the Gods", summary = "Swift action: sacrifice a prepared spell or slot of level L to gain +(1 + L) bonus on melee damage rolls for class level rounds (Sp)." },
-  { level = 4, name = "Rapid Spontaneous Casting", summary = "Spontaneously cast War domain spells take 1 swift action (if normally <=1 standard action) or 1 standard action (if normally 1 full-round action), with no metamagic casting-time increase (Ex)." },
-  { level = 5, name = "Holy Warrior", summary = "Swift action: expend 1 turn/rebuke undead attempt to use Wisdom modifier in place of Strength modifier on melee attack and damage rolls for 5 rounds (Sp)." },
-  { level = 5, name = "War Caster", summary = "+2 effective caster level when casting spells on the War domain list (Ex)." },
+  { level = 1, name = "Ordained champion", summary = "Complete Champion p. 90: OrdainedChampionChannelSpellActive = if(1>=3,1,0); OrdainedChampionFistOfTheGodsActive = if(1>=4,1,0); OrdainedChampionWarCasterSwift = if(1>=5,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Deity and War-domain access, channeled spell targets, swift spells and sacrificed slots require explicit encounter evidence." },
+  { level = 2, name = "Core feature progression / +1 divine level", summary = "Complete Champion p. 90: OrdainedChampionChannelSpellActive = if(2>=3,1,0); OrdainedChampionFistOfTheGodsActive = if(2>=4,1,0); OrdainedChampionWarCasterSwift = if(2>=5,1,0). Advances one selected divine class by one level.", qualification = "partial", execution = "partial", note = "Boundary: Deity and War-domain access, channeled spell targets, swift spells and sacrificed slots require explicit encounter evidence." },
+  { level = 3, name = "Channel spell / +1 divine level", summary = "Complete Champion p. 90: OrdainedChampionChannelSpellActive = if(3>=3,1,0); OrdainedChampionFistOfTheGodsActive = if(3>=4,1,0); OrdainedChampionWarCasterSwift = if(3>=5,1,0). Advances one selected divine class by one level.", qualification = "partial", execution = "partial", note = "Boundary: Deity and War-domain access, channeled spell targets, swift spells and sacrificed slots require explicit encounter evidence." },
+  { level = 4, name = "Fist of the gods", summary = "Complete Champion p. 90: OrdainedChampionChannelSpellActive = if(4>=3,1,0); OrdainedChampionFistOfTheGodsActive = if(4>=4,1,0); OrdainedChampionWarCasterSwift = if(4>=5,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Deity and War-domain access, channeled spell targets, swift spells and sacrificed slots require explicit encounter evidence." },
+  { level = 5, name = "Swift war casting / +1 divine level", summary = "Complete Champion p. 90: OrdainedChampionChannelSpellActive = if(5>=3,1,0); OrdainedChampionFistOfTheGodsActive = if(5>=4,1,0); OrdainedChampionWarCasterSwift = if(5>=5,1,0). Advances one selected divine class by one level.", qualification = "partial", execution = "partial", note = "Boundary: Deity and War-domain access, channeled spell targets, swift spells and sacrificed slots require explicit encounter evidence." },
 ]
 [classes.magic]
 bonus_feats = [
   { level = 2, feat = "Diehard" },
 ]
 feature_values = [
-  { at_level = 2, name = "Smite", values = {}, classification = { kind = "supernatural", source = "CC p.90" } },
+  { at_level = 2, name = "Smite", values = {  }, classification = { kind = "supernatural", source = "CC p.90" } },
   { at_level = 3, name = "Channel Spell", values = { max_hours = "8" }, classification = { kind = "supernatural", source = "CC p.91 (Errata 2007-09)" } },
   { at_level = 3, name = "Divine Bulwark", values = { duration_rounds = "CLASSLEVEL" }, classification = { kind = "spell_like", source = "CC p.91" } },
   { at_level = 4, name = "Fist of the Gods", values = { duration_rounds = "CLASSLEVEL" }, classification = { kind = "spell_like", source = "CC p.91" } },
   { at_level = 5, name = "Holy Warrior", values = { duration_rounds = "5" }, classification = { kind = "spell_like", source = "CC p.91" } },
   { at_level = 5, name = "War Caster", values = { war_domain_cl_bonus = "2" }, classification = { kind = "extraordinary", source = "CC p.91" } },
+  { at_level = 1, name = "OrdainedChampionChannelSpellActive", values = { value = "if(CLASSLEVEL>=3,1,0)" } },
+  { at_level = 1, name = "OrdainedChampionFistOfTheGodsActive", values = { value = "if(CLASSLEVEL>=4,1,0)" } },
+  { at_level = 1, name = "OrdainedChampionWarCasterSwift", values = { value = "if(CLASSLEVEL>=5,1,0)" } },
 ]
 
 [[classes]]

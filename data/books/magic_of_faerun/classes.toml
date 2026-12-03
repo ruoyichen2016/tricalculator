@@ -520,32 +520,16 @@ fortitude = "poor"
 reflex = "good"
 will = "good"
 skill_points = 4
-class_skills = [
-  "Concentration",
-  "TYPE.Craft",
-  "Jump",
-  "Knowledge (Arcana)",
-  "TYPE.Perform",
-  "TYPE.Profession",
-  "Spellcraft",
-  "Swim",
-  "Tumble",
-]
+class_skills = ["Concentration", "TYPE.Craft", "Jump", "Knowledge (Arcana)", "TYPE.Perform", "TYPE.Profession", "Spellcraft", "Swim", "Tumble"]
 page = 37
 requirements = [
-  { skill_ranks = { specs = [
-    { name = "Concentration", is_type = false, min_ranks = 4 },
-    { name = "Perform (Dance)", is_type = false, min_ranks = 6 },
-    { name = "Tumble", is_type = false, min_ranks = 4 },
-  ], min_count = 3 } },
-  { ability_requirement = { category = "FEAT", wanted = [
-    { kind = "name", value = "Combat Casting" },
-    { kind = "name", value = "Dodge" },
-    { kind = "name", value = "Endurance" },
-    { kind = "name", value = "Mobility" },
-  ], excluded = [], min_count = 4 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "type", value = "Metamagic" }], excluded = [], min_count = 1 } },
-  { class_requirement = { specs = [{ kind = "spellcaster", value = { min_level = 5 } }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Perform (Dance)", is_type = false, min_ranks = 6 }, { name = "Tumble", is_type = false, min_ranks = 4 }], min_count = 2 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Combat Casting" }, { kind = "name", value = "Dodge" }, { kind = "name", value = "Mobility" }, { kind = "name", value = "Endurance" }], excluded = [], min_count = 4 } },
+  { spell_type = { specs = [{ spell_type = "ANY", min_level = 3 }], count = 1 } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "SpelldanceFreeMetamagicActive", expression = "1" }, source = { source = "spelldancer_w5", rule_id = "35e:spelldancer_w5:spelldancer:spelldancefreemetamagicactive", reason = "Spelldancer: SpelldanceFreeMetamagicActive (p. 37)" } },
+  { phase = "class", action = { action = "define_variable", name = "SpelldancerCooperativeModifier", expression = "2*floor(ClassLevel_spelldancer/2)" }, source = { source = "spelldancer_w5", rule_id = "35e:spelldancer_w5:spelldancer:spelldancercooperativemodifier", reason = "Spelldancer: SpelldancerCooperativeModifier (p. 37)" } },
 ]
 advancement = [
   { level = 1, scope = "any" },
@@ -555,16 +539,19 @@ advancement = [
   { level = 5, scope = "any" },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Proficient with all simple weapons; no new armor or shield proficiencies (requires ability to cast 3rd-level spells)." },
-  { level = 1, name = "Spelldance & +1 Spellcasting", summary = "Dance >=1 round before casting (in light/no armor) to gain +2 dodge AC vs. AoOs and apply known metamagic (except Quicken) without slot increase by dancing 1 round per metamagic level + Perform (Dance) DC (10 + spell lvl + metamagic lvls); safe for Con rounds/day before Fort saves vs. fatigue + 2 Con temp damage (Su); +1 existing spellcasting (Errata)." },
-  { level = 2, name = "Enthralling Dance, Evasion & +1 Spellcasting", summary = "Gain Evasion (Ex) and 1/day (2/day at 4th) Enthralling Dance as enthrall (Will DC 10 + class lvl + Cha mod, Sp); +1 existing spellcasting." },
-  { level = 3, name = "Cooperative Dance & +1 Spellcasting", summary = "Include willing spellcasters in a Spelldance to grant +1 effective caster level per 2 dancers (max +2 CL, Ex); +1 existing spellcasting." },
-  { level = 4, name = "Sleep Dance & +1 Spellcasting", summary = "1/day Sleep Dance puts viewers within 30 ft. (up to 2 HD/character level) to sleep (Will DC 10 + class lvl + Cha mod, Sp); Enthralling Dance 2/day; +1 existing spellcasting." },
-  { level = 5, name = "Confusing Dance & +1 Spellcasting", summary = "1/day Confusing Dance affects foes within 30 ft. as confusion (Will DC 10 + class lvl + Cha mod, Sp); +1 existing spellcasting." },
+  { level = 1, name = "Spelldance / +1 any level", summary = "Magic of Faerûn p. 37: SpelldanceFreeMetamagicActive = 1; SpelldancerCooperativeModifier = 2*floor(1/2). Advances one selected any class by one level.", qualification = "partial", execution = "partial", note = "Boundary: Spelldancing checks, dance duration, fatigue and cooperative participants require encounter adjudication." },
+  { level = 2, name = "Evasion; enthralling dance / +1 any level", summary = "Magic of Faerûn p. 37: SpelldanceFreeMetamagicActive = 1; SpelldancerCooperativeModifier = 2*floor(2/2). Advances one selected any class by one level.", qualification = "partial", execution = "partial", note = "Boundary: Spelldancing checks, dance duration, fatigue and cooperative participants require encounter adjudication." },
+  { level = 3, name = "Cooperative dance / +1 any level", summary = "Magic of Faerûn p. 37: SpelldanceFreeMetamagicActive = 1; SpelldancerCooperativeModifier = 2*floor(3/2). Advances one selected any class by one level.", qualification = "partial", execution = "partial", note = "Boundary: Spelldancing checks, dance duration, fatigue and cooperative participants require encounter adjudication." },
+  { level = 4, name = "Sleep dance / +1 any level", summary = "Magic of Faerûn p. 37: SpelldanceFreeMetamagicActive = 1; SpelldancerCooperativeModifier = 2*floor(4/2). Advances one selected any class by one level.", qualification = "partial", execution = "partial", note = "Boundary: Spelldancing checks, dance duration, fatigue and cooperative participants require encounter adjudication." },
+  { level = 5, name = "Confusing dance / +1 any level", summary = "Magic of Faerûn p. 37: SpelldanceFreeMetamagicActive = 1; SpelldancerCooperativeModifier = 2*floor(5/2). Advances one selected any class by one level.", qualification = "partial", execution = "partial", note = "Boundary: Spelldancing checks, dance duration, fatigue and cooperative participants require encounter adjudication." },
 ]
 [classes.magic]
 proficiencies = [
   { level = 1, weapon_groups = ["Simple"], weapons = [], armor = [], shields = [] },
+]
+feature_values = [
+  { at_level = 1, name = "SpelldanceFreeMetamagicActive", values = { value = "1" } },
+  { at_level = 1, name = "SpelldancerCooperativeModifier", values = { value = "2*floor(CLASSLEVEL/2)" } },
 ]
 
 [[classes]]

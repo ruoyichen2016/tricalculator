@@ -9,7 +9,7 @@ descriptors = ["Earth"]
 class_levels = { Sorcerer = 1, Wizard = 1 }
 summary = "Creates a rain of stones in a 5-ft.-radius, 40-ft.-high cylinder dealing 1d4 bludgeoning damage per caster level (max 5d4) to creatures and objects; no save, SR No. Material Component: A piece of jade worth at least 5 gp."
 page = 108
-profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 5, xp_cost = 0, casting_time = "full_round", range = "medium", duration = "Instantaneous", instantaneous = true, damage_kind = { kind = "untyped" }, hit_point_damage = true, variable_numeric_effect = true, affects_objects = true, targets_creatures = true, defense = { save = "none", on_save = "none", harmless = false, spell_resistance = false }, damage = { dice = "min(CASTERLEVEL,5)", die_sides = 4, flat = "0", packets = "1", area = true } }
+profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 5, xp_cost = 0, casting_time = "longer", range = "medium", duration = "Instantaneous", instantaneous = true, damage_kind = { kind = "untyped" }, hit_point_damage = true, variable_numeric_effect = true, affects_objects = true, targets_creatures = true, defense = { save = "none", on_save = "none", harmless = false, spell_resistance = true }, damage = { dice = "min(CASTERLEVEL,5)", die_sides = 4, flat = "0", packets = "1", area = true } }
 
 [[spells]]
 id = "Hailstones"

@@ -169,37 +169,27 @@ fortitude = "poor"
 reflex = "poor"
 will = "good"
 skill_points = 2
-class_skills = [
-  "Concentration",
-  "Disguise",
-  "Intimidate",
-  "Knowledge (Arcana)",
-  "Knowledge (Religion)",
-  "Knowledge (The Planes)",
-  "Spellcraft",
-  "Use Magic Device",
-]
+class_skills = ["Concentration", "Disguise", "Intimidate", "Knowledge (Arcana)", "Knowledge (Religion)", "Knowledge (The Planes)", "Spellcraft", "Use Magic Device", "Bluff"]
 page = 89
 requirements = [
-  { skill_ranks = { specs = [
-    { name = "Intimidate", is_type = false, min_ranks = 6 },
-    { name = "Knowledge (The Planes)", is_type = false, min_ranks = 12 },
-    { name = "Spellcraft", is_type = false, min_ranks = 6 },
-  ], min_count = 3 } },
-  { language = { names = ["Infernal"] } },
-  { any = [
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Warlock", min_level = 6 } }], min_count = 1 } },
-    { special_ability = { prefixes = ["Invocations", "Eldritch Blast"], min_count = 1 } },
-  ] },
+  { skill_ranks = { specs = [{ name = "Bluff", is_type = false, min_ranks = 6 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Intimidate", is_type = false, min_ranks = 6 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Knowledge (The Planes)", is_type = false, min_ranks = 12 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Spellcraft", is_type = false, min_ranks = 6 }], min_count = 1 } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "HellfireBlastBonusDice", expression = "2*ClassLevel_hellfire_20warlock" }, source = { source = "fc2_w4", rule_id = "35e:fc2_w4:class:hellfire_warlock:hellfireblastbonusdice", reason = "HellfireBlastBonusDice" } },
+  { phase = "class", action = { action = "define_variable", name = "HellfireShieldActive", expression = "if(ClassLevel_hellfire_20warlock>=3,1,0)" }, source = { source = "fc2_w4", rule_id = "35e:fc2_w4:class:hellfire_warlock:hellfireshieldactive", reason = "HellfireShieldActive" } },
+]
+advancement = [
+  { level = 1, scope = "arcane" },
+  { level = 2, scope = "arcane" },
+  { level = 3, scope = "arcane" },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no new weapon, armor, or shield proficiencies (entry requires knowing Brimstone Blast or Hellrime Blast)." },
-  { level = 1, anchor = "invoking", name = "Invoking (3/3 Warlock)", summary = "Advances new invocations known, eldritch blast damage, and invoker caster level as if gaining a level in Warlock at every level (1st–3rd)." },
-  { level = 1, anchor = "hellfire_blast", name = "Hellfire Blast +2d6", summary = "Sp: Convert eldritch blast into a hellfire blast dealing +2d6 untyped hellfire damage per class level (+2d6 at 1st, +4d6 at 2nd, +6d6 at 3rd; bypasses fire resistance/immunity and applies to all targets hit by blast shapes) at the cost of 1 Con damage per use (unusable if Con — or immune to Con damage)." },
-  { level = 2, anchor = "fire_resistance", name = "Resistance to Fire 10", summary = "Ex: Gain fire resistance 10 (stacks with Warlock Fiendish Resistance)." },
-  { level = 2, anchor = "hellfire_infusion", name = "Hellfire Infusion", summary = "Su: Cha mod/day (min 1) as a swift action when activating a charged magic item (such as a wand or staff), apply Empower Spell, Enlarge Spell, Widen Spell, or Energy Substitution to that activation." },
-  { level = 3, name = "Hellfire Blast +6d6", summary = "Sp: Hellfire Blast bonus damage reaches +6d6." },
-  { level = 3, anchor = "hellfire_shield", name = "Hellfire Shield", summary = "Sp: Whenever targeted by a melee attack, spend an immediate action and take 1 Con damage (unusable if Con — or immune to Con damage) to automatically strike the attacker with a blast dealing full eldritch blast + hellfire blast damage (Ref DC 10 + 1/2 character level + Cha mod halves)." },
+  { level = 1, name = "Hellfire Blast +2d6 / +1 Arcane Spellcasting", summary = "Fiendish Codex II, Hellfire Warlock p. 89. Level 1: Hellfire Blast +2d6; see feature_values for level-scaled resources.", qualification = "partial", execution = "partial", note = "Boundary: Hellfire Constitution damage and Naberius recovery require explicit pact and damage adjudication; immunity does not pay the cost.", anchor = "invoking" },
+  { level = 2, name = "Hellfire Blast +4d6, Hellfire Infusion / +1 Arcane Spellcasting", summary = "Fiendish Codex II, Hellfire Warlock p. 89. Level 2: Hellfire Blast +4d6, Hellfire Infusion; see feature_values for level-scaled resources.", qualification = "partial", execution = "partial", note = "Boundary: Hellfire Constitution damage and Naberius recovery require explicit pact and damage adjudication; immunity does not pay the cost.", anchor = "hellfire_infusion" },
+  { level = 3, name = "Hellfire Blast +6d6, Hellfire Shield / +1 Arcane Spellcasting", summary = "Fiendish Codex II, Hellfire Warlock p. 89. Level 3: Hellfire Blast +6d6, Hellfire Shield; see feature_values for level-scaled resources.", qualification = "partial", execution = "partial", note = "Boundary: Hellfire Constitution damage and Naberius recovery require explicit pact and damage adjudication; immunity does not pay the cost.", anchor = "hellfire_shield" },
 ]
 [classes.magic]
 feature_values = [
@@ -207,9 +197,9 @@ feature_values = [
   { at_level = 2, name = "Resistance to Fire 10", values = { fire_resistance = "10" }, classification = { kind = "extraordinary", source = "Fiendish Codex II p.90" } },
   { at_level = 2, name = "Hellfire Infusion", values = { uses = "max(1,CHA)" }, daily_uses = "max(1,CHA)", classification = { kind = "supernatural", source = "Fiendish Codex II p.90" } },
   { at_level = 3, name = "Hellfire Shield", values = { con_damage = "1" }, classification = { kind = "spell_like", source = "Fiendish Codex II p.90" } },
+  { at_level = 1, name = "HellfireBlastBonusDice", values = { value = "2*CLASSLEVEL" } },
+  { at_level = 1, name = "HellfireShieldActive", values = { value = "if(CLASSLEVEL>=3,1,0)" } },
 ]
-
-# --- 3. Hellreaver (10 Levels, pp. 92–95) ---
 
 [[classes]]
 id = "Hellreaver"

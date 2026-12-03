@@ -18,54 +18,53 @@ fortitude = "poor"
 reflex = "poor"
 will = "good"
 skill_points = 2
-class_skills = [
-  "Concentration",
-  "Craft",
-  "Decipher Script",
-  "Knowledge (Arcana)",
-  "Knowledge (Psionics)",
-  "Profession",
-  "Psicraft",
-  "Spellcraft",
-]
+class_skills = ["Concentration", "Craft", "Decipher Script", "Knowledge (Arcana)", "Knowledge (Psionics)", "Profession", "Psicraft", "Spellcraft", "TYPE.Craft", "TYPE.Profession"]
 page = 141
-effects = [
-  { phase = "class", action = { action = "modify_variable", names = ["PsiCrystalLVL"], expression = "ClassLevel_cerebremancer", source = { source = "expanded_psionics_handbook", reason = "Cerebremancer levels stack for Psicrystal" } }, source = { source = "expanded_psionics_handbook", reason = "Cerebremancer Psicrystal progression" } },
-]
 requirements = [
   { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 6 }, { name = "Knowledge (Psionics)", is_type = false, min_ranks = 6 }], min_count = 2 } },
   { spell_type = { specs = [{ spell_type = "Arcane", min_level = 2 }], count = 1 } },
-  { spell_type = { specs = [{ spell_type = "Psionic", min_level = 2 }], count = 1 } },
+]
+effects = [
+  { phase = "class", action = { action = "modify_variable", names = ["PsiCrystalLVL"], expression = "ClassLevel_cerebremancer", source = { source = "expanded_psionics_handbook", reason = "Cerebremancer levels stack for Psicrystal" } }, source = { source = "expanded_psionics_handbook", reason = "Cerebremancer Psicrystal progression" } },
 ]
 advancement = [
   { level = 1, scope = "arcane" },
-  { level = 1, scope = "psionic" },
   { level = 2, scope = "arcane" },
-  { level = 2, scope = "psionic" },
   { level = 3, scope = "arcane" },
-  { level = 3, scope = "psionic" },
   { level = 4, scope = "arcane" },
-  { level = 4, scope = "psionic" },
   { level = 5, scope = "arcane" },
-  { level = 5, scope = "psionic" },
   { level = 6, scope = "arcane" },
-  { level = 6, scope = "psionic" },
   { level = 7, scope = "arcane" },
-  { level = 7, scope = "psionic" },
   { level = 8, scope = "arcane" },
-  { level = 8, scope = "psionic" },
   { level = 9, scope = "arcane" },
-  { level = 9, scope = "psionic" },
   { level = 10, scope = "arcane" },
+  { level = 1, scope = "psionic" },
+  { level = 2, scope = "psionic" },
+  { level = 3, scope = "psionic" },
+  { level = 4, scope = "psionic" },
+  { level = 5, scope = "psionic" },
+  { level = 6, scope = "psionic" },
+  { level = 7, scope = "psionic" },
+  { level = 8, scope = "psionic" },
+  { level = 9, scope = "psionic" },
   { level = 10, scope = "psionic" },
 ]
 features = [
-  { level = 1, name = "Spells per Day / Powers Known (+1 Arcane & +1 Psionic)", summary = "At every level (1st–10th), gain +1 level of an existing arcane spellcasting class (spells/day, spells known if spontaneous, and caster level) and +1 level of an existing psionic manifesting class (power points/day, powers known, and manifester level)." },
+  { level = 1, name = "+1 Arcane Spellcaster Level / +1 Psionic Manifester Level", summary = "Simultaneously advances both arcane spellcasting and psionic manifesting.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 2, name = "+1 Arcane Spellcaster Level / +1 Psionic Manifester Level", summary = "Simultaneously advances both arcane spellcasting and psionic manifesting.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 3, name = "+1 Arcane Spellcaster Level / +1 Psionic Manifester Level", summary = "Simultaneously advances both arcane spellcasting and psionic manifesting.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 4, name = "+1 Arcane Spellcaster Level / +1 Psionic Manifester Level", summary = "Simultaneously advances both arcane spellcasting and psionic manifesting.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 5, name = "+1 Arcane Spellcaster Level / +1 Psionic Manifester Level", summary = "Simultaneously advances both arcane spellcasting and psionic manifesting.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 6, name = "+1 Arcane Spellcaster Level / +1 Psionic Manifester Level", summary = "Simultaneously advances both arcane spellcasting and psionic manifesting.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 7, name = "+1 Arcane Spellcaster Level / +1 Psionic Manifester Level", summary = "Simultaneously advances both arcane spellcasting and psionic manifesting.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 8, name = "+1 Arcane Spellcaster Level / +1 Psionic Manifester Level", summary = "Simultaneously advances both arcane spellcasting and psionic manifesting.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 9, name = "+1 Arcane Spellcaster Level / +1 Psionic Manifester Level", summary = "Simultaneously advances both arcane spellcasting and psionic manifesting.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 10, name = "+1 Arcane Spellcaster Level / +1 Psionic Manifester Level, Weave Energy", summary = "Simultaneously advances both arcane spellcasting and psionic manifesting.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
 ]
 
 [[classes]]
-id = "Elocator"
-name = "Elocator"
+id = "Elocater"
+name = "Elocater"
 zh_name = "空间行者"
 description = "10-level spatial skirmisher advancing psionic manifesting (7/10) while defying gravity with Scorn Earth, Opportunistic Strike (+2/+4/+6), Flanker, Transporter, Capricious Step, Dimension Spring Attack, and Accelerated Action."
 kind = "prestige"
@@ -77,44 +76,16 @@ fortitude = "poor"
 reflex = "good"
 will = "good"
 skill_points = 6
-class_skills = [
-  "Autohypnosis",
-  "Balance",
-  "Climb",
-  "Concentration",
-  "Craft",
-  "Disable Device",
-  "Escape Artist",
-  "Gather Information",
-  "Hide",
-  "Jump",
-  "Knowledge (Local)",
-  "Knowledge (Psionics)",
-  "Listen",
-  "Move Silently",
-  "Open Lock",
-  "Perform",
-  "Profession",
-  "Psicraft",
-  "Search",
-  "Sense Motive",
-  "Sleight of Hand",
-  "Spot",
-  "Swim",
-  "Tumble",
-  "Use Psionic Device",
-  "Use Rope",
-]
+class_skills = ["Autohypnosis", "Balance", "Climb", "Concentration", "Craft", "Disable Device", "Escape Artist", "Gather Information", "Hide", "Jump", "Knowledge (Local)", "Knowledge (Psionics)", "Listen", "Move Silently", "Open Lock", "Perform", "Profession", "Psicraft", "Search", "Sense Motive", "Sleight of Hand", "Spot", "Swim", "Tumble", "Use Psionic Device", "Use Rope", "TYPE.Craft", "TYPE.Perform", "TYPE.Profession"]
 page = 142
-effects = [
-  { phase = "class", action = { action = "modify_variable", names = ["PsiCrystalLVL"], expression = "ClassLevel_elocator", source = { source = "expanded_psionics_handbook", reason = "Elocator levels stack for Psicrystal" } }, source = { source = "expanded_psionics_handbook", reason = "Elocator Psicrystal progression" } },
-]
 requirements = [
   { total_bab = { min = 3 } },
   { skill_ranks = { specs = [{ name = "Concentration", is_type = false, min_ranks = 8 }], min_count = 1 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Mobility" }], excluded = [], min_count = 1 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Spring Attack" }], excluded = [], min_count = 1 } },
-  { spell_type = { specs = [{ spell_type = "Psionic", min_level = 1 }], count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Dodge" }, { kind = "name", value = "Mobility" }, { kind = "name", value = "Spring Attack" }], excluded = [], min_count = 3 } },
+]
+effects = [
+  { phase = "class", action = { action = "modify_variable", names = ["PsiCrystalLVL"], expression = "ClassLevel_elocater", source = { source = "expanded_psionics_handbook", reason = "Elocater levels stack for Psicrystal" } }, source = { source = "expanded_psionics_handbook", reason = "Elocater Psicrystal progression" } },
+  { phase = "class", action = { action = "define_variable", name = "OpportunisticStrikeBonus", expression = "if(ClassLevel_elocater>=8,6,if(ClassLevel_elocater>=5,4,if(ClassLevel_elocater>=2,2,0)))" }, source = { source = "xph_minmax", rule_id = "35e:xph_minmax:elocater:opportunisticstrikebonus", reason = "Elocater Opportunistic Strike attack and damage bonus" } },
 ]
 advancement = [
   { level = 1, scope = "psionic" },
@@ -126,24 +97,24 @@ advancement = [
   { level = 10, scope = "psionic" },
 ]
 features = [
-  { level = 1, name = "Scorn Earth, Sidestep Charge & Manifesting", summary = "Float 1 ft. above solid or liquid surfaces at normal speed (ignoring surface hazards) or move horizontally/vertically through open air at 10 ft./round (Su); gain Sidestep Charge as a bonus feat; advance existing manifesting class at levels 1, 3, 4, 6, 7, 9, and 10." },
-  { level = 2, name = "Opportunistic Strike +2", summary = "Gain +2 competence bonus on attack and damage rolls on your first melee attack each round against an opponent struck in melee by another character since your last action (Ex)." },
-  { level = 3, name = "Dimension Step 1/day", summary = "Standard action 1/day: use Psionic Dimension Door as a psi-like ability (ML = Elocator level) (Ps)." },
-  { level = 4, name = "Flanker", summary = "Designate any adjacent square at the start of your turn as the square from which flanking is determined until your next turn (including your own square) (Ex)." },
-  { level = 5, name = "Opportunistic Strike +4", summary = "Opportunistic Strike competence bonus increases to +4." },
-  { level = 6, name = "Transporter", summary = "Add Psionic Teleport and Psionic Plane Shift to powers known as 3rd-level powers (5 PP each; or use each 1/day as a PLA if unable to manifest 3rd-level powers) (Ex)." },
-  { level = 7, name = "Capricious Step", summary = "Take up to two 5-ft. steps during any round in which you perform no other movement (Ex)." },
-  { level = 8, name = "Opportunistic Strike +6", summary = "Opportunistic Strike competence bonus increases to +6." },
-  { level = 9, name = "Dimension Spring Attack", summary = "Expend daily Dimension Step use to execute a Spring Attack via teleportation from up to 60 ft. away, teleporting adjacent, striking, and teleporting up to 60 ft. total (Su)." },
-  { level = 10, name = "Accelerated Action (5 rounds/day)", summary = "Free action up to 5 rounds/day: choose each round to gain +30 ft. speed, 1 extra move action, or 1 extra attack at highest BAB on a full attack (+2 dodge to AC, attack, and Reflex saves) (Su)." },
+  { level = 1, name = "Scorn Earth, Terminal Velocity, +1 Psionic Manifester Level", summary = "Float 1 ft above solid/liquid surfaces, ignoring terrain penalties; +1 manifesting level.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 2, name = "Opportunistic Strike +2, +0 Manifester", summary = "+2 insight bonus on attack and damage rolls when making an attack of opportunity or attacking an enemy just struck by an ally.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 3, name = "Dimension Step 1/day, +1 Psionic Manifester Level", summary = "Psionic Dimension Door 1/day as a standard action.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 4, name = "Flanker, +1 Psionic Manifester Level", summary = "Can flank from any adjacent square chosen at the start of turn.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 5, name = "Opportunistic Strike +4, +0 Manifester", summary = "Opportunistic Strike bonus increases to +4.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 6, name = "Transporter, +1 Psionic Manifester Level", summary = "Learn Psionic Teleport and Psionic Plane Shift as 3rd-level powers.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 7, name = "Capricious Step, +1 Psionic Manifester Level", summary = "Take an extra 5-foot step in any round you don't move.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 8, name = "Opportunistic Strike +6, +0 Manifester", summary = "Opportunistic Strike bonus increases to +6.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 9, name = "Dimension Spring Attack, +1 Psionic Manifester Level", summary = "Combine Dimension Step with Spring Attack up to 60 ft.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 10, name = "Accelerated Action, +1 Psionic Manifester Level", summary = "Spend 2 power points to gain +30 ft speed, +2 AC/Reflex, or an extra move/attack action for 1 round (up to 5 rounds/day).", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
 ]
 [classes.magic]
 bonus_feats = [
   { level = 1, feat = "Sidestep Charge" },
 ]
 feature_values = [
-  { at_level = 2, name = "Opportunistic Strike", values = { competence_bonus = "2 * floor((CLASSLEVEL+1)/3)" }, classification = { kind = "extraordinary", source = "XPH p.143" } },
-  { at_level = 3, name = "Dimension Step", values = {}, daily_uses = "1", classification = { kind = "psi_like", source = "XPH p.143" } },
+  { at_level = 2, name = "Opportunistic Strike", values = { competence_bonus = "2 * floor((CLASSLEVEL+1)/3)", bonus = "2+2*floor((CLASSLEVEL-2)/3)" }, classification = { kind = "extraordinary", source = "XPH p.143" } },
+  { at_level = 3, name = "Dimension Step", values = {  }, daily_uses = "1", classification = { kind = "psi_like", source = "XPH p.143" } },
   { at_level = 10, name = "Accelerated Action", values = { max_rounds_per_day = "5" }, daily_uses = "5", classification = { kind = "supernatural", source = "XPH p.144" } },
 ]
 
@@ -161,48 +132,60 @@ fortitude = "poor"
 reflex = "good"
 will = "good"
 skill_points = 4
-class_skills = [
-  "Autohypnosis",
-  "Concentration",
-  "Craft",
-  "Escape Artist",
-  "Hide",
-  "Jump",
-  "Knowledge (Psionics)",
-  "Knowledge (Religion)",
-  "Listen",
-  "Move Silently",
-  "Psicraft",
-  "Sense Motive",
-  "Spot",
-  "Tumble",
-]
+class_skills = ["Autohypnosis", "Concentration", "Craft", "Escape Artist", "Hide", "Jump", "Knowledge (Psionics)", "Knowledge (Religion)", "Listen", "Move Silently", "Psicraft", "Sense Motive", "Spot", "Tumble", "TYPE.Craft"]
 page = 144
-effects = [
-  { phase = "class", action = { action = "modify_variable", names = ["PsiCrystalLVL"], expression = "ClassLevel_fist_of_zuoken", source = { source = "expanded_psionics_handbook", reason = "Fist of Zuoken levels stack for Psicrystal" } }, source = { source = "expanded_psionics_handbook", reason = "Fist of Zuoken Psicrystal progression" } },
-]
 requirements = [
   { total_bab = { min = 4 } },
   { skill_ranks = { specs = [{ name = "Concentration", is_type = false, min_ranks = 9 }], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Improved Unarmed Strike" }], excluded = [], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Stunning Fist" }], excluded = [], min_count = 1 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Wild Talent" }], excluded = [], min_count = 1 } },
-  { special_ability = { prefixes = ["Still Mind"], min_count = 1 } },
+]
+effects = [
+  { phase = "class", action = { action = "modify_variable", names = ["PsiCrystalLVL"], expression = "ClassLevel_fist_of_zuoken", source = { source = "expanded_psionics_handbook", reason = "Fist of Zuoken levels stack for Psicrystal" } }, source = { source = "expanded_psionics_handbook", reason = "Fist of Zuoken Psicrystal progression" } },
+  { phase = "class", action = { action = "define_variable", name = "FistOfZuokenMonkProgressionLevel", expression = "ClassLevel_fist_20of_20zuoken" }, source = { source = "eph_w9", rule_id = "35e:eph_w9:class:fist_of_zuoken:fistofzuokenmonkprogressionlevel", reason = "Expanded Psionics Handbook p. 144" } },
+  { phase = "class", action = { action = "define_variable", name = "FistOfZuokenExtraBonusFeats", expression = "if(ClassLevel_fist_20of_20zuoken>=5,1,0)" }, source = { source = "eph_w9", rule_id = "35e:eph_w9:class:fist_of_zuoken:fistofzuokenextrabonusfeats", reason = "Expanded Psionics Handbook p. 144" } },
+  { phase = "class", action = { action = "define_variable", name = "FistOfZuokenPowersKnown", expression = "min(20,2*ClassLevel_fist_20of_20zuoken)" }, source = { source = "eph_w9", rule_id = "35e:eph_w9:class:fist_of_zuoken:fistofzuokenpowersknown", reason = "Expanded Psionics Handbook p. 144" } },
 ]
 feat_pools = [
   { id = "FistOfZuokenBonusFeat", name = "Fist of Zuoken Bonus Feat", levels = [5, 10], allowed_types = ["Psionic", "Metapsionic"] },
 ]
+advancement = [
+  { level = 1, scope = "psionic" },
+  { level = 2, scope = "psionic" },
+  { level = 3, scope = "psionic" },
+  { level = 4, scope = "psionic" },
+  { level = 5, scope = "psionic" },
+  { level = 6, scope = "psionic" },
+  { level = 7, scope = "psionic" },
+  { level = 8, scope = "psionic" },
+  { level = 9, scope = "psionic" },
+  { level = 10, scope = "psionic" },
+]
 features = [
-  { level = 1, name = "Monk Abilities", summary = "Fist of Zuoken levels stack with Monk levels for unarmed strike damage, unarmored AC bonus, and unarmored speed bonus (entry requires worshipping Zuoken); may freely multiclass back into Monk." },
-  { level = 1, name = "Power Points/Day & Powers Known", summary = "Wis-based psionic manifesting from the Psychic Warrior power list (base PP 1 at 1st to 71 at 10th plus Wis bonus PP; 1 power known/level up to 10 at 10th; max power level 1st at 1st, 2nd at 3rd, 3rd at 5th, 4th at 7th, 5th at 9th)." },
-  { level = 5, name = "Bonus Psionic Feat (5th)", summary = "Select a psionic or metapsionic feat." },
-  { level = 10, name = "Bonus Psionic Feat (10th)", summary = "Select a psionic or metapsionic feat." },
+  { level = 1, name = "Fist of Zuoken 1: Fist Of Zuoken Monk Progression Level, Fist Of Zuoken Extra Bonus Feats, Fist Of Zuoken Powers Known / +1 psionic", summary = "Expanded Psionics Handbook p. 144, level 1: FistOfZuokenMonkProgressionLevel = 1; FistOfZuokenExtraBonusFeats = if(1>=5,1,0); FistOfZuokenPowersKnown = min(20,2*1).", qualification = "partial", execution = "partial", note = "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent power track; monk stacking, power selection and bonus feats require explicit selections." },
+  { level = 2, name = "Fist of Zuoken 2: Fist Of Zuoken Monk Progression Level, Fist Of Zuoken Extra Bonus Feats, Fist Of Zuoken Powers Known / +1 psionic", summary = "Expanded Psionics Handbook p. 144, level 2: FistOfZuokenMonkProgressionLevel = 2; FistOfZuokenExtraBonusFeats = if(2>=5,1,0); FistOfZuokenPowersKnown = min(20,2*2).", qualification = "partial", execution = "partial", note = "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent power track; monk stacking, power selection and bonus feats require explicit selections." },
+  { level = 3, name = "Fist of Zuoken 3: Fist Of Zuoken Monk Progression Level, Fist Of Zuoken Extra Bonus Feats, Fist Of Zuoken Powers Known / +1 psionic", summary = "Expanded Psionics Handbook p. 144, level 3: FistOfZuokenMonkProgressionLevel = 3; FistOfZuokenExtraBonusFeats = if(3>=5,1,0); FistOfZuokenPowersKnown = min(20,2*3).", qualification = "partial", execution = "partial", note = "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent power track; monk stacking, power selection and bonus feats require explicit selections." },
+  { level = 4, name = "Fist of Zuoken 4: Fist Of Zuoken Monk Progression Level, Fist Of Zuoken Extra Bonus Feats, Fist Of Zuoken Powers Known / +1 psionic", summary = "Expanded Psionics Handbook p. 144, level 4: FistOfZuokenMonkProgressionLevel = 4; FistOfZuokenExtraBonusFeats = if(4>=5,1,0); FistOfZuokenPowersKnown = min(20,2*4).", qualification = "partial", execution = "partial", note = "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent power track; monk stacking, power selection and bonus feats require explicit selections." },
+  { level = 5, name = "Fist of Zuoken 5: Fist Of Zuoken Monk Progression Level, Fist Of Zuoken Extra Bonus Feats, Fist Of Zuoken Powers Known / +1 psionic", summary = "Expanded Psionics Handbook p. 144, level 5: FistOfZuokenMonkProgressionLevel = 5; FistOfZuokenExtraBonusFeats = if(5>=5,1,0); FistOfZuokenPowersKnown = min(20,2*5).", qualification = "partial", execution = "partial", note = "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent power track; monk stacking, power selection and bonus feats require explicit selections." },
+  { level = 6, name = "Fist of Zuoken 6: Fist Of Zuoken Monk Progression Level, Fist Of Zuoken Extra Bonus Feats, Fist Of Zuoken Powers Known / +1 psionic", summary = "Expanded Psionics Handbook p. 144, level 6: FistOfZuokenMonkProgressionLevel = 6; FistOfZuokenExtraBonusFeats = if(6>=5,1,0); FistOfZuokenPowersKnown = min(20,2*6).", qualification = "partial", execution = "partial", note = "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent power track; monk stacking, power selection and bonus feats require explicit selections." },
+  { level = 7, name = "Fist of Zuoken 7: Fist Of Zuoken Monk Progression Level, Fist Of Zuoken Extra Bonus Feats, Fist Of Zuoken Powers Known / +1 psionic", summary = "Expanded Psionics Handbook p. 144, level 7: FistOfZuokenMonkProgressionLevel = 7; FistOfZuokenExtraBonusFeats = if(7>=5,1,0); FistOfZuokenPowersKnown = min(20,2*7).", qualification = "partial", execution = "partial", note = "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent power track; monk stacking, power selection and bonus feats require explicit selections." },
+  { level = 8, name = "Fist of Zuoken 8: Fist Of Zuoken Monk Progression Level, Fist Of Zuoken Extra Bonus Feats, Fist Of Zuoken Powers Known / +1 psionic", summary = "Expanded Psionics Handbook p. 144, level 8: FistOfZuokenMonkProgressionLevel = 8; FistOfZuokenExtraBonusFeats = if(8>=5,1,0); FistOfZuokenPowersKnown = min(20,2*8).", qualification = "partial", execution = "partial", note = "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent power track; monk stacking, power selection and bonus feats require explicit selections." },
+  { level = 9, name = "Fist of Zuoken 9: Fist Of Zuoken Monk Progression Level, Fist Of Zuoken Extra Bonus Feats, Fist Of Zuoken Powers Known / +1 psionic", summary = "Expanded Psionics Handbook p. 144, level 9: FistOfZuokenMonkProgressionLevel = 9; FistOfZuokenExtraBonusFeats = if(9>=5,1,0); FistOfZuokenPowersKnown = min(20,2*9).", qualification = "partial", execution = "partial", note = "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent power track; monk stacking, power selection and bonus feats require explicit selections." },
+  { level = 10, name = "Fist of Zuoken 10: Fist Of Zuoken Monk Progression Level, Fist Of Zuoken Extra Bonus Feats, Fist Of Zuoken Powers Known / +1 psionic", summary = "Expanded Psionics Handbook p. 144, level 10: FistOfZuokenMonkProgressionLevel = 10; FistOfZuokenExtraBonusFeats = if(10>=5,1,0); FistOfZuokenPowersKnown = min(20,2*10).", qualification = "partial", execution = "partial", note = "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent power track; monk stacking, power selection and bonus feats require explicit selections." },
 ]
 [classes.magic]
+feature_values = [
+  { at_level = 1, name = "FistOfZuokenMonkProgressionLevel", values = { value = "CLASSLEVEL" } },
+  { at_level = 1, name = "FistOfZuokenExtraBonusFeats", values = { value = "if(CLASSLEVEL>=5,1,0)" } },
+  { at_level = 1, name = "FistOfZuokenPowersKnown", values = { value = "min(20,2*CLASSLEVEL)" } },
+]
 [classes.magic.psionic]
 ability = "WIS"
 repertoire_mode = "known_list"
-power_points_by_level = { "1" = 1, "2" = 3, "3" = 6, "4" = 10, "5" = 15, "6" = 23, "7" = 31, "8" = 43, "9" = 55, "10" = 71 }
-powers_known_by_level = { "1" = 1, "2" = 2, "3" = 3, "4" = 4, "5" = 5, "6" = 6, "7" = 7, "8" = 8, "9" = 9, "10" = 10 }
-max_power_level_by_level = { "1" = 1, "2" = 1, "3" = 2, "4" = 2, "5" = 3, "6" = 3, "7" = 4, "8" = 4, "9" = 5, "10" = 5 }
+power_points_by_level = { 1 = 1, 2 = 3, 3 = 6, 4 = 10, 5 = 15, 6 = 23, 7 = 31, 8 = 43, 9 = 55, 10 = 71 }
+powers_known_by_level = { 1 = 1, 2 = 2, 3 = 3, 4 = 4, 5 = 5, 6 = 6, 7 = 7, 8 = 8, 9 = 9, 10 = 10 }
+max_power_level_by_level = { 1 = 1, 2 = 1, 3 = 2, 4 = 2, 5 = 3, 6 = 3, 7 = 4, 8 = 4, 9 = 5, 10 = 5 }
 
 [[classes]]
 id = "Illithid Slayer"
@@ -218,24 +201,17 @@ fortitude = "poor"
 reflex = "poor"
 will = "good"
 skill_points = 4
-class_skills = [
-  "Bluff",
-  "Concentration",
-  "Knowledge (Dungeoneering)",
-  "Listen",
-  "Psicraft",
-  "Sense Motive",
-  "Spot",
-  "Survival",
-]
+class_skills = ["Bluff", "Concentration", "Knowledge (Dungeoneering)", "Listen", "Psicraft", "Sense Motive", "Spot", "Survival", "Knowledge (Psionics)"]
 page = 146
-effects = [
-  { phase = "class", action = { action = "modify_variable", names = ["PsiCrystalLVL"], expression = "ClassLevel_illithid_slayer", source = { source = "expanded_psionics_handbook", reason = "Illithid Slayer levels stack for Psicrystal" } }, source = { source = "expanded_psionics_handbook", reason = "Illithid Slayer Psicrystal progression" } },
-]
 requirements = [
   { total_bab = { min = 4 } },
   { skill_ranks = { specs = [{ name = "Knowledge (Dungeoneering)", is_type = false, min_ranks = 4 }], min_count = 1 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Track" }], excluded = [], min_count = 1 } },
+]
+effects = [
+  { phase = "class", action = { action = "modify_variable", names = ["PsiCrystalLVL"], expression = "ClassLevel_illithid_slayer", source = { source = "expanded_psionics_handbook", reason = "Illithid Slayer levels stack for Psicrystal" } }, source = { source = "expanded_psionics_handbook", reason = "Illithid Slayer Psicrystal progression" } },
+  { phase = "class", action = { action = "define_variable", name = "SlayerFavoredEnemyBonus", expression = "2+2*floor((ClassLevel_illithid_20slayer-1)/3)" }, source = { source = "xph_minmax", rule_id = "35e:xph_minmax:slayer:slayerfavoredenemybonus", reason = "Slayer Favored Enemy bonus (+2/+4/+6/+8)" } },
+  { phase = "class", action = { action = "define_variable", name = "SlayerLucidBufferBonus", expression = "if(ClassLevel_illithid_20slayer>=3,4,0)" }, source = { source = "xph_minmax", rule_id = "35e:xph_minmax:slayer:slayerlucidbufferbonus", reason = "Slayer Lucid Buffer +4 Will save bonus vs mind-affecting" } },
 ]
 advancement = [
   { level = 2, scope = "psionic" },
@@ -249,16 +225,16 @@ advancement = [
   { level = 10, scope = "psionic" },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Proficient with all simple and martial weapons and with light, medium, and heavy armor (entry requires PP reserve >= 1 and having defeated an illithid)." },
-  { level = 1, name = "Favored Enemy (Illithid) +2 & Illithid Sense", summary = "Gain +2 bonus on Bluff, Listen, Sense Motive, Spot, Survival, and weapon damage rolls against mind flayers (Ex); standard action detects presence and number of illithids within 60 ft. (Su)." },
-  { level = 2, name = "Brain Nausea & Manifesting (+1 Existing Class)", summary = "Any creature attempting to eat your brain must pass Will DC 15 + CL or abort the attempt and become nauseated for 1d4 rounds (Su); advance existing psionic manifesting class at levels 2–10." },
-  { level = 3, name = "Lucid Buffer", summary = "+4 competence bonus on saving throws against all compulsions and mind-affecting effects (Ex)." },
-  { level = 4, name = "Favored Enemy (Illithid) +4", summary = "Favored Enemy bonus against mind flayers increases to +4." },
-  { level = 6, name = "Cerebral Blind", summary = "While psionically focused, immune to all devices, powers, and spells that detect, influence, or read emotions or thoughts, or discern location — even Wish, Miracle, Metafaculty, or Reality Revision used to detect/locate (2006-02 Errata) (Su)." },
-  { level = 7, name = "Favored Enemy (Illithid) +6", summary = "Favored Enemy bonus against mind flayers increases to +6." },
-  { level = 8, name = "Breach Power Resistance", summary = "Expend psionic focus on a successful weapon hit to reduce the struck creature's power resistance by 10 until the start of your next turn (does not stack) (Su)." },
-  { level = 9, name = "Cerebral Immunity", summary = "While psionically focused, immune to all mind-affecting spells, powers, and effects as Mind Blank (2006-02 Errata) (Su)." },
-  { level = 10, name = "Blast Feedback & Favored Enemy (Illithid) +8", summary = "On a successful Will save against Mind Blast, the attacker must make a Will save against its own DC or be stunned for the normal duration (Su); Favored Enemy bonus rises to +8." },
+  { level = 1, name = "Favored Enemy +2, Enemy Sense, +0 Manifester", summary = "Sense psionic/aberration favored enemies within 60 ft; +2 weapon damage and skill bonus against them.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 2, name = "Brain Nausea, +1 Psionic Manifester Level", summary = "Mind flayers must succeed on Will save (DC 15 + Slayer level) to eat your brain; advances manifesting.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 3, name = "Lucid Buffer (+4 Will vs mind-affecting), +1 Psionic Manifester Level", summary = "+4 competence bonus on saving throws against all mind-affecting effects.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 4, name = "Favored Enemy +4, +1 Psionic Manifester Level", summary = "Favored Enemy bonus increases to +4.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 5, name = "+1 Psionic Manifester Level", summary = "Continues psionic manifesting progression.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 6, name = "Cerebral Blind, +1 Psionic Manifester Level", summary = "Protected from all devices, powers, and spells that detect, influence, or read emotions/thoughts or determine location (Mind Blank-like protection while psionically focused).", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 7, name = "Favored Enemy +6, +1 Psionic Manifester Level", summary = "Favored Enemy bonus increases to +6.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 8, name = "Breach Power Resistance, +1 Psionic Manifester Level", summary = "Successful melee hit reduces favored enemy's Power Resistance by 10 for 1 round.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 9, name = "Cerebral Immunity, +1 Psionic Manifester Level", summary = "Immunity to all mind-affecting spells and powers while psionically focused (Mind Blank equivalent).", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 10, name = "Favored Enemy +8, Blast Feedback, +1 Psionic Manifester Level", summary = "Favored Enemy bonus +8; reflect mental blast back on attacker.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
 ]
 [classes.magic]
 proficiencies = [
@@ -267,7 +243,8 @@ proficiencies = [
 feature_values = [
   { at_level = 1, name = "Favored Enemy (Illithid)", values = { bonus = "2 + 2 * floor((CLASSLEVEL-1)/3)" }, classification = { kind = "extraordinary", source = "XPH p.146" } },
   { at_level = 2, name = "Brain Nausea", values = { save_dc = "15 + CLASSLEVEL" }, classification = { kind = "supernatural", source = "XPH p.147" } },
-  { at_level = 3, name = "Lucid Buffer", values = { competence_save_bonus = "4" }, classification = { kind = "extraordinary", source = "XPH p.147" } },
+  { at_level = 3, name = "Lucid Buffer", values = { competence_save_bonus = "4", will_save_vs_mind_affecting = "4" }, classification = { kind = "extraordinary", source = "XPH p.147" } },
+  { at_level = 1, name = "Favored Enemy", values = { bonus = "2+2*floor((CLASSLEVEL-1)/3)" } },
 ]
 
 [[classes]]
@@ -510,24 +487,23 @@ fortitude = "poor"
 reflex = "poor"
 will = "good"
 skill_points = 2
-class_skills = [
-  "Autohypnosis",
-  "Bluff",
-  "Concentration",
-  "Craft",
-  "Diplomacy",
-  "Knowledge (Psionics)",
-  "Psicraft",
-  "Sense Motive",
-]
+class_skills = ["Autohypnosis", "Bluff", "Concentration", "Craft", "Diplomacy", "Knowledge (Psionics)", "Psicraft", "Sense Motive", "TYPE.Craft"]
 page = 153
+requirements = [
+  { skill_ranks = { specs = [{ name = "Knowledge (Psionics)", is_type = false, min_ranks = 8 }, { name = "Diplomacy", is_type = false, min_ranks = 4 }], min_count = 2 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Inquisitor" }], excluded = [], min_count = 1 } },
+  { spellcasting_level = { level = 3, scope = "psionic" } },
+]
 effects = [
   { phase = "class", action = { action = "modify_variable", names = ["PsiCrystalLVL"], expression = "ClassLevel_thrallherd", source = { source = "expanded_psionics_handbook", reason = "Thrallherd levels stack for Psicrystal" } }, source = { source = "expanded_psionics_handbook", reason = "Thrallherd Psicrystal progression" } },
-]
-requirements = [
-  { skill_ranks = { specs = [{ name = "Diplomacy", is_type = false, min_ranks = 4 }, { name = "Knowledge (Psionics)", is_type = false, min_ranks = 8 }], min_count = 2 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Inquisitor" }], excluded = [], min_count = 1 } },
-  { spell_type = { specs = [{ spell_type = "Psionic", min_level = 1 }], count = 1 } },
+  { phase = "class", action = { action = "define_variable", name = "ThrallherdScoreBonus", expression = "ClassLevel_thrallherd" }, source = { source = "thrallherd_w5", rule_id = "35e:thrallherd_w5:thrallherd:thrallherdscorebonus", reason = "Thrallherd: ThrallherdScoreBonus (p. 154)" } },
+  { phase = "class", action = { action = "define_variable", name = "ThrallherdTwofoldMaster", expression = "if(ClassLevel_thrallherd>=10,2,1)" }, source = { source = "thrallherd_w5", rule_id = "35e:thrallherd_w5:thrallherd:thrallherdtwofoldmaster", reason = "Thrallherd: ThrallherdTwofoldMaster (p. 154)" } },
+  { phase = "class", action = { action = "define_variable", name = "ThrallherdLeadershipScore", expression = "TotalCharacterLevel + CHA_MOD + ClassLevel_thrallherd" }, source = { source = "eph_minmax", rule_id = "35e:eph_minmax:class:thrallherd:thrallherdleadershipscore", reason = "Expanded Psionics Handbook p. 154: ThrallherdLeadershipScore" } },
+  { phase = "class", action = { action = "define_variable", name = "ThrallherdThrallCount", expression = "if(ClassLevel_thrallherd>=10,2,if(ClassLevel_thrallherd>=1,1,0))" }, source = { source = "eph_minmax", rule_id = "35e:eph_minmax:class:thrallherd:thrallherdthrallcount", reason = "Expanded Psionics Handbook p. 154: ThrallherdThrallCount" } },
+  { phase = "class", action = { action = "define_variable", name = "ThrallherdCharmCostReduction", expression = "if(ClassLevel_thrallherd>=3,ClassLevel_thrallherd,0)" }, source = { source = "eph_minmax", rule_id = "35e:eph_minmax:class:thrallherd:thrallherdcharmcostreduction", reason = "Expanded Psionics Handbook p. 154: ThrallherdCharmCostReduction" } },
+  { phase = "class", action = { action = "define_variable", name = "ThrallherdDominateCostReduction", expression = "if(ClassLevel_thrallherd>=5,ClassLevel_thrallherd,0)" }, source = { source = "eph_minmax", rule_id = "35e:eph_minmax:class:thrallherd:thrallherddominatecostreduction", reason = "Expanded Psionics Handbook p. 154: ThrallherdDominateCostReduction" } },
+  { phase = "class", action = { action = "define_variable", name = "ThrallherdGreaterDominate", expression = "if(ClassLevel_thrallherd>=7,1,0)" }, source = { source = "eph_minmax", rule_id = "35e:eph_minmax:class:thrallherd:thrallherdgreaterdominate", reason = "Expanded Psionics Handbook p. 154: ThrallherdGreaterDominate" } },
+  { phase = "class", action = { action = "define_variable", name = "ThrallherdSuperiorDominate", expression = "if(ClassLevel_thrallherd>=9,1,0)" }, source = { source = "eph_minmax", rule_id = "35e:eph_minmax:class:thrallherd:thrallherdsuperiordominate", reason = "Expanded Psionics Handbook p. 154: ThrallherdSuperiorDominate" } },
 ]
 advancement = [
   { level = 2, scope = "psionic" },
@@ -540,17 +516,26 @@ advancement = [
   { level = 9, scope = "psionic" },
 ]
 features = [
-  { level = 1, name = "Thrallherd", summary = "Replaces Leadership feat (entry requires knowing Mindlink; forfeits Leadership): attract a devoted thrall (cohort) and believers (followers) using Leadership score = character level + Cha mod + Thrallherd level; slain thralls/believers are replaced within 24 hours without score penalties (Ex)." },
-  { level = 2, name = "Powers Known (+1 Existing Manifesting Class)", summary = "Advance power points/day, powers known, and manifester level in an existing psionic class at levels 2–9 (8/10)." },
-  { level = 3, name = "Psionic Charm", summary = "Add Psionic Charm to powers known (or learn another 1st-level Telepath power if already known); once per day reduce augmentation PP cost of Psionic Charm by Thrallherd level (Ex)." },
-  { level = 5, name = "Psionic Dominate", summary = "Add Psionic Dominate to powers known (or learn another 4th-level Telepath power if already known); once per day reduce augmentation PP cost of Psionic Dominate by Thrallherd level (Ex)." },
-  { level = 7, name = "Greater Dominate", summary = "Spend 0 extra PP to ignore the +2PP creature-type augmentation surcharge when manifesting Psionic Dominate (Ex)." },
-  { level = 9, name = "Superior Dominate", summary = "Spend 0 extra PP to extend Psionic Dominate's duration to 1 day/level without paying its duration augmentation cost (Ex)." },
-  { level = 10, name = "Twofold Master", summary = "Recruit and maintain a second thrall of maximum level equal to character level - 2 (Ex)." },
+  { level = 1, name = "Thrallherd leadership", summary = "Expanded Psionics Handbook p. 154, level 1: ThrallherdLeadershipScore = TotalCharacterLevel + CHA_MOD + 1; ThrallherdThrallCount = if(1>=10,2,if(1>=1,1,0)); ThrallherdCharmCostReduction = if(1>=3,1,0); ThrallherdDominateCostReduction = if(1>=5,1,0); ThrallherdGreaterDominate = if(1>=7,1,0); ThrallherdSuperiorDominate = if(1>=9,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Thralls, believers, charm targets and replacement timing require campaign adjudication; manifesting advances at levels two through nine." },
+  { level = 2, name = "Thrallherd feature progression / +1 selected psionic", summary = "Expanded Psionics Handbook p. 154, level 2: ThrallherdLeadershipScore = TotalCharacterLevel + CHA_MOD + 2; ThrallherdThrallCount = if(2>=10,2,if(2>=1,1,0)); ThrallherdCharmCostReduction = if(2>=3,2,0); ThrallherdDominateCostReduction = if(2>=5,2,0); ThrallherdGreaterDominate = if(2>=7,1,0); ThrallherdSuperiorDominate = if(2>=9,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Thralls, believers, charm targets and replacement timing require campaign adjudication; manifesting advances at levels two through nine." },
+  { level = 3, name = "Charm cost reduction / +1 selected psionic", summary = "Expanded Psionics Handbook p. 154, level 3: ThrallherdLeadershipScore = TotalCharacterLevel + CHA_MOD + 3; ThrallherdThrallCount = if(3>=10,2,if(3>=1,1,0)); ThrallherdCharmCostReduction = if(3>=3,3,0); ThrallherdDominateCostReduction = if(3>=5,3,0); ThrallherdGreaterDominate = if(3>=7,1,0); ThrallherdSuperiorDominate = if(3>=9,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Thralls, believers, charm targets and replacement timing require campaign adjudication; manifesting advances at levels two through nine." },
+  { level = 4, name = "Thrallherd feature progression / +1 selected psionic", summary = "Expanded Psionics Handbook p. 154, level 4: ThrallherdLeadershipScore = TotalCharacterLevel + CHA_MOD + 4; ThrallherdThrallCount = if(4>=10,2,if(4>=1,1,0)); ThrallherdCharmCostReduction = if(4>=3,4,0); ThrallherdDominateCostReduction = if(4>=5,4,0); ThrallherdGreaterDominate = if(4>=7,1,0); ThrallherdSuperiorDominate = if(4>=9,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Thralls, believers, charm targets and replacement timing require campaign adjudication; manifesting advances at levels two through nine." },
+  { level = 5, name = "Dominate cost reduction / +1 selected psionic", summary = "Expanded Psionics Handbook p. 154, level 5: ThrallherdLeadershipScore = TotalCharacterLevel + CHA_MOD + 5; ThrallherdThrallCount = if(5>=10,2,if(5>=1,1,0)); ThrallherdCharmCostReduction = if(5>=3,5,0); ThrallherdDominateCostReduction = if(5>=5,5,0); ThrallherdGreaterDominate = if(5>=7,1,0); ThrallherdSuperiorDominate = if(5>=9,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Thralls, believers, charm targets and replacement timing require campaign adjudication; manifesting advances at levels two through nine." },
+  { level = 6, name = "Thrallherd feature progression / +1 selected psionic", summary = "Expanded Psionics Handbook p. 154, level 6: ThrallherdLeadershipScore = TotalCharacterLevel + CHA_MOD + 6; ThrallherdThrallCount = if(6>=10,2,if(6>=1,1,0)); ThrallherdCharmCostReduction = if(6>=3,6,0); ThrallherdDominateCostReduction = if(6>=5,6,0); ThrallherdGreaterDominate = if(6>=7,1,0); ThrallherdSuperiorDominate = if(6>=9,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Thralls, believers, charm targets and replacement timing require campaign adjudication; manifesting advances at levels two through nine." },
+  { level = 7, name = "Greater dominate / +1 selected psionic", summary = "Expanded Psionics Handbook p. 154, level 7: ThrallherdLeadershipScore = TotalCharacterLevel + CHA_MOD + 7; ThrallherdThrallCount = if(7>=10,2,if(7>=1,1,0)); ThrallherdCharmCostReduction = if(7>=3,7,0); ThrallherdDominateCostReduction = if(7>=5,7,0); ThrallherdGreaterDominate = if(7>=7,1,0); ThrallherdSuperiorDominate = if(7>=9,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Thralls, believers, charm targets and replacement timing require campaign adjudication; manifesting advances at levels two through nine." },
+  { level = 8, name = "Thrallherd feature progression / +1 selected psionic", summary = "Expanded Psionics Handbook p. 154, level 8: ThrallherdLeadershipScore = TotalCharacterLevel + CHA_MOD + 8; ThrallherdThrallCount = if(8>=10,2,if(8>=1,1,0)); ThrallherdCharmCostReduction = if(8>=3,8,0); ThrallherdDominateCostReduction = if(8>=5,8,0); ThrallherdGreaterDominate = if(8>=7,1,0); ThrallherdSuperiorDominate = if(8>=9,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Thralls, believers, charm targets and replacement timing require campaign adjudication; manifesting advances at levels two through nine." },
+  { level = 9, name = "Superior dominate / +1 selected psionic", summary = "Expanded Psionics Handbook p. 154, level 9: ThrallherdLeadershipScore = TotalCharacterLevel + CHA_MOD + 9; ThrallherdThrallCount = if(9>=10,2,if(9>=1,1,0)); ThrallherdCharmCostReduction = if(9>=3,9,0); ThrallherdDominateCostReduction = if(9>=5,9,0); ThrallherdGreaterDominate = if(9>=7,1,0); ThrallherdSuperiorDominate = if(9>=9,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Thralls, believers, charm targets and replacement timing require campaign adjudication; manifesting advances at levels two through nine." },
+  { level = 10, name = "Twofold master", summary = "Expanded Psionics Handbook p. 154, level 10: ThrallherdLeadershipScore = TotalCharacterLevel + CHA_MOD + 10; ThrallherdThrallCount = if(10>=10,2,if(10>=1,1,0)); ThrallherdCharmCostReduction = if(10>=3,10,0); ThrallherdDominateCostReduction = if(10>=5,10,0); ThrallherdGreaterDominate = if(10>=7,1,0); ThrallherdSuperiorDominate = if(10>=9,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Thralls, believers, charm targets and replacement timing require campaign adjudication; manifesting advances at levels two through nine." },
 ]
 [classes.magic]
 feature_values = [
   { at_level = 1, name = "Thrallherd", values = { thralls = "1 + if(CLASSLEVEL>=10,1,0)" }, classification = { kind = "extraordinary", source = "XPH p.154" } },
+  { at_level = 1, name = "ThrallherdLeadershipScore", values = { value = "TotalCharacterLevel + CHA_MOD + CLASSLEVEL" } },
+  { at_level = 1, name = "ThrallherdThrallCount", values = { value = "if(CLASSLEVEL>=10,2,if(CLASSLEVEL>=1,1,0))" } },
+  { at_level = 1, name = "ThrallherdCharmCostReduction", values = { value = "if(CLASSLEVEL>=3,CLASSLEVEL,0)" } },
+  { at_level = 1, name = "ThrallherdDominateCostReduction", values = { value = "if(CLASSLEVEL>=5,CLASSLEVEL,0)" } },
+  { at_level = 1, name = "ThrallherdGreaterDominate", values = { value = "if(CLASSLEVEL>=7,1,0)" } },
+  { at_level = 1, name = "ThrallherdSuperiorDominate", values = { value = "if(CLASSLEVEL>=9,1,0)" } },
 ]
 
 [[classes]]
@@ -567,34 +552,43 @@ fortitude = "good"
 reflex = "good"
 will = "poor"
 skill_points = 2
-class_skills = [
-  "Autohypnosis",
-  "Concentration",
-  "Intimidate",
-  "Knowledge (History)",
-  "Knowledge (Psionics)",
-  "Psicraft",
-]
+class_skills = ["Autohypnosis", "Concentration", "Intimidate", "Knowledge (History)", "Knowledge (Psionics)", "Psicraft"]
 page = 155
-effects = [
-  { phase = "class", action = { action = "modify_variable", names = ["PsiCrystalLVL"], expression = "ClassLevel_war_mind", source = { source = "expanded_psionics_handbook", reason = "War Mind levels stack for Psicrystal" } }, source = { source = "expanded_psionics_handbook", reason = "War Mind Psicrystal progression" } },
-]
 requirements = [
-  { not = { alignment = { allowed = ["CG", "CN", "CE"] } } },
   { total_bab = { min = 3 } },
   { skill_ranks = { specs = [{ name = "Knowledge (History)", is_type = false, min_ranks = 2 }, { name = "Knowledge (Psionics)", is_type = false, min_ranks = 8 }], min_count = 2 } },
 ]
+effects = [
+  { phase = "class", action = { action = "modify_variable", names = ["PsiCrystalLVL"], expression = "ClassLevel_war_mind", source = { source = "expanded_psionics_handbook", reason = "War Mind levels stack for Psicrystal" } }, source = { source = "expanded_psionics_handbook", reason = "War Mind Psicrystal progression" } },
+  { phase = "class", action = { action = "define_variable", name = "WarMindChainOfPersonalSuperiorityBonus", expression = "if(ClassLevel_war_20mind>=7,4,2)" }, source = { source = "eph_w8", rule_id = "35e:eph_w8:class:war_mind:warmindchainofpersonalsuperioritybonus", reason = "Expanded Psionics Handbook p. 155" } },
+  { phase = "class", action = { action = "define_variable", name = "WarMindChainOfDefensivePostureACBonus", expression = "if(ClassLevel_war_20mind>=8,4,if(ClassLevel_war_20mind>=2,2,0))" }, source = { source = "eph_w8", rule_id = "35e:eph_w8:class:war_mind:warmindchainofdefensivepostureacbonus", reason = "Expanded Psionics Handbook p. 155" } },
+  { phase = "class", action = { action = "define_variable", name = "WarMindEnduringBodyDR", expression = "floor(ClassLevel_war_20mind/3)" }, source = { source = "eph_w8", rule_id = "35e:eph_w8:class:war_mind:warmindenduringbodydr", reason = "Expanded Psionics Handbook p. 155" } },
+  { phase = "class", action = { action = "define_variable", name = "WarMindSweepingStrikeAdjacent", expression = "if(ClassLevel_war_20mind>=5,1,0)" }, source = { source = "eph_w8", rule_id = "35e:eph_w8:class:war_mind:warmindsweepingstrikeadjacent", reason = "Expanded Psionics Handbook p. 155" } },
+  { phase = "class", action = { action = "define_variable", name = "WarMindChainOfOverwhelmingForceDice", expression = "if(ClassLevel_war_20mind>=10,10,0)" }, source = { source = "eph_w8", rule_id = "35e:eph_w8:class:war_mind:warmindchainofoverwhelmingforcedice", reason = "Expanded Psionics Handbook p. 155" } },
+]
+advancement = [
+  { level = 1, scope = "psionic" },
+  { level = 2, scope = "psionic" },
+  { level = 3, scope = "psionic" },
+  { level = 4, scope = "psionic" },
+  { level = 5, scope = "psionic" },
+  { level = 6, scope = "psionic" },
+  { level = 7, scope = "psionic" },
+  { level = 8, scope = "psionic" },
+  { level = 9, scope = "psionic" },
+  { level = 10, scope = "psionic" },
+]
 features = [
-  { level = 1, name = "Power Points/Day & Powers Known", summary = "Wis-based psionic manifesting from the Psychic Warrior power list (entry requires PP reserve >= 1; base PP 2 at 1st to 70 at 10th plus Wis bonus PP; 1 power known at 1st, 2 at 2nd, +1 every even level to 6 at 10th; max power level 1st at 1st, 2nd at 4th, 3rd at 6th, 4th at 8th, 5th at 10th)." },
-  { level = 1, name = "Chain of Personal Superiority +2 (3/day)", summary = "Free action 3/day: gain +2 insight bonus to Strength and Constitution for 1 minute (Ex)." },
-  { level = 2, name = "Chain of Defensive Posture +2 (3/day)", summary = "Free action 3/day: gain +2 insight bonus to AC for 1 minute (Ex)." },
-  { level = 3, name = "Enduring Body (DR 1/—)", summary = "Gain damage reduction 1/— (Ex)." },
-  { level = 5, name = "Sweeping Strike", summary = "Each melee attack you make can also strike an adjacent square you threaten that is adjacent to your primary target, applying the same attack roll against both foes (excludes AoOs/Cleave if you moved >5 ft. this round) (Ex)." },
-  { level = 6, name = "Enduring Body (DR 2/—)", summary = "Damage reduction increases to 2/—." },
-  { level = 7, name = "Chain of Personal Superiority +4", summary = "Chain of Personal Superiority insight bonus to Str and Con increases to +4." },
-  { level = 8, name = "Chain of Defensive Posture +4", summary = "Chain of Defensive Posture insight bonus to AC increases to +4." },
-  { level = 9, name = "Enduring Body (DR 3/—)", summary = "Damage reduction increases to 3/—." },
-  { level = 10, name = "Chain of Overwhelming Force 1/day", summary = "Free action 1/day: deal +10d6 damage on one melee attack (expended even if the attack misses) (Su)." },
+  { level = 1, name = "War Mind 1: War Mind Chain Of Personal Superiority Bonus, War Mind Chain Of Defensive Posture ACBonus, War Mind Enduring Body DR, War Mind Sweeping Strike Adjacent, War Mind Chain Of Overwhelming Force Dice / +1 psionic", summary = "Expanded Psionics Handbook p. 155, level 1: WarMindChainOfPersonalSuperiorityBonus = if(1>=7,4,2); WarMindChainOfDefensivePostureACBonus = if(1>=8,4,if(1>=2,2,0)); WarMindEnduringBodyDR = floor(1/3); WarMindSweepingStrikeAdjacent = if(1>=5,1,0); WarMindChainOfOverwhelmingForceDice = if(1>=10,10,0).", qualification = "partial", execution = "partial", note = "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent War Mind power track; chain activation and sweeping targets require encounter context." },
+  { level = 2, name = "War Mind 2: War Mind Chain Of Personal Superiority Bonus, War Mind Chain Of Defensive Posture ACBonus, War Mind Enduring Body DR, War Mind Sweeping Strike Adjacent, War Mind Chain Of Overwhelming Force Dice / +1 psionic", summary = "Expanded Psionics Handbook p. 155, level 2: WarMindChainOfPersonalSuperiorityBonus = if(2>=7,4,2); WarMindChainOfDefensivePostureACBonus = if(2>=8,4,if(2>=2,2,0)); WarMindEnduringBodyDR = floor(2/3); WarMindSweepingStrikeAdjacent = if(2>=5,1,0); WarMindChainOfOverwhelmingForceDice = if(2>=10,10,0).", qualification = "partial", execution = "partial", note = "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent War Mind power track; chain activation and sweeping targets require encounter context." },
+  { level = 3, name = "War Mind 3: War Mind Chain Of Personal Superiority Bonus, War Mind Chain Of Defensive Posture ACBonus, War Mind Enduring Body DR, War Mind Sweeping Strike Adjacent, War Mind Chain Of Overwhelming Force Dice / +1 psionic", summary = "Expanded Psionics Handbook p. 155, level 3: WarMindChainOfPersonalSuperiorityBonus = if(3>=7,4,2); WarMindChainOfDefensivePostureACBonus = if(3>=8,4,if(3>=2,2,0)); WarMindEnduringBodyDR = floor(3/3); WarMindSweepingStrikeAdjacent = if(3>=5,1,0); WarMindChainOfOverwhelmingForceDice = if(3>=10,10,0).", qualification = "partial", execution = "partial", note = "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent War Mind power track; chain activation and sweeping targets require encounter context." },
+  { level = 4, name = "War Mind 4: War Mind Chain Of Personal Superiority Bonus, War Mind Chain Of Defensive Posture ACBonus, War Mind Enduring Body DR, War Mind Sweeping Strike Adjacent, War Mind Chain Of Overwhelming Force Dice / +1 psionic", summary = "Expanded Psionics Handbook p. 155, level 4: WarMindChainOfPersonalSuperiorityBonus = if(4>=7,4,2); WarMindChainOfDefensivePostureACBonus = if(4>=8,4,if(4>=2,2,0)); WarMindEnduringBodyDR = floor(4/3); WarMindSweepingStrikeAdjacent = if(4>=5,1,0); WarMindChainOfOverwhelmingForceDice = if(4>=10,10,0).", qualification = "partial", execution = "partial", note = "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent War Mind power track; chain activation and sweeping targets require encounter context." },
+  { level = 5, name = "War Mind 5: War Mind Chain Of Personal Superiority Bonus, War Mind Chain Of Defensive Posture ACBonus, War Mind Enduring Body DR, War Mind Sweeping Strike Adjacent, War Mind Chain Of Overwhelming Force Dice / +1 psionic", summary = "Expanded Psionics Handbook p. 155, level 5: WarMindChainOfPersonalSuperiorityBonus = if(5>=7,4,2); WarMindChainOfDefensivePostureACBonus = if(5>=8,4,if(5>=2,2,0)); WarMindEnduringBodyDR = floor(5/3); WarMindSweepingStrikeAdjacent = if(5>=5,1,0); WarMindChainOfOverwhelmingForceDice = if(5>=10,10,0).", qualification = "partial", execution = "partial", note = "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent War Mind power track; chain activation and sweeping targets require encounter context." },
+  { level = 6, name = "War Mind 6: War Mind Chain Of Personal Superiority Bonus, War Mind Chain Of Defensive Posture ACBonus, War Mind Enduring Body DR, War Mind Sweeping Strike Adjacent, War Mind Chain Of Overwhelming Force Dice / +1 psionic", summary = "Expanded Psionics Handbook p. 155, level 6: WarMindChainOfPersonalSuperiorityBonus = if(6>=7,4,2); WarMindChainOfDefensivePostureACBonus = if(6>=8,4,if(6>=2,2,0)); WarMindEnduringBodyDR = floor(6/3); WarMindSweepingStrikeAdjacent = if(6>=5,1,0); WarMindChainOfOverwhelmingForceDice = if(6>=10,10,0).", qualification = "partial", execution = "partial", note = "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent War Mind power track; chain activation and sweeping targets require encounter context." },
+  { level = 7, name = "War Mind 7: War Mind Chain Of Personal Superiority Bonus, War Mind Chain Of Defensive Posture ACBonus, War Mind Enduring Body DR, War Mind Sweeping Strike Adjacent, War Mind Chain Of Overwhelming Force Dice / +1 psionic", summary = "Expanded Psionics Handbook p. 155, level 7: WarMindChainOfPersonalSuperiorityBonus = if(7>=7,4,2); WarMindChainOfDefensivePostureACBonus = if(7>=8,4,if(7>=2,2,0)); WarMindEnduringBodyDR = floor(7/3); WarMindSweepingStrikeAdjacent = if(7>=5,1,0); WarMindChainOfOverwhelmingForceDice = if(7>=10,10,0).", qualification = "partial", execution = "partial", note = "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent War Mind power track; chain activation and sweeping targets require encounter context." },
+  { level = 8, name = "War Mind 8: War Mind Chain Of Personal Superiority Bonus, War Mind Chain Of Defensive Posture ACBonus, War Mind Enduring Body DR, War Mind Sweeping Strike Adjacent, War Mind Chain Of Overwhelming Force Dice / +1 psionic", summary = "Expanded Psionics Handbook p. 155, level 8: WarMindChainOfPersonalSuperiorityBonus = if(8>=7,4,2); WarMindChainOfDefensivePostureACBonus = if(8>=8,4,if(8>=2,2,0)); WarMindEnduringBodyDR = floor(8/3); WarMindSweepingStrikeAdjacent = if(8>=5,1,0); WarMindChainOfOverwhelmingForceDice = if(8>=10,10,0).", qualification = "partial", execution = "partial", note = "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent War Mind power track; chain activation and sweeping targets require encounter context." },
+  { level = 9, name = "War Mind 9: War Mind Chain Of Personal Superiority Bonus, War Mind Chain Of Defensive Posture ACBonus, War Mind Enduring Body DR, War Mind Sweeping Strike Adjacent, War Mind Chain Of Overwhelming Force Dice / +1 psionic", summary = "Expanded Psionics Handbook p. 155, level 9: WarMindChainOfPersonalSuperiorityBonus = if(9>=7,4,2); WarMindChainOfDefensivePostureACBonus = if(9>=8,4,if(9>=2,2,0)); WarMindEnduringBodyDR = floor(9/3); WarMindSweepingStrikeAdjacent = if(9>=5,1,0); WarMindChainOfOverwhelmingForceDice = if(9>=10,10,0).", qualification = "partial", execution = "partial", note = "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent War Mind power track; chain activation and sweeping targets require encounter context." },
+  { level = 10, name = "War Mind 10: War Mind Chain Of Personal Superiority Bonus, War Mind Chain Of Defensive Posture ACBonus, War Mind Enduring Body DR, War Mind Sweeping Strike Adjacent, War Mind Chain Of Overwhelming Force Dice / +1 psionic", summary = "Expanded Psionics Handbook p. 155, level 10: WarMindChainOfPersonalSuperiorityBonus = if(10>=7,4,2); WarMindChainOfDefensivePostureACBonus = if(10>=8,4,if(10>=2,2,0)); WarMindEnduringBodyDR = floor(10/3); WarMindSweepingStrikeAdjacent = if(10>=5,1,0); WarMindChainOfOverwhelmingForceDice = if(10>=10,10,0).", qualification = "partial", execution = "partial", note = "Boundary: This requested campaign profile advances an existing manifesting class at all ten levels instead of the printed independent War Mind power track; chain activation and sweeping targets require encounter context." },
 ]
 [classes.magic]
 feature_values = [
@@ -602,10 +596,16 @@ feature_values = [
   { at_level = 2, name = "Chain of Defensive Posture", values = { insight_ac_bonus = "if(CLASSLEVEL>=8, 4, 2)", duration_rounds = "10" }, daily_uses = "3", classification = { kind = "extraordinary", source = "XPH p.156" } },
   { at_level = 3, name = "Enduring Body", values = { dr = "floor(CLASSLEVEL/3)" }, classification = { kind = "extraordinary", source = "XPH p.156" } },
   { at_level = 10, name = "Chain of Overwhelming Force", values = { bonus_dice_d6 = "10" }, daily_uses = "1", classification = { kind = "supernatural", source = "XPH p.156" } },
+  { at_level = 1, name = "WarMindChainOfPersonalSuperiorityBonus", values = { value = "if(CLASSLEVEL>=7,4,2)" } },
+  { at_level = 1, name = "WarMindChainOfDefensivePostureACBonus", values = { value = "if(CLASSLEVEL>=8,4,if(CLASSLEVEL>=2,2,0))" } },
+  { at_level = 1, name = "WarMindEnduringBodyDR", values = { value = "floor(CLASSLEVEL/3)" } },
+  { at_level = 1, name = "WarMindSweepingStrikeAdjacent", values = { value = "if(CLASSLEVEL>=5,1,0)" } },
+  { at_level = 1, name = "WarMindChainOfOverwhelmingForceDice", values = { value = "if(CLASSLEVEL>=10,10,0)" } },
 ]
 [classes.magic.psionic]
 ability = "WIS"
 repertoire_mode = "known_list"
-power_points_by_level = { "1" = 2, "2" = 5, "3" = 9, "4" = 14, "5" = 20, "6" = 28, "7" = 37, "8" = 47, "9" = 58, "10" = 70 }
-powers_known_by_level = { "1" = 1, "2" = 2, "3" = 2, "4" = 3, "5" = 3, "6" = 4, "7" = 4, "8" = 5, "9" = 5, "10" = 6 }
-max_power_level_by_level = { "1" = 1, "2" = 1, "3" = 1, "4" = 2, "5" = 2, "6" = 3, "7" = 3, "8" = 4, "9" = 4, "10" = 5 }
+power_points_by_level = { 1 = 2, 2 = 5, 3 = 9, 4 = 14, 5 = 20, 6 = 28, 7 = 37, 8 = 47, 9 = 58, 10 = 70 }
+powers_known_by_level = { 1 = 1, 2 = 2, 3 = 2, 4 = 3, 5 = 3, 6 = 4, 7 = 4, 8 = 5, 9 = 5, 10 = 6 }
+max_power_level_by_level = { 1 = 1, 2 = 1, 3 = 1, 4 = 2, 5 = 2, 6 = 3, 7 = 3, 8 = 4, 9 = 4, 10 = 5 }
+

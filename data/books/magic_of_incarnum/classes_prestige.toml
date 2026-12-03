@@ -18,36 +18,26 @@ fortitude = "poor"
 reflex = "poor"
 will = "good"
 skill_points = 2
-class_skills = [
-  "Concentration",
-  "Craft",
-  "Heal",
-  "Intimidate",
-  "Knowledge (Arcana)",
-  "Knowledge (Religion)",
-  "Knowledge (The Planes)",
-  "Profession",
-  "Ride",
-]
+class_skills = ["Concentration", "Craft", "Heal", "Intimidate", "Knowledge (Arcana)", "Knowledge (Religion)", "Knowledge (The Planes)", "Profession", "Ride", "TYPE.Craft", "TYPE.Profession"]
 page = 115
+pending = ["Level tables and investment eligibility are complete. Target-dependent class effects outside the bounded incarnum replay are descriptive, not automatic encounter effects."]
 requirements = [
   { alignment = { allowed = ["LG", "NG", "CG"] } },
+  { skill_ranks = { specs = [{ min_ranks = 4, name = "Concentration" }], min_count = 1 } },
   { total_bab = { min = 6 } },
-  { skill_ranks = { specs = [{ name = "Concentration", is_type = false, min_ranks = 4 }], min_count = 1 } },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
-  { level = 1, name = "Essentia Pool", summary = "Adds 1 essentia at levels 1, 2, 3, 5, 6, 7, 9, and 10 (+8 total at 10th)." },
-  { level = 1, name = "Incandescent Strike", summary = "Su: Invest essentia to add +E melee damage on all melee attacks; hands shed bright light (as light) while essentia is invested." },
-  { level = 2, name = "Fast Healing", summary = "Su: Invest essentia to gain fast healing E for up to Incandescent Champion level rounds/day (also affects adjacent allies at 9th+ level)." },
-  { level = 3, name = "Unbearable Countenance", summary = "Su (Mind-Affecting, Fear): 1 move action, 30 ft., 1 foe becomes shaken for 1 round (Will DC 10 + invested essentia + Cha mod negates and grants 1-hour immunity)." },
-  { level = 4, name = "Incarnum Overload 1/day", summary = "Ex, free action for 1 round: Boost maximum essentia capacity of 1 soulmeld, incarnum feat, or essentia receptacle by +max(1, Cha mod) (2/day at 7th, 3/day at 10th)." },
-  { level = 5, name = "Incandescent Ray", summary = "Su, at will: 1 std ranged touch attack (60 ft.) dealing 1d8 damage per point of essentia invested in this ability." },
-  { level = 7, name = "Incarnum Overload 2/day", summary = "Second daily use of Incarnum Overload." },
-  { level = 8, name = "Incandescent Aura", summary = "Su: Shed daylight while essentia is invested; at start of your turn, designated adjacent foes take 1d6 damage per invested essentia (Will DC 10 + invested essentia + Cha mod half)." },
-  { level = 9, name = "Fast Healing (Allies)", summary = "Allies adjacent when you activate Fast Healing share the same fast healing rate and duration." },
-  { level = 10, name = "Incarnum Overload 3/day", summary = "Third daily use of Incarnum Overload." },
-  { level = 10, name = "Incandescent Transcendence", summary = "Su: Type becomes Outsider (Good, Native) and natural/wielded weapons overcome DR as good; 1/day 1 std become incorporeal luminous energy with Fly 60 ft. (perfect) for max(1, Cha mod) rounds (cannot attack/cast, aura remains active)." },
+  { level = 1, name = "Incandescent Strike", summary = "You can channel incarnum to increase the damage dealt by your melee attacks. For each such augmented attack, you gain a bonus on your damage roll equal to the number of points of essentia invested in this ability. Whenever you have essentia invested in incandescent strike, your hands glow with a bright light equivalent to that produced by a light spell." },
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "You gain no new proficiencies with weapons, armor, or shields." },
+  { level = 2, name = "Fast Healing", summary = "When you reach 2nd level, the irrepressible force of your soul restores your vitality whenever you are wounded, granting you fast healing at a rate equal to the points of essentia you invest in this ability. This fast healing is usable for a number of rounds per day equal to your incandescent champion level. For example, a 5th-level incandescent champion who invests 2 points of essentia in this ability gains fast healing 2 for a maximum of 5 rounds per day. Activating this ability requires no action, but investing essentia in it requires a swift action, as normal. At 9th level, each ally who is adjacent to you when you activate the ability gains fast healing at the same rate and for the same duration as you do." },
+  { level = 3, name = "Unbearable Countenance", summary = "When you attain 3rd level, inner power begins to shine forth from your face, giving you a radiant countenance that dismays your foes. With a glance, you can render a single foe within 30 feet shaken for 1 round (Will negates; save DC 10 + invested essentia + Cha modifier). Your glance becomes a mindaffecting fear effect, and using it requires a move action. Any foe that successfully saves against this effect is immune to your unbearable countenance for 1 hour thereafter. This ability is always active." },
+  { level = 4, name = "Incarnum Overload", summary = "At 4th level, you can temporarily boost the maximum essentia capacity of any soulmeld, incarnum feat, or special ability that allows essentia investment. This effect lasts for 1 round, during which the essentia capacity of the chosen soulmeld, feat, or ability increases by an amount equal to your Charisma bonus (minimum +1). This ability is usable once per day as a free action. At 7th level, you can use this ability twice per day; at 10th level, you can use it three times per day." },
+  { level = 5, name = "Incandescent Ray", summary = "Beginning at 5th level, you can channel incarnum into a ray of pure, brilliant soul energy at will. Using this ability is a standard action; you must make a successful ranged touch attack to hit your target. The incandescent ray has a range of 60 feet and deals 1d8 points of damage per point of essentia invested in this ability." },
+  { level = 7, name = "Incarnum Overload", summary = "2/day." },
+  { level = 8, name = "Incandescent Aura", summary = "Once you attain 8th level, incarnum has become so integral to your physical form that your body constantly exudes pure, brilliant soul energy. At the start of your turn, every creature adjacent to you that you designate as a foe takes 1d6 points of damage per point of essentia invested in this ability. A successful Will save halves this damage (DC 10 + invested essentia + Cha modifier). This ability is always active. If you have essentia invested in your incandescent aura ability, you shine with a bright light equivalent to that produced by a daylight spell (caster level equals incandescent champion level)." },
+  { level = 9, name = "Fast Healing", summary = "Also affects adjacent allies on activation." },
+  { level = 10, name = "Incandescent Transcendence", summary = "At 10th level, you forsake your mortal nature to fully embrace the power of your spirit. Your type changes to outsider, and you gain the native and good subtypes. Your natural weapons and any weapons you wield are treated as good-aligned for the purpose of overcoming damage reduction. Furthermore, once per day as a standard action, you can transform your physical body into pure, luminous energy for a number of rounds equal to your Charisma modifier (minimum 1). Upon assuming this form, you become incorporeal and gain a fly speed of 60 feet (perfect maneuverability). You cannot make attacks, cast spells, or activate special abilities while in your energy form, though you can invest essentia as usual and your incandescent aura functions normally. Once you activate this ability, you cannot choose to end the effect prematurely." },
+  { level = 10, name = "Incarnum Overload", summary = "3/day." },
 ]
 [classes.magic]
 feature_values = [
@@ -55,19 +45,19 @@ feature_values = [
   { at_level = 4, name = "Incarnum Overload", values = { uses = "1+floor((CLASSLEVEL-4)/3)" } },
 ]
 [classes.magic.incarnum]
-entry_essentia = 1
 investments = { "Incandescent Strike" = 1, "Fast Healing" = 2, "Unbearable Countenance" = 3, "Incandescent Ray" = 5, "Incandescent Aura" = 8 }
+entry_essentia = 1
 [classes.magic.incarnum.levels]
-"1" = { essentia = 1 }
-"2" = { essentia = 2 }
-"3" = { essentia = 3 }
-"4" = { essentia = 3 }
-"5" = { essentia = 4 }
-"6" = { essentia = 5 }
-"7" = { essentia = 6 }
-"8" = { essentia = 6 }
-"9" = { essentia = 7 }
-"10" = { essentia = 8 }
+1 = { essentia = 1 }
+2 = { essentia = 2 }
+3 = { essentia = 3 }
+4 = { essentia = 3 }
+5 = { essentia = 4 }
+6 = { essentia = 5 }
+7 = { essentia = 6 }
+8 = { essentia = 6 }
+9 = { essentia = 7 }
+10 = { essentia = 8 }
 
 [[classes]]
 id = "Incarnum Blade"
@@ -122,59 +112,55 @@ fortitude = "good"
 reflex = "poor"
 will = "good"
 skill_points = 2
-class_skills = [
-  "Appraise",
-  "Concentration",
-  "Craft",
-  "Diplomacy",
-  "Knowledge (Arcana)",
-  "Knowledge (Dungeoneering)",
-  "Knowledge (Religion)",
-  "Profession",
-  "Sense Motive",
-  "Spellcraft",
-]
+class_skills = ["Appraise", "Concentration", "Craft", "Diplomacy", "Knowledge (Arcana)", "Knowledge (Dungeoneering)", "Knowledge (Religion)", "Profession", "Sense Motive", "Spellcraft", "TYPE.Craft", "TYPE.Profession"]
 page = 126
 requirements = [
-  { alignment = { allowed = ["LG", "NG", "CG", "LN", "TN", "CN"] } },
-  { race_matches = { specs = [{ kind = "name", value = "Dwarf" }, { kind = "pattern", value = "Dwarf%" }, { kind = "subtype", value = "Dwarf" }], min_count = 1 } },
-  { skill_ranks = { specs = [{ name = "Craft (Armorsmithing)", is_type = false, min_ranks = 8 }, { name = "Craft (Weaponsmithing)", is_type = false, min_ranks = 8 }], min_count = 1 } },
-  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 2 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Craft (Armorsmithing)", is_type = false, min_ranks = 5 }, { name = "Craft (Weaponsmithing)", is_type = false, min_ranks = 5 }, { name = "Knowledge (Arcana)", is_type = false, min_ranks = 2 }], min_count = 3 } },
+  { stat = { stat = "CON", min = 13 } },
 ]
 effects = [
   { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Ironsoul Forgemaster", min_level = 2 } }], min_count = 1 } }, action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "craft_magic_arms_and_armor" }, ignore_prerequisites = true }, source = { source = "Magic of Incarnum, p.127", reason = "Secrets of the Forge bonus feat" } },
+  { phase = "class", action = { action = "define_variable", name = "IronsoulForgemasterSecretsOfTheForgeBonus", expression = "ClassLevel_ironsoul_20forgemaster" }, source = { source = "moi_w11", rule_id = "35e:moi_w11:class:ironsoul_forgemaster:ironsoulforgemastersecretsoftheforgebonus", reason = "Magic of Incarnum p. 126" } },
+  { phase = "class", action = { action = "define_variable", name = "IronsoulForgemasterShieldBondEnergyResistance", expression = "if(ClassLevel_ironsoul_20forgemaster>=1,5,0)" }, source = { source = "moi_w11", rule_id = "35e:moi_w11:class:ironsoul_forgemaster:ironsoulforgemastershieldbondenergyresistance", reason = "Magic of Incarnum p. 126" } },
+  { phase = "class", action = { action = "define_variable", name = "IronsoulForgemasterArmorBondDR", expression = "if(ClassLevel_ironsoul_20forgemaster>=5,1,0)" }, source = { source = "moi_w11", rule_id = "35e:moi_w11:class:ironsoul_forgemaster:ironsoulforgemasterarmorbonddr", reason = "Magic of Incarnum p. 126" } },
+  { phase = "class", action = { action = "define_variable", name = "IronsoulForgemasterWeaponBondDazeActive", expression = "if(ClassLevel_ironsoul_20forgemaster>=9,1,0)" }, source = { source = "moi_w11", rule_id = "35e:moi_w11:class:ironsoul_forgemaster:ironsoulforgemasterweaponbonddazeactive", reason = "Magic of Incarnum p. 126" } },
+  { phase = "class", action = { action = "define_variable", name = "IronsoulForgemasterForgeLoreMaxChakraTier", expression = "if(ClassLevel_ironsoul_20forgemaster>=10,3,if(ClassLevel_ironsoul_20forgemaster>=6,2,if(ClassLevel_ironsoul_20forgemaster>=2,1,0)))" }, source = { source = "moi_w11", rule_id = "35e:moi_w11:class:ironsoul_forgemaster:ironsoulforgemasterforgeloremaxchakratier", reason = "Magic of Incarnum p. 126" } },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
-  { level = 1, name = "Shield Bond", summary = "Su: Invest essentia in a self-crafted shield while wielding it for defense to gain resistance 5 * E to acid, cold, electricity, fire, and sonic." },
-  { level = 2, name = "Meldshaping", summary = "Advances meldshaper level, soulmelds shaped, chakra binds, and essentia pool in an existing meldshaping class at levels 2nd–10th (9/10)." },
-  { level = 2, name = "Secrets of the Forge", summary = "Ex: Gain Craft Magic Arms and Armor as a bonus feat; effective caster level for crafting magic arms and armor equals 3 * Ironsoul Forgemaster level (stacks with other CL)." },
-  { level = 3, name = "Forge Lore", summary = "Ex: +Ironsoul Forgemaster level insight bonus on Craft (Armorsmithing) and Craft (Weaponsmithing) checks." },
-  { level = 4, name = "Chakra Bind (Arms)", summary = "Unlock binding soulmelds and magic items to the arms chakra." },
-  { level = 5, name = "Armor Bond", summary = "Su: Invest essentia in self-crafted worn armor to gain DR E/— (stacks with inherent DR/— of the armor such as adamantine)." },
-  { level = 6, name = "Chakra Bind (Waist)", summary = "Unlock binding soulmelds and magic items to the waist chakra." },
-  { level = 8, name = "Chakra Bind (Shoulders)", summary = "Unlock binding soulmelds and magic items to the shoulders chakra." },
-  { level = 9, name = "Weapon Bond", summary = "Su: Invest essentia in a self-crafted wielded weapon for +2 * E insight bonus on weapon damage rolls; if E >= 1, living targets hit must make Fort DC 10 + E + Con mod or be dazed 1 round." },
-  { level = 10, name = "Chakra Bind (Heart)", summary = "Unlock binding soulmelds and magic items to the heart chakra." },
+  { level = 1, name = "Ironsoul Forgemaster 1: Ironsoul Forgemaster Secrets Of The Forge Bonus, Ironsoul Forgemaster Shield Bond Energy Resistance, Ironsoul Forgemaster Armor Bond DR, Ironsoul Forgemaster Weapon Bond Daze Active, Ironsoul Forgemaster Forge Lore Max Chakra Tier", summary = "Magic of Incarnum p. 126, level 1: IronsoulForgemasterSecretsOfTheForgeBonus = 1; IronsoulForgemasterShieldBondEnergyResistance = if(1>=1,5,0); IronsoulForgemasterArmorBondDR = if(1>=5,1,0); IronsoulForgemasterWeaponBondDazeActive = if(1>=9,1,0); IronsoulForgemasterForgeLoreMaxChakraTier = if(1>=10,3,if(1>=6,2,if(1>=2,1,0))).", qualification = "partial", execution = "partial", note = "Boundary: Crafted equipment identity, shield and armor bond investments, daze targets and racial ordination require explicit choices; chakra counters do not automatically advance an existing meldshaping table." },
+  { level = 2, name = "Ironsoul Forgemaster 2: Ironsoul Forgemaster Secrets Of The Forge Bonus, Ironsoul Forgemaster Shield Bond Energy Resistance, Ironsoul Forgemaster Armor Bond DR, Ironsoul Forgemaster Weapon Bond Daze Active, Ironsoul Forgemaster Forge Lore Max Chakra Tier", summary = "Magic of Incarnum p. 126, level 2: IronsoulForgemasterSecretsOfTheForgeBonus = 2; IronsoulForgemasterShieldBondEnergyResistance = if(2>=1,5,0); IronsoulForgemasterArmorBondDR = if(2>=5,1,0); IronsoulForgemasterWeaponBondDazeActive = if(2>=9,1,0); IronsoulForgemasterForgeLoreMaxChakraTier = if(2>=10,3,if(2>=6,2,if(2>=2,1,0))).", qualification = "partial", execution = "partial", note = "Boundary: Crafted equipment identity, shield and armor bond investments, daze targets and racial ordination require explicit choices; chakra counters do not automatically advance an existing meldshaping table." },
+  { level = 3, name = "Ironsoul Forgemaster 3: Ironsoul Forgemaster Secrets Of The Forge Bonus, Ironsoul Forgemaster Shield Bond Energy Resistance, Ironsoul Forgemaster Armor Bond DR, Ironsoul Forgemaster Weapon Bond Daze Active, Ironsoul Forgemaster Forge Lore Max Chakra Tier", summary = "Magic of Incarnum p. 126, level 3: IronsoulForgemasterSecretsOfTheForgeBonus = 3; IronsoulForgemasterShieldBondEnergyResistance = if(3>=1,5,0); IronsoulForgemasterArmorBondDR = if(3>=5,1,0); IronsoulForgemasterWeaponBondDazeActive = if(3>=9,1,0); IronsoulForgemasterForgeLoreMaxChakraTier = if(3>=10,3,if(3>=6,2,if(3>=2,1,0))).", qualification = "partial", execution = "partial", note = "Boundary: Crafted equipment identity, shield and armor bond investments, daze targets and racial ordination require explicit choices; chakra counters do not automatically advance an existing meldshaping table." },
+  { level = 4, name = "Ironsoul Forgemaster 4: Ironsoul Forgemaster Secrets Of The Forge Bonus, Ironsoul Forgemaster Shield Bond Energy Resistance, Ironsoul Forgemaster Armor Bond DR, Ironsoul Forgemaster Weapon Bond Daze Active, Ironsoul Forgemaster Forge Lore Max Chakra Tier", summary = "Magic of Incarnum p. 126, level 4: IronsoulForgemasterSecretsOfTheForgeBonus = 4; IronsoulForgemasterShieldBondEnergyResistance = if(4>=1,5,0); IronsoulForgemasterArmorBondDR = if(4>=5,1,0); IronsoulForgemasterWeaponBondDazeActive = if(4>=9,1,0); IronsoulForgemasterForgeLoreMaxChakraTier = if(4>=10,3,if(4>=6,2,if(4>=2,1,0))).", qualification = "partial", execution = "partial", note = "Boundary: Crafted equipment identity, shield and armor bond investments, daze targets and racial ordination require explicit choices; chakra counters do not automatically advance an existing meldshaping table." },
+  { level = 5, name = "Ironsoul Forgemaster 5: Ironsoul Forgemaster Secrets Of The Forge Bonus, Ironsoul Forgemaster Shield Bond Energy Resistance, Ironsoul Forgemaster Armor Bond DR, Ironsoul Forgemaster Weapon Bond Daze Active, Ironsoul Forgemaster Forge Lore Max Chakra Tier", summary = "Magic of Incarnum p. 126, level 5: IronsoulForgemasterSecretsOfTheForgeBonus = 5; IronsoulForgemasterShieldBondEnergyResistance = if(5>=1,5,0); IronsoulForgemasterArmorBondDR = if(5>=5,1,0); IronsoulForgemasterWeaponBondDazeActive = if(5>=9,1,0); IronsoulForgemasterForgeLoreMaxChakraTier = if(5>=10,3,if(5>=6,2,if(5>=2,1,0))).", qualification = "partial", execution = "partial", note = "Boundary: Crafted equipment identity, shield and armor bond investments, daze targets and racial ordination require explicit choices; chakra counters do not automatically advance an existing meldshaping table." },
+  { level = 6, name = "Ironsoul Forgemaster 6: Ironsoul Forgemaster Secrets Of The Forge Bonus, Ironsoul Forgemaster Shield Bond Energy Resistance, Ironsoul Forgemaster Armor Bond DR, Ironsoul Forgemaster Weapon Bond Daze Active, Ironsoul Forgemaster Forge Lore Max Chakra Tier", summary = "Magic of Incarnum p. 126, level 6: IronsoulForgemasterSecretsOfTheForgeBonus = 6; IronsoulForgemasterShieldBondEnergyResistance = if(6>=1,5,0); IronsoulForgemasterArmorBondDR = if(6>=5,1,0); IronsoulForgemasterWeaponBondDazeActive = if(6>=9,1,0); IronsoulForgemasterForgeLoreMaxChakraTier = if(6>=10,3,if(6>=6,2,if(6>=2,1,0))).", qualification = "partial", execution = "partial", note = "Boundary: Crafted equipment identity, shield and armor bond investments, daze targets and racial ordination require explicit choices; chakra counters do not automatically advance an existing meldshaping table." },
+  { level = 7, name = "Ironsoul Forgemaster 7: Ironsoul Forgemaster Secrets Of The Forge Bonus, Ironsoul Forgemaster Shield Bond Energy Resistance, Ironsoul Forgemaster Armor Bond DR, Ironsoul Forgemaster Weapon Bond Daze Active, Ironsoul Forgemaster Forge Lore Max Chakra Tier", summary = "Magic of Incarnum p. 126, level 7: IronsoulForgemasterSecretsOfTheForgeBonus = 7; IronsoulForgemasterShieldBondEnergyResistance = if(7>=1,5,0); IronsoulForgemasterArmorBondDR = if(7>=5,1,0); IronsoulForgemasterWeaponBondDazeActive = if(7>=9,1,0); IronsoulForgemasterForgeLoreMaxChakraTier = if(7>=10,3,if(7>=6,2,if(7>=2,1,0))).", qualification = "partial", execution = "partial", note = "Boundary: Crafted equipment identity, shield and armor bond investments, daze targets and racial ordination require explicit choices; chakra counters do not automatically advance an existing meldshaping table." },
+  { level = 8, name = "Ironsoul Forgemaster 8: Ironsoul Forgemaster Secrets Of The Forge Bonus, Ironsoul Forgemaster Shield Bond Energy Resistance, Ironsoul Forgemaster Armor Bond DR, Ironsoul Forgemaster Weapon Bond Daze Active, Ironsoul Forgemaster Forge Lore Max Chakra Tier", summary = "Magic of Incarnum p. 126, level 8: IronsoulForgemasterSecretsOfTheForgeBonus = 8; IronsoulForgemasterShieldBondEnergyResistance = if(8>=1,5,0); IronsoulForgemasterArmorBondDR = if(8>=5,1,0); IronsoulForgemasterWeaponBondDazeActive = if(8>=9,1,0); IronsoulForgemasterForgeLoreMaxChakraTier = if(8>=10,3,if(8>=6,2,if(8>=2,1,0))).", qualification = "partial", execution = "partial", note = "Boundary: Crafted equipment identity, shield and armor bond investments, daze targets and racial ordination require explicit choices; chakra counters do not automatically advance an existing meldshaping table." },
+  { level = 9, name = "Ironsoul Forgemaster 9: Ironsoul Forgemaster Secrets Of The Forge Bonus, Ironsoul Forgemaster Shield Bond Energy Resistance, Ironsoul Forgemaster Armor Bond DR, Ironsoul Forgemaster Weapon Bond Daze Active, Ironsoul Forgemaster Forge Lore Max Chakra Tier", summary = "Magic of Incarnum p. 126, level 9: IronsoulForgemasterSecretsOfTheForgeBonus = 9; IronsoulForgemasterShieldBondEnergyResistance = if(9>=1,5,0); IronsoulForgemasterArmorBondDR = if(9>=5,1,0); IronsoulForgemasterWeaponBondDazeActive = if(9>=9,1,0); IronsoulForgemasterForgeLoreMaxChakraTier = if(9>=10,3,if(9>=6,2,if(9>=2,1,0))).", qualification = "partial", execution = "partial", note = "Boundary: Crafted equipment identity, shield and armor bond investments, daze targets and racial ordination require explicit choices; chakra counters do not automatically advance an existing meldshaping table." },
+  { level = 10, name = "Ironsoul Forgemaster 10: Ironsoul Forgemaster Secrets Of The Forge Bonus, Ironsoul Forgemaster Shield Bond Energy Resistance, Ironsoul Forgemaster Armor Bond DR, Ironsoul Forgemaster Weapon Bond Daze Active, Ironsoul Forgemaster Forge Lore Max Chakra Tier", summary = "Magic of Incarnum p. 126, level 10: IronsoulForgemasterSecretsOfTheForgeBonus = 10; IronsoulForgemasterShieldBondEnergyResistance = if(10>=1,5,0); IronsoulForgemasterArmorBondDR = if(10>=5,1,0); IronsoulForgemasterWeaponBondDazeActive = if(10>=9,1,0); IronsoulForgemasterForgeLoreMaxChakraTier = if(10>=10,3,if(10>=6,2,if(10>=2,1,0))).", qualification = "partial", execution = "partial", note = "Boundary: Crafted equipment identity, shield and armor bond investments, daze targets and racial ordination require explicit choices; chakra counters do not automatically advance an existing meldshaping table." },
 ]
 [classes.magic]
 feature_values = [
   { at_level = 2, name = "Secrets of the Forge", values = { craft_cl = "3*CLASSLEVEL" } },
   { at_level = 3, name = "Forge Lore", values = { craft_bonus = "CLASSLEVEL" } },
+  { at_level = 1, name = "IronsoulForgemasterSecretsOfTheForgeBonus", values = { value = "CLASSLEVEL" } },
+  { at_level = 1, name = "IronsoulForgemasterShieldBondEnergyResistance", values = { value = "if(CLASSLEVEL>=1,5,0)" } },
+  { at_level = 1, name = "IronsoulForgemasterArmorBondDR", values = { value = "if(CLASSLEVEL>=5,1,0)" } },
+  { at_level = 1, name = "IronsoulForgemasterWeaponBondDazeActive", values = { value = "if(CLASSLEVEL>=9,1,0)" } },
+  { at_level = 1, name = "IronsoulForgemasterForgeLoreMaxChakraTier", values = { value = "if(CLASSLEVEL>=10,3,if(CLASSLEVEL>=6,2,if(CLASSLEVEL>=2,1,0)))" } },
 ]
 [classes.magic.incarnum]
 investments = { "Shield Bond" = 1, "Armor Bond" = 5, "Weapon Bond" = 9 }
 [classes.magic.incarnum.levels]
-"1" = { essentia = 0 }
-"2" = { essentia = 0 }
-"3" = { essentia = 0 }
-"4" = { essentia = 0 }
-"5" = { essentia = 0 }
-"6" = { essentia = 0 }
-"7" = { essentia = 0 }
-"8" = { essentia = 0 }
-"9" = { essentia = 0 }
-"10" = { essentia = 0 }
+1 = { essentia = 0 }
+2 = { essentia = 0 }
+3 = { essentia = 0 }
+4 = { essentia = 0 }
+5 = { essentia = 0 }
+6 = { essentia = 0 }
+7 = { essentia = 0 }
+8 = { essentia = 0 }
+9 = { essentia = 0 }
+10 = { essentia = 0 }
 
 [[classes]]
 id = "Necrocarnate"
@@ -240,36 +226,26 @@ name = "Sapphire Hierarch"
 zh_name = "蓝玉教长"
 description = "10-level lawful Divine/Incarnum theurge prestige class advancing 10/10 divine spellcasting and 10/10 meldshaping, plus Smite Chaos, +4 saves vs chaos/transmutation, DR/adamantine, 25%/50% fortification, and Timeless Body."
 kind = "prestige"
-hit_die = 6
+hit_die = 8
 max_level = 10
-attack = "half"
-fortitude = "poor"
+attack = "three_quarter"
+fortitude = "good"
 reflex = "poor"
 will = "good"
 skill_points = 2
-class_skills = [
-  "Concentration",
-  "Craft",
-  "Diplomacy",
-  "Knowledge (Arcana)",
-  "Knowledge (Religion)",
-  "Knowledge (The Planes)",
-  "Profession",
-  "Sense Motive",
-  "Spellcraft",
-]
+class_skills = ["Concentration", "Craft", "Diplomacy", "Knowledge (Arcana)", "Knowledge (Religion)", "Knowledge (The Planes)", "Profession", "Sense Motive", "Spellcraft", "TYPE.Craft", "Heal", "TYPE.Profession"]
 page = 136
 requirements = [
-  { alignment = { allowed = ["LG", "LN", "LE"] } },
-  { domain = { names = ["Law"] } },
-  { skill_ranks = { specs = [
-    { name = "Knowledge (Arcana)", is_type = false, min_ranks = 4 },
-    { name = "Knowledge (Religion)", is_type = false, min_ranks = 4 },
-  ], min_count = 2 } },
-  { spell_type = { specs = [{ spell_type = "Divine", min_level = 2 }], count = 1 } },
+  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 4 }, { name = "Knowledge (Religion)", is_type = false, min_ranks = 4 }, { name = "Knowledge (The Planes)", is_type = false, min_ranks = 4 }], min_count = 3 } },
+  { stat = { stat = "CON", min = 13 } },
+  { spellcasting_level = { level = 2, scope = "divine" } },
 ]
 effects = [
   { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Sapphire Hierarch", min_level = 3 } }], min_count = 1 } }, action = { action = "modify_formula", target = "DR.adamantine", expression = "floor(ClassLevel_sapphire_20hierarch/3)", source = { source = "Magic of Incarnum, p.137", reason = "Sapphire Hierarch Damage Reduction" } }, source = { source = "Magic of Incarnum, p.137", reason = "Sapphire Hierarch Damage Reduction" } },
+  { phase = "class", action = { action = "define_variable", name = "SapphireHierarchSmiteChaosUses", expression = "floor((ClassLevel_sapphire_20hierarch+2)/3)" }, source = { source = "moi_w11", rule_id = "35e:moi_w11:class:sapphire_hierarch:sapphirehierarchsmitechaosuses", reason = "Magic of Incarnum p. 136" } },
+  { phase = "class", action = { action = "define_variable", name = "SapphireHierarchFavoredOfTheEidolonSR", expression = "10+ClassLevel_sapphire_20hierarch" }, source = { source = "moi_w11", rule_id = "35e:moi_w11:class:sapphire_hierarch:sapphirehierarchfavoredoftheeidolonsr", reason = "Magic of Incarnum p. 136" } },
+  { phase = "class", action = { action = "define_variable", name = "SapphireHierarchDamageReductionLaw", expression = "if(ClassLevel_sapphire_20hierarch>=9,6,if(ClassLevel_sapphire_20hierarch>=6,4,if(ClassLevel_sapphire_20hierarch>=3,2,0)))" }, source = { source = "moi_w11", rule_id = "35e:moi_w11:class:sapphire_hierarch:sapphirehierarchdamagereductionlaw", reason = "Magic of Incarnum p. 136" } },
+  { phase = "class", action = { action = "define_variable", name = "SapphireHierarchTimelessBodyActive", expression = "if(ClassLevel_sapphire_20hierarch>=10,1,0)" }, source = { source = "moi_w11", rule_id = "35e:moi_w11:class:sapphire_hierarch:sapphirehierarchtimelessbodyactive", reason = "Magic of Incarnum p. 136" } },
 ]
 advancement = [
   { level = 1, scope = "divine" },
@@ -284,24 +260,25 @@ advancement = [
   { level = 10, scope = "divine" },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
-  { level = 1, name = "Spellcasting & Meldshaping", summary = "Advances spells per day/known and CL in an existing divine spellcasting class AND meldshaper level, soulmelds, chakra binds, and essentia in an existing meldshaping class at every level (1st–10th)." },
-  { level = 1, name = "Consultation", summary = "Sp: Use commune (paying normal XP cost) in the presence of the Sapphire Eidolon 3 times per class level (1st–9th), or 1/month at 10th level." },
-  { level = 1, name = "Smite Chaos 1/day", summary = "Su: Add Cha bonus to 1 melee attack and +Sapphire Hierarch level damage against a chaotic creature (+1/day at 4th, 7th, and 10th; stacks with other Smite Chaos sources)." },
-  { level = 2, name = "Favored of the Eidolon", summary = "Ex: +4 sacred bonus on saving throws against chaotic effects and transmutation effects." },
-  { level = 3, name = "Damage Reduction 1/adamantine", summary = "Ex: Gain DR 1/adamantine (rises to 2/adamantine at 6th and 3/adamantine at 9th)." },
-  { level = 4, name = "Smite Chaos 2/day", summary = "Second daily use of Smite Chaos." },
-  { level = 5, name = "Sapphire Body (25%)", summary = "Ex: 25% chance to negate extra damage from critical hits and sneak attacks." },
-  { level = 6, name = "Damage Reduction 2/adamantine", summary = "Damage reduction improves to 2/adamantine." },
-  { level = 7, name = "Smite Chaos 3/day", summary = "Third daily use of Smite Chaos." },
-  { level = 8, name = "Timeless Body", summary = "Ex: Immune to magical aging and future physical ability score aging penalties." },
-  { level = 9, name = "Damage Reduction 3/adamantine", summary = "Damage reduction improves to 3/adamantine." },
-  { level = 10, name = "Smite Chaos 4/day & Sapphire Body (50%)", summary = "Fourth daily use of Smite Chaos; Sapphire Body fortification increases to 50%." },
+  { level = 1, name = "Sapphire Hierarch 1: Sapphire Hierarch Smite Chaos Uses, Sapphire Hierarch Favored Of The Eidolon SR, Sapphire Hierarch Damage Reduction Law, Sapphire Hierarch Timeless Body Active / +1 divine", summary = "Magic of Incarnum p. 136, level 1: SapphireHierarchSmiteChaosUses = floor((1+2)/3); SapphireHierarchFavoredOfTheEidolonSR = 10+1; SapphireHierarchDamageReductionLaw = if(1>=9,6,if(1>=6,4,if(1>=3,2,0))); SapphireHierarchTimelessBodyActive = if(1>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Smite targets, lawful DR bypass, spell resistance and timeless-body applicability require encounter evidence; no unspecified meldshaping advancement is inferred." },
+  { level = 2, name = "Sapphire Hierarch 2: Sapphire Hierarch Smite Chaos Uses, Sapphire Hierarch Favored Of The Eidolon SR, Sapphire Hierarch Damage Reduction Law, Sapphire Hierarch Timeless Body Active / +1 divine", summary = "Magic of Incarnum p. 136, level 2: SapphireHierarchSmiteChaosUses = floor((2+2)/3); SapphireHierarchFavoredOfTheEidolonSR = 10+2; SapphireHierarchDamageReductionLaw = if(2>=9,6,if(2>=6,4,if(2>=3,2,0))); SapphireHierarchTimelessBodyActive = if(2>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Smite targets, lawful DR bypass, spell resistance and timeless-body applicability require encounter evidence; no unspecified meldshaping advancement is inferred." },
+  { level = 3, name = "Sapphire Hierarch 3: Sapphire Hierarch Smite Chaos Uses, Sapphire Hierarch Favored Of The Eidolon SR, Sapphire Hierarch Damage Reduction Law, Sapphire Hierarch Timeless Body Active / +1 divine", summary = "Magic of Incarnum p. 136, level 3: SapphireHierarchSmiteChaosUses = floor((3+2)/3); SapphireHierarchFavoredOfTheEidolonSR = 10+3; SapphireHierarchDamageReductionLaw = if(3>=9,6,if(3>=6,4,if(3>=3,2,0))); SapphireHierarchTimelessBodyActive = if(3>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Smite targets, lawful DR bypass, spell resistance and timeless-body applicability require encounter evidence; no unspecified meldshaping advancement is inferred." },
+  { level = 4, name = "Sapphire Hierarch 4: Sapphire Hierarch Smite Chaos Uses, Sapphire Hierarch Favored Of The Eidolon SR, Sapphire Hierarch Damage Reduction Law, Sapphire Hierarch Timeless Body Active / +1 divine", summary = "Magic of Incarnum p. 136, level 4: SapphireHierarchSmiteChaosUses = floor((4+2)/3); SapphireHierarchFavoredOfTheEidolonSR = 10+4; SapphireHierarchDamageReductionLaw = if(4>=9,6,if(4>=6,4,if(4>=3,2,0))); SapphireHierarchTimelessBodyActive = if(4>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Smite targets, lawful DR bypass, spell resistance and timeless-body applicability require encounter evidence; no unspecified meldshaping advancement is inferred." },
+  { level = 5, name = "Sapphire Hierarch 5: Sapphire Hierarch Smite Chaos Uses, Sapphire Hierarch Favored Of The Eidolon SR, Sapphire Hierarch Damage Reduction Law, Sapphire Hierarch Timeless Body Active / +1 divine", summary = "Magic of Incarnum p. 136, level 5: SapphireHierarchSmiteChaosUses = floor((5+2)/3); SapphireHierarchFavoredOfTheEidolonSR = 10+5; SapphireHierarchDamageReductionLaw = if(5>=9,6,if(5>=6,4,if(5>=3,2,0))); SapphireHierarchTimelessBodyActive = if(5>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Smite targets, lawful DR bypass, spell resistance and timeless-body applicability require encounter evidence; no unspecified meldshaping advancement is inferred." },
+  { level = 6, name = "Sapphire Hierarch 6: Sapphire Hierarch Smite Chaos Uses, Sapphire Hierarch Favored Of The Eidolon SR, Sapphire Hierarch Damage Reduction Law, Sapphire Hierarch Timeless Body Active / +1 divine", summary = "Magic of Incarnum p. 136, level 6: SapphireHierarchSmiteChaosUses = floor((6+2)/3); SapphireHierarchFavoredOfTheEidolonSR = 10+6; SapphireHierarchDamageReductionLaw = if(6>=9,6,if(6>=6,4,if(6>=3,2,0))); SapphireHierarchTimelessBodyActive = if(6>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Smite targets, lawful DR bypass, spell resistance and timeless-body applicability require encounter evidence; no unspecified meldshaping advancement is inferred." },
+  { level = 7, name = "Sapphire Hierarch 7: Sapphire Hierarch Smite Chaos Uses, Sapphire Hierarch Favored Of The Eidolon SR, Sapphire Hierarch Damage Reduction Law, Sapphire Hierarch Timeless Body Active / +1 divine", summary = "Magic of Incarnum p. 136, level 7: SapphireHierarchSmiteChaosUses = floor((7+2)/3); SapphireHierarchFavoredOfTheEidolonSR = 10+7; SapphireHierarchDamageReductionLaw = if(7>=9,6,if(7>=6,4,if(7>=3,2,0))); SapphireHierarchTimelessBodyActive = if(7>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Smite targets, lawful DR bypass, spell resistance and timeless-body applicability require encounter evidence; no unspecified meldshaping advancement is inferred." },
+  { level = 8, name = "Sapphire Hierarch 8: Sapphire Hierarch Smite Chaos Uses, Sapphire Hierarch Favored Of The Eidolon SR, Sapphire Hierarch Damage Reduction Law, Sapphire Hierarch Timeless Body Active / +1 divine", summary = "Magic of Incarnum p. 136, level 8: SapphireHierarchSmiteChaosUses = floor((8+2)/3); SapphireHierarchFavoredOfTheEidolonSR = 10+8; SapphireHierarchDamageReductionLaw = if(8>=9,6,if(8>=6,4,if(8>=3,2,0))); SapphireHierarchTimelessBodyActive = if(8>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Smite targets, lawful DR bypass, spell resistance and timeless-body applicability require encounter evidence; no unspecified meldshaping advancement is inferred." },
+  { level = 9, name = "Sapphire Hierarch 9: Sapphire Hierarch Smite Chaos Uses, Sapphire Hierarch Favored Of The Eidolon SR, Sapphire Hierarch Damage Reduction Law, Sapphire Hierarch Timeless Body Active / +1 divine", summary = "Magic of Incarnum p. 136, level 9: SapphireHierarchSmiteChaosUses = floor((9+2)/3); SapphireHierarchFavoredOfTheEidolonSR = 10+9; SapphireHierarchDamageReductionLaw = if(9>=9,6,if(9>=6,4,if(9>=3,2,0))); SapphireHierarchTimelessBodyActive = if(9>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Smite targets, lawful DR bypass, spell resistance and timeless-body applicability require encounter evidence; no unspecified meldshaping advancement is inferred." },
+  { level = 10, name = "Sapphire Hierarch 10: Sapphire Hierarch Smite Chaos Uses, Sapphire Hierarch Favored Of The Eidolon SR, Sapphire Hierarch Damage Reduction Law, Sapphire Hierarch Timeless Body Active / +1 divine", summary = "Magic of Incarnum p. 136, level 10: SapphireHierarchSmiteChaosUses = floor((10+2)/3); SapphireHierarchFavoredOfTheEidolonSR = 10+10; SapphireHierarchDamageReductionLaw = if(10>=9,6,if(10>=6,4,if(10>=3,2,0))); SapphireHierarchTimelessBodyActive = if(10>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Smite targets, lawful DR bypass, spell resistance and timeless-body applicability require encounter evidence; no unspecified meldshaping advancement is inferred." },
 ]
 [classes.magic]
 feature_values = [
   { at_level = 1, name = "Smite Chaos", values = { uses = "1+floor((CLASSLEVEL-1)/3)" } },
   { at_level = 3, name = "Damage Reduction", values = { dr_adamantine = "floor(CLASSLEVEL/3)" } },
+  { at_level = 1, name = "SapphireHierarchSmiteChaosUses", values = { value = "floor((CLASSLEVEL+2)/3)" } },
+  { at_level = 1, name = "SapphireHierarchFavoredOfTheEidolonSR", values = { value = "10+CLASSLEVEL" } },
+  { at_level = 1, name = "SapphireHierarchDamageReductionLaw", values = { value = "if(CLASSLEVEL>=9,6,if(CLASSLEVEL>=6,4,if(CLASSLEVEL>=3,2,0)))" } },
+  { at_level = 1, name = "SapphireHierarchTimelessBodyActive", values = { value = "if(CLASSLEVEL>=10,1,0)" } },
 ]
 
 [[classes]]
@@ -317,20 +294,17 @@ fortitude = "poor"
 reflex = "poor"
 will = "good"
 skill_points = 2
-class_skills = [
-  "Concentration",
-  "Craft",
-  "Knowledge (Arcana)",
-  "Knowledge (Religion)",
-  "Knowledge (The Planes)",
-  "Profession",
-  "Spellcraft",
-]
+class_skills = ["Concentration", "Craft", "Knowledge (Arcana)", "Knowledge (Religion)", "Knowledge (The Planes)", "Profession", "Spellcraft", "TYPE.Craft", "Knowledge (Nature)", "TYPE.Profession"]
 page = 142
 requirements = [
-  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 8 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 8 }, { name = "Spellcraft", is_type = false, min_ranks = 4 }], min_count = 2 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Incarnum Spellshaping" }], excluded = [], min_count = 1 } },
-  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 2 }], count = 1 } },
+  { spellcasting_level = { level = 2, scope = "arcane" } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "SoulcasterArcaneInvestmentBonusDC", expression = "if(ClassLevel_soulcaster>=7,2,if(ClassLevel_soulcaster>=1,1,0))" }, source = { source = "moi_w11", rule_id = "35e:moi_w11:class:soulcaster:soulcasterarcaneinvestmentbonusdc", reason = "Magic of Incarnum p. 142" } },
+  { phase = "class", action = { action = "define_variable", name = "SoulcasterMagicalDistillationMaxEssentia", expression = "floor((ClassLevel_soulcaster+2)/4)" }, source = { source = "moi_w11", rule_id = "35e:moi_w11:class:soulcaster:soulcastermagicaldistillationmaxessentia", reason = "Magic of Incarnum p. 142" } },
+  { phase = "class", action = { action = "define_variable", name = "SoulcasterChakraBindsUnlockedTier", expression = "if(ClassLevel_soulcaster>=8,2,if(ClassLevel_soulcaster>=3,1,0))" }, source = { source = "moi_w11", rule_id = "35e:moi_w11:class:soulcaster:soulcasterchakrabindsunlockedtier", reason = "Magic of Incarnum p. 142" } },
 ]
 advancement = [
   { level = 1, scope = "arcane" },
@@ -345,17 +319,23 @@ advancement = [
   { level = 10, scope = "arcane" },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
-  { level = 1, name = "Spellcasting & Meldshaping", summary = "Advances spells per day/known and CL in an existing arcane spellcasting class AND meldshaper level, soulmelds, chakra binds, and essentia in an existing meldshaping class at every level (1st–10th)." },
-  { level = 1, name = "Arcane Investment (+1 CL & DC)", summary = "Su: When shaping soulmelds, invest 1 essentia into each of up to Soulcaster level distinct arcane spells; casting an invested spell boosts its CL and save DC by +1 and returns the essentia to your pool." },
-  { level = 3, name = "Chakra Binds (Crown, Feet, Hands)", summary = "Unlock binding soulmelds and magic items to least chakras (crown, feet, hands)." },
-  { level = 7, name = "Arcane Investment (+2 CL & DC)", summary = "Invest up to 2 essentia in each chosen arcane spell (granting +2 CL and +2 save DC)." },
-  { level = 8, name = "Chakra Binds (Arms, Brow, Shoulders)", summary = "Unlock binding soulmelds and magic items to lesser chakras (arms, brow, shoulders)." },
-  { level = 10, name = "Magical Distillation", summary = "Su, free action (1/round): Sacrifice 1 uncast arcane spell or slot of the highest spell level you can currently cast to gain temporary essentia equal to that spell's level for 1 round." },
+  { level = 1, name = "Soulcaster 1: Soulcaster Arcane Investment Bonus DC, Soulcaster Magical Distillation Max Essentia, Soulcaster Chakra Binds Unlocked Tier / +1 arcane", summary = "Magic of Incarnum p. 142, level 1: SoulcasterArcaneInvestmentBonusDC = if(1>=7,2,if(1>=1,1,0)); SoulcasterMagicalDistillationMaxEssentia = floor((1+2)/4); SoulcasterChakraBindsUnlockedTier = if(1>=8,2,if(1>=3,1,0)).", qualification = "partial", execution = "partial", note = "Boundary: Arcane investment and distillation require spell and essentia allocation; chakra tier counters do not grant unspecified soulmelds or advance a separate meldshaping table." },
+  { level = 2, name = "Soulcaster 2: Soulcaster Arcane Investment Bonus DC, Soulcaster Magical Distillation Max Essentia, Soulcaster Chakra Binds Unlocked Tier / +1 arcane", summary = "Magic of Incarnum p. 142, level 2: SoulcasterArcaneInvestmentBonusDC = if(2>=7,2,if(2>=1,1,0)); SoulcasterMagicalDistillationMaxEssentia = floor((2+2)/4); SoulcasterChakraBindsUnlockedTier = if(2>=8,2,if(2>=3,1,0)).", qualification = "partial", execution = "partial", note = "Boundary: Arcane investment and distillation require spell and essentia allocation; chakra tier counters do not grant unspecified soulmelds or advance a separate meldshaping table." },
+  { level = 3, name = "Soulcaster 3: Soulcaster Arcane Investment Bonus DC, Soulcaster Magical Distillation Max Essentia, Soulcaster Chakra Binds Unlocked Tier / +1 arcane", summary = "Magic of Incarnum p. 142, level 3: SoulcasterArcaneInvestmentBonusDC = if(3>=7,2,if(3>=1,1,0)); SoulcasterMagicalDistillationMaxEssentia = floor((3+2)/4); SoulcasterChakraBindsUnlockedTier = if(3>=8,2,if(3>=3,1,0)).", qualification = "partial", execution = "partial", note = "Boundary: Arcane investment and distillation require spell and essentia allocation; chakra tier counters do not grant unspecified soulmelds or advance a separate meldshaping table." },
+  { level = 4, name = "Soulcaster 4: Soulcaster Arcane Investment Bonus DC, Soulcaster Magical Distillation Max Essentia, Soulcaster Chakra Binds Unlocked Tier / +1 arcane", summary = "Magic of Incarnum p. 142, level 4: SoulcasterArcaneInvestmentBonusDC = if(4>=7,2,if(4>=1,1,0)); SoulcasterMagicalDistillationMaxEssentia = floor((4+2)/4); SoulcasterChakraBindsUnlockedTier = if(4>=8,2,if(4>=3,1,0)).", qualification = "partial", execution = "partial", note = "Boundary: Arcane investment and distillation require spell and essentia allocation; chakra tier counters do not grant unspecified soulmelds or advance a separate meldshaping table." },
+  { level = 5, name = "Soulcaster 5: Soulcaster Arcane Investment Bonus DC, Soulcaster Magical Distillation Max Essentia, Soulcaster Chakra Binds Unlocked Tier / +1 arcane", summary = "Magic of Incarnum p. 142, level 5: SoulcasterArcaneInvestmentBonusDC = if(5>=7,2,if(5>=1,1,0)); SoulcasterMagicalDistillationMaxEssentia = floor((5+2)/4); SoulcasterChakraBindsUnlockedTier = if(5>=8,2,if(5>=3,1,0)).", qualification = "partial", execution = "partial", note = "Boundary: Arcane investment and distillation require spell and essentia allocation; chakra tier counters do not grant unspecified soulmelds or advance a separate meldshaping table." },
+  { level = 6, name = "Soulcaster 6: Soulcaster Arcane Investment Bonus DC, Soulcaster Magical Distillation Max Essentia, Soulcaster Chakra Binds Unlocked Tier / +1 arcane", summary = "Magic of Incarnum p. 142, level 6: SoulcasterArcaneInvestmentBonusDC = if(6>=7,2,if(6>=1,1,0)); SoulcasterMagicalDistillationMaxEssentia = floor((6+2)/4); SoulcasterChakraBindsUnlockedTier = if(6>=8,2,if(6>=3,1,0)).", qualification = "partial", execution = "partial", note = "Boundary: Arcane investment and distillation require spell and essentia allocation; chakra tier counters do not grant unspecified soulmelds or advance a separate meldshaping table." },
+  { level = 7, name = "Soulcaster 7: Soulcaster Arcane Investment Bonus DC, Soulcaster Magical Distillation Max Essentia, Soulcaster Chakra Binds Unlocked Tier / +1 arcane", summary = "Magic of Incarnum p. 142, level 7: SoulcasterArcaneInvestmentBonusDC = if(7>=7,2,if(7>=1,1,0)); SoulcasterMagicalDistillationMaxEssentia = floor((7+2)/4); SoulcasterChakraBindsUnlockedTier = if(7>=8,2,if(7>=3,1,0)).", qualification = "partial", execution = "partial", note = "Boundary: Arcane investment and distillation require spell and essentia allocation; chakra tier counters do not grant unspecified soulmelds or advance a separate meldshaping table." },
+  { level = 8, name = "Soulcaster 8: Soulcaster Arcane Investment Bonus DC, Soulcaster Magical Distillation Max Essentia, Soulcaster Chakra Binds Unlocked Tier / +1 arcane", summary = "Magic of Incarnum p. 142, level 8: SoulcasterArcaneInvestmentBonusDC = if(8>=7,2,if(8>=1,1,0)); SoulcasterMagicalDistillationMaxEssentia = floor((8+2)/4); SoulcasterChakraBindsUnlockedTier = if(8>=8,2,if(8>=3,1,0)).", qualification = "partial", execution = "partial", note = "Boundary: Arcane investment and distillation require spell and essentia allocation; chakra tier counters do not grant unspecified soulmelds or advance a separate meldshaping table." },
+  { level = 9, name = "Soulcaster 9: Soulcaster Arcane Investment Bonus DC, Soulcaster Magical Distillation Max Essentia, Soulcaster Chakra Binds Unlocked Tier / +1 arcane", summary = "Magic of Incarnum p. 142, level 9: SoulcasterArcaneInvestmentBonusDC = if(9>=7,2,if(9>=1,1,0)); SoulcasterMagicalDistillationMaxEssentia = floor((9+2)/4); SoulcasterChakraBindsUnlockedTier = if(9>=8,2,if(9>=3,1,0)).", qualification = "partial", execution = "partial", note = "Boundary: Arcane investment and distillation require spell and essentia allocation; chakra tier counters do not grant unspecified soulmelds or advance a separate meldshaping table." },
+  { level = 10, name = "Soulcaster 10: Soulcaster Arcane Investment Bonus DC, Soulcaster Magical Distillation Max Essentia, Soulcaster Chakra Binds Unlocked Tier / +1 arcane", summary = "Magic of Incarnum p. 142, level 10: SoulcasterArcaneInvestmentBonusDC = if(10>=7,2,if(10>=1,1,0)); SoulcasterMagicalDistillationMaxEssentia = floor((10+2)/4); SoulcasterChakraBindsUnlockedTier = if(10>=8,2,if(10>=3,1,0)).", qualification = "partial", execution = "partial", note = "Boundary: Arcane investment and distillation require spell and essentia allocation; chakra tier counters do not grant unspecified soulmelds or advance a separate meldshaping table." },
 ]
 [classes.magic]
 feature_values = [
   { at_level = 1, name = "Arcane Investment", values = { max_spells = "CLASSLEVEL", max_bonus = "if(CLASSLEVEL>=7,2,1)" } },
+  { at_level = 1, name = "SoulcasterArcaneInvestmentBonusDC", values = { value = "if(CLASSLEVEL>=7,2,if(CLASSLEVEL>=1,1,0))" } },
+  { at_level = 1, name = "SoulcasterMagicalDistillationMaxEssentia", values = { value = "floor((CLASSLEVEL+2)/4)" } },
+  { at_level = 1, name = "SoulcasterChakraBindsUnlockedTier", values = { value = "if(CLASSLEVEL>=8,2,if(CLASSLEVEL>=3,1,0))" } },
 ]
 
 [[classes]]
@@ -435,53 +415,41 @@ fortitude = "good"
 reflex = "good"
 will = "poor"
 skill_points = 4
-class_skills = [
-  "Climb",
-  "Concentration",
-  "Craft",
-  "Handle Animal",
-  "Intimidate",
-  "Jump",
-  "Knowledge (Arcana)",
-  "Knowledge (Nature)",
-  "Listen",
-  "Profession",
-  "Ride",
-  "Spot",
-  "Survival",
-  "Swim",
-]
+class_skills = ["Climb", "Concentration", "Craft", "Handle Animal", "Intimidate", "Jump", "Knowledge (Arcana)", "Knowledge (Nature)", "Listen", "Profession", "Ride", "Spot", "Survival", "Swim", "TYPE.Craft"]
 page = 153
 requirements = [
   { total_bab = { min = 5 } },
-  { skill_ranks = { specs = [
-    { name = "Intimidate", is_type = false, min_ranks = 5 },
-    { name = "Survival", is_type = false, min_ranks = 8 },
-  ], min_count = 2 } },
+  { skill_ranks = { specs = [{ name = "Intimidate", is_type = false, min_ranks = 4 }, { name = "Survival", is_type = false, min_ranks = 8 }], min_count = 2 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Cobalt Rage" }], excluded = [], min_count = 1 } },
 ]
 effects = [
   { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Totem Rager", min_level = 3 } }], min_count = 1 } }, action = { action = "modify_formula", target = "DR.-", expression = "if(ClassLevel_totem_20rager>=7,2,1)", source = { source = "Magic of Incarnum, p.154", reason = "Totem Rager Damage Reduction (stacks)" } }, source = { source = "Magic of Incarnum, p.154", reason = "Totem Rager Damage Reduction" } },
+  { phase = "class", action = { action = "define_variable", name = "TotemRagerCobaltRageBonusEssentia", expression = "floor((ClassLevel_totem_20rager+2)/3)" }, source = { source = "moi_w10", rule_id = "35e:moi_w10:class:totem_rager:totemragercobaltragebonusessentia", reason = "Magic of Incarnum p. 155" } },
+  { phase = "class", action = { action = "define_variable", name = "TotemRagerExtraRageUses", expression = "if(ClassLevel_totem_20rager>=10,3,if(ClassLevel_totem_20rager>=6,2,if(ClassLevel_totem_20rager>=2,1,0)))" }, source = { source = "moi_w10", rule_id = "35e:moi_w10:class:totem_rager:totemragerextrarageuses", reason = "Magic of Incarnum p. 155" } },
+  { phase = "class", action = { action = "define_variable", name = "TotemRagerDamageReduction", expression = "if(ClassLevel_totem_20rager>=9,3,if(ClassLevel_totem_20rager>=6,2,if(ClassLevel_totem_20rager>=3,1,0)))" }, source = { source = "moi_w10", rule_id = "35e:moi_w10:class:totem_rager:totemragerdamagereduction", reason = "Magic of Incarnum p. 155" } },
+  { phase = "class", action = { action = "define_variable", name = "TotemRagerTotemChakraBindTier", expression = "if(ClassLevel_totem_20rager>=8,3,if(ClassLevel_totem_20rager>=5,2,if(ClassLevel_totem_20rager>=2,1,0)))" }, source = { source = "moi_w10", rule_id = "35e:moi_w10:class:totem_rager:totemragertotemchakrabindtier", reason = "Magic of Incarnum p. 155" } },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
-  { level = 1, name = "Totem Rage", summary = "Su: Cobalt Rage essentia capacity increases by +1; while raging with a soulmeld occupying your Totem chakra, gain max(1, floor(Totem Rager level / 2)) temporary essentia (investable immediately into Cobalt Rage as a free action)." },
-  { level = 1, name = "Wild Empathy", summary = "Ex: Totem Rager levels stack with Druid/Totemist levels for Wild Empathy checks." },
-  { level = 2, name = "Meldshaping", summary = "Advances meldshaper level, soulmelds shaped, chakra binds, and essentia pool in an existing meldshaping class at levels 2–5 and 7–10 (8/10)." },
-  { level = 2, name = "Extra Rage (+1/day)", summary = "Gain +1 daily use of Rage (+2/day total at 8th level)." },
-  { level = 3, name = "Damage Reduction 1/—", summary = "Ex: Gain DR 1/— (stacks with Barbarian DR/—; increases to DR 2/— at 7th level)." },
-  { level = 4, name = "Chakra Binds (Crown, Feet, Hands)", summary = "Unlock binding soulmelds and magic items to least chakras (crown, feet, hands)." },
-  { level = 5, name = "Extended Rage", summary = "Ex: Rage duration increases by +1 round per point of essentia invested in Cobalt Rage (does not stack with Extend Rage)." },
-  { level = 7, name = "Damage Reduction 2/—", summary = "Stacking DR/— increases to 2/—." },
-  { level = 8, name = "Extra Rage (+2/day)", summary = "Second extra daily use of Rage." },
-  { level = 9, name = "Chakra Binds (Arms, Brow, Shoulders)", summary = "Unlock binding soulmelds and magic items to lesser chakras (arms, brow, shoulders)." },
-  { level = 10, name = "Totem Chakra Bind (+1 Capacity)", summary = "Essentia capacity of any soulmeld bound to your Totem chakra increases by an additional +1 (stacking with Totemist's bonus)." },
+  { level = 1, name = "Totem Rager 1: Totem Rager Cobalt Rage Bonus Essentia, Totem Rager Extra Rage Uses, Totem Rager Damage Reduction, Totem Rager Totem Chakra Bind Tier", summary = "Magic of Incarnum p. 155, level 1: TotemRagerCobaltRageBonusEssentia = floor((1+2)/3); TotemRagerExtraRageUses = if(1>=10,3,if(1>=6,2,if(1>=2,1,0))); TotemRagerDamageReduction = if(1>=9,3,if(1>=6,2,if(1>=3,1,0))); TotemRagerTotemChakraBindTier = if(1>=8,3,if(1>=5,2,if(1>=2,1,0))).", qualification = "partial", execution = "partial", note = "Boundary: Rage essentia, extra rage uses, DR and chakra tiers are bounded counters; actual meldshaping progression, temporary rage allocation, bind selections and rage actions require explicit subsystem evidence." },
+  { level = 2, name = "Totem Rager 2: Totem Rager Cobalt Rage Bonus Essentia, Totem Rager Extra Rage Uses, Totem Rager Damage Reduction, Totem Rager Totem Chakra Bind Tier", summary = "Magic of Incarnum p. 155, level 2: TotemRagerCobaltRageBonusEssentia = floor((2+2)/3); TotemRagerExtraRageUses = if(2>=10,3,if(2>=6,2,if(2>=2,1,0))); TotemRagerDamageReduction = if(2>=9,3,if(2>=6,2,if(2>=3,1,0))); TotemRagerTotemChakraBindTier = if(2>=8,3,if(2>=5,2,if(2>=2,1,0))).", qualification = "partial", execution = "partial", note = "Boundary: Rage essentia, extra rage uses, DR and chakra tiers are bounded counters; actual meldshaping progression, temporary rage allocation, bind selections and rage actions require explicit subsystem evidence." },
+  { level = 3, name = "Totem Rager 3: Totem Rager Cobalt Rage Bonus Essentia, Totem Rager Extra Rage Uses, Totem Rager Damage Reduction, Totem Rager Totem Chakra Bind Tier", summary = "Magic of Incarnum p. 155, level 3: TotemRagerCobaltRageBonusEssentia = floor((3+2)/3); TotemRagerExtraRageUses = if(3>=10,3,if(3>=6,2,if(3>=2,1,0))); TotemRagerDamageReduction = if(3>=9,3,if(3>=6,2,if(3>=3,1,0))); TotemRagerTotemChakraBindTier = if(3>=8,3,if(3>=5,2,if(3>=2,1,0))).", qualification = "partial", execution = "partial", note = "Boundary: Rage essentia, extra rage uses, DR and chakra tiers are bounded counters; actual meldshaping progression, temporary rage allocation, bind selections and rage actions require explicit subsystem evidence." },
+  { level = 4, name = "Totem Rager 4: Totem Rager Cobalt Rage Bonus Essentia, Totem Rager Extra Rage Uses, Totem Rager Damage Reduction, Totem Rager Totem Chakra Bind Tier", summary = "Magic of Incarnum p. 155, level 4: TotemRagerCobaltRageBonusEssentia = floor((4+2)/3); TotemRagerExtraRageUses = if(4>=10,3,if(4>=6,2,if(4>=2,1,0))); TotemRagerDamageReduction = if(4>=9,3,if(4>=6,2,if(4>=3,1,0))); TotemRagerTotemChakraBindTier = if(4>=8,3,if(4>=5,2,if(4>=2,1,0))).", qualification = "partial", execution = "partial", note = "Boundary: Rage essentia, extra rage uses, DR and chakra tiers are bounded counters; actual meldshaping progression, temporary rage allocation, bind selections and rage actions require explicit subsystem evidence." },
+  { level = 5, name = "Totem Rager 5: Totem Rager Cobalt Rage Bonus Essentia, Totem Rager Extra Rage Uses, Totem Rager Damage Reduction, Totem Rager Totem Chakra Bind Tier", summary = "Magic of Incarnum p. 155, level 5: TotemRagerCobaltRageBonusEssentia = floor((5+2)/3); TotemRagerExtraRageUses = if(5>=10,3,if(5>=6,2,if(5>=2,1,0))); TotemRagerDamageReduction = if(5>=9,3,if(5>=6,2,if(5>=3,1,0))); TotemRagerTotemChakraBindTier = if(5>=8,3,if(5>=5,2,if(5>=2,1,0))).", qualification = "partial", execution = "partial", note = "Boundary: Rage essentia, extra rage uses, DR and chakra tiers are bounded counters; actual meldshaping progression, temporary rage allocation, bind selections and rage actions require explicit subsystem evidence." },
+  { level = 6, name = "Totem Rager 6: Totem Rager Cobalt Rage Bonus Essentia, Totem Rager Extra Rage Uses, Totem Rager Damage Reduction, Totem Rager Totem Chakra Bind Tier", summary = "Magic of Incarnum p. 155, level 6: TotemRagerCobaltRageBonusEssentia = floor((6+2)/3); TotemRagerExtraRageUses = if(6>=10,3,if(6>=6,2,if(6>=2,1,0))); TotemRagerDamageReduction = if(6>=9,3,if(6>=6,2,if(6>=3,1,0))); TotemRagerTotemChakraBindTier = if(6>=8,3,if(6>=5,2,if(6>=2,1,0))).", qualification = "partial", execution = "partial", note = "Boundary: Rage essentia, extra rage uses, DR and chakra tiers are bounded counters; actual meldshaping progression, temporary rage allocation, bind selections and rage actions require explicit subsystem evidence." },
+  { level = 7, name = "Totem Rager 7: Totem Rager Cobalt Rage Bonus Essentia, Totem Rager Extra Rage Uses, Totem Rager Damage Reduction, Totem Rager Totem Chakra Bind Tier", summary = "Magic of Incarnum p. 155, level 7: TotemRagerCobaltRageBonusEssentia = floor((7+2)/3); TotemRagerExtraRageUses = if(7>=10,3,if(7>=6,2,if(7>=2,1,0))); TotemRagerDamageReduction = if(7>=9,3,if(7>=6,2,if(7>=3,1,0))); TotemRagerTotemChakraBindTier = if(7>=8,3,if(7>=5,2,if(7>=2,1,0))).", qualification = "partial", execution = "partial", note = "Boundary: Rage essentia, extra rage uses, DR and chakra tiers are bounded counters; actual meldshaping progression, temporary rage allocation, bind selections and rage actions require explicit subsystem evidence." },
+  { level = 8, name = "Totem Rager 8: Totem Rager Cobalt Rage Bonus Essentia, Totem Rager Extra Rage Uses, Totem Rager Damage Reduction, Totem Rager Totem Chakra Bind Tier", summary = "Magic of Incarnum p. 155, level 8: TotemRagerCobaltRageBonusEssentia = floor((8+2)/3); TotemRagerExtraRageUses = if(8>=10,3,if(8>=6,2,if(8>=2,1,0))); TotemRagerDamageReduction = if(8>=9,3,if(8>=6,2,if(8>=3,1,0))); TotemRagerTotemChakraBindTier = if(8>=8,3,if(8>=5,2,if(8>=2,1,0))).", qualification = "partial", execution = "partial", note = "Boundary: Rage essentia, extra rage uses, DR and chakra tiers are bounded counters; actual meldshaping progression, temporary rage allocation, bind selections and rage actions require explicit subsystem evidence." },
+  { level = 9, name = "Totem Rager 9: Totem Rager Cobalt Rage Bonus Essentia, Totem Rager Extra Rage Uses, Totem Rager Damage Reduction, Totem Rager Totem Chakra Bind Tier", summary = "Magic of Incarnum p. 155, level 9: TotemRagerCobaltRageBonusEssentia = floor((9+2)/3); TotemRagerExtraRageUses = if(9>=10,3,if(9>=6,2,if(9>=2,1,0))); TotemRagerDamageReduction = if(9>=9,3,if(9>=6,2,if(9>=3,1,0))); TotemRagerTotemChakraBindTier = if(9>=8,3,if(9>=5,2,if(9>=2,1,0))).", qualification = "partial", execution = "partial", note = "Boundary: Rage essentia, extra rage uses, DR and chakra tiers are bounded counters; actual meldshaping progression, temporary rage allocation, bind selections and rage actions require explicit subsystem evidence." },
+  { level = 10, name = "Totem Rager 10: Totem Rager Cobalt Rage Bonus Essentia, Totem Rager Extra Rage Uses, Totem Rager Damage Reduction, Totem Rager Totem Chakra Bind Tier", summary = "Magic of Incarnum p. 155, level 10: TotemRagerCobaltRageBonusEssentia = floor((10+2)/3); TotemRagerExtraRageUses = if(10>=10,3,if(10>=6,2,if(10>=2,1,0))); TotemRagerDamageReduction = if(10>=9,3,if(10>=6,2,if(10>=3,1,0))); TotemRagerTotemChakraBindTier = if(10>=8,3,if(10>=5,2,if(10>=2,1,0))).", qualification = "partial", execution = "partial", note = "Boundary: Rage essentia, extra rage uses, DR and chakra tiers are bounded counters; actual meldshaping progression, temporary rage allocation, bind selections and rage actions require explicit subsystem evidence." },
 ]
 [classes.magic]
 feature_values = [
   { at_level = 1, name = "Totem Rage", values = { rage_essentia = "max(1,floor(CLASSLEVEL/2))" } },
   { at_level = 2, name = "Extra Rage", values = { uses = "if(CLASSLEVEL>=8,2,1)" } },
   { at_level = 3, name = "Damage Reduction", values = { dr_all = "if(CLASSLEVEL>=7,2,1)" } },
+  { at_level = 1, name = "TotemRagerCobaltRageBonusEssentia", values = { value = "floor((CLASSLEVEL+2)/3)" } },
+  { at_level = 1, name = "TotemRagerExtraRageUses", values = { value = "if(CLASSLEVEL>=10,3,if(CLASSLEVEL>=6,2,if(CLASSLEVEL>=2,1,0)))" } },
+  { at_level = 1, name = "TotemRagerDamageReduction", values = { value = "if(CLASSLEVEL>=9,3,if(CLASSLEVEL>=6,2,if(CLASSLEVEL>=3,1,0)))" } },
+  { at_level = 1, name = "TotemRagerTotemChakraBindTier", values = { value = "if(CLASSLEVEL>=8,3,if(CLASSLEVEL>=5,2,if(CLASSLEVEL>=2,1,0)))" } },
 ]
 
 [[classes]]
@@ -497,62 +465,44 @@ fortitude = "poor"
 reflex = "good"
 will = "good"
 skill_points = 6
-class_skills = [
-  "Balance",
-  "Climb",
-  "Concentration",
-  "Craft",
-  "Diplomacy",
-  "Hide",
-  "Jump",
-  "Knowledge (Arcana)",
-  "Listen",
-  "Move Silently",
-  "Profession",
-  "Sense Motive",
-  "Spot",
-  "Tumble",
-]
+class_skills = ["Balance", "Climb", "Concentration", "Craft", "Diplomacy", "Hide", "Jump", "Knowledge (Arcana)", "Listen", "Move Silently", "Profession", "Sense Motive", "Spot", "Tumble", "TYPE.Craft", "TYPE.Profession"]
 page = 157
+pending = ["Level tables and investment eligibility are complete. Target-dependent class effects outside the bounded incarnum replay are descriptive, not automatic encounter effects."]
 requirements = [
-  { skill_ranks = { specs = [
-    { name = "Concentration", is_type = false, min_ranks = 4 },
-    { name = "Hide", is_type = false, min_ranks = 8 },
-    { name = "Knowledge (Arcana)", is_type = false, min_ranks = 2 },
-    { name = "Listen", is_type = false, min_ranks = 8 },
-  ], min_count = 4 } },
+  { skill_ranks = { specs = [{ min_ranks = 4, name = "Concentration" }, { min_ranks = 8, name = "Hide" }, { min_ranks = 2, name = "Knowledge (Arcana)" }, { min_ranks = 8, name = "Listen" }], min_count = 4 } },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies. Multiclass Note: Monks taking Umbral Disciple levels may continue advancing as Monks." },
-  { level = 1, name = "Essentia Pool", summary = "Adds +1 essentia at levels 1, 3, 5, 7, 8, 9, and 10 (+7 total at 10th)." },
-  { level = 1, name = "Sept Knowledge", summary = "+2 bonus on Knowledge and Gather Information checks within 24 hours of speaking to a sept member (+5 if visiting the sept's stronghold)." },
-  { level = 1, name = "Step of the Bodiless", summary = "Su: +2 * E enhancement bonus on Balance, Climb, Jump, and Tumble checks per invested essentia." },
-  { level = 2, name = "Sneak Attack +1d6", summary = "Ex: +1d6 precision damage when flanking or target denied Dex to AC (increases to +2d6 at 5th and +3d6 at 8th; stacks with other sources)." },
-  { level = 3, name = "Embrace of Shadow", summary = "Su: 10% * E concealment miss chance (does not stack with other miss chances); if miss chance >= 20% (2+ essentia), also gain Hide in Plain Sight (as Ranger)." },
-  { level = 5, name = "Sneak Attack +2d6", summary = "Sneak Attack increases to +2d6." },
-  { level = 7, name = "Sight of the Eyeless", summary = "Su: Gain blindsight out to 10 * E ft. per invested essentia." },
-  { level = 8, name = "Sneak Attack +3d6", summary = "Sneak Attack increases to +3d6." },
-  { level = 9, name = "Soulchilling Strike", summary = "Su: First successful melee attack each round deals E Strength damage (Fort DC 10 + E + Con mod negates) in addition to normal damage." },
-  { level = 10, name = "Kiss of the Shadows", summary = "Su: Melee reach increases by +5 * E ft. during your own turn (treated as adjacent for flanking/higher ground; threatened area returns to normal at end of turn)." },
+  { level = 1, name = "Essentia Pool", summary = "Your essentia pool increases in size as you progress in the umbral disciple prestige class, as given on Table 6-9: The Umbral Disciple. This essentia can be invested into your class features to increase their power, or in incarnum feats and soulmelds, as normal." },
+  { level = 1, name = "Multiclass Note", summary = "Monks who take levels in umbral disciple can continue to advance as monks" },
+  { level = 1, name = "Sept Knowledge", summary = "If you belong to a sept, you can draw upon its collected knowledge. You gain a +2 bonus on any Knowledge or Gather Information checks made within 24 hours of speaking to another member of the same sept, or a +5 bonus if you visit the sept's citadel or stronghold." },
+  { level = 1, name = "Step of the Bodiless", summary = "You can rely on the souls that grant you power to lighten your step and bear you up as you move. Beginning at 1st level, you gain a +2 enhancement bonus on Balance, Climb, Jump, and Tumble checks for every point of essentia you invest in this class feature." },
+  { level = 1, name = "Weapon and Armor Proficiency", summary = "You gain no new proficiencies with weapons, armor, or shields." },
+  { level = 2, name = "Sneak Attack", summary = "Beginning at 2nd level, you deal extra damage when you are flanking an opponent or at any time when the target would be denied its Dexterity bonus. This extra damage applies to ranged attacks only if the target is within 30 feet. See the rogue class feature, page 50 of the Player's Handbook." },
+  { level = 3, name = "Embrace of Shadow", summary = "Starting at 3rd level, you can weave incarnum into an obscuring shadow that clings to you, providing you with a limited amount of concealment. While you are thus cloaked in shadow, each attack made against you has a 10%% miss chance per point of essentia invested in this ability. This miss chance does not stack with miss chances provided by any other ability or effect. If the miss chance granted by this ability is 20%% or higher, you also gain the ability to hide in plain sight-that is, you can use the Hide skill even while being observed. See the ranger class feature, page 48 of the Player's Handbook. Embrace of shadow is usable at will." },
+  { level = 5, name = "Sneak Attack", summary = "+2d6; stacks with other sneak attack sources." },
+  { level = 7, name = "Sight of the Eyeless", summary = "At 7th level, you can tap into the piercing vision of pure, bodiless souls to perceive what would otherwise be hidden. Investing essentia in this ability grants you the blindsight ability (range 10 feet per point of essentia invested). Sight of the eyeless is usable at will." },
+  { level = 8, name = "Sneak Attack", summary = "+3d6; stacks with other sneak attack sources." },
+  { level = 9, name = "Soulchilling Strike", summary = "At 9th level, you can imbue your melee attacks with a soulchilling essence. For every point of essentia you invest in this ability, your attack deals 1 point of Strength damage to the target (Fortitude negates, DC 10 + invested essentia + your Con modifier) in addition to its normal damage. Only one attack per round conveys this soulchilling effect. If you are making a full attack, the effect is delivered by your first successful attack of the round, and the rest of your attacks are resolved normally. This effect applies to all types of melee attacks made while essentia is invested, regardless of whether natural or manufactured weapons are used." },
+  { level = 10, name = "Kiss of the Shadows", summary = "At 10th level, you learn to wield the shadows themselves as your weapons. Tangible, incarnum-laced shadows of your weapons or fists follow your every strike, mirroring your attacks at range. Your reach increases by 5 feet for every point of essentia invested in this class feature, but only on your turn. While this ability is active, you are treated as if you were standing in the square adjacent to the target that is closest to your actual location for the purpose of flanking, attacking from higher ground, or similar situations. At the end of your turn, your reach (and thus the area you threaten) returns to normal." },
 ]
 [classes.magic]
 feature_values = [
   { at_level = 2, name = "Sneak Attack", values = { dice = "floor((CLASSLEVEL+1)/3)" } },
 ]
 [classes.magic.incarnum]
-entry_essentia = 1
 investments = { "Step of the Bodiless" = 1, "Embrace of Shadow" = 3, "Sight of the Eyeless" = 7, "Soulchilling Strike" = 9, "Kiss of the Shadows" = 10 }
+entry_essentia = 1
 [classes.magic.incarnum.levels]
-"1" = { essentia = 1 }
-"2" = { essentia = 1 }
-"3" = { essentia = 2 }
-"4" = { essentia = 2 }
-"5" = { essentia = 3 }
-"6" = { essentia = 3 }
-"7" = { essentia = 4 }
-"8" = { essentia = 5 }
-"9" = { essentia = 6 }
-"10" = { essentia = 7 }
+1 = { essentia = 1 }
+2 = { essentia = 1 }
+3 = { essentia = 2 }
+4 = { essentia = 2 }
+5 = { essentia = 3 }
+6 = { essentia = 3 }
+7 = { essentia = 4 }
+8 = { essentia = 5 }
+9 = { essentia = 6 }
+10 = { essentia = 7 }
 
 [[classes]]
 id = "Witchborn Binder"

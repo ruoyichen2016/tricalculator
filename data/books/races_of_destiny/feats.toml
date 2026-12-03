@@ -20,17 +20,13 @@ format = "gladius.module"
 [[feats]]
 id = "Able Learner"
 name = "Able Learner"
-feat_types = ["Racial"]
-requirements = [
-  { character_level = { max = 1 } },
-  { race_matches = { specs = [
-    { kind = "name", value = "Human" },
-    { kind = "name", value = "Doppelganger" },
-    { kind = "subtype", value = "Human" },
-  ], min_count = 1 } },
-]
+feat_types = ["Racial", "General"]
 summary = "1st level only; Human or Doppelganger. All skill ranks cost 1 skill point per rank even for cross-class skills (maximum cross-class rank cap and language/literacy costs are unchanged)."
 page = 150
+requirements = [
+  { character_level = { max = 1 } },
+  { race_matches = { specs = [{ kind = "name", value = "Human" }, { kind = "name", value = "Doppelganger" }, { kind = "subtype", value = "Human" }], min_count = 1 } },
+]
 
 [[feats]]
 id = "Bright Sigil"

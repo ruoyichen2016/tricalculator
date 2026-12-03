@@ -1358,21 +1358,14 @@ page = 70
 [[feats]]
 id = "Improved Rapidstrike"
 name = "Improved Rapidstrike"
-feat_types = ["Monstrous"]
+feat_types = ["Monstrous", "General"]
 repeatable = true
-requirements = [
-  { total_bab = { min = 15 } },
-  { race_matches = { specs = [
-    { kind = "creature_type", value = "Aberration" },
-    { kind = "creature_type", value = "Dragon" },
-    { kind = "creature_type", value = "Elemental" },
-    { kind = "creature_type", value = "Magical Beast" },
-    { kind = "creature_type", value = "Plant" },
-  ], min_count = 1 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Rapidstrike" }], excluded = [], min_count = 1 } },
-]
 summary = "Req: Aberration/Dragon/Elemental/Magical Beast/Plant, pair of natural weapons, Rapidstrike, BAB +15. Beyond Rapidstrike's first extra attack at -5, make up to three additional iterative attacks with one weapon of that pair at -10, -15, and -20."
 page = 70
+requirements = [
+  { total_bab = { min = 15 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Rapidstrike" }], excluded = [], min_count = 1 } },
+]
 
 [[feats]]
 id = "Improved Snatch"
@@ -1458,20 +1451,13 @@ page = 72
 [[feats]]
 id = "Rapidstrike"
 name = "Rapidstrike"
-feat_types = ["Monstrous"]
+feat_types = ["Monstrous", "General"]
 repeatable = true
-requirements = [
-  { total_bab = { min = 10 } },
-  { race_matches = { specs = [
-    { kind = "creature_type", value = "Aberration" },
-    { kind = "creature_type", value = "Dragon" },
-    { kind = "creature_type", value = "Elemental" },
-    { kind = "creature_type", value = "Magical Beast" },
-    { kind = "creature_type", value = "Plant" },
-  ], min_count = 1 } },
-]
 summary = "Req: Aberration/Dragon/Elemental/Magical Beast/Plant, pair of natural weapons (claws, wings, slams, or tentacles), BAB +10. Gain 1 extra attack per full attack with one weapon of the chosen pair at a -5 penalty."
 page = 73
+requirements = [
+  { total_bab = { min = 10 } },
+]
 
 [[feats]]
 id = "Rend"

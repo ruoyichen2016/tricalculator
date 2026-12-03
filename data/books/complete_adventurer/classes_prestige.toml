@@ -69,23 +69,26 @@ class_skills = ["Climb", "Handle Animal", "Heal", "Hide", "Jump", "Knowledge (Na
 page = 26
 requirements = [
   { skill_ranks = { specs = [{ name = "Handle Animal", is_type = false, min_ranks = 8 }, { name = "Survival", is_type = false, min_ranks = 4 }], min_count = 2 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Skill Focus (Handle Animal)" }, { kind = "name", value = "Skill Focus" }], excluded = [], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Skill Focus" }], excluded = [], min_count = 1 } },
 ]
 effects = [
   { phase = "class", action = { action = "define_variable", name = "AnimalCompanionLVL", expression = "0" }, source = { source = "CAdv p.26", reason = "Beastmaster Animal Companion base level" } },
   { phase = "class", action = { action = "modify_variable", names = ["AnimalCompanionLVL"], expression = "ClassLevel_beastmaster+3", source = { source = "CAdv p.26", reason = "Beastmaster Animal Companion (+3 effective Druid level)" } }, source = { source = "CAdv p.26", reason = "Beastmaster Animal Companion" } },
   { phase = "class", action = { action = "grant_special_ability", name = "Wild Empathy" }, source = { source = "CAdv p.27", reason = "Beastmaster Wild Empathy" } },
+  { phase = "class", action = { action = "define_variable", name = "BeastmasterEffectiveDruidLevel", expression = "ClassLevel_beastmaster+3" }, source = { source = "cad_minmax", rule_id = "35e:cad_minmax:class:beastmaster:beastmastereffectivedruidlevel", reason = "Complete Adventurer p. 26" } },
+  { phase = "class", action = { action = "define_variable", name = "BeastmasterAdditionalCompanions", expression = "max(0,floor((ClassLevel_beastmaster-1)/3))" }, source = { source = "cad_minmax", rule_id = "35e:cad_minmax:class:beastmaster:beastmasteradditionalcompanions", reason = "Complete Adventurer p. 26" } },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Proficient with all martial weapons and light armor; no shield proficiency." },
-  { level = 1, name = "Animal Companion & Wild Empathy", summary = "Gain an Animal Companion at effective Druid level = Beastmaster level + 3 (stacks with existing Animal Companion levels); Wild Empathy stacks with Druid/Ranger levels." },
-  { level = 2, name = "Alertness", summary = "+2 Listen and Spot while any animal companion is within arm's reach." },
-  { level = 3, name = "Speak with Animals", summary = "Use speak with animals at will (Sp, CL = class level) starting as a free action." },
-  { level = 4, name = "Extra Animal Companion (2nd)", summary = "Gain a second animal companion at effective Druid level = Beastmaster level - 3." },
-  { level = 5, name = "Low-Light Vision", summary = "Gain low-light vision." },
-  { level = 7, name = "Extra Animal Companion (3rd)", summary = "Gain a third animal companion at effective Druid level = Beastmaster level - 6." },
-  { level = 8, name = "Scent", summary = "Gain the Scent ability (30 ft.)." },
-  { level = 10, name = "Extra Animal Companion (4th)", summary = "Gain a fourth animal companion at effective Druid level = Beastmaster level - 9." },
+  { level = 1, name = "Beastmaster 1", summary = "Complete Adventurer p. 26, level 1: BeastmasterEffectiveDruidLevel = 1+3; BeastmasterAdditionalCompanions = max(0,floor((1-1)/3)).", qualification = "partial", execution = "partial", note = "Boundary: Actual animal-companion selection, shared mount status and the Skill Focus skill choice require recorded companion and feat acquisitions." },
+  { level = 2, name = "Beastmaster 2", summary = "Complete Adventurer p. 26, level 2: BeastmasterEffectiveDruidLevel = 2+3; BeastmasterAdditionalCompanions = max(0,floor((2-1)/3)).", qualification = "partial", execution = "partial", note = "Boundary: Actual animal-companion selection, shared mount status and the Skill Focus skill choice require recorded companion and feat acquisitions." },
+  { level = 3, name = "Beastmaster 3", summary = "Complete Adventurer p. 26, level 3: BeastmasterEffectiveDruidLevel = 3+3; BeastmasterAdditionalCompanions = max(0,floor((3-1)/3)).", qualification = "partial", execution = "partial", note = "Boundary: Actual animal-companion selection, shared mount status and the Skill Focus skill choice require recorded companion and feat acquisitions." },
+  { level = 4, name = "Beastmaster 4", summary = "Complete Adventurer p. 26, level 4: BeastmasterEffectiveDruidLevel = 4+3; BeastmasterAdditionalCompanions = max(0,floor((4-1)/3)).", qualification = "partial", execution = "partial", note = "Boundary: Actual animal-companion selection, shared mount status and the Skill Focus skill choice require recorded companion and feat acquisitions." },
+  { level = 5, name = "Beastmaster 5", summary = "Complete Adventurer p. 26, level 5: BeastmasterEffectiveDruidLevel = 5+3; BeastmasterAdditionalCompanions = max(0,floor((5-1)/3)).", qualification = "partial", execution = "partial", note = "Boundary: Actual animal-companion selection, shared mount status and the Skill Focus skill choice require recorded companion and feat acquisitions." },
+  { level = 6, name = "Beastmaster 6", summary = "Complete Adventurer p. 26, level 6: BeastmasterEffectiveDruidLevel = 6+3; BeastmasterAdditionalCompanions = max(0,floor((6-1)/3)).", qualification = "partial", execution = "partial", note = "Boundary: Actual animal-companion selection, shared mount status and the Skill Focus skill choice require recorded companion and feat acquisitions." },
+  { level = 7, name = "Beastmaster 7", summary = "Complete Adventurer p. 26, level 7: BeastmasterEffectiveDruidLevel = 7+3; BeastmasterAdditionalCompanions = max(0,floor((7-1)/3)).", qualification = "partial", execution = "partial", note = "Boundary: Actual animal-companion selection, shared mount status and the Skill Focus skill choice require recorded companion and feat acquisitions." },
+  { level = 8, name = "Beastmaster 8", summary = "Complete Adventurer p. 26, level 8: BeastmasterEffectiveDruidLevel = 8+3; BeastmasterAdditionalCompanions = max(0,floor((8-1)/3)).", qualification = "partial", execution = "partial", note = "Boundary: Actual animal-companion selection, shared mount status and the Skill Focus skill choice require recorded companion and feat acquisitions." },
+  { level = 9, name = "Beastmaster 9", summary = "Complete Adventurer p. 26, level 9: BeastmasterEffectiveDruidLevel = 9+3; BeastmasterAdditionalCompanions = max(0,floor((9-1)/3)).", qualification = "partial", execution = "partial", note = "Boundary: Actual animal-companion selection, shared mount status and the Skill Focus skill choice require recorded companion and feat acquisitions." },
+  { level = 10, name = "Beastmaster 10", summary = "Complete Adventurer p. 26, level 10: BeastmasterEffectiveDruidLevel = 10+3; BeastmasterAdditionalCompanions = max(0,floor((10-1)/3)).", qualification = "partial", execution = "partial", note = "Boundary: Actual animal-companion selection, shared mount status and the Skill Focus skill choice require recorded companion and feat acquisitions." },
 ]
 [classes.magic]
 proficiencies = [
@@ -93,6 +96,8 @@ proficiencies = [
 ]
 feature_values = [
   { at_level = 1, name = "Animal Companion", values = { effective_druid_level_bonus = "CLASSLEVEL+3", extra_companions = "floor((CLASSLEVEL-1)/3)" }, classification = { kind = "extraordinary", source = "CAdv p.26" } },
+  { at_level = 1, name = "BeastmasterEffectiveDruidLevel", values = { value = "CLASSLEVEL+3" } },
+  { at_level = 1, name = "BeastmasterAdditionalCompanions", values = { value = "max(0,floor((CLASSLEVEL-1)/3))" } },
 ]
 
 [[classes]]
@@ -108,26 +113,32 @@ fortitude = "good"
 reflex = "good"
 will = "poor"
 skill_points = 6
-class_skills = ["Bluff", "Climb", "Diplomacy", "Disguise", "Gather Information", "Heal", "Hide", "Intimidate", "Jump", "Listen", "Move Silently", "Open Lock", "Ride", "Search", "Sense Motive", "Spot", "Survival", "Swim", "Use Rope"]
+class_skills = ["Bluff", "Climb", "Diplomacy", "Disguise", "Gather Information", "Heal", "Hide", "Intimidate", "Jump", "Listen", "Move Silently", "Open Lock", "Ride", "Search", "Sense Motive", "Spot", "Survival", "Swim", "Use Rope", "Appraise", "Forgery", "Knowledge (Local)"]
 page = 28
 requirements = [
   { total_bab = { min = 4 } },
-  { skill_ranks = { specs = [{ name = "Gather Information", is_type = false, min_ranks = 4 }, { name = "Move Silently", is_type = false, min_ranks = 4 }, { name = "Survival", is_type = false, min_ranks = 4 }], min_count = 3 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Endurance" }], excluded = [], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Move Silently", is_type = false, min_ranks = 4 }, { name = "Search", is_type = false, min_ranks = 4 }, { name = "Survival", is_type = false, min_ranks = 4 }], min_count = 3 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Run" }], excluded = [], min_count = 1 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Track" }], excluded = [], min_count = 1 } },
 ]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "BloodhoundMaxMarksCount", expression = "if(ClassLevel_bloodhound>=8,3,if(ClassLevel_bloodhound>=4,2,if(ClassLevel_bloodhound>=1,1,0)))" }, source = { source = "cad_w12", rule_id = "35e:cad_w12:class:bloodhound:bloodhoundmaxmarkscount", reason = "Complete Adventurer p. 28" } },
+  { phase = "class", action = { action = "define_variable", name = "BloodhoundMarkBonus", expression = "floor((ClassLevel_bloodhound+1)/2)" }, source = { source = "cad_w12", rule_id = "35e:cad_w12:class:bloodhound:bloodhoundmarkbonus", reason = "Complete Adventurer p. 28" } },
+  { phase = "class", action = { action = "define_variable", name = "BloodhoundSwiftTrackerActive", expression = "if(ClassLevel_bloodhound>=2,1,0)" }, source = { source = "cad_w12", rule_id = "35e:cad_w12:class:bloodhound:bloodhoundswifttrackeractive", reason = "Complete Adventurer p. 28" } },
+  { phase = "class", action = { action = "define_variable", name = "BloodhoundBringEmBackAliveNonlethalNoPenalty", expression = "if(ClassLevel_bloodhound>=3,1,0)" }, source = { source = "cad_w12", rule_id = "35e:cad_w12:class:bloodhound:bloodhoundbringembackalivenonlethalnopenalty", reason = "Complete Adventurer p. 28" } },
+  { phase = "class", action = { action = "define_variable", name = "BloodhoundCripplingStrikeActive", expression = "if(ClassLevel_bloodhound>=10,1,0)" }, source = { source = "cad_w12", rule_id = "35e:cad_w12:class:bloodhound:bloodhoundcripplingstrikeactive", reason = "Complete Adventurer p. 28" } },
+]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Proficient with all simple and martial weapons and light armor; no shield proficiency." },
-  { level = 1, name = "Mark (1) & Swift Tracker", summary = "Designate 1 Mark (2 at L4, 3 at L8) after 10 min. study: +1/class level insight bonus on Bluff, Gather Information, Listen, Search, Sense Motive, Spot, and Survival checks regarding Mark; track at normal speed without -5 penalty (-10 at 2x speed)." },
-  { level = 2, name = "Nonlethal Force & Ready and Waiting", summary = "Deal nonlethal damage with any melee weapon (and apply Sneak Attack nonlethally) without -4 attack penalty; keep readied actions against a Mark for up to 10 minutes without spending actions each round." },
-  { level = 3, name = "Bring 'Em Back Alive & Tenacious Pursuit (+2)", summary = "Stabilize a dying Mark automatically on a melee subdual takedown or free-action touch; +2 bonus on Constitution checks for forced marches and overland hustle/chase (+4 at L6, +6 at L9) and +10 ft. overland tracking speed per tier." },
-  { level = 4, name = "Hunter's Dedication (+2), Mark (2) & Move Like the Wind", summary = "+2 bonus on Will saves against spells/abilities of a Mark (+4 at L8); maintain 2 Marks; ignore armor check penalty on Balance, Climb, Hide, Jump, Move Silently, and Tumble in light/medium armor." },
-  { level = 5, name = "Crippling Strike & Track the Trackless", summary = "Once per round against a Mark, melee hit also deals 2 Str damage; track creatures protected by pass without trace or similar magic (+20 Survival DC)." },
-  { level = 6, name = "See Invisibility, Shielded Mind & Tenacious Pursuit (+4)", summary = "See invisibility (Sp, 10 min./day, divisible) against Marks/surroundings; Marks take -4 CL on divinations/enchantments targeting Bloodhound; Tenacious Pursuit +4." },
-  { level = 7, name = "Locate Creature", summary = "Locate creature (Sp) 1/day per Mark (CL = class level), targeting only active Marks." },
-  { level = 8, name = "Freedom of Movement, Hunter's Dedication (+4) & Mark (3)", summary = "Freedom of movement (Su) up to 1 round/level per day; Hunter's Dedication +4; maintain 3 Marks." },
-  { level = 9, name = "Scent & Tenacious Pursuit (+6)", summary = "Gain Scent (30 ft.); Tenacious Pursuit rises to +6." },
-  { level = 10, name = "Find the Path", summary = "Find the path (Sp) 1/day (CL = class level) toward the location of an active Mark." },
+  { level = 1, name = "Bloodhound 1: Bloodhound Max Marks Count, Bloodhound Mark Bonus, Bloodhound Swift Tracker Active, Bloodhound Bring Em Back Alive Nonlethal No Penalty, Bloodhound Crippling Strike Active", summary = "Complete Adventurer p. 28, level 1: BloodhoundMaxMarksCount = if(1>=8,3,if(1>=4,2,if(1>=1,1,0))); BloodhoundMarkBonus = floor((1+1)/2); BloodhoundSwiftTrackerActive = if(1>=2,1,0); BloodhoundBringEmBackAliveNonlethalNoPenalty = if(1>=3,1,0); BloodhoundCripplingStrikeActive = if(1>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Mark identity, tracking evidence, nonlethal weapon applicability and crippling-strike targets require actual target and pursuit context." },
+  { level = 2, name = "Bloodhound 2: Bloodhound Max Marks Count, Bloodhound Mark Bonus, Bloodhound Swift Tracker Active, Bloodhound Bring Em Back Alive Nonlethal No Penalty, Bloodhound Crippling Strike Active", summary = "Complete Adventurer p. 28, level 2: BloodhoundMaxMarksCount = if(2>=8,3,if(2>=4,2,if(2>=1,1,0))); BloodhoundMarkBonus = floor((2+1)/2); BloodhoundSwiftTrackerActive = if(2>=2,1,0); BloodhoundBringEmBackAliveNonlethalNoPenalty = if(2>=3,1,0); BloodhoundCripplingStrikeActive = if(2>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Mark identity, tracking evidence, nonlethal weapon applicability and crippling-strike targets require actual target and pursuit context." },
+  { level = 3, name = "Bloodhound 3: Bloodhound Max Marks Count, Bloodhound Mark Bonus, Bloodhound Swift Tracker Active, Bloodhound Bring Em Back Alive Nonlethal No Penalty, Bloodhound Crippling Strike Active", summary = "Complete Adventurer p. 28, level 3: BloodhoundMaxMarksCount = if(3>=8,3,if(3>=4,2,if(3>=1,1,0))); BloodhoundMarkBonus = floor((3+1)/2); BloodhoundSwiftTrackerActive = if(3>=2,1,0); BloodhoundBringEmBackAliveNonlethalNoPenalty = if(3>=3,1,0); BloodhoundCripplingStrikeActive = if(3>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Mark identity, tracking evidence, nonlethal weapon applicability and crippling-strike targets require actual target and pursuit context." },
+  { level = 4, name = "Bloodhound 4: Bloodhound Max Marks Count, Bloodhound Mark Bonus, Bloodhound Swift Tracker Active, Bloodhound Bring Em Back Alive Nonlethal No Penalty, Bloodhound Crippling Strike Active", summary = "Complete Adventurer p. 28, level 4: BloodhoundMaxMarksCount = if(4>=8,3,if(4>=4,2,if(4>=1,1,0))); BloodhoundMarkBonus = floor((4+1)/2); BloodhoundSwiftTrackerActive = if(4>=2,1,0); BloodhoundBringEmBackAliveNonlethalNoPenalty = if(4>=3,1,0); BloodhoundCripplingStrikeActive = if(4>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Mark identity, tracking evidence, nonlethal weapon applicability and crippling-strike targets require actual target and pursuit context." },
+  { level = 5, name = "Bloodhound 5: Bloodhound Max Marks Count, Bloodhound Mark Bonus, Bloodhound Swift Tracker Active, Bloodhound Bring Em Back Alive Nonlethal No Penalty, Bloodhound Crippling Strike Active", summary = "Complete Adventurer p. 28, level 5: BloodhoundMaxMarksCount = if(5>=8,3,if(5>=4,2,if(5>=1,1,0))); BloodhoundMarkBonus = floor((5+1)/2); BloodhoundSwiftTrackerActive = if(5>=2,1,0); BloodhoundBringEmBackAliveNonlethalNoPenalty = if(5>=3,1,0); BloodhoundCripplingStrikeActive = if(5>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Mark identity, tracking evidence, nonlethal weapon applicability and crippling-strike targets require actual target and pursuit context." },
+  { level = 6, name = "Bloodhound 6: Bloodhound Max Marks Count, Bloodhound Mark Bonus, Bloodhound Swift Tracker Active, Bloodhound Bring Em Back Alive Nonlethal No Penalty, Bloodhound Crippling Strike Active", summary = "Complete Adventurer p. 28, level 6: BloodhoundMaxMarksCount = if(6>=8,3,if(6>=4,2,if(6>=1,1,0))); BloodhoundMarkBonus = floor((6+1)/2); BloodhoundSwiftTrackerActive = if(6>=2,1,0); BloodhoundBringEmBackAliveNonlethalNoPenalty = if(6>=3,1,0); BloodhoundCripplingStrikeActive = if(6>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Mark identity, tracking evidence, nonlethal weapon applicability and crippling-strike targets require actual target and pursuit context." },
+  { level = 7, name = "Bloodhound 7: Bloodhound Max Marks Count, Bloodhound Mark Bonus, Bloodhound Swift Tracker Active, Bloodhound Bring Em Back Alive Nonlethal No Penalty, Bloodhound Crippling Strike Active", summary = "Complete Adventurer p. 28, level 7: BloodhoundMaxMarksCount = if(7>=8,3,if(7>=4,2,if(7>=1,1,0))); BloodhoundMarkBonus = floor((7+1)/2); BloodhoundSwiftTrackerActive = if(7>=2,1,0); BloodhoundBringEmBackAliveNonlethalNoPenalty = if(7>=3,1,0); BloodhoundCripplingStrikeActive = if(7>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Mark identity, tracking evidence, nonlethal weapon applicability and crippling-strike targets require actual target and pursuit context." },
+  { level = 8, name = "Bloodhound 8: Bloodhound Max Marks Count, Bloodhound Mark Bonus, Bloodhound Swift Tracker Active, Bloodhound Bring Em Back Alive Nonlethal No Penalty, Bloodhound Crippling Strike Active", summary = "Complete Adventurer p. 28, level 8: BloodhoundMaxMarksCount = if(8>=8,3,if(8>=4,2,if(8>=1,1,0))); BloodhoundMarkBonus = floor((8+1)/2); BloodhoundSwiftTrackerActive = if(8>=2,1,0); BloodhoundBringEmBackAliveNonlethalNoPenalty = if(8>=3,1,0); BloodhoundCripplingStrikeActive = if(8>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Mark identity, tracking evidence, nonlethal weapon applicability and crippling-strike targets require actual target and pursuit context." },
+  { level = 9, name = "Bloodhound 9: Bloodhound Max Marks Count, Bloodhound Mark Bonus, Bloodhound Swift Tracker Active, Bloodhound Bring Em Back Alive Nonlethal No Penalty, Bloodhound Crippling Strike Active", summary = "Complete Adventurer p. 28, level 9: BloodhoundMaxMarksCount = if(9>=8,3,if(9>=4,2,if(9>=1,1,0))); BloodhoundMarkBonus = floor((9+1)/2); BloodhoundSwiftTrackerActive = if(9>=2,1,0); BloodhoundBringEmBackAliveNonlethalNoPenalty = if(9>=3,1,0); BloodhoundCripplingStrikeActive = if(9>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Mark identity, tracking evidence, nonlethal weapon applicability and crippling-strike targets require actual target and pursuit context." },
+  { level = 10, name = "Bloodhound 10: Bloodhound Max Marks Count, Bloodhound Mark Bonus, Bloodhound Swift Tracker Active, Bloodhound Bring Em Back Alive Nonlethal No Penalty, Bloodhound Crippling Strike Active", summary = "Complete Adventurer p. 28, level 10: BloodhoundMaxMarksCount = if(10>=8,3,if(10>=4,2,if(10>=1,1,0))); BloodhoundMarkBonus = floor((10+1)/2); BloodhoundSwiftTrackerActive = if(10>=2,1,0); BloodhoundBringEmBackAliveNonlethalNoPenalty = if(10>=3,1,0); BloodhoundCripplingStrikeActive = if(10>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Mark identity, tracking evidence, nonlethal weapon applicability and crippling-strike targets require actual target and pursuit context." },
 ]
 [classes.magic]
 proficiencies = [
@@ -135,6 +146,11 @@ proficiencies = [
 ]
 feature_values = [
   { at_level = 1, name = "Mark", values = { max_marks = "if(CLASSLEVEL>=8,3,if(CLASSLEVEL>=4,2,1))", skill_bonus = "CLASSLEVEL" }, classification = { kind = "extraordinary", source = "CAdv p.29" } },
+  { at_level = 1, name = "BloodhoundMaxMarksCount", values = { value = "if(CLASSLEVEL>=8,3,if(CLASSLEVEL>=4,2,if(CLASSLEVEL>=1,1,0)))" } },
+  { at_level = 1, name = "BloodhoundMarkBonus", values = { value = "floor((CLASSLEVEL+1)/2)" } },
+  { at_level = 1, name = "BloodhoundSwiftTrackerActive", values = { value = "if(CLASSLEVEL>=2,1,0)" } },
+  { at_level = 1, name = "BloodhoundBringEmBackAliveNonlethalNoPenalty", values = { value = "if(CLASSLEVEL>=3,1,0)" } },
+  { at_level = 1, name = "BloodhoundCripplingStrikeActive", values = { value = "if(CLASSLEVEL>=10,1,0)" } },
 ]
 
 [[classes]]
@@ -264,31 +280,43 @@ fortitude = "poor"
 reflex = "good"
 will = "poor"
 skill_points = 6
-class_skills = ["Appraise", "Balance", "Bluff", "Climb", "Craft", "Gather Information", "Intimidate", "Jump", "Listen", "Perform", "Profession", "Search", "Sense Motive", "Sleight of Hand", "Spot", "Swim", "Tumble", "Use Rope"]
+class_skills = ["Appraise", "Balance", "Bluff", "Climb", "Craft", "Gather Information", "Intimidate", "Jump", "Listen", "Perform", "Profession", "Search", "Sense Motive", "Sleight of Hand", "Spot", "Swim", "Tumble", "Use Rope", "TYPE.Craft", "Decipher Script", "Diplomacy", "Disguise", "Escape Artist", "Hide", "Knowledge (Geography)", "Knowledge (Local)", "Move Silently", "Open Lock", "TYPE.Perform", "TYPE.Profession", "Survival"]
 page = 39
 requirements = [
-  { alignment = { allowed = ["NG", "CG", "TN", "CN", "NE", "CE"] } },
   { total_bab = { min = 4 } },
-  { skill_ranks = { specs = [{ name = "Appraise", is_type = false, min_ranks = 8 }, { name = "Profession", is_type = false, min_ranks = 8 }, { name = "Swim", is_type = false, min_ranks = 4 }, { name = "Use Rope", is_type = false, min_ranks = 4 }], min_count = 4 } },
+  { skill_ranks = { specs = [{ name = "Appraise", is_type = false, min_ranks = 8 }, { name = "Balance", is_type = false, min_ranks = 4 }, { name = "Climb", is_type = false, min_ranks = 4 }, { name = "Swim", is_type = false, min_ranks = 4 }, { name = "Use Rope", is_type = false, min_ranks = 4 }], min_count = 5 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Quick Draw" }], excluded = [], min_count = 1 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Weapon Finesse" }], excluded = [], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Two-Weapon Fighting" }], excluded = [], min_count = 1 } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "DreadPirateSeamanshipBonus", expression = "floor((ClassLevel_dread_20pirate+2)/4)*2" }, source = { source = "cad_w12", rule_id = "35e:cad_w12:class:dread_pirate:dreadpirateseamanshipbonus", reason = "Complete Adventurer p. 39" } },
+  { phase = "class", action = { action = "define_variable", name = "DreadPirateFearsomeReputationBonus", expression = "floor((ClassLevel_dread_20pirate+1)/3)*2" }, source = { source = "cad_w12", rule_id = "35e:cad_w12:class:dread_pirate:dreadpiratefearsomereputationbonus", reason = "Complete Adventurer p. 39" } },
+  { phase = "class", action = { action = "define_variable", name = "DreadPirateAcrobaticChargeActive", expression = "if(ClassLevel_dread_20pirate>=4,1,0)" }, source = { source = "cad_w12", rule_id = "35e:cad_w12:class:dread_pirate:dreadpirateacrobaticchargeactive", reason = "Complete Adventurer p. 39" } },
+  { phase = "class", action = { action = "define_variable", name = "DreadPirateScourgeOfTheSeasActive", expression = "if(ClassLevel_dread_20pirate>=9,1,0)" }, source = { source = "cad_w12", rule_id = "35e:cad_w12:class:dread_pirate:dreadpiratescourgeoftheseasactive", reason = "Complete Adventurer p. 39" } },
+  { phase = "class", action = { action = "define_variable", name = "DreadPiratePirateKingLeadershipActive", expression = "if(ClassLevel_dread_20pirate>=10,1,0)" }, source = { source = "cad_w12", rule_id = "35e:cad_w12:class:dread_pirate:dreadpiratepiratekingleadershipactive", reason = "Complete Adventurer p. 39" } },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Proficient with all simple and martial weapons and light armor; must own a seaworthy ship worth >= 10,000 gp." },
-  { level = 1, name = "Seamanship +2 & Two-Weapon Fighting", summary = "+2 insight bonus (+4 at L5, +6 at L9) for self and crew on Profession (sailor) checks; gain Two-Weapon Fighting in light or no armor (or Improved Two-Weapon Fighting if already held)." },
-  { level = 2, name = "Fearsome Reputation +2", summary = "Choose Honorable (+2 Diplomacy, +4 at L6, +6 at L10) or Dishonorable (+2 Intimidate, +4 at L6, +6 at L10) reputation." },
-  { level = 3, name = "Rally the Crew +1 / Sneak Attack +1d6", summary = "Honorable: 1/day (+2/day L7) grant allies within 60 ft. +1 morale attack/damage for Cha mod + 3 rounds (+2 at L7). Dishonorable: +1d6 Sneak Attack (+2d6 at L7)." },
-  { level = 4, name = "Acrobatic Charge & Steady Stance", summary = "Charge across difficult terrain, decks, rigging, or allies; not flat-footed while balancing or climbing and add class level on Balance/Climb checks against ship motion." },
-  { level = 5, name = "Seamanship +4 & Luck of the Wind / Scourge of the Seas", summary = "Seamanship rises to +4. Honorable: 1/day grant self or ally within 30 ft. a reroll (+2 morale). Dishonorable: 1/day frightful presence (30 ft., Will DC 10 + class level + Cha mod, shaken 3d6 rounds)." },
-  { level = 6, name = "Fearsome Reputation +4", summary = "Reputation bonus rises to +4." },
-  { level = 7, name = "Rally the Crew +2 / Sneak Attack +2d6", summary = "Honorable: Rally the Crew rises to +2 morale (2/day). Dishonorable: prestige Sneak Attack rises to +2d6." },
-  { level = 8, name = "Skill Mastery", summary = "Take 10 under stress on 3 + Int mod skills chosen from Balance, Climb, Jump, Profession (sailor), Swim, Tumble, and Use Rope." },
-  { level = 9, name = "Seamanship +6 & Fight to the Death / Motivate the Scum", summary = "Seamanship +6. Honorable: 1/day grant allies within 30 ft. Diehard for Cha mod + 5 rounds. Dishonorable: deal 1d6 nonlethal strike to an ally to grant +4 morale attack/damage/Will for Cha mod rounds." },
-  { level = 10, name = "Fearsome Reputation +6 & Pirate King", summary = "Reputation +6; gain +2 Leadership score (or Leadership bonus feat if not held) for shipboard cohorts and crew." },
+  { level = 1, name = "Dread Pirate 1: Dread Pirate Seamanship Bonus, Dread Pirate Fearsome Reputation Bonus, Dread Pirate Acrobatic Charge Active, Dread Pirate Scourge Of The Seas Active, Dread Pirate Pirate King Leadership Active", summary = "Complete Adventurer p. 39, level 1: DreadPirateSeamanshipBonus = floor((1+2)/4)*2; DreadPirateFearsomeReputationBonus = floor((1+1)/3)*2; DreadPirateAcrobaticChargeActive = if(1>=4,1,0); DreadPirateScourgeOfTheSeasActive = if(1>=9,1,0); DreadPiratePirateKingLeadershipActive = if(1>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Ship ownership and crew reputation, acrobatic charges, fear targets and pirate leadership require actual campaign assets and encounter resolution." },
+  { level = 2, name = "Dread Pirate 2: Dread Pirate Seamanship Bonus, Dread Pirate Fearsome Reputation Bonus, Dread Pirate Acrobatic Charge Active, Dread Pirate Scourge Of The Seas Active, Dread Pirate Pirate King Leadership Active", summary = "Complete Adventurer p. 39, level 2: DreadPirateSeamanshipBonus = floor((2+2)/4)*2; DreadPirateFearsomeReputationBonus = floor((2+1)/3)*2; DreadPirateAcrobaticChargeActive = if(2>=4,1,0); DreadPirateScourgeOfTheSeasActive = if(2>=9,1,0); DreadPiratePirateKingLeadershipActive = if(2>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Ship ownership and crew reputation, acrobatic charges, fear targets and pirate leadership require actual campaign assets and encounter resolution." },
+  { level = 3, name = "Dread Pirate 3: Dread Pirate Seamanship Bonus, Dread Pirate Fearsome Reputation Bonus, Dread Pirate Acrobatic Charge Active, Dread Pirate Scourge Of The Seas Active, Dread Pirate Pirate King Leadership Active", summary = "Complete Adventurer p. 39, level 3: DreadPirateSeamanshipBonus = floor((3+2)/4)*2; DreadPirateFearsomeReputationBonus = floor((3+1)/3)*2; DreadPirateAcrobaticChargeActive = if(3>=4,1,0); DreadPirateScourgeOfTheSeasActive = if(3>=9,1,0); DreadPiratePirateKingLeadershipActive = if(3>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Ship ownership and crew reputation, acrobatic charges, fear targets and pirate leadership require actual campaign assets and encounter resolution." },
+  { level = 4, name = "Dread Pirate 4: Dread Pirate Seamanship Bonus, Dread Pirate Fearsome Reputation Bonus, Dread Pirate Acrobatic Charge Active, Dread Pirate Scourge Of The Seas Active, Dread Pirate Pirate King Leadership Active", summary = "Complete Adventurer p. 39, level 4: DreadPirateSeamanshipBonus = floor((4+2)/4)*2; DreadPirateFearsomeReputationBonus = floor((4+1)/3)*2; DreadPirateAcrobaticChargeActive = if(4>=4,1,0); DreadPirateScourgeOfTheSeasActive = if(4>=9,1,0); DreadPiratePirateKingLeadershipActive = if(4>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Ship ownership and crew reputation, acrobatic charges, fear targets and pirate leadership require actual campaign assets and encounter resolution." },
+  { level = 5, name = "Dread Pirate 5: Dread Pirate Seamanship Bonus, Dread Pirate Fearsome Reputation Bonus, Dread Pirate Acrobatic Charge Active, Dread Pirate Scourge Of The Seas Active, Dread Pirate Pirate King Leadership Active", summary = "Complete Adventurer p. 39, level 5: DreadPirateSeamanshipBonus = floor((5+2)/4)*2; DreadPirateFearsomeReputationBonus = floor((5+1)/3)*2; DreadPirateAcrobaticChargeActive = if(5>=4,1,0); DreadPirateScourgeOfTheSeasActive = if(5>=9,1,0); DreadPiratePirateKingLeadershipActive = if(5>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Ship ownership and crew reputation, acrobatic charges, fear targets and pirate leadership require actual campaign assets and encounter resolution." },
+  { level = 6, name = "Dread Pirate 6: Dread Pirate Seamanship Bonus, Dread Pirate Fearsome Reputation Bonus, Dread Pirate Acrobatic Charge Active, Dread Pirate Scourge Of The Seas Active, Dread Pirate Pirate King Leadership Active", summary = "Complete Adventurer p. 39, level 6: DreadPirateSeamanshipBonus = floor((6+2)/4)*2; DreadPirateFearsomeReputationBonus = floor((6+1)/3)*2; DreadPirateAcrobaticChargeActive = if(6>=4,1,0); DreadPirateScourgeOfTheSeasActive = if(6>=9,1,0); DreadPiratePirateKingLeadershipActive = if(6>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Ship ownership and crew reputation, acrobatic charges, fear targets and pirate leadership require actual campaign assets and encounter resolution." },
+  { level = 7, name = "Dread Pirate 7: Dread Pirate Seamanship Bonus, Dread Pirate Fearsome Reputation Bonus, Dread Pirate Acrobatic Charge Active, Dread Pirate Scourge Of The Seas Active, Dread Pirate Pirate King Leadership Active", summary = "Complete Adventurer p. 39, level 7: DreadPirateSeamanshipBonus = floor((7+2)/4)*2; DreadPirateFearsomeReputationBonus = floor((7+1)/3)*2; DreadPirateAcrobaticChargeActive = if(7>=4,1,0); DreadPirateScourgeOfTheSeasActive = if(7>=9,1,0); DreadPiratePirateKingLeadershipActive = if(7>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Ship ownership and crew reputation, acrobatic charges, fear targets and pirate leadership require actual campaign assets and encounter resolution." },
+  { level = 8, name = "Dread Pirate 8: Dread Pirate Seamanship Bonus, Dread Pirate Fearsome Reputation Bonus, Dread Pirate Acrobatic Charge Active, Dread Pirate Scourge Of The Seas Active, Dread Pirate Pirate King Leadership Active", summary = "Complete Adventurer p. 39, level 8: DreadPirateSeamanshipBonus = floor((8+2)/4)*2; DreadPirateFearsomeReputationBonus = floor((8+1)/3)*2; DreadPirateAcrobaticChargeActive = if(8>=4,1,0); DreadPirateScourgeOfTheSeasActive = if(8>=9,1,0); DreadPiratePirateKingLeadershipActive = if(8>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Ship ownership and crew reputation, acrobatic charges, fear targets and pirate leadership require actual campaign assets and encounter resolution." },
+  { level = 9, name = "Dread Pirate 9: Dread Pirate Seamanship Bonus, Dread Pirate Fearsome Reputation Bonus, Dread Pirate Acrobatic Charge Active, Dread Pirate Scourge Of The Seas Active, Dread Pirate Pirate King Leadership Active", summary = "Complete Adventurer p. 39, level 9: DreadPirateSeamanshipBonus = floor((9+2)/4)*2; DreadPirateFearsomeReputationBonus = floor((9+1)/3)*2; DreadPirateAcrobaticChargeActive = if(9>=4,1,0); DreadPirateScourgeOfTheSeasActive = if(9>=9,1,0); DreadPiratePirateKingLeadershipActive = if(9>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Ship ownership and crew reputation, acrobatic charges, fear targets and pirate leadership require actual campaign assets and encounter resolution." },
+  { level = 10, name = "Dread Pirate 10: Dread Pirate Seamanship Bonus, Dread Pirate Fearsome Reputation Bonus, Dread Pirate Acrobatic Charge Active, Dread Pirate Scourge Of The Seas Active, Dread Pirate Pirate King Leadership Active", summary = "Complete Adventurer p. 39, level 10: DreadPirateSeamanshipBonus = floor((10+2)/4)*2; DreadPirateFearsomeReputationBonus = floor((10+1)/3)*2; DreadPirateAcrobaticChargeActive = if(10>=4,1,0); DreadPirateScourgeOfTheSeasActive = if(10>=9,1,0); DreadPiratePirateKingLeadershipActive = if(10>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Ship ownership and crew reputation, acrobatic charges, fear targets and pirate leadership require actual campaign assets and encounter resolution." },
 ]
 [classes.magic]
 proficiencies = [
   { level = 1, weapon_groups = ["Simple", "Martial"], weapons = [], armor = ["light"], shields = [] },
+]
+feature_values = [
+  { at_level = 1, name = "DreadPirateSeamanshipBonus", values = { value = "floor((CLASSLEVEL+2)/4)*2" } },
+  { at_level = 1, name = "DreadPirateFearsomeReputationBonus", values = { value = "floor((CLASSLEVEL+1)/3)*2" } },
+  { at_level = 1, name = "DreadPirateAcrobaticChargeActive", values = { value = "if(CLASSLEVEL>=4,1,0)" } },
+  { at_level = 1, name = "DreadPirateScourgeOfTheSeasActive", values = { value = "if(CLASSLEVEL>=9,1,0)" } },
+  { at_level = 1, name = "DreadPiratePirateKingLeadershipActive", values = { value = "if(CLASSLEVEL>=10,1,0)" } },
 ]
 
 [[classes]]
@@ -343,33 +371,43 @@ fortitude = "poor"
 reflex = "poor"
 will = "good"
 skill_points = 8
-class_skills = ["Appraise", "Balance", "Bluff", "Climb", "Concentration", "Craft", "Decipher Script", "Diplomacy", "Disable Device", "Disguise", "Escape Artist", "Forgery", "Gather Information", "Handle Animal", "Heal", "Hide", "Intimidate", "Jump", "Knowledge", "Listen", "Move Silently", "Open Lock", "Perform", "Profession", "Ride", "Search", "Sense Motive", "Sleight of Hand", "Speak Language", "Spellcraft", "Spot", "Survival", "Swim", "Tumble", "Use Magic Device", "Use Rope"]
+class_skills = ["Appraise", "Balance", "Bluff", "Climb", "Concentration", "Craft", "Decipher Script", "Diplomacy", "Disable Device", "Disguise", "Escape Artist", "Forgery", "Gather Information", "Handle Animal", "Heal", "Hide", "Intimidate", "Jump", "Knowledge", "Listen", "Move Silently", "Open Lock", "Perform", "Profession", "Ride", "Search", "Sense Motive", "Sleight of Hand", "Speak Language", "Spellcraft", "Spot", "Survival", "Swim", "Tumble", "Use Magic Device", "Use Rope", "TYPE.Craft", "TYPE.Knowledge", "TYPE.Perform", "TYPE.Profession"]
 page = 44
 requirements = [
   { skill_ranks = { specs = [{ name = "Diplomacy", is_type = false, min_ranks = 6 }], min_count = 1 } },
-  { any = [
-    { character_level = { min = 10 } },
-    { skill_ranks = { specs = [{ name = "Craft", is_type = true, min_ranks = 13 }], min_count = 1 } },
-  ] },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Skill Focus" }], excluded = [], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "ALL", is_type = true, min_ranks = 13 }], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Skill Focus (Hide)" }], excluded = [], min_count = 1 } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "ExemplarSkillArtistryCount", expression = "floor((ClassLevel_exemplar+2)/3)" }, source = { source = "cad_w10", rule_id = "35e:cad_w10:class:exemplar:exemplarskillartistrycount", reason = "Complete Adventurer p. 44" } },
+  { phase = "class", action = { action = "define_variable", name = "ExemplarSkillMasteryCount", expression = "ClassLevel_exemplar" }, source = { source = "cad_w10", rule_id = "35e:cad_w10:class:exemplar:exemplarskillmasterycount", reason = "Complete Adventurer p. 44" } },
+  { phase = "class", action = { action = "define_variable", name = "ExemplarLendTalentShareBonus", expression = "if(ClassLevel_exemplar>=8,4,if(ClassLevel_exemplar>=2,2,0))" }, source = { source = "cad_w10", rule_id = "35e:cad_w10:class:exemplar:exemplarlendtalentsharebonus", reason = "Complete Adventurer p. 44" } },
+  { phase = "class", action = { action = "define_variable", name = "ExemplarBonusFeats", expression = "floor(ClassLevel_exemplar/3)" }, source = { source = "cad_w10", rule_id = "35e:cad_w10:class:exemplar:exemplarbonusfeats", reason = "Complete Adventurer p. 44" } },
+  { phase = "class", action = { action = "define_variable", name = "ExemplarIntellectualAgilityBonus", expression = "if(ClassLevel_exemplar>=5,1,0)" }, source = { source = "cad_w10", rule_id = "35e:cad_w10:class:exemplar:exemplarintellectualagilitybonus", reason = "Complete Adventurer p. 44" } },
 ]
 feat_pools = [
   { id = "exemplar_bonus", name = "Exemplar Bonus Feat", levels = [3, 6, 9], allowed_types = ["General", "Fighter"], allowed_feats = ["Acrobatic", "Agile", "Alertness", "Animal Affinity", "Athletic", "Blind-Fight", "Combat Casting", "Combat Expertise", "Deceitful", "Deft Hands", "Diligent", "Improved Initiative", "Improved Swimming", "Investigator", "Magical Aptitude", "Negotiator", "Nimble Fingers", "Open Minded", "Persuasive", "Self-Sufficient", "Skill Focus", "Stealthy", "Track", "Versatile Performer"] },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no new weapon or armor proficiencies; all skills are class skills (entry requires Diplomacy 6 ranks and any skill 13 ranks)." },
-  { level = 1, name = "Skill Artistry (1st) & Skill Mastery", summary = "Choose one skill with >= 13 ranks to gain +4 competence bonus (additional skills at L4, L7, L10); take 10 under stress on (1 + class level + Int mod) skills." },
-  { level = 2, name = "Lend Talent (Half)", summary = "Accept an even penalty on a Skill Artistry skill to grant half that amount as a competence bonus to allies within 30 ft." },
-  { level = 3, name = "Bonus Feat (1st)", summary = "Select a bonus feat from the Exemplar bonus feat list." },
-  { level = 4, name = "Skill Artistry (2nd) & Sustaining Presence", summary = "Second Skill Artistry skill (+4 competence); add positive Cha bonus to Concentration checks and Fortitude saves." },
-  { level = 5, name = "Persuasive Performance", summary = "Substitute a check with any Skill Artistry skill in place of a Diplomacy check to influence NPC attitudes who observe the demonstration." },
-  { level = 6, name = "Bonus Feat (2nd)", summary = "Second Exemplar bonus feat." },
-  { level = 7, name = "Lend Talent (Full) & Skill Artistry (3rd)", summary = "Lend Talent grants allies the full penalty accepted as a competence bonus; third Skill Artistry skill." },
-  { level = 8, name = "Intellectual Agility", summary = "Add positive Int bonus to initiative checks and Reflex saves." },
-  { level = 9, name = "Bonus Feat (3rd)", summary = "Third Exemplar bonus feat." },
-  { level = 10, name = "Perfect Self & Skill Artistry (4th)", summary = "Creature type becomes Outsider (native); fourth Skill Artistry skill." },
+  { level = 1, name = "Exemplar 1: Exemplar Skill Artistry Count, Exemplar Skill Mastery Count, Exemplar Lend Talent Share Bonus, Exemplar Bonus Feats, Exemplar Intellectual Agility Bonus", summary = "Complete Adventurer p. 44, level 1: ExemplarSkillArtistryCount = floor((1+2)/3); ExemplarSkillMasteryCount = 1; ExemplarLendTalentShareBonus = if(1>=8,4,if(1>=2,2,0)); ExemplarBonusFeats = floor(1/3); ExemplarIntellectualAgilityBonus = if(1>=5,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Any registered skill may supply thirteen ranks while the requested Hide focus remains required; artistry and mastery selections, lent talent recipients, bonus feat choices and intellectual agility require explicit choices and encounter context." },
+  { level = 2, name = "Exemplar 2: Exemplar Skill Artistry Count, Exemplar Skill Mastery Count, Exemplar Lend Talent Share Bonus, Exemplar Bonus Feats, Exemplar Intellectual Agility Bonus", summary = "Complete Adventurer p. 44, level 2: ExemplarSkillArtistryCount = floor((2+2)/3); ExemplarSkillMasteryCount = 2; ExemplarLendTalentShareBonus = if(2>=8,4,if(2>=2,2,0)); ExemplarBonusFeats = floor(2/3); ExemplarIntellectualAgilityBonus = if(2>=5,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Any registered skill may supply thirteen ranks while the requested Hide focus remains required; artistry and mastery selections, lent talent recipients, bonus feat choices and intellectual agility require explicit choices and encounter context." },
+  { level = 3, name = "Exemplar 3: Exemplar Skill Artistry Count, Exemplar Skill Mastery Count, Exemplar Lend Talent Share Bonus, Exemplar Bonus Feats, Exemplar Intellectual Agility Bonus", summary = "Complete Adventurer p. 44, level 3: ExemplarSkillArtistryCount = floor((3+2)/3); ExemplarSkillMasteryCount = 3; ExemplarLendTalentShareBonus = if(3>=8,4,if(3>=2,2,0)); ExemplarBonusFeats = floor(3/3); ExemplarIntellectualAgilityBonus = if(3>=5,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Any registered skill may supply thirteen ranks while the requested Hide focus remains required; artistry and mastery selections, lent talent recipients, bonus feat choices and intellectual agility require explicit choices and encounter context." },
+  { level = 4, name = "Exemplar 4: Exemplar Skill Artistry Count, Exemplar Skill Mastery Count, Exemplar Lend Talent Share Bonus, Exemplar Bonus Feats, Exemplar Intellectual Agility Bonus", summary = "Complete Adventurer p. 44, level 4: ExemplarSkillArtistryCount = floor((4+2)/3); ExemplarSkillMasteryCount = 4; ExemplarLendTalentShareBonus = if(4>=8,4,if(4>=2,2,0)); ExemplarBonusFeats = floor(4/3); ExemplarIntellectualAgilityBonus = if(4>=5,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Any registered skill may supply thirteen ranks while the requested Hide focus remains required; artistry and mastery selections, lent talent recipients, bonus feat choices and intellectual agility require explicit choices and encounter context." },
+  { level = 5, name = "Exemplar 5: Exemplar Skill Artistry Count, Exemplar Skill Mastery Count, Exemplar Lend Talent Share Bonus, Exemplar Bonus Feats, Exemplar Intellectual Agility Bonus", summary = "Complete Adventurer p. 44, level 5: ExemplarSkillArtistryCount = floor((5+2)/3); ExemplarSkillMasteryCount = 5; ExemplarLendTalentShareBonus = if(5>=8,4,if(5>=2,2,0)); ExemplarBonusFeats = floor(5/3); ExemplarIntellectualAgilityBonus = if(5>=5,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Any registered skill may supply thirteen ranks while the requested Hide focus remains required; artistry and mastery selections, lent talent recipients, bonus feat choices and intellectual agility require explicit choices and encounter context." },
+  { level = 6, name = "Exemplar 6: Exemplar Skill Artistry Count, Exemplar Skill Mastery Count, Exemplar Lend Talent Share Bonus, Exemplar Bonus Feats, Exemplar Intellectual Agility Bonus", summary = "Complete Adventurer p. 44, level 6: ExemplarSkillArtistryCount = floor((6+2)/3); ExemplarSkillMasteryCount = 6; ExemplarLendTalentShareBonus = if(6>=8,4,if(6>=2,2,0)); ExemplarBonusFeats = floor(6/3); ExemplarIntellectualAgilityBonus = if(6>=5,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Any registered skill may supply thirteen ranks while the requested Hide focus remains required; artistry and mastery selections, lent talent recipients, bonus feat choices and intellectual agility require explicit choices and encounter context." },
+  { level = 7, name = "Exemplar 7: Exemplar Skill Artistry Count, Exemplar Skill Mastery Count, Exemplar Lend Talent Share Bonus, Exemplar Bonus Feats, Exemplar Intellectual Agility Bonus", summary = "Complete Adventurer p. 44, level 7: ExemplarSkillArtistryCount = floor((7+2)/3); ExemplarSkillMasteryCount = 7; ExemplarLendTalentShareBonus = if(7>=8,4,if(7>=2,2,0)); ExemplarBonusFeats = floor(7/3); ExemplarIntellectualAgilityBonus = if(7>=5,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Any registered skill may supply thirteen ranks while the requested Hide focus remains required; artistry and mastery selections, lent talent recipients, bonus feat choices and intellectual agility require explicit choices and encounter context." },
+  { level = 8, name = "Exemplar 8: Exemplar Skill Artistry Count, Exemplar Skill Mastery Count, Exemplar Lend Talent Share Bonus, Exemplar Bonus Feats, Exemplar Intellectual Agility Bonus", summary = "Complete Adventurer p. 44, level 8: ExemplarSkillArtistryCount = floor((8+2)/3); ExemplarSkillMasteryCount = 8; ExemplarLendTalentShareBonus = if(8>=8,4,if(8>=2,2,0)); ExemplarBonusFeats = floor(8/3); ExemplarIntellectualAgilityBonus = if(8>=5,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Any registered skill may supply thirteen ranks while the requested Hide focus remains required; artistry and mastery selections, lent talent recipients, bonus feat choices and intellectual agility require explicit choices and encounter context." },
+  { level = 9, name = "Exemplar 9: Exemplar Skill Artistry Count, Exemplar Skill Mastery Count, Exemplar Lend Talent Share Bonus, Exemplar Bonus Feats, Exemplar Intellectual Agility Bonus", summary = "Complete Adventurer p. 44, level 9: ExemplarSkillArtistryCount = floor((9+2)/3); ExemplarSkillMasteryCount = 9; ExemplarLendTalentShareBonus = if(9>=8,4,if(9>=2,2,0)); ExemplarBonusFeats = floor(9/3); ExemplarIntellectualAgilityBonus = if(9>=5,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Any registered skill may supply thirteen ranks while the requested Hide focus remains required; artistry and mastery selections, lent talent recipients, bonus feat choices and intellectual agility require explicit choices and encounter context." },
+  { level = 10, name = "Exemplar 10: Exemplar Skill Artistry Count, Exemplar Skill Mastery Count, Exemplar Lend Talent Share Bonus, Exemplar Bonus Feats, Exemplar Intellectual Agility Bonus", summary = "Complete Adventurer p. 44, level 10: ExemplarSkillArtistryCount = floor((10+2)/3); ExemplarSkillMasteryCount = 10; ExemplarLendTalentShareBonus = if(10>=8,4,if(10>=2,2,0)); ExemplarBonusFeats = floor(10/3); ExemplarIntellectualAgilityBonus = if(10>=5,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Any registered skill may supply thirteen ranks while the requested Hide focus remains required; artistry and mastery selections, lent talent recipients, bonus feat choices and intellectual agility require explicit choices and encounter context." },
 ]
 [classes.magic]
+feature_values = [
+  { at_level = 1, name = "ExemplarSkillArtistryCount", values = { value = "floor((CLASSLEVEL+2)/3)" } },
+  { at_level = 1, name = "ExemplarSkillMasteryCount", values = { value = "CLASSLEVEL" } },
+  { at_level = 1, name = "ExemplarLendTalentShareBonus", values = { value = "if(CLASSLEVEL>=8,4,if(CLASSLEVEL>=2,2,0))" } },
+  { at_level = 1, name = "ExemplarBonusFeats", values = { value = "floor(CLASSLEVEL/3)" } },
+  { at_level = 1, name = "ExemplarIntellectualAgilityBonus", values = { value = "if(CLASSLEVEL>=5,1,0)" } },
+]
 
 [[classes]]
 id = "Fochlucan Lyrist"
@@ -384,22 +422,15 @@ fortitude = "poor"
 reflex = "good"
 will = "good"
 skill_points = 6
-class_skills = ["Appraise", "Bluff", "Concentration", "Craft", "Decipher Script", "Diplomacy", "Disguise", "Gather Information", "Handle Animal", "Heal", "Hide", "Knowledge", "Listen", "Move Silently", "Perform", "Profession", "Ride", "Sense Motive", "Sleight of Hand", "Speak Language", "Spellcraft", "Survival", "Swim", "Use Magic Device"]
+class_skills = ["Appraise", "Bluff", "Concentration", "Craft", "Decipher Script", "Diplomacy", "Disguise", "Gather Information", "Handle Animal", "Heal", "Hide", "Knowledge", "Listen", "Move Silently", "Perform", "Profession", "Ride", "Sense Motive", "Sleight of Hand", "Speak Language", "Spellcraft", "Survival", "Swim", "Use Magic Device", "TYPE.Craft", "TYPE.Knowledge", "TYPE.Perform", "TYPE.Profession"]
 page = 47
 requirements = [
-  { alignment = { allowed = ["NG", "TN", "CN", "NE"] } },
-  { language = { names = ["Druidic"] } },
-  { skill_ranks = { specs = [{ name = "Decipher Script", is_type = false, min_ranks = 7 }, { name = "Diplomacy", is_type = false, min_ranks = 7 }, { name = "Gather Information", is_type = false, min_ranks = 7 }, { name = "Knowledge (Nature)", is_type = false, min_ranks = 7 }, { name = "Perform (String Instruments)", is_type = false, min_ranks = 13 }, { name = "Sleight of Hand", is_type = false, min_ranks = 7 }], min_count = 6 } },
-  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 1 }], count = 1 } },
-  { spell_type = { specs = [{ spell_type = "Divine", min_level = 1 }], count = 1 } },
-  { any = [
-    { special_ability = { prefixes = ["Bardic Knowledge", "Lore"], min_count = 1 } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Bard", min_level = 1 } }], min_count = 1 } },
-  ] },
-  { any = [
-    { special_ability = { prefixes = ["Evasion"], min_count = 1 } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Rogue", min_level = 2 } }, { kind = "class", value = { class_id = "Monk", min_level = 2 } }, { kind = "class", value = { class_id = "Scout", min_level = 5 } }, { kind = "class", value = { class_id = "Ranger", min_level = 9 } }], min_count = 1 } },
-  ] },
+  { skill_ranks = { specs = [{ name = "Decipher Script", is_type = false, min_ranks = 7 }, { name = "Diplomacy", is_type = false, min_ranks = 7 }, { name = "Gather Information", is_type = false, min_ranks = 7 }, { name = "Knowledge (Nature)", is_type = false, min_ranks = 7 }, { name = "Sleight of Hand", is_type = false, min_ranks = 7 }], min_count = 5 } },
+  { skill_ranks = { specs = [{ name = "Perform (String Instruments)", is_type = false, min_ranks = 13 }, { name = "Perform (Sing)", is_type = false, min_ranks = 13 }], min_count = 1 } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "FochlucanLyristBardicMusicAdvance", expression = "ClassLevel_fochlucan_20lyrist" }, source = { source = "fochlucan_lyrist_w6", rule_id = "35e:fochlucan_lyrist_w6:class:fochlucan_lyrist:fochlucanlyristbardicmusicadvance", reason = "Fochlucan Lyrist p. 47: FochlucanLyristBardicMusicAdvance" } },
+  { phase = "class", action = { action = "define_variable", name = "FochlucanUnboundActive", expression = "1" }, source = { source = "fochlucan_lyrist_w6", rule_id = "35e:fochlucan_lyrist_w6:class:fochlucan_lyrist:fochlucanunboundactive", reason = "Fochlucan Lyrist p. 47: FochlucanUnboundActive" } },
 ]
 advancement = [
   { level = 1, scope = "arcane" },
@@ -424,11 +455,22 @@ advancement = [
   { level = 10, scope = "divine" },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no new weapon or armor proficiencies." },
-  { level = 1, name = "Spells per Day/Spells Known (+1 Arcane & +1 Divine)", summary = "Advances spells per day, spells known, and caster level in BOTH an existing arcane and an existing divine spellcasting class at every level 1–10." },
-  { level = 1, name = "Bardic Knowledge, Bardic Music & Unbound", summary = "Class levels stack with Bard levels for Bardic Knowledge and Bardic Music uses/unlocks; Druid metal-armor oath is relaxed to permit wearing light metal armor without losing Druid spells/abilities, and incurs no multiclass XP penalty." },
+  { level = 1, name = "Unbound; bardic-music advancement / +1 arcane and divine", summary = "Complete Adventurer p. 47, class level 1: Unbound; bardic-music advancement; FochlucanLyristBardicMusicAdvance = 1; FochlucanUnboundActive = 1 ; advances the selected arcane and divine track(s).", qualification = "partial", execution = "partial", note = "Boundary: Evasion, Druidic language and bardic-music entry require explicit evidence, and simultaneous casting progression must name both acquired tracks." },
+  { level = 2, name = "Continuing Fochlucan Lyrist features / +1 arcane and divine", summary = "Complete Adventurer p. 47, class level 2: Continuing Fochlucan Lyrist features; FochlucanLyristBardicMusicAdvance = 2; FochlucanUnboundActive = 1 ; advances the selected arcane and divine track(s).", qualification = "partial", execution = "partial", note = "Boundary: Evasion, Druidic language and bardic-music entry require explicit evidence, and simultaneous casting progression must name both acquired tracks." },
+  { level = 3, name = "Continuing Fochlucan Lyrist features / +1 arcane and divine", summary = "Complete Adventurer p. 47, class level 3: Continuing Fochlucan Lyrist features; FochlucanLyristBardicMusicAdvance = 3; FochlucanUnboundActive = 1 ; advances the selected arcane and divine track(s).", qualification = "partial", execution = "partial", note = "Boundary: Evasion, Druidic language and bardic-music entry require explicit evidence, and simultaneous casting progression must name both acquired tracks." },
+  { level = 4, name = "Continuing Fochlucan Lyrist features / +1 arcane and divine", summary = "Complete Adventurer p. 47, class level 4: Continuing Fochlucan Lyrist features; FochlucanLyristBardicMusicAdvance = 4; FochlucanUnboundActive = 1 ; advances the selected arcane and divine track(s).", qualification = "partial", execution = "partial", note = "Boundary: Evasion, Druidic language and bardic-music entry require explicit evidence, and simultaneous casting progression must name both acquired tracks." },
+  { level = 5, name = "Continuing Fochlucan Lyrist features / +1 arcane and divine", summary = "Complete Adventurer p. 47, class level 5: Continuing Fochlucan Lyrist features; FochlucanLyristBardicMusicAdvance = 5; FochlucanUnboundActive = 1 ; advances the selected arcane and divine track(s).", qualification = "partial", execution = "partial", note = "Boundary: Evasion, Druidic language and bardic-music entry require explicit evidence, and simultaneous casting progression must name both acquired tracks." },
+  { level = 6, name = "Continuing Fochlucan Lyrist features / +1 arcane and divine", summary = "Complete Adventurer p. 47, class level 6: Continuing Fochlucan Lyrist features; FochlucanLyristBardicMusicAdvance = 6; FochlucanUnboundActive = 1 ; advances the selected arcane and divine track(s).", qualification = "partial", execution = "partial", note = "Boundary: Evasion, Druidic language and bardic-music entry require explicit evidence, and simultaneous casting progression must name both acquired tracks." },
+  { level = 7, name = "Continuing Fochlucan Lyrist features / +1 arcane and divine", summary = "Complete Adventurer p. 47, class level 7: Continuing Fochlucan Lyrist features; FochlucanLyristBardicMusicAdvance = 7; FochlucanUnboundActive = 1 ; advances the selected arcane and divine track(s).", qualification = "partial", execution = "partial", note = "Boundary: Evasion, Druidic language and bardic-music entry require explicit evidence, and simultaneous casting progression must name both acquired tracks." },
+  { level = 8, name = "Continuing Fochlucan Lyrist features / +1 arcane and divine", summary = "Complete Adventurer p. 47, class level 8: Continuing Fochlucan Lyrist features; FochlucanLyristBardicMusicAdvance = 8; FochlucanUnboundActive = 1 ; advances the selected arcane and divine track(s).", qualification = "partial", execution = "partial", note = "Boundary: Evasion, Druidic language and bardic-music entry require explicit evidence, and simultaneous casting progression must name both acquired tracks." },
+  { level = 9, name = "Continuing Fochlucan Lyrist features / +1 arcane and divine", summary = "Complete Adventurer p. 47, class level 9: Continuing Fochlucan Lyrist features; FochlucanLyristBardicMusicAdvance = 9; FochlucanUnboundActive = 1 ; advances the selected arcane and divine track(s).", qualification = "partial", execution = "partial", note = "Boundary: Evasion, Druidic language and bardic-music entry require explicit evidence, and simultaneous casting progression must name both acquired tracks." },
+  { level = 10, name = "Continuing Fochlucan Lyrist features / +1 arcane and divine", summary = "Complete Adventurer p. 47, class level 10: Continuing Fochlucan Lyrist features; FochlucanLyristBardicMusicAdvance = 10; FochlucanUnboundActive = 1 ; advances the selected arcane and divine track(s).", qualification = "partial", execution = "partial", note = "Boundary: Evasion, Druidic language and bardic-music entry require explicit evidence, and simultaneous casting progression must name both acquired tracks." },
 ]
 [classes.magic]
+feature_values = [
+  { at_level = 1, name = "FochlucanLyristBardicMusicAdvance", values = { value = "CLASSLEVEL" } },
+  { at_level = 1, name = "FochlucanUnboundActive", values = { value = "1" } },
+]
 
 [[classes]]
 id = "Ghost-Faced Killer"
@@ -570,32 +612,32 @@ fortitude = "good"
 reflex = "good"
 will = "poor"
 skill_points = 4
-class_skills = ["Climb", "Concentration", "Craft", "Diplomacy", "Disguise", "Handle Animal", "Hide", "Jump", "Knowledge (Nature)", "Listen", "Spot", "Survival", "Swim"]
+class_skills = ["Climb", "Concentration", "Craft", "Diplomacy", "Disguise", "Handle Animal", "Hide", "Jump", "Knowledge (Nature)", "Listen", "Spot", "Survival", "Swim", "TYPE.Craft"]
 page = 58
 requirements = [
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Alertness" }], excluded = [], min_count = 1 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Endurance" }], excluded = [], min_count = 1 } },
-  { any = [
-    { special_ability = { prefixes = ["Wild Shape"], min_count = 1 } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Druid", min_level = 5 } }], min_count = 1 } },
-  ] },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "MasterOfManyFormsWildShapeUses", expression = "ClassLevel_master_20of_20many_20forms" }, source = { source = "cad_minmax", rule_id = "35e:cad_minmax:master_of_many_forms:masterofmanyformswildshapeuses", reason = "Additional daily Wild Shape uses from Master of Many Forms" } },
+  { phase = "class", action = { action = "define_variable", name = "ExtraordinaryWildShape", expression = "if(ClassLevel_master_20of_20many_20forms>=7,1,0)" }, source = { source = "cad_minmax", rule_id = "35e:cad_minmax:master_of_many_forms:extraordinarywildshape", reason = "Extraordinary Wild Shape grants Ex qualities of assumed form" } },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no new weapon or armor proficiencies." },
-  { level = 1, name = "Improved Wild Shape (Humanoid, +1/day/lvl) & Shifter's Speech", summary = "Errata 2005-08: class levels stack with Wild Shape class levels for max form HD and duration, plus +1 Wild Shape use/day per class level; assume Humanoid forms and speak intelligibly in any Wild Shape form." },
-  { level = 2, name = "Improved Wild Shape (Giant, Large)", summary = "Assume Giant forms and Large size forms." },
-  { level = 3, name = "Fast Wild Shape & Improved Wild Shape (Monstrous Humanoid)", summary = "Use Wild Shape as a move action; assume Monstrous Humanoid forms." },
-  { level = 4, name = "Improved Wild Shape (Fey, Tiny)", summary = "Assume Fey forms and Tiny size forms." },
-  { level = 5, name = "Improved Wild Shape (Vermin)", summary = "Assume Vermin forms." },
-  { level = 6, name = "Improved Wild Shape (Aberration, Huge)", summary = "Assume Aberration forms and Huge size forms." },
-  { level = 7, name = "Extraordinary Wild Shape & Improved Wild Shape (Plant)", summary = "Gain all extraordinary special qualities of assumed Wild Shape forms; assume Plant forms." },
-  { level = 8, name = "Improved Wild Shape (Ooze, Diminutive)", summary = "Assume Ooze forms and Diminutive size forms." },
-  { level = 9, name = "Improved Wild Shape (Elemental)", summary = "Assume Elemental forms." },
-  { level = 10, name = "Evershifting Form & Improved Wild Shape (Dragon, Gargantuan)", summary = "Gain Shapechanger subtype, immunity to transmutation unless willing, and no aging penalties; assume Dragon forms and Gargantuan size forms." },
+  { level = 1, name = "Shifter's Speech, Improved Wild Shape (Humanoid)", summary = "Speak normally in any Wild Shape form; Wild Shape into Humanoids (+1 use/day).", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 2, name = "Improved Wild Shape (Giant, Large)", summary = "Wild Shape into Giants and Large forms (+2 uses/day).", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 3, name = "Fast Wild Shape, Improved Wild Shape (Monstrous Humanoid)", summary = "Wild Shape as a move action; assume Monstrous Humanoid forms (+3 uses/day).", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 4, name = "Improved Wild Shape (Fey, Tiny)", summary = "Wild Shape into Fey and Tiny forms (+4 uses/day).", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 5, name = "Improved Wild Shape (Vermin)", summary = "Wild Shape into Vermin forms (+5 uses/day).", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 6, name = "Improved Wild Shape (Aberration, Huge)", summary = "Wild Shape into Aberration and Huge forms (+6 uses/day).", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 7, name = "Extraordinary Wild Shape, Improved Wild Shape (Plant)", summary = "Gain all Extraordinary (Ex) special qualities of any assumed Wild Shape form; assume Plant forms (+7 uses/day).", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 8, name = "Improved Wild Shape (Ooze, Diminutive)", summary = "Wild Shape into Ooze and Diminutive forms (+8 uses/day).", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 9, name = "Improved Wild Shape (Elemental)", summary = "Wild Shape into Elemental forms (+9 uses/day).", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 10, name = "Evershifting Form, Improved Wild Shape (Dragon, Gargantuan)", summary = "Gain Shapechanger subtype, immunity to transmutation, no aging penalties, and Wild Shape into Dragons and Gargantuan forms (+10 uses/day).", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
 ]
 [classes.magic]
 feature_values = [
   { at_level = 1, name = "Improved Wild Shape", values = { extra_uses = "CLASSLEVEL" }, classification = { kind = "supernatural", source = "CAdv p.58" } },
+  { at_level = 7, name = "Extraordinary Wild Shape", values = { grants_ex_qualities = "1" } },
 ]
 
 [[classes]]
@@ -611,37 +653,40 @@ fortitude = "poor"
 reflex = "good"
 will = "poor"
 skill_points = 4
-class_skills = ["Balance", "Climb", "Disable Device", "Disguise", "Escape Artist", "Hide", "Intimidate", "Jump", "Listen", "Move Silently", "Open Lock", "Profession", "Ride", "Search", "Spot", "Swim", "Tumble"]
+class_skills = ["Balance", "Climb", "Disable Device", "Disguise", "Escape Artist", "Hide", "Intimidate", "Jump", "Listen", "Move Silently", "Open Lock", "Profession", "Ride", "Search", "Spot", "Swim", "Tumble", "Appraise", "Gather Information", "Knowledge (Local)", "Sense Motive", "Sleight of Hand", "Survival", "Use Rope"]
 page = 60
 requirements = [
   { total_bab = { min = 5 } },
   { skill_ranks = { specs = [{ name = "Hide", is_type = false, min_ranks = 10 }, { name = "Move Silently", is_type = false, min_ranks = 10 }], min_count = 2 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Improved Initiative" }], excluded = [], min_count = 1 } },
-  { any = [
-    { special_ability = { prefixes = ["Evasion"], min_count = 1 } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Rogue", min_level = 2 } }, { kind = "class", value = { class_id = "Monk", min_level = 2 } }, { kind = "class", value = { class_id = "Scout", min_level = 5 } }, { kind = "class", value = { class_id = "Ranger", min_level = 9 } }], min_count = 1 } },
-  ] },
 ]
 effects = [
   { phase = "class", action = { action = "declare_variable", name = "SneakAttackDice", initial = { numerator = 0, denominator = 1 } }, source = { source = "CAdv p.60", reason = "Nightsong Enforcer Sneak Attack dice" } },
   { phase = "class", action = { action = "modify_variable", names = ["SneakAttackDice"], expression = "1+floor((ClassLevel_nightsong_20enforcer-1)/3)", source = { source = "CAdv p.60", reason = "Nightsong Enforcer Sneak Attack (+1d6 at L1, L4, L7, L10)" } }, source = { source = "CAdv p.60", reason = "Nightsong Enforcer Sneak Attack" } },
+  { phase = "class", action = { action = "define_variable", name = "NightsongEnforcerSneakAttackDice", expression = "floor((ClassLevel_nightsong_20enforcer+2)/3)" }, source = { source = "cad_w10", rule_id = "35e:cad_w10:class:nightsong_enforcer:nightsongenforcersneakattackdice", reason = "Complete Adventurer p. 69" } },
+  { phase = "class", action = { action = "define_variable", name = "NightsongEnforcerTeamworkBonus", expression = "if(ClassLevel_nightsong_20enforcer>=6,4,if(ClassLevel_nightsong_20enforcer>=2,2,0))" }, source = { source = "cad_w10", rule_id = "35e:cad_w10:class:nightsong_enforcer:nightsongenforcerteamworkbonus", reason = "Complete Adventurer p. 69" } },
+  { phase = "class", action = { action = "define_variable", name = "NightsongEnforcerOpportunistActive", expression = "if(ClassLevel_nightsong_20enforcer>=8,1,0)" }, source = { source = "cad_w10", rule_id = "35e:cad_w10:class:nightsong_enforcer:nightsongenforceropportunistactive", reason = "Complete Adventurer p. 69" } },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Proficient with all simple and martial weapons and light armor; requires Nightsong Guild training." },
-  { level = 1, name = "Sneak Attack +1d6 & Teamwork", summary = "+1d6 Sneak Attack (+2d6 L4, +3d6 L7, +4d6 L10); allies within 60 ft. gain +2 competence on Listen and Spot." },
-  { level = 2, name = "Agility Training", summary = "Reduce armor check penalty of worn light or medium armor by 2 (min 0) on Balance, Climb, Escape Artist, Hide, Jump, Move Silently, and Tumble." },
-  { level = 3, name = "Skill Teamwork (+2)", summary = "Allies within 30 ft. gain +2 competence on Balance, Climb, Escape Artist, Hide, Move Silently, and Tumble checks if Enforcer has >= 5 ranks (+4 at L9)." },
-  { level = 4, name = "Sneak Attack +2d6", summary = "Prestige Sneak Attack rises to +2d6." },
-  { level = 5, name = "Flanking Teamwork", summary = "Enforcer and allies within 30 ft. gain +4 flanking attack bonus (instead of +2) when flanking the same foe." },
-  { level = 6, name = "Opportunist", summary = "1/round make an AoO against an opponent just struck for melee damage by another character." },
-  { level = 7, name = "Sneak Attack +3d6", summary = "Prestige Sneak Attack rises to +3d6." },
-  { level = 8, name = "Improved Evasion", summary = "Take 0 damage on passed Reflex-half saves and half damage on failed saves." },
-  { level = 9, name = "Skill Teamwork (+4)", summary = "Skill Teamwork competence bonus rises to +4." },
-  { level = 10, name = "Sneak Attack +4d6", summary = "Prestige Sneak Attack reaches +4d6." },
+  { level = 1, name = "Nightsong Enforcer 1: Nightsong Enforcer Sneak Attack Dice, Nightsong Enforcer Teamwork Bonus, Nightsong Enforcer Opportunist Active", summary = "Complete Adventurer p. 69, level 1: NightsongEnforcerSneakAttackDice = floor((1+2)/3); NightsongEnforcerTeamworkBonus = if(1>=6,4,if(1>=2,2,0)); NightsongEnforcerOpportunistActive = if(1>=8,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Teamwork recipients, opportunist triggers, sneak-attack eligibility and guild membership require explicit ally, target and campaign evidence." },
+  { level = 2, name = "Nightsong Enforcer 2: Nightsong Enforcer Sneak Attack Dice, Nightsong Enforcer Teamwork Bonus, Nightsong Enforcer Opportunist Active", summary = "Complete Adventurer p. 69, level 2: NightsongEnforcerSneakAttackDice = floor((2+2)/3); NightsongEnforcerTeamworkBonus = if(2>=6,4,if(2>=2,2,0)); NightsongEnforcerOpportunistActive = if(2>=8,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Teamwork recipients, opportunist triggers, sneak-attack eligibility and guild membership require explicit ally, target and campaign evidence." },
+  { level = 3, name = "Nightsong Enforcer 3: Nightsong Enforcer Sneak Attack Dice, Nightsong Enforcer Teamwork Bonus, Nightsong Enforcer Opportunist Active", summary = "Complete Adventurer p. 69, level 3: NightsongEnforcerSneakAttackDice = floor((3+2)/3); NightsongEnforcerTeamworkBonus = if(3>=6,4,if(3>=2,2,0)); NightsongEnforcerOpportunistActive = if(3>=8,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Teamwork recipients, opportunist triggers, sneak-attack eligibility and guild membership require explicit ally, target and campaign evidence." },
+  { level = 4, name = "Nightsong Enforcer 4: Nightsong Enforcer Sneak Attack Dice, Nightsong Enforcer Teamwork Bonus, Nightsong Enforcer Opportunist Active", summary = "Complete Adventurer p. 69, level 4: NightsongEnforcerSneakAttackDice = floor((4+2)/3); NightsongEnforcerTeamworkBonus = if(4>=6,4,if(4>=2,2,0)); NightsongEnforcerOpportunistActive = if(4>=8,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Teamwork recipients, opportunist triggers, sneak-attack eligibility and guild membership require explicit ally, target and campaign evidence." },
+  { level = 5, name = "Nightsong Enforcer 5: Nightsong Enforcer Sneak Attack Dice, Nightsong Enforcer Teamwork Bonus, Nightsong Enforcer Opportunist Active", summary = "Complete Adventurer p. 69, level 5: NightsongEnforcerSneakAttackDice = floor((5+2)/3); NightsongEnforcerTeamworkBonus = if(5>=6,4,if(5>=2,2,0)); NightsongEnforcerOpportunistActive = if(5>=8,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Teamwork recipients, opportunist triggers, sneak-attack eligibility and guild membership require explicit ally, target and campaign evidence." },
+  { level = 6, name = "Nightsong Enforcer 6: Nightsong Enforcer Sneak Attack Dice, Nightsong Enforcer Teamwork Bonus, Nightsong Enforcer Opportunist Active", summary = "Complete Adventurer p. 69, level 6: NightsongEnforcerSneakAttackDice = floor((6+2)/3); NightsongEnforcerTeamworkBonus = if(6>=6,4,if(6>=2,2,0)); NightsongEnforcerOpportunistActive = if(6>=8,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Teamwork recipients, opportunist triggers, sneak-attack eligibility and guild membership require explicit ally, target and campaign evidence." },
+  { level = 7, name = "Nightsong Enforcer 7: Nightsong Enforcer Sneak Attack Dice, Nightsong Enforcer Teamwork Bonus, Nightsong Enforcer Opportunist Active", summary = "Complete Adventurer p. 69, level 7: NightsongEnforcerSneakAttackDice = floor((7+2)/3); NightsongEnforcerTeamworkBonus = if(7>=6,4,if(7>=2,2,0)); NightsongEnforcerOpportunistActive = if(7>=8,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Teamwork recipients, opportunist triggers, sneak-attack eligibility and guild membership require explicit ally, target and campaign evidence." },
+  { level = 8, name = "Nightsong Enforcer 8: Nightsong Enforcer Sneak Attack Dice, Nightsong Enforcer Teamwork Bonus, Nightsong Enforcer Opportunist Active", summary = "Complete Adventurer p. 69, level 8: NightsongEnforcerSneakAttackDice = floor((8+2)/3); NightsongEnforcerTeamworkBonus = if(8>=6,4,if(8>=2,2,0)); NightsongEnforcerOpportunistActive = if(8>=8,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Teamwork recipients, opportunist triggers, sneak-attack eligibility and guild membership require explicit ally, target and campaign evidence." },
+  { level = 9, name = "Nightsong Enforcer 9: Nightsong Enforcer Sneak Attack Dice, Nightsong Enforcer Teamwork Bonus, Nightsong Enforcer Opportunist Active", summary = "Complete Adventurer p. 69, level 9: NightsongEnforcerSneakAttackDice = floor((9+2)/3); NightsongEnforcerTeamworkBonus = if(9>=6,4,if(9>=2,2,0)); NightsongEnforcerOpportunistActive = if(9>=8,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Teamwork recipients, opportunist triggers, sneak-attack eligibility and guild membership require explicit ally, target and campaign evidence." },
+  { level = 10, name = "Nightsong Enforcer 10: Nightsong Enforcer Sneak Attack Dice, Nightsong Enforcer Teamwork Bonus, Nightsong Enforcer Opportunist Active", summary = "Complete Adventurer p. 69, level 10: NightsongEnforcerSneakAttackDice = floor((10+2)/3); NightsongEnforcerTeamworkBonus = if(10>=6,4,if(10>=2,2,0)); NightsongEnforcerOpportunistActive = if(10>=8,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Teamwork recipients, opportunist triggers, sneak-attack eligibility and guild membership require explicit ally, target and campaign evidence." },
 ]
 [classes.magic]
 proficiencies = [
   { level = 1, weapon_groups = ["Simple", "Martial"], weapons = [], armor = ["light"], shields = [] },
+]
+feature_values = [
+  { at_level = 1, name = "NightsongEnforcerSneakAttackDice", values = { value = "floor((CLASSLEVEL+2)/3)" } },
+  { at_level = 1, name = "NightsongEnforcerTeamworkBonus", values = { value = "if(CLASSLEVEL>=6,4,if(CLASSLEVEL>=2,2,0))" } },
+  { at_level = 1, name = "NightsongEnforcerOpportunistActive", values = { value = "if(CLASSLEVEL>=8,1,0)" } },
 ]
 
 [[classes]]
@@ -978,28 +1023,33 @@ fortitude = "good"
 reflex = "poor"
 will = "poor"
 skill_points = 2
-class_skills = ["Balance", "Climb", "Craft", "Jump", "Sleight of Hand", "Tumble"]
+class_skills = ["Balance", "Climb", "Craft", "Jump", "Sleight of Hand", "Tumble", "TYPE.Craft"]
 page = 81
 requirements = [
   { total_bab = { min = 6 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Dodge" }], excluded = [], min_count = 1 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Mobility" }], excluded = [], min_count = 1 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Spring Attack" }], excluded = [], min_count = 1 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Two-Weapon Fighting" }], excluded = [], min_count = 1 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Improved Two-Weapon Fighting" }], excluded = [], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Dodge" }, { kind = "name", value = "Mobility" }, { kind = "name", value = "Spring Attack" }, { kind = "name", value = "Two-Weapon Fighting" }, { kind = "name", value = "Improved Two-Weapon Fighting" }], excluded = [], min_count = 5 } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "TempestDefenseACBonus", expression = "floor((ClassLevel_tempest+1)/2)" }, source = { source = "cad_w8", rule_id = "35e:cad_w8:class:tempest:tempestdefenseacbonus", reason = "Complete Adventurer p. 81" } },
+  { phase = "class", action = { action = "define_variable", name = "TempestAmbidexterityAttackBonus", expression = "if(ClassLevel_tempest>=4,2,if(ClassLevel_tempest>=2,1,0))" }, source = { source = "cad_w8", rule_id = "35e:cad_w8:class:tempest:tempestambidexterityattackbonus", reason = "Complete Adventurer p. 81" } },
+  { phase = "class", action = { action = "define_variable", name = "TempestTwoWeaponVersatility", expression = "if(ClassLevel_tempest>=3,1,0)" }, source = { source = "cad_w8", rule_id = "35e:cad_w8:class:tempest:tempesttwoweaponversatility", reason = "Complete Adventurer p. 81" } },
+  { phase = "class", action = { action = "define_variable", name = "TempestTwoWeaponSpringAttack", expression = "if(ClassLevel_tempest>=5,1,0)" }, source = { source = "cad_w8", rule_id = "35e:cad_w8:class:tempest:tempesttwoweaponspringattack", reason = "Complete Adventurer p. 81" } },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no new weapon or armor proficiencies." },
-  { level = 1, name = "Tempest Defense +1", summary = "Gain +1 bonus to AC (+2 at L3, +3 at L5) when wielding two weapons or a double weapon in light or no armor." },
-  { level = 2, name = "Ambidexterity (-1/-1)", summary = "Two-Weapon Fighting attack penalties decrease by 1 (to -1/-1 with a light off-hand weapon) in light or no armor." },
-  { level = 3, name = "Tempest Defense +2 & Two-Weapon Versatility", summary = "Tempest Defense rises to +2; Weapon Focus, Weapon Specialization, Improved Critical, Greater Weapon Focus, and Greater Weapon Specialization held for one wielded weapon apply equally to the other wielded weapon." },
-  { level = 4, name = "Ambidexterity (+0/+0)", summary = "Two-Weapon Fighting attack penalties decrease by 2 (eliminating the standard -2/-2 penalty with a light off-hand weapon) in light or no armor." },
-  { level = 5, name = "Tempest Defense +3 & Two-Weapon Spring Attack", summary = "Tempest Defense reaches +3; strike once with both primary and off-hand weapons when making a Spring Attack in light or no armor." },
+  { level = 1, name = "Tempest 1: Tempest Defense ACBonus, Tempest Ambidexterity Attack Bonus, Tempest Two Weapon Versatility, Tempest Two Weapon Spring Attack", summary = "Complete Adventurer p. 81, level 1: TempestDefenseACBonus = floor((1+1)/2); TempestAmbidexterityAttackBonus = if(1>=4,2,if(1>=2,1,0)); TempestTwoWeaponVersatility = if(1>=3,1,0); TempestTwoWeaponSpringAttack = if(1>=5,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Defense, ambidexterity, versatility and spring-attack flags require two eligible weapons and explicit attack and movement context." },
+  { level = 2, name = "Tempest 2: Tempest Defense ACBonus, Tempest Ambidexterity Attack Bonus, Tempest Two Weapon Versatility, Tempest Two Weapon Spring Attack", summary = "Complete Adventurer p. 81, level 2: TempestDefenseACBonus = floor((2+1)/2); TempestAmbidexterityAttackBonus = if(2>=4,2,if(2>=2,1,0)); TempestTwoWeaponVersatility = if(2>=3,1,0); TempestTwoWeaponSpringAttack = if(2>=5,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Defense, ambidexterity, versatility and spring-attack flags require two eligible weapons and explicit attack and movement context." },
+  { level = 3, name = "Tempest 3: Tempest Defense ACBonus, Tempest Ambidexterity Attack Bonus, Tempest Two Weapon Versatility, Tempest Two Weapon Spring Attack", summary = "Complete Adventurer p. 81, level 3: TempestDefenseACBonus = floor((3+1)/2); TempestAmbidexterityAttackBonus = if(3>=4,2,if(3>=2,1,0)); TempestTwoWeaponVersatility = if(3>=3,1,0); TempestTwoWeaponSpringAttack = if(3>=5,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Defense, ambidexterity, versatility and spring-attack flags require two eligible weapons and explicit attack and movement context." },
+  { level = 4, name = "Tempest 4: Tempest Defense ACBonus, Tempest Ambidexterity Attack Bonus, Tempest Two Weapon Versatility, Tempest Two Weapon Spring Attack", summary = "Complete Adventurer p. 81, level 4: TempestDefenseACBonus = floor((4+1)/2); TempestAmbidexterityAttackBonus = if(4>=4,2,if(4>=2,1,0)); TempestTwoWeaponVersatility = if(4>=3,1,0); TempestTwoWeaponSpringAttack = if(4>=5,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Defense, ambidexterity, versatility and spring-attack flags require two eligible weapons and explicit attack and movement context." },
+  { level = 5, name = "Tempest 5: Tempest Defense ACBonus, Tempest Ambidexterity Attack Bonus, Tempest Two Weapon Versatility, Tempest Two Weapon Spring Attack", summary = "Complete Adventurer p. 81, level 5: TempestDefenseACBonus = floor((5+1)/2); TempestAmbidexterityAttackBonus = if(5>=4,2,if(5>=2,1,0)); TempestTwoWeaponVersatility = if(5>=3,1,0); TempestTwoWeaponSpringAttack = if(5>=5,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Defense, ambidexterity, versatility and spring-attack flags require two eligible weapons and explicit attack and movement context." },
 ]
 [classes.magic]
 feature_values = [
   { at_level = 1, name = "Tempest Defense", values = { ac_bonus = "floor((CLASSLEVEL+1)/2)" }, classification = { kind = "extraordinary", source = "CAdv p.81" } },
   { at_level = 2, name = "Ambidexterity", values = { penalty_reduction = "floor(CLASSLEVEL/2)" }, classification = { kind = "extraordinary", source = "CAdv p.81" } },
+  { at_level = 1, name = "TempestDefenseACBonus", values = { value = "floor((CLASSLEVEL+1)/2)" } },
+  { at_level = 1, name = "TempestAmbidexterityAttackBonus", values = { value = "if(CLASSLEVEL>=4,2,if(CLASSLEVEL>=2,1,0))" } },
+  { at_level = 1, name = "TempestTwoWeaponVersatility", values = { value = "if(CLASSLEVEL>=3,1,0)" } },
+  { at_level = 1, name = "TempestTwoWeaponSpringAttack", values = { value = "if(CLASSLEVEL>=5,1,0)" } },
 ]
 
 [[classes]]
@@ -1110,17 +1160,22 @@ description = "10-level master arcane performer stacking Bardic Music/Inspire Co
 kind = "prestige"
 hit_die = 6
 max_level = 10
-attack = "three_quarter"
+attack = "half"
 fortitude = "poor"
 reflex = "poor"
 will = "good"
 skill_points = 6
-class_skills = ["Balance", "Bluff", "Concentration", "Craft", "Diplomacy", "Disguise", "Escape Artist", "Gather Information", "Intimidate", "Jump", "Perform", "Spellcraft", "Tumble"]
+class_skills = ["Balance", "Bluff", "Concentration", "Craft", "Diplomacy", "Disguise", "Escape Artist", "Gather Information", "Intimidate", "Jump", "Perform", "Spellcraft", "Tumble", "TYPE.Craft", "TYPE.Perform"]
 page = 89
 requirements = [
-  { skill_ranks = { specs = [{ name = "Diplomacy", is_type = false, min_ranks = 4 }, { name = "Intimidate", is_type = false, min_ranks = 4 }], min_count = 2 } },
-  { skill_ranks = { specs = [{ name = "Perform", is_type = true, min_ranks = 10 }], min_count = 1 } },
-  { class_requirement = { specs = [{ kind = "spellcaster", value = { kind = "Arcane", min_level = 1 } }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Perform (Act)", is_type = false, min_ranks = 10 }, { name = "Perform (Comedy)", is_type = false, min_ranks = 10 }, { name = "Perform (Dance)", is_type = false, min_ranks = 10 }, { name = "Perform (Keyboard Instruments)", is_type = false, min_ranks = 10 }, { name = "Perform (Oratory)", is_type = false, min_ranks = 10 }, { name = "Perform (Percussion Instruments)", is_type = false, min_ranks = 10 }, { name = "Perform (Sing)", is_type = false, min_ranks = 10 }, { name = "Perform (String Instruments)", is_type = false, min_ranks = 10 }, { name = "Perform (Wind Instruments)", is_type = false, min_ranks = 10 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Diplomacy", is_type = false, min_ranks = 6 }, { name = "Intimidate", is_type = false, min_ranks = 6 }], min_count = 1 } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "VirtuosoPerformanceUses", expression = "ClassLevel_virtuoso" }, source = { source = "cad_minmax", rule_id = "35e:cad_minmax:class:virtuoso:virtuosoperformanceuses", reason = "Complete Adventurer p. 89: VirtuosoPerformanceUses" } },
+  { phase = "class", action = { action = "define_variable", name = "VirtuosoSustainingSong", expression = "if(ClassLevel_virtuoso>=2,1,0)" }, source = { source = "cad_minmax", rule_id = "35e:cad_minmax:class:virtuoso:virtuososustainingsong", reason = "Complete Adventurer p. 89: VirtuosoSustainingSong" } },
+  { phase = "class", action = { action = "define_variable", name = "VirtuosoJarringSong", expression = "if(ClassLevel_virtuoso>=7,1,0)" }, source = { source = "cad_minmax", rule_id = "35e:cad_minmax:class:virtuoso:virtuosojarringsong", reason = "Complete Adventurer p. 89: VirtuosoJarringSong" } },
+  { phase = "class", action = { action = "define_variable", name = "VirtuosoRevealSecrets", expression = "if(ClassLevel_virtuoso>=10,1,0)" }, source = { source = "cad_minmax", rule_id = "35e:cad_minmax:class:virtuoso:virtuosorevealsecrets", reason = "Complete Adventurer p. 89: VirtuosoRevealSecrets" } },
 ]
 advancement = [
   { level = 2, scope = "arcane" },
@@ -1134,19 +1189,24 @@ advancement = [
   { level = 10, scope = "arcane" },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no new weapon or armor proficiencies." },
-  { level = 1, name = "Bardic Music & Virtuoso Performance (Persuasive Song)", summary = "Class levels stack with Bard levels for Bardic Music uses and Inspire Courage bonus; gain 1/day/level Virtuoso Performance pool (stacking with Bardic Music uses); Persuasive Song (11 Perform ranks) substitutes Perform for Diplomacy." },
-  { level = 2, name = "+1 Arcane Spellcasting", summary = "Advances spells per day, spells known, and caster level in an existing arcane spellcasting class at levels 2–10." },
-  { level = 3, name = "Virtuoso Performance (Sustaining Song)", summary = "13 Perform ranks, 1 use (5 min.): stabilize dying allies and heal 1 hp/round within 30 ft." },
-  { level = 4, name = "Virtuoso Performance (Calumny)", summary = "14 Perform ranks, 1 use: plant subtle doubts shifting audience attitude 1 step downward (Will DC 10 + class level + Cha mod)." },
-  { level = 5, name = "Virtuoso Performance (Jarring Song)", summary = "15 Perform ranks, 1 use: foes within 30 ft. must pass a Concentration check (DC = Perform check) to cast spells." },
-  { level = 6, name = "Virtuoso Performance (Sharp Note)", summary = "16 Perform ranks, 1 use (10 min.): grant piercing/slashing weapons within 30 ft. keen edge." },
-  { level = 7, name = "Virtuoso Performance (Song of Fury)", summary = "17 Perform ranks, 1 use: willing allies within 30 ft. gain Barbarian Rage while performance continues." },
-  { level = 8, name = "Virtuoso Performance (Magical Melody)", summary = "18 Perform ranks, 2 uses (1 min.): grant allies within 30 ft. +1 caster level on spells." },
-  { level = 9, name = "Virtuoso Performance (Mindbending Melody)", summary = "19 Perform ranks, 2 uses: dominate a fascinated humanoid as dominate person (Will DC 10 + class level + Cha mod, CL = class level)." },
-  { level = 10, name = "Virtuoso Performance (Revealing Melody)", summary = "20 Perform ranks, 2 uses/round: grant allies within 30 ft. true seeing (CL = class level) while performing." },
+  { level = 1, name = "Virtuoso performance", summary = "Complete Adventurer p. 89, level 1: VirtuosoPerformanceUses = 1; VirtuosoSustainingSong = if(1>=2,1,0); VirtuosoJarringSong = if(1>=7,1,0); VirtuosoRevealSecrets = if(1>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Virtuoso performance selections, listener eligibility and performance actions require explicit encounter context." },
+  { level = 2, name = "Sustaining song / +1 selected arcane", summary = "Complete Adventurer p. 89, level 2: VirtuosoPerformanceUses = 2; VirtuosoSustainingSong = if(2>=2,1,0); VirtuosoJarringSong = if(2>=7,1,0); VirtuosoRevealSecrets = if(2>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Virtuoso performance selections, listener eligibility and performance actions require explicit encounter context." },
+  { level = 3, name = "Virtuoso feature progression / +1 selected arcane", summary = "Complete Adventurer p. 89, level 3: VirtuosoPerformanceUses = 3; VirtuosoSustainingSong = if(3>=2,1,0); VirtuosoJarringSong = if(3>=7,1,0); VirtuosoRevealSecrets = if(3>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Virtuoso performance selections, listener eligibility and performance actions require explicit encounter context." },
+  { level = 4, name = "Virtuoso feature progression / +1 selected arcane", summary = "Complete Adventurer p. 89, level 4: VirtuosoPerformanceUses = 4; VirtuosoSustainingSong = if(4>=2,1,0); VirtuosoJarringSong = if(4>=7,1,0); VirtuosoRevealSecrets = if(4>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Virtuoso performance selections, listener eligibility and performance actions require explicit encounter context." },
+  { level = 5, name = "Virtuoso feature progression / +1 selected arcane", summary = "Complete Adventurer p. 89, level 5: VirtuosoPerformanceUses = 5; VirtuosoSustainingSong = if(5>=2,1,0); VirtuosoJarringSong = if(5>=7,1,0); VirtuosoRevealSecrets = if(5>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Virtuoso performance selections, listener eligibility and performance actions require explicit encounter context." },
+  { level = 6, name = "Virtuoso feature progression / +1 selected arcane", summary = "Complete Adventurer p. 89, level 6: VirtuosoPerformanceUses = 6; VirtuosoSustainingSong = if(6>=2,1,0); VirtuosoJarringSong = if(6>=7,1,0); VirtuosoRevealSecrets = if(6>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Virtuoso performance selections, listener eligibility and performance actions require explicit encounter context." },
+  { level = 7, name = "Jarring song / +1 selected arcane", summary = "Complete Adventurer p. 89, level 7: VirtuosoPerformanceUses = 7; VirtuosoSustainingSong = if(7>=2,1,0); VirtuosoJarringSong = if(7>=7,1,0); VirtuosoRevealSecrets = if(7>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Virtuoso performance selections, listener eligibility and performance actions require explicit encounter context." },
+  { level = 8, name = "Virtuoso feature progression / +1 selected arcane", summary = "Complete Adventurer p. 89, level 8: VirtuosoPerformanceUses = 8; VirtuosoSustainingSong = if(8>=2,1,0); VirtuosoJarringSong = if(8>=7,1,0); VirtuosoRevealSecrets = if(8>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Virtuoso performance selections, listener eligibility and performance actions require explicit encounter context." },
+  { level = 9, name = "Virtuoso feature progression / +1 selected arcane", summary = "Complete Adventurer p. 89, level 9: VirtuosoPerformanceUses = 9; VirtuosoSustainingSong = if(9>=2,1,0); VirtuosoJarringSong = if(9>=7,1,0); VirtuosoRevealSecrets = if(9>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Virtuoso performance selections, listener eligibility and performance actions require explicit encounter context." },
+  { level = 10, name = "Reveal secrets / +1 selected arcane", summary = "Complete Adventurer p. 89, level 10: VirtuosoPerformanceUses = 10; VirtuosoSustainingSong = if(10>=2,1,0); VirtuosoJarringSong = if(10>=7,1,0); VirtuosoRevealSecrets = if(10>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Virtuoso performance selections, listener eligibility and performance actions require explicit encounter context." },
 ]
 [classes.magic]
+feature_values = [
+  { at_level = 1, name = "VirtuosoPerformanceUses", values = { value = "CLASSLEVEL" } },
+  { at_level = 1, name = "VirtuosoSustainingSong", values = { value = "if(CLASSLEVEL>=2,1,0)" } },
+  { at_level = 1, name = "VirtuosoJarringSong", values = { value = "if(CLASSLEVEL>=7,1,0)" } },
+  { at_level = 1, name = "VirtuosoRevealSecrets", values = { value = "if(CLASSLEVEL>=10,1,0)" } },
+]
 
 [[classes]]
 id = "Wild Plains Outrider"
@@ -1165,22 +1225,22 @@ class_skills = ["Balance", "Handle Animal", "Jump", "Knowledge (Nature)", "Liste
 page = 92
 requirements = [
   { skill_ranks = { specs = [{ name = "Ride", is_type = false, min_ranks = 9 }], min_count = 1 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Mounted Combat" }], excluded = [], min_count = 1 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Track" }], excluded = [], min_count = 1 } },
-  { any = [
-    { variable = { name = "AnimalCompanionLVL", min = 1 } },
-    { variable = { name = "SpecialMountLVL", min = 1 } },
-    { special_ability = { prefixes = ["Animal Companion", "Special Mount"], min_count = 1 } },
-  ] },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Mounted Combat" }, { kind = "name", value = "Track" }], excluded = [], min_count = 2 } },
 ]
 effects = [
   { phase = "class", condition = { variable = { name = "AnimalCompanionLVL", min = 1 } }, action = { action = "modify_variable", names = ["AnimalCompanionLVL"], expression = "ClassLevel_wild_20plains_20outrider", source = { source = "CAdv p.93", reason = "Wild Plains Outrider Animal Companion stacking" } }, source = { source = "CAdv p.93", reason = "Wild Plains Outrider Animal Companion" } },
   { phase = "class", condition = { variable = { name = "SpecialMountLVL", min = 1 } }, action = { action = "modify_variable", names = ["SpecialMountLVL"], expression = "ClassLevel_wild_20plains_20outrider", source = { source = "CAdv p.93", reason = "Wild Plains Outrider Special Mount stacking" } }, source = { source = "CAdv p.93", reason = "Wild Plains Outrider Special Mount" } },
+  { phase = "class", action = { action = "define_variable", name = "WildPlainsOutriderCompanionAdvance", expression = "ClassLevel_wild_20plains_20outrider" }, source = { source = "cad_minmax", rule_id = "35e:cad_minmax:class:wild_plains_outrider:wildplainsoutridercompanionadvance", reason = "Complete Adventurer p. 92" } },
+  { phase = "class", action = { action = "define_variable", name = "WildPlainsOutriderMountedFullAttack", expression = "if(ClassLevel_wild_20plains_20outrider>=3,1,0)" }, source = { source = "cad_minmax", rule_id = "35e:cad_minmax:class:wild_plains_outrider:wildplainsoutridermountedfullattack", reason = "Complete Adventurer p. 92" } },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency & Multiclassing Note", summary = "Gains no new weapon or armor proficiencies; Paladins may freely take Wild Plains Outrider levels and return to Paladin." },
-  { level = 1, name = "Animal Companion/Special Mount, Ride Bonus & Wild Plains Stalker", summary = "Class levels stack for Animal Companion and Special Mount progression; add Wild Empathy bonus to Ride checks; mount uses rider's Hide and Move Silently ranks if higher, and Track penalty at full mount speed is -5 (instead of -10)." },
-  { level = 2, name = "Wild Plains Swiftness", summary = "Animal companion or special mount gains +10 ft. competence bonus to all movement modes while ridden or adjacent." },
-  { level = 3, name = "Wild Plains Offensive", summary = "Make a full melee attack when mount moves more than 5 ft. up to 1x its speed in a single move action." },
+  { level = 1, name = "Wild Plains Outrider 1", summary = "Complete Adventurer p. 92, level 1: WildPlainsOutriderCompanionAdvance = 1; WildPlainsOutriderMountedFullAttack = if(1>=3,1,0).", qualification = "partial", execution = "partial", note = "Boundary: An eligible mount or companion and the mounted full-attack movement conditions require explicit companion and encounter records." },
+  { level = 2, name = "Wild Plains Outrider 2", summary = "Complete Adventurer p. 92, level 2: WildPlainsOutriderCompanionAdvance = 2; WildPlainsOutriderMountedFullAttack = if(2>=3,1,0).", qualification = "partial", execution = "partial", note = "Boundary: An eligible mount or companion and the mounted full-attack movement conditions require explicit companion and encounter records." },
+  { level = 3, name = "Wild Plains Outrider 3", summary = "Complete Adventurer p. 92, level 3: WildPlainsOutriderCompanionAdvance = 3; WildPlainsOutriderMountedFullAttack = if(3>=3,1,0).", qualification = "partial", execution = "partial", note = "Boundary: An eligible mount or companion and the mounted full-attack movement conditions require explicit companion and encounter records." },
 ]
 [classes.magic]
+feature_values = [
+  { at_level = 1, name = "WildPlainsOutriderCompanionAdvance", values = { value = "CLASSLEVEL" } },
+  { at_level = 1, name = "WildPlainsOutriderMountedFullAttack", values = { value = "if(CLASSLEVEL>=3,1,0)" } },
+]
+

@@ -8,15 +8,15 @@ format = "gladius.module"
 id = "Blazing Berserker"
 name = "Blazing Berserker"
 feat_types = ["General"]
-requirements = [
-  { any = [
-    { special_ability = { prefixes = ["Rage"], min_count = 1 } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Barbarian", min_level = 1 } }], min_count = 1 } },
-  ] },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Heat Endurance" }], excluded = [], min_count = 1 } },
-]
 summary = "While raging, gain the [Fire] subtype (immunity to fire damage, +50% damage from cold effects)."
 page = 49
+requirements = [
+  { any = [{ special_ability = { prefixes = ["Rage"], min_count = 1 } }, { class_requirement = { specs = [{ kind = "class", value = { class_id = "Barbarian", min_level = 1 } }], min_count = 1 } }] },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Heat Endurance" }], excluded = [], min_count = 1 } },
+]
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "BlazingBerserkerFireSubtypeActive", expression = "1" }, source = { source = "ss_w10", rule_id = "35e:ss_w10:feat:blazing_berserker:blazingberserkerfiresubtypeactive", reason = "Sandstorm p. 49" } },
+]
 
 [[feats]]
 id = "Blessed by Tem-Et-Nu"
@@ -58,14 +58,15 @@ page = 49
 id = "Heat Endurance"
 name = "Heat Endurance"
 feat_types = ["General"]
+summary = "Exist comfortably in natural temperatures up to 120°F without Fortitude saves (counts as Heat Protection Level 1), and gain +2 bonus on all saving throws against fire effects."
+page = 50
 requirements = [
   { base_save = { save = "Fortitude", min = 2 } },
 ]
 effects = [
   { phase = "feat", action = { action = "grant_special_ability", name = "Heat Protection Level 1 (up to 120°F) & +2 Saves vs. Fire" }, source = { source = "sandstorm", reason = "Heat Endurance" } },
+  { phase = "feat", action = { action = "define_variable", name = "HeatEnduranceSaveBonus", expression = "2" }, source = { source = "sand_minmax", rule_id = "35e:sand_minmax:feat:heat_endurance:heatendurancesavebonus", reason = "Sandstorm p. 50" } },
 ]
-summary = "Exist comfortably in natural temperatures up to 120°F without Fortitude saves (counts as Heat Protection Level 1), and gain +2 bonus on all saving throws against fire effects."
-page = 50
 
 [[feats]]
 id = "Improved Heat Endurance"
@@ -253,10 +254,13 @@ page = 53
 [[feats]]
 id = "Searing Spell"
 name = "Searing Spell"
-feat_types = ["Metamagic", "Wizard"]
-metamagic_cost = { slot_increase = 1, casting_only = false }
+feat_types = ["Metamagic", "Wizard", "General"]
 summary = "Fire-descriptor spells only (+1 spell slot level): completely ignores fire resistance, deals half damage to fire-immune creatures, and deals double damage (+100%) to creatures with the [Cold] subtype."
 page = 53
+metamagic_cost = { slot_increase = 1, casting_only = false }
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "SearingSpellIgnoreFireResistance", expression = "1" }, source = { source = "sand_minmax", rule_id = "35e:sand_minmax:feat:searing_spell:searingspellignorefireresistance", reason = "Sandstorm p. 53" } },
+]
 
 [[feats]]
 id = "Serpent Fang"
@@ -276,11 +280,12 @@ id = "Touchstone"
 name = "Touchstone"
 feat_types = ["General"]
 repeatable = true
-requirements = [
-  { any = [
-    { skill_ranks = { specs = [{ name = "Knowledge (Local)", is_type = false, min_ranks = 8 }], min_count = 1 } },
-    { stat = { stat = "CON", min = 1 } },
-  ] },
-]
 summary = "Prerequisite: Knowledge (Local) 8 ranks OR a 250 gp touchstone key from a specific Touchstone Site (e.g., Shrine at Kahar, Sunken City of Pazar, Healing Waters of Abu-Ima, City of the Dead, Dustsea). Gain that site's persistent base ability, plus limited-use higher-order ability upon visiting and fulfilling its recharge condition (repeatable for additional touchstone sites)."
 page = 53
+requirements = [
+  { skill_ranks = { specs = [{ name = "Knowledge (Local)", is_type = false, min_ranks = 4 }, { name = "Knowledge (Arcana)", is_type = false, min_ranks = 4 }], min_count = 1 } },
+]
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "TouchstoneSiteAttuned", expression = "1" }, source = { source = "sand_minmax", rule_id = "35e:sand_minmax:feat:touchstone:touchstonesiteattuned", reason = "Sandstorm p. 53" } },
+]
+

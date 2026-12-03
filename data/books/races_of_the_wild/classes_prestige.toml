@@ -17,55 +17,58 @@ fortitude = "poor"
 reflex = "poor"
 will = "good"
 skill_points = 4
-class_skills = [
-  "Concentration",
-  "TYPE.Craft",
-  "Diplomacy",
-  "Handle Animal",
-  "Knowledge (Arcana)",
-  "Knowledge (Nature)",
-  "Listen",
-  "TYPE.Profession",
-  "Ride",
-  "Spellcraft",
-  "Spot",
-  "Survival",
-  "Swim",
-]
+class_skills = ["Concentration", "TYPE.Craft", "Diplomacy", "Handle Animal", "Knowledge (Arcana)", "Knowledge (Nature)", "Listen", "TYPE.Profession", "Ride", "Spellcraft", "Spot", "Survival", "Swim"]
 page = 108
 requirements = [
-  { alignment = { allowed = ["NG", "TN", "NE", "CG", "CN", "CE"] } },
   { total_bab = { min = 4 } },
   { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 8 }, { name = "Knowledge (Nature)", is_type = false, min_ranks = 8 }], min_count = 2 } },
-  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 2 }], count = 1 } },
-  { spell_type = { specs = [{ spell_type = "Divine", min_level = 2 }], count = 1 } },
-  { any = [
-    { special_ability = { prefixes = ["Trackless Step"], min_count = 1 } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Druid", min_level = 3 } }], min_count = 1 } },
-  ] },
+  { spellcasting_level = { level = 2, scope = "arcane" } },
+  { spellcasting_level = { level = 2, scope = "divine" } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "ArcaneHierophantCompanionFamiliarLevel", expression = "ClassLevel_arcane_20hierophant" }, source = { source = "rot_w8", rule_id = "35e:rot_w8:class:arcane_hierophant:arcanehierophantcompanionfamiliarlevel", reason = "Races of the Wild p. 108" } },
+  { phase = "class", action = { action = "define_variable", name = "ArcaneHierophantIgnoreArcaneSpellFailure", expression = "1" }, source = { source = "rot_w8", rule_id = "35e:rot_w8:class:arcane_hierophant:arcanehierophantignorearcanespellfailure", reason = "Races of the Wild p. 108" } },
+  { phase = "class", action = { action = "define_variable", name = "ArcaneHierophantChannelAnimalPlantUses", expression = "if(ClassLevel_arcane_20hierophant>=9,floor(ClassLevel_arcane_20hierophant/2),if(ClassLevel_arcane_20hierophant>=3,floor(ClassLevel_arcane_20hierophant/3),0))" }, source = { source = "rot_w8", rule_id = "35e:rot_w8:class:arcane_hierophant:arcanehierophantchannelanimalplantuses", reason = "Races of the Wild p. 108" } },
 ]
 advancement = [
-  { level = 1, scope = "arcane" }, { level = 1, scope = "divine" },
-  { level = 2, scope = "arcane" }, { level = 2, scope = "divine" },
-  { level = 3, scope = "arcane" }, { level = 3, scope = "divine" },
-  { level = 4, scope = "arcane" }, { level = 4, scope = "divine" },
-  { level = 5, scope = "arcane" }, { level = 5, scope = "divine" },
-  { level = 6, scope = "arcane" }, { level = 6, scope = "divine" },
-  { level = 7, scope = "arcane" }, { level = 7, scope = "divine" },
-  { level = 8, scope = "arcane" }, { level = 8, scope = "divine" },
-  { level = 9, scope = "arcane" }, { level = 9, scope = "divine" },
-  { level = 10, scope = "arcane" }, { level = 10, scope = "divine" },
+  { level = 1, scope = "arcane" },
+  { level = 1, scope = "divine" },
+  { level = 2, scope = "arcane" },
+  { level = 2, scope = "divine" },
+  { level = 3, scope = "arcane" },
+  { level = 3, scope = "divine" },
+  { level = 4, scope = "arcane" },
+  { level = 4, scope = "divine" },
+  { level = 5, scope = "arcane" },
+  { level = 5, scope = "divine" },
+  { level = 6, scope = "arcane" },
+  { level = 6, scope = "divine" },
+  { level = 7, scope = "arcane" },
+  { level = 7, scope = "divine" },
+  { level = 8, scope = "arcane" },
+  { level = 8, scope = "divine" },
+  { level = 9, scope = "arcane" },
+  { level = 9, scope = "divine" },
+  { level = 10, scope = "arcane" },
+  { level = 10, scope = "divine" },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon or armor proficiencies; subject to standard Druid metal armor/shield oath restrictions." },
-  { level = 1, name = "Dual Spellcasting Advancement (+1 Arcane / +1 Divine)", summary = "Every Arcane Hierophant level (1–10) advances spells per day, spells known (if applicable), and caster level in both one arcane and one divine spellcasting class." },
-  { level = 1, name = "Ignore Arcane Spell Failure", summary = "Ex: Ignore arcane spell failure chance when casting arcane spells in nonmetallic light or medium armor (padded, leather, or hide)." },
-  { level = 1, name = "Wild Shape", summary = "Su: If you already possess Druid Wild Shape, Arcane Hierophant levels stack with Druid levels to determine Wild Shape uses, sizes, and forms." },
-  { level = 1, name = "Companion Familiar", summary = "Dismiss existing familiar without XP loss; your Animal Companion stacks Arcane Hierophant levels with Druid/Ranger for companion HD/NA/Str/Dex/Devotion AND stacks Arcane Hierophant levels with arcane caster levels for familiar Intelligence and special abilities (Magical Beast [Augmented Animal], still valid for harmless animal spells, zero XP loss on death)." },
-  { level = 4, name = "Channel Animal 2/day", summary = "Sp: 2/day touch an animal to originate touch-or-greater spells through it using its senses and line of effect (or let it hold a touch spell charge)." },
-  { level = 6, name = "Channel Plant 1/day", summary = "Sp: 1/day touch a nonanimated plant to originate spells through it using your senses or store a touch spell charge triggered by first valid contact." },
-  { level = 8, name = "Channel Animal 4/day", summary = "Channel Animal becomes usable 4/day." },
-  { level = 10, name = "Channel Plant 2/day", summary = "Channel Plant becomes usable 2/day." },
+  { level = 1, name = "Arcane Hierophant 1: Arcane Hierophant Companion Familiar Level, Arcane Hierophant Ignore Arcane Spell Failure, Arcane Hierophant Channel Animal Plant Uses / +1 arcane, divine", summary = "Races of the Wild p. 108, level 1: ArcaneHierophantCompanionFamiliarLevel = 1; ArcaneHierophantIgnoreArcaneSpellFailure = 1; ArcaneHierophantChannelAnimalPlantUses = if(1>=9,floor(1/2),if(1>=3,floor(1/3),0)).", qualification = "partial", execution = "partial", note = "Boundary: Companion identity, inherited companion or familiar benefits, channeled spell targets and armor eligibility require explicit selections and encounter context." },
+  { level = 2, name = "Arcane Hierophant 2: Arcane Hierophant Companion Familiar Level, Arcane Hierophant Ignore Arcane Spell Failure, Arcane Hierophant Channel Animal Plant Uses / +1 arcane, divine", summary = "Races of the Wild p. 108, level 2: ArcaneHierophantCompanionFamiliarLevel = 2; ArcaneHierophantIgnoreArcaneSpellFailure = 1; ArcaneHierophantChannelAnimalPlantUses = if(2>=9,floor(2/2),if(2>=3,floor(2/3),0)).", qualification = "partial", execution = "partial", note = "Boundary: Companion identity, inherited companion or familiar benefits, channeled spell targets and armor eligibility require explicit selections and encounter context." },
+  { level = 3, name = "Arcane Hierophant 3: Arcane Hierophant Companion Familiar Level, Arcane Hierophant Ignore Arcane Spell Failure, Arcane Hierophant Channel Animal Plant Uses / +1 arcane, divine", summary = "Races of the Wild p. 108, level 3: ArcaneHierophantCompanionFamiliarLevel = 3; ArcaneHierophantIgnoreArcaneSpellFailure = 1; ArcaneHierophantChannelAnimalPlantUses = if(3>=9,floor(3/2),if(3>=3,floor(3/3),0)).", qualification = "partial", execution = "partial", note = "Boundary: Companion identity, inherited companion or familiar benefits, channeled spell targets and armor eligibility require explicit selections and encounter context." },
+  { level = 4, name = "Arcane Hierophant 4: Arcane Hierophant Companion Familiar Level, Arcane Hierophant Ignore Arcane Spell Failure, Arcane Hierophant Channel Animal Plant Uses / +1 arcane, divine", summary = "Races of the Wild p. 108, level 4: ArcaneHierophantCompanionFamiliarLevel = 4; ArcaneHierophantIgnoreArcaneSpellFailure = 1; ArcaneHierophantChannelAnimalPlantUses = if(4>=9,floor(4/2),if(4>=3,floor(4/3),0)).", qualification = "partial", execution = "partial", note = "Boundary: Companion identity, inherited companion or familiar benefits, channeled spell targets and armor eligibility require explicit selections and encounter context." },
+  { level = 5, name = "Arcane Hierophant 5: Arcane Hierophant Companion Familiar Level, Arcane Hierophant Ignore Arcane Spell Failure, Arcane Hierophant Channel Animal Plant Uses / +1 arcane, divine", summary = "Races of the Wild p. 108, level 5: ArcaneHierophantCompanionFamiliarLevel = 5; ArcaneHierophantIgnoreArcaneSpellFailure = 1; ArcaneHierophantChannelAnimalPlantUses = if(5>=9,floor(5/2),if(5>=3,floor(5/3),0)).", qualification = "partial", execution = "partial", note = "Boundary: Companion identity, inherited companion or familiar benefits, channeled spell targets and armor eligibility require explicit selections and encounter context." },
+  { level = 6, name = "Arcane Hierophant 6: Arcane Hierophant Companion Familiar Level, Arcane Hierophant Ignore Arcane Spell Failure, Arcane Hierophant Channel Animal Plant Uses / +1 arcane, divine", summary = "Races of the Wild p. 108, level 6: ArcaneHierophantCompanionFamiliarLevel = 6; ArcaneHierophantIgnoreArcaneSpellFailure = 1; ArcaneHierophantChannelAnimalPlantUses = if(6>=9,floor(6/2),if(6>=3,floor(6/3),0)).", qualification = "partial", execution = "partial", note = "Boundary: Companion identity, inherited companion or familiar benefits, channeled spell targets and armor eligibility require explicit selections and encounter context." },
+  { level = 7, name = "Arcane Hierophant 7: Arcane Hierophant Companion Familiar Level, Arcane Hierophant Ignore Arcane Spell Failure, Arcane Hierophant Channel Animal Plant Uses / +1 arcane, divine", summary = "Races of the Wild p. 108, level 7: ArcaneHierophantCompanionFamiliarLevel = 7; ArcaneHierophantIgnoreArcaneSpellFailure = 1; ArcaneHierophantChannelAnimalPlantUses = if(7>=9,floor(7/2),if(7>=3,floor(7/3),0)).", qualification = "partial", execution = "partial", note = "Boundary: Companion identity, inherited companion or familiar benefits, channeled spell targets and armor eligibility require explicit selections and encounter context." },
+  { level = 8, name = "Arcane Hierophant 8: Arcane Hierophant Companion Familiar Level, Arcane Hierophant Ignore Arcane Spell Failure, Arcane Hierophant Channel Animal Plant Uses / +1 arcane, divine", summary = "Races of the Wild p. 108, level 8: ArcaneHierophantCompanionFamiliarLevel = 8; ArcaneHierophantIgnoreArcaneSpellFailure = 1; ArcaneHierophantChannelAnimalPlantUses = if(8>=9,floor(8/2),if(8>=3,floor(8/3),0)).", qualification = "partial", execution = "partial", note = "Boundary: Companion identity, inherited companion or familiar benefits, channeled spell targets and armor eligibility require explicit selections and encounter context." },
+  { level = 9, name = "Arcane Hierophant 9: Arcane Hierophant Companion Familiar Level, Arcane Hierophant Ignore Arcane Spell Failure, Arcane Hierophant Channel Animal Plant Uses / +1 arcane, divine", summary = "Races of the Wild p. 108, level 9: ArcaneHierophantCompanionFamiliarLevel = 9; ArcaneHierophantIgnoreArcaneSpellFailure = 1; ArcaneHierophantChannelAnimalPlantUses = if(9>=9,floor(9/2),if(9>=3,floor(9/3),0)).", qualification = "partial", execution = "partial", note = "Boundary: Companion identity, inherited companion or familiar benefits, channeled spell targets and armor eligibility require explicit selections and encounter context." },
+  { level = 10, name = "Arcane Hierophant 10: Arcane Hierophant Companion Familiar Level, Arcane Hierophant Ignore Arcane Spell Failure, Arcane Hierophant Channel Animal Plant Uses / +1 arcane, divine", summary = "Races of the Wild p. 108, level 10: ArcaneHierophantCompanionFamiliarLevel = 10; ArcaneHierophantIgnoreArcaneSpellFailure = 1; ArcaneHierophantChannelAnimalPlantUses = if(10>=9,floor(10/2),if(10>=3,floor(10/3),0)).", qualification = "partial", execution = "partial", note = "Boundary: Companion identity, inherited companion or familiar benefits, channeled spell targets and armor eligibility require explicit selections and encounter context." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 1, name = "ArcaneHierophantCompanionFamiliarLevel", values = { value = "CLASSLEVEL" } },
+  { at_level = 1, name = "ArcaneHierophantIgnoreArcaneSpellFailure", values = { value = "1" } },
+  { at_level = 1, name = "ArcaneHierophantChannelAnimalPlantUses", values = { value = "if(CLASSLEVEL>=9,floor(CLASSLEVEL/2),if(CLASSLEVEL>=3,floor(CLASSLEVEL/3),0))" } },
 ]
 
 [[classes]]
@@ -356,54 +359,35 @@ fortitude = "poor"
 reflex = "good"
 will = "poor"
 skill_points = 6
-class_skills = [
-  "Balance",
-  "Bluff",
-  "Climb",
-  "Disable Device",
-  "Handle Animal",
-  "Hide",
-  "Intimidate",
-  "Jump",
-  "Knowledge (Local)",
-  "Listen",
-  "Move Silently",
-  "Open Lock",
-  "Search",
-  "Sense Motive",
-  "Sleight of Hand",
-  "Spot",
-  "Swim",
-  "Tumble",
-]
+class_skills = ["Balance", "Bluff", "Climb", "Disable Device", "Handle Animal", "Hide", "Intimidate", "Jump", "Knowledge (Local)", "Listen", "Move Silently", "Open Lock", "Search", "Sense Motive", "Sleight of Hand", "Spot", "Swim", "Tumble"]
 page = 135
 requirements = [
-  { race_matches = { specs = [{ kind = "name", value = "Halfling" }, { kind = "subtype", value = "Halfling" }], min_count = 1 } },
   { total_bab = { min = 4 } },
   { skill_ranks = { specs = [{ name = "Balance", is_type = false, min_ranks = 3 }, { name = "Climb", is_type = false, min_ranks = 3 }, { name = "Hide", is_type = false, min_ranks = 6 }, { name = "Jump", is_type = false, min_ranks = 3 }, { name = "Move Silently", is_type = false, min_ranks = 6 }, { name = "Tumble", is_type = false, min_ranks = 3 }], min_count = 6 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Point Blank Shot" }, { kind = "name", value = "Quick Draw" }, { kind = "name", value = "Two-Weapon Fighting" }, { kind = "name", value = "Weapon Finesse" }], excluded = [], min_count = 4 } },
-  { any = [
-    { variable = { name = "SneakAttackDice", min = 1 } },
-    { special_ability = { prefixes = ["Sneak Attack", "Ranged Sneak Attack"], min_count = 1 } },
-  ] },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "WhisperknifeSneakAttackDice", expression = "if(ClassLevel_whisperknife>=2,1+floor((ClassLevel_whisperknife-2)/3),0)" }, source = { source = "rotw_minmax", rule_id = "35e:rotw_minmax:class:whisperknife:whisperknifesneakattackdice", reason = "Races of the Wild Whisperknife" } },
+  { phase = "class", action = { action = "define_variable", name = "WhisperknifeDefensiveThrow", expression = "if(ClassLevel_whisperknife>=3,1,0)" }, source = { source = "rotw_minmax", rule_id = "35e:rotw_minmax:class:whisperknife:whisperknifedefensivethrow", reason = "Races of the Wild Whisperknife" } },
+  { phase = "class", action = { action = "define_variable", name = "WhisperknifeRangedFlank", expression = "if(ClassLevel_whisperknife>=9,1,0)" }, source = { source = "rotw_minmax", rule_id = "35e:rotw_minmax:class:whisperknife:whisperkniferangedflank", reason = "Races of the Wild Whisperknife" } },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon or armor proficiencies." },
-  { level = 1, name = "Rapid Shot (Light Thrown Weapons)", summary = "Ex: Treated as having Rapid Shot whenever throwing light weapons." },
-  { level = 1, name = "Uncanny Dodge", summary = "Ex: Retain Dexterity bonus to AC when flat-footed or struck by invisible attackers (upgrades to Improved Uncanny Dodge if already held)." },
-  { level = 2, name = "Sneak Attack +1d6", summary = "Ex: Gain +1d6 Sneak Attack (stacks with other sources; increases to +2d6 at 5th and +3d6 at 8th)." },
-  { level = 3, name = "Defensive Throw", summary = "Ex: Ranged attacks made with thrown weapons never provoke attacks of opportunity." },
-  { level = 3, name = "Improved Catch", summary = "Ex: Returning thrown weapons still return to your hand at the start of your next turn even if you move after throwing, provided line of sight remains." },
-  { level = 4, name = "Close Defense", summary = "Ex: While adjacent to a Medium or larger enemy, gain +2 dodge bonus to AC against melee attacks from all adjacent enemies." },
-  { level = 5, name = "Sneak Attack +2d6", summary = "Whisperknife Sneak Attack bonus increases to +2d6." },
-  { level = 6, name = "Fast Movement (+10 ft.)", summary = "Ex: Base land speed increases by +10 ft. in light, medium, or no armor while not carrying a heavy load." },
-  { level = 6, name = "Poison Use", summary = "Ex: Never risk accidentally poisoning yourself when applying poison to a blade." },
-  { level = 7, name = "Vengeful Strike 1/day", summary = "Su: 1/day standard action in place of sneak attack against a named Int 3+ foe: whisper victim's name for +2 morale attack and force Fort save (DC 10 + class level + Dex mod) on hit or stun 1d4 rounds." },
-  { level = 8, name = "Sneak Attack +3d6", summary = "Whisperknife Sneak Attack bonus reaches +3d6." },
-  { level = 8, name = "Superior Catch", summary = "Ex: Within 1 range increment, make up to 3 attacks in a single round with 1 returning weapon or 2 attacks each with 2 returning weapons." },
-  { level = 9, name = "Improved Uncanny Dodge", summary = "Ex: Cannot be flanked except by a Rogue at least 4 levels higher than your stacked Uncanny Dodge levels." },
-  { level = 9, name = "Ranged Flank", summary = "Ex: Provide and gain flanking with a ranged weapon from up to 10 ft. away as if wielding a reach weapon (does not threaten AoOs)." },
-  { level = 10, name = "Vengeful Strike 3/day", summary = "Vengeful Strike becomes usable 3/day." },
+  { level = 1, name = "Whisperknife 1", summary = "Races of the Wild p. 135, level 1: WhisperknifeSneakAttackDice = if(1>=2,1+floor((1-2)/3),0); WhisperknifeDefensiveThrow = if(1>=3,1,0); WhisperknifeRangedFlank = if(1>=9,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Halfling and sneak-attack entry plus returning thrown weapons, poison and ranged flanking require explicit character and encounter evidence." },
+  { level = 2, name = "Whisperknife 2", summary = "Races of the Wild p. 135, level 2: WhisperknifeSneakAttackDice = if(2>=2,1+floor((2-2)/3),0); WhisperknifeDefensiveThrow = if(2>=3,1,0); WhisperknifeRangedFlank = if(2>=9,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Halfling and sneak-attack entry plus returning thrown weapons, poison and ranged flanking require explicit character and encounter evidence." },
+  { level = 3, name = "Whisperknife 3", summary = "Races of the Wild p. 135, level 3: WhisperknifeSneakAttackDice = if(3>=2,1+floor((3-2)/3),0); WhisperknifeDefensiveThrow = if(3>=3,1,0); WhisperknifeRangedFlank = if(3>=9,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Halfling and sneak-attack entry plus returning thrown weapons, poison and ranged flanking require explicit character and encounter evidence." },
+  { level = 4, name = "Whisperknife 4", summary = "Races of the Wild p. 135, level 4: WhisperknifeSneakAttackDice = if(4>=2,1+floor((4-2)/3),0); WhisperknifeDefensiveThrow = if(4>=3,1,0); WhisperknifeRangedFlank = if(4>=9,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Halfling and sneak-attack entry plus returning thrown weapons, poison and ranged flanking require explicit character and encounter evidence." },
+  { level = 5, name = "Whisperknife 5", summary = "Races of the Wild p. 135, level 5: WhisperknifeSneakAttackDice = if(5>=2,1+floor((5-2)/3),0); WhisperknifeDefensiveThrow = if(5>=3,1,0); WhisperknifeRangedFlank = if(5>=9,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Halfling and sneak-attack entry plus returning thrown weapons, poison and ranged flanking require explicit character and encounter evidence." },
+  { level = 6, name = "Whisperknife 6", summary = "Races of the Wild p. 135, level 6: WhisperknifeSneakAttackDice = if(6>=2,1+floor((6-2)/3),0); WhisperknifeDefensiveThrow = if(6>=3,1,0); WhisperknifeRangedFlank = if(6>=9,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Halfling and sneak-attack entry plus returning thrown weapons, poison and ranged flanking require explicit character and encounter evidence." },
+  { level = 7, name = "Whisperknife 7", summary = "Races of the Wild p. 135, level 7: WhisperknifeSneakAttackDice = if(7>=2,1+floor((7-2)/3),0); WhisperknifeDefensiveThrow = if(7>=3,1,0); WhisperknifeRangedFlank = if(7>=9,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Halfling and sneak-attack entry plus returning thrown weapons, poison and ranged flanking require explicit character and encounter evidence." },
+  { level = 8, name = "Whisperknife 8", summary = "Races of the Wild p. 135, level 8: WhisperknifeSneakAttackDice = if(8>=2,1+floor((8-2)/3),0); WhisperknifeDefensiveThrow = if(8>=3,1,0); WhisperknifeRangedFlank = if(8>=9,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Halfling and sneak-attack entry plus returning thrown weapons, poison and ranged flanking require explicit character and encounter evidence." },
+  { level = 9, name = "Whisperknife 9", summary = "Races of the Wild p. 135, level 9: WhisperknifeSneakAttackDice = if(9>=2,1+floor((9-2)/3),0); WhisperknifeDefensiveThrow = if(9>=3,1,0); WhisperknifeRangedFlank = if(9>=9,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Halfling and sneak-attack entry plus returning thrown weapons, poison and ranged flanking require explicit character and encounter evidence." },
+  { level = 10, name = "Whisperknife 10", summary = "Races of the Wild p. 135, level 10: WhisperknifeSneakAttackDice = if(10>=2,1+floor((10-2)/3),0); WhisperknifeDefensiveThrow = if(10>=3,1,0); WhisperknifeRangedFlank = if(10>=9,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Halfling and sneak-attack entry plus returning thrown weapons, poison and ranged flanking require explicit character and encounter evidence." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 1, name = "WhisperknifeSneakAttackDice", values = { value = "if(CLASSLEVEL>=2,1+floor((CLASSLEVEL-2)/3),0)" } },
+  { at_level = 1, name = "WhisperknifeDefensiveThrow", values = { value = "if(CLASSLEVEL>=3,1,0)" } },
+  { at_level = 1, name = "WhisperknifeRangedFlank", values = { value = "if(CLASSLEVEL>=9,1,0)" } },
 ]
 
 [[classes]]

@@ -409,15 +409,11 @@ page = 8
 id = "Greenbound Summoning"
 name = "Greenbound Summoning"
 feat_types = ["General"]
-requirements = [
-  { any = [
-    { known_spell = { names = ["Summon Nature's Ally I", "Summon Nature's Ally II", "Summon Nature's Ally III", "Summon Nature's Ally IV", "Summon Nature's Ally V", "Summon Nature's Ally VI", "Summon Nature's Ally VII", "Summon Nature's Ally VIII", "Summon Nature's Ally IX"] } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Druid", min_level = 1 } }, { kind = "class", value = { class_id = "Spirit Shaman", min_level = 1 } }, { kind = "class", value = { class_id = "Ranger", min_level = 4 } }], min_count = 1 } },
-    { domain = { names = ["Animal", "Plant"] } },
-  ] },
-]
 summary = "All animals you summon with any summon nature's ally spell automatically acquire the Greenbound Creature template (+6 Str, +2 Dex, +4 Con, +4 Cha, +6 natural armor, Plant type, DR 10/magic and slashing, fast healing 3, cold/electricity resistance 10, tremorsense 60 ft., at-will entangle/pass without trace/speak with plants, and 1/day wall of thorns) for the summoning's duration."
 page = 8
+requirements = [
+  { any = [{ known_spell = { names = ["Summon Nature's Ally I", "Summon Nature's Ally II", "Summon Nature's Ally III", "Summon Nature's Ally IV", "Summon Nature's Ally V", "Summon Nature's Ally VI", "Summon Nature's Ally VII", "Summon Nature's Ally VIII", "Summon Nature's Ally IX"] } }, { class_requirement = { specs = [{ kind = "class", value = { class_id = "Druid", min_level = 1 } }, { kind = "class", value = { class_id = "Spirit Shaman", min_level = 1 } }, { kind = "class", value = { class_id = "Ranger", min_level = 4 } }], min_count = 1 } }, { domain = { names = ["Animal", "Plant"] } }] },
+]
 
 [[feats]]
 id = "Item Reprieve"

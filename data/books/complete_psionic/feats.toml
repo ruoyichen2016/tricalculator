@@ -39,12 +39,12 @@ page = 49
 id = "Dire Stun"
 name = "Dire Stun"
 feat_types = ["Psionic"]
-requirements = [
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Lurk Augment, Extra" }], excluded = [], min_count = 1 } },
-  { special_ability = { prefixes = ["Lurk Augment"], min_count = 1 } },
-]
 summary = "Stunning Attack lurk augment gains +2 Fortitude save DC and +1 round stun duration."
 page = 49
+requirements = [
+  { class_requirement = { specs = [{ kind = "class", value = { class_id = "Lurk", min_level = 1 } }], min_count = 1 } },
+  { ability_requirement = { category = "Feat", wanted = [{ kind = "name", value = "Lurk Augment, Extra" }], excluded = [], min_count = 1 } },
+]
 
 [[feats]]
 id = "Don Mantle"
@@ -116,13 +116,13 @@ page = 49
 [[feats]]
 id = "Ectopic Form"
 name = "Ectopic Form"
-feat_types = ["Psionic", "Ectopic Form"]
+feat_types = ["Psionic", "Ectopic Form", "General"]
 repeatable = true
-choice = { category = "FEAT", types = ["Ectopic Form"] }
 summary = "Requires knowing Astral Construct. Unlock one specialized Ectopic Form template (Agile Loper, Alabaster Aerial, Amber Tunneler, Anathemic Carapace, Astral Aquan, Ebony Stinger, Emerald Gyre, or Iridescent Serpent) applicable when manifesting Astral Construct (repeatable for new forms; max 1 form per construct)."
 page = 50
+choice = { category = "FEAT", types = ["Ectopic Form"] }
 effects = [
-  { phase = "feat", action = { action = "define_variable", name = "EctopicFormAstralConstructActive", expression = "1" }, source = { source = "complete_psionic", reason = "Ectopic Form" } },
+  { phase = "feat", action = { action = "define_variable", name = "EctopicFormAstralConstructActive", expression = "1" }, source = { source = "cp_w13", rule_id = "35e:cp_w13:feat:ectopic_form:ectopicformastralconstructactive", reason = "Complete Psionic p. 50" } },
 ]
 
 [[feats]]
@@ -472,31 +472,31 @@ page = 55
 id = "Lurk Augment, Extra"
 name = "Lurk Augment, Extra"
 feat_types = ["Psionic"]
-requirements = [
-  { special_ability = { prefixes = ["Lurk Augment"], min_count = 1 } },
-]
 summary = "Gain +3 daily uses of your Lurk Augment class feature."
 page = 55
+requirements = [
+  { class_requirement = { specs = [{ kind = "class", value = { class_id = "Lurk", min_level = 1 } }], min_count = 1 } },
+]
 
 [[feats]]
 id = "Lurk Augment, Ranged"
 name = "Lurk Augment, Ranged"
 feat_types = ["Psionic"]
-requirements = [
-  { special_ability = { prefixes = ["Lurk Augment"], min_count = 1 } },
-]
 summary = "Apply eligible Lurk Augments (Additional Sneak Attack, Solid Strike, Ignore Concealment, Mental Assault, Deceptive Strike, Sneak Attack Undead, Ghost Touch, Aligned Attack, Sneak Attack Constructs, Planar Attack, Synaptic Disconnect) to ranged attacks within 30 ft."
 page = 55
+requirements = [
+  { class_requirement = { specs = [{ kind = "class", value = { class_id = "Lurk", min_level = 1 } }], min_count = 1 } },
+]
 
 [[feats]]
 id = "Lurk Master"
 name = "Lurk Master"
 feat_types = ["Psionic"]
-requirements = [
-  { special_ability = { prefixes = ["Lurk Augment"], min_count = 1 } },
-]
 summary = "Treat Lurk level as +2 higher solely to determine which Lurk Augment options you can select."
 page = 55
+requirements = [
+  { class_requirement = { specs = [{ kind = "class", value = { class_id = "Lurk", min_level = 1 } }], min_count = 1 } },
+]
 
 [[feats]]
 id = "Maenad Fury"
@@ -615,13 +615,13 @@ page = 57
 [[feats]]
 id = "Practiced Manifester"
 name = "Practiced Manifester"
-feat_types = ["Psionic"]
+feat_types = ["Psionic", "General"]
 repeatable = true
+summary = "Increase manifester level in one chosen manifesting class by +4 (capped at total Hit Dice; does not grant extra base PP or powers known; repeatable for different manifesting classes)."
+page = 57
 requirements = [
   { skill_ranks = { specs = [{ name = "Psicraft", is_type = false, min_ranks = 4 }], min_count = 1 } },
 ]
-summary = "Increase manifester level in one chosen manifesting class by +4 (capped at total Hit Dice; does not grant extra base PP or powers known; repeatable for different manifesting classes)."
-page = 57
 
 [[feats]]
 id = "Privileged Energy"
@@ -896,20 +896,25 @@ page = 60
 [[feats]]
 id = "Illithid Heritage"
 name = "Illithid Heritage"
-feat_types = ["Psionic", "Illithid Heritage"]
+feat_types = ["Psionic", "Illithid Heritage", "General"]
 summary = "Requires PP reserve >= 1. Intimidate is always a class skill; gain +max(1, floor(IllithidFeats/2)) bonus on saving throws against spells, powers, SLAs, and PLAs."
 page = 62
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "IllithidHeritageSaveBonus", expression = "1" }, source = { source = "cp_w13", rule_id = "35e:cp_w13:feat:illithid_heritage:illithidheritagesavebonus", reason = "Complete Psionic p. 62" } },
+]
 
 [[feats]]
 id = "Illithid Blast"
 name = "Illithid Blast"
-feat_types = ["Psionic", "Illithid Heritage"]
-requirements = [
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Illithid Heritage" }], excluded = [], min_count = 1 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "type", value = "Illithid Heritage" }], excluded = [], min_count = 3 } },
-]
+feat_types = ["Psionic", "Illithid Heritage", "General"]
 summary = "Requires Illithid Heritage, 2 other Illithid feats, and ML 5th+. Standard action 1/day + expend psionic focus + spend PP: unleash 15-ft. cone Mind Blast (Will DC 10 + 1/2 HD + Cha mod or stunned 1d4 rounds)."
 page = 61
+requirements = [
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Illithid Heritage" }], excluded = [], min_count = 1 } },
+]
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "IllithidBlastMindBlastActive", expression = "1" }, source = { source = "cp_w13", rule_id = "35e:cp_w13:feat:illithid_blast:illithidblastmindblastactive", reason = "Complete Psionic p. 61" } },
+]
 
 [[feats]]
 id = "Illithid Compulsion"
@@ -945,14 +950,16 @@ page = 61
 [[feats]]
 id = "Illithid Grapple"
 name = "Illithid Grapple"
-feat_types = ["Psionic", "Illithid Heritage"]
+feat_types = ["Psionic", "Illithid Heritage", "General"]
 repeatable = true
-requirements = [
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Illithid Heritage" }], excluded = [], min_count = 1 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "type", value = "Illithid Heritage" }], excluded = [], min_count = 2 } },
-]
 summary = "Gain 1 natural facial tentacle attack (1d4 bludgeoning, Weapon Finesse eligible, Improved Grab vs. targets within 1 size category; selectable up to 4 times for up to 4 tentacles)."
 page = 61
+requirements = [
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Illithid Heritage" }], excluded = [], min_count = 1 } },
+]
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "IllithidGrappleTentacleCount", expression = "1" }, source = { source = "cp_w13", rule_id = "35e:cp_w13:feat:illithid_grapple:illithidgrappletentaclecount", reason = "Complete Psionic p. 61" } },
+]
 
 [[feats]]
 id = "Illithid Legacy"
@@ -980,20 +987,17 @@ page = 62
 [[feats]]
 id = "Illithid Skin"
 name = "Illithid Skin"
-feat_types = ["Psionic", "Illithid Heritage"]
+feat_types = ["Psionic", "Illithid Heritage", "General"]
 repeatable = true
+summary = "Increase natural armor bonus by +1 (selectable up to 3 times for +3 natural armor)."
+page = 62
 requirements = [
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Illithid Heritage" }], excluded = [], min_count = 1 } },
 ]
-summary = "Increase natural armor bonus by +1 (selectable up to 3 times for +3 natural armor)."
-page = 62
 effects = [
   { phase = "feat", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 1, denominator = 1 }, bonus_type = "NaturalArmorEnhancement", source = { source = "complete_psionic", reason = "Illithid Skin" } } }, source = { source = "complete_psionic", reason = "Illithid Skin" } },
+  { phase = "feat", action = { action = "define_variable", name = "IllithidSkinNaturalArmorBonus", expression = "1" }, source = { source = "cp_w13", rule_id = "35e:cp_w13:feat:illithid_skin:illithidskinnaturalarmorbonus", reason = "Complete Psionic p. 63" } },
 ]
-
-# ==============================================================================
-# Metapsionic Feats (Chapter 3, pp. 62–64)
-# ==============================================================================
 
 [[feats]]
 id = "Knockdown Power"
@@ -1005,7 +1009,7 @@ page = 62
 [[feats]]
 id = "Linked Power"
 name = "Linked Power"
-feat_types = ["Metapsionic"]
+feat_types = ["Metapsionic", "Psionic", "General"]
 summary = "Expend psionic focus + pay the PP cost of a second power (total PP <= ML): manifest the first power normally this round, and the linked power manifests automatically on the same target/area next round with zero action cost."
 page = 62
 

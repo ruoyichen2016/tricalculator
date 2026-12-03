@@ -269,18 +269,16 @@ page = 119
 id = "Tashalatora"
 name = "Tashalatora"
 feat_types = ["General"]
+summary = "Levels in the psionic manifesting class selected for Monastic Training stack with your Monk levels (including 0 Monk levels if possessing Monastic Training) to determine your Monk AC bonus, Flurry of Blows attack progression, and Monk unarmed strike damage."
+page = 119
 requirements = [
-  { skill_ranks = { specs = [{ name = "Autohypnosis", is_type = false, min_ranks = 5 }, { name = "Concentration", is_type = false, min_ranks = 5 }], min_count = 2 } },
+  { skill_ranks = { specs = [{ name = "Concentration", is_type = false, min_ranks = 5 }, { name = "Autohypnosis", is_type = false, min_ranks = 5 }], min_count = 2 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Monastic Training" }], excluded = [], min_count = 1 } },
-  { spell_type = { specs = [{ spell_type = "Psionic", min_level = 1 }], count = 1 } },
 ]
 effects = [
   { phase = "feat", action = { action = "grant_special_ability", name = "Tashalatora (Psionic Class Levels Stack with Monk AC, Flurry of Blows, and Unarmed Damage)" }, source = { source = "Secrets of Sarlona p.119", reason = "Tashalatora monastic psionic integration" } },
+  { phase = "feat", action = { action = "define_variable", name = "TashalatoraPsionicMonkStackingActive", expression = "1" }, source = { source = "sos_w9", rule_id = "35e:sos_w9:feat:tashalatora:tashalatorapsionicmonkstackingactive", reason = "Secrets of Sarlonna p. 119" } },
 ]
-summary = "Levels in the psionic manifesting class selected for Monastic Training stack with your Monk levels (including 0 Monk levels if possessing Monastic Training) to determine your Monk AC bonus, Flurry of Blows attack progression, and Monk unarmed strike damage."
-page = 119
-
-# --- Dreamtouched Feats (7) ---
 
 [[feats]]
 id = "Dream Scion"

@@ -485,11 +485,11 @@ page = 229
 id = "Magical Artisan"
 name = "Magical Artisan"
 feat_types = ["General", "Ancestor"]
+summary = "1st-level Crane Ancestor feat (Asahina): choose one Item Creation feat you possess; pay only 75% of the normal gp and XP cost when crafting items with that feat."
+page = 222
 requirements = [
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "type", value = "ItemCreation" }], excluded = [], min_count = 1 } },
 ]
-summary = "1st-level Crane Ancestor feat (Asahina): choose one Item Creation feat you possess; pay only 75% of the normal gp and XP cost when crafting items with that feat."
-page = 222
 
 [[feats]]
 id = "Magistrate's Mind"

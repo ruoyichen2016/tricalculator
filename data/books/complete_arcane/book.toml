@@ -16,4 +16,5 @@ includes = [
   "spells.toml",
   "equipment.toml",
   "monsters.toml",
+  "spell_list_extensions_merged.toml",
 ]

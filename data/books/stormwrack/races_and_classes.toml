@@ -212,53 +212,50 @@ kind = "prestige"
 hit_die = 8
 max_level = 10
 attack = "three_quarter"
-fortitude = "poor"
-reflex = "good"
-will = "poor"
+fortitude = "good"
+reflex = "poor"
+will = "good"
 skill_points = 4
-class_skills = [
-  "Appraise",
-  "Balance",
-  "Bluff",
-  "Climb",
-  "TYPE.Craft",
-  "Diplomacy",
-  "Intimidate",
-  "Jump",
-  "Knowledge (Geography)",
-  "Knowledge (History)",
-  "Knowledge (Local)",
-  "Knowledge (Nobility and Royalty)",
-  "TYPE.Perform",
-  "Profession (Sailor)",
-  "Sense Motive",
-  "Swim",
-  "Use Rope",
-]
+class_skills = ["Appraise", "Balance", "Bluff", "Climb", "TYPE.Craft", "Diplomacy", "Intimidate", "Jump", "Knowledge (Geography)", "Knowledge (History)", "Knowledge (Local)", "Knowledge (Nobility and Royalty)", "TYPE.Perform", "Profession (Sailor)", "Sense Motive", "Swim", "Use Rope", "Gather Information", "Knowledge (Nature)", "TYPE.Profession", "Spot", "Survival"]
 page = 56
 requirements = [
   { total_bab = { min = 4 } },
-  { skill_ranks = { specs = [{ name = "Profession (Sailor)", is_type = false, min_ranks = 8 }, { name = "Knowledge (Geography)", is_type = false, min_ranks = 5 }], min_count = 2 } },
+  { skill_ranks = { specs = [{ name = "Diplomacy", is_type = false, min_ranks = 4 }, { name = "Knowledge (Geography)", is_type = false, min_ranks = 4 }, { name = "Swim", is_type = false, min_ranks = 4 }, { name = "Use Rope", is_type = false, min_ranks = 4 }], min_count = 4 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Leadership" }], excluded = [], min_count = 1 } },
 ]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "LegendaryCaptainLeadershipScoreBonus", expression = "floor((ClassLevel_legendary_20captain+1)/2)" }, source = { source = "sw_w12", rule_id = "35e:sw_w12:class:legendary_captain:legendarycaptainleadershipscorebonus", reason = "Stormwrack p. 56" } },
+  { phase = "class", action = { action = "define_variable", name = "LegendaryCaptainSteadyStanceBonus", expression = "if(ClassLevel_legendary_20captain>=6,4,if(ClassLevel_legendary_20captain>=2,2,0))" }, source = { source = "sw_w12", rule_id = "35e:sw_w12:class:legendary_captain:legendarycaptainsteadystancebonus", reason = "Stormwrack p. 56" } },
+  { phase = "class", action = { action = "define_variable", name = "LegendaryCaptainLuckyRerollDailyUses", expression = "floor((ClassLevel_legendary_20captain+2)/4)" }, source = { source = "sw_w12", rule_id = "35e:sw_w12:class:legendary_captain:legendarycaptainluckyrerolldailyuses", reason = "Stormwrack p. 56" } },
+  { phase = "class", action = { action = "define_variable", name = "LegendaryCaptainAlbatrossCharmSaveBonus", expression = "if(ClassLevel_legendary_20captain>=4,1,0)" }, source = { source = "sw_w12", rule_id = "35e:sw_w12:class:legendary_captain:legendarycaptainalbatrosscharmsavebonus", reason = "Stormwrack p. 56" } },
+  { phase = "class", action = { action = "define_variable", name = "LegendaryCaptainWindAtYourBackSpeedBonus", expression = "if(ClassLevel_legendary_20captain>=8,10,0)" }, source = { source = "sw_w12", rule_id = "35e:sw_w12:class:legendary_captain:legendarycaptainwindatyourbackspeedbonus", reason = "Stormwrack p. 56" } },
+]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
-  { level = 1, name = "Great Captain", summary = "Gain Great Captain as a bonus feat (or Skill Focus [Profession (Sailor)] if you already possess Great Captain)." },
-  { level = 2, name = "Leadership +2 & Weather Gauge", summary = "Ex: +2 bonus to Leadership score; +2 bonus on Profession (Sailor) checks made to gain or hold the advantage in ship-to-ship combat." },
-  { level = 3, name = "Luck of the Wind 1/day & Uncanny Navigation", summary = "Su/Ex: 1/day reroll one Profession (Sailor) or ship-handling check; gain +4 insight bonus on Knowledge (Geography) navigation checks and never become lost at sea." },
-  { level = 4, name = "Leadership +4 & Wind at Your Back", summary = "Ex: Leadership bonus rises to +4; any vessel you command gains +10 ft. tactical speed (and +1 mph overland speed)." },
-  { level = 5, name = "Accelerated Firing & Steady Stance", summary = "Ex: Crew reloads shipboard siege weapons 1 full-round action faster (min 1); you ignore Balance and attack penalties from rolling decks and stormy seas." },
-  { level = 6, name = "Leadership +6 & Rake", summary = "Ex: Leadership bonus rises to +6; when raking an enemy vessel's bow or stern, your ship's direct-fire weapons deal +1 extra point of damage per damage die." },
-  { level = 7, name = "Greater Aid Another", summary = "Ex: When using Aid Another aboard your ship (including mass assistance via Great Captain), grant a +4 bonus instead of +2." },
-  { level = 8, name = "Leadership +8 & Fearsome Reputation", summary = "Ex: Leadership bonus rises to +8; gain +4 competence bonus on Intimidate and Diplomacy checks with sailors, pirates, and coastal authorities." },
-  { level = 9, name = "Splice the Main Brace", summary = "Su, 1/day full-round action: Rally all crew and allies aboard your ship with (class level + Cha mod) temporary HP and +2 morale on attacks, saves, and skill checks for 10 minutes." },
-  { level = 10, name = "Leadership +10 & Master and Commander", summary = "Ex/Su: Leadership bonus reaches +10; command a vessel in combat as a free action (1/round) and use Luck of the Wind 2/day." },
+  { level = 1, name = "Legendary Captain 1: Legendary Captain Leadership Score Bonus, Legendary Captain Steady Stance Bonus, Legendary Captain Lucky Reroll Daily Uses, Legendary Captain Albatross Charm Save Bonus, Legendary Captain Wind At Your Back Speed Bonus", summary = "Stormwrack p. 56, level 1: LegendaryCaptainLeadershipScoreBonus = floor((1+1)/2); LegendaryCaptainSteadyStanceBonus = if(1>=6,4,if(1>=2,2,0)); LegendaryCaptainLuckyRerollDailyUses = floor((1+2)/4); LegendaryCaptainAlbatrossCharmSaveBonus = if(1>=4,1,0); LegendaryCaptainWindAtYourBackSpeedBonus = if(1>=8,10,0).", qualification = "partial", execution = "partial", note = "Boundary: Crew and ship identity, leadership cohorts, reroll expenditure, balance, charm saves and favorable winds require explicit choices and encounter context." },
+  { level = 2, name = "Legendary Captain 2: Legendary Captain Leadership Score Bonus, Legendary Captain Steady Stance Bonus, Legendary Captain Lucky Reroll Daily Uses, Legendary Captain Albatross Charm Save Bonus, Legendary Captain Wind At Your Back Speed Bonus", summary = "Stormwrack p. 56, level 2: LegendaryCaptainLeadershipScoreBonus = floor((2+1)/2); LegendaryCaptainSteadyStanceBonus = if(2>=6,4,if(2>=2,2,0)); LegendaryCaptainLuckyRerollDailyUses = floor((2+2)/4); LegendaryCaptainAlbatrossCharmSaveBonus = if(2>=4,1,0); LegendaryCaptainWindAtYourBackSpeedBonus = if(2>=8,10,0).", qualification = "partial", execution = "partial", note = "Boundary: Crew and ship identity, leadership cohorts, reroll expenditure, balance, charm saves and favorable winds require explicit choices and encounter context." },
+  { level = 3, name = "Legendary Captain 3: Legendary Captain Leadership Score Bonus, Legendary Captain Steady Stance Bonus, Legendary Captain Lucky Reroll Daily Uses, Legendary Captain Albatross Charm Save Bonus, Legendary Captain Wind At Your Back Speed Bonus", summary = "Stormwrack p. 56, level 3: LegendaryCaptainLeadershipScoreBonus = floor((3+1)/2); LegendaryCaptainSteadyStanceBonus = if(3>=6,4,if(3>=2,2,0)); LegendaryCaptainLuckyRerollDailyUses = floor((3+2)/4); LegendaryCaptainAlbatrossCharmSaveBonus = if(3>=4,1,0); LegendaryCaptainWindAtYourBackSpeedBonus = if(3>=8,10,0).", qualification = "partial", execution = "partial", note = "Boundary: Crew and ship identity, leadership cohorts, reroll expenditure, balance, charm saves and favorable winds require explicit choices and encounter context." },
+  { level = 4, name = "Legendary Captain 4: Legendary Captain Leadership Score Bonus, Legendary Captain Steady Stance Bonus, Legendary Captain Lucky Reroll Daily Uses, Legendary Captain Albatross Charm Save Bonus, Legendary Captain Wind At Your Back Speed Bonus", summary = "Stormwrack p. 56, level 4: LegendaryCaptainLeadershipScoreBonus = floor((4+1)/2); LegendaryCaptainSteadyStanceBonus = if(4>=6,4,if(4>=2,2,0)); LegendaryCaptainLuckyRerollDailyUses = floor((4+2)/4); LegendaryCaptainAlbatrossCharmSaveBonus = if(4>=4,1,0); LegendaryCaptainWindAtYourBackSpeedBonus = if(4>=8,10,0).", qualification = "partial", execution = "partial", note = "Boundary: Crew and ship identity, leadership cohorts, reroll expenditure, balance, charm saves and favorable winds require explicit choices and encounter context." },
+  { level = 5, name = "Legendary Captain 5: Legendary Captain Leadership Score Bonus, Legendary Captain Steady Stance Bonus, Legendary Captain Lucky Reroll Daily Uses, Legendary Captain Albatross Charm Save Bonus, Legendary Captain Wind At Your Back Speed Bonus", summary = "Stormwrack p. 56, level 5: LegendaryCaptainLeadershipScoreBonus = floor((5+1)/2); LegendaryCaptainSteadyStanceBonus = if(5>=6,4,if(5>=2,2,0)); LegendaryCaptainLuckyRerollDailyUses = floor((5+2)/4); LegendaryCaptainAlbatrossCharmSaveBonus = if(5>=4,1,0); LegendaryCaptainWindAtYourBackSpeedBonus = if(5>=8,10,0).", qualification = "partial", execution = "partial", note = "Boundary: Crew and ship identity, leadership cohorts, reroll expenditure, balance, charm saves and favorable winds require explicit choices and encounter context." },
+  { level = 6, name = "Legendary Captain 6: Legendary Captain Leadership Score Bonus, Legendary Captain Steady Stance Bonus, Legendary Captain Lucky Reroll Daily Uses, Legendary Captain Albatross Charm Save Bonus, Legendary Captain Wind At Your Back Speed Bonus", summary = "Stormwrack p. 56, level 6: LegendaryCaptainLeadershipScoreBonus = floor((6+1)/2); LegendaryCaptainSteadyStanceBonus = if(6>=6,4,if(6>=2,2,0)); LegendaryCaptainLuckyRerollDailyUses = floor((6+2)/4); LegendaryCaptainAlbatrossCharmSaveBonus = if(6>=4,1,0); LegendaryCaptainWindAtYourBackSpeedBonus = if(6>=8,10,0).", qualification = "partial", execution = "partial", note = "Boundary: Crew and ship identity, leadership cohorts, reroll expenditure, balance, charm saves and favorable winds require explicit choices and encounter context." },
+  { level = 7, name = "Legendary Captain 7: Legendary Captain Leadership Score Bonus, Legendary Captain Steady Stance Bonus, Legendary Captain Lucky Reroll Daily Uses, Legendary Captain Albatross Charm Save Bonus, Legendary Captain Wind At Your Back Speed Bonus", summary = "Stormwrack p. 56, level 7: LegendaryCaptainLeadershipScoreBonus = floor((7+1)/2); LegendaryCaptainSteadyStanceBonus = if(7>=6,4,if(7>=2,2,0)); LegendaryCaptainLuckyRerollDailyUses = floor((7+2)/4); LegendaryCaptainAlbatrossCharmSaveBonus = if(7>=4,1,0); LegendaryCaptainWindAtYourBackSpeedBonus = if(7>=8,10,0).", qualification = "partial", execution = "partial", note = "Boundary: Crew and ship identity, leadership cohorts, reroll expenditure, balance, charm saves and favorable winds require explicit choices and encounter context." },
+  { level = 8, name = "Legendary Captain 8: Legendary Captain Leadership Score Bonus, Legendary Captain Steady Stance Bonus, Legendary Captain Lucky Reroll Daily Uses, Legendary Captain Albatross Charm Save Bonus, Legendary Captain Wind At Your Back Speed Bonus", summary = "Stormwrack p. 56, level 8: LegendaryCaptainLeadershipScoreBonus = floor((8+1)/2); LegendaryCaptainSteadyStanceBonus = if(8>=6,4,if(8>=2,2,0)); LegendaryCaptainLuckyRerollDailyUses = floor((8+2)/4); LegendaryCaptainAlbatrossCharmSaveBonus = if(8>=4,1,0); LegendaryCaptainWindAtYourBackSpeedBonus = if(8>=8,10,0).", qualification = "partial", execution = "partial", note = "Boundary: Crew and ship identity, leadership cohorts, reroll expenditure, balance, charm saves and favorable winds require explicit choices and encounter context." },
+  { level = 9, name = "Legendary Captain 9: Legendary Captain Leadership Score Bonus, Legendary Captain Steady Stance Bonus, Legendary Captain Lucky Reroll Daily Uses, Legendary Captain Albatross Charm Save Bonus, Legendary Captain Wind At Your Back Speed Bonus", summary = "Stormwrack p. 56, level 9: LegendaryCaptainLeadershipScoreBonus = floor((9+1)/2); LegendaryCaptainSteadyStanceBonus = if(9>=6,4,if(9>=2,2,0)); LegendaryCaptainLuckyRerollDailyUses = floor((9+2)/4); LegendaryCaptainAlbatrossCharmSaveBonus = if(9>=4,1,0); LegendaryCaptainWindAtYourBackSpeedBonus = if(9>=8,10,0).", qualification = "partial", execution = "partial", note = "Boundary: Crew and ship identity, leadership cohorts, reroll expenditure, balance, charm saves and favorable winds require explicit choices and encounter context." },
+  { level = 10, name = "Legendary Captain 10: Legendary Captain Leadership Score Bonus, Legendary Captain Steady Stance Bonus, Legendary Captain Lucky Reroll Daily Uses, Legendary Captain Albatross Charm Save Bonus, Legendary Captain Wind At Your Back Speed Bonus", summary = "Stormwrack p. 56, level 10: LegendaryCaptainLeadershipScoreBonus = floor((10+1)/2); LegendaryCaptainSteadyStanceBonus = if(10>=6,4,if(10>=2,2,0)); LegendaryCaptainLuckyRerollDailyUses = floor((10+2)/4); LegendaryCaptainAlbatrossCharmSaveBonus = if(10>=4,1,0); LegendaryCaptainWindAtYourBackSpeedBonus = if(10>=8,10,0).", qualification = "partial", execution = "partial", note = "Boundary: Crew and ship identity, leadership cohorts, reroll expenditure, balance, charm saves and favorable winds require explicit choices and encounter context." },
+]
+pending = [
+  "Must be the captain or master of a seagoing vessel",
 ]
 [classes.magic]
 bonus_feats = [
   { level = 1, feat = "Great Captain" },
 ]
-entry_states = ["Must be the captain or master of a seagoing vessel"]
+feature_values = [
+  { at_level = 1, name = "LegendaryCaptainLeadershipScoreBonus", values = { value = "floor((CLASSLEVEL+1)/2)" } },
+  { at_level = 1, name = "LegendaryCaptainSteadyStanceBonus", values = { value = "if(CLASSLEVEL>=6,4,if(CLASSLEVEL>=2,2,0))" } },
+  { at_level = 1, name = "LegendaryCaptainLuckyRerollDailyUses", values = { value = "floor((CLASSLEVEL+2)/4)" } },
+  { at_level = 1, name = "LegendaryCaptainAlbatrossCharmSaveBonus", values = { value = "if(CLASSLEVEL>=4,1,0)" } },
+  { at_level = 1, name = "LegendaryCaptainWindAtYourBackSpeedBonus", values = { value = "if(CLASSLEVEL>=8,10,0)" } },
+]
 
 [[classes]]
 id = "Leviathan Hunter"
@@ -329,54 +326,48 @@ fortitude = "poor"
 reflex = "good"
 will = "poor"
 skill_points = 4
-class_skills = [
-  "Appraise",
-  "Balance",
-  "Bluff",
-  "Climb",
-  "TYPE.Craft",
-  "Decipher Script",
-  "Diplomacy",
-  "Gather Information",
-  "Intimidate",
-  "Jump",
-  "Knowledge (Geography)",
-  "Knowledge (Local)",
-  "TYPE.Perform",
-  "Profession (Sailor)",
-  "Survival",
-  "Swim",
-  "Tumble",
-  "Use Rope",
+class_skills = ["Appraise", "Balance", "Bluff", "Climb", "TYPE.Craft", "Decipher Script", "Diplomacy", "Gather Information", "Intimidate", "Jump", "Knowledge (Geography)", "Knowledge (Local)", "TYPE.Perform", "Profession (Sailor)", "Survival", "Swim", "Tumble", "Use Rope"]
+page = 65
+requirements = [
+  { total_bab = { min = 5 } },
+  { skill_ranks = { specs = [{ name = "Bluff", is_type = false, min_ranks = 8 }, { name = "Intimidate", is_type = false, min_ranks = 8 }, { name = "Tumble", is_type = false, min_ranks = 4 }], min_count = 3 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Combat Expertise" }], excluded = [], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Improved Feint" }], excluded = [], min_count = 1 } },
 ]
 effects = [
   { phase = "class", action = { action = "modify_variable", names = ["SneakAttackDice"], expression = "floor((ClassLevel_scarlet_corsair+2)/4)", source = { source = "stormwrack", reason = "Scarlet Corsair Sneak Attack (+1d6 at L2, L6, L10)" } }, source = { source = "stormwrack", reason = "Scarlet Corsair Sneak Attack" } },
-]
-page = 65
-requirements = [
-  { alignment = { allowed = ["NG", "CG", "TN", "CN", "NE", "CE"] } },
-  { total_bab = { min = 5 } },
-  { skill_ranks = { specs = [{ name = "Bluff", is_type = false, min_ranks = 8 }, { name = "Intimidate", is_type = false, min_ranks = 8 }, { name = "Profession (Sailor)", is_type = false, min_ranks = 4 }], min_count = 3 } },
-  { special_ability = { prefixes = ["Sneak Attack"], min_count = 1 } },
+  { phase = "class", action = { action = "define_variable", name = "ScarletCorsairSneakAttackDice", expression = "if(ClassLevel_scarlet_20corsair>=10,3,if(ClassLevel_scarlet_20corsair>=7,2,if(ClassLevel_scarlet_20corsair>=3,1,0)))" }, source = { source = "sw_w9", rule_id = "35e:sw_w9:class:scarlet_corsair:scarletcorsairsneakattackdice", reason = "Stormwrack p. 65" } },
+  { phase = "class", action = { action = "define_variable", name = "ScarletCorsairCorsairsFeintFreeEvery2d4", expression = "if(ClassLevel_scarlet_20corsair>=7,1,0)" }, source = { source = "sw_w9", rule_id = "35e:sw_w9:class:scarlet_corsair:scarletcorsaircorsairsfeintfreeevery2d4", reason = "Stormwrack p. 65" } },
+  { phase = "class", action = { action = "define_variable", name = "ScarletCorsairScourgeOfTheSeasRadiusFeet", expression = "if(ClassLevel_scarlet_20corsair>=5,30,0)" }, source = { source = "sw_w9", rule_id = "35e:sw_w9:class:scarlet_corsair:scarletcorsairscourgeoftheseasradiusfeet", reason = "Stormwrack p. 65" } },
+  { phase = "class", action = { action = "define_variable", name = "ScarletCorsairSailorsStepDefenseBonus", expression = "if(ClassLevel_scarlet_20corsair>=8,4,if(ClassLevel_scarlet_20corsair>=4,2,0))" }, source = { source = "sw_w9", rule_id = "35e:sw_w9:class:scarlet_corsair:scarletcorsairsailorsstepdefensebonus", reason = "Stormwrack p. 65" } },
+  { phase = "class", action = { action = "define_variable", name = "ScarletCorsairFrighteningLungeSavePenalty", expression = "if(ClassLevel_scarlet_20corsair>=10,2,0)" }, source = { source = "sw_w9", rule_id = "35e:sw_w9:class:scarlet_corsair:scarletcorsairfrighteninglungesavepenalty", reason = "Stormwrack p. 65" } },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
-  { level = 1, name = "Improved Feint", summary = "Gain Improved Feint as a bonus feat even if you lack Combat Expertise or Int 13." },
-  { level = 2, name = "Sneak Attack +1d6", summary = "Ex: Sneak Attack damage increases by +1d6 (stacks with other sources)." },
-  { level = 3, name = "Corsair's Feint (2d4 rounds)", summary = "Ex: Feint in combat as a free action instead of a move action; after using Corsair's Feint, wait 2d4 rounds before using it again." },
-  { level = 4, name = "Sailor's Step +2", summary = "Ex: Gain +2 dodge bonus to AC while aboard a ship and wearing light or no armor." },
-  { level = 5, name = "Scourge of the Seas", summary = "Ex: Intimidate demoralization affects all enemies within 30 ft. who can see and hear you and lasts Cha mod rounds (min 1; mind-affecting, non-stacking)." },
-  { level = 6, name = "Sneak Attack +2d6", summary = "Sneak Attack bonus increases to +2d6." },
-  { level = 7, name = "Corsair's Feint (1d4 rounds)", summary = "Cooldown between free-action Corsair's Feints drops to 1d4 rounds." },
-  { level = 8, name = "Sailor's Step +4", summary = "Shipboard dodge bonus to AC in light or no armor increases to +4." },
-  { level = 9, name = "Frightening Lunge", summary = "Ex: On a successful sneak attack, sacrifice 2d6 sneak attack damage to render the target shaken for 1 minute." },
-  { level = 10, name = "Sneak Attack +3d6", summary = "Sneak Attack bonus reaches +3d6." },
+  { level = 1, name = "Scarlet Corsair 1: Scarlet Corsair Sneak Attack Dice, Scarlet Corsair Corsairs Feint Free Every2d4, Scarlet Corsair Scourge Of The Seas Radius Feet, Scarlet Corsair Sailors Step Defense Bonus, Scarlet Corsair Frightening Lunge Save Penalty", summary = "Stormwrack p. 65, level 1: ScarletCorsairSneakAttackDice = if(1>=10,3,if(1>=7,2,if(1>=3,1,0))); ScarletCorsairCorsairsFeintFreeEvery2d4 = if(1>=7,1,0); ScarletCorsairScourgeOfTheSeasRadiusFeet = if(1>=5,30,0); ScarletCorsairSailorsStepDefenseBonus = if(1>=8,4,if(1>=4,2,0)); ScarletCorsairFrighteningLungeSavePenalty = if(1>=10,2,0).", qualification = "partial", execution = "partial", note = "Boundary: Corsair feint cooldown rolls, scourge listeners, sailor movement defenses and frightening-lunge save penalties require explicit encounter and target context." },
+  { level = 2, name = "Scarlet Corsair 2: Scarlet Corsair Sneak Attack Dice, Scarlet Corsair Corsairs Feint Free Every2d4, Scarlet Corsair Scourge Of The Seas Radius Feet, Scarlet Corsair Sailors Step Defense Bonus, Scarlet Corsair Frightening Lunge Save Penalty", summary = "Stormwrack p. 65, level 2: ScarletCorsairSneakAttackDice = if(2>=10,3,if(2>=7,2,if(2>=3,1,0))); ScarletCorsairCorsairsFeintFreeEvery2d4 = if(2>=7,1,0); ScarletCorsairScourgeOfTheSeasRadiusFeet = if(2>=5,30,0); ScarletCorsairSailorsStepDefenseBonus = if(2>=8,4,if(2>=4,2,0)); ScarletCorsairFrighteningLungeSavePenalty = if(2>=10,2,0).", qualification = "partial", execution = "partial", note = "Boundary: Corsair feint cooldown rolls, scourge listeners, sailor movement defenses and frightening-lunge save penalties require explicit encounter and target context." },
+  { level = 3, name = "Scarlet Corsair 3: Scarlet Corsair Sneak Attack Dice, Scarlet Corsair Corsairs Feint Free Every2d4, Scarlet Corsair Scourge Of The Seas Radius Feet, Scarlet Corsair Sailors Step Defense Bonus, Scarlet Corsair Frightening Lunge Save Penalty", summary = "Stormwrack p. 65, level 3: ScarletCorsairSneakAttackDice = if(3>=10,3,if(3>=7,2,if(3>=3,1,0))); ScarletCorsairCorsairsFeintFreeEvery2d4 = if(3>=7,1,0); ScarletCorsairScourgeOfTheSeasRadiusFeet = if(3>=5,30,0); ScarletCorsairSailorsStepDefenseBonus = if(3>=8,4,if(3>=4,2,0)); ScarletCorsairFrighteningLungeSavePenalty = if(3>=10,2,0).", qualification = "partial", execution = "partial", note = "Boundary: Corsair feint cooldown rolls, scourge listeners, sailor movement defenses and frightening-lunge save penalties require explicit encounter and target context." },
+  { level = 4, name = "Scarlet Corsair 4: Scarlet Corsair Sneak Attack Dice, Scarlet Corsair Corsairs Feint Free Every2d4, Scarlet Corsair Scourge Of The Seas Radius Feet, Scarlet Corsair Sailors Step Defense Bonus, Scarlet Corsair Frightening Lunge Save Penalty", summary = "Stormwrack p. 65, level 4: ScarletCorsairSneakAttackDice = if(4>=10,3,if(4>=7,2,if(4>=3,1,0))); ScarletCorsairCorsairsFeintFreeEvery2d4 = if(4>=7,1,0); ScarletCorsairScourgeOfTheSeasRadiusFeet = if(4>=5,30,0); ScarletCorsairSailorsStepDefenseBonus = if(4>=8,4,if(4>=4,2,0)); ScarletCorsairFrighteningLungeSavePenalty = if(4>=10,2,0).", qualification = "partial", execution = "partial", note = "Boundary: Corsair feint cooldown rolls, scourge listeners, sailor movement defenses and frightening-lunge save penalties require explicit encounter and target context." },
+  { level = 5, name = "Scarlet Corsair 5: Scarlet Corsair Sneak Attack Dice, Scarlet Corsair Corsairs Feint Free Every2d4, Scarlet Corsair Scourge Of The Seas Radius Feet, Scarlet Corsair Sailors Step Defense Bonus, Scarlet Corsair Frightening Lunge Save Penalty", summary = "Stormwrack p. 65, level 5: ScarletCorsairSneakAttackDice = if(5>=10,3,if(5>=7,2,if(5>=3,1,0))); ScarletCorsairCorsairsFeintFreeEvery2d4 = if(5>=7,1,0); ScarletCorsairScourgeOfTheSeasRadiusFeet = if(5>=5,30,0); ScarletCorsairSailorsStepDefenseBonus = if(5>=8,4,if(5>=4,2,0)); ScarletCorsairFrighteningLungeSavePenalty = if(5>=10,2,0).", qualification = "partial", execution = "partial", note = "Boundary: Corsair feint cooldown rolls, scourge listeners, sailor movement defenses and frightening-lunge save penalties require explicit encounter and target context." },
+  { level = 6, name = "Scarlet Corsair 6: Scarlet Corsair Sneak Attack Dice, Scarlet Corsair Corsairs Feint Free Every2d4, Scarlet Corsair Scourge Of The Seas Radius Feet, Scarlet Corsair Sailors Step Defense Bonus, Scarlet Corsair Frightening Lunge Save Penalty", summary = "Stormwrack p. 65, level 6: ScarletCorsairSneakAttackDice = if(6>=10,3,if(6>=7,2,if(6>=3,1,0))); ScarletCorsairCorsairsFeintFreeEvery2d4 = if(6>=7,1,0); ScarletCorsairScourgeOfTheSeasRadiusFeet = if(6>=5,30,0); ScarletCorsairSailorsStepDefenseBonus = if(6>=8,4,if(6>=4,2,0)); ScarletCorsairFrighteningLungeSavePenalty = if(6>=10,2,0).", qualification = "partial", execution = "partial", note = "Boundary: Corsair feint cooldown rolls, scourge listeners, sailor movement defenses and frightening-lunge save penalties require explicit encounter and target context." },
+  { level = 7, name = "Scarlet Corsair 7: Scarlet Corsair Sneak Attack Dice, Scarlet Corsair Corsairs Feint Free Every2d4, Scarlet Corsair Scourge Of The Seas Radius Feet, Scarlet Corsair Sailors Step Defense Bonus, Scarlet Corsair Frightening Lunge Save Penalty", summary = "Stormwrack p. 65, level 7: ScarletCorsairSneakAttackDice = if(7>=10,3,if(7>=7,2,if(7>=3,1,0))); ScarletCorsairCorsairsFeintFreeEvery2d4 = if(7>=7,1,0); ScarletCorsairScourgeOfTheSeasRadiusFeet = if(7>=5,30,0); ScarletCorsairSailorsStepDefenseBonus = if(7>=8,4,if(7>=4,2,0)); ScarletCorsairFrighteningLungeSavePenalty = if(7>=10,2,0).", qualification = "partial", execution = "partial", note = "Boundary: Corsair feint cooldown rolls, scourge listeners, sailor movement defenses and frightening-lunge save penalties require explicit encounter and target context." },
+  { level = 8, name = "Scarlet Corsair 8: Scarlet Corsair Sneak Attack Dice, Scarlet Corsair Corsairs Feint Free Every2d4, Scarlet Corsair Scourge Of The Seas Radius Feet, Scarlet Corsair Sailors Step Defense Bonus, Scarlet Corsair Frightening Lunge Save Penalty", summary = "Stormwrack p. 65, level 8: ScarletCorsairSneakAttackDice = if(8>=10,3,if(8>=7,2,if(8>=3,1,0))); ScarletCorsairCorsairsFeintFreeEvery2d4 = if(8>=7,1,0); ScarletCorsairScourgeOfTheSeasRadiusFeet = if(8>=5,30,0); ScarletCorsairSailorsStepDefenseBonus = if(8>=8,4,if(8>=4,2,0)); ScarletCorsairFrighteningLungeSavePenalty = if(8>=10,2,0).", qualification = "partial", execution = "partial", note = "Boundary: Corsair feint cooldown rolls, scourge listeners, sailor movement defenses and frightening-lunge save penalties require explicit encounter and target context." },
+  { level = 9, name = "Scarlet Corsair 9: Scarlet Corsair Sneak Attack Dice, Scarlet Corsair Corsairs Feint Free Every2d4, Scarlet Corsair Scourge Of The Seas Radius Feet, Scarlet Corsair Sailors Step Defense Bonus, Scarlet Corsair Frightening Lunge Save Penalty", summary = "Stormwrack p. 65, level 9: ScarletCorsairSneakAttackDice = if(9>=10,3,if(9>=7,2,if(9>=3,1,0))); ScarletCorsairCorsairsFeintFreeEvery2d4 = if(9>=7,1,0); ScarletCorsairScourgeOfTheSeasRadiusFeet = if(9>=5,30,0); ScarletCorsairSailorsStepDefenseBonus = if(9>=8,4,if(9>=4,2,0)); ScarletCorsairFrighteningLungeSavePenalty = if(9>=10,2,0).", qualification = "partial", execution = "partial", note = "Boundary: Corsair feint cooldown rolls, scourge listeners, sailor movement defenses and frightening-lunge save penalties require explicit encounter and target context." },
+  { level = 10, name = "Scarlet Corsair 10: Scarlet Corsair Sneak Attack Dice, Scarlet Corsair Corsairs Feint Free Every2d4, Scarlet Corsair Scourge Of The Seas Radius Feet, Scarlet Corsair Sailors Step Defense Bonus, Scarlet Corsair Frightening Lunge Save Penalty", summary = "Stormwrack p. 65, level 10: ScarletCorsairSneakAttackDice = if(10>=10,3,if(10>=7,2,if(10>=3,1,0))); ScarletCorsairCorsairsFeintFreeEvery2d4 = if(10>=7,1,0); ScarletCorsairScourgeOfTheSeasRadiusFeet = if(10>=5,30,0); ScarletCorsairSailorsStepDefenseBonus = if(10>=8,4,if(10>=4,2,0)); ScarletCorsairFrighteningLungeSavePenalty = if(10>=10,2,0).", qualification = "partial", execution = "partial", note = "Boundary: Corsair feint cooldown rolls, scourge listeners, sailor movement defenses and frightening-lunge save penalties require explicit encounter and target context." },
+]
+pending = [
+  "Established reputation as a fearsome pirate",
 ]
 [classes.magic]
 bonus_feats = [
   { level = 1, feat = "Improved Feint" },
 ]
-entry_states = ["Established reputation as a fearsome pirate"]
+feature_values = [
+  { at_level = 1, name = "ScarletCorsairSneakAttackDice", values = { value = "if(CLASSLEVEL>=10,3,if(CLASSLEVEL>=7,2,if(CLASSLEVEL>=3,1,0)))" } },
+  { at_level = 1, name = "ScarletCorsairCorsairsFeintFreeEvery2d4", values = { value = "if(CLASSLEVEL>=7,1,0)" } },
+  { at_level = 1, name = "ScarletCorsairScourgeOfTheSeasRadiusFeet", values = { value = "if(CLASSLEVEL>=5,30,0)" } },
+  { at_level = 1, name = "ScarletCorsairSailorsStepDefenseBonus", values = { value = "if(CLASSLEVEL>=8,4,if(CLASSLEVEL>=4,2,0))" } },
+  { at_level = 1, name = "ScarletCorsairFrighteningLungeSavePenalty", values = { value = "if(CLASSLEVEL>=10,2,0)" } },
+]
 
 [[classes]]
 id = "Sea Witch"
@@ -463,33 +454,24 @@ fortitude = "good"
 reflex = "poor"
 will = "good"
 skill_points = 2
-class_skills = [
-  "Concentration",
-  "TYPE.Craft",
-  "Intimidate",
-  "Jump",
-  "Knowledge (Arcana)",
-  "Knowledge (Nature)",
-  "Listen",
-  "TYPE.Profession",
-  "Spellcraft",
-  "Survival",
-]
+class_skills = ["Concentration", "TYPE.Craft", "Intimidate", "Jump", "Knowledge (Arcana)", "Knowledge (Nature)", "Listen", "TYPE.Profession", "Spellcraft", "Survival", "Handle Animal", "Knowledge (Geography)", "Knowledge (The Planes)", "Spot", "Swim"]
 page = 72
 requirements = [
-  { alignment = { allowed = ["NG", "CG", "TN", "CN", "NE", "CE"] } },
-  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 4 }, { name = "Knowledge (Nature)", is_type = false, min_ranks = 4 }], min_count = 2 } },
-  { known_spell = { names = ["Gust of Wind"] } },
-  { any = [
-    { known_spell = { names = ["Call Lightning"] } },
-    { known_spell = { names = ["Lightning Bolt"] } },
-  ] },
+  { skill_ranks = { specs = [{ name = "Concentration", is_type = false, min_ranks = 4 }, { name = "Knowledge (Nature)", is_type = false, min_ranks = 4 }, { name = "Spellcraft", is_type = false, min_ranks = 8 }], min_count = 3 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Storm Magic" }], excluded = [], min_count = 1 } },
+  { spellcasting_level = { level = 3, scope = "any" } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "StormcasterThunderclapStunActive", expression = "if(ClassLevel_stormcaster>=1,1,0)" }, source = { source = "sw_w12", rule_id = "35e:sw_w12:class:stormcaster:stormcasterthunderclapstunactive", reason = "Stormwrack p. 72" } },
+  { phase = "class", action = { action = "define_variable", name = "StormcasterStormSpellCasterLevelBonus", expression = "if(ClassLevel_stormcaster>=8,2,if(ClassLevel_stormcaster>=2,1,0))" }, source = { source = "sw_w12", rule_id = "35e:sw_w12:class:stormcaster:stormcasterstormspellcasterlevelbonus", reason = "Stormwrack p. 72" } },
+  { phase = "class", action = { action = "define_variable", name = "StormcasterElectricityResistance", expression = "if(ClassLevel_stormcaster>=9,30,if(ClassLevel_stormcaster>=4,10,0))" }, source = { source = "sw_w12", rule_id = "35e:sw_w12:class:stormcaster:stormcasterelectricityresistance", reason = "Stormwrack p. 72" } },
+  { phase = "class", action = { action = "define_variable", name = "StormcasterLordOfTheStormImmunity", expression = "if(ClassLevel_stormcaster>=10,1,0)" }, source = { source = "sw_w12", rule_id = "35e:sw_w12:class:stormcaster:stormcasterlordofthestormimmunity", reason = "Stormwrack p. 72" } },
 ]
 advancement = [
+  { level = 1, scope = "any" },
   { level = 2, scope = "any" },
   { level = 3, scope = "any" },
   { level = 4, scope = "any" },
-  { level = 5, scope = "any" },
   { level = 6, scope = "any" },
   { level = 7, scope = "any" },
   { level = 8, scope = "any" },
@@ -497,19 +479,23 @@ advancement = [
   { level = 10, scope = "any" },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
-  { level = 1, name = "Storm Spell Power", summary = "Ex: Cast all spells with the [Air], [Electricity], [Sonic], or [Water] descriptor at +2 caster level." },
-  { level = 1, name = "Thunderclap", summary = "Su: Standard action sacrifice a prepared spell or spell slot to unleash a 30-ft.-radius sonic burst dealing 1d4 sonic damage/spell level and stunning damaged foes for 1 round (Fort DC 10 + spell level + casting stat mod halves damage and negates stun; self-immune)." },
-  { level = 2, name = "Spellcasting", summary = "Advances spells per day, spells known, and caster level in an existing arcane or divine spellcasting class at levels 2–10 (9/10)." },
-  { level = 2, name = "Resistance to Electricity 10", summary = "Ex: Gain resistance to electricity 10." },
-  { level = 3, name = "Shield of Winds 1/day", summary = "Sp: Immediate action surround your space with a Wind Wall effect for 1 round (1/day at L3, 2/day at L6, 3/day at L9)." },
-  { level = 4, name = "Eye of the Storm (Self)", summary = "Ex: Ignore ranged attack roll and Listen check penalties from high winds." },
-  { level = 5, name = "Thunderbolt", summary = "Ex: Any spell you cast that deals electricity damage also deals +1 sonic damage per spell level and stuns damaged creatures for 1 round (Fort save at the spell's DC negates stun)." },
-  { level = 6, name = "Shield of Winds 2/day", summary = "Shield of Winds usable 2/day." },
-  { level = 7, name = "Resistance to Sonic 10", summary = "Ex: Gain resistance to sonic 10." },
-  { level = 8, name = "Call Storm & Eye of the Storm (Allies 30 ft.)", summary = "Sp/Ex: 1/week cast Control Weather (windstorm, thunderstorm, or hurricane-force winds only, as a Druid); free action share Eye of the Storm with any number of allies within 30 ft." },
-  { level = 9, name = "Shield of Winds 3/day", summary = "Shield of Winds usable 3/day." },
-  { level = 10, name = "Lord of the Storm", summary = "Su: Electricity and sonic resistance rise to 30; gain immunity to being checked, knocked down, or blown away by natural or magical winds, plus +2 competence on saves vs. [Air] and [Water] spells." },
+  { level = 1, name = "Stormcaster 1: Stormcaster Thunderclap Stun Active, Stormcaster Storm Spell Caster Level Bonus, Stormcaster Electricity Resistance, Stormcaster Lord Of The Storm Immunity / +1 any", summary = "Stormwrack p. 72, level 1: StormcasterThunderclapStunActive = if(1>=1,1,0); StormcasterStormSpellCasterLevelBonus = if(1>=8,2,if(1>=2,1,0)); StormcasterElectricityResistance = if(1>=9,30,if(1>=4,10,0)); StormcasterLordOfTheStormImmunity = if(1>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Thunderclap targets and saves, storm spell eligibility, weather caster level, resistance and storm immunity require actual spell and environmental context." },
+  { level = 2, name = "Stormcaster 2: Stormcaster Thunderclap Stun Active, Stormcaster Storm Spell Caster Level Bonus, Stormcaster Electricity Resistance, Stormcaster Lord Of The Storm Immunity / +1 any", summary = "Stormwrack p. 72, level 2: StormcasterThunderclapStunActive = if(2>=1,1,0); StormcasterStormSpellCasterLevelBonus = if(2>=8,2,if(2>=2,1,0)); StormcasterElectricityResistance = if(2>=9,30,if(2>=4,10,0)); StormcasterLordOfTheStormImmunity = if(2>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Thunderclap targets and saves, storm spell eligibility, weather caster level, resistance and storm immunity require actual spell and environmental context." },
+  { level = 3, name = "Stormcaster 3: Stormcaster Thunderclap Stun Active, Stormcaster Storm Spell Caster Level Bonus, Stormcaster Electricity Resistance, Stormcaster Lord Of The Storm Immunity / +1 any", summary = "Stormwrack p. 72, level 3: StormcasterThunderclapStunActive = if(3>=1,1,0); StormcasterStormSpellCasterLevelBonus = if(3>=8,2,if(3>=2,1,0)); StormcasterElectricityResistance = if(3>=9,30,if(3>=4,10,0)); StormcasterLordOfTheStormImmunity = if(3>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Thunderclap targets and saves, storm spell eligibility, weather caster level, resistance and storm immunity require actual spell and environmental context." },
+  { level = 4, name = "Stormcaster 4: Stormcaster Thunderclap Stun Active, Stormcaster Storm Spell Caster Level Bonus, Stormcaster Electricity Resistance, Stormcaster Lord Of The Storm Immunity / +1 any", summary = "Stormwrack p. 72, level 4: StormcasterThunderclapStunActive = if(4>=1,1,0); StormcasterStormSpellCasterLevelBonus = if(4>=8,2,if(4>=2,1,0)); StormcasterElectricityResistance = if(4>=9,30,if(4>=4,10,0)); StormcasterLordOfTheStormImmunity = if(4>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Thunderclap targets and saves, storm spell eligibility, weather caster level, resistance and storm immunity require actual spell and environmental context." },
+  { level = 5, name = "Stormcaster 5: Stormcaster Thunderclap Stun Active, Stormcaster Storm Spell Caster Level Bonus, Stormcaster Electricity Resistance, Stormcaster Lord Of The Storm Immunity", summary = "Stormwrack p. 72, level 5: StormcasterThunderclapStunActive = if(5>=1,1,0); StormcasterStormSpellCasterLevelBonus = if(5>=8,2,if(5>=2,1,0)); StormcasterElectricityResistance = if(5>=9,30,if(5>=4,10,0)); StormcasterLordOfTheStormImmunity = if(5>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Thunderclap targets and saves, storm spell eligibility, weather caster level, resistance and storm immunity require actual spell and environmental context." },
+  { level = 6, name = "Stormcaster 6: Stormcaster Thunderclap Stun Active, Stormcaster Storm Spell Caster Level Bonus, Stormcaster Electricity Resistance, Stormcaster Lord Of The Storm Immunity / +1 any", summary = "Stormwrack p. 72, level 6: StormcasterThunderclapStunActive = if(6>=1,1,0); StormcasterStormSpellCasterLevelBonus = if(6>=8,2,if(6>=2,1,0)); StormcasterElectricityResistance = if(6>=9,30,if(6>=4,10,0)); StormcasterLordOfTheStormImmunity = if(6>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Thunderclap targets and saves, storm spell eligibility, weather caster level, resistance and storm immunity require actual spell and environmental context." },
+  { level = 7, name = "Stormcaster 7: Stormcaster Thunderclap Stun Active, Stormcaster Storm Spell Caster Level Bonus, Stormcaster Electricity Resistance, Stormcaster Lord Of The Storm Immunity / +1 any", summary = "Stormwrack p. 72, level 7: StormcasterThunderclapStunActive = if(7>=1,1,0); StormcasterStormSpellCasterLevelBonus = if(7>=8,2,if(7>=2,1,0)); StormcasterElectricityResistance = if(7>=9,30,if(7>=4,10,0)); StormcasterLordOfTheStormImmunity = if(7>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Thunderclap targets and saves, storm spell eligibility, weather caster level, resistance and storm immunity require actual spell and environmental context." },
+  { level = 8, name = "Stormcaster 8: Stormcaster Thunderclap Stun Active, Stormcaster Storm Spell Caster Level Bonus, Stormcaster Electricity Resistance, Stormcaster Lord Of The Storm Immunity / +1 any", summary = "Stormwrack p. 72, level 8: StormcasterThunderclapStunActive = if(8>=1,1,0); StormcasterStormSpellCasterLevelBonus = if(8>=8,2,if(8>=2,1,0)); StormcasterElectricityResistance = if(8>=9,30,if(8>=4,10,0)); StormcasterLordOfTheStormImmunity = if(8>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Thunderclap targets and saves, storm spell eligibility, weather caster level, resistance and storm immunity require actual spell and environmental context." },
+  { level = 9, name = "Stormcaster 9: Stormcaster Thunderclap Stun Active, Stormcaster Storm Spell Caster Level Bonus, Stormcaster Electricity Resistance, Stormcaster Lord Of The Storm Immunity / +1 any", summary = "Stormwrack p. 72, level 9: StormcasterThunderclapStunActive = if(9>=1,1,0); StormcasterStormSpellCasterLevelBonus = if(9>=8,2,if(9>=2,1,0)); StormcasterElectricityResistance = if(9>=9,30,if(9>=4,10,0)); StormcasterLordOfTheStormImmunity = if(9>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Thunderclap targets and saves, storm spell eligibility, weather caster level, resistance and storm immunity require actual spell and environmental context." },
+  { level = 10, name = "Stormcaster 10: Stormcaster Thunderclap Stun Active, Stormcaster Storm Spell Caster Level Bonus, Stormcaster Electricity Resistance, Stormcaster Lord Of The Storm Immunity / +1 any", summary = "Stormwrack p. 72, level 10: StormcasterThunderclapStunActive = if(10>=1,1,0); StormcasterStormSpellCasterLevelBonus = if(10>=8,2,if(10>=2,1,0)); StormcasterElectricityResistance = if(10>=9,30,if(10>=4,10,0)); StormcasterLordOfTheStormImmunity = if(10>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Thunderclap targets and saves, storm spell eligibility, weather caster level, resistance and storm immunity require actual spell and environmental context." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 1, name = "StormcasterThunderclapStunActive", values = { value = "if(CLASSLEVEL>=1,1,0)" } },
+  { at_level = 1, name = "StormcasterStormSpellCasterLevelBonus", values = { value = "if(CLASSLEVEL>=8,2,if(CLASSLEVEL>=2,1,0))" } },
+  { at_level = 1, name = "StormcasterElectricityResistance", values = { value = "if(CLASSLEVEL>=9,30,if(CLASSLEVEL>=4,10,0))" } },
+  { at_level = 1, name = "StormcasterLordOfTheStormImmunity", values = { value = "if(CLASSLEVEL>=10,1,0)" } },
 ]
 
 [[classes]]
@@ -525,32 +511,20 @@ fortitude = "good"
 reflex = "poor"
 will = "good"
 skill_points = 4
-class_skills = [
-  "Balance",
-  "Climb",
-  "Concentration",
-  "Handle Animal",
-  "Heal",
-  "Knowledge (Geography)",
-  "Knowledge (Nature)",
-  "Listen",
-  "TYPE.Profession",
-  "Spot",
-  "Survival",
-  "Swim",
-]
+class_skills = ["Balance", "Climb", "Concentration", "Handle Animal", "Heal", "Knowledge (Geography)", "Knowledge (Nature)", "Listen", "TYPE.Profession", "Spot", "Survival", "Swim", "TYPE.Craft", "Diplomacy", "Spellcraft"]
 page = 76
 requirements = [
-  { alignment = { allowed = ["NG", "LN", "TN", "CN", "NE"] } },
-  { total_bab = { min = 4 } },
-  { skill_ranks = { specs = [{ name = "Survival", is_type = false, min_ranks = 8 }, { name = "Swim", is_type = false, min_ranks = 5 }], min_count = 2 } },
-  { spell_type = { specs = [{ spell_type = "Divine", min_level = 1 }], count = 1 } },
-  { any = [
-    { special_ability = { prefixes = ["Animal Companion"], min_count = 1 } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Druid", min_level = 1 } }, { kind = "class", value = { class_id = "Ranger", min_level = 4 } }], min_count = 1 } },
-  ] },
+  { skill_ranks = { specs = [{ name = "Knowledge (Geography)", is_type = false, min_ranks = 4 }, { name = "Knowledge (Nature)", is_type = false, min_ranks = 8 }, { name = "Survival", is_type = false, min_ranks = 4 }, { name = "Swim", is_type = false, min_ranks = 8 }], min_count = 4 } },
+  { spellcasting_level = { level = 2, scope = "divine" } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "WavekeeperChosenWatersBonus", expression = "floor((ClassLevel_wavekeeper+3)/4)*2" }, source = { source = "sw_w12", rule_id = "35e:sw_w12:class:wavekeeper:wavekeeperchosenwatersbonus", reason = "Stormwrack p. 74" } },
+  { phase = "class", action = { action = "define_variable", name = "WavekeeperSwimSpeedFeet", expression = "if(ClassLevel_wavekeeper>=2,30,0)" }, source = { source = "sw_w12", rule_id = "35e:sw_w12:class:wavekeeper:wavekeeperswimspeedfeet", reason = "Stormwrack p. 74" } },
+  { phase = "class", action = { action = "define_variable", name = "WavekeeperMasterOfTheShoalsSpeedBonus", expression = "if(ClassLevel_wavekeeper>=6,10,0)" }, source = { source = "sw_w12", rule_id = "35e:sw_w12:class:wavekeeper:wavekeepermasteroftheshoalsspeedbonus", reason = "Stormwrack p. 74" } },
+  { phase = "class", action = { action = "define_variable", name = "WavekeeperSeaChangeElementalActive", expression = "if(ClassLevel_wavekeeper>=10,1,0)" }, source = { source = "sw_w12", rule_id = "35e:sw_w12:class:wavekeeper:wavekeeperseachangeelementalactive", reason = "Stormwrack p. 74" } },
 ]
 advancement = [
+  { level = 1, scope = "divine" },
   { level = 2, scope = "divine" },
   { level = 3, scope = "divine" },
   { level = 4, scope = "divine" },
@@ -562,20 +536,25 @@ advancement = [
   { level = 10, scope = "divine" },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
-  { level = 1, name = "Masterful Swimmer", summary = "Ex: Gain a 20-ft. swim speed (+8 racial Swim, take 10, run straight), or increase an existing natural swim speed by +10 ft." },
-  { level = 1, name = "Mysteries of the Sea", summary = "Select one domain from Blackwater, Ocean, Storm, or Water: gain its granted power and add its spells to your divine spell list." },
-  { level = 2, name = "Spellcasting", summary = "Advances spells per day, spells known (if applicable), and caster level in an existing divine spellcasting class at levels 2–10 (9/10)." },
-  { level = 2, name = "Beast of the Sea", summary = "Ex: Add (Wavekeeper level - 1) to effective Druid level for your aquatic or swim-speed animal companion." },
-  { level = 2, name = "Wave Master", summary = "Su: Standard action within 30 ft. (requires water source) deals 1d6/class level nonlethal bludgeoning damage (Ref DC 10 + class level + Wis mod half) or performs a water bull rush at +(8 + class level), usable Wis mod/day (min 1)." },
-  { level = 3, name = "Mastery of Breath", summary = "Ex: Become permanently amphibious, breathing water and air interchangeably." },
-  { level = 4, name = "Voice of the Storm", summary = "Ex: Speak and cast verbal spells clearly underwater and through winds of any strength; allies within 60 ft. hear you without Listen penalties." },
-  { level = 5, name = "Current Mastery (10 ft.)", summary = "Su: Concentrate to alter water currents within 100 ft./level by up to 10 ft./round (1 mph), aiding or hindering vessels and swimmers." },
-  { level = 6, name = "Body of Water", summary = "Ex: Gain immunity to deep-ocean pressure damage and +4 bonus on Fortitude saves against inhaled/ingested aquatic toxins and cold water." },
-  { level = 7, name = "Wave Form 1/day", summary = "Su: Wild Shape into a Small, Medium, or Large Water Elemental 1/day for up to 1 hour/class level (or +1/day elemental Wild Shape if already possessed)." },
-  { level = 8, name = "Cleanse Water", summary = "Sp, 3/day: Purify up to 10 cu. ft./level of polluted, poisoned, or magically tainted water (dispelling Blackwater Taint/Dark Tide at CL = character level)." },
-  { level = 9, name = "Fog Sight", summary = "Ex: See normally through natural and magical fog, mist, rain, spray, and murky water (ignoring concealment from Obscuring Mist, Fog Cloud, and Turbidity)." },
-  { level = 10, name = "Call of the Abyss & Current Mastery (20 ft.)", summary = "Sp/Su: 1/day summon an Elder Water Elemental (CL 17th) from a large body of water for 1 min/level; Current Mastery shift increases to 20 ft./round (2 mph)." },
+  { level = 1, name = "Wavekeeper 1: Wavekeeper Chosen Waters Bonus, Wavekeeper Swim Speed Feet, Wavekeeper Master Of The Shoals Speed Bonus, Wavekeeper Sea Change Elemental Active / +1 divine", summary = "Stormwrack p. 74, level 1: WavekeeperChosenWatersBonus = floor((1+3)/4)*2; WavekeeperSwimSpeedFeet = if(1>=2,30,0); WavekeeperMasterOfTheShoalsSpeedBonus = if(1>=6,10,0); WavekeeperSeaChangeElementalActive = if(1>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Chosen waters, swim and shoal movement, sea-change form and aquatic environmental effects require explicit terrain, form and encounter evidence." },
+  { level = 2, name = "Wavekeeper 2: Wavekeeper Chosen Waters Bonus, Wavekeeper Swim Speed Feet, Wavekeeper Master Of The Shoals Speed Bonus, Wavekeeper Sea Change Elemental Active / +1 divine", summary = "Stormwrack p. 74, level 2: WavekeeperChosenWatersBonus = floor((2+3)/4)*2; WavekeeperSwimSpeedFeet = if(2>=2,30,0); WavekeeperMasterOfTheShoalsSpeedBonus = if(2>=6,10,0); WavekeeperSeaChangeElementalActive = if(2>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Chosen waters, swim and shoal movement, sea-change form and aquatic environmental effects require explicit terrain, form and encounter evidence." },
+  { level = 3, name = "Wavekeeper 3: Wavekeeper Chosen Waters Bonus, Wavekeeper Swim Speed Feet, Wavekeeper Master Of The Shoals Speed Bonus, Wavekeeper Sea Change Elemental Active / +1 divine", summary = "Stormwrack p. 74, level 3: WavekeeperChosenWatersBonus = floor((3+3)/4)*2; WavekeeperSwimSpeedFeet = if(3>=2,30,0); WavekeeperMasterOfTheShoalsSpeedBonus = if(3>=6,10,0); WavekeeperSeaChangeElementalActive = if(3>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Chosen waters, swim and shoal movement, sea-change form and aquatic environmental effects require explicit terrain, form and encounter evidence." },
+  { level = 4, name = "Wavekeeper 4: Wavekeeper Chosen Waters Bonus, Wavekeeper Swim Speed Feet, Wavekeeper Master Of The Shoals Speed Bonus, Wavekeeper Sea Change Elemental Active / +1 divine", summary = "Stormwrack p. 74, level 4: WavekeeperChosenWatersBonus = floor((4+3)/4)*2; WavekeeperSwimSpeedFeet = if(4>=2,30,0); WavekeeperMasterOfTheShoalsSpeedBonus = if(4>=6,10,0); WavekeeperSeaChangeElementalActive = if(4>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Chosen waters, swim and shoal movement, sea-change form and aquatic environmental effects require explicit terrain, form and encounter evidence." },
+  { level = 5, name = "Wavekeeper 5: Wavekeeper Chosen Waters Bonus, Wavekeeper Swim Speed Feet, Wavekeeper Master Of The Shoals Speed Bonus, Wavekeeper Sea Change Elemental Active / +1 divine", summary = "Stormwrack p. 74, level 5: WavekeeperChosenWatersBonus = floor((5+3)/4)*2; WavekeeperSwimSpeedFeet = if(5>=2,30,0); WavekeeperMasterOfTheShoalsSpeedBonus = if(5>=6,10,0); WavekeeperSeaChangeElementalActive = if(5>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Chosen waters, swim and shoal movement, sea-change form and aquatic environmental effects require explicit terrain, form and encounter evidence." },
+  { level = 6, name = "Wavekeeper 6: Wavekeeper Chosen Waters Bonus, Wavekeeper Swim Speed Feet, Wavekeeper Master Of The Shoals Speed Bonus, Wavekeeper Sea Change Elemental Active / +1 divine", summary = "Stormwrack p. 74, level 6: WavekeeperChosenWatersBonus = floor((6+3)/4)*2; WavekeeperSwimSpeedFeet = if(6>=2,30,0); WavekeeperMasterOfTheShoalsSpeedBonus = if(6>=6,10,0); WavekeeperSeaChangeElementalActive = if(6>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Chosen waters, swim and shoal movement, sea-change form and aquatic environmental effects require explicit terrain, form and encounter evidence." },
+  { level = 7, name = "Wavekeeper 7: Wavekeeper Chosen Waters Bonus, Wavekeeper Swim Speed Feet, Wavekeeper Master Of The Shoals Speed Bonus, Wavekeeper Sea Change Elemental Active / +1 divine", summary = "Stormwrack p. 74, level 7: WavekeeperChosenWatersBonus = floor((7+3)/4)*2; WavekeeperSwimSpeedFeet = if(7>=2,30,0); WavekeeperMasterOfTheShoalsSpeedBonus = if(7>=6,10,0); WavekeeperSeaChangeElementalActive = if(7>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Chosen waters, swim and shoal movement, sea-change form and aquatic environmental effects require explicit terrain, form and encounter evidence." },
+  { level = 8, name = "Wavekeeper 8: Wavekeeper Chosen Waters Bonus, Wavekeeper Swim Speed Feet, Wavekeeper Master Of The Shoals Speed Bonus, Wavekeeper Sea Change Elemental Active / +1 divine", summary = "Stormwrack p. 74, level 8: WavekeeperChosenWatersBonus = floor((8+3)/4)*2; WavekeeperSwimSpeedFeet = if(8>=2,30,0); WavekeeperMasterOfTheShoalsSpeedBonus = if(8>=6,10,0); WavekeeperSeaChangeElementalActive = if(8>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Chosen waters, swim and shoal movement, sea-change form and aquatic environmental effects require explicit terrain, form and encounter evidence." },
+  { level = 9, name = "Wavekeeper 9: Wavekeeper Chosen Waters Bonus, Wavekeeper Swim Speed Feet, Wavekeeper Master Of The Shoals Speed Bonus, Wavekeeper Sea Change Elemental Active / +1 divine", summary = "Stormwrack p. 74, level 9: WavekeeperChosenWatersBonus = floor((9+3)/4)*2; WavekeeperSwimSpeedFeet = if(9>=2,30,0); WavekeeperMasterOfTheShoalsSpeedBonus = if(9>=6,10,0); WavekeeperSeaChangeElementalActive = if(9>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Chosen waters, swim and shoal movement, sea-change form and aquatic environmental effects require explicit terrain, form and encounter evidence." },
+  { level = 10, name = "Wavekeeper 10: Wavekeeper Chosen Waters Bonus, Wavekeeper Swim Speed Feet, Wavekeeper Master Of The Shoals Speed Bonus, Wavekeeper Sea Change Elemental Active / +1 divine", summary = "Stormwrack p. 74, level 10: WavekeeperChosenWatersBonus = floor((10+3)/4)*2; WavekeeperSwimSpeedFeet = if(10>=2,30,0); WavekeeperMasterOfTheShoalsSpeedBonus = if(10>=6,10,0); WavekeeperSeaChangeElementalActive = if(10>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Chosen waters, swim and shoal movement, sea-change form and aquatic environmental effects require explicit terrain, form and encounter evidence." },
+]
+pending = [
+  "Animal companion must have the aquatic subtype or a natural swim speed",
 ]
 [classes.magic]
-entry_states = ["Animal companion must have the aquatic subtype or a natural swim speed"]
+feature_values = [
+  { at_level = 1, name = "WavekeeperChosenWatersBonus", values = { value = "floor((CLASSLEVEL+3)/4)*2" } },
+  { at_level = 1, name = "WavekeeperSwimSpeedFeet", values = { value = "if(CLASSLEVEL>=2,30,0)" } },
+  { at_level = 1, name = "WavekeeperMasterOfTheShoalsSpeedBonus", values = { value = "if(CLASSLEVEL>=6,10,0)" } },
+  { at_level = 1, name = "WavekeeperSeaChangeElementalActive", values = { value = "if(CLASSLEVEL>=10,1,0)" } },
+]
+

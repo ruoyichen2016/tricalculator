@@ -19,17 +19,17 @@ fortitude = "poor"
 reflex = "poor"
 will = "good"
 skill_points = 2
-class_skills = ["Climb", "Concentration", "Craft", "Handle Animal", "Intimidate", "Jump", "Knowledge (Arcana)", "Ride", "Spellcraft", "Swim"]
+class_skills = ["Climb", "Concentration", "Craft", "Handle Animal", "Intimidate", "Jump", "Knowledge (Arcana)", "Ride", "Spellcraft", "Swim", "TYPE.Craft"]
 page = 50
 requirements = [
   { total_bab = { min = 5 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Combat Casting" }], excluded = [], min_count = 1 } },
   { spell_type = { specs = [{ spell_type = "Arcane", min_level = 1 }], count = 1 } },
   { spell_school = { specs = [{ school = "Abjuration", min_level = 1 }], count = 1 } },
-  { any = [
-    { weapon_prof = { names = ["type.martial", "throwing axe", "light hammer", "handaxe", "kukri", "light pick", "sap", "short sword", "battleaxe", "flail", "longsword", "heavy pick", "rapier", "scimitar", "trident", "warhammer", "falchion", "glaive", "greataxe", "greatclub", "heavy flail", "greatsword", "guisarme", "halberd", "lance", "ranseur", "scythe", "longbow", "shortbow"] } },
-    { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Martial Weapon Proficiency" }], excluded = [], min_count = 1 } },
-  ] },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "AbjurantArmorBonus", expression = "ClassLevel_abjurant_20champion" }, source = { source = "cm_prestige", rule_id = "35e:cm_prestige:abjurant_champion:abjurantarmorbonus", reason = "Abjurant Armor AC bonus increase" } },
+  { phase = "class", action = { action = "define_variable", name = "SwiftAbjurationMaxLevel", expression = "floor((ClassLevel_abjurant_20champion+1)/2)" }, source = { source = "cm_prestige", rule_id = "35e:cm_prestige:abjurant_champion:swiftabjurationmaxlevel", reason = "Swift Abjuration maximum spell level" } },
 ]
 advancement = [
   { level = 1, scope = "arcane" },
@@ -39,17 +39,15 @@ advancement = [
   { level = 5, scope = "arcane" },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
-  { level = 1, name = "Spellcasting", summary = "Advances spells per day, spells known (if applicable), and caster level in an existing arcane spellcasting class at every level (1st–5th)." },
-  { level = 1, name = "Abjurant Armor", summary = "Su (Errata 2007-02): Any abjuration spell you cast that grants an armor or shield bonus to AC increases that bonus by your Abjurant Champion level (does not apply to conjuration spells such as mage armor)." },
-  { level = 1, name = "Extended Abjuration", summary = "Su: Doubles the duration of abjuration spells you cast (as Extend Spell without increasing spell slot level or casting time)." },
-  { level = 2, name = "Swift Abjuration", summary = "Su: Cast abjuration spells up to ceil(class level / 2) level (1st at 2nd, 2nd at 3rd–4th, 3rd at 5th) as a swift action (as Quicken Spell without slot increase)." },
-  { level = 4, name = "Arcane Boost", summary = "Su: Swift action, expend an uncast arcane spell or slot of level S for 1 round to gain one insight bonus: +S attack, +2S weapon damage, +S AC, +S saves, or resistance 5*S to acid/cold/electricity/fire/sonic." },
-  { level = 5, name = "Martial Arcanist", summary = "Ex: Caster level in one chosen arcane class advanced by Abjurant Champion equals your total base attack bonus unless normal caster level is higher." },
+  { level = 1, name = "Abjurant Armor, Extended Abjuration, +1 Arcane Spellcaster Level", summary = "Any abjuration spell granting an armor or shield bonus to AC increases that bonus by Abjurant Champion level; abjurations have doubled duration.", qualification = "implemented", execution = "implemented", note = "Standard prestige class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 2, name = "Swift Abjuration, +1 Arcane Spellcaster Level", summary = "Cast abjuration spells of level <= ceil(Abjurant Champion level / 2) as a swift action.", qualification = "implemented", execution = "implemented", note = "Standard prestige class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 3, name = "+1 Arcane Spellcaster Level", summary = "Continues full BAB and arcane spellcasting progression.", qualification = "implemented", execution = "implemented", note = "Standard prestige class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 4, name = "Arcane Boost, +1 Arcane Spellcaster Level", summary = "Spend an uncast arcane spell slot as a swift action to boost attack (+slot), weapon damage (+2*slot), AC (+slot), saves (+slot), or energy resistance (5*slot) for 1 round.", qualification = "implemented", execution = "implemented", note = "Standard prestige class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 5, name = "Martial Arcanist, +1 Arcane Spellcaster Level", summary = "Caster level in a chosen arcane spellcasting class equals total Base Attack Bonus if higher.", qualification = "implemented", execution = "implemented", note = "Standard prestige class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
 ]
 [classes.magic]
 feature_values = [
-  { at_level = 1, name = "Abjurant Armor", values = { ac_bonus_increase = "CLASSLEVEL" }, classification = { kind = "supernatural", source = "Complete Mage p.50" } },
+  { at_level = 1, name = "Abjurant Armor", values = { ac_bonus_increase = "CLASSLEVEL", ac_bonus = "CLASSLEVEL" }, classification = { kind = "supernatural", source = "Complete Mage p.50" } },
   { at_level = 2, name = "Swift Abjuration", values = { max_spell_level = "floor((CLASSLEVEL+1)/2)" }, classification = { kind = "supernatural", source = "Complete Mage p.50" } },
 ]
 
@@ -246,17 +244,16 @@ fortitude = "poor"
 reflex = "good"
 will = "good"
 skill_points = 4
-class_skills = ["Bluff", "Concentration", "Craft", "Decipher Script", "Diplomacy", "Knowledge", "Perform", "Profession", "Sense Motive", "Spellcraft", "Use Magic Device"]
+class_skills = ["Bluff", "Concentration", "Craft", "Decipher Script", "Diplomacy", "Knowledge", "Perform", "Profession", "Sense Motive", "Spellcraft", "Use Magic Device", "TYPE.Craft", "TYPE.Knowledge", "TYPE.Perform", "TYPE.Profession"]
 page = 67
 requirements = [
   { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 6 }, { name = "Spellcraft", is_type = false, min_ranks = 6 }], min_count = 2 } },
-  { skill_ranks = { specs = [{ name = "Perform", is_type = true, min_ranks = 9 }], min_count = 1 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Melodic Casting" }], excluded = [], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Perform (Sing)", is_type = false, min_ranks = 9 }, { name = "Perform (Dance)", is_type = false, min_ranks = 9 }], min_count = 1 } },
   { spell_type = { specs = [{ spell_type = "Arcane", min_level = 2 }], count = 1 } },
-  { any = [
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Bard", min_level = 5 } }], min_count = 1 } },
-    { special_ability = { prefixes = ["Bardic Music"], min_count = 1 } },
-  ] },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "LyricThaumaturgeSpellSecrets", expression = "floor((ClassLevel_lyric_20thaumaturge+1)/3)" }, source = { source = "lyric_thaumaturge_w6", rule_id = "35e:lyric_thaumaturge_w6:class:lyric_thaumaturge:lyricthaumaturgespellsecrets", reason = "Lyric Thaumaturge p. 70: LyricThaumaturgeSpellSecrets" } },
+  { phase = "class", action = { action = "define_variable", name = "LyricThaumaturgeSonicMightActive", expression = "if(ClassLevel_lyric_20thaumaturge>=3,1,0)" }, source = { source = "lyric_thaumaturge_w6", rule_id = "35e:lyric_thaumaturge_w6:class:lyric_thaumaturge:lyricthaumaturgesonicmightactive", reason = "Lyric Thaumaturge p. 70: LyricThaumaturgeSonicMightActive" } },
 ]
 advancement = [
   { level = 1, scope = "arcane" },
@@ -271,21 +268,24 @@ advancement = [
   { level = 10, scope = "arcane" },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
-  { level = 1, name = "Spellcasting & Bardic Music", summary = "Advances Bard spells per day, spells known, and caster level at every level (1st–10th), plus +1 daily Bardic Music use per Lyric Thaumaturge level." },
-  { level = 1, name = "Bonus Spell (1st & 2nd)", summary = "Gain +1 daily 1st-level and +1 daily 2nd-level Bard spell slot once able to cast those levels." },
-  { level = 2, name = "Captivating Melody", summary = "Gain Captivating Melody as a bonus feat." },
-  { level = 3, name = "Spell Secret (1st & 2nd)", summary = "Add one 1st-level and one 2nd-level Sorcerer/Wizard spell to your Bard spells known and class spell list." },
-  { level = 4, name = "Bonus Spell (3rd & 4th)", summary = "Gain +1 daily 3rd-level and +1 daily 4th-level Bard spell slot once able to cast those levels." },
-  { level = 5, name = "Sonic Might", summary = "Sp: Expend 1 Bardic Music use when casting a [Sonic] spell to add +1d6 sonic damage per spell level." },
-  { level = 6, name = "Spell Secret (3rd & 4th)", summary = "Add one 3rd-level and one 4th-level Sorcerer/Wizard spell to your Bard spells known and class spell list." },
-  { level = 7, name = "Bonus Spell (5th)", summary = "Gain +1 daily 5th-level Bard spell slot once able to cast 5th-level Bard spells." },
-  { level = 9, name = "Spell Secret (5th & 6th)", summary = "Add one 5th-level and one 6th-level Sorcerer/Wizard spell to your Bard spells known and class spell list." },
-  { level = 10, name = "Bonus Spell (6th)", summary = "Gain +1 daily 6th-level Bard spell slot once able to cast 6th-level Bard spells." },
+  { level = 1, name = "Bardic music; bonus spells / +1 arcane", summary = "Complete Mage p. 70, class level 1: Bardic music; bonus spells; LyricThaumaturgeSpellSecrets = floor((1+1)/3); LyricThaumaturgeSonicMightActive = if(1>=3,1,0) ; advances the selected arcane track(s).", qualification = "partial", execution = "partial", note = "Boundary: Bardic-music qualification, spell-secret selections and sonic-might resource expenditure require recorded choices and performance context." },
+  { level = 2, name = "Spell secret / +1 arcane", summary = "Complete Mage p. 70, class level 2: Spell secret; LyricThaumaturgeSpellSecrets = floor((2+1)/3); LyricThaumaturgeSonicMightActive = if(2>=3,1,0) ; advances the selected arcane track(s).", qualification = "partial", execution = "partial", note = "Boundary: Bardic-music qualification, spell-secret selections and sonic-might resource expenditure require recorded choices and performance context." },
+  { level = 3, name = "Sonic might / +1 arcane", summary = "Complete Mage p. 70, class level 3: Sonic might; LyricThaumaturgeSpellSecrets = floor((3+1)/3); LyricThaumaturgeSonicMightActive = if(3>=3,1,0) ; advances the selected arcane track(s).", qualification = "partial", execution = "partial", note = "Boundary: Bardic-music qualification, spell-secret selections and sonic-might resource expenditure require recorded choices and performance context." },
+  { level = 4, name = "Continuing Lyric Thaumaturge features / +1 arcane", summary = "Complete Mage p. 70, class level 4: Continuing Lyric Thaumaturge features; LyricThaumaturgeSpellSecrets = floor((4+1)/3); LyricThaumaturgeSonicMightActive = if(4>=3,1,0) ; advances the selected arcane track(s).", qualification = "partial", execution = "partial", note = "Boundary: Bardic-music qualification, spell-secret selections and sonic-might resource expenditure require recorded choices and performance context." },
+  { level = 5, name = "Spell secret / +1 arcane", summary = "Complete Mage p. 70, class level 5: Spell secret; LyricThaumaturgeSpellSecrets = floor((5+1)/3); LyricThaumaturgeSonicMightActive = if(5>=3,1,0) ; advances the selected arcane track(s).", qualification = "partial", execution = "partial", note = "Boundary: Bardic-music qualification, spell-secret selections and sonic-might resource expenditure require recorded choices and performance context." },
+  { level = 6, name = "Continuing Lyric Thaumaturge features / +1 arcane", summary = "Complete Mage p. 70, class level 6: Continuing Lyric Thaumaturge features; LyricThaumaturgeSpellSecrets = floor((6+1)/3); LyricThaumaturgeSonicMightActive = if(6>=3,1,0) ; advances the selected arcane track(s).", qualification = "partial", execution = "partial", note = "Boundary: Bardic-music qualification, spell-secret selections and sonic-might resource expenditure require recorded choices and performance context." },
+  { level = 7, name = "Continuing Lyric Thaumaturge features / +1 arcane", summary = "Complete Mage p. 70, class level 7: Continuing Lyric Thaumaturge features; LyricThaumaturgeSpellSecrets = floor((7+1)/3); LyricThaumaturgeSonicMightActive = if(7>=3,1,0) ; advances the selected arcane track(s).", qualification = "partial", execution = "partial", note = "Boundary: Bardic-music qualification, spell-secret selections and sonic-might resource expenditure require recorded choices and performance context." },
+  { level = 8, name = "Spell secret / +1 arcane", summary = "Complete Mage p. 70, class level 8: Spell secret; LyricThaumaturgeSpellSecrets = floor((8+1)/3); LyricThaumaturgeSonicMightActive = if(8>=3,1,0) ; advances the selected arcane track(s).", qualification = "partial", execution = "partial", note = "Boundary: Bardic-music qualification, spell-secret selections and sonic-might resource expenditure require recorded choices and performance context." },
+  { level = 9, name = "Continuing Lyric Thaumaturge features / +1 arcane", summary = "Complete Mage p. 70, class level 9: Continuing Lyric Thaumaturge features; LyricThaumaturgeSpellSecrets = floor((9+1)/3); LyricThaumaturgeSonicMightActive = if(9>=3,1,0) ; advances the selected arcane track(s).", qualification = "partial", execution = "partial", note = "Boundary: Bardic-music qualification, spell-secret selections and sonic-might resource expenditure require recorded choices and performance context." },
+  { level = 10, name = "Continuing Lyric Thaumaturge features / +1 arcane", summary = "Complete Mage p. 70, class level 10: Continuing Lyric Thaumaturge features; LyricThaumaturgeSpellSecrets = floor((10+1)/3); LyricThaumaturgeSonicMightActive = if(10>=3,1,0) ; advances the selected arcane track(s).", qualification = "partial", execution = "partial", note = "Boundary: Bardic-music qualification, spell-secret selections and sonic-might resource expenditure require recorded choices and performance context." },
 ]
 [classes.magic]
 bonus_feats = [
   { level = 2, feat = "Captivating Melody" },
+]
+feature_values = [
+  { at_level = 1, name = "LyricThaumaturgeSpellSecrets", values = { value = "floor((CLASSLEVEL+1)/3)" } },
+  { at_level = 1, name = "LyricThaumaturgeSonicMightActive", values = { value = "if(CLASSLEVEL>=3,1,0)" } },
 ]
 
 [[classes]]
@@ -301,38 +301,48 @@ fortitude = "poor"
 reflex = "poor"
 will = "good"
 skill_points = 2
-class_skills = ["Concentration", "Craft", "Decipher Script", "Knowledge", "Profession", "Spellcraft"]
+class_skills = ["Concentration", "Craft", "Decipher Script", "Knowledge", "Profession", "Spellcraft", "TYPE.Craft", "TYPE.Knowledge", "TYPE.Profession"]
 page = 70
 requirements = [
-  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 5 }, { name = "Spellcraft", is_type = false, min_ranks = 5 }], min_count = 2 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Spell Focus" }], excluded = [], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 5 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Spellcraft", is_type = false, min_ranks = 5 }], min_count = 1 } },
   { spell_type = { specs = [{ spell_type = "Arcane", min_level = 2 }], count = 1 } },
-  { class_requirement = { specs = [{ kind = "class", value = { class_id = "Wizard", min_level = 3 } }], min_count = 1 } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "MasterSpecialistCLBonus", expression = "if(ClassLevel_master_20specialist>=9,2,if(ClassLevel_master_20specialist>=6,1,0))" }, source = { source = "cm_minmax", rule_id = "35e:cm_minmax:master_specialist:masterspecialistclbonus", reason = "Master Specialist caster level bonus" } },
 ]
 advancement = [
-  { level = 1, scope = "arcane_prepared" },
-  { level = 2, scope = "arcane_prepared" },
-  { level = 3, scope = "arcane_prepared" },
-  { level = 4, scope = "arcane_prepared" },
-  { level = 5, scope = "arcane_prepared" },
-  { level = 6, scope = "arcane_prepared" },
-  { level = 7, scope = "arcane_prepared" },
-  { level = 8, scope = "arcane_prepared" },
-  { level = 9, scope = "arcane_prepared" },
-  { level = 10, scope = "arcane_prepared" },
+  { level = 1, scope = "arcane" },
+  { level = 2, scope = "arcane" },
+  { level = 3, scope = "arcane" },
+  { level = 4, scope = "arcane" },
+  { level = 5, scope = "arcane" },
+  { level = 6, scope = "arcane" },
+  { level = 7, scope = "arcane" },
+  { level = 8, scope = "arcane" },
+  { level = 9, scope = "arcane" },
+  { level = 10, scope = "arcane" },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency & Spellcasting", summary = "No new proficiencies. Advances Wizard spells per day and caster level at every level (1st–10th)." },
-  { level = 1, name = "Skill Focus (Spellcraft)", summary = "Gain Skill Focus (Spellcraft) as a bonus feat." },
-  { level = 2, name = "Expanded Spellbook (1st)", summary = "Errata 2007-02: Add 1 Wizard spell of your specialty school of any castable level to your spellbook (and again at 5th and 8th)." },
-  { level = 3, name = "Greater Spell Focus", summary = "Gain Greater Spell Focus (specialty school) as a bonus feat." },
-  { level = 4, name = "Minor School Esoterica", summary = "Ex: Gain school benefit — Abjuration (+1/2 class lvl competence on dispel checks), Conjuration (summoned/called creatures gain +CL HP), Divination (concentration divinations linger +1/2 class lvl rounds), Enchantment (targets get no save bonus for threat/attack or opposing nature), Evocation (+1/2 class lvl Concentration when casting evocations), Illusion (+2 DC on Will disbelief illusions), Necromancy (undead allies <=60 ft. gain +class lvl turn resistance and saves for class lvl rounds), Transmutation (dispelled transmutations persist 1 extra round)." },
-  { level = 5, name = "Expanded Spellbook (2nd)", summary = "Add a second bonus specialty-school Wizard spell to your spellbook." },
-  { level = 6, name = "Caster Level Increase +1", summary = "Ex: +1 caster level when casting spells of your specialty school." },
-  { level = 7, name = "Moderate School Esoterica", summary = "Ex (Errata 2007-02: lasts spell level rounds unless noted on casting a specialty spell) — Abjuration (mettle-like negation on partial/half spell saves), Conjuration (+5 effective CL vs. dispel checks), Divination (uncanny dodge for spell duration), Enchantment (reroll failed Will vs. enchantment/mind-affecting), Evocation (resistance 20 to spell's energy descriptor), Illusion (concealment), Necromancy (immunity to ability damage/drain, energy drain, negative levels), Transmutation (reroll failed Fort vs. transmutations)." },
-  { level = 8, name = "Expanded Spellbook (3rd)", summary = "Add a third bonus specialty-school Wizard spell to your spellbook." },
-  { level = 9, name = "Caster Level Increase +2", summary = "Specialty-school caster level bonus increases to +2." },
-  { level = 10, name = "Major School Esoterica", summary = "Ex, 3/day — Abjuration (cast personal or self-centered emanation abjuration as touch), Conjuration (cast 1-std conjuration as swift action), Divination (gain true seeing 5 rounds on casting divination), Enchantment (target saving vs. enchantment saves again 1 round later at +5), Evocation (foes failing save take half initial damage again 1 round later), Illusion (cast illusion stilled, silent, and eschewing materials at +0 level/time), Necromancy (undead allies <=60 ft. gain fast healing 10 for 5 rounds), Transmutation (target saving vs. transmutation takes damage = spell level)." },
+  { level = 1, name = "Skill Focus (Spellcraft), +1 Arcane Spellcaster Level", summary = "Gains Skill Focus (Spellcraft) as a bonus feat; advances arcane spellcasting.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 2, name = "Expanded Spellbook (1st), +1 Arcane Spellcaster Level", summary = "Add one spell of the chosen school from any arcane list to spellbook.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 3, name = "Greater Spell Focus, +1 Arcane Spellcaster Level", summary = "Gains Greater Spell Focus in the chosen school.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 4, name = "Minor School Esoterica, +1 Arcane Spellcaster Level", summary = "Gains Minor School Esoterica for the specialist school (e.g., Illusion: +2 Will disbelieve DC).", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 5, name = "Expanded Spellbook (2nd), +1 Arcane Spellcaster Level", summary = "Add a second spell of the chosen school to spellbook.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 6, name = "Caster Level Increase (+1), +1 Arcane Spellcaster Level", summary = "+1 bonus to caster level when casting spells of the chosen school.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 7, name = "Moderate School Esoterica, +1 Arcane Spellcaster Level", summary = "Gains Moderate School Esoterica (e.g., Illusion: concealment after casting an illusion).", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 8, name = "Expanded Spellbook (3rd), +1 Arcane Spellcaster Level", summary = "Add a third spell of the chosen school to spellbook.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 9, name = "Caster Level Increase (+2), +1 Arcane Spellcaster Level", summary = "Caster level bonus for the chosen school increases to +2.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 10, name = "Major School Esoterica, +1 Arcane Spellcaster Level", summary = "Gains Major School Esoterica (e.g., Illusion: Still, Silent, and Eschew Materials on figments/glamers/patterns 3/day).", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 2, name = "Expanded Spellbook", values = { extra_school_spells = "1+floor((CLASSLEVEL-2)/3)" } },
+  { at_level = 4, name = "School Esoterica", values = { tier = "if(CLASSLEVEL>=10,3,if(CLASSLEVEL>=7,2,1))" } },
+]
+bonus_feats = [
+  { level = 1, feat = "Skill Focus" },
+  { level = 3, feat = "Greater Spell Focus" },
 ]
 
 [[classes]]
@@ -387,17 +397,21 @@ fortitude = "poor"
 reflex = "poor"
 will = "good"
 skill_points = 2
-class_skills = ["Concentration", "Craft", "Decipher Script", "Knowledge", "Profession", "Spellcraft", "Use Magic Device"]
+class_skills = ["Concentration", "Craft", "Decipher Script", "Knowledge", "Profession", "Spellcraft", "Use Magic Device", "TYPE.Craft", "TYPE.Knowledge", "TYPE.Profession"]
 page = 77
 requirements = [
-  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 4 }, { name = "Spellcraft", is_type = false, min_ranks = 8 }], min_count = 2 } },
+  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 4 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Spellcraft", is_type = false, min_ranks = 8 }], min_count = 1 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "type", value = "Metamagic" }], excluded = [], min_count = 1 } },
-  { has_spellbook = {} },
-  { casting_type_is = { prepared = false } },
   { spell_type = { specs = [{ spell_type = "Arcane", min_level = 2 }], count = 1 } },
 ]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "UltimateMagusSpellPower", expression = "1+floor((ClassLevel_ultimate_20magus-1)/3)" }, source = { source = "cm_minmax", rule_id = "35e:cm_minmax:ultimate_magus:ultimatemagusspellpower", reason = "Ultimate Magus Arcane Spell Power caster level bonus" } },
+  { phase = "class", action = { action = "define_variable", name = "AugmentedCastingUses", expression = "if(ClassLevel_ultimate_20magus>=3,3+floor(ClassLevel_ultimate_20magus/2),0)" }, source = { source = "cm_minmax", rule_id = "35e:cm_minmax:ultimate_magus:augmentedcastinguses", reason = "Augmented Casting daily uses" } },
+]
 feat_pools = [
-  { id = "ultimate_magus_bonus", name = "Ultimate Magus Bonus Metamagic Feat", levels = [5, 9], allowed_types = ["Metamagic"] }
+  { id = "ultimate_magus_bonus", name = "Ultimate Magus Bonus Metamagic Feat", levels = [5, 9], allowed_types = ["Metamagic"] },
+  { id = "ultimate_magus_bonus_metamagic", name = "Ultimate Magus Bonus Metamagic Feat", levels = [5, 9], allowed_types = ["Metamagic"], allowed_feats = [] },
 ]
 advancement = [
   { level = 1, scope = "arcane" },
@@ -419,18 +433,22 @@ advancement = [
   { level = 10, scope = "arcane_spontaneous" },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
-  { level = 1, name = "Spellcasting", summary = "At 1st, 4th, and 7th level, advances your existing arcane class with the lowest caster level (your choice on a tie). At 2nd, 3rd, 5th, 6th, 8th, 9th, and 10th level, advances BOTH an existing prepared spellbook arcane class and an existing spontaneous arcane class." },
-  { level = 1, name = "Arcane Spell Power +1", summary = "Ex: +1 caster level for all arcane spells (+2 at 4th, +3 at 7th, +4 at 10th)." },
-  { level = 2, name = "Expanded Spell Knowledge (1st)", summary = "Ex: Copy one spell from your spellbook into your spontaneous arcane spells known (max 1st-level at 2nd, 2nd-level at 4th, 3rd-level at 6th, 4th-level at 8th, 5th-level at 10th)." },
-  { level = 3, name = "Augmented Casting", summary = "Su, 3 + floor(class level / 2)/day: Sacrifice a spell/slot from one arcane class (slot level >= metamagic adjustment) to apply a known metamagic feat to an unaugmented spell of your other arcane class (max target spell level = floor(class level / 2))." },
-  { level = 4, name = "Arcane Spell Power +2 & Expanded Spell Knowledge (2nd)", summary = "Arcane CL bonus rises to +2; add up to a 2nd-level spellbook spell to spontaneous spells known." },
-  { level = 5, name = "Bonus Feat (1st)", summary = "Select a bonus Metamagic feat." },
-  { level = 6, name = "Expanded Spell Knowledge (3rd)", summary = "Add up to a 3rd-level spellbook spell to spontaneous spells known." },
-  { level = 7, name = "Arcane Spell Power +3", summary = "Arcane CL bonus rises to +3." },
-  { level = 8, name = "Expanded Spell Knowledge (4th)", summary = "Add up to a 4th-level spellbook spell to spontaneous spells known." },
-  { level = 9, name = "Bonus Feat (2nd)", summary = "Select a second bonus Metamagic feat." },
-  { level = 10, name = "Arcane Spell Power +4 & Expanded Spell Knowledge (5th)", summary = "Arcane CL bonus reaches +4; add up to a 5th-level spellbook spell to spontaneous spells known." },
+  { level = 1, name = "Arcane Spell Power +1, +1 Lowest Arcane Caster Level", summary = "+1 caster level for all arcane spells; advances lowest-level existing arcane spellcasting class.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 2, name = "Expanded Spell Knowledge (1st), +1 Prepared & +1 Spontaneous Arcane Level", summary = "Add one 1st-level spellbook spell to spontaneous spells known; advances both arcane casting classes.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 3, name = "Augmented Casting, +1 Prepared & +1 Spontaneous Arcane Level", summary = "Sacrifice a spell slot from one arcane class to apply a metamagic feat to a spell from the other class (3 + 1/2 CL times/day).", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 4, name = "Arcane Spell Power +2, Expanded Spell Knowledge (2nd), +1 Lowest Arcane Caster Level", summary = "+2 caster level for all arcane spells; add up to 2nd-level spellbook spell; advances lowest-level arcane class.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 5, name = "Bonus Metamagic Feat, +1 Prepared & +1 Spontaneous Arcane Level", summary = "Gains a bonus metamagic feat; advances both arcane casting classes.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 6, name = "Expanded Spell Knowledge (3rd), +1 Prepared & +1 Spontaneous Arcane Level", summary = "Add up to 3rd-level spellbook spell to spontaneous spells known; advances both arcane classes.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 7, name = "Arcane Spell Power +3, +1 Lowest Arcane Caster Level", summary = "+3 caster level for all arcane spells; advances lowest-level arcane class.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 8, name = "Expanded Spell Knowledge (4th), +1 Prepared & +1 Spontaneous Arcane Level", summary = "Add up to 4th-level spellbook spell to spontaneous spells known; advances both arcane classes.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 9, name = "Bonus Metamagic Feat, +1 Prepared & +1 Spontaneous Arcane Level", summary = "Gains a second bonus metamagic feat; advances both arcane classes.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 10, name = "Arcane Spell Power +4, Expanded Spell Knowledge (5th), +1 Prepared & +1 Spontaneous Arcane Level", summary = "+4 caster level for all arcane spells; add up to 5th-level spellbook spell; advances both arcane classes.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 1, name = "Arcane Spell Power", values = { caster_level_bonus = "1+floor((CLASSLEVEL-1)/3)" } },
+  { at_level = 2, name = "Expanded Spell Knowledge", values = { max_spell_level = "floor(CLASSLEVEL/2)" } },
+  { at_level = 3, name = "Augmented Casting", values = { max_metamagic_level = "floor(CLASSLEVEL/2)" }, daily_uses = "3+floor(CLASSLEVEL/2)" },
 ]
 
 [[classes]]
@@ -446,12 +464,19 @@ fortitude = "poor"
 reflex = "poor"
 will = "good"
 skill_points = 6
-class_skills = ["Bluff", "Concentration", "Decipher Script", "Diplomacy", "Disguise", "Forgery", "Gather Information", "Hide", "Knowledge", "Listen", "Move Silently", "Profession", "Search", "Sense Motive", "Spellcraft", "Spot"]
+class_skills = ["Bluff", "Concentration", "Decipher Script", "Diplomacy", "Disguise", "Forgery", "Gather Information", "Hide", "Knowledge", "Listen", "Move Silently", "Profession", "Search", "Sense Motive", "Spellcraft", "Spot", "TYPE.Craft", "Disable Device", "TYPE.Knowledge", "Open Lock", "TYPE.Profession", "Tumble"]
 page = 81
 requirements = [
-  { skill_ranks = { specs = [{ name = "Hide", is_type = false, min_ranks = 8 }, { name = "Search", is_type = false, min_ranks = 8 }, { name = "Sense Motive", is_type = false, min_ranks = 4 }, { name = "Spellcraft", is_type = false, min_ranks = 4 }, { name = "Spot", is_type = false, min_ranks = 8 }], min_count = 5 } },
+  { skill_ranks = { specs = [{ name = "Hide", is_type = false, min_ranks = 8 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Search", is_type = false, min_ranks = 8 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Sense Motive", is_type = false, min_ranks = 4 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Spellcraft", is_type = false, min_ranks = 4 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Spot", is_type = false, min_ranks = 8 }], min_count = 1 } },
   { spell_type = { specs = [{ spell_type = "Arcane", min_level = 1 }], count = 1 } },
-  { spell_school = { specs = [{ school = "Divination", min_level = 1 }], count = 2 } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "UnseenSeerDamageBonusDice", expression = "1+floor((ClassLevel_unseen_20seer-1)/3)" }, source = { source = "cm_prestige", rule_id = "35e:cm_prestige:unseen_seer:unseenseerdamagebonusdice", reason = "Unseen Seer precision damage bonus dice" } },
+  { phase = "class", action = { action = "define_variable", name = "DivinationSpellPower", expression = "floor(ClassLevel_unseen_20seer/3)" }, source = { source = "cm_prestige", rule_id = "35e:cm_prestige:unseen_seer:divinationspellpower", reason = "Divination Spell Power caster level bonus" } },
 ]
 advancement = [
   { level = 1, scope = "arcane" },
@@ -466,23 +491,26 @@ advancement = [
   { level = 10, scope = "arcane" },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency & Spellcasting", summary = "No new proficiencies. Advances spells per day, spells known (if applicable), and caster level in an existing arcane class at every level (1st–10th)." },
-  { level = 1, name = "Damage Bonus +1d6", summary = "Increases existing sneak attack, skirmish, or sudden strike damage by +1d6 (+2d6 at 4th, +3d6 at 7th, +4d6 at 10th; does not grant the base precision feature if absent)." },
-  { level = 2, name = "Advanced Learning (1st) & Silent Spell", summary = "Ex: Add 1 Divination spell from any class spell list (up to max castable arcane level) to your spellbook or spells known (and again at 5th and 8th). Gain Silent Spell as a bonus feat." },
-  { level = 3, name = "Divination Spell Power +1/-1", summary = "Ex: +1 caster level for arcane divination spells and -1 caster level for non-divination arcane spells (+2/-2 at 6th, +3/-3 at 9th)." },
-  { level = 4, name = "Damage Bonus +2d6", summary = "Precision damage increase rises to +2d6." },
-  { level = 5, name = "Advanced Learning (2nd) & Guarded Mind", summary = "Learn a 2nd off-list Divination spell. Su: Continuous nondetection with effective caster level equal to character level." },
-  { level = 6, name = "Divination Spell Power +2/-2", summary = "Arcane divination CL bonus rises to +2; non-divination arcane CL penalty becomes -2." },
-  { level = 7, name = "Damage Bonus +3d6", summary = "Precision damage increase rises to +3d6." },
-  { level = 8, name = "Advanced Learning (3rd)", summary = "Learn a 3rd off-list Divination spell." },
-  { level = 9, name = "Divination Spell Power +3/-3", summary = "Arcane divination CL bonus rises to +3; non-divination arcane CL penalty becomes -3." },
-  { level = 10, name = "Damage Bonus +4d6", summary = "Precision damage increase reaches +4d6." },
+  { level = 1, name = "Damage Bonus +1d6, +1 Arcane Spellcaster Level", summary = "Existing sneak attack, skirmish, or sudden strike increases by +1d6.", qualification = "implemented", execution = "implemented", note = "Standard prestige class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 2, name = "Advanced Learning, Silent Spell, +1 Arcane Spellcaster Level", summary = "Gains Silent Spell as a bonus feat and adds one divination spell from any spell list.", qualification = "implemented", execution = "implemented", note = "Standard prestige class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 3, name = "Divination Spell Power +1, +1 Arcane Spellcaster Level", summary = "+1 caster level for divination spells (-1 for non-divination spells).", qualification = "implemented", execution = "implemented", note = "Standard prestige class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 4, name = "Damage Bonus +2d6, +1 Arcane Spellcaster Level", summary = "Precision damage bonus increases to +2d6.", qualification = "implemented", execution = "implemented", note = "Standard prestige class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 5, name = "Advanced Learning, Guarded Mind, +1 Arcane Spellcaster Level", summary = "Learns a second divination spell; continuous Nondetection effect.", qualification = "implemented", execution = "implemented", note = "Standard prestige class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 6, name = "Divination Spell Power +2, +1 Arcane Spellcaster Level", summary = "Divination caster level bonus increases to +2.", qualification = "implemented", execution = "implemented", note = "Standard prestige class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 7, name = "Damage Bonus +3d6, +1 Arcane Spellcaster Level", summary = "Precision damage bonus increases to +3d6.", qualification = "implemented", execution = "implemented", note = "Standard prestige class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 8, name = "Advanced Learning, +1 Arcane Spellcaster Level", summary = "Learns a third divination spell from any list.", qualification = "implemented", execution = "implemented", note = "Standard prestige class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 9, name = "Divination Spell Power +3, +1 Arcane Spellcaster Level", summary = "Divination caster level bonus increases to +3.", qualification = "implemented", execution = "implemented", note = "Standard prestige class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 10, name = "Damage Bonus +4d6, +1 Arcane Spellcaster Level", summary = "Precision damage bonus increases to +4d6.", qualification = "implemented", execution = "implemented", note = "Standard prestige class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
 ]
 [classes.magic]
 bonus_feats = [
   { level = 2, feat = "Silent Spell" },
 ]
 advanced_learning = { levels = [2, 5, 8], lists = ["Bard", "Cleric", "Druid", "Paladin", "Ranger", "Sorcerer", "Wizard"], schools = ["Divination"] }
+feature_values = [
+  { at_level = 1, name = "Damage Bonus", values = { precision_dice = "1+floor((CLASSLEVEL-1)/3)" } },
+  { at_level = 3, name = "Divination Spell Power", values = { divination_cl_bonus = "floor(CLASSLEVEL/3)" } },
+]
 
 [[classes]]
 id = "Wild Soul"

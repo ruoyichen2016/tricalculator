@@ -367,6 +367,8 @@ pub struct TomlFeat {
     #[serde(default)]
     pub sudden_rule: Option<SpellRule>,
     #[serde(default)]
+    pub pending: Vec<String>,
+    #[serde(default)]
     pub page: Option<u32>,
     #[serde(default)]
     pub supersedes: Vec<String>,
@@ -486,6 +488,10 @@ pub struct TomlClass {
     pub max_level: u32,
     #[serde(default)]
     pub psionic: bool,
+    #[serde(default)]
+    pub requires_spellbook: bool,
+    #[serde(default)]
+    pub spell_resistance: Option<String>,
     pub attack: AttackProgression,
     pub fortitude: SaveProgression,
     pub reflex: SaveProgression,
@@ -3458,18 +3464,112 @@ fn compile_books_into_pack(
                 (feat.id.clone(), feat.name.clone())
             };
 
-            let category = if feat.feat_types.iter().any(|t| t == "Flaw") {
-                "Flaw"
+            let (category, entity_cat) = if feat.feat_types.iter().any(|t| t == "Flaw") {
+                ("Flaw", EntityCategory::Feat)
+            } else if feat.feat_types.iter().any(|t| t == "SpecialAbility") {
+                ("Special Ability", EntityCategory::Ability)
+            } else if feat.feat_types.iter().any(|t| t == "RogueSpecialAbility") {
+                ("rogue_special_ability", EntityCategory::Ability)
             } else {
-                "FEAT"
+                ("FEAT", EntityCategory::Feat)
             };
-            let entity_id = EntityId::new(ruleset, &book.id, "feat", &effective_id);
+            if category == "Flaw" {
+                pack.ability_categories
+                    .entry("flaw".into())
+                    .or_insert_with(|| AbilityCategoryDefinition {
+                        choice_restrictions: Default::default(),
+                        id: "flaw".into(),
+                        name: "Flaw".into(),
+                        category: Some("Flaw".into()),
+                        type_tags: vec!["Flaw".into()],
+                        ability_list: Vec::new(),
+                        pool: Some("2".into()),
+                    });
+            } else if category == "Special Ability" {
+                pack.ability_categories
+                    .entry("special_ability".into())
+                    .or_insert_with(|| AbilityCategoryDefinition {
+                        choice_restrictions: Default::default(),
+                        id: "special_ability".into(),
+                        name: "Special Ability".into(),
+                        category: Some("Special Ability".into()),
+                        type_tags: vec!["SpecialAbility".into()],
+                        ability_list: Vec::new(),
+                        pool: None,
+                    });
+            }
+            let entity_id = EntityId::new(
+                ruleset,
+                &book.id,
+                if entity_cat == EntityCategory::Ability {
+                    "ability"
+                } else {
+                    "feat"
+                },
+                &effective_id,
+            );
+            let choose_spec = feat.choice.as_ref().map(|choice| {
+                if matches!(
+                    choice.category.to_ascii_uppercase().as_str(),
+                    "SCHOOLS"
+                        | "SPELLS"
+                        | "SKILLS"
+                        | "WEAPONPROF"
+                        | "ARMORPROF"
+                        | "SHIELDPROF"
+                        | "DOMAIN"
+                ) {
+                    format!("{}|{}", choice.category, choice.types.join(","))
+                } else {
+                    format!(
+                        "ABILITY|{}|TYPE={}",
+                        choice.category,
+                        choice.types.join(",")
+                    )
+                }
+            });
+            let mut effects =
+                migrations.migrate_effects(&feat.effects, &book.edition, legacy_policy);
+            let needs_list_choice = effects.iter().any(|e| match &e.action {
+                EffectAction::Modify { modifier } => modifier.target.contains("%LIST"),
+                EffectAction::ModifyFormula {
+                    target, expression, ..
+                } => target.contains("%LIST") || expression.contains("%LIST"),
+                EffectAction::ModifyVariable {
+                    names, expression, ..
+                } => names.iter().any(|n| n.contains("%LIST")) || expression.contains("%LIST"),
+                EffectAction::DefineVariable { name, expression } => {
+                    name.contains("%LIST") || expression.contains("%LIST")
+                }
+                _ => false,
+            });
+            if needs_list_choice {
+                if let Some(spec) = &choose_spec {
+                    if !effects
+                        .iter()
+                        .any(|e| matches!(e.action, EffectAction::Choose { .. }))
+                    {
+                        effects.insert(
+                            0,
+                            Effect {
+                                phase: EffectPhase::Feat,
+                                condition: None,
+                                action: EffectAction::Choose { spec: spec.clone() },
+                                source: Provenance::new(
+                                    &citation,
+                                    format!("{effective_name} choice"),
+                                ),
+                            },
+                        );
+                    }
+                }
+            }
             let mut entity = CompiledEntity {
                 id: entity_id.clone(),
-                category: EntityCategory::Feat,
+                category: entity_cat,
                 name: effective_name.clone(),
                 type_tags: feat.feat_types.clone(),
-                effects: migrations.migrate_effects(&feat.effects, &book.edition, legacy_policy),
+                effects,
                 requirements: migrations.migrate_predicates(
                     &feat.requirements,
                     &book.edition,
@@ -3487,8 +3587,16 @@ fn compile_books_into_pack(
             entity.metadata.spell_rule = feat.spell_rule;
             entity.metadata.metamagic_cost = feat.metamagic_cost;
             entity.metadata.sudden_rule = feat.sudden_rule;
+            if category != "Special Ability" {
+                entity.facts.insert("NativeRuleId".into(), qualified);
+            }
             if !feat.summary.is_empty() {
                 entity.facts.insert("Summary".into(), feat.summary.clone());
+            }
+            if !feat.pending.is_empty() {
+                entity
+                    .facts
+                    .insert("NativeRulePending".into(), feat.pending.join("; "));
             }
 
             pack.abilities.insert(
@@ -3500,13 +3608,7 @@ fn compile_books_into_pack(
                     type_tags: feat.feat_types.clone(),
                     stack: Some(feat.repeatable),
                     multi: Some(feat.repeatable),
-                    choose: feat.choice.as_ref().map(|choice| {
-                        format!(
-                            "ABILITY|{}|TYPE={}",
-                            choice.category,
-                            choice.types.join(",")
-                        )
-                    }),
+                    choose: choose_spec,
                 },
             );
             pack.entity_books
@@ -3595,6 +3697,7 @@ fn compile_books_into_pack(
             class.max_level = cls.max_level;
             class.is_prestige = cls.kind.is_prestige();
             class.is_psionic = cls.psionic || cls.magic.psionic.is_some();
+            class.requires_spellbook = cls.requires_spellbook;
             class.serves_as = serves_as_canonical;
             class.attack_progression = cls.attack;
             class.fortitude = cls.fortitude;
@@ -3694,7 +3797,10 @@ fn compile_books_into_pack(
                 ability_category: None,
                 temporary_value: None,
                 facts: BTreeMap::new(),
-                traits: Default::default(),
+                traits: CreatureTraits {
+                    spell_resistance: cls.spell_resistance.clone(),
+                    ..Default::default()
+                },
                 metadata: Default::default(),
             };
             entity.facts.insert("NativeRuleId".into(), qualified);
@@ -3725,13 +3831,23 @@ fn compile_books_into_pack(
                     .map(|level| format!("if({class_variable}>={level},1,0)"))
                     .collect::<Vec<_>>()
                     .join("+");
+                let pool_category = if pool.id == "rogue_special_ability"
+                    || pool
+                        .allowed_types
+                        .iter()
+                        .any(|t| t == "RogueSpecialAbility")
+                {
+                    "rogue_special_ability"
+                } else {
+                    "FEAT"
+                };
                 pack.ability_categories.insert(
                     pool_id.clone(),
                     AbilityCategoryDefinition {
                         choice_restrictions: pool.choice_restrictions.clone(),
                         id: pool_id,
                         name: pool.name.clone(),
-                        category: Some("FEAT".into()),
+                        category: Some(pool_category.into()),
                         type_tags: pool.allowed_types.clone(),
                         ability_list: pool.allowed_feats.clone(),
                         pool: Some(variable.clone()),
@@ -3748,28 +3864,24 @@ fn compile_books_into_pack(
                 });
             }
 
-            for grant in &magic.bonus_feats {
-                if let Some(feat_entity) = pack.entities.iter().find(|e| {
-                    e.name.eq_ignore_ascii_case(&grant.feat)
-                        && matches!(e.category, EntityCategory::Feat | EntityCategory::Ability)
-                }) {
-                    let feat_id = feat_entity.id.clone();
-                    entity.effects.push(Effect {
-                        phase: EffectPhase::Class,
-                        condition: Some(Predicate::ClassRequirement {
-                            specs: vec![ClassSpec::Class {
-                                class_id: effective_id.clone(),
-                                min_level: grant.level,
-                            }],
-                            min_count: 1,
-                        }),
-                        action: EffectAction::Grant {
-                            entity: feat_id,
-                            ignore_prerequisites: true,
-                        },
-                        source: Provenance::new(&citation, "Automatic class bonus feat"),
-                    });
-                }
+            for grant in &magic.sudden_grants {
+                let id = format!(
+                    "{}_sudden_{}",
+                    effective_id.to_lowercase().replace(' ', "_"),
+                    grant.level
+                );
+                pack.ability_categories.insert(
+                    id.clone(),
+                    AbilityCategoryDefinition {
+                        choice_restrictions: Default::default(),
+                        id,
+                        name: format!("{effective_name} {} replacement", grant.level),
+                        category: Some("FEAT".into()),
+                        type_tags: vec!["Metamagic".into()],
+                        ability_list: Vec::new(),
+                        pool: Some("0".into()),
+                    },
+                );
             }
 
             entity.metadata.class_magic = Some(magic);
@@ -3844,6 +3956,56 @@ fn compile_books_into_pack(
                 stage: book.stage.unwrap_or(RewriteStage::InProgress),
                 authored_entities: entity_count,
                 active_in_profile: true,
+            });
+        }
+    }
+
+    // Second pass: resolve cross-book class bonus_feats after all books' feats are loaded.
+    let pending_bonus_feats: Vec<_> = pack
+        .entities
+        .iter()
+        .enumerate()
+        .filter_map(|(index, entity)| {
+            if entity.category != EntityCategory::Class {
+                return None;
+            }
+            entity
+                .metadata
+                .class_magic
+                .as_ref()
+                .filter(|magic| !magic.bonus_feats.is_empty())
+                .map(|magic| (index, entity.name.clone(), magic.bonus_feats.clone()))
+        })
+        .collect();
+    for (index, class_name, grants) in pending_bonus_feats {
+        for grant in grants {
+            let Some(feat_id) = pack
+                .entities
+                .iter()
+                .find(|e| {
+                    e.name.eq_ignore_ascii_case(&grant.feat)
+                        && matches!(e.category, EntityCategory::Feat | EntityCategory::Ability)
+                })
+                .map(|e| e.id.clone())
+            else {
+                continue;
+            };
+            let class_entity = &mut pack.entities[index];
+            let source = class_entity.source.clone();
+            class_entity.effects.push(Effect {
+                phase: EffectPhase::Class,
+                condition: Some(Predicate::ClassRequirement {
+                    specs: vec![ClassSpec::Class {
+                        class_id: class_name.clone(),
+                        min_level: grant.level,
+                    }],
+                    min_count: 1,
+                }),
+                action: EffectAction::Grant {
+                    entity: feat_id,
+                    ignore_prerequisites: true,
+                },
+                source: Provenance::new(&source, "Automatic class bonus feat"),
             });
         }
     }

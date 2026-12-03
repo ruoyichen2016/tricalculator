@@ -112,20 +112,7 @@ fortitude = "poor"
 reflex = "poor"
 will = "good"
 skill_points = 4
-class_skills = [
-  "Appraise",
-  "Concentration",
-  "TYPE.Craft",
-  "Disable Device",
-  "Knowledge (Arcana)",
-  "Knowledge (Architecture and Engineering)",
-  "Knowledge (The Planes)",
-  "Open Lock",
-  "TYPE.Profession",
-  "Search",
-  "Spellcraft",
-  "Use Magic Device",
-]
+class_skills = ["Appraise", "Concentration", "TYPE.Craft", "Disable Device", "Knowledge (Arcana)", "Knowledge (Architecture and Engineering)", "Knowledge (The Planes)", "Open Lock", "TYPE.Profession", "Search", "Spellcraft", "Use Magic Device"]
 page = 29
 effects = [
   { phase = "class", action = { action = "declare_variable", name = "ArtificerLVL", initial = { numerator = 0, denominator = 1 } }, source = { source = "ECS p.29", reason = "Artificer level tracker" } },
@@ -138,35 +125,36 @@ effects = [
   { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Artificer", min_level = 9 } }], min_count = 1 } }, action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "craft_rod" }, ignore_prerequisites = true }, source = { source = "ECS p.32", reason = "Artificer 9th-level Craft Rod" } },
   { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Artificer", min_level = 12 } }], min_count = 1 } }, action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "craft_staff" }, ignore_prerequisites = true }, source = { source = "ECS p.32", reason = "Artificer 12th-level Craft Staff" } },
   { phase = "class", condition = { class_requirement = { specs = [{ kind = "class", value = { class_id = "Artificer", min_level = 14 } }], min_count = 1 } }, action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "forge_ring" }, ignore_prerequisites = true }, source = { source = "ECS p.32", reason = "Artificer 14th-level Forge Ring" } },
+  { phase = "class", action = { action = "define_variable", name = "ArtificerCraftReserve", expression = "20*ClassLevel_artificer" }, source = { source = "ecs_w4", rule_id = "35e:ecs_w4:class:artificer:artificercraftreserve", reason = "ArtificerCraftReserve" } },
+  { phase = "class", action = { action = "define_variable", name = "ArtificerItemCreationEffectiveLevel", expression = "ClassLevel_artificer+2" }, source = { source = "ecs_w4", rule_id = "35e:ecs_w4:class:artificer:artificeritemcreationeffectivelevel", reason = "ArtificerItemCreationEffectiveLevel" } },
+  { phase = "class", action = { action = "define_variable", name = "ArtificerMaxInfusionLevel", expression = "min(6,1+floor((ClassLevel_artificer+1)/3))" }, source = { source = "ecs_w4", rule_id = "35e:ecs_w4:class:artificer:artificermaxinfusionlevel", reason = "ArtificerMaxInfusionLevel" } },
+  { phase = "class", action = { action = "define_variable", name = "MetamagicSpellTriggerActive", expression = "if(ClassLevel_artificer>=6,1,0)" }, source = { source = "ecs_w4", rule_id = "35e:ecs_w4:class:artificer:metamagicspelltriggeractive", reason = "MetamagicSpellTriggerActive" } },
+  { phase = "class", action = { action = "define_variable", name = "MetamagicSpellCompletionActive", expression = "if(ClassLevel_artificer>=11,1,0)" }, source = { source = "ecs_w4", rule_id = "35e:ecs_w4:class:artificer:metamagicspellcompletionactive", reason = "MetamagicSpellCompletionActive" } },
 ]
 feat_pools = [
-  { id = "artificer_bonus_feat", name = "Artificer Bonus Feat", levels = [4, 8, 12, 16, 20], allowed_types = ["Metamagic"], allowed_feats = ["Attune Magic Weapon", "Craft Construct", "Exceptional Artisan", "Extra Rings", "Extraordinary Artisan", "Legendary Artisan", "Wand Mastery"] },
+  { id = "artificer_bonus_feat", name = "Artificer Bonus Feat", levels = [4, 8, 12, 16, 20], allowed_types = ["Metamagic", "ItemCreation"], allowed_feats = [] },
 ]
 features = [
-  { level = 1, anchor = "artificer_proficiencies", name = "Weapon and Armor Proficiency", summary = "Proficient with all simple weapons, light and medium armor, and shields (except tower shields)." },
-  { level = 1, anchor = "infusions", name = "Infusions", summary = "Imbue items and constructs (including Living Constructs) spontaneously from the entire Artificer infusion list (1st–6th level; Int 10 + lvl required; Errata 2006-02: save DC = 10 + infusion lvl + Int mod; neither arcane nor divine, incurring no arcane spell failure; spend 1 action point to reduce >=1-round casting time to 1 round)." },
-  { level = 1, anchor = "artificer_knowledge", name = "Artificer Knowledge", summary = "1-minute inspection check (1d20 + Artificer level + Int mod vs. DC 15; no take 10/20, 1 try/item) detects whether an item bears a magical aura." },
-  { level = 1, anchor = "artisan_bonus", name = "Artisan Bonus", summary = "+2 bonus on Use Magic Device checks to activate magic items of any type for which you possess the prerequisite item creation feat." },
-  { level = 1, anchor = "disable_trap", name = "Disable Trap", summary = "Use Search to find traps with DC > 20 and Disable Device to disarm magic traps (DC 25 + spell level; beating DC by 10+ bypasses without disarming)." },
-  { level = 1, anchor = "item_creation", name = "Item Creation", summary = "Effective caster level equals Artificer level + 2 for meeting item creation prerequisites; emulate missing spell prerequisites via Use Magic Device (DC 20 + caster level, 1 check/day plus 1 final check) and nonspell race/alignment prerequisites." },
-  { level = 1, anchor = "craft_reserve", name = "Craft Reserve", summary = "Per-level pool of virtual XP for crafting magic items (resets each new Artificer level: 20, 40, 60, 80, 100, 150, 200, 250, 300, 400, 500, 700, 900, 1200, 1500, 2000, 2500, 3000, 4000, 5000)." },
-  { level = 1, name = "Scribe Scroll", summary = "Gain Scribe Scroll as a bonus feat." },
-  { level = 2, name = "Brew Potion", summary = "Gain Brew Potion as a bonus feat." },
-  { level = 3, name = "Craft Wondrous Item", summary = "Gain Craft Wondrous Item as a bonus feat." },
-  { level = 4, anchor = "craft_homunculus", name = "Craft Homunculus", summary = "Create homunculi as if possessing Craft Construct (emulating prerequisites via UMD) and upgrade an owned homunculus up to (master HD - 2) HD (+2,000 gp and +160 XP per extra HD; becomes Small above 6 HD)." },
-  { level = 4, name = "Bonus Feat (4th)", summary = "Select a Metamagic feat or an Artificer item-mastery feat (Attune Magic Weapon, Craft Construct, Exceptional Artisan, Extra Rings, Extraordinary Artisan, Legendary Artisan, Wand Mastery)." },
-  { level = 5, name = "Craft Magic Arms and Armor", summary = "Gain Craft Magic Arms and Armor as a bonus feat." },
-  { level = 5, anchor = "retain_essence", name = "Retain Essence", summary = "Spend 1 day destroying a magic item for which you hold the matching item creation feat to salvage its remaining creation XP into your Craft Reserve (Su)." },
-  { level = 6, anchor = "metamagic_spell_trigger", name = "Metamagic Spell Trigger", summary = "Apply a known metamagic feat to a charged spell trigger item (such as a wand) for which you hold the matching item creation feat by expending extra charges equal to the metamagic level adjustment (Su)." },
-  { level = 7, name = "Craft Wand", summary = "Gain Craft Wand as a bonus feat." },
-  { level = 8, name = "Bonus Feat (8th)", summary = "Select a second Artificer bonus feat." },
-  { level = 9, name = "Craft Rod", summary = "Gain Craft Rod as a bonus feat." },
-  { level = 11, anchor = "metamagic_spell_completion", name = "Metamagic Spell Completion", summary = "(3 + Int mod)/day apply a known metamagic feat to a spell completion item (such as a scroll) for which you hold the matching item creation feat via Use Magic Device (DC 20 + 3 x modified spell level) (Su)." },
-  { level = 12, name = "Craft Staff & Bonus Feat (12th)", summary = "Gain Craft Staff and a third Artificer bonus feat." },
-  { level = 13, anchor = "skill_mastery", name = "Skill Mastery", summary = "May always take 10 on Spellcraft and Use Magic Device checks, even when distracted or threatened." },
-  { level = 14, name = "Forge Ring", summary = "Gain Forge Ring as a bonus feat." },
-  { level = 16, name = "Bonus Feat (16th)", summary = "Select a fourth Artificer bonus feat." },
-  { level = 20, name = "Bonus Feat (20th)", summary = "Select a fifth Artificer bonus feat." },
+  { level = 1, name = "Artificer Knowledge, Artisan Bonus, Craft Reserve, Disable Trap, Item Creation, Scribe Scroll, Infusions", summary = "Eberron Campaign Setting, Artificer p. 29; Ashbound p. 50; Extraordinary Artisan p. 53; Legendary Artisan p. 56. Level 1: Artificer Knowledge, Artisan Bonus, Craft Reserve, Disable Trap, Item Creation, Scribe Scroll, Infusions; see feature_values for level-scaled resources.", qualification = "implemented", execution = "partial", note = "Boundary: Form-dependent, item-economy and encounter-target effects require explicit table adjudication. Infusions use an INT-based preparation track with unknown spell power, granting neither arcane nor divine spell qualification.", anchor = "artificer_proficiencies" },
+  { level = 2, name = "Brew Potion", summary = "Eberron Campaign Setting, Artificer p. 29; Ashbound p. 50; Extraordinary Artisan p. 53; Legendary Artisan p. 56. Level 2: Brew Potion; see feature_values for level-scaled resources.", qualification = "implemented", execution = "partial", note = "Boundary: Form-dependent, item-economy and encounter-target effects require explicit table adjudication." },
+  { level = 3, name = "Craft Wondrous Item", summary = "Eberron Campaign Setting, Artificer p. 29; Ashbound p. 50; Extraordinary Artisan p. 53; Legendary Artisan p. 56. Level 3: Craft Wondrous Item; see feature_values for level-scaled resources.", qualification = "implemented", execution = "partial", note = "Boundary: Form-dependent, item-economy and encounter-target effects require explicit table adjudication." },
+  { level = 4, name = "Craft Homunculus, Bonus Feat", summary = "Eberron Campaign Setting, Artificer p. 29; Ashbound p. 50; Extraordinary Artisan p. 53; Legendary Artisan p. 56. Level 4: Craft Homunculus, Bonus Feat; see feature_values for level-scaled resources.", qualification = "implemented", execution = "partial", note = "Boundary: Form-dependent, item-economy and encounter-target effects require explicit table adjudication.", anchor = "craft_homunculus" },
+  { level = 5, name = "Craft Magic Arms and Armor, Retain Essence", summary = "Eberron Campaign Setting, Artificer p. 29; Ashbound p. 50; Extraordinary Artisan p. 53; Legendary Artisan p. 56. Level 5: Craft Magic Arms and Armor, Retain Essence; see feature_values for level-scaled resources.", qualification = "implemented", execution = "partial", note = "Boundary: Form-dependent, item-economy and encounter-target effects require explicit table adjudication.", anchor = "retain_essence" },
+  { level = 6, name = "Metamagic Spell Trigger", summary = "Eberron Campaign Setting, Artificer p. 29; Ashbound p. 50; Extraordinary Artisan p. 53; Legendary Artisan p. 56. Level 6: Metamagic Spell Trigger; see feature_values for level-scaled resources.", qualification = "implemented", execution = "partial", note = "Boundary: Form-dependent, item-economy and encounter-target effects require explicit table adjudication.", anchor = "metamagic_spell_trigger" },
+  { level = 7, name = "Craft Wand", summary = "Eberron Campaign Setting, Artificer p. 29; Ashbound p. 50; Extraordinary Artisan p. 53; Legendary Artisan p. 56. Level 7: Craft Wand; see feature_values for level-scaled resources.", qualification = "implemented", execution = "partial", note = "Boundary: Form-dependent, item-economy and encounter-target effects require explicit table adjudication." },
+  { level = 8, name = "Bonus Feat", summary = "Eberron Campaign Setting, Artificer p. 29; Ashbound p. 50; Extraordinary Artisan p. 53; Legendary Artisan p. 56. Level 8: Bonus Feat; see feature_values for level-scaled resources.", qualification = "implemented", execution = "partial", note = "Boundary: Form-dependent, item-economy and encounter-target effects require explicit table adjudication." },
+  { level = 9, name = "Craft Rod", summary = "Eberron Campaign Setting, Artificer p. 29; Ashbound p. 50; Extraordinary Artisan p. 53; Legendary Artisan p. 56. Level 9: Craft Rod; see feature_values for level-scaled resources.", qualification = "implemented", execution = "partial", note = "Boundary: Form-dependent, item-economy and encounter-target effects require explicit table adjudication." },
+  { level = 10, name = "Infusions and Craft Reserve Progression", summary = "Eberron Campaign Setting, Artificer p. 29; Ashbound p. 50; Extraordinary Artisan p. 53; Legendary Artisan p. 56. Level 10: Continues numerical class feature progression; see feature_values for level-scaled resources.", qualification = "implemented", execution = "partial", note = "Boundary: Form-dependent, item-economy and encounter-target effects require explicit table adjudication." },
+  { level = 11, name = "Metamagic Spell Completion", summary = "Eberron Campaign Setting, Artificer p. 29; Ashbound p. 50; Extraordinary Artisan p. 53; Legendary Artisan p. 56. Level 11: Metamagic Spell Completion; see feature_values for level-scaled resources.", qualification = "implemented", execution = "partial", note = "Boundary: Form-dependent, item-economy and encounter-target effects require explicit table adjudication.", anchor = "metamagic_spell_completion" },
+  { level = 12, name = "Craft Staff, Bonus Feat", summary = "Eberron Campaign Setting, Artificer p. 29; Ashbound p. 50; Extraordinary Artisan p. 53; Legendary Artisan p. 56. Level 12: Craft Staff, Bonus Feat; see feature_values for level-scaled resources.", qualification = "implemented", execution = "partial", note = "Boundary: Form-dependent, item-economy and encounter-target effects require explicit table adjudication." },
+  { level = 13, name = "Skill Mastery", summary = "Eberron Campaign Setting, Artificer p. 29; Ashbound p. 50; Extraordinary Artisan p. 53; Legendary Artisan p. 56. Level 13: Skill Mastery; see feature_values for level-scaled resources.", qualification = "implemented", execution = "partial", note = "Boundary: Form-dependent, item-economy and encounter-target effects require explicit table adjudication.", anchor = "skill_mastery" },
+  { level = 14, name = "Forge Ring", summary = "Eberron Campaign Setting, Artificer p. 29; Ashbound p. 50; Extraordinary Artisan p. 53; Legendary Artisan p. 56. Level 14: Forge Ring; see feature_values for level-scaled resources.", qualification = "implemented", execution = "partial", note = "Boundary: Form-dependent, item-economy and encounter-target effects require explicit table adjudication." },
+  { level = 15, name = "Infusions and Craft Reserve Progression", summary = "Eberron Campaign Setting, Artificer p. 29; Ashbound p. 50; Extraordinary Artisan p. 53; Legendary Artisan p. 56. Level 15: Continues numerical class feature progression; see feature_values for level-scaled resources.", qualification = "implemented", execution = "partial", note = "Boundary: Form-dependent, item-economy and encounter-target effects require explicit table adjudication." },
+  { level = 16, name = "Bonus Feat", summary = "Eberron Campaign Setting, Artificer p. 29; Ashbound p. 50; Extraordinary Artisan p. 53; Legendary Artisan p. 56. Level 16: Bonus Feat; see feature_values for level-scaled resources.", qualification = "implemented", execution = "partial", note = "Boundary: Form-dependent, item-economy and encounter-target effects require explicit table adjudication." },
+  { level = 17, name = "Infusions and Craft Reserve Progression", summary = "Eberron Campaign Setting, Artificer p. 29; Ashbound p. 50; Extraordinary Artisan p. 53; Legendary Artisan p. 56. Level 17: Continues numerical class feature progression; see feature_values for level-scaled resources.", qualification = "implemented", execution = "partial", note = "Boundary: Form-dependent, item-economy and encounter-target effects require explicit table adjudication." },
+  { level = 18, name = "Infusions and Craft Reserve Progression", summary = "Eberron Campaign Setting, Artificer p. 29; Ashbound p. 50; Extraordinary Artisan p. 53; Legendary Artisan p. 56. Level 18: Continues numerical class feature progression; see feature_values for level-scaled resources.", qualification = "implemented", execution = "partial", note = "Boundary: Form-dependent, item-economy and encounter-target effects require explicit table adjudication." },
+  { level = 19, name = "Infusions and Craft Reserve Progression", summary = "Eberron Campaign Setting, Artificer p. 29; Ashbound p. 50; Extraordinary Artisan p. 53; Legendary Artisan p. 56. Level 19: Continues numerical class feature progression; see feature_values for level-scaled resources.", qualification = "implemented", execution = "partial", note = "Boundary: Form-dependent, item-economy and encounter-target effects require explicit table adjudication." },
+  { level = 20, name = "Bonus Feat", summary = "Eberron Campaign Setting, Artificer p. 29; Ashbound p. 50; Extraordinary Artisan p. 53; Legendary Artisan p. 56. Level 20: Bonus Feat; see feature_values for level-scaled resources.", qualification = "implemented", execution = "partial", note = "Boundary: Form-dependent, item-economy and encounter-target effects require explicit table adjudication." },
 ]
 [classes.casting]
 ability = "INT"
@@ -200,6 +188,13 @@ first_spell_level = 1
 armored_casting = { light_from_level = 1, medium_from_level = 1, light_shield = true }
 proficiencies = [
   { level = 1, weapon_groups = ["Simple"], weapons = [], armor = ["light", "medium"], shields = ["buckler", "light", "heavy"] },
+]
+feature_values = [
+  { at_level = 1, name = "ArtificerCraftReserve", values = { value = "20*CLASSLEVEL" } },
+  { at_level = 1, name = "ArtificerItemCreationEffectiveLevel", values = { value = "CLASSLEVEL+2" } },
+  { at_level = 1, name = "ArtificerMaxInfusionLevel", values = { value = "min(6,1+floor((CLASSLEVEL+1)/3))" } },
+  { at_level = 1, name = "MetamagicSpellTriggerActive", values = { value = "if(CLASSLEVEL>=6,1,0)" } },
+  { at_level = 1, name = "MetamagicSpellCompletionActive", values = { value = "if(CLASSLEVEL>=11,1,0)" } },
 ]
 
 [[classes]]
@@ -379,32 +374,28 @@ proficiencies = [
 id = "Exorcist of the Silver Flame"
 name = "Exorcist of the Silver Flame"
 zh_name = "银焰驱魔师"
-description = "10-level full-BAB crusader-exorcist of the Church of the Silver Flame advancing divine spellcasting (9/10), banishing evil outsiders via Flame of Censure, consecrating a signature weapon, and cloaking in Warding Flame."
+description = "10-level 3/4-BAB crusader-exorcist of the Church of the Silver Flame advancing divine spellcasting (9/10), banishing evil outsiders via Flame of Censure, consecrating a signature weapon, and cloaking in Warding Flame."
 kind = "prestige"
 hit_die = 8
 max_level = 10
-attack = "full"
+attack = "three_quarter"
 fortitude = "good"
 reflex = "poor"
 will = "good"
 skill_points = 2
-class_skills = [
-  "Concentration",
-  "TYPE.Craft",
-  "Intimidate",
-  "Knowledge (Arcana)",
-  "Knowledge (Religion)",
-  "Knowledge (The Planes)",
-  "TYPE.Profession",
-  "Sense Motive",
-  "Spellcraft",
-]
+class_skills = ["Concentration", "TYPE.Craft", "Intimidate", "Knowledge (Arcana)", "Knowledge (Religion)", "Knowledge (The Planes)", "TYPE.Profession", "Sense Motive", "Spellcraft", "Diplomacy", "Heal"]
 page = 77
 requirements = [
-  { alignment = { allowed = ["LG", "NG", "CG"] } },
   { total_bab = { min = 3 } },
-  { skill_ranks = { specs = [{ name = "Knowledge (Religion)", is_type = false, min_ranks = 8 }, { name = "Knowledge (The Planes)", is_type = false, min_ranks = 3 }], min_count = 2 } },
-  { spell_type = { specs = [{ spell_type = "Divine", min_level = 1 }], count = 1 } },
+  { skill_ranks = { specs = [{ name = "Knowledge (Religion)", is_type = false, min_ranks = 4 }, { name = "Knowledge (The Planes)", is_type = false, min_ranks = 8 }], min_count = 2 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Iron Will" }], excluded = [], min_count = 1 } },
+  { spellcasting_level = { level = 1, scope = "divine" } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "ExorcistSilverFlameWeaponOfGoodTier", expression = "if(ClassLevel_exorcist_20of_20the_20silver_20flame>=9,3,if(ClassLevel_exorcist_20of_20the_20silver_20flame>=5,2,if(ClassLevel_exorcist_20of_20the_20silver_20flame>=2,1,0)))" }, source = { source = "ecs_w13", rule_id = "35e:ecs_w13:class:exorcist_of_the_silver_flame:exorcistsilverflameweaponofgoodtier", reason = "Eberron Campaign Setting p. 76" } },
+  { phase = "class", action = { action = "define_variable", name = "ExorcistSilverFlameResistFiendishLureBonus", expression = "if(ClassLevel_exorcist_20of_20the_20silver_20flame>=3,4,0)" }, source = { source = "ecs_w13", rule_id = "35e:ecs_w13:class:exorcist_of_the_silver_flame:exorcistsilverflameresistfiendishlurebonus", reason = "Eberron Campaign Setting p. 76" } },
+  { phase = "class", action = { action = "define_variable", name = "ExorcistSilverFlameDetectThoughtsActive", expression = "if(ClassLevel_exorcist_20of_20the_20silver_20flame>=1,1,0)" }, source = { source = "ecs_w13", rule_id = "35e:ecs_w13:class:exorcist_of_the_silver_flame:exorcistsilverflamedetectthoughtsactive", reason = "Eberron Campaign Setting p. 76" } },
+  { phase = "class", action = { action = "define_variable", name = "ExorcistSilverFlameWardingFlameSRBonus", expression = "if(ClassLevel_exorcist_20of_20the_20silver_20flame>=10,1,0)" }, source = { source = "ecs_w13", rule_id = "35e:ecs_w13:class:exorcist_of_the_silver_flame:exorcistsilverflamewardingflamesrbonus", reason = "Eberron Campaign Setting p. 76" } },
 ]
 advancement = [
   { level = 2, scope = "divine" },
@@ -418,18 +409,23 @@ advancement = [
   { level = 10, scope = "divine" },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no new weapon, armor, or shield proficiencies (requires worship of the Silver Flame)." },
-  { level = 1, name = "Flame of Censure", summary = "(3 + Cha mod)/day turn check (character level for max HD, 2d6 + class level + Cha mod HD affected) stuns evil outsiders for 1 round, or banishes them if character level >= 2x outsider HD (Su)." },
-  { level = 1, name = "Weapon of the Exorcist", summary = "Attune 1 proficient weapon held 24 hours: grants +1 sacred bonus on damage rolls and counts as magic against DR (Su)." },
-  { level = 2, name = "Weapon of Silver & +1 Divine Spellcasting", summary = "Chosen weapon also counts as silver against DR; +1 level of existing Cleric or Paladin spellcasting." },
-  { level = 3, name = "Darkvision 30 ft., Resist Possession & Smite Evil 1/day", summary = "Gain Darkvision 30 ft., +4 sacred save vs. possession (+2 sacred vs. evil outsider/undead charms & compulsions), Smite Evil 1/day (stacks uses/levels with Paladin/Cleric), and +1 divine spellcasting." },
-  { level = 4, name = "Detect Thoughts & Weapon of Good", summary = "Use detect thoughts at will (Sp, DC 10 + class level + Cha mod), chosen weapon counts as good-aligned against DR, and +1 divine spellcasting." },
-  { level = 5, name = "Silver Exorcism", summary = "+2 bonus on exorcism Charisma checks, dispel checks, and CL checks to harm/banish/pierce SR of evil outsiders (host body takes 1d6 sacred damage on exorcism); +1 divine spellcasting." },
-  { level = 6, name = "Darkvision 60 ft. & Weapon of Flame", summary = "Darkvision extends to 60 ft., chosen weapon deals +1d6 fire damage, and +1 divine spellcasting." },
-  { level = 7, name = "Smite Evil 2/day", summary = "Gain a second daily use of Smite Evil and +1 divine spellcasting." },
-  { level = 8, name = "Weapon of Law", summary = "Chosen weapon counts as lawful-aligned (plus good, silver, and magic) against DR; +1 divine spellcasting." },
-  { level = 9, name = "Weapon of Sacred Flame", summary = "Chosen weapon deals an extra +1d6 sacred damage (in addition to +1d6 fire); +1 divine spellcasting." },
-  { level = 10, name = "Warding Flame", summary = "Free-action silver flame aura: +2 sacred bonus to AC and saves, SR 25 vs. evil spells/evil casters, melee evil attackers must pass Fort DC (20 + Cha mod) or be blinded, 30-ft. bright light, and +1 divine spellcasting (Su)." },
+  { level = 1, name = "Exorcist of the Silver Flame 1: Exorcist Silver Flame Weapon Of Good Tier, Exorcist Silver Flame Resist Fiendish Lure Bonus, Exorcist Silver Flame Detect Thoughts Active, Exorcist Silver Flame Warding Flame SRBonus", summary = "Eberron Campaign Setting p. 76, level 1: ExorcistSilverFlameWeaponOfGoodTier = if(1>=9,3,if(1>=5,2,if(1>=2,1,0))); ExorcistSilverFlameResistFiendishLureBonus = if(1>=3,4,0); ExorcistSilverFlameDetectThoughtsActive = if(1>=1,1,0); ExorcistSilverFlameWardingFlameSRBonus = if(1>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Silver Flame ordination, weapon-of-good targets, fiendish lure, thought detection and warding-flame resistance require explicit choices and encounter context." },
+  { level = 2, name = "Exorcist of the Silver Flame 2: Exorcist Silver Flame Weapon Of Good Tier, Exorcist Silver Flame Resist Fiendish Lure Bonus, Exorcist Silver Flame Detect Thoughts Active, Exorcist Silver Flame Warding Flame SRBonus / +1 divine", summary = "Eberron Campaign Setting p. 76, level 2: ExorcistSilverFlameWeaponOfGoodTier = if(2>=9,3,if(2>=5,2,if(2>=2,1,0))); ExorcistSilverFlameResistFiendishLureBonus = if(2>=3,4,0); ExorcistSilverFlameDetectThoughtsActive = if(2>=1,1,0); ExorcistSilverFlameWardingFlameSRBonus = if(2>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Silver Flame ordination, weapon-of-good targets, fiendish lure, thought detection and warding-flame resistance require explicit choices and encounter context." },
+  { level = 3, name = "Exorcist of the Silver Flame 3: Exorcist Silver Flame Weapon Of Good Tier, Exorcist Silver Flame Resist Fiendish Lure Bonus, Exorcist Silver Flame Detect Thoughts Active, Exorcist Silver Flame Warding Flame SRBonus / +1 divine", summary = "Eberron Campaign Setting p. 76, level 3: ExorcistSilverFlameWeaponOfGoodTier = if(3>=9,3,if(3>=5,2,if(3>=2,1,0))); ExorcistSilverFlameResistFiendishLureBonus = if(3>=3,4,0); ExorcistSilverFlameDetectThoughtsActive = if(3>=1,1,0); ExorcistSilverFlameWardingFlameSRBonus = if(3>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Silver Flame ordination, weapon-of-good targets, fiendish lure, thought detection and warding-flame resistance require explicit choices and encounter context." },
+  { level = 4, name = "Exorcist of the Silver Flame 4: Exorcist Silver Flame Weapon Of Good Tier, Exorcist Silver Flame Resist Fiendish Lure Bonus, Exorcist Silver Flame Detect Thoughts Active, Exorcist Silver Flame Warding Flame SRBonus / +1 divine", summary = "Eberron Campaign Setting p. 76, level 4: ExorcistSilverFlameWeaponOfGoodTier = if(4>=9,3,if(4>=5,2,if(4>=2,1,0))); ExorcistSilverFlameResistFiendishLureBonus = if(4>=3,4,0); ExorcistSilverFlameDetectThoughtsActive = if(4>=1,1,0); ExorcistSilverFlameWardingFlameSRBonus = if(4>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Silver Flame ordination, weapon-of-good targets, fiendish lure, thought detection and warding-flame resistance require explicit choices and encounter context." },
+  { level = 5, name = "Exorcist of the Silver Flame 5: Exorcist Silver Flame Weapon Of Good Tier, Exorcist Silver Flame Resist Fiendish Lure Bonus, Exorcist Silver Flame Detect Thoughts Active, Exorcist Silver Flame Warding Flame SRBonus / +1 divine", summary = "Eberron Campaign Setting p. 76, level 5: ExorcistSilverFlameWeaponOfGoodTier = if(5>=9,3,if(5>=5,2,if(5>=2,1,0))); ExorcistSilverFlameResistFiendishLureBonus = if(5>=3,4,0); ExorcistSilverFlameDetectThoughtsActive = if(5>=1,1,0); ExorcistSilverFlameWardingFlameSRBonus = if(5>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Silver Flame ordination, weapon-of-good targets, fiendish lure, thought detection and warding-flame resistance require explicit choices and encounter context." },
+  { level = 6, name = "Exorcist of the Silver Flame 6: Exorcist Silver Flame Weapon Of Good Tier, Exorcist Silver Flame Resist Fiendish Lure Bonus, Exorcist Silver Flame Detect Thoughts Active, Exorcist Silver Flame Warding Flame SRBonus / +1 divine", summary = "Eberron Campaign Setting p. 76, level 6: ExorcistSilverFlameWeaponOfGoodTier = if(6>=9,3,if(6>=5,2,if(6>=2,1,0))); ExorcistSilverFlameResistFiendishLureBonus = if(6>=3,4,0); ExorcistSilverFlameDetectThoughtsActive = if(6>=1,1,0); ExorcistSilverFlameWardingFlameSRBonus = if(6>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Silver Flame ordination, weapon-of-good targets, fiendish lure, thought detection and warding-flame resistance require explicit choices and encounter context." },
+  { level = 7, name = "Exorcist of the Silver Flame 7: Exorcist Silver Flame Weapon Of Good Tier, Exorcist Silver Flame Resist Fiendish Lure Bonus, Exorcist Silver Flame Detect Thoughts Active, Exorcist Silver Flame Warding Flame SRBonus / +1 divine", summary = "Eberron Campaign Setting p. 76, level 7: ExorcistSilverFlameWeaponOfGoodTier = if(7>=9,3,if(7>=5,2,if(7>=2,1,0))); ExorcistSilverFlameResistFiendishLureBonus = if(7>=3,4,0); ExorcistSilverFlameDetectThoughtsActive = if(7>=1,1,0); ExorcistSilverFlameWardingFlameSRBonus = if(7>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Silver Flame ordination, weapon-of-good targets, fiendish lure, thought detection and warding-flame resistance require explicit choices and encounter context." },
+  { level = 8, name = "Exorcist of the Silver Flame 8: Exorcist Silver Flame Weapon Of Good Tier, Exorcist Silver Flame Resist Fiendish Lure Bonus, Exorcist Silver Flame Detect Thoughts Active, Exorcist Silver Flame Warding Flame SRBonus / +1 divine", summary = "Eberron Campaign Setting p. 76, level 8: ExorcistSilverFlameWeaponOfGoodTier = if(8>=9,3,if(8>=5,2,if(8>=2,1,0))); ExorcistSilverFlameResistFiendishLureBonus = if(8>=3,4,0); ExorcistSilverFlameDetectThoughtsActive = if(8>=1,1,0); ExorcistSilverFlameWardingFlameSRBonus = if(8>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Silver Flame ordination, weapon-of-good targets, fiendish lure, thought detection and warding-flame resistance require explicit choices and encounter context." },
+  { level = 9, name = "Exorcist of the Silver Flame 9: Exorcist Silver Flame Weapon Of Good Tier, Exorcist Silver Flame Resist Fiendish Lure Bonus, Exorcist Silver Flame Detect Thoughts Active, Exorcist Silver Flame Warding Flame SRBonus / +1 divine", summary = "Eberron Campaign Setting p. 76, level 9: ExorcistSilverFlameWeaponOfGoodTier = if(9>=9,3,if(9>=5,2,if(9>=2,1,0))); ExorcistSilverFlameResistFiendishLureBonus = if(9>=3,4,0); ExorcistSilverFlameDetectThoughtsActive = if(9>=1,1,0); ExorcistSilverFlameWardingFlameSRBonus = if(9>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Silver Flame ordination, weapon-of-good targets, fiendish lure, thought detection and warding-flame resistance require explicit choices and encounter context." },
+  { level = 10, name = "Exorcist of the Silver Flame 10: Exorcist Silver Flame Weapon Of Good Tier, Exorcist Silver Flame Resist Fiendish Lure Bonus, Exorcist Silver Flame Detect Thoughts Active, Exorcist Silver Flame Warding Flame SRBonus / +1 divine", summary = "Eberron Campaign Setting p. 76, level 10: ExorcistSilverFlameWeaponOfGoodTier = if(10>=9,3,if(10>=5,2,if(10>=2,1,0))); ExorcistSilverFlameResistFiendishLureBonus = if(10>=3,4,0); ExorcistSilverFlameDetectThoughtsActive = if(10>=1,1,0); ExorcistSilverFlameWardingFlameSRBonus = if(10>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Silver Flame ordination, weapon-of-good targets, fiendish lure, thought detection and warding-flame resistance require explicit choices and encounter context." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 1, name = "ExorcistSilverFlameWeaponOfGoodTier", values = { value = "if(CLASSLEVEL>=9,3,if(CLASSLEVEL>=5,2,if(CLASSLEVEL>=2,1,0)))" } },
+  { at_level = 1, name = "ExorcistSilverFlameResistFiendishLureBonus", values = { value = "if(CLASSLEVEL>=3,4,0)" } },
+  { at_level = 1, name = "ExorcistSilverFlameDetectThoughtsActive", values = { value = "if(CLASSLEVEL>=1,1,0)" } },
+  { at_level = 1, name = "ExorcistSilverFlameWardingFlameSRBonus", values = { value = "if(CLASSLEVEL>=10,1,0)" } },
 ]
 
 [[classes]]
@@ -580,33 +576,37 @@ max_level = 5
 attack = "three_quarter"
 fortitude = "poor"
 reflex = "good"
-will = "poor"
+will = "good"
 skill_points = 6
-class_skills = [
-  "Bluff",
-  "Decipher Script",
-  "Gather Information",
-  "Knowledge (Local)",
-  "Listen",
-  "Search",
-  "Sense Motive",
-  "Spot",
-]
+class_skills = ["Bluff", "Decipher Script", "Gather Information", "Knowledge (Local)", "Listen", "Search", "Sense Motive", "Spot", "Appraise", "Diplomacy", "Disguise", "Forgery"]
 page = 82
 requirements = [
-  { skill_ranks = { specs = [{ name = "Gather Information", is_type = false, min_ranks = 6 }, { name = "Search", is_type = false, min_ranks = 3 }, { name = "Sense Motive", is_type = false, min_ranks = 6 }], min_count = 3 } },
+  { skill_ranks = { specs = [{ name = "Gather Information", is_type = false, min_ranks = 6 }, { name = "Search", is_type = false, min_ranks = 6 }, { name = "Sense Motive", is_type = false, min_ranks = 6 }], min_count = 3 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Investigate" }], excluded = [], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Urban Tracking" }], excluded = [], min_count = 1 } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "MasterInquisitiveBonusFeats", expression = "floor(ClassLevel_master_20inquisitive/2)" }, source = { source = "ecs_w13", rule_id = "35e:ecs_w13:class:master_inquisitive:masterinquisitivebonusfeats", reason = "Eberron Campaign Setting p. 83" } },
+  { phase = "class", action = { action = "define_variable", name = "MasterInquisitiveContactCount", expression = "if(ClassLevel_master_20inquisitive>=3,2,if(ClassLevel_master_20inquisitive>=1,1,0))" }, source = { source = "ecs_w13", rule_id = "35e:ecs_w13:class:master_inquisitive:masterinquisitivecontactcount", reason = "Eberron Campaign Setting p. 83" } },
+  { phase = "class", action = { action = "define_variable", name = "MasterInquisitiveDiscernLiesActive", expression = "if(ClassLevel_master_20inquisitive>=3,1,0)" }, source = { source = "ecs_w13", rule_id = "35e:ecs_w13:class:master_inquisitive:masterinquisitivediscernliesactive", reason = "Eberron Campaign Setting p. 83" } },
+  { phase = "class", action = { action = "define_variable", name = "MasterInquisitiveTrueSeeingDailyUses", expression = "if(ClassLevel_master_20inquisitive>=5,1,0)" }, source = { source = "ecs_w13", rule_id = "35e:ecs_w13:class:master_inquisitive:masterinquisitivetrueseeingdailyuses", reason = "Eberron Campaign Setting p. 83" } },
 ]
 feat_pools = [
   { id = "master_inquisitive_bonus_feat", name = "Master Inquisitive Bonus Feat", levels = [2, 4], allowed_types = [], allowed_feats = ["Alertness", "Deceitful", "Heroic Spirit", "Improved Initiative", "Iron Will", "Negotiator", "Persuasive", "Recognize Impostor", "Research", "Toughness", "Track", "Urban Tracking"] },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no new weapon, armor, or shield proficiencies." },
-  { level = 1, name = "Zone of Truth", summary = "Use zone of truth 1/day (Sp; spend 2 action points for an extra use)." },
-  { level = 2, name = "Bonus Feat & Contact (3rd-Level)", summary = "Gain a Master Inquisitive bonus feat and a 3rd-level NPC-class Contact consultable 1/week for leads, information, or skill services." },
-  { level = 3, name = "Discern Lies", summary = "Use discern lies 1/day (Sp; spend 2 action points for an extra use)." },
-  { level = 4, name = "Bonus Feat & Contact (6th-Level)", summary = "Gain a second Master Inquisitive bonus feat and a 6th-level NPC-class Contact." },
-  { level = 5, name = "True Seeing", summary = "Use true seeing 1/day (Sp; spend 2 action points for an extra use)." },
+  { level = 1, name = "Master Inquisitive 1: Master Inquisitive Bonus Feats, Master Inquisitive Contact Count, Master Inquisitive Discern Lies Active, Master Inquisitive True Seeing Daily Uses", summary = "Eberron Campaign Setting p. 83, level 1: MasterInquisitiveBonusFeats = floor(1/2); MasterInquisitiveContactCount = if(1>=3,2,if(1>=1,1,0)); MasterInquisitiveDiscernLiesActive = if(1>=3,1,0); MasterInquisitiveTrueSeeingDailyUses = if(1>=5,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Bonus feat and contact identities, gathered clues, discern-lies applicability and true-seeing use expenditure require actual investigation and encounter evidence." },
+  { level = 2, name = "Master Inquisitive 2: Master Inquisitive Bonus Feats, Master Inquisitive Contact Count, Master Inquisitive Discern Lies Active, Master Inquisitive True Seeing Daily Uses", summary = "Eberron Campaign Setting p. 83, level 2: MasterInquisitiveBonusFeats = floor(2/2); MasterInquisitiveContactCount = if(2>=3,2,if(2>=1,1,0)); MasterInquisitiveDiscernLiesActive = if(2>=3,1,0); MasterInquisitiveTrueSeeingDailyUses = if(2>=5,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Bonus feat and contact identities, gathered clues, discern-lies applicability and true-seeing use expenditure require actual investigation and encounter evidence." },
+  { level = 3, name = "Master Inquisitive 3: Master Inquisitive Bonus Feats, Master Inquisitive Contact Count, Master Inquisitive Discern Lies Active, Master Inquisitive True Seeing Daily Uses", summary = "Eberron Campaign Setting p. 83, level 3: MasterInquisitiveBonusFeats = floor(3/2); MasterInquisitiveContactCount = if(3>=3,2,if(3>=1,1,0)); MasterInquisitiveDiscernLiesActive = if(3>=3,1,0); MasterInquisitiveTrueSeeingDailyUses = if(3>=5,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Bonus feat and contact identities, gathered clues, discern-lies applicability and true-seeing use expenditure require actual investigation and encounter evidence." },
+  { level = 4, name = "Master Inquisitive 4: Master Inquisitive Bonus Feats, Master Inquisitive Contact Count, Master Inquisitive Discern Lies Active, Master Inquisitive True Seeing Daily Uses", summary = "Eberron Campaign Setting p. 83, level 4: MasterInquisitiveBonusFeats = floor(4/2); MasterInquisitiveContactCount = if(4>=3,2,if(4>=1,1,0)); MasterInquisitiveDiscernLiesActive = if(4>=3,1,0); MasterInquisitiveTrueSeeingDailyUses = if(4>=5,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Bonus feat and contact identities, gathered clues, discern-lies applicability and true-seeing use expenditure require actual investigation and encounter evidence." },
+  { level = 5, name = "Master Inquisitive 5: Master Inquisitive Bonus Feats, Master Inquisitive Contact Count, Master Inquisitive Discern Lies Active, Master Inquisitive True Seeing Daily Uses", summary = "Eberron Campaign Setting p. 83, level 5: MasterInquisitiveBonusFeats = floor(5/2); MasterInquisitiveContactCount = if(5>=3,2,if(5>=1,1,0)); MasterInquisitiveDiscernLiesActive = if(5>=3,1,0); MasterInquisitiveTrueSeeingDailyUses = if(5>=5,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Bonus feat and contact identities, gathered clues, discern-lies applicability and true-seeing use expenditure require actual investigation and encounter evidence." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 1, name = "MasterInquisitiveBonusFeats", values = { value = "floor(CLASSLEVEL/2)" } },
+  { at_level = 1, name = "MasterInquisitiveContactCount", values = { value = "if(CLASSLEVEL>=3,2,if(CLASSLEVEL>=1,1,0))" } },
+  { at_level = 1, name = "MasterInquisitiveDiscernLiesActive", values = { value = "if(CLASSLEVEL>=3,1,0)" } },
+  { at_level = 1, name = "MasterInquisitiveTrueSeeingDailyUses", values = { value = "if(CLASSLEVEL>=5,1,0)" } },
 ]
 
 [[classes]]

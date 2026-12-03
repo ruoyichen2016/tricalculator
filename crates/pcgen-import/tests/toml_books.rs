@@ -34,8 +34,8 @@ fn wotc_official_profile_prioritizes_official_tiers_migrates_30e_and_preserves_v
     assert_eq!(pack.header.legacy_policy, LegacyPolicy::SupersedeToVariant);
     assert_eq!(
         pack.books.len(),
-        117,
-        "all 117 Bahamut manifests must be catalogued"
+        125,
+        "all 125 Bahamut + WotC/Dragon manifests must be catalogued"
     );
     for complete_id in [
         "phb",
@@ -252,8 +252,8 @@ fn strict_canonical_and_inclusive_profiles_enforce_edition_and_third_party_bound
         .filter(|b| b.stage == RewriteStage::Rewritten && b.authored_entities > 0)
         .count();
     assert_eq!(
-        rewritten_count, 105,
-        "all 105 distinct sourcebooks across all 8 SourceTiers must be RewriteStage::Rewritten"
+        rewritten_count, 113,
+        "all 113 distinct sourcebooks across all 8 SourceTiers must be RewriteStage::Rewritten"
     );
 
     for opt_in_id in [

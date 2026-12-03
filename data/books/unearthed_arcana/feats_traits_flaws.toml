@@ -34,6 +34,9 @@ name = "Urban Tracking"
 feat_types = ["General", "Fighter"]
 summary = "Make a Gather Information check every hour (DC 5/10/15/20 by community size, modified by target notoriety) to track down the whereabouts of missing persons or wanted individuals in settlements."
 page = 56
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "UrbanTrackingGatherInfoActive", expression = "1" }, source = { source = "ecs_w13", rule_id = "35e:ecs_w13:feat:urban_tracking:urbantrackinggatherinfoactive", reason = "Eberron Campaign Setting p. 61" } },
+]
 
 [[feats]]
 id = "Item Familiar"
@@ -749,13 +752,13 @@ page = 91
 id = "Inattentive"
 name = "Inattentive"
 feat_types = ["Flaw"]
+summary = "Flaw (+1 bonus feat): -4 penalty on Listen and Spot checks."
+page = 91
 effects = [
   { phase = "feat", action = { action = "modify", modifier = { target = "ABILITYPOOL.FEAT", operation = "add", value = { numerator = 1, denominator = 1 }, source = { source = "Unearthed Arcana, p.91", reason = "Inattentive flaw bonus feat" } } }, source = { source = "Unearthed Arcana, p.91", reason = "Inattentive flaw bonus feat" } },
   { phase = "feat", action = { action = "modify", modifier = { target = "SKILL.Listen", operation = "add", value = { numerator = -4, denominator = 1 }, source = { source = "Unearthed Arcana, p.91", reason = "Inattentive flaw" } } }, source = { source = "Unearthed Arcana, p.91", reason = "Inattentive flaw" } },
   { phase = "feat", action = { action = "modify", modifier = { target = "SKILL.Spot", operation = "add", value = { numerator = -4, denominator = 1 }, source = { source = "Unearthed Arcana, p.91", reason = "Inattentive flaw" } } }, source = { source = "Unearthed Arcana, p.91", reason = "Inattentive flaw" } },
 ]
-summary = "Flaw (+1 bonus feat): -4 penalty on Listen and Spot checks."
-page = 91
 
 [[feats]]
 id = "Meager Fortitude"
@@ -802,12 +805,12 @@ page = 91
 id = "Poor Reflexes"
 name = "Poor Reflexes"
 feat_types = ["Flaw"]
+summary = "Flaw (+1 bonus feat): -3 penalty on Reflex saves."
+page = 91
 effects = [
   { phase = "feat", action = { action = "modify", modifier = { target = "ABILITYPOOL.FEAT", operation = "add", value = { numerator = 1, denominator = 1 }, source = { source = "Unearthed Arcana, p.91", reason = "Poor Reflexes flaw bonus feat" } } }, source = { source = "Unearthed Arcana, p.91", reason = "Poor Reflexes flaw bonus feat" } },
   { phase = "feat", action = { action = "modify", modifier = { target = "SAVE.Reflex", operation = "add", value = { numerator = -3, denominator = 1 }, source = { source = "Unearthed Arcana, p.91", reason = "Poor Reflexes flaw" } } }, source = { source = "Unearthed Arcana, p.91", reason = "Poor Reflexes flaw" } },
 ]
-summary = "Flaw (+1 bonus feat): -3 penalty on Reflex saves."
-page = 91
 
 [[feats]]
 id = "Shaky"
@@ -1717,3 +1720,14 @@ damage_reduction = [
 type_tags = ["Bloodline", "Major"]
 summary = "Major Vampire Bloodline (3 bloodline levels before L3/L6/L12): L1 +2 Climb; L2 Stealthy; L3 Str +1; L4 resistance to cold 5; L5 Vampire Affinity +2; L6 +1 natural armor; L7 +2 Search; L8 resistance to electricity 5; L9 Cha +1; L10 Lightning Reflexes; L11 Affinity +4; L12 Alertness; L13 +2 Sense Motive; L14 Improved Initiative; L15 Dex +1; L16 suggestion 1/day; L17 Affinity +6; L18 +2 natural armor; L19 +2 Bluff; L20 DR 5/silver."
 page = 30
+
+[[feats]]
+id = "Skill Knowledge"
+name = "Skill Knowledge"
+feat_types = ["General"]
+summary = "Choose two skills that are class skills for at least one of your classes (or one cross-class skill); they become permanent class skills for all your classes."
+page = 81
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "SkillKnowledgeExtraClassSkills", expression = "2" }, source = { source = "ua_w12", rule_id = "35e:ua_w12:feat:skill_knowledge:skillknowledgeextraclassskills", reason = "Unearthed Arcana p. 81" } },
+]
+

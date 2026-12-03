@@ -1512,14 +1512,13 @@ page = 68
 [[feats]]
 id = "Tenacious Magic"
 name = "Tenacious Magic"
-feat_types = ["Epic"]
+feat_types = ["Epic", "General"]
 repeatable = true
-requirements = [
-  { character_level = { min = 21 } },
-  { skill_ranks = { specs = [{ name = "Spellcraft", is_type = false, min_ranks = 15 }], min_count = 1 } },
-]
 summary = "Choose one spell you know or spell-like ability you possess; whenever it would be ended by a dispel effect, it is instead merely suppressed for 1d4 rounds (still dismissed normally by Mordenkainen's Disjunction or epic dispelling). Repeatable."
 page = 68
+requirements = [
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Shadow Weave Magic" }], excluded = [], min_count = 1 } },
+]
 
 [[feats]]
 id = "Terrifying Rage"

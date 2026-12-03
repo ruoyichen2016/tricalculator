@@ -1334,7 +1334,7 @@ descriptors = ["See text"]
 class_levels = { Sorcerer = 5, Wizard = 5 }
 summary = "Functions like fire shield, affecting multiple allies within 30 ft. (Warm Shield [Fire] or Chill Shield [Cold]; deals 1d6 + CL fire/cold to melee attackers and halves opposing energy damage)."
 page = 92
-profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "full_round", range = "close", duration = "1 round/level (D)", instantaneous = false, spellguard_defensive = true, hit_point_damage = true, variable_numeric_effect = true, harmless_or_willing = true, targets_creatures = true, defense = { save = "will", on_save = "negates", harmless = true, spell_resistance = true } }
+profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "close", duration = "1 round/level (D)", instantaneous = false, spellguard_defensive = true, hit_point_damage = true, variable_numeric_effect = true, harmless_or_willing = true, targets_creatures = true, defense = { save = "will", on_save = "negates", harmless = true, spell_resistance = true }, discharged = false, widenable = false, targeting = { living_only = false, allied_only = true, creature_types = [], max_pair_distance_feet = 30, choices = ["warm", "chill"], requires_willing = false } }
 
 [[spells]]
 id = "Fire Shuriken"

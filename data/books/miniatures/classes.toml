@@ -127,45 +127,38 @@ fortitude = "good"
 reflex = "poor"
 will = "good"
 skill_points = 4
-class_skills = [
-  "Bluff",
-  "Diplomacy",
-  "Handle Animal",
-  "Intimidate",
-  "TYPE.Knowledge",
-  "Listen",
-  "TYPE.Perform",
-  "Ride",
-  "Sense Motive",
-  "Speak Language",
-  "Spot",
-  "Survival",
-  "Swim",
-]
+class_skills = ["Bluff", "Diplomacy", "Handle Animal", "Intimidate", "TYPE.Knowledge", "Listen", "TYPE.Perform", "Ride", "Sense Motive", "Speak Language", "Spot", "Survival", "Swim"]
+page = 11
 effects = [
   { phase = "class", action = { action = "define_variable", name = "MarshalMinorAurasKnown", expression = "1+if(ClassLevel_marshal>=3,1,0)+if(ClassLevel_marshal>=5,1,0)+if(ClassLevel_marshal>=7,1,0)+if(ClassLevel_marshal>=9,1,0)+if(ClassLevel_marshal>=12,1,0)+if(ClassLevel_marshal>=15,1,0)+if(ClassLevel_marshal>=19,1,0)" }, source = { source = "miniatures", reason = "Marshal Minor Auras known" } },
   { phase = "class", action = { action = "define_variable", name = "MarshalMajorAurasKnown", expression = "if(ClassLevel_marshal>=2,1,0)+if(ClassLevel_marshal>=5,1,0)+if(ClassLevel_marshal>=9,1,0)+if(ClassLevel_marshal>=14,1,0)+if(ClassLevel_marshal>=20,1,0)" }, source = { source = "miniatures", reason = "Marshal Major Auras known" } },
-  { phase = "class", action = { action = "define_variable", name = "MarshalMajorAuraBonus", expression = "if(ClassLevel_marshal>=20,4,if(ClassLevel_marshal>=14,3,if(ClassLevel_marshal>=7,2,if(ClassLevel_marshal>=2,1,0))))" }, source = { source = "miniatures", reason = "Marshal Major Aura bonus" } },
   { phase = "class", action = { action = "define_variable", name = "GrantMoveActionUses", expression = "floor(ClassLevel_marshal/4)" }, source = { source = "miniatures", reason = "Marshal Grant Move Action daily uses" } },
+  { phase = "class", action = { action = "define_variable", name = "MarshalMinorAuraKnown", expression = "min(7,1+floor((ClassLevel_marshal+1)/3))" }, source = { source = "marshal_w5", rule_id = "35e:marshal_w5:marshal:marshalminorauraknown", reason = "Marshal: MarshalMinorAuraKnown (p. 11)" } },
+  { phase = "class", action = { action = "define_variable", name = "MarshalMajorAuraBonus", expression = "if(ClassLevel_marshal>=20,4,if(ClassLevel_marshal>=14,3,if(ClassLevel_marshal>=7,2,if(ClassLevel_marshal>=2,1,0))))" }, source = { source = "marshal_w5", rule_id = "35e:marshal_w5:marshal:marshalmajoraurabonus", reason = "Marshal: MarshalMajorAuraBonus (p. 11)" } },
+  { phase = "class", action = { action = "define_variable", name = "MarshalGrantMoveActionUses", expression = "if(ClassLevel_marshal>=4,1+floor((ClassLevel_marshal-4)/4),0)" }, source = { source = "marshal_w5", rule_id = "35e:marshal_w5:marshal:marshalgrantmoveactionuses", reason = "Marshal: MarshalGrantMoveActionUses (p. 11)" } },
+  { phase = "class", action = { action = "modify_formula", target = "SKILL.Diplomacy", expression = "3", bonus_type = "SkillFocus", stack_key = "skill_focus_diplomacy", source = { source = "marshal_w5", rule_id = "35e:marshal_w5:marshal:skill_focus_diplomacy", reason = "Marshal 1 fixed Skill Focus (Diplomacy) bonus" } }, source = { source = "marshal_w5", rule_id = "35e:marshal_w5:marshal:skill_focus_diplomacy", reason = "Marshal 1 fixed Skill Focus (Diplomacy) bonus" } },
 ]
-page = 11
 features = [
-  { level = 1, anchor = "marshal_proficiencies", name = "Weapon and Armor Proficiency", summary = "Proficient with all simple and martial weapons, all types of armor (light, medium, and heavy), and shields (except tower shields)." },
-  { level = 1, anchor = "skill_focus_diplomacy", name = "Skill Focus (Diplomacy)", summary = "Gain Skill Focus (Diplomacy) as a bonus feat (if already possessed, select any other feat for which you qualify)." },
-  { level = 1, anchor = "minor_aura", name = "Minor Aura (1 Known)", summary = "Ex: Swift action projects 1 known Minor Aura to self and allies within 60 ft. (Int >= 3, hear and understand language; free action dismiss), adding +Cha bonus (circumstance) to rolls. Options (15): Accurate Strike (confirm crits), Art of War (disarm/trip/bull rush/sunder), Demand Fortitude (Fort saves), Determined Caster (overcome SR), Force of Will (Will saves), Master of Opportunity (AC vs. AoOs), Master of Tactics (flanking dmg), Motivate Str/Dex/Con/Int/Wis/Cha (ability & skill checks; Dex includes initiative), Over the Top (charge dmg), Watchful Eye (Ref saves)." },
-  { level = 2, anchor = "major_aura", name = "Major Aura +1 (1 Known)", summary = "Ex: Swift action projects 1 known Major Aura alongside Minor Aura (+1 circumstance bonus at L2, +2 at L7, +3 at L14, +4 at L20). Options (7): Hardy Soldiers (DR bonus/-), Motivate Ardor (+bonus damage), Motivate Attack (+bonus melee attack), Motivate Care (+bonus AC), Motivate Urgency (+5 x bonus ft. base land speed), Resilient Troops (+bonus all saves), Steady Hand (+bonus ranged attack)." },
-  { level = 3, name = "Minor Aura (2 Known)", summary = "Learn a 2nd Minor Aura." },
-  { level = 4, anchor = "grant_move_action", name = "Grant Move Action", summary = "Ex: Standard action 1/day (+1/day per 4 levels: 2/day L8, 3/day L12, 4/day L16, 5/day L20) grants an immediate extra move action to any or all allies within 30 ft. (excluding self; max 1 extra move action per ally per round, resolved in current initiative order without altering initiative)." },
-  { level = 5, name = "Minor Aura (3 Known) & Major Aura (2 Known)", summary = "Learn a 3rd Minor Aura and a 2nd Major Aura." },
-  { level = 7, name = "Minor Aura (4 Known) & Major Aura +2", summary = "Learn a 4th Minor Aura; Major Aura bonus rises to +2." },
-  { level = 8, name = "Grant Move Action 2/day", summary = "Grant Move Action usable twice per day." },
-  { level = 9, name = "Minor Aura (5 Known) & Major Aura (3 Known)", summary = "Learn a 5th Minor Aura and a 3rd Major Aura." },
-  { level = 12, name = "Minor Aura (6 Known) & Grant Move Action 3/day", summary = "Learn a 6th Minor Aura; Grant Move Action usable 3/day." },
-  { level = 14, name = "Major Aura +3 (4 Known)", summary = "Learn a 4th Major Aura; Major Aura bonus rises to +3." },
-  { level = 15, name = "Minor Aura (7 Known)", summary = "Learn a 7th Minor Aura." },
-  { level = 16, name = "Grant Move Action 4/day", summary = "Grant Move Action usable 4/day." },
-  { level = 19, name = "Minor Aura (8 Known)", summary = "Learn an 8th Minor Aura." },
-  { level = 20, name = "Major Aura +4 (5 Known) & Grant Move Action 5/day", summary = "Learn a 5th Major Aura; Major Aura bonus reaches +4; Grant Move Action usable 5/day." },
+  { level = 1, name = "Minor aura; Skill Focus (Diplomacy)", summary = "Miniatures Handbook p. 11: MarshalMinorAuraKnown = min(7,1+floor((1+1)/3)); MarshalMajorAuraBonus = if(1>=20,4,if(1>=14,3,if(1>=7,2,if(1>=2,1,0)))); MarshalGrantMoveActionUses = if(1>=4,1+floor((1-4)/4),0).", qualification = "implemented", execution = "partial", note = "Boundary: Aura recipients, selected aura benefits and granted movement require encounter state.", anchor = "skill_focus_diplomacy" },
+  { level = 2, name = "Major aura", summary = "Miniatures Handbook p. 11: MarshalMinorAuraKnown = min(7,1+floor((2+1)/3)); MarshalMajorAuraBonus = if(2>=20,4,if(2>=14,3,if(2>=7,2,if(2>=2,1,0)))); MarshalGrantMoveActionUses = if(2>=4,1+floor((2-4)/4),0).", qualification = "implemented", execution = "partial", note = "Boundary: Aura recipients, selected aura benefits and granted movement require encounter state.", anchor = "major_aura" },
+  { level = 3, name = "Core feature progression", summary = "Miniatures Handbook p. 11: MarshalMinorAuraKnown = min(7,1+floor((3+1)/3)); MarshalMajorAuraBonus = if(3>=20,4,if(3>=14,3,if(3>=7,2,if(3>=2,1,0)))); MarshalGrantMoveActionUses = if(3>=4,1+floor((3-4)/4),0).", qualification = "implemented", execution = "partial", note = "Boundary: Aura recipients, selected aura benefits and granted movement require encounter state." },
+  { level = 4, name = "Grant move action", summary = "Miniatures Handbook p. 11: MarshalMinorAuraKnown = min(7,1+floor((4+1)/3)); MarshalMajorAuraBonus = if(4>=20,4,if(4>=14,3,if(4>=7,2,if(4>=2,1,0)))); MarshalGrantMoveActionUses = if(4>=4,1+floor((4-4)/4),0).", qualification = "implemented", execution = "partial", note = "Boundary: Aura recipients, selected aura benefits and granted movement require encounter state.", anchor = "grant_move_action" },
+  { level = 5, name = "Core feature progression", summary = "Miniatures Handbook p. 11: MarshalMinorAuraKnown = min(7,1+floor((5+1)/3)); MarshalMajorAuraBonus = if(5>=20,4,if(5>=14,3,if(5>=7,2,if(5>=2,1,0)))); MarshalGrantMoveActionUses = if(5>=4,1+floor((5-4)/4),0).", qualification = "implemented", execution = "partial", note = "Boundary: Aura recipients, selected aura benefits and granted movement require encounter state." },
+  { level = 6, name = "Core feature progression", summary = "Miniatures Handbook p. 11: MarshalMinorAuraKnown = min(7,1+floor((6+1)/3)); MarshalMajorAuraBonus = if(6>=20,4,if(6>=14,3,if(6>=7,2,if(6>=2,1,0)))); MarshalGrantMoveActionUses = if(6>=4,1+floor((6-4)/4),0).", qualification = "implemented", execution = "partial", note = "Boundary: Aura recipients, selected aura benefits and granted movement require encounter state." },
+  { level = 7, name = "Core feature progression", summary = "Miniatures Handbook p. 11: MarshalMinorAuraKnown = min(7,1+floor((7+1)/3)); MarshalMajorAuraBonus = if(7>=20,4,if(7>=14,3,if(7>=7,2,if(7>=2,1,0)))); MarshalGrantMoveActionUses = if(7>=4,1+floor((7-4)/4),0).", qualification = "implemented", execution = "partial", note = "Boundary: Aura recipients, selected aura benefits and granted movement require encounter state." },
+  { level = 8, name = "Core feature progression", summary = "Miniatures Handbook p. 11: MarshalMinorAuraKnown = min(7,1+floor((8+1)/3)); MarshalMajorAuraBonus = if(8>=20,4,if(8>=14,3,if(8>=7,2,if(8>=2,1,0)))); MarshalGrantMoveActionUses = if(8>=4,1+floor((8-4)/4),0).", qualification = "implemented", execution = "partial", note = "Boundary: Aura recipients, selected aura benefits and granted movement require encounter state." },
+  { level = 9, name = "Core feature progression", summary = "Miniatures Handbook p. 11: MarshalMinorAuraKnown = min(7,1+floor((9+1)/3)); MarshalMajorAuraBonus = if(9>=20,4,if(9>=14,3,if(9>=7,2,if(9>=2,1,0)))); MarshalGrantMoveActionUses = if(9>=4,1+floor((9-4)/4),0).", qualification = "implemented", execution = "partial", note = "Boundary: Aura recipients, selected aura benefits and granted movement require encounter state." },
+  { level = 10, name = "Core feature progression", summary = "Miniatures Handbook p. 11: MarshalMinorAuraKnown = min(7,1+floor((10+1)/3)); MarshalMajorAuraBonus = if(10>=20,4,if(10>=14,3,if(10>=7,2,if(10>=2,1,0)))); MarshalGrantMoveActionUses = if(10>=4,1+floor((10-4)/4),0).", qualification = "implemented", execution = "partial", note = "Boundary: Aura recipients, selected aura benefits and granted movement require encounter state." },
+  { level = 11, name = "Core feature progression", summary = "Miniatures Handbook p. 11: MarshalMinorAuraKnown = min(7,1+floor((11+1)/3)); MarshalMajorAuraBonus = if(11>=20,4,if(11>=14,3,if(11>=7,2,if(11>=2,1,0)))); MarshalGrantMoveActionUses = if(11>=4,1+floor((11-4)/4),0).", qualification = "implemented", execution = "partial", note = "Boundary: Aura recipients, selected aura benefits and granted movement require encounter state." },
+  { level = 12, name = "Core feature progression", summary = "Miniatures Handbook p. 11: MarshalMinorAuraKnown = min(7,1+floor((12+1)/3)); MarshalMajorAuraBonus = if(12>=20,4,if(12>=14,3,if(12>=7,2,if(12>=2,1,0)))); MarshalGrantMoveActionUses = if(12>=4,1+floor((12-4)/4),0).", qualification = "implemented", execution = "partial", note = "Boundary: Aura recipients, selected aura benefits and granted movement require encounter state." },
+  { level = 13, name = "Core feature progression", summary = "Miniatures Handbook p. 11: MarshalMinorAuraKnown = min(7,1+floor((13+1)/3)); MarshalMajorAuraBonus = if(13>=20,4,if(13>=14,3,if(13>=7,2,if(13>=2,1,0)))); MarshalGrantMoveActionUses = if(13>=4,1+floor((13-4)/4),0).", qualification = "implemented", execution = "partial", note = "Boundary: Aura recipients, selected aura benefits and granted movement require encounter state." },
+  { level = 14, name = "Core feature progression", summary = "Miniatures Handbook p. 11: MarshalMinorAuraKnown = min(7,1+floor((14+1)/3)); MarshalMajorAuraBonus = if(14>=20,4,if(14>=14,3,if(14>=7,2,if(14>=2,1,0)))); MarshalGrantMoveActionUses = if(14>=4,1+floor((14-4)/4),0).", qualification = "implemented", execution = "partial", note = "Boundary: Aura recipients, selected aura benefits and granted movement require encounter state." },
+  { level = 15, name = "Core feature progression", summary = "Miniatures Handbook p. 11: MarshalMinorAuraKnown = min(7,1+floor((15+1)/3)); MarshalMajorAuraBonus = if(15>=20,4,if(15>=14,3,if(15>=7,2,if(15>=2,1,0)))); MarshalGrantMoveActionUses = if(15>=4,1+floor((15-4)/4),0).", qualification = "implemented", execution = "partial", note = "Boundary: Aura recipients, selected aura benefits and granted movement require encounter state." },
+  { level = 16, name = "Core feature progression", summary = "Miniatures Handbook p. 11: MarshalMinorAuraKnown = min(7,1+floor((16+1)/3)); MarshalMajorAuraBonus = if(16>=20,4,if(16>=14,3,if(16>=7,2,if(16>=2,1,0)))); MarshalGrantMoveActionUses = if(16>=4,1+floor((16-4)/4),0).", qualification = "implemented", execution = "partial", note = "Boundary: Aura recipients, selected aura benefits and granted movement require encounter state." },
+  { level = 17, name = "Core feature progression", summary = "Miniatures Handbook p. 11: MarshalMinorAuraKnown = min(7,1+floor((17+1)/3)); MarshalMajorAuraBonus = if(17>=20,4,if(17>=14,3,if(17>=7,2,if(17>=2,1,0)))); MarshalGrantMoveActionUses = if(17>=4,1+floor((17-4)/4),0).", qualification = "implemented", execution = "partial", note = "Boundary: Aura recipients, selected aura benefits and granted movement require encounter state." },
+  { level = 18, name = "Core feature progression", summary = "Miniatures Handbook p. 11: MarshalMinorAuraKnown = min(7,1+floor((18+1)/3)); MarshalMajorAuraBonus = if(18>=20,4,if(18>=14,3,if(18>=7,2,if(18>=2,1,0)))); MarshalGrantMoveActionUses = if(18>=4,1+floor((18-4)/4),0).", qualification = "implemented", execution = "partial", note = "Boundary: Aura recipients, selected aura benefits and granted movement require encounter state." },
+  { level = 19, name = "Core feature progression", summary = "Miniatures Handbook p. 11: MarshalMinorAuraKnown = min(7,1+floor((19+1)/3)); MarshalMajorAuraBonus = if(19>=20,4,if(19>=14,3,if(19>=7,2,if(19>=2,1,0)))); MarshalGrantMoveActionUses = if(19>=4,1+floor((19-4)/4),0).", qualification = "implemented", execution = "partial", note = "Boundary: Aura recipients, selected aura benefits and granted movement require encounter state." },
+  { level = 20, name = "Core feature progression", summary = "Miniatures Handbook p. 11: MarshalMinorAuraKnown = min(7,1+floor((20+1)/3)); MarshalMajorAuraBonus = if(20>=20,4,if(20>=14,3,if(20>=7,2,if(20>=2,1,0)))); MarshalGrantMoveActionUses = if(20>=4,1+floor((20-4)/4),0).", qualification = "implemented", execution = "partial", note = "Boundary: Aura recipients, selected aura benefits and granted movement require encounter state." },
 ]
 [classes.magic]
 proficiencies = [
@@ -175,11 +168,13 @@ feature_values = [
   { at_level = 1, name = "Minor Aura", values = { bonus = "max(CHA,0)", auras_known = "1+if(CLASSLEVEL>=3,1,0)+if(CLASSLEVEL>=5,1,0)+if(CLASSLEVEL>=7,1,0)+if(CLASSLEVEL>=9,1,0)+if(CLASSLEVEL>=12,1,0)+if(CLASSLEVEL>=15,1,0)+if(CLASSLEVEL>=19,1,0)", radius_feet = "60" }, classification = { kind = "extraordinary", source = "Miniatures Handbook p.13" } },
   { at_level = 2, name = "Major Aura", values = { bonus = "if(CLASSLEVEL>=20,4,if(CLASSLEVEL>=14,3,if(CLASSLEVEL>=7,2,1)))", auras_known = "1+if(CLASSLEVEL>=5,1,0)+if(CLASSLEVEL>=9,1,0)+if(CLASSLEVEL>=14,1,0)+if(CLASSLEVEL>=20,1,0)", radius_feet = "60", urgency_speed_feet = "5*if(CLASSLEVEL>=20,4,if(CLASSLEVEL>=14,3,if(CLASSLEVEL>=7,2,1)))" }, classification = { kind = "extraordinary", source = "Miniatures Handbook p.13" } },
   { at_level = 4, name = "Grant Move Action", values = { radius_feet = "30" }, daily_uses = "floor(CLASSLEVEL/4)", classification = { kind = "extraordinary", source = "Miniatures Handbook p.13" } },
+  { at_level = 1, name = "MarshalMinorAuraKnown", values = { value = "min(7,1+floor((CLASSLEVEL+1)/3))" } },
+  { at_level = 1, name = "MarshalMajorAuraBonus", values = { value = "if(CLASSLEVEL>=20,4,if(CLASSLEVEL>=14,3,if(CLASSLEVEL>=7,2,if(CLASSLEVEL>=2,1,0))))" } },
+  { at_level = 1, name = "MarshalGrantMoveActionUses", values = { value = "if(CLASSLEVEL>=4,1+floor((CLASSLEVEL-4)/4),0)" } },
 ]
-
-# ------------------------------------------------------------------------------
-# Section 2: Exclusive Prestige Classes (7)
-# ------------------------------------------------------------------------------
+bonus_feats = [
+  { level = 1, feat = "Skill Focus" },
+]
 
 [[classes]]
 id = "Bonded Summoner"

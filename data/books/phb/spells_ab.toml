@@ -90,7 +90,7 @@ school = "Transmutation"
 class_levels = { Druid = 5, Ranger = 4, Sorcerer = 5, Wizard = 5 }
 summary = "V, S; 1 std; Medium (1 animal/2 levels <=30 ft. apart); 1 minute/level; Fortitude negates, SR Yes. Animals grow one size category (+8 size Str, +4 size Con, -2 size Dex, +2 natural armor, DR 10/magic, +4 resistance to saves)."
 page = 198
-profile = { verbal = true, somatic = true, material_or_focus = false, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "medium", duration = "1 minute/level", instantaneous = false, discharged = false, hit_point_damage = false, variable_numeric_effect = false, targets_creatures = true, affects_objects = false, defense = { save = "fortitude", on_save = "negates", harmless = false, spell_resistance = true } }
+profile = { verbal = true, somatic = true, material_or_focus = false, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "medium", duration = "1 minute/level", instantaneous = false, discharged = false, hit_point_damage = false, variable_numeric_effect = false, targets_creatures = true, affects_objects = false, defense = { save = "fortitude", on_save = "negates", harmless = false, spell_resistance = true }, targeting = { maximum_size = "gargantuan", living_only = false, allied_only = false, creature_types = ["animal"], max_pair_distance_feet = 30, choices = [] } }
 
 [[spells]]
 id = "Animal Messenger"
@@ -506,7 +506,7 @@ class_levels = { Cleric = 2, Druid = 2, Paladin = 2, Sorcerer = 2, Wizard = 2 }
 domains = ["Strength"]
 summary = "V, S, M/DF; 1 std; Touch (creature); 1 minute/level; Will negates (harmless), SR Yes (harmless). Grants +4 enhancement bonus to Strength, adding usual benefits to melee attacks, melee damage, and Strength-based checks."
 page = 207
-profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "touch", duration = "1 minute/level", instantaneous = false, discharged = false, spellguard_defensive = true, hit_point_damage = false, variable_numeric_effect = false, harmless_or_willing = true, targets_creatures = true, affects_objects = false, defense = { save = "will", on_save = "negates", harmless = true, spell_resistance = true } }
+profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "touch", duration = "1 minute/level", instantaneous = false, discharged = false, spellguard_defensive = true, hit_point_damage = false, variable_numeric_effect = false, harmless_or_willing = true, targets_creatures = true, affects_objects = false, defense = { save = "will", on_save = "negates", harmless = true, spell_resistance = true }, targeting = { living_only = false, allied_only = false, creature_types = [], choices = [], requires_willing = false } }
 
 [[spells]]
 id = "Burning Hands"
@@ -517,4 +517,5 @@ class_levels = { Sorcerer = 1, Wizard = 1 }
 domains = ["Fire"]
 summary = "V, S; 1 std; 15 ft. (cone-shaped burst); Instantaneous; Reflex half, SR Yes. Cone of searing flame deals 1d4 fire damage per caster level (maximum 5d4) and ignites flammable materials."
 page = 207
-profile = { verbal = true, somatic = true, material_or_focus = false, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "fixed", fixed_range_feet = 15, duration = "Instantaneous", instantaneous = true, discharged = false, hit_point_damage = true, variable_numeric_effect = true, widenable = true, targets_creatures = true, affects_objects = true, energy = "fire", damage_kind = { kind = "energy", energy = "fire" }, damage = { dice = "min(CASTERLEVEL,5)", die_sides = 4, flat = "0", packets = "1", area = true }, defense = { save = "reflex", on_save = "half", harmless = false, spell_resistance = true } }
+profile = { verbal = true, somatic = true, material_or_focus = false, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "fixed", fixed_range_feet = 15, duration = "Instantaneous", instantaneous = true, discharged = false, hit_point_damage = true, variable_numeric_effect = true, widenable = true, targets_creatures = false, affects_objects = true, energy = "fire", damage_kind = { kind = "energy", energy = "fire" }, damage = { dice = "min(CASTERLEVEL,5)", die_sides = 6, flat = "0", packets = "1", area = true }, defense = { save = "reflex", on_save = "half", harmless = false, spell_resistance = true }, harmless_or_willing = false }
+

@@ -59,9 +59,12 @@ page = 41
 [[feats]]
 id = "Boost Construct"
 name = "Boost Construct"
-feat_types = ["Psionic"]
+feat_types = ["Psionic", "General"]
 summary = "Whenever you manifest Astral Construct, grant the created construct 1 additional special ability from any menu it already qualifies for."
 page = 43
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "BoostConstructExtraMenuAbilities", expression = "1" }, source = { source = "eph_w8", rule_id = "35e:eph_w8:feat:boost_construct:boostconstructextramenuabilities", reason = "Expanded Psionics Handbook p. 42" } },
+]
 
 [[feats]]
 id = "Combat Manifestation"
@@ -85,13 +88,17 @@ page = 45
 [[feats]]
 id = "Expanded Knowledge"
 name = "Expanded Knowledge"
-feat_types = ["Psionic"]
+feat_types = ["Psionic", "General"]
 repeatable = true
+summary = "Requires ML 3rd: add one power from any class or discipline list to your powers known, of any level up to 1 level lower than the highest-level power you can manifest (2006-02 Errata; repeatable)."
+page = 46
 requirements = [
   { spell_type = { specs = [{ spell_type = "Psionic", min_level = 1 }], count = 1 } },
 ]
-summary = "Requires ML 3rd: add one power from any class or discipline list to your powers known, of any level up to 1 level lower than the highest-level power you can manifest (2006-02 Errata; repeatable)."
-page = 46
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "ExpandedKnowledgePowersCount", expression = "0" }, source = { source = "eph_minmax", rule_id = "35e:eph_minmax:feat:expanded_knowledge:expandedknowledgepowerscount", reason = "Expanded Psionics Handbook p. 46" } },
+  { phase = "feat", action = { action = "modify_variable", names = ["ExpandedKnowledgePowersCount"], expression = "max(1,ExpandedKnowledgeSelections)", source = { source = "eph_minmax", rule_id = "35e:eph_minmax:feat:expanded_knowledge:powers", reason = "One additional power for each recorded Expanded Knowledge acquisition" } }, source = { source = "eph_minmax", rule_id = "35e:eph_minmax:feat:expanded_knowledge:powers", reason = "One additional power for each recorded Expanded Knowledge acquisition" } },
+]
 
 [[feats]]
 id = "Fell Shot"
@@ -211,12 +218,15 @@ effects = [
 [[feats]]
 id = "Inquisitor"
 name = "Inquisitor"
-feat_types = ["Psionic"]
+feat_types = ["Psionic", "General"]
+summary = "Expend psionic focus prior to rolling a Sense Motive check opposed by Bluff to gain a +10 bonus on that check."
+page = 48
 requirements = [
   { stat = { stat = "WIS", min = 13 } },
 ]
-summary = "Expend psionic focus prior to rolling a Sense Motive check opposed by Bluff to gain a +10 bonus on that check."
-page = 48
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "InquisitorSenseMotiveBonus", expression = "10" }, source = { source = "eph_minmax", rule_id = "35e:eph_minmax:feat:inquisitor:inquisitorsensemotivebonus", reason = "Expanded Psionics Handbook p. 47" } },
+]
 
 [[feats]]
 id = "Mental Leap"
@@ -253,7 +263,7 @@ page = 48
 [[feats]]
 id = "Overchannel"
 name = "Overchannel"
-feat_types = ["Psionic"]
+feat_types = ["Psionic", "General"]
 summary = "Increase effective manifester level by +1 for 1d8 damage, +2 for 3d8 damage (at 8th+ character level), or +3 for 5d8 damage (at 15th+ character level), raising max PP spendable and all ML-dependent effects (2006-02 Errata)."
 page = 49
 
@@ -275,21 +285,25 @@ page = 49
 id = "Psicrystal Affinity"
 name = "Psicrystal Affinity"
 feat_types = ["Psionic"]
+summary = "Requires ML 1st: create a telepathically linked Diminutive construct psicrystal (hardness 8, 1/2 master hp, Sighted 40 ft., Self-Propulsion) and choose 1 of 15 psicrystal personalities granting a master bonus."
+page = 49
 requirements = [
   { spell_type = { specs = [{ spell_type = "Psionic", min_level = 1 }], count = 1 } },
 ]
-summary = "Requires ML 1st: create a telepathically linked Diminutive construct psicrystal (hardness 8, 1/2 master hp, Sighted 40 ft., Self-Propulsion) and choose 1 of 15 psicrystal personalities granting a master bonus."
-page = 49
 
 [[feats]]
 id = "Psicrystal Containment"
 name = "Psicrystal Containment"
-feat_types = ["Psionic"]
-requirements = [
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Psicrystal Affinity" }], excluded = [], min_count = 1 } },
-]
+feat_types = ["Psionic", "General"]
 summary = "Requires ML 3rd: spend a full-round action to store a second psionic focus inside your psicrystal (within 5 ft.), which you may expend in place of your own."
 page = 49
+requirements = [
+  { spellcasting_level = { level = 2, scope = "psionic" } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Psicrystal Affinity" }], excluded = [], min_count = 1 } },
+]
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "PsicrystalContainmentSecondFocus", expression = "1" }, source = { source = "eph_w8", rule_id = "35e:eph_w8:feat:psicrystal_containment:psicrystalcontainmentsecondfocus", reason = "Expanded Psionics Handbook p. 49" } },
+]
 
 [[feats]]
 id = "Psionic Body"
@@ -340,13 +354,13 @@ page = 50
 [[feats]]
 id = "Psionic Meditation"
 name = "Psionic Meditation"
-feat_types = ["Psionic"]
+feat_types = ["Psionic", "General"]
+summary = "Become psionically focused (DC 20 Concentration check) as a move action instead of a full-round action (2006-02 Errata)."
+page = 50
 requirements = [
   { stat = { stat = "WIS", min = 13 } },
   { skill_ranks = { specs = [{ name = "Concentration", is_type = false, min_ranks = 7 }], min_count = 1 } },
 ]
-summary = "Become psionically focused (DC 20 Concentration check) as a move action instead of a full-round action (2006-02 Errata)."
-page = 50
 
 [[feats]]
 id = "Psionic Shot"
@@ -423,12 +437,12 @@ page = 51
 [[feats]]
 id = "Talented"
 name = "Talented"
-feat_types = ["Psionic"]
+feat_types = ["Psionic", "General"]
+summary = "Expend psionic focus when overchanneling a power of 3rd level or lower to take 0 hp damage from Overchannel."
+page = 51
 requirements = [
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Overchannel" }], excluded = [], min_count = 1 } },
 ]
-summary = "Expend psionic focus when overchanneling a power of 3rd level or lower to take 0 hp damage from Overchannel."
-page = 51
 
 [[feats]]
 id = "Unavoidable Strike"
@@ -723,15 +737,14 @@ page = 46
 id = "Greater Manyshot"
 name = "Greater Manyshot"
 feat_types = ["General", "Fighter"]
-requirements = [
-  { stat = { stat = "DEX", min = 17 } },
-  { total_bab = { min = 6 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Point Blank Shot" }], excluded = [], min_count = 1 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Rapid Shot" }], excluded = [], min_count = 1 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Manyshot" }], excluded = [], min_count = 1 } },
-]
 summary = "When using Manyshot, fire each arrow at the same or different targets within 30 ft. of each other, rolling separate attack rolls and applying precision and critical damage to each arrow."
 page = 47
+requirements = [
+  { total_bab = { min = 6 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Manyshot" }], excluded = [], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Point Blank Shot" }], excluded = [], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Rapid Shot" }], excluded = [], min_count = 1 } },
+]
 
 [[feats]]
 id = "Hostile Mind"
@@ -805,12 +818,13 @@ page = 51
 [[feats]]
 id = "Stand Still"
 name = "Stand Still"
-feat_types = ["General"]
-requirements = [
-  { stat = { stat = "STR", min = 13 } },
-]
+feat_types = ["General", "Fighter"]
 summary = "Forgo damage on a movement-provoked melee attack of opportunity: on hit, foe must pass a Reflex save (DC 10 + damage roll) or immediately halt for the rest of the round."
 page = 51
+requirements = [
+  { stat = { stat = "STR", min = 13 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Combat Reflexes" }], excluded = [], min_count = 1 } },
+]
 
 [[feats]]
 id = "Wild Talent"
@@ -818,3 +832,7 @@ name = "Wild Talent"
 feat_types = ["General"]
 summary = "Awaken latent psionic potential: become a psionic character with a reserve of 2 power points, qualifying for psionic, metapsionic, and psionic item creation feats."
 page = 52
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "WildTalentPsionicReserve", expression = "2" }, source = { source = "eph_w9", rule_id = "35e:eph_w9:feat:wild_talent:wildtalentpsionicreserve", reason = "Expanded Psionics Handbook p. 52" } },
+]
+

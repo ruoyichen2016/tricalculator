@@ -410,19 +410,16 @@ fortitude = "poor"
 reflex = "poor"
 will = "good"
 skill_points = 2
-class_skills = ["Bluff", "Concentration", "Craft", "Disguise", "Knowledge (Arcana)", "Knowledge (Religion)", "Knowledge (The Planes)", "Profession", "Spellcraft"]
+class_skills = ["Bluff", "Concentration", "Craft", "Disguise", "Knowledge (Arcana)", "Knowledge (Religion)", "Knowledge (The Planes)", "Profession", "Spellcraft", "TYPE.Craft", "Intimidate", "TYPE.Profession", "Sense Motive"]
 page = 48
 requirements = [
-  { not = { alignment = { allowed = ["LE", "NE", "CE"] } } },
-  { language = { names = ["Celestial"] } },
-  { language = { names = ["Infernal"] } },
-  { skill_ranks = { specs = [{ name = "Bluff", is_type = false, min_ranks = 4 }, { name = "Knowledge (The Planes)", is_type = false, min_ranks = 4 }], min_count = 2 } },
+  { skill_ranks = { specs = [{ name = "Bluff", is_type = false, min_ranks = 4 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Knowledge (The Planes)", is_type = false, min_ranks = 4 }], min_count = 1 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Augment Summoning" }], excluded = [], min_count = 1 } },
-  { any = [
-    { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Spell Focus (Conjuration)" }], excluded = [], min_count = 1 } },
-    { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Spell Focus" }], excluded = [], min_count = 1 } },
-  ] },
-  { known_spell = { names = ["Summon Monster III"] } },
+  { spell_type = { specs = [{ spell_type = "ANY", min_level = 3 }], count = 1 } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "FiendishLegionExtraCreature", expression = "if(ClassLevel_malconvoker>=5,1,0)" }, source = { source = "cs_minmax", rule_id = "35e:cs_minmax:malconvoker:fiendishlegionextracreature", reason = "Fiendish Legion summons one extra evil creature per Summon Monster spell" } },
 ]
 advancement = [
   { level = 2, scope = "any" },
@@ -435,21 +432,21 @@ advancement = [
   { level = 9, scope = "any" },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no proficiency with any weapon or armor." },
-  { level = 1, name = "Unrestricted Conjuration & Deceptive Summons (Extend)", summary = "Cast [Evil] or alignment-restricted Conjuration spells without alignment penalty. Su: Free-action Bluff vs. summoned evil creature's Sense Motive doubles summon duration (failure by 5+ frees hostile summon)." },
-  { level = 2, name = "Planar Binding Access & Spellcasting (+1 Existing)", summary = "Add Lesser Planar Binding (5th), Planar Binding (6th), and Greater Planar Binding (8th) to class list and spells known/spellbook; advances +1 existing spellcasting level at levels 2–9." },
-  { level = 3, name = "Skill Focus (Bluff)", summary = "Gain Skill Focus (Bluff) as a bonus feat (or any qualifying feat if already held)." },
-  { level = 4, name = "Deceptive Summons (Fury)", summary = "Su: Evil creatures deceived by Deceptive Summons also gain +2 weapon damage and +2 HP per HD (stacking with Augment Summoning)." },
-  { level = 5, name = "Fiendish Legion", summary = "Ex: Whenever you cast a Summon Monster spell to summon one or more evil-aligned creatures, summon +1 extra creature of the same kind." },
-  { level = 6, name = "Deceitful Bargaining", summary = "Ex: Opposed Bluff vs. Sense Motive on Planar Binding imposes -5 on an evil outsider's opposed Charisma check (failed Bluff grants target a new Will save to break free)." },
-  { level = 7, name = "Deceptive Summons (Resistance)", summary = "Su: Evil creatures deceived by Deceptive Summons also gain +2 Will saves and +2 effective CL against dispel effects." },
-  { level = 8, name = "Improved Calling", summary = "Su: Maximum HD limit of Lesser/Standard/Greater Planar Ally and Planar Binding spells increases by +2 HD." },
-  { level = 9, name = "Safe Summoning", summary = "Ex: Dismiss any summoned evil creature as an immediate action rather than a standard action." },
+  { level = 1, name = "Unrestricted Conjuration, Deceptive Summons (Fury), +0 Spellcaster", summary = "Cast Conjuration (Summoning) and (Calling) spells of the Evil descriptor without alignment shift; Bluff check doubles duration and grants +2 HP/HD and +2 weapon damage to summoned evil creatures.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 2, name = "Planar Binding (Lesser), +1 Spellcaster Level", summary = "Add Lesser Planar Binding to spell list; +1 spellcasting level.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 3, name = "Skill Focus (Bluff), +1 Spellcaster Level", summary = "Gain Skill Focus (Bluff) as a bonus feat; +1 spellcasting level.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 4, name = "Deceptive Summons (Resistance), +1 Spellcaster Level", summary = "Summoned evil creatures gain +2 turn resistance and +4 against dispel checks.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 5, name = "Fiendish Legion, +1 Spellcaster Level", summary = "Whenever you cast a Summon Monster spell to summon one or more evil creatures, you summon one additional creature of the same kind (doubling single summons).", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 6, name = "Deceitful Bargaining, Planar Binding, +1 Spellcaster Level", summary = "Add Planar Binding to spell list and add Bluff bonus to Charisma checks when binding evil outsiders.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 7, name = "Deceptive Summons (Savagery), +1 Spellcaster Level", summary = "Summoned evil creatures gain +2 bonus on attack rolls and +2 on Will saves.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 8, name = "Improved Calling, Greater Planar Binding, +1 Spellcaster Level", summary = "Add Greater Planar Binding to spell list and increase HD cap of Planar Binding spells by +2 HD.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 9, name = "Safe Summoning, +1 Spellcaster Level", summary = "Evil outsiders cannot attack you or break free when you win an opposed Bluff check.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
 ]
 [classes.magic]
 feature_values = [
   { at_level = 1, name = "Deceptive Summons", values = { tier = "if(CLASSLEVEL>=7,3,if(CLASSLEVEL>=4,2,1))" }, classification = { kind = "supernatural", source = "CS p.48" } },
   { at_level = 8, name = "Improved Calling", values = { hd_cap_bonus = "2" }, classification = { kind = "supernatural", source = "CS p.49" } },
+  { at_level = 5, name = "Fiendish Legion", values = { extra_summoned_fiends = "1" } },
 ]
 
 [[classes]]
@@ -460,16 +457,20 @@ description = "10-level persona-shifting prestige class advancing 4/10 spellcast
 kind = "prestige"
 hit_die = 6
 max_level = 10
-attack = "half"
+attack = "three_quarter"
 fortitude = "poor"
 reflex = "good"
 will = "good"
 skill_points = 4
-class_skills = ["Appraise", "Bluff", "Craft", "Disguise", "Forgery", "Perform", "Sleight of Hand", "Speak Language"]
+class_skills = ["Appraise", "Bluff", "Craft", "Disguise", "Forgery", "Perform", "Sleight of Hand", "Speak Language", "TYPE.Craft", "TYPE.Perform"]
 page = 52
 pending = ["Requires speaking any four languages and having successfully impersonated an individual before their associates"]
 requirements = [
   { skill_ranks = { specs = [{ name = "Bluff", is_type = false, min_ranks = 8 }, { name = "Disguise", is_type = false, min_ranks = 8 }, { name = "Perform (Act)", is_type = false, min_ranks = 8 }], min_count = 3 } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "PersonaMasksKnown", expression = "1+ClassLevel_master_20of_20masks" }, source = { source = "master_of_masks_w6", rule_id = "35e:master_of_masks_w6:class:master_of_masks:personamasksknown", reason = "Master of Masks p. 52: PersonaMasksKnown" } },
+  { phase = "class", action = { action = "define_variable", name = "MasterOfMasksManyFacesCount", expression = "if(ClassLevel_master_20of_20masks>=10,4,if(ClassLevel_master_20of_20masks>=7,3,if(ClassLevel_master_20of_20masks>=4,2,1)))" }, source = { source = "master_of_masks_w6", rule_id = "35e:master_of_masks_w6:class:master_of_masks:masterofmasksmanyfacescount", reason = "Master of Masks p. 52: MasterOfMasksManyFacesCount" } },
 ]
 advancement = [
   { level = 2, scope = "any" },
@@ -478,22 +479,23 @@ advancement = [
   { level = 9, scope = "any" },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no base weapon or armor proficiency (though the Gladiator mask grants all martial and exotic weapon proficiencies while worn)." },
-  { level = 1, name = "Persona Masks (2 Known)", summary = "Su: Craft personal face/eye masks (8 hr, 100 gp; std don, move remove; CL = class level; masks alignment; +1 known at 2, 3, 5, 7, 9 to 7 total). Choices: Angel (LG; feather fall at will, swift fly 5 rds 1–4/day), Archmage (CG; +2 arcane CL, arcane SLAs at 1/4/7/10), Assassin (LE; +1d6–4d6 Sneak Attack, +2 to +8 Hide/Move Silently), Demon (CE; summon monster III–VI [CE] 1/day), Dragon (NE; 3/day 30-ft. fire cone 2d8–10d8, Ref DC 10+lvl+Cha, 1d4 rd recharge), Faceless (N; +5 vs. mind-affecting, nondetection DC 15+lvl), Gladiator (N; all martial/exotic weapons, +1 to +4 competence attack/damage), High Priest (NG; +2 divine CL, divine SLAs at 1/4/7/10), Jester (CN; +2 to +8 Balance/Perform/Sleight of Hand/Tumble), Lich (NE; cold resist 10, detect as undead, necromancy SLAs), Lord (LN; +2 to +8 Diplomacy/Gather Info, buff SLAs), Savage (CN; 2 magic claws 1d4–2d6)." },
-  { level = 2, name = "Persona Masks (3 Known) & Spellcasting (+1 Existing)", summary = "Learn 3rd Persona Mask and advance +1 level in an existing spellcasting class." },
-  { level = 3, name = "Mask Specialist & Persona Masks (4 Known)", summary = "Su: Non-persona magic masks worn gain +2 save DC, +2 skill bonus, or +2 CL; learn 4th Persona Mask." },
-  { level = 4, name = "Mask Tier II & Spellcasting (+1 Existing)", summary = "All Persona Masks upgrade to 4th-level tier; advance +1 level in an existing spellcasting class." },
-  { level = 5, name = "Many Faces (2 Masks, Move Switch) & Persona Masks (5 Known)", summary = "Ex: Wear 2 Persona Masks simultaneously (1 active) and switch active mask as a move action; learn 5th Persona Mask." },
-  { level = 6, name = "Hidden Mask", summary = "Su: Toggle visibility of any worn mask as a swift action while retaining full benefits." },
-  { level = 7, name = "Mask Tier III, Persona Masks (6 Known) & Spellcasting (+1 Existing)", summary = "Persona Masks upgrade to 7th-level tier; learn 6th Persona Mask; advance +1 existing spellcasting level." },
-  { level = 8, name = "Many Faces (3 Masks, Swift Switch)", summary = "Ex: Wear up to 3 Persona Masks simultaneously and switch active mask as a swift action." },
-  { level = 9, name = "Persona Masks (7 Known) & Spellcasting (+1 Existing)", summary = "Learn 7th Persona Mask and advance +1 existing spellcasting level." },
-  { level = 10, name = "Mask Tier IV & Many Faces (4 Masks, Immediate Switch)", summary = "Ex: Persona Masks reach 10th-level tier; wear up to 4 Persona Masks simultaneously and switch active mask as an immediate action." },
+  { level = 1, name = "Persona masks", summary = "Complete Scoundrel p. 52, class level 1: Persona masks; PersonaMasksKnown = 1+1; MasterOfMasksManyFacesCount = if(1>=10,4,if(1>=7,3,if(1>=4,2,1))).", qualification = "partial", execution = "partial", note = "Boundary: Persona mask choices, worn masks and alignment-dependent benefits require equipment and encounter adjudication." },
+  { level = 2, name = "Continuing Master of Masks features / +1 any", summary = "Complete Scoundrel p. 52, class level 2: Continuing Master of Masks features; PersonaMasksKnown = 1+2; MasterOfMasksManyFacesCount = if(2>=10,4,if(2>=7,3,if(2>=4,2,1))) ; advances the selected any track(s).", qualification = "partial", execution = "partial", note = "Boundary: Persona mask choices, worn masks and alignment-dependent benefits require equipment and encounter adjudication." },
+  { level = 3, name = "Continuing Master of Masks features", summary = "Complete Scoundrel p. 52, class level 3: Continuing Master of Masks features; PersonaMasksKnown = 1+3; MasterOfMasksManyFacesCount = if(3>=10,4,if(3>=7,3,if(3>=4,2,1))).", qualification = "partial", execution = "partial", note = "Boundary: Persona mask choices, worn masks and alignment-dependent benefits require equipment and encounter adjudication." },
+  { level = 4, name = "Many faces (two masks) / +1 any", summary = "Complete Scoundrel p. 52, class level 4: Many faces (two masks); PersonaMasksKnown = 1+4; MasterOfMasksManyFacesCount = if(4>=10,4,if(4>=7,3,if(4>=4,2,1))) ; advances the selected any track(s).", qualification = "partial", execution = "partial", note = "Boundary: Persona mask choices, worn masks and alignment-dependent benefits require equipment and encounter adjudication." },
+  { level = 5, name = "Continuing Master of Masks features", summary = "Complete Scoundrel p. 52, class level 5: Continuing Master of Masks features; PersonaMasksKnown = 1+5; MasterOfMasksManyFacesCount = if(5>=10,4,if(5>=7,3,if(5>=4,2,1))).", qualification = "partial", execution = "partial", note = "Boundary: Persona mask choices, worn masks and alignment-dependent benefits require equipment and encounter adjudication." },
+  { level = 6, name = "Continuing Master of Masks features", summary = "Complete Scoundrel p. 52, class level 6: Continuing Master of Masks features; PersonaMasksKnown = 1+6; MasterOfMasksManyFacesCount = if(6>=10,4,if(6>=7,3,if(6>=4,2,1))).", qualification = "partial", execution = "partial", note = "Boundary: Persona mask choices, worn masks and alignment-dependent benefits require equipment and encounter adjudication." },
+  { level = 7, name = "Many faces (three masks) / +1 any", summary = "Complete Scoundrel p. 52, class level 7: Many faces (three masks); PersonaMasksKnown = 1+7; MasterOfMasksManyFacesCount = if(7>=10,4,if(7>=7,3,if(7>=4,2,1))) ; advances the selected any track(s).", qualification = "partial", execution = "partial", note = "Boundary: Persona mask choices, worn masks and alignment-dependent benefits require equipment and encounter adjudication." },
+  { level = 8, name = "Continuing Master of Masks features", summary = "Complete Scoundrel p. 52, class level 8: Continuing Master of Masks features; PersonaMasksKnown = 1+8; MasterOfMasksManyFacesCount = if(8>=10,4,if(8>=7,3,if(8>=4,2,1))).", qualification = "partial", execution = "partial", note = "Boundary: Persona mask choices, worn masks and alignment-dependent benefits require equipment and encounter adjudication." },
+  { level = 9, name = "Continuing Master of Masks features / +1 any", summary = "Complete Scoundrel p. 52, class level 9: Continuing Master of Masks features; PersonaMasksKnown = 1+9; MasterOfMasksManyFacesCount = if(9>=10,4,if(9>=7,3,if(9>=4,2,1))) ; advances the selected any track(s).", qualification = "partial", execution = "partial", note = "Boundary: Persona mask choices, worn masks and alignment-dependent benefits require equipment and encounter adjudication." },
+  { level = 10, name = "Many faces (four masks)", summary = "Complete Scoundrel p. 52, class level 10: Many faces (four masks); PersonaMasksKnown = 1+10; MasterOfMasksManyFacesCount = if(10>=10,4,if(10>=7,3,if(10>=4,2,1))).", qualification = "partial", execution = "partial", note = "Boundary: Persona mask choices, worn masks and alignment-dependent benefits require equipment and encounter adjudication." },
 ]
 [classes.magic]
 feature_values = [
   { at_level = 1, name = "Persona Masks", values = { masks_known = "if(CLASSLEVEL>=9,7,if(CLASSLEVEL>=7,6,if(CLASSLEVEL>=5,5,if(CLASSLEVEL>=3,4,if(CLASSLEVEL>=2,3,2)))))" }, classification = { kind = "supernatural", source = "CS p.52" } },
   { at_level = 5, name = "Many Faces", values = { simultaneous_masks = "if(CLASSLEVEL>=10,4,if(CLASSLEVEL>=8,3,2))" }, classification = { kind = "extraordinary", source = "CS p.54" } },
+  { at_level = 1, name = "PersonaMasksKnown", values = { value = "1+CLASSLEVEL" } },
+  { at_level = 1, name = "MasterOfMasksManyFacesCount", values = { value = "if(CLASSLEVEL>=10,4,if(CLASSLEVEL>=7,3,if(CLASSLEVEL>=4,2,1)))" } },
 ]
 
 [[classes]]
@@ -654,61 +656,14 @@ fortitude = "poor"
 reflex = "good"
 will = "poor"
 skill_points = 8
-class_skills = ["Appraise", "Balance", "Bluff", "Climb", "Craft", "Decipher Script", "Diplomacy", "Disable Device", "Disguise", "Escape Artist", "Forgery", "Gather Information", "Hide", "Intimidate", "Jump", "Listen", "Move Silently", "Open Lock", "Perform", "Profession", "Search", "Sense Motive", "Sleight of Hand", "Spot", "Swim", "Tumble", "Use Magic Device", "Use Rope"]
+class_skills = ["Appraise", "Balance", "Bluff", "Climb", "Craft", "Decipher Script", "Diplomacy", "Disable Device", "Disguise", "Escape Artist", "Forgery", "Gather Information", "Hide", "Intimidate", "Jump", "Listen", "Move Silently", "Open Lock", "Perform", "Profession", "Search", "Sense Motive", "Sleight of Hand", "Spot", "Swim", "Tumble", "Use Magic Device", "Use Rope", "TYPE.Craft", "TYPE.Perform", "TYPE.Profession"]
 page = 67
 requirements = [
-  { skill_ranks = { specs = [
-    { name = "Appraise", is_type = false, min_ranks = 8 },
-    { name = "Autohypnosis", is_type = false, min_ranks = 8 },
-    { name = "Balance", is_type = false, min_ranks = 8 },
-    { name = "Bluff", is_type = false, min_ranks = 8 },
-    { name = "Climb", is_type = false, min_ranks = 8 },
-    { name = "Concentration", is_type = false, min_ranks = 8 },
-    { name = "Craft", is_type = true, min_ranks = 8 },
-    { name = "Decipher Script", is_type = false, min_ranks = 8 },
-    { name = "Diplomacy", is_type = false, min_ranks = 8 },
-    { name = "Disable Device", is_type = false, min_ranks = 8 },
-    { name = "Disguise", is_type = false, min_ranks = 8 },
-    { name = "Escape Artist", is_type = false, min_ranks = 8 },
-    { name = "Forgery", is_type = false, min_ranks = 8 },
-    { name = "Gather Information", is_type = false, min_ranks = 8 },
-    { name = "Handle Animal", is_type = false, min_ranks = 8 },
-    { name = "Heal", is_type = false, min_ranks = 8 },
-    { name = "Hide", is_type = false, min_ranks = 8 },
-    { name = "Intimidate", is_type = false, min_ranks = 8 },
-    { name = "Jump", is_type = false, min_ranks = 8 },
-    { name = "Knowledge (Arcana)", is_type = false, min_ranks = 8 },
-    { name = "Knowledge (Architecture and Engineering)", is_type = false, min_ranks = 8 },
-    { name = "Knowledge (Dungeoneering)", is_type = false, min_ranks = 8 },
-    { name = "Knowledge (Geography)", is_type = false, min_ranks = 8 },
-    { name = "Knowledge (History)", is_type = false, min_ranks = 8 },
-    { name = "Knowledge (Local)", is_type = false, min_ranks = 8 },
-    { name = "Knowledge (Nature)", is_type = false, min_ranks = 8 },
-    { name = "Knowledge (Nobility and Royalty)", is_type = false, min_ranks = 8 },
-    { name = "Knowledge (Psionics)", is_type = false, min_ranks = 8 },
-    { name = "Knowledge (Religion)", is_type = false, min_ranks = 8 },
-    { name = "Knowledge (The Planes)", is_type = false, min_ranks = 8 },
-    { name = "Listen", is_type = false, min_ranks = 8 },
-    { name = "Martial Lore", is_type = false, min_ranks = 8 },
-    { name = "Move Silently", is_type = false, min_ranks = 8 },
-    { name = "Open Lock", is_type = false, min_ranks = 8 },
-    { name = "Perform", is_type = true, min_ranks = 8 },
-    { name = "Profession", is_type = true, min_ranks = 8 },
-    { name = "Psicraft", is_type = false, min_ranks = 8 },
-    { name = "Ride", is_type = false, min_ranks = 8 },
-    { name = "Search", is_type = false, min_ranks = 8 },
-    { name = "Sense Motive", is_type = false, min_ranks = 8 },
-    { name = "Sleight of Hand", is_type = false, min_ranks = 8 },
-    { name = "Spellcraft", is_type = false, min_ranks = 8 },
-    { name = "Spot", is_type = false, min_ranks = 8 },
-    { name = "Survival", is_type = false, min_ranks = 8 },
-    { name = "Swim", is_type = false, min_ranks = 8 },
-    { name = "Tumble", is_type = false, min_ranks = 8 },
-    { name = "Use Magic Device", is_type = false, min_ranks = 8 },
-    { name = "Use Psionic Device", is_type = false, min_ranks = 8 },
-    { name = "Use Rope", is_type = false, min_ranks = 8 },
-  ], min_count = 4 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "type", value = "SkillTrick" }], excluded = [], min_count = 4 } },
+  { any = [{ skill_ranks = { specs = [{ name = "Appraise", is_type = false, min_ranks = 8 }, { name = "Autohypnosis", is_type = false, min_ranks = 8 }, { name = "Balance", is_type = false, min_ranks = 8 }, { name = "Bluff", is_type = false, min_ranks = 8 }, { name = "Climb", is_type = false, min_ranks = 8 }, { name = "Concentration", is_type = false, min_ranks = 8 }, { name = "Craft", is_type = false, min_ranks = 8 }, { name = "Decipher Script", is_type = false, min_ranks = 8 }, { name = "Diplomacy", is_type = false, min_ranks = 8 }, { name = "Disable Device", is_type = false, min_ranks = 8 }, { name = "Disguise", is_type = false, min_ranks = 8 }, { name = "Escape Artist", is_type = false, min_ranks = 8 }, { name = "Forgery", is_type = false, min_ranks = 8 }, { name = "Gather Information", is_type = false, min_ranks = 8 }, { name = "Handle Animal", is_type = false, min_ranks = 8 }, { name = "Heal", is_type = false, min_ranks = 8 }, { name = "Hide", is_type = false, min_ranks = 8 }, { name = "Intimidate", is_type = false, min_ranks = 8 }, { name = "Jump", is_type = false, min_ranks = 8 }, { name = "Listen", is_type = false, min_ranks = 8 }, { name = "Move Silently", is_type = false, min_ranks = 8 }, { name = "Open Lock", is_type = false, min_ranks = 8 }, { name = "Psicraft", is_type = false, min_ranks = 8 }, { name = "Ride", is_type = false, min_ranks = 8 }, { name = "Search", is_type = false, min_ranks = 8 }, { name = "Sense Motive", is_type = false, min_ranks = 8 }, { name = "Sleight of Hand", is_type = false, min_ranks = 8 }, { name = "Spellcraft", is_type = false, min_ranks = 8 }, { name = "Spot", is_type = false, min_ranks = 8 }, { name = "Survival", is_type = false, min_ranks = 8 }, { name = "Swim", is_type = false, min_ranks = 8 }, { name = "Tumble", is_type = false, min_ranks = 8 }, { name = "Use Magic Device", is_type = false, min_ranks = 8 }, { name = "Use Psionic Device", is_type = false, min_ranks = 8 }, { name = "Use Rope", is_type = false, min_ranks = 8 }, { name = "Knowledge (Arcana)", is_type = false, min_ranks = 8 }, { name = "Knowledge (Architecture and Engineering)", is_type = false, min_ranks = 8 }, { name = "Knowledge (Dungeoneering)", is_type = false, min_ranks = 8 }, { name = "Knowledge (Geography)", is_type = false, min_ranks = 8 }, { name = "Knowledge (History)", is_type = false, min_ranks = 8 }, { name = "Knowledge (Local)", is_type = false, min_ranks = 8 }, { name = "Knowledge (Nature)", is_type = false, min_ranks = 8 }, { name = "Knowledge (Nobility and Royalty)", is_type = false, min_ranks = 8 }, { name = "Knowledge (Psionics)", is_type = false, min_ranks = 8 }, { name = "Knowledge (Religion)", is_type = false, min_ranks = 8 }, { name = "Knowledge (The Planes)", is_type = false, min_ranks = 8 }, { name = "Perform (Act)", is_type = false, min_ranks = 8 }, { name = "Perform (Comedy)", is_type = false, min_ranks = 8 }, { name = "Perform (Dance)", is_type = false, min_ranks = 8 }, { name = "Perform (Keyboard Instruments)", is_type = false, min_ranks = 8 }, { name = "Perform (Oratory)", is_type = false, min_ranks = 8 }, { name = "Perform (Percussion Instruments)", is_type = false, min_ranks = 8 }, { name = "Perform (Sing)", is_type = false, min_ranks = 8 }, { name = "Perform (String Instruments)", is_type = false, min_ranks = 8 }, { name = "Perform (Wind Instruments)", is_type = false, min_ranks = 8 }], min_count = 4 } }, { skill_ranks = { specs = [{ name = "Bluff", is_type = false, min_ranks = 8 }, { name = "Tumble", is_type = false, min_ranks = 8 }], min_count = 2 } }] },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "UncannyTricksterEffectiveClassAdvance", expression = "max(0,ClassLevel_uncanny_20trickster-1)" }, source = { source = "uncanny_trickster_w6", rule_id = "35e:uncanny_trickster_w6:class:uncanny_trickster:uncannytrickstereffectiveclassadvance", reason = "Uncanny Trickster p. 67: UncannyTricksterEffectiveClassAdvance" } },
+  { phase = "class", action = { action = "define_variable", name = "UncannyTricksterBonusTricks", expression = "ClassLevel_uncanny_20trickster" }, source = { source = "uncanny_trickster_w6", rule_id = "35e:uncanny_trickster_w6:class:uncanny_trickster:uncannytricksterbonustricks", reason = "Uncanny Trickster p. 67: UncannyTricksterBonusTricks" } },
 ]
 feat_pools = [
   { id = "uncanny_trickster_tricks", name = "Uncanny Trickster Bonus Skill Trick", levels = [1, 2, 3], allowed_types = ["SkillTrick"] },
@@ -718,13 +673,15 @@ advancement = [
   { level = 3, scope = "any" },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no proficiency with any weapon or armor." },
-  { level = 1, name = "Bonus Trick (1st) & Favorite Trick (1st)", summary = "Ex: Gain 1 bonus skill trick at each level (ignoring skill-point cost and cap); designate 1 known 1/encounter skill trick per level (distinct choices) to be usable 2/encounter." },
-  { level = 2, name = "Existing Class Features (+1 Level), Bonus Trick (2nd) & Favorite Trick (2nd)", summary = "Advance class features and effective level (including spellcasting, but not HD/BAB/saves/skill points) of one prior class by +1 level; gain 2nd Bonus Trick and 2nd Favorite Trick." },
-  { level = 3, name = "Existing Class Features (+1 Level), Bonus Trick (3rd), Favorite Trick (3rd) & Tricky Defense", summary = "Advance one prior class's features/spellcasting by another +1 level; gain 3rd Bonus Trick and 3rd Favorite Trick. Ex: Gain +1 competence on saves until your next turn whenever you perform a skill trick." },
+  { level = 1, name = "Bonus tricks", summary = "Complete Scoundrel p. 67, class level 1: Bonus tricks; UncannyTricksterEffectiveClassAdvance = max(0,1-1); UncannyTricksterBonusTricks = 1.", qualification = "partial", execution = "partial", note = "Boundary: Skill-trick acquisitions, nonstandard skill names and advancement of capped prestige features require explicitly recorded choices and table adjudication." },
+  { level = 2, name = "Effective class advancement / +1 any", summary = "Complete Scoundrel p. 67, class level 2: Effective class advancement; UncannyTricksterEffectiveClassAdvance = max(0,2-1); UncannyTricksterBonusTricks = 2 ; advances the selected any track(s).", qualification = "partial", execution = "partial", note = "Boundary: Skill-trick acquisitions, nonstandard skill names and advancement of capped prestige features require explicitly recorded choices and table adjudication." },
+  { level = 3, name = "Effective class advancement / +1 any", summary = "Complete Scoundrel p. 67, class level 3: Effective class advancement; UncannyTricksterEffectiveClassAdvance = max(0,3-1); UncannyTricksterBonusTricks = 3 ; advances the selected any track(s).", qualification = "partial", execution = "partial", note = "Boundary: Skill-trick acquisitions, nonstandard skill names and advancement of capped prestige features require explicitly recorded choices and table adjudication." },
 ]
 [classes.magic]
 feature_values = [
   { at_level = 1, name = "Favorite Trick", values = { favorite_tricks = "CLASSLEVEL" }, classification = { kind = "extraordinary", source = "CS p.67" } },
   { at_level = 3, name = "Tricky Defense", values = { save_bonus = "1" }, classification = { kind = "extraordinary", source = "CS p.67" } },
+  { at_level = 1, name = "UncannyTricksterEffectiveClassAdvance", values = { value = "max(0,CLASSLEVEL-1)" } },
+  { at_level = 1, name = "UncannyTricksterBonusTricks", values = { value = "CLASSLEVEL" } },
 ]
+

@@ -471,7 +471,7 @@ descriptors = ["Fire", "Cold"]
 class_levels = { Sorcerer = 5, Warmage = 5, Wizard = 5 }
 summary = "V, S, M/DF; 1 std; Close (allies <=30 ft. apart); 1 round/level (D); Will negates (harmless), SR Yes (harmless). Wards multiple allies in warm or chill fire shield (1d6 + 1/CL retaliatory fire/cold damage, max +15, and half damage from opposing energy)."
 page = 106
-profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "close", duration = "1 round/level (D)", instantaneous = false, discharged = false, ranged_touch = false, hit_point_damage = true, defense = { save = "will", on_save = "negates", harmless = true, spell_resistance = true } }
+profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "close", duration = "1 round/level (D)", instantaneous = false, discharged = false, ranged_touch = false, hit_point_damage = true, defense = { save = "will", on_save = "negates", harmless = true, spell_resistance = true }, harmless_or_willing = true, targets_creatures = true, variable_numeric_effect = true, widenable = false, targeting = { living_only = false, allied_only = true, creature_types = [], max_pair_distance_feet = 30, choices = ["warm", "chill"], requires_willing = false } }
 
 [[spells]]
 id = "Fire Shuriken"
@@ -609,7 +609,7 @@ descriptors = ["Earth"]
 class_levels = { Warmage = 1, "Wu Jen" = 1 }
 summary = "V, S, M (5 gp jade); 1 full round; Medium (5-ft.-radius, 40-ft.-high cylinder); Instantaneous; None, SR Yes. Rains conjured stones dealing 1d4 bludgeoning damage/level (max 5d4) with no saving throw."
 page = 110
-profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 5, xp_cost = 0, casting_time = "full_round", range = "medium", duration = "Instantaneous", instantaneous = true, discharged = false, ranged_touch = false, hit_point_damage = true, defense = { save = "none", on_save = "none", harmless = false, spell_resistance = true } }
+profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 5, xp_cost = 0, casting_time = "longer", range = "medium", duration = "Instantaneous", instantaneous = true, discharged = false, ranged_touch = false, hit_point_damage = true, defense = { save = "none", on_save = "none", harmless = false, spell_resistance = true }, affects_objects = true, targets_creatures = true, variable_numeric_effect = true, damage_kind = { kind = "untyped" }, damage = { dice = "min(CASTERLEVEL,5)", die_sides = 4, flat = "0", packets = "1", area = true } }
 
 [[spells]]
 id = "Heart Ripper"
@@ -2012,7 +2012,7 @@ page = 91
 [[spell_list_extensions]]
 spell = "Implosion"
 source_book = "phb"
-class_levels = { Warmage = 10 }
+class_levels = { Warmage = 9 }
 page = 90
 
 [[spell_list_extensions]]
@@ -2174,7 +2174,7 @@ page = 91
 [[spell_list_extensions]]
 spell = "Meteor Swarm"
 source_book = "phb"
-class_levels = { Warmage = 11 }
+class_levels = { Warmage = 9 }
 page = 90
 
 [[spell_list_extensions]]
@@ -2324,7 +2324,7 @@ page = 91
 [[spell_list_extensions]]
 spell = "Prismatic Sphere"
 source_book = "phb"
-class_levels = { Warmage = 12 }
+class_levels = { Warmage = 9 }
 page = 90
 
 [[spell_list_extensions]]
@@ -2774,7 +2774,7 @@ page = 91
 [[spell_list_extensions]]
 spell = "Wail of the Banshee"
 source_book = "phb"
-class_levels = { Warmage = 13 }
+class_levels = { Warmage = 9 }
 page = 90
 
 [[spell_list_extensions]]
@@ -2828,7 +2828,7 @@ page = 90
 [[spell_list_extensions]]
 spell = "Weird"
 source_book = "phb"
-class_levels = { Warmage = 14 }
+class_levels = { Warmage = 9 }
 page = 90
 
 [[spell_list_extensions]]

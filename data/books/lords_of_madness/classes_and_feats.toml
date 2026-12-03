@@ -153,32 +153,26 @@ fortitude = "poor"
 reflex = "poor"
 will = "good"
 skill_points = 2
-class_skills = [
-  "Appraise",
-  "Concentration",
-  "Craft (Alchemy)",
-  "Decipher Script",
-  "TYPE.Knowledge",
-  "Speak Language",
-  "Spellcraft",
-  "Use Magic Device",
-]
+class_skills = ["Appraise", "Concentration", "Craft (Alchemy)", "Decipher Script", "TYPE.Knowledge", "Speak Language", "Spellcraft", "Use Magic Device"]
 page = 42
 requirements = [
   { race_matches = { specs = [{ kind = "name", value = "Beholder" }, { kind = "name", value = "Elder Orb" }], min_count = 1 } },
 ]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "BeholderMageFreeActionRaysPerRound", expression = "min(10,ClassLevel_beholder_20mage)" }, source = { source = "lom_w4", rule_id = "35e:lom_w4:class:beholder_mage:beholdermagefreeactionraysperround", reason = "BeholderMageFreeActionRaysPerRound" } },
+  { phase = "class", action = { action = "define_variable", name = "BeholderMageMaxSpellLevel", expression = "min(9,ClassLevel_beholder_20mage)" }, source = { source = "lom_w4", rule_id = "35e:lom_w4:class:beholder_mage:beholdermagemaxspelllevel", reason = "BeholderMageMaxSpellLevel" } },
+]
 features = [
-  { level = 1, name = "Spellstalks (0th–1st) & Spellbook Casting", summary = "Permanently sacrifice 2 eye rays to create 0th- and 1st-level Spellstalks (+1 eyestalk sacrificed per new spell level unlocked through 9th at L9, converting all 10 stalks). Maintain an Int-based Wizard spellbook (all cantrips + 3+Int 1st-level spells + 2 free Sor/Wiz spells per level) and cast any spellbook spell spontaneously from its matching Spellstalk as a free action (max 1 spell per stalk per round; verbal/somatic replaced by stalk motion; costly M/F held via Arcane Hands)." },
-  { level = 1, name = "Arcane Hands", summary = "Continuous telekinetic manipulation (as Mage Hand at will, effective Str = Beholder Mage level) capable of wielding weapons, activating held magic items, and supplying material/focus components (Su)." },
-  { level = 2, name = "Spellstalk (2nd)", summary = "Sacrifice a 3rd eye ray to unlock 2nd-level Spellstalk casting." },
-  { level = 3, name = "Spellstalk (3rd)", summary = "Sacrifice a 4th eye ray to unlock 3rd-level Spellstalk casting." },
-  { level = 4, name = "Spellstalk (4th)", summary = "Sacrifice a 5th eye ray to unlock 4th-level Spellstalk casting." },
-  { level = 5, name = "Spellstalk (5th)", summary = "Sacrifice a 6th eye ray to unlock 5th-level Spellstalk casting." },
-  { level = 6, name = "Spellstalk (6th)", summary = "Sacrifice a 7th eye ray to unlock 6th-level Spellstalk casting." },
-  { level = 7, name = "Spellstalk (7th)", summary = "Sacrifice an 8th eye ray to unlock 7th-level Spellstalk casting." },
-  { level = 8, name = "Spellstalk (8th)", summary = "Sacrifice a 9th eye ray to unlock 8th-level Spellstalk casting." },
-  { level = 9, name = "Spellstalk (9th)", summary = "Sacrifice the 10th eye ray to unlock 9th-level Spellstalk casting." },
-  { level = 10, name = "Ocular Transformation", summary = "Ruined central eye grants Spell Resistance equal to 5 + total HD (max SR 30); blocking a spell deactivates SR until you take a non-provoking full-round action to absorb the stored energy and heal 5 HP per absorbed spell level (Su)." },
+  { level = 1, name = "Arcane Hands, Spellstalks, Spells", summary = "Lords of Madness, Beholder Mage p. 190. Level 1: Arcane Hands, Spellstalks, Spells; see feature_values for level-scaled resources.", qualification = "partial", execution = "partial", note = "Boundary: Entry requires a true beholder sacrificing its central eye and eye rays; racial transformation and spellstalk targeting require DM adjudication." },
+  { level = 2, name = "Spellstalk 2", summary = "Lords of Madness, Beholder Mage p. 190. Level 2: Spellstalk 2; see feature_values for level-scaled resources.", qualification = "partial", execution = "partial", note = "Boundary: Entry requires a true beholder sacrificing its central eye and eye rays; racial transformation and spellstalk targeting require DM adjudication." },
+  { level = 3, name = "Spellstalk 3", summary = "Lords of Madness, Beholder Mage p. 190. Level 3: Spellstalk 3; see feature_values for level-scaled resources.", qualification = "partial", execution = "partial", note = "Boundary: Entry requires a true beholder sacrificing its central eye and eye rays; racial transformation and spellstalk targeting require DM adjudication." },
+  { level = 4, name = "Spellstalk 4", summary = "Lords of Madness, Beholder Mage p. 190. Level 4: Spellstalk 4; see feature_values for level-scaled resources.", qualification = "partial", execution = "partial", note = "Boundary: Entry requires a true beholder sacrificing its central eye and eye rays; racial transformation and spellstalk targeting require DM adjudication." },
+  { level = 5, name = "Spellstalk 5", summary = "Lords of Madness, Beholder Mage p. 190. Level 5: Spellstalk 5; see feature_values for level-scaled resources.", qualification = "partial", execution = "partial", note = "Boundary: Entry requires a true beholder sacrificing its central eye and eye rays; racial transformation and spellstalk targeting require DM adjudication." },
+  { level = 6, name = "Spellstalk 6", summary = "Lords of Madness, Beholder Mage p. 190. Level 6: Spellstalk 6; see feature_values for level-scaled resources.", qualification = "partial", execution = "partial", note = "Boundary: Entry requires a true beholder sacrificing its central eye and eye rays; racial transformation and spellstalk targeting require DM adjudication." },
+  { level = 7, name = "Spellstalk 7", summary = "Lords of Madness, Beholder Mage p. 190. Level 7: Spellstalk 7; see feature_values for level-scaled resources.", qualification = "partial", execution = "partial", note = "Boundary: Entry requires a true beholder sacrificing its central eye and eye rays; racial transformation and spellstalk targeting require DM adjudication." },
+  { level = 8, name = "Spellstalk 8", summary = "Lords of Madness, Beholder Mage p. 190. Level 8: Spellstalk 8; see feature_values for level-scaled resources.", qualification = "partial", execution = "partial", note = "Boundary: Entry requires a true beholder sacrificing its central eye and eye rays; racial transformation and spellstalk targeting require DM adjudication." },
+  { level = 9, name = "Spellstalk 9", summary = "Lords of Madness, Beholder Mage p. 190. Level 9: Spellstalk 9; see feature_values for level-scaled resources.", qualification = "partial", execution = "partial", note = "Boundary: Entry requires a true beholder sacrificing its central eye and eye rays; racial transformation and spellstalk targeting require DM adjudication." },
+  { level = 10, name = "Spellstalk 10", summary = "Lords of Madness, Beholder Mage p. 190. Level 10: Spellstalk 10; see feature_values for level-scaled resources.", qualification = "partial", execution = "partial", note = "Boundary: Entry requires a true beholder sacrificing its central eye and eye rays; racial transformation and spellstalk targeting require DM adjudication." },
 ]
 [classes.casting]
 ability = "INT"
@@ -197,10 +191,14 @@ slots = [
   { level = 10, slots = [6, 6, 6, 6, 6, 6, 6, 6, 6, 5] },
 ]
 [classes.magic]
-first_spell_level = 0
 list_access = [
   { at_level = 1, target_class = "Beholder Mage", list = "Wizard", max_spell_level = 9, divine_unless_on = [] },
 ]
+feature_values = [
+  { at_level = 1, name = "BeholderMageFreeActionRaysPerRound", values = { value = "min(10,CLASSLEVEL)" } },
+  { at_level = 1, name = "BeholderMageMaxSpellLevel", values = { value = "min(9,CLASSLEVEL)" } },
+]
+caster_level_formula = "2*CASTINGLEVEL"
 
 [[classes]]
 id = "Abolisher"
@@ -456,41 +454,41 @@ fortitude = "good"
 reflex = "poor"
 will = "good"
 skill_points = 4
-class_skills = [
-  "Concentration",
-  "Disguise",
-  "Gather Information",
-  "Intimidate",
-  "Knowledge (Arcana)",
-  "Knowledge (Dungeoneering)",
-  "Knowledge (Psionics)",
-  "Listen",
-  "Psicraft",
-  "Search",
-  "Sense Motive",
-  "Spot",
-]
+class_skills = ["Concentration", "Disguise", "Gather Information", "Intimidate", "Knowledge (Arcana)", "Knowledge (Dungeoneering)", "Knowledge (Psionics)", "Listen", "Psicraft", "Search", "Sense Motive", "Spot"]
 page = 198
 requirements = [
-  { alignment = { allowed = ["LG", "NG", "CG", "LN", "TN", "CN"] } },
   { total_bab = { min = 4 } },
-  { skill_ranks = { specs = [{ name = "Knowledge (Dungeoneering)", is_type = false, min_ranks = 2 }, { name = "Knowledge (Psionics)", is_type = false, min_ranks = 2 }, { name = "Sense Motive", is_type = false, min_ranks = 2 }], min_count = 3 } },
+  { skill_ranks = { specs = [{ name = "Knowledge (Psionics)", is_type = false, min_ranks = 4 }], min_count = 1 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Iron Will" }], excluded = [], min_count = 1 } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "SanctifiedMindShieldOfThoughtBonus", expression = "ClassLevel_sanctified_20mind" }, source = { source = "sanctified_mind_w5", rule_id = "35e:sanctified_mind_w5:sanctified_mind:sanctifiedmindshieldofthoughtbonus", reason = "Sanctified Mind: SanctifiedMindShieldOfThoughtBonus (p. 198)" } },
+  { phase = "class", action = { action = "define_variable", name = "PartitionedMindActive", expression = "if(ClassLevel_sanctified_20mind>=6,1,0)" }, source = { source = "sanctified_mind_w5", rule_id = "35e:sanctified_mind_w5:sanctified_mind:partitionedmindactive", reason = "Sanctified Mind: PartitionedMindActive (p. 198)" } },
 ]
 advancement = [
   { level = 2, scope = "any" },
+  { level = 2, scope = "psionic" },
   { level = 3, scope = "any" },
+  { level = 3, scope = "psionic" },
   { level = 4, scope = "any" },
+  { level = 4, scope = "psionic" },
   { level = 5, scope = "any" },
+  { level = 5, scope = "psionic" },
   { level = 6, scope = "any" },
+  { level = 6, scope = "psionic" },
 ]
 features = [
-  { level = 1, name = "Partition Mind", summary = "Immediate action (even while dazed or stunned) for up to class level + Cha bonus rounds/day (min 1): become slowed instead of suffering a mind-affecting effect's normal consequences while partitioned (Su)." },
-  { level = 2, name = "Manifesting/Spellcasting (+1 Divine or Psionic) & Cleansing Strike", summary = "Advance an existing divine spellcasting OR psionic manifesting class at levels 2nd–6th (5/6); expend psionic focus on one melee or melee touch attack against a psionic creature to add +Wis bonus to hit and +1d6 damage/class level (Su)." },
-  { level = 3, name = "Disrupting Blow 1/day", summary = "Declare before melee attack (1/day at L3, 2/day at L5): struck foe must pass Fort DC 10 + class level + Cha mod or lose access to all psionic powers and PLAs for 1d4 rounds (Su)." },
-  { level = 4, name = "Hard to Hold", summary = "+class level bonus on grapple checks made to resist or escape a grapple (Ex)." },
-  { level = 5, name = "Disrupting Blow 2/day", summary = "Disrupting Blow usable 2/day." },
-  { level = 6, name = "Power Resistance", summary = "Gain Power Resistance (and Spell Resistance under psionics-magic transparency) equal to 5 + character level (Ex)." },
+  { level = 1, name = "Shield of thought", summary = "Lords of Madness p. 198: SanctifiedMindShieldOfThoughtBonus = 1; PartitionedMindActive = if(1>=6,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Partitioned Mind, psionic foes and the choice between casting or manifesting progression require explicit table adjudication." },
+  { level = 2, name = "Core feature progression / +1 any or psionic level", summary = "Lords of Madness p. 198: SanctifiedMindShieldOfThoughtBonus = 2; PartitionedMindActive = if(2>=6,1,0). Advances one selected any or psionic class by one level.", qualification = "partial", execution = "partial", note = "Boundary: Partitioned Mind, psionic foes and the choice between casting or manifesting progression require explicit table adjudication." },
+  { level = 3, name = "Core feature progression / +1 any or psionic level", summary = "Lords of Madness p. 198: SanctifiedMindShieldOfThoughtBonus = 3; PartitionedMindActive = if(3>=6,1,0). Advances one selected any or psionic class by one level.", qualification = "partial", execution = "partial", note = "Boundary: Partitioned Mind, psionic foes and the choice between casting or manifesting progression require explicit table adjudication." },
+  { level = 4, name = "Core feature progression / +1 any or psionic level", summary = "Lords of Madness p. 198: SanctifiedMindShieldOfThoughtBonus = 4; PartitionedMindActive = if(4>=6,1,0). Advances one selected any or psionic class by one level.", qualification = "partial", execution = "partial", note = "Boundary: Partitioned Mind, psionic foes and the choice between casting or manifesting progression require explicit table adjudication." },
+  { level = 5, name = "Core feature progression / +1 any or psionic level", summary = "Lords of Madness p. 198: SanctifiedMindShieldOfThoughtBonus = 5; PartitionedMindActive = if(5>=6,1,0). Advances one selected any or psionic class by one level.", qualification = "partial", execution = "partial", note = "Boundary: Partitioned Mind, psionic foes and the choice between casting or manifesting progression require explicit table adjudication." },
+  { level = 6, name = "Partitioned mind / +1 any or psionic level", summary = "Lords of Madness p. 198: SanctifiedMindShieldOfThoughtBonus = 6; PartitionedMindActive = if(6>=6,1,0). Advances one selected any or psionic class by one level.", qualification = "partial", execution = "partial", note = "Boundary: Partitioned Mind, psionic foes and the choice between casting or manifesting progression require explicit table adjudication." },
+]
+[classes.magic]
+feature_values = [
+  { at_level = 1, name = "SanctifiedMindShieldOfThoughtBonus", values = { value = "CLASSLEVEL" } },
+  { at_level = 1, name = "PartitionedMindActive", values = { value = "if(CLASSLEVEL>=6,1,0)" } },
 ]
 
 [[classes]]
@@ -743,13 +741,12 @@ page = 114
 id = "Mindsight"
 name = "Mindsight"
 feat_types = ["General"]
-effects = [
-  { phase = "feat", action = { action = "grant_special_ability", name = "Mindsight (Ex)" }, source = { source = "Lords of Madness p.126", reason = "Mindsight" } },
-]
 summary = "Requires Telepathy special quality: automatically detect and pinpoint the square, creature type, and Intelligence score of every non-mindless thinking creature (Int 1+) within your telepathy range (works like blindsense; blocked only by barriers that block telepathy)."
 page = 126
-
-# --- Chapter 9: Aberrant Feats (11, pp. 178–182) ---
+effects = [
+  { phase = "feat", action = { action = "grant_special_ability", name = "Mindsight (Ex)" }, source = { source = "Lords of Madness p.126", reason = "Mindsight" } },
+  { phase = "feat", action = { action = "define_variable", name = "MindsightRangeFeet", expression = "100" }, source = { source = "lom_minmax", rule_id = "35e:lom_minmax:feat:mindsight:mindsightrangefeet", reason = "Lords of Madness p. 126" } },
+]
 
 [[feats]]
 id = "Aberration Blood"
@@ -888,11 +885,12 @@ page = 179
 id = "Darkstalker"
 name = "Darkstalker"
 feat_types = ["General"]
-effects = [
-  { phase = "feat", action = { action = "grant_special_ability", name = "Darkstalker" }, source = { source = "Lords of Madness p.179", reason = "Darkstalker" } },
-]
 summary = "When you use Hide and Move Silently, creatures with blindsense, blindsight, scent, or tremorsense must succeed on opposed Listen or Spot checks to detect you; also allows you to flank creatures with All-Around Vision."
 page = 179
+effects = [
+  { phase = "feat", action = { action = "grant_special_ability", name = "Darkstalker" }, source = { source = "Lords of Madness p.179", reason = "Darkstalker" } },
+  { phase = "feat", action = { action = "define_variable", name = "DarkstalkerSpecialSensesRequireChecks", expression = "1" }, source = { source = "lom_minmax", rule_id = "35e:lom_minmax:feat:darkstalker:darkstalkerspecialsensesrequirechecks", reason = "Lords of Madness Darkstalker (bundled feat row)" } },
+]
 
 [[feats]]
 id = "Graft Flesh"
@@ -920,12 +918,12 @@ page = 180
 id = "Ocular Spell"
 name = "Ocular Spell"
 feat_types = ["Metamagic", "Wizard"]
+summary = "Cast any non-personal ray or targeted spell (casting time <=1 full round, +2 spell slot levels) into one of your eyes for up to 8 hours (max 2 stored); full-round action fires both stored ocular spells simultaneously as 60-ft. ranged touch rays."
+page = 181
 metamagic_cost = { slot_increase = 2, casting_only = false }
 requirements = [
   { skill_ranks = { specs = [{ name = "Knowledge (Dungeoneering)", is_type = false, min_ranks = 4 }], min_count = 1 } },
 ]
-summary = "Cast any non-personal ray or targeted spell (casting time <=1 full round, +2 spell slot levels) into one of your eyes for up to 8 hours (max 2 stored); full-round action fires both stored ocular spells simultaneously as 60-ft. ranged touch rays."
-page = 181
 
 [[feats]]
 id = "Parrying Shield"

@@ -160,47 +160,38 @@ hit_die = 8
 max_level = 5
 attack = "full"
 fortitude = "good"
-reflex = "poor"
+reflex = "good"
 will = "poor"
 skill_points = 4
-class_skills = [
-  "Balance",
-  "Climb",
-  "TYPE.Craft",
-  "Hide",
-  "Jump",
-  "Knowledge (Geography)",
-  "Knowledge (Nature)",
-  "Listen",
-  "Move Silently",
-  "Spot",
-  "Survival",
-  "Use Rope",
-]
+class_skills = ["Balance", "Climb", "TYPE.Craft", "Hide", "Jump", "Knowledge (Geography)", "Knowledge (Nature)", "Listen", "Move Silently", "Spot", "Survival", "Use Rope", "Concentration"]
 page = 101
 requirements = [
   { total_bab = { min = 6 } },
-  { skill_ranks = { specs = [
-    { name = "Climb", is_type = false, min_ranks = 10 },
-    { name = "Spot", is_type = false, min_ranks = 5 },
-    { name = "Survival", is_type = false, min_ranks = 5 },
-  ], min_count = 3 } },
-  { ability_requirement = { category = "FEAT", wanted = [
-    { kind = "name", value = "Far Shot" },
-    { kind = "name", value = "Mountain Warrior" },
-  ], excluded = [], min_count = 2 } },
+  { skill_ranks = { specs = [{ name = "Climb", is_type = false, min_ranks = 4 }, { name = "Spot", is_type = false, min_ranks = 8 }, { name = "Survival", is_type = false, min_ranks = 4 }], min_count = 3 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Far Shot" }], excluded = [], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Mountain Warrior" }], excluded = [], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Point Blank Shot" }], excluded = [], min_count = 1 } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "CragtopArcherMountainSightPenaltyDivisor", expression = "if(ClassLevel_cragtop_20archer>=1,2,1)" }, source = { source = "ros_w10", rule_id = "35e:ros_w10:class:cragtop_archer:cragtoparchermountainsightpenaltydivisor", reason = "Races of Stone p. 101" } },
+  { phase = "class", action = { action = "define_variable", name = "CragtopArcherArcingShotMaxRangeIncrements", expression = "if(ClassLevel_cragtop_20archer>=3,15,10)" }, source = { source = "ros_w10", rule_id = "35e:ros_w10:class:cragtop_archer:cragtoparcherarcingshotmaxrangeincrements", reason = "Races of Stone p. 101" } },
+  { phase = "class", action = { action = "define_variable", name = "CragtopArcherHorizonShotActive", expression = "if(ClassLevel_cragtop_20archer>=4,1,0)" }, source = { source = "ros_w10", rule_id = "35e:ros_w10:class:cragtop_archer:cragtoparcherhorizonshotactive", reason = "Races of Stone p. 101" } },
+  { phase = "class", action = { action = "define_variable", name = "CragtopArcherStrikeFromTheSkyDice", expression = "if(ClassLevel_cragtop_20archer>=5,2,0)" }, source = { source = "ros_w10", rule_id = "35e:ros_w10:class:cragtop_archer:cragtoparcherstrikefromtheskydice", reason = "Races of Stone p. 101" } },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
-  { level = 1, name = "Adept Climber", summary = "Ex: Retain Dexterity bonus to AC while climbing, and foes gain no +2 bonus on attacks against you while you climb." },
-  { level = 1, name = "Farsight", summary = "Ex: Distance penalty on Spot checks is halved (-1 per 20 ft.), and range-increment penalty on projectile/thrown weapons is halved (-1 per range increment instead of -2)." },
-  { level = 2, name = "Strike from Above", summary = "Ex: Gain +2 bonus on ranged weapon damage rolls when firing from higher ground than your target (stacking with Mountain Warrior's +1 attack)." },
-  { level = 3, name = "Arcing Shot", summary = "Ex: With at least 40 ft. of overhead clearance, maximum range with projectile weapons increases to 15 range increments (10 increments for thrown weapons)." },
-  { level = 4, name = "Horizon Shot", summary = "Ex: Full-round action makes 1 projectile attack at any visible target up to maximum range with zero range-increment penalty." },
-  { level = 5, name = "Mountain Skin", summary = "Ex: Gain +1 natural armor bonus to AC and +2 competence bonus on Hide checks in rocky or mountainous terrain." },
+  { level = 1, name = "Cragtop Archer 1: Cragtop Archer Mountain Sight Penalty Divisor, Cragtop Archer Arcing Shot Max Range Increments, Cragtop Archer Horizon Shot Active, Cragtop Archer Strike From The Sky Dice", summary = "Races of Stone p. 101, level 1: CragtopArcherMountainSightPenaltyDivisor = if(1>=1,2,1); CragtopArcherArcingShotMaxRangeIncrements = if(1>=3,15,10); CragtopArcherHorizonShotActive = if(1>=4,1,0); CragtopArcherStrikeFromTheSkyDice = if(1>=5,2,0).", qualification = "partial", execution = "partial", note = "Boundary: Mountain sight, arcing range, horizon attacks and strike-from-the-sky dice require actual terrain, visibility, projectile and target adjudication." },
+  { level = 2, name = "Cragtop Archer 2: Cragtop Archer Mountain Sight Penalty Divisor, Cragtop Archer Arcing Shot Max Range Increments, Cragtop Archer Horizon Shot Active, Cragtop Archer Strike From The Sky Dice", summary = "Races of Stone p. 101, level 2: CragtopArcherMountainSightPenaltyDivisor = if(2>=1,2,1); CragtopArcherArcingShotMaxRangeIncrements = if(2>=3,15,10); CragtopArcherHorizonShotActive = if(2>=4,1,0); CragtopArcherStrikeFromTheSkyDice = if(2>=5,2,0).", qualification = "partial", execution = "partial", note = "Boundary: Mountain sight, arcing range, horizon attacks and strike-from-the-sky dice require actual terrain, visibility, projectile and target adjudication." },
+  { level = 3, name = "Cragtop Archer 3: Cragtop Archer Mountain Sight Penalty Divisor, Cragtop Archer Arcing Shot Max Range Increments, Cragtop Archer Horizon Shot Active, Cragtop Archer Strike From The Sky Dice", summary = "Races of Stone p. 101, level 3: CragtopArcherMountainSightPenaltyDivisor = if(3>=1,2,1); CragtopArcherArcingShotMaxRangeIncrements = if(3>=3,15,10); CragtopArcherHorizonShotActive = if(3>=4,1,0); CragtopArcherStrikeFromTheSkyDice = if(3>=5,2,0).", qualification = "partial", execution = "partial", note = "Boundary: Mountain sight, arcing range, horizon attacks and strike-from-the-sky dice require actual terrain, visibility, projectile and target adjudication." },
+  { level = 4, name = "Cragtop Archer 4: Cragtop Archer Mountain Sight Penalty Divisor, Cragtop Archer Arcing Shot Max Range Increments, Cragtop Archer Horizon Shot Active, Cragtop Archer Strike From The Sky Dice", summary = "Races of Stone p. 101, level 4: CragtopArcherMountainSightPenaltyDivisor = if(4>=1,2,1); CragtopArcherArcingShotMaxRangeIncrements = if(4>=3,15,10); CragtopArcherHorizonShotActive = if(4>=4,1,0); CragtopArcherStrikeFromTheSkyDice = if(4>=5,2,0).", qualification = "partial", execution = "partial", note = "Boundary: Mountain sight, arcing range, horizon attacks and strike-from-the-sky dice require actual terrain, visibility, projectile and target adjudication." },
+  { level = 5, name = "Cragtop Archer 5: Cragtop Archer Mountain Sight Penalty Divisor, Cragtop Archer Arcing Shot Max Range Increments, Cragtop Archer Horizon Shot Active, Cragtop Archer Strike From The Sky Dice", summary = "Races of Stone p. 101, level 5: CragtopArcherMountainSightPenaltyDivisor = if(5>=1,2,1); CragtopArcherArcingShotMaxRangeIncrements = if(5>=3,15,10); CragtopArcherHorizonShotActive = if(5>=4,1,0); CragtopArcherStrikeFromTheSkyDice = if(5>=5,2,0).", qualification = "partial", execution = "partial", note = "Boundary: Mountain sight, arcing range, horizon attacks and strike-from-the-sky dice require actual terrain, visibility, projectile and target adjudication." },
 ]
-
-# --- 4. Dawncaller (pp. 103–104) ---
+[classes.magic]
+feature_values = [
+  { at_level = 1, name = "CragtopArcherMountainSightPenaltyDivisor", values = { value = "if(CLASSLEVEL>=1,2,1)" } },
+  { at_level = 1, name = "CragtopArcherArcingShotMaxRangeIncrements", values = { value = "if(CLASSLEVEL>=3,15,10)" } },
+  { at_level = 1, name = "CragtopArcherHorizonShotActive", values = { value = "if(CLASSLEVEL>=4,1,0)" } },
+  { at_level = 1, name = "CragtopArcherStrikeFromTheSkyDice", values = { value = "if(CLASSLEVEL>=5,2,0)" } },
+]
 
 [[classes]]
 id = "Dawncaller"
@@ -270,53 +261,31 @@ fortitude = "good"
 reflex = "poor"
 will = "good"
 skill_points = 6
-class_skills = [
-  "Balance",
-  "Climb",
-  "Concentration",
-  "TYPE.Craft",
-  "Decipher Script",
-  "Escape Artist",
-  "Handle Animal",
-  "Heal",
-  "Hide",
-  "Jump",
-  "Knowledge (Dungeoneering)",
-  "Knowledge (Geography)",
-  "Listen",
-  "Move Silently",
-  "Search",
-  "Speak Language",
-  "Spot",
-  "Survival",
-  "Swim",
-  "Use Rope",
-]
+class_skills = ["Balance", "Climb", "Concentration", "TYPE.Craft", "Decipher Script", "Escape Artist", "Handle Animal", "Heal", "Hide", "Jump", "Knowledge (Dungeoneering)", "Knowledge (Geography)", "Listen", "Move Silently", "Search", "Speak Language", "Spot", "Survival", "Swim", "Use Rope"]
 page = 105
 requirements = [
-  { race_matches = { specs = [{ kind = "subtype", value = "Dwarf" }, { kind = "name", value = "Dwarf" }, { kind = "pattern", value = "Dwarf%" }], min_count = 1 } },
-  { total_bab = { min = 5 } },
-  { skill_ranks = { specs = [
-    { name = "Climb", is_type = false, min_ranks = 5 },
-    { name = "Heal", is_type = false, min_ranks = 5 },
-    { name = "Jump", is_type = false, min_ranks = 5 },
-    { name = "Knowledge (Dungeoneering)", is_type = false, min_ranks = 5 },
-    { name = "Survival", is_type = false, min_ranks = 5 },
-  ], min_count = 5 } },
+  { skill_ranks = { specs = [{ name = "Climb", is_type = false, min_ranks = 5 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Jump", is_type = false, min_ranks = 5 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Knowledge (Dungeoneering)", is_type = false, min_ranks = 5 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Survival", is_type = false, min_ranks = 5 }], min_count = 1 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Endurance" }], excluded = [], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Track" }], excluded = [], min_count = 1 } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "StoneWardenConReplacesDexAC", expression = "if(ClassLevel_deepwarden>=2,1,0)" }, source = { source = "ros_w4", rule_id = "35e:ros_w4:class:deepwarden:stonewardenconreplacesdexac", reason = "StoneWardenConReplacesDexAC" } },
+  { phase = "class", action = { action = "define_variable", name = "DeepwardenTrapSense", expression = "floor(ClassLevel_deepwarden/2)" }, source = { source = "ros_w4", rule_id = "35e:ros_w4:class:deepwarden:deepwardentrapsense", reason = "DeepwardenTrapSense" } },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Proficient with all simple and martial weapons, light, medium, and heavy armor, and shields (except tower shields)." },
-  { level = 1, name = "Track & Trap Sense +1", summary = "Gain Track as a bonus feat, and +1 Reflex/dodge AC against traps (+2 at 4th, +3 at 7th, +4 at 10th; stacks with other classes)." },
-  { level = 2, name = "Stone Warden", summary = "Ex: Apply Constitution bonus to AC in place of Dexterity bonus whenever Con bonus is higher (still capped by armor Max Dex bonus and lost whenever Dex to AC would be denied)." },
-  { level = 3, name = "Animal Messenger", summary = "Sp: Use animal messenger 1/day (CL = Deepwarden level) targeting a Tiny subterranean animal." },
-  { level = 4, name = "Uncanny Dodge & Trap Sense +2", summary = "Ex: Retain Dex (or Con via Stone Warden) bonus to AC when flat-footed or struck by invisible foes (upgrades to Improved Uncanny Dodge if already possessing Uncanny Dodge); Trap Sense +2." },
-  { level = 5, name = "Stubborn Mind", summary = "Ex: On a failed save against an enchantment spell/effect (or mind flayer mind blast), attempt 1 reroll 1 round later at the same DC." },
-  { level = 6, name = "Sending", summary = "Sp: Use sending 1/day (CL = Deepwarden level)." },
-  { level = 7, name = "Swift Tracker & Trap Sense +3", summary = "Ex: Follow tracks at normal speed with no penalty (or -10 at 2x speed); Trap Sense +3." },
-  { level = 8, name = "Improved Uncanny Dodge", summary = "Ex: Cannot be flanked except by a Rogue at least 4 levels higher than your stacked Uncanny Dodge levels." },
-  { level = 9, name = "Greater Animal Messenger", summary = "Sp: Animal Messenger ability can target animals up to Small size." },
-  { level = 10, name = "Trap Sense +4", summary = "Ex: Trap Sense bonus reaches +4." },
+  { level = 1, name = "Track, Trap Sense", summary = "Races of Stone, Deepwarden p. 105. Level 1: Track, Trap Sense; see feature_values for level-scaled resources.", qualification = "partial", execution = "partial", note = "Boundary: Entry requires dwarf ancestry and wilderness experience; armor limits and CON substitution require table adjudication." },
+  { level = 2, name = "Stone Warden (CON Replaces DEX to AC)", summary = "Races of Stone, Deepwarden p. 105. Level 2: Stone Warden (CON Replaces DEX to AC); see feature_values for level-scaled resources.", qualification = "partial", execution = "partial", note = "Boundary: Entry requires dwarf ancestry and wilderness experience; armor limits and CON substitution require table adjudication." },
+  { level = 3, name = "Animal Messenger", summary = "Races of Stone, Deepwarden p. 105. Level 3: Animal Messenger; see feature_values for level-scaled resources.", qualification = "partial", execution = "partial", note = "Boundary: Entry requires dwarf ancestry and wilderness experience; armor limits and CON substitution require table adjudication." },
+  { level = 4, name = "Uncanny Dodge", summary = "Races of Stone, Deepwarden p. 105. Level 4: Uncanny Dodge; see feature_values for level-scaled resources.", qualification = "partial", execution = "partial", note = "Boundary: Entry requires dwarf ancestry and wilderness experience; armor limits and CON substitution require table adjudication." },
+  { level = 5, name = "Stubborn Mind", summary = "Races of Stone, Deepwarden p. 105. Level 5: Stubborn Mind; see feature_values for level-scaled resources.", qualification = "partial", execution = "partial", note = "Boundary: Entry requires dwarf ancestry and wilderness experience; armor limits and CON substitution require table adjudication." },
+  { level = 6, name = "Sending", summary = "Races of Stone, Deepwarden p. 105. Level 6: Sending; see feature_values for level-scaled resources.", qualification = "partial", execution = "partial", note = "Boundary: Entry requires dwarf ancestry and wilderness experience; armor limits and CON substitution require table adjudication." },
+  { level = 7, name = "Swift Tracker", summary = "Races of Stone, Deepwarden p. 105. Level 7: Swift Tracker; see feature_values for level-scaled resources.", qualification = "partial", execution = "partial", note = "Boundary: Entry requires dwarf ancestry and wilderness experience; armor limits and CON substitution require table adjudication." },
+  { level = 8, name = "Improved Uncanny Dodge", summary = "Races of Stone, Deepwarden p. 105. Level 8: Improved Uncanny Dodge; see feature_values for level-scaled resources.", qualification = "partial", execution = "partial", note = "Boundary: Entry requires dwarf ancestry and wilderness experience; armor limits and CON substitution require table adjudication." },
+  { level = 9, name = "Greater Stubborn Mind", summary = "Races of Stone, Deepwarden p. 105. Level 9: Greater Stubborn Mind; see feature_values for level-scaled resources.", qualification = "partial", execution = "partial", note = "Boundary: Entry requires dwarf ancestry and wilderness experience; armor limits and CON substitution require table adjudication." },
+  { level = 10, name = "Trap Sense +5", summary = "Races of Stone, Deepwarden p. 105. Level 10: Trap Sense +5; see feature_values for level-scaled resources.", qualification = "partial", execution = "partial", note = "Boundary: Entry requires dwarf ancestry and wilderness experience; armor limits and CON substitution require table adjudication." },
 ]
 [classes.magic]
 proficiencies = [
@@ -325,8 +294,10 @@ proficiencies = [
 bonus_feats = [
   { level = 1, feat = "Track" },
 ]
-
-# --- 6. Divine Prankster (pp. 107–109) ---
+feature_values = [
+  { at_level = 1, name = "StoneWardenConReplacesDexAC", values = { value = "if(CLASSLEVEL>=2,1,0)" } },
+  { at_level = 1, name = "DeepwardenTrapSense", values = { value = "floor(CLASSLEVEL/2)" } },
+]
 
 [[classes]]
 id = "Divine Prankster"
@@ -708,50 +679,37 @@ fortitude = "poor"
 reflex = "poor"
 will = "good"
 skill_points = 4
-class_skills = [
-  "Bluff",
-  "Concentration",
-  "TYPE.Craft",
-  "Disguise",
-  "Hide",
-  "Knowledge (Arcana)",
-  "Knowledge (The Planes)",
-  "Move Silently",
-  "TYPE.Perform",
-  "Profession",
-  "Sense Motive",
-  "Sleight of Hand",
-  "Spellcraft",
-  "Spot",
-]
+class_skills = ["Bluff", "Concentration", "TYPE.Craft", "Disguise", "Hide", "Knowledge (Arcana)", "Knowledge (The Planes)", "Move Silently", "TYPE.Perform", "Profession", "Sense Motive", "Sleight of Hand", "Spellcraft", "Spot", "Intimidate", "TYPE.Knowledge", "TYPE.Profession"]
 page = 120
 requirements = [
-  { race_matches = { specs = [{ kind = "subtype", value = "Gnome" }, { kind = "name", value = "Gnome" }, { kind = "pattern", value = "Gnome%" }], min_count = 1 } },
-  { skill_ranks = { specs = [
-    { name = "Bluff", is_type = false, min_ranks = 4 },
-    { name = "Hide", is_type = false, min_ranks = 4 },
-  ], min_count = 2 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Spell Focus" }], excluded = [], min_count = 1 } },
-  { spell_school_sub = { specs = [{ subschool = "Shadow", min_level = 4 }], count = 1 } },
+  { race_matches = { specs = [{ kind = "name", value = "Gnome" }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Bluff", is_type = false, min_ranks = 4 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Hide", is_type = false, min_ranks = 4 }], min_count = 1 } },
+  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 3 }], count = 1 } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "CloakOfShadowMissChance", expression = "15+5*ClassLevel_shadowcraft_20mage" }, source = { source = "ros_minmax", rule_id = "35e:ros_minmax:shadowcraft_mage:cloakofshadowmisschance", reason = "Cloak of Shadow concealment miss chance %" } },
+  { phase = "class", action = { action = "define_variable", name = "ShadowIllusionRealityBonus", expression = "if(ClassLevel_shadowcraft_20mage>=5,20,0)" }, source = { source = "ros_minmax", rule_id = "35e:ros_minmax:shadowcraft_mage:shadowillusionrealitybonus", reason = "Powerful Shadow Magic +20% reality bonus" } },
 ]
 advancement = [
-  { level = 1, scope = "any" },
-  { level = 2, scope = "any" },
-  { level = 3, scope = "any" },
-  { level = 4, scope = "any" },
-  { level = 5, scope = "any" },
+  { level = 1, scope = "arcane" },
+  { level = 2, scope = "arcane" },
+  { level = 3, scope = "arcane" },
+  { level = 4, scope = "arcane" },
+  { level = 5, scope = "arcane" },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional proficiencies. Special entry requirement: Spell Focus (Illusion), able to cast >= 3 Illusion spells including >= 1 Shadow spell of 4th level or higher." },
-  { level = 1, name = "Spells per Day/Spells Known", summary = "Advances spells per day, spells known, and caster level in an existing spellcasting class at every level (5/5)." },
-  { level = 1, name = "Cloak of Shadow", summary = "Su: In anything less than bright daylight/daylight spell, shadow aura grants 15% concealment miss chance (+5% per level after 1st: 20% at 2nd, 25% at 3rd, 30% at 4th, 35%/40% at 5th), unpierced by darkvision or low-light vision." },
-  { level = 2, name = "Silent Illusion", summary = "Ex: Cast all Illusion school spells without verbal components (as Silent Spell with +0 spell level/casting-time increase)." },
-  { level = 3, name = "Shadow Illusion", summary = "Su: Spontaneously convert prepared/known figment spells (silent image, minor image, major image, persistent image, programmed image, including heightened versions) into shadow conjuration or shadow evocation effects of lower spell level (quasi-reality = 10% x effective spell level)." },
-  { level = 4, name = "Extended Illusion", summary = "Ex: All Illusion spells and spell-like abilities you cast are automatically affected by Extend Spell (2x duration) with +0 level/time cost." },
-  { level = 5, name = "Powerful Shadow Magic", summary = "Su: Quasi-reality strength of your shadow conjuration, shadow evocation, greater versions, shades, and Shadow Illusion spells increases by +20%." },
+  { level = 1, name = "Cloak of Shadow (20%), +1 Spellcaster Level", summary = "While in shadowy illumination, gains 20% concealment miss chance (+5% per additional level).", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 2, name = "Silent Illusion, Cloak of Shadow (25%), +1 Spellcaster Level", summary = "All illusion spells are cast without verbal components as if using Silent Spell without level adjustment.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 3, name = "Shadow Illusion, Cloak of Shadow (30%), +1 Spellcaster Level", summary = "Infuse figments (Silent Image, Major Image, etc.) heightened to 1st+ level with shadow stuff to duplicate Sorcerer/Wizard Evocation, Conjuration (Summoning), or Conjuration (Creation) spells of lower level at 10% * spell level reality.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 4, name = "Extended Illusion, Cloak of Shadow (35%), +1 Spellcaster Level", summary = "All illusion (shadow) spells and figments transformed via Shadow Illusion have doubled duration as if Extended.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 5, name = "Powerful Shadow Magic (+20% Reality), Cloak of Shadow (40%), +1 Spellcaster Level", summary = "All Shadow Illusion, Shadow Conjuration, and Shadow Evocation spells deal an extra +20% reality damage on a successful Will disbelieve save (reaching 100%+ at 8th-9th level).", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
 ]
-
-# --- 13. Stoneblessed (pp. 122–124) ---
+[classes.magic]
+feature_values = [
+  { at_level = 1, name = "Cloak of Shadow", values = { concealment_percent = "15+5*CLASSLEVEL" } },
+  { at_level = 3, name = "Shadow Illusion", values = { reality_per_spell_level_percent = "10", powerful_shadow_bonus_percent = "if(CLASSLEVEL>=5,20,0)" } },
+]
 
 [[classes]]
 id = "Stoneblessed"

@@ -17,57 +17,37 @@ fortitude = "good"
 reflex = "poor"
 will = "good"
 skill_points = 4
-class_skills = [
-  "Appraise",
-  "Bluff",
-  "Climb",
-  "Concentration",
-  "TYPE.Craft",
-  "Decipher Script",
-  "Diplomacy",
-  "Intimidate",
-  "Jump",
-  "TYPE.Knowledge",
-  "Listen",
-  "Search",
-  "Sense Motive",
-  "Speak Language",
-  "Spellcraft",
-  "Spot",
-  "Use Magic Device",
-]
+class_skills = ["Appraise", "Bluff", "Climb", "Concentration", "TYPE.Craft", "Decipher Script", "Diplomacy", "Intimidate", "Jump", "TYPE.Knowledge", "Listen", "Search", "Sense Motive", "Speak Language", "Spellcraft", "Spot", "Use Magic Device"]
 page = 24
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "DragonfireBreathDice", expression = "if(ClassLevel_dragonfire_20adept>=19,9,if(ClassLevel_dragonfire_20adept>=17,8,if(ClassLevel_dragonfire_20adept>=14,7,if(ClassLevel_dragonfire_20adept>=12,6,if(ClassLevel_dragonfire_20adept>=10,5,if(ClassLevel_dragonfire_20adept>=7,4,if(ClassLevel_dragonfire_20adept>=5,3,if(ClassLevel_dragonfire_20adept>=3,2,if(ClassLevel_dragonfire_20adept>=1,1,0)))))))))" }, source = { source = "dm_dragonfire_adept", rule_id = "35e:dm_dragonfire_adept:dragonfire_adept:dragonfirebreathdice", reason = "Dragonfire Adept breath weapon d6 dice" } },
+  { phase = "class", action = { action = "define_variable", name = "DragonfireInvocationsKnown", expression = "if(ClassLevel_dragonfire_20adept>=18,8,if(ClassLevel_dragonfire_20adept>=16,7,if(ClassLevel_dragonfire_20adept>=13,6,if(ClassLevel_dragonfire_20adept>=11,5,if(ClassLevel_dragonfire_20adept>=8,4,if(ClassLevel_dragonfire_20adept>=6,3,if(ClassLevel_dragonfire_20adept>=3,2,if(ClassLevel_dragonfire_20adept>=1,1,0))))))))" }, source = { source = "dm_dragonfire_adept", rule_id = "35e:dm_dragonfire_adept:dragonfire_adept:dragonfireinvocationsknown", reason = "Dragonfire Adept invocations known" } },
+  { phase = "class", action = { action = "define_variable", name = "DragonfireScalesBonus", expression = "if(ClassLevel_dragonfire_20adept>=18,5,if(ClassLevel_dragonfire_20adept>=13,4,if(ClassLevel_dragonfire_20adept>=8,3,if(ClassLevel_dragonfire_20adept>=2,2,0))))" }, source = { source = "dm_dragonfire_adept", rule_id = "35e:dm_dragonfire_adept:dragonfire_adept:dragonfirescalesbonus", reason = "Dragonfire Adept Scales natural armor bonus" } },
+  { phase = "class", action = { action = "modify_formula", target = "AC.NaturalArmor", expression = "if(ClassLevel_dragonfire_20adept>=18,5,if(ClassLevel_dragonfire_20adept>=13,4,if(ClassLevel_dragonfire_20adept>=8,3,if(ClassLevel_dragonfire_20adept>=2,2,0))))", bonus_type = "NaturalArmor", source = { source = "dm_dragonfire_adept", rule_id = "35e:dm_dragonfire_adept:dragonfire_adept:ac.naturalarmor", reason = "Scales natural armor bonus" } }, source = { source = "dm_dragonfire_adept", rule_id = "35e:dm_dragonfire_adept:dragonfire_adept:ac.naturalarmor", reason = "Scales natural armor bonus" } },
+]
 features = [
-  { level = 1, anchor = "dfa_proficiencies", name = "Weapon and Armor Proficiency", summary = "Proficient with simple weapons, and with no armor or shields; somatic draconic invocations incur normal arcane spell failure in any armor or shield." },
-  { level = 1, anchor = "invocations", name = "Invocations (Least)", summary = "Use known draconic invocations at will as standard-action spell-like abilities with somatic components (CL = class level; save DC 10 + equivalent spell level + Cha mod); swap 1 known invocation whenever learning a new invocation (3rd, 6th, 8th, 11th, 13th, 16th, 18th)." },
   { level = 1, anchor = "breath_weapon", name = "Breath Weapon 1d6", summary = "Su: At-will standard action exhales a 15-ft. cone or 30-ft. line dealing 1d6 fire damage (Reflex DC 10 + 1/2 class level + Con mod half); immune to own breath weapon." },
+  { level = 1, name = "Breath Weapon 1d6, Dragontouched, Least Invocations", summary = "At-will 15-ft cone or 30-ft line fire breath weapon dealing 1d6 damage (Reflex DC 10 + 1/2 level + CON mod halves). Gains Dragontouched and 1 least invocation.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "dfa_proficiencies" },
   { level = 1, anchor = "dragontouched", name = "Dragontouched", summary = "Gain Dragontouched as a bonus feat (granting the dragonblood subtype)." },
-  { level = 2, anchor = "breath_effect_2", name = "Breath Effect (1st)", summary = "Learn 1 breath effect (min L2: Frost, Lightning, or Sickening Breath); apply at most 1 breath effect per breath weapon use, and never the same breath effect in 2 consecutive rounds." },
+  { level = 1, anchor = "invocations", name = "Invocations (Least)", summary = "Use known draconic invocations at will as standard-action spell-like abilities with somatic components (CL = class level; save DC 10 + equivalent spell level + Cha mod); swap 1 known invocation whenever learning a new invocation (3rd, 6th, 8th, 11th, 13th, 16th, 18th)." },
+  { level = 2, name = "Breath Effect, Scales +2", summary = "Select a 2nd-level breath effect; scales grant +2 natural armor bonus.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "breath_effect_2" },
   { level = 2, anchor = "scales", name = "Scales +2", summary = "Ex: Grow draconic scales granting +2 natural armor bonus (does not stack with existing natural armor)." },
-  { level = 3, name = "Breath Weapon 2d6", summary = "Breath weapon base damage increases to 2d6; learn 2nd Least invocation." },
-  { level = 4, anchor = "dragonkin", name = "Dragonkin", summary = "Ex: Gain +4 competence bonus on Diplomacy checks with dragons and dragonblood creatures, and count as a dragon against frightful presence." },
-  { level = 5, name = "Breath Weapon 3d6", summary = "Breath weapon base damage increases to 3d6." },
-  { level = 5, anchor = "breath_effect_5", name = "Breath Effect (2nd)", summary = "Learn a 2nd breath effect (unlocks L5 options: Acid, Shaped, Slow, and Weakening Breath)." },
-  { level = 6, name = "Lesser Invocations", summary = "Gain access to Lesser draconic invocations and learn 3rd invocation." },
-  { level = 6, anchor = "damage_reduction", name = "Damage Reduction 2/magic", summary = "Ex: Gain DR 2/magic." },
-  { level = 7, name = "Breath Weapon 4d6", summary = "Breath weapon base damage increases to 4d6." },
-  { level = 8, name = "Scales +3", summary = "Natural armor bonus from Scales improves to +3; learn 4th invocation." },
-  { level = 9, name = "Breath Weapon 5d6", summary = "Breath weapon base damage increases to 5d6." },
-  { level = 10, name = "Double Breath Range", summary = "Cone breath weapon range doubles to 30 ft., and line breath weapon range doubles to 60 ft." },
-  { level = 10, anchor = "breath_effect_10", name = "Breath Effect (3rd)", summary = "Learn a 3rd breath effect (unlocks L10 options: Cloud, Enduring, Sleep, and Thunder Breath)." },
-  { level = 11, name = "Breath Weapon 6d6", summary = "Breath weapon base damage increases to 6d6." },
-  { level = 11, name = "Greater Invocations", summary = "Gain access to Greater draconic invocations and learn 5th invocation." },
-  { level = 12, anchor = "breath_effect_12", name = "Breath Effect (4th)", summary = "Learn a 4th breath effect." },
-  { level = 13, name = "Breath Weapon 7d6", summary = "Breath weapon base damage increases to 7d6; learn 6th invocation." },
-  { level = 13, name = "Scales +4", summary = "Natural armor bonus from Scales improves to +4." },
-  { level = 15, name = "Breath Weapon 8d6", summary = "Breath weapon base damage increases to 8d6." },
-  { level = 15, anchor = "breath_effect_15", name = "Breath Effect (5th)", summary = "Learn a 5th breath effect (unlocks L15 options: Discorporating Breath of Bahamut [non-evil], Fivefold Breath of Tiamat [non-good], Force Breath, and Paralyzing Breath)." },
-  { level = 16, name = "Dark Invocations", summary = "Gain access to Dark draconic invocations and learn 7th invocation." },
-  { level = 16, name = "Damage Reduction 5/magic", summary = "Ex: Damage reduction improves to DR 5/magic." },
-  { level = 17, name = "Breath Weapon 9d6", summary = "Breath weapon base damage reaches 9d6." },
-  { level = 18, name = "Scales +5", summary = "Natural armor bonus from Scales reaches +5; learn 8th invocation." },
-  { level = 19, anchor = "immunities", name = "Immunities", summary = "Ex: Gain immunity to paralysis and sleep effects." },
-  { level = 20, anchor = "breath_effect_20", name = "Breath Effect (6th)", summary = "Learn a 6th breath effect." },
+  { level = 3, name = "Breath Weapon 2d6", summary = "Breath weapon damage increases to 2d6; learns 2nd invocation.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 4, name = "Dragonkin", summary = "+4 competence bonus on Diplomacy checks made to influence dragons and dragonblood creatures.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "dragonkin" },
+  { level = 5, name = "Breath Weapon 3d6, Breath Effect", summary = "Breath weapon damage increases to 3d6; select a 5th-level breath effect.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "breath_effect_5" },
+  { level = 6, name = "Lesser Invocations, Damage Reduction 2/magic", summary = "Can learn lesser invocations; gains DR 2/magic and a bonus Draconic feat.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "damage_reduction" },
+  { level = 7, name = "Breath Weapon 4d6", summary = "Breath weapon damage increases to 4d6.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 8, name = "Scales +3", summary = "Scales natural armor bonus increases to +3.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 9, name = "Breath Weapon 5d6, Range Doubles", summary = "Breath weapon damage increases to 5d6; cone increases to 30 ft and line to 60 ft.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 10, name = "Breath Effect", summary = "Select a 10th-level breath effect.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "breath_effect_10" },
+  { level = 11, name = "Breath Weapon 6d6, Greater Invocations", summary = "Breath weapon damage increases to 6d6; can learn greater invocations.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 12, name = "Breath Effect", summary = "Select a 12th-level breath effect.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "breath_effect_12" },
+  { level = 13, name = "Breath Weapon 7d6, Scales +4", summary = "Breath weapon damage increases to 7d6; scales natural armor bonus increases to +4.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 15, name = "Breath Weapon 8d6, Breath Effect", summary = "Breath weapon damage increases to 8d6; select a 15th-level breath effect.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "breath_effect_15" },
+  { level = 16, name = "Dark Invocations, Damage Reduction 5/magic", summary = "Can learn dark invocations; DR improves to 5/magic.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 18, name = "Scales +5", summary = "Scales natural armor bonus increases to +5.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 19, name = "Breath Weapon 9d6, Immunities", summary = "Breath weapon damage increases to 9d6; gains immunity to paralysis and sleep.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "immunities" },
+  { level = 20, name = "Breath Effect", summary = "Select a 20th-level breath effect.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "breath_effect_20" },
 ]
 [classes.magic]
 proficiencies = [
@@ -76,15 +56,17 @@ proficiencies = [
 bonus_feats = [
   { level = 1, feat = "Dragontouched" },
 ]
+feature_values = [
+  { at_level = 1, name = "Breath Weapon", values = { damage_d6 = "if(CLASSLEVEL>=19,9,if(CLASSLEVEL>=17,8,if(CLASSLEVEL>=14,7,if(CLASSLEVEL>=12,6,if(CLASSLEVEL>=10,5,if(CLASSLEVEL>=7,4,if(CLASSLEVEL>=5,3,if(CLASSLEVEL>=3,2,1))))))))", reflex_dc = "10+floor(CLASSLEVEL/2)+CON", cone_feet = "if(CLASSLEVEL>=10,30,15)", line_feet = "if(CLASSLEVEL>=10,60,30)" } },
+  { at_level = 1, name = "Invocations", values = { known = "if(CLASSLEVEL>=18,8,if(CLASSLEVEL>=16,7,if(CLASSLEVEL>=13,6,if(CLASSLEVEL>=11,5,if(CLASSLEVEL>=8,4,if(CLASSLEVEL>=6,3,if(CLASSLEVEL>=3,2,1)))))))" } },
+  { at_level = 2, name = "Scales", values = { natural_armor = "if(CLASSLEVEL>=18,5,if(CLASSLEVEL>=13,4,if(CLASSLEVEL>=8,3,2)))" } },
+  { at_level = 6, name = "Damage Reduction", values = { dr_magic = "if(CLASSLEVEL>=16,5,2)" } },
+]
 [classes.magic.invocations]
 ability = "CHA"
-known_by_level = { "1" = 1, "2" = 1, "3" = 2, "4" = 2, "5" = 2, "6" = 3, "7" = 3, "8" = 4, "9" = 4, "10" = 4, "11" = 5, "12" = 5, "13" = 6, "14" = 6, "15" = 6, "16" = 7, "17" = 7, "18" = 8, "19" = 8, "20" = 8 }
-max_grade_by_level = { "1" = "least", "2" = "least", "3" = "least", "4" = "least", "5" = "least", "6" = "lesser", "7" = "lesser", "8" = "lesser", "9" = "lesser", "10" = "lesser", "11" = "greater", "12" = "greater", "13" = "greater", "14" = "greater", "15" = "greater", "16" = "dark", "17" = "dark", "18" = "dark", "19" = "dark", "20" = "dark" }
-breath_weapon_dice_by_level = { "1" = 1, "2" = 1, "3" = 2, "4" = 2, "5" = 3, "6" = 3, "7" = 4, "8" = 4, "9" = 5, "10" = 5, "11" = 6, "12" = 6, "13" = 7, "14" = 7, "15" = 8, "16" = 8, "17" = 9, "18" = 9, "19" = 9, "20" = 9 }
-
-# ==============================================================================
-# Dragon Magic — Chapter 2: Prestige Classes (7, pp. 30–57)
-# ==============================================================================
+known_by_level = { 1 = 1, 2 = 1, 3 = 2, 4 = 2, 5 = 2, 6 = 3, 7 = 3, 8 = 4, 9 = 4, 10 = 4, 11 = 5, 12 = 5, 13 = 6, 14 = 6, 15 = 6, 16 = 7, 17 = 7, 18 = 8, 19 = 8, 20 = 8 }
+max_grade_by_level = { 1 = "least", 2 = "least", 3 = "least", 4 = "least", 5 = "least", 6 = "lesser", 7 = "lesser", 8 = "lesser", 9 = "lesser", 10 = "lesser", 11 = "greater", 12 = "greater", 13 = "greater", 14 = "greater", 15 = "greater", 16 = "dark", 17 = "dark", 18 = "dark", 19 = "dark", 20 = "dark" }
+breath_weapon_dice_by_level = { 1 = 1, 2 = 1, 3 = 2, 4 = 2, 5 = 3, 6 = 3, 7 = 4, 8 = 4, 9 = 5, 10 = 5, 11 = 6, 12 = 6, 13 = 7, 14 = 7, 15 = 8, 16 = 8, 17 = 9, 18 = 9, 19 = 9, 20 = 9 }
 
 [[classes]]
 id = "Diamond Dragon"
@@ -455,24 +437,23 @@ fortitude = "poor"
 reflex = "poor"
 will = "good"
 skill_points = 2
-class_skills = [
-  "Concentration",
-  "TYPE.Craft",
-  "Decipher Script",
-  "TYPE.Knowledge",
-  "TYPE.Profession",
-  "Spellcraft",
-]
+class_skills = ["Concentration", "TYPE.Craft", "Decipher Script", "TYPE.Knowledge", "TYPE.Profession", "Spellcraft", "Speak Language"]
 page = 54
 requirements = [
   { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 9 }, { name = "Spellcraft", is_type = false, min_ranks = 9 }], min_count = 2 } },
-  { language = { names = ["Draconic"] } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "type", value = "Metamagic" }], excluded = [], min_count = 1 } },
-  { spell_type = { specs = [{ spell_type = "Arcane", min_level = 2 }], count = 1 } },
+  { spellcasting_level = { level = 1, scope = "arcane" } },
+]
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "WyrmWizardSpellResearchCount", expression = "floor((ClassLevel_wyrm_20wizard+2)/4)" }, source = { source = "dm_w10", rule_id = "35e:dm_w10:class:wyrm_wizard:wyrmwizardspellresearchcount", reason = "Dragon Magic p. 55" } },
+  { phase = "class", action = { action = "define_variable", name = "WyrmWizardKnowledgeOfTheWyrmBonus", expression = "ClassLevel_wyrm_20wizard" }, source = { source = "dm_w10", rule_id = "35e:dm_w10:class:wyrm_wizard:wyrmwizardknowledgeofthewyrmbonus", reason = "Dragon Magic p. 55" } },
+  { phase = "class", action = { action = "define_variable", name = "WyrmWizardDraconicSusurrusDCBonus", expression = "if(ClassLevel_wyrm_20wizard>=9,2,if(ClassLevel_wyrm_20wizard>=3,1,0))" }, source = { source = "dm_w10", rule_id = "35e:dm_w10:class:wyrm_wizard:wyrmwizarddraconicsusurrusdcbonus", reason = "Dragon Magic p. 55" } },
+  { phase = "class", action = { action = "define_variable", name = "WyrmWizardSurgeOfSorceryNoMaterialCost", expression = "if(ClassLevel_wyrm_20wizard>=10,1,0)" }, source = { source = "dm_w10", rule_id = "35e:dm_w10:class:wyrm_wizard:wyrmwizardsurgeofsorcerynomaterialcost", reason = "Dragon Magic p. 55" } },
 ]
 advancement = [
   { level = 1, scope = "arcane" },
   { level = 3, scope = "arcane" },
+  { level = 4, scope = "arcane" },
   { level = 5, scope = "arcane" },
   { level = 7, scope = "arcane" },
   { level = 8, scope = "arcane" },
@@ -480,22 +461,24 @@ advancement = [
   { level = 10, scope = "arcane" },
 ]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Gains no additional weapon, armor, or shield proficiencies." },
-  { level = 1, name = "Spellcasting", summary = "Advances spells per day, spells known (if applicable), and caster level in an existing arcane spellcasting class at levels 1, 3, 5, and 7–10 (7/10; no progression at 2nd, 4th, or 6th)." },
-  { level = 1, name = "Knowledge of the Wyrm", summary = "Ex: Spend 1 hour researching to add Wyrm Wizard level as an insight bonus on Knowledge (Arcana) checks for 8 hours (+2 extra if consulting a live dragon)." },
-  { level = 2, name = "Spell Research (1st)", summary = "Ex: Permanently add 1 spell from any class spell list (arcane or divine) up to your highest castable arcane level to your arcane class spell list/spellbook as an arcane spell." },
-  { level = 3, name = "Draconic Discovery (up to 2nd)", summary = "Ex: Pair 1 known arcane spell (<=2nd level) with 1 known metamagic feat (<=+4 slot cost); 1/day apply that metamagic feat to that spell with +0 slot increase and no casting-time increase." },
-  { level = 4, name = "Spell Research (2nd)", summary = "Ex: Permanently add a 2nd off-list spell up to your highest castable arcane level to your arcane spell list/spellbook." },
-  { level = 5, name = "Improved Knowledge of the Wyrm", summary = "Ex: Knowledge of the Wyrm insight bonus also applies to Spellcraft checks." },
-  { level = 6, name = "Spell Research (3rd) & Draconic Discovery (up to 4th)", summary = "Ex: Add a 3rd off-list spell via Spell Research, and pair a 2nd spell (<=4th level) + metamagic feat (<=+4) via Draconic Discovery (1/day free)." },
-  { level = 8, name = "Spell Research (4th)", summary = "Ex: Permanently add a 4th off-list spell up to your highest castable arcane level to your arcane spell list/spellbook." },
-  { level = 9, name = "Draconic Discovery (up to 6th)", summary = "Ex: Pair a 3rd spell (<=6th level) + metamagic feat (<=+4) via Draconic Discovery (1/day free)." },
-  { level = 10, name = "Spell Research (5th) & Sudden Cast", summary = "Ex: Add a 5th off-list spell via Spell Research; 1/day cast any prepared/known arcane spell up to 7th level as a swift action." },
+  { level = 1, name = "Wyrm Wizard 1: Wyrm Wizard Spell Research Count, Wyrm Wizard Knowledge Of The Wyrm Bonus, Wyrm Wizard Draconic Susurrus DCBonus, Wyrm Wizard Surge Of Sorcery No Material Cost / +1 arcane", summary = "Dragon Magic p. 55, level 1: WyrmWizardSpellResearchCount = floor((1+2)/4); WyrmWizardKnowledgeOfTheWyrmBonus = 1; WyrmWizardDraconicSusurrusDCBonus = if(1>=9,2,if(1>=3,1,0)); WyrmWizardSurgeOfSorceryNoMaterialCost = if(1>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Research counts do not automatically add off-list spells; draconic training, researched spell eligibility, susurrus targets and material-cost exceptions require explicit spell and campaign evidence." },
+  { level = 2, name = "Wyrm Wizard 2: Wyrm Wizard Spell Research Count, Wyrm Wizard Knowledge Of The Wyrm Bonus, Wyrm Wizard Draconic Susurrus DCBonus, Wyrm Wizard Surge Of Sorcery No Material Cost", summary = "Dragon Magic p. 55, level 2: WyrmWizardSpellResearchCount = floor((2+2)/4); WyrmWizardKnowledgeOfTheWyrmBonus = 2; WyrmWizardDraconicSusurrusDCBonus = if(2>=9,2,if(2>=3,1,0)); WyrmWizardSurgeOfSorceryNoMaterialCost = if(2>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Research counts do not automatically add off-list spells; draconic training, researched spell eligibility, susurrus targets and material-cost exceptions require explicit spell and campaign evidence." },
+  { level = 3, name = "Wyrm Wizard 3: Wyrm Wizard Spell Research Count, Wyrm Wizard Knowledge Of The Wyrm Bonus, Wyrm Wizard Draconic Susurrus DCBonus, Wyrm Wizard Surge Of Sorcery No Material Cost / +1 arcane", summary = "Dragon Magic p. 55, level 3: WyrmWizardSpellResearchCount = floor((3+2)/4); WyrmWizardKnowledgeOfTheWyrmBonus = 3; WyrmWizardDraconicSusurrusDCBonus = if(3>=9,2,if(3>=3,1,0)); WyrmWizardSurgeOfSorceryNoMaterialCost = if(3>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Research counts do not automatically add off-list spells; draconic training, researched spell eligibility, susurrus targets and material-cost exceptions require explicit spell and campaign evidence." },
+  { level = 4, name = "Wyrm Wizard 4: Wyrm Wizard Spell Research Count, Wyrm Wizard Knowledge Of The Wyrm Bonus, Wyrm Wizard Draconic Susurrus DCBonus, Wyrm Wizard Surge Of Sorcery No Material Cost / +1 arcane", summary = "Dragon Magic p. 55, level 4: WyrmWizardSpellResearchCount = floor((4+2)/4); WyrmWizardKnowledgeOfTheWyrmBonus = 4; WyrmWizardDraconicSusurrusDCBonus = if(4>=9,2,if(4>=3,1,0)); WyrmWizardSurgeOfSorceryNoMaterialCost = if(4>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Research counts do not automatically add off-list spells; draconic training, researched spell eligibility, susurrus targets and material-cost exceptions require explicit spell and campaign evidence." },
+  { level = 5, name = "Wyrm Wizard 5: Wyrm Wizard Spell Research Count, Wyrm Wizard Knowledge Of The Wyrm Bonus, Wyrm Wizard Draconic Susurrus DCBonus, Wyrm Wizard Surge Of Sorcery No Material Cost / +1 arcane", summary = "Dragon Magic p. 55, level 5: WyrmWizardSpellResearchCount = floor((5+2)/4); WyrmWizardKnowledgeOfTheWyrmBonus = 5; WyrmWizardDraconicSusurrusDCBonus = if(5>=9,2,if(5>=3,1,0)); WyrmWizardSurgeOfSorceryNoMaterialCost = if(5>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Research counts do not automatically add off-list spells; draconic training, researched spell eligibility, susurrus targets and material-cost exceptions require explicit spell and campaign evidence." },
+  { level = 6, name = "Wyrm Wizard 6: Wyrm Wizard Spell Research Count, Wyrm Wizard Knowledge Of The Wyrm Bonus, Wyrm Wizard Draconic Susurrus DCBonus, Wyrm Wizard Surge Of Sorcery No Material Cost", summary = "Dragon Magic p. 55, level 6: WyrmWizardSpellResearchCount = floor((6+2)/4); WyrmWizardKnowledgeOfTheWyrmBonus = 6; WyrmWizardDraconicSusurrusDCBonus = if(6>=9,2,if(6>=3,1,0)); WyrmWizardSurgeOfSorceryNoMaterialCost = if(6>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Research counts do not automatically add off-list spells; draconic training, researched spell eligibility, susurrus targets and material-cost exceptions require explicit spell and campaign evidence." },
+  { level = 7, name = "Wyrm Wizard 7: Wyrm Wizard Spell Research Count, Wyrm Wizard Knowledge Of The Wyrm Bonus, Wyrm Wizard Draconic Susurrus DCBonus, Wyrm Wizard Surge Of Sorcery No Material Cost / +1 arcane", summary = "Dragon Magic p. 55, level 7: WyrmWizardSpellResearchCount = floor((7+2)/4); WyrmWizardKnowledgeOfTheWyrmBonus = 7; WyrmWizardDraconicSusurrusDCBonus = if(7>=9,2,if(7>=3,1,0)); WyrmWizardSurgeOfSorceryNoMaterialCost = if(7>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Research counts do not automatically add off-list spells; draconic training, researched spell eligibility, susurrus targets and material-cost exceptions require explicit spell and campaign evidence." },
+  { level = 8, name = "Wyrm Wizard 8: Wyrm Wizard Spell Research Count, Wyrm Wizard Knowledge Of The Wyrm Bonus, Wyrm Wizard Draconic Susurrus DCBonus, Wyrm Wizard Surge Of Sorcery No Material Cost / +1 arcane", summary = "Dragon Magic p. 55, level 8: WyrmWizardSpellResearchCount = floor((8+2)/4); WyrmWizardKnowledgeOfTheWyrmBonus = 8; WyrmWizardDraconicSusurrusDCBonus = if(8>=9,2,if(8>=3,1,0)); WyrmWizardSurgeOfSorceryNoMaterialCost = if(8>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Research counts do not automatically add off-list spells; draconic training, researched spell eligibility, susurrus targets and material-cost exceptions require explicit spell and campaign evidence." },
+  { level = 9, name = "Wyrm Wizard 9: Wyrm Wizard Spell Research Count, Wyrm Wizard Knowledge Of The Wyrm Bonus, Wyrm Wizard Draconic Susurrus DCBonus, Wyrm Wizard Surge Of Sorcery No Material Cost / +1 arcane", summary = "Dragon Magic p. 55, level 9: WyrmWizardSpellResearchCount = floor((9+2)/4); WyrmWizardKnowledgeOfTheWyrmBonus = 9; WyrmWizardDraconicSusurrusDCBonus = if(9>=9,2,if(9>=3,1,0)); WyrmWizardSurgeOfSorceryNoMaterialCost = if(9>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Research counts do not automatically add off-list spells; draconic training, researched spell eligibility, susurrus targets and material-cost exceptions require explicit spell and campaign evidence." },
+  { level = 10, name = "Wyrm Wizard 10: Wyrm Wizard Spell Research Count, Wyrm Wizard Knowledge Of The Wyrm Bonus, Wyrm Wizard Draconic Susurrus DCBonus, Wyrm Wizard Surge Of Sorcery No Material Cost / +1 arcane", summary = "Dragon Magic p. 55, level 10: WyrmWizardSpellResearchCount = floor((10+2)/4); WyrmWizardKnowledgeOfTheWyrmBonus = 10; WyrmWizardDraconicSusurrusDCBonus = if(10>=9,2,if(10>=3,1,0)); WyrmWizardSurgeOfSorceryNoMaterialCost = if(10>=10,1,0).", qualification = "partial", execution = "partial", note = "Boundary: Research counts do not automatically add off-list spells; draconic training, researched spell eligibility, susurrus targets and material-cost exceptions require explicit spell and campaign evidence." },
 ]
-
-# ==============================================================================
-# Dragon Magic — Chapter 1: Alternative Class Features (pp. 11–14)
-# ==============================================================================
+[classes.magic]
+feature_values = [
+  { at_level = 1, name = "WyrmWizardSpellResearchCount", values = { value = "floor((CLASSLEVEL+2)/4)" } },
+  { at_level = 1, name = "WyrmWizardKnowledgeOfTheWyrmBonus", values = { value = "CLASSLEVEL" } },
+  { at_level = 1, name = "WyrmWizardDraconicSusurrusDCBonus", values = { value = "if(CLASSLEVEL>=9,2,if(CLASSLEVEL>=3,1,0))" } },
+  { at_level = 1, name = "WyrmWizardSurgeOfSorceryNoMaterialCost", values = { value = "if(CLASSLEVEL>=10,1,0)" } },
+]
 
 [[variants]]
 id = "dm:acf:druid_aspect_of_the_dragon"

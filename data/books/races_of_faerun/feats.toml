@@ -385,12 +385,12 @@ page = 168
 id = "Southern Magician"
 name = "Southern Magician"
 feat_types = ["General"]
+summary = "Req: Mulan Human, 2nd-level spells. 1/day per 2 caster levels, cast an arcane spell as a divine spell (ignoring armor ASF) or a divine spell as an arcane spell; non-Southern Magicians take -4 on counterspell/dispel checks against it."
+page = 168
 requirements = [
   { race_matches = { specs = [{ kind = "name", value = "Human" }], min_count = 1 } },
   { spell_type = { specs = [{ spell_type = "Arcane", min_level = 2 }, { spell_type = "Divine", min_level = 2 }], count = 1 } },
 ]
-summary = "Req: Mulan Human, 2nd-level spells. 1/day per 2 caster levels, cast an arcane spell as a divine spell (ignoring armor ASF) or a divine spell as an arcane spell; non-Southern Magicians take -4 on counterspell/dispel checks against it."
-page = 168
 
 [[feats]]
 id = "Spell-Like Ability Focus"

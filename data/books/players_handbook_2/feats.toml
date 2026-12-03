@@ -121,12 +121,12 @@ id = "Arcane Thesis"
 name = "Arcane Thesis"
 feat_types = ["General"]
 repeatable = true
+summary = "Choose 1 arcane spell you can cast: +2 CL on that spell, and each metamagic feat (except Heighten Spell) applied to it costs -1 spell slot level (Errata 2006-06: min +0 adjustment per feat; cannot reduce slot below original spell level; repeatable for other spells)."
+page = 74
 requirements = [
   { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 9 }], min_count = 1 } },
   { spell_type = { specs = [{ spell_type = "Arcane", min_level = 1 }], count = 1 } },
 ]
-summary = "Choose 1 arcane spell you can cast: +2 CL on that spell, and each metamagic feat (except Heighten Spell) applied to it costs -1 spell slot level (Errata 2006-06: min +0 adjustment per feat; cannot reduce slot below original spell level; repeatable for other spells)."
-page = 74
 
 [[feats]]
 id = "Arcane Toughness"
@@ -257,17 +257,14 @@ page = 77
 id = "Companion Spellbond"
 name = "Companion Spellbond"
 feat_types = ["General"]
-requirements = [
-  { any = [
-    { special_ability = { prefixes = ["Animal Companion"], min_count = 1 } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Druid", min_level = 1 } }, { kind = "class", value = { class_id = "Ranger", min_level = 4 } }], min_count = 1 } },
-  ] },
-]
-effects = [
-  { phase = "feat", action = { action = "define_variable", name = "CompanionSpellbondRangeFeet", expression = "30" }, source = { source = "PHB II p.77", reason = "Companion Spellbond" } },
-]
 summary = "Share spells with your animal companion out to 30 ft. (instead of 5 ft.), and cast touch spells on your companion at Close range (25 ft. + 5 ft./2 levels)."
 page = 77
+requirements = [
+  { any = [{ special_ability = { prefixes = ["Animal Companion"], min_count = 1 } }, { class_requirement = { specs = [{ kind = "class", value = { class_id = "Druid", min_level = 1 } }, { kind = "class", value = { class_id = "Ranger", min_level = 4 } }], min_count = 1 } }] },
+]
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "CompanionSpellbondRangeFeet", expression = "30" }, source = { source = "phb2_w8", rule_id = "35e:phb2_w8:feat:companion_spellbond:companionspellbondrangefeet", reason = "Player's Handbook II p. 77" } },
+]
 
 [[feats]]
 id = "Crossbow Sniper"
@@ -362,13 +359,12 @@ id = "Elven Spell Lore"
 name = "Elven Spell Lore"
 feat_types = ["General"]
 repeatable = true
-requirements = [
-  { race_matches = { specs = [{ kind = "name", value = "Elf" }, { kind = "subtype", value = "Elf" }], min_count = 1 } },
-  { stat = { stat = "INT", min = 17 } },
-  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 12 }], min_count = 1 } },
-]
 summary = "+2 on caster level checks with dispel magic and greater dispel magic (non-stacking); choose 1 spellbook spell and alter its energy damage type to any other energy type (acid, cold, electricity, fire, or sonic; Errata 2006-06) upon preparation (repeatable for additional spells)."
 page = 78
+requirements = [
+  { stat = { stat = "INT", min = 17 } },
+  { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 9 }], min_count = 1 } },
+]
 
 [[feats]]
 id = "Fade into Violence"
@@ -384,18 +380,18 @@ page = 79
 id = "Fiery Fist"
 name = "Fiery Fist"
 feat_types = ["General", "Fighter"]
+summary = "+1 daily use of Stunning Fist; swift action expends 1 Stunning Fist use to add +1d6 fire damage to all unarmed strikes until end of turn (Monk may select at 2nd level with Stunning Fist without meeting other prerequisites)."
+page = 79
 requirements = [
   { stat = { stat = "DEX", min = 13 } },
   { stat = { stat = "WIS", min = 13 } },
+  { total_bab = { min = 8 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Improved Unarmed Strike" }], excluded = [], min_count = 1 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Stunning Fist" }], excluded = [], min_count = 1 } },
-  { total_bab = { min = 8 } },
 ]
 effects = [
-  { phase = "feat", action = { action = "define_variable", name = "FieryFistFireDamageDice", expression = "1" }, source = { source = "PHB II p.79", reason = "Fiery Fist" } },
+  { phase = "feat", action = { action = "define_variable", name = "FieryFistFireDamageDice", expression = "1" }, source = { source = "ph2_w11", rule_id = "35e:ph2_w11:feat:fiery_fist:fieryfistfiredamagedice", reason = "Player's Handbook II p. 79" } },
 ]
-summary = "+1 daily use of Stunning Fist; swift action expends 1 Stunning Fist use to add +1d6 fire damage to all unarmed strikes until end of turn (Monk may select at 2nd level with Stunning Fist without meeting other prerequisites)."
-page = 79
 
 [[feats]]
 id = "Fiery Ki Defense"
@@ -477,19 +473,19 @@ page = 80
 id = "Ki Blast"
 name = "Ki Blast"
 feat_types = ["General", "Fighter"]
+summary = "+1 daily use of Stunning Fist; move action expends 2 Stunning Fist uses to form a ki orb, thrown before end of turn as a 60-ft. std-action ranged touch attack for 3d6 + Wis mod force damage (Errata 2006-06: Monk 6th bonus feat eligible with Stunning Fist and Fiery Fist)."
+page = 80
 requirements = [
   { stat = { stat = "DEX", min = 13 } },
   { stat = { stat = "WIS", min = 13 } },
+  { total_bab = { min = 9 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Fiery Fist" }], excluded = [], min_count = 1 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Improved Unarmed Strike" }], excluded = [], min_count = 1 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Stunning Fist" }], excluded = [], min_count = 1 } },
-  { total_bab = { min = 8 } },
 ]
 effects = [
-  { phase = "feat", action = { action = "define_variable", name = "KiBlastForceOrbDice", expression = "3" }, source = { source = "PHB II p.80", reason = "Ki Blast" } },
+  { phase = "feat", action = { action = "define_variable", name = "KiBlastForceOrbDice", expression = "3" }, source = { source = "ph2_w11", rule_id = "35e:ph2_w11:feat:ki_blast:kiblastforceorbdice", reason = "Player's Handbook II p. 80" } },
 ]
-summary = "+1 daily use of Stunning Fist; move action expends 2 Stunning Fist uses to form a ki orb, thrown before end of turn as a 60-ft. std-action ranged touch attack for 3d6 + Wis mod force damage (Errata 2006-06: Monk 6th bonus feat eligible with Stunning Fist and Fiery Fist)."
-page = 80
 
 [[feats]]
 id = "Leap of the Heavens"
@@ -627,12 +623,12 @@ page = 82
 id = "Robilar's Gambit"
 name = "Robilar's Gambit"
 feat_types = ["General", "Fighter"]
-requirements = [
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Combat Reflexes" }], excluded = [], min_count = 1 } },
-  { total_bab = { min = 12 } },
-]
 summary = "Adopt stance at start of your turn: foes attacking you in melee gain +4 on attack and damage rolls against you, but each melee swing provokes an AoO from you (resolved after their attack)."
 page = 82
+requirements = [
+  { total_bab = { min = 12 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Combat Reflexes" }], excluded = [], min_count = 1 } },
+]
 
 [[feats]]
 id = "Shield Sling"
@@ -743,11 +739,11 @@ page = 83
 id = "Steadfast Determination"
 name = "Steadfast Determination"
 feat_types = ["General", "Fighter"]
+summary = "Use Constitution modifier instead of Wisdom modifier on Will saves, and natural 1s on Fortitude saves are no longer automatic failures."
+page = 83
 requirements = [
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Endurance" }], excluded = [], min_count = 1 } },
 ]
-summary = "Use Constitution modifier instead of Wisdom modifier on Will saves, and natural 1s on Fortitude saves are no longer automatic failures."
-page = 83
 
 [[feats]]
 id = "Telling Blow"
@@ -799,16 +795,16 @@ page = 84
 id = "Two-Weapon Rend"
 name = "Two-Weapon Rend"
 feat_types = ["General", "Fighter"]
-requirements = [
-  { stat = { stat = "DEX", min = 15 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Two-Weapon Fighting" }], excluded = [], min_count = 1 } },
-  { total_bab = { min = 11 } },
-]
-effects = [
-  { phase = "feat", action = { action = "define_variable", name = "TwoWeaponRendActive", expression = "1" }, source = { source = "PHB II p.84", reason = "Two-Weapon Rend" } },
-]
 summary = "Hitting the same opponent with both primary and off-hand weapons in 1 round deals 1d6 + 1.5x Str bonus rend damage (1/round per target, off-hand damage type; Two-Weapon Ranger may choose at 11th level)."
 page = 84
+requirements = [
+  { stat = { stat = "DEX", min = 15 } },
+  { total_bab = { min = 11 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Two-Weapon Fighting" }], excluded = [], min_count = 1 } },
+]
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "TwoWeaponRendActive", expression = "1" }, source = { source = "phb2_w8", rule_id = "35e:phb2_w8:feat:two-weapon_rend:twoweaponrendactive", reason = "Player's Handbook II p. 84" } },
+]
 
 [[feats]]
 id = "Vatic Gaze"
@@ -1233,13 +1229,13 @@ page = 91
 [[feats]]
 id = "Flash Frost Spell"
 name = "Flash Frost Spell"
-feat_types = ["Metamagic", "Wizard"]
-metamagic_cost = { slot_increase = 1, casting_only = false }
-effects = [
-  { phase = "feat", action = { action = "define_variable", name = "FlashFrostBonusDamagePerLevel", expression = "2" }, source = { source = "PHB II p.91", reason = "Flash Frost Spell" } },
-]
+feat_types = ["Metamagic", "Wizard", "General"]
 summary = "Cold-descriptor area spells only (+1 spell slot level): deals +2 cold damage per spell level and coats area in ice for 1 round (Balance DC 10 to move, DC 20 to run/charge, or fall prone)."
 page = 91
+metamagic_cost = { slot_increase = 1, casting_only = false }
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "FlashFrostBonusDamagePerLevel", expression = "2" }, source = { source = "phb2_w8", rule_id = "35e:phb2_w8:feat:flash_frost_spell:flashfrostbonusdamageperlevel", reason = "Player's Handbook II p. 79" } },
+]
 
 [[feats]]
 id = "Imbued Summoning"

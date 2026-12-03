@@ -328,10 +328,9 @@ name = "Protection from Energy"
 school = "Abjuration"
 class_levels = { Ranger = 2, Cleric = 3, Druid = 3, Sorcerer = 3, Wizard = 3 }
 domains = ["Luck", "Protection"]
-is_psionic = false
 summary = "Grants temporary immunity to one chosen energy type (acid, cold, electricity, fire, or sonic), absorbing up to 12 points/caster level (maximum 120) before discharging."
 page = 266
-profile = { casting_time = "standard", spellguard_defensive = true, touch_uses = "1", hit_point_damage = false, verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, variable_numeric_effect = false, range = "touch", duration = "10 minutes/level or until discharged", instantaneous = false, discharged = true, harmless_or_willing = true, targets_creatures = true, defense = { save = "fortitude", on_save = "negates", harmless = true, spell_resistance = true }, targeting = { living_only = false, allied_only = false, creature_types = [], choices = ["acid", "cold", "electricity", "fire", "sonic"] } }
+profile = { casting_time = "standard", spellguard_defensive = true, touch_uses = "1", hit_point_damage = false, verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, variable_numeric_effect = false, range = "touch", duration = "10 minutes/level or until discharged", instantaneous = false, discharged = true, harmless_or_willing = true, targets_creatures = true, defense = { save = "fortitude", on_save = "negates", harmless = true, spell_resistance = true }, targeting = { living_only = false, allied_only = false, creature_types = [], choices = ["acid", "cold", "electricity", "fire", "sonic"], requires_willing = false } }
 
 [[spells]]
 id = "Protection from Evil"
@@ -340,10 +339,9 @@ school = "Abjuration"
 descriptors = ["Good"]
 class_levels = { Cleric = 1, Paladin = 1, Sorcerer = 1, Wizard = 1 }
 domains = ["Good"]
-is_psionic = false
 summary = "Grants +2 deflection bonus to AC and +2 resistance bonus on saves against evil creatures, suppresses mental control/possession, and hedges out nongood summoned creatures."
 page = 266
-profile = { casting_time = "standard", spellguard_defensive = true, touch_uses = "1", hit_point_damage = false, verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, variable_numeric_effect = false, range = "touch", duration = "1 minute/level (D)", instantaneous = false, discharged = false, harmless_or_willing = true, targets_creatures = true, defense = { save = "will", on_save = "negates", harmless = true, spell_resistance = false } }
+profile = { casting_time = "standard", spellguard_defensive = true, touch_uses = "1", hit_point_damage = false, verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, variable_numeric_effect = false, range = "touch", duration = "1 minute/level", instantaneous = false, discharged = false, harmless_or_willing = true, targets_creatures = true, defense = { save = "will", on_save = "negates", harmless = true, spell_resistance = false }, targeting = { living_only = false, allied_only = false, creature_types = [], choices = [], requires_willing = false } }
 
 [[spells]]
 id = "Protection from Good"
@@ -480,7 +478,6 @@ id = "Ray of Enfeeblement"
 name = "Ray of Enfeeblement"
 school = "Necromancy"
 class_levels = { Sorcerer = 1, Wizard = 1 }
-is_psionic = false
 summary = "Ranged touch attack ray inflicts a 1d6 + 1 per 2 caster levels (max +5) Strength penalty (minimum Strength 1, nonstacking, no saving throw)."
 page = 269
 profile = { casting_time = "standard", ranged_touch = true, impact = { kind = "ray_strength_penalty", seconds = "CASTERLEVEL*60" }, hit_point_damage = false, verbal = true, somatic = true, material_or_focus = false, material_cost_gp = 0, xp_cost = 0, variable_numeric_effect = true, range = "close", duration = "1 minute/level", instantaneous = false, discharged = false, targets_creatures = true, defense = { save = "none", on_save = "none", harmless = false, spell_resistance = true } }
@@ -501,7 +498,6 @@ name = "Ray of Frost"
 school = "Evocation"
 descriptors = ["Cold"]
 class_levels = { Sorcerer = 0, Wizard = 0 }
-is_psionic = false
 summary = "Ranged touch attack ray deals 1d3 cold damage (no saving throw)."
 page = 269
 profile = { casting_time = "standard", ranged_touch = true, energy = "cold", damage_kind = { kind = "energy", energy = "cold" }, damage = { dice = "1", die_sides = 3, flat = "0", packets = "1", area = false }, hit_point_damage = true, verbal = true, somatic = true, material_or_focus = false, material_cost_gp = 0, xp_cost = 0, variable_numeric_effect = true, range = "close", duration = "Instantaneous", instantaneous = true, discharged = false, targets_creatures = true, affects_objects = true, defense = { save = "none", on_save = "none", harmless = false, spell_resistance = true } }
@@ -531,10 +527,9 @@ id = "Reduce Person"
 name = "Reduce Person"
 school = "Transmutation"
 class_levels = { Sorcerer = 1, Wizard = 1 }
-is_psionic = false
 summary = "Halves one humanoid's dimensions (-1 size category: +2 size Dex, -2 size Str min 1, +1 size attack/AC, smaller weapon damage); counters and dispels Enlarge Person."
 page = 269
-profile = { casting_time = "full_round", hit_point_damage = false, verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, variable_numeric_effect = false, range = "close", duration = "1 minute/level (D)", instantaneous = false, discharged = false, harmless_or_willing = false, targets_creatures = true, defense = { save = "fortitude", on_save = "negates", harmless = false, spell_resistance = true }, targeting = { living_only = false, requires_willing = false, allied_only = false, creature_types = ["humanoid"], choices = [] } }
+profile = { casting_time = "full_round", hit_point_damage = false, verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, variable_numeric_effect = false, range = "close", duration = "1 minute/level", instantaneous = false, discharged = false, harmless_or_willing = false, targets_creatures = true, defense = { save = "fortitude", on_save = "negates", harmless = false, spell_resistance = true }, targeting = { living_only = false, allied_only = false, creature_types = ["humanoid"], choices = [], requires_willing = false } }
 
 [[spells]]
 id = "Refuge"
@@ -585,10 +580,9 @@ id = "Remove Curse"
 name = "Remove Curse"
 school = "Abjuration"
 class_levels = { Bard = 3, Cleric = 3, Paladin = 3, Sorcerer = 4, Wizard = 4 }
-is_psionic = false
 summary = "Instantaneously removes all curses from a creature or object (enabling removal of cursed items) and counters and dispels Bestow Curse."
 page = 270
-profile = { casting_time = "standard", touch_uses = "1", impact = { kind = "remove_curse" }, hit_point_damage = false, verbal = true, somatic = true, material_or_focus = false, material_cost_gp = 0, xp_cost = 0, variable_numeric_effect = false, range = "touch", duration = "Instantaneous", instantaneous = true, discharged = false, harmless_or_willing = true, targets_creatures = true, affects_objects = true, defense = { save = "will", on_save = "negates", harmless = true, spell_resistance = true } }
+profile = { casting_time = "standard", touch_uses = "1", impact = { kind = "remove_curse" }, hit_point_damage = false, verbal = true, somatic = true, material_or_focus = false, material_cost_gp = 0, xp_cost = 0, variable_numeric_effect = false, range = "touch", duration = "Instantaneous", instantaneous = true, discharged = false, harmless_or_willing = true, targets_creatures = true, affects_objects = true, defense = { save = "will", on_save = "negates", harmless = true, spell_resistance = true }, targeting = { living_only = false, allied_only = false, creature_types = [], choices = [] } }
 
 [[spells]]
 id = "Remove Disease"
@@ -724,10 +718,9 @@ name = "Righteous Might"
 school = "Transmutation"
 class_levels = { Cleric = 5 }
 domains = ["Strength"]
-is_psionic = false
 summary = "Errata 2006-02: Size increases one category (+4 size Str, +2 size Con, +2 natural armor enhancement, DR 3/evil or 3/good, increasing to 6 at CL 12 and 9 at CL 15)."
 page = 273
-profile = { casting_time = "standard", spellguard_defensive = true, hit_point_damage = false, verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, variable_numeric_effect = false, range = "personal", duration = "1 round/level (D)", instantaneous = false, discharged = false, harmless_or_willing = true, targets_creatures = true, defense = { save = "none", on_save = "none", harmless = true, spell_resistance = false } }
+profile = { casting_time = "standard", spellguard_defensive = true, hit_point_damage = false, verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, variable_numeric_effect = false, range = "personal", duration = "1 round/level", instantaneous = false, discharged = false, harmless_or_willing = true, targets_creatures = true, defense = { save = "none", on_save = "none", harmless = true, spell_resistance = false }, targeting = { living_only = false, allied_only = false, creature_types = [], choices = [], requires_willing = false } }
 
 [[spells]]
 id = "Rope Trick"

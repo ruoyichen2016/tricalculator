@@ -17,12 +17,15 @@ format = "gladius.module"
 id = "Able Sniper"
 name = "Able Sniper"
 feat_types = ["General"]
+summary = "Gain +2 bonus on ranged weapon attack rolls against flat-footed targets at least 30 ft. away, plus +4 bonus on Hide checks made to re-hide after sniping."
+page = 148
 requirements = [
   { stat = { stat = "DEX", min = 13 } },
   { skill_ranks = { specs = [{ name = "Hide", is_type = false, min_ranks = 5 }], min_count = 1 } },
 ]
-summary = "Gain +2 bonus on ranged weapon attack rolls against flat-footed targets at least 30 ft. away, plus +4 bonus on Hide checks made to re-hide after sniping."
-page = 148
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "AbleSniperHideAfterSnipingBonus", expression = "4" }, source = { source = "rotW_w10", rule_id = "35e:rotW_w10:feat:able_sniper:ablesniperhideaftersnipingbonus", reason = "Races of the Wild p. 148" } },
+]
 
 [[feats]]
 id = "Aerial Reflexes"
@@ -284,12 +287,15 @@ page = 152
 id = "Underfoot Combat"
 name = "Underfoot Combat"
 feat_types = ["General"]
-requirements = [
-  { size_at_most = { size = "S" } },
-  { skill_ranks = { specs = [{ name = "Tumble", is_type = false, min_ranks = 10 }], min_count = 1 } },
-]
 summary = "Move into or through squares occupied by foes >=2 size categories larger without provoking AoOs, and gain +4 soft-cover AC against all attacks (including that foe's) while sharing its space."
 page = 152
+requirements = [
+  { skill_ranks = { specs = [{ name = "Tumble", is_type = false, min_ranks = 10 }], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Dodge" }], excluded = [], min_count = 1 } },
+]
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "UnderfootCombatSoftCoverACBonus", expression = "4" }, source = { source = "rotw_w12", rule_id = "35e:rotw_w12:feat:underfoot_combat:underfootcombatsoftcoveracbonus", reason = "Races of the Wild p. 152" } },
+]
 
 [[feats]]
 id = "Yondalla's Sense"
@@ -308,14 +314,17 @@ page = 152
 [[feats]]
 id = "Confound the Big Folk"
 name = "Confound the Big Folk"
-feat_types = ["Tactical"]
-requirements = [
-  { size_at_most = { size = "S" } },
-  { skill_ranks = { specs = [{ name = "Tumble", is_type = false, min_ranks = 10 }], min_count = 1 } },
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Underfoot Combat" }], excluded = [], min_count = 1 } },
-]
+feat_types = ["Tactical", "General"]
 summary = "Unlocks 3 maneuvers in a >=2-sizes-larger foe's square on the round after entry: Knee Striker (foe is flat-footed vs. your attacks, +4 crit confirmation), Underfoot Defense (fighting defensively/total defense/Combat Expertise gives incoming outside attacks a 50% chance to hit the big foe instead), and Unsteady Footing (1 std AoO-free Str/Dex trip denying foe's size bonus and counter-trip)."
 page = 153
+requirements = [
+  { skill_ranks = { specs = [{ name = "Tumble", is_type = false, min_ranks = 10 }], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Dodge" }], excluded = [], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Underfoot Combat" }], excluded = [], min_count = 1 } },
+]
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "ConfoundTheBigFolkKneeStrikerActive", expression = "1" }, source = { source = "rotw_w12", rule_id = "35e:rotw_w12:feat:confound_the_big_folk:confoundthebigfolkkneestrikeractive", reason = "Races of the Wild p. 153" } },
+]
 
 [[feats]]
 id = "Winged Warrior"
@@ -343,10 +352,11 @@ page = 153
 [[feats]]
 id = "Woodland Archer"
 name = "Woodland Archer"
-feat_types = ["Tactical", "Fighter"]
+feat_types = ["Tactical", "Fighter", "General"]
+summary = "Unlocks 3 archery maneuvers (Fighter bonus feat): Adjust for Range (missing a foe with a projectile grants +4 on subsequent shots against that foe this round), Pierce the Foliage (hitting a foe through concealment ignores concealment miss chance against that foe next round), and Moving Sniper (after a successful sniping hit + Hide, shoot + take a single move + Hide each subsequent undetected round)."
+page = 154
 requirements = [
   { total_bab = { min = 6 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Point Blank Shot" }], excluded = [], min_count = 1 } },
 ]
-summary = "Unlocks 3 archery maneuvers (Fighter bonus feat): Adjust for Range (missing a foe with a projectile grants +4 on subsequent shots against that foe this round), Pierce the Foliage (hitting a foe through concealment ignores concealment miss chance against that foe next round), and Moving Sniper (after a successful sniping hit + Hide, shoot + take a single move + Hide each subsequent undetected round)."
-page = 154
+

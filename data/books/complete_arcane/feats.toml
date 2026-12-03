@@ -72,11 +72,11 @@ page = 77
 id = "Extra Edge"
 name = "Extra Edge"
 feat_types = ["General"]
+summary = "Increase Warmage Edge bonus damage by +1 + 1 per 4 Warmage levels (+2 at 4th, +3 at 8th, +4 at 12th, +5 at 16th, +6 at 20th)."
+page = 79
 requirements = [
   { class_requirement = { specs = [{ kind = "class", value = { class_id = "Warmage", min_level = 4 } }], min_count = 1 } },
 ]
-summary = "Increase Warmage Edge bonus damage by +1 + 1 per 4 Warmage levels (+2 at 4th, +3 at 8th, +4 at 12th, +5 at 16th, +6 at 20th)."
-page = 79
 
 [[feats]]
 id = "Extra Invocation"
@@ -116,22 +116,22 @@ id = "Extra Spell Secret"
 name = "Extra Spell Secret"
 feat_types = ["General"]
 repeatable = true
+summary = "Gain one additional permanent Wu Jen Spell Secret (Enlarge, Extend, Still, or Silent at +0 slot on one known Wu Jen spell) and adopt one additional personal taboo."
+page = 80
 requirements = [
   { class_requirement = { specs = [{ kind = "class", value = { class_id = "Wu Jen", min_level = 3 } }], min_count = 1 } },
   { spell_type = { specs = [{ spell_type = "Arcane", min_level = 2 }, { spell_type = "Divine", min_level = 2 }], count = 1 } },
 ]
-summary = "Gain one additional permanent Wu Jen Spell Secret (Enlarge, Extend, Still, or Silent at +0 slot on one known Wu Jen spell) and adopt one additional personal taboo."
-page = 80
 
 [[feats]]
 id = "Guardian Spirit"
 name = "Guardian Spirit"
 feat_types = ["General"]
+summary = "Gain a second daily Watchful Spirit reroll, and expend Watchful Spirit uses to reroll saving throws as well as initiative checks (keeping the better roll)."
+page = 80
 requirements = [
   { class_requirement = { specs = [{ kind = "class", value = { class_id = "Wu Jen", min_level = 1 } }], min_count = 1 } },
 ]
-summary = "Gain a second daily Watchful Spirit reroll, and expend Watchful Spirit uses to reroll saving throws as well as initiative checks (keeping the better roll)."
-page = 80
 
 [[feats]]
 id = "Heighten Spell-Like Ability"
@@ -428,14 +428,17 @@ page = 75
 [[feats]]
 id = "Born of the Three Thunders"
 name = "Born of the Three Thunders"
-feat_types = ["Metamagic", "Wizard"]
+feat_types = ["Metamagic", "Wizard", "General"]
+summary = "Damaging [Electricity] or [Sonic] spell (+0 slot) deals half electricity and half sonic damage, stuns damaged foes 1 round (Fort negates) + knocks stunned foes prone (Reflex negates), and dazes caster 1 round."
+page = 76
 metamagic_cost = { slot_increase = 0, casting_only = false }
 requirements = [
   { skill_ranks = { specs = [{ name = "Knowledge (Nature)", is_type = false, min_ranks = 4 }], min_count = 1 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Energy Substitution" }], excluded = [], min_count = 1 } },
 ]
-summary = "Damaging [Electricity] or [Sonic] spell (+0 slot) deals half electricity and half sonic damage, stuns damaged foes 1 round (Fort negates) + knocks stunned foes prone (Reflex negates), and dazes caster 1 round."
-page = 76
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "BornOfTheThreeThundersSonicElectricityActive", expression = "1" }, source = { source = "ca_w9", rule_id = "35e:ca_w9:feat:born_of_the_three_thunders:bornofthethreethunderssonicelectricityactive", reason = "Complete Arcane p. 76" } },
+]
 
 [[feats]]
 id = "Chain Spell"
@@ -452,12 +455,12 @@ page = 76
 id = "Cooperative Spell"
 name = "Cooperative Spell"
 feat_types = ["Metamagic", "Wizard"]
+summary = "Two or more adjacent casters with Cooperative Spell simultaneously cast the same spell (+0 slot), increasing save DC by +2 (+1 per extra caster) and SR check by +1 (+1 per extra caster)."
+page = 76
 metamagic_cost = { slot_increase = 0, casting_only = false }
 requirements = [
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "type", value = "Metamagic" }], excluded = [], min_count = 1 } },
 ]
-summary = "Two or more adjacent casters with Cooperative Spell simultaneously cast the same spell (+0 slot), increasing save DC by +2 (+1 per extra caster) and SR check by +1 (+1 per extra caster)."
-page = 76
 
 [[feats]]
 id = "Delay Spell"
@@ -475,13 +478,14 @@ id = "Energy Admixture"
 name = "Energy Admixture"
 feat_types = ["Metamagic", "Wizard"]
 repeatable = true
+summary = "Add an equal dice packet of your chosen Energy Substitution energy type (acid, cold, electricity, or fire) onto any energy-damage spell (+4 spell slot levels)."
+page = 78
 metamagic_cost = { slot_increase = 4, casting_only = false }
 requirements = [
   { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 5 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Spellcraft", is_type = false, min_ranks = 5 }], min_count = 1 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Energy Substitution" }], excluded = [], min_count = 1 } },
 ]
-summary = "Add an equal dice packet of your chosen Energy Substitution energy type (acid, cold, electricity, or fire) onto any energy-damage spell (+4 spell slot levels)."
-page = 78
 
 [[feats]]
 id = "Energy Substitution"
@@ -545,13 +549,13 @@ page = 81
 id = "Persistent Spell"
 name = "Persistent Spell"
 feat_types = ["Metamagic", "Wizard"]
+summary = "Personal or fixed-range non-instantaneous, non-discharged spell lasts 24 hours (+6 spell slot levels)."
+page = 81
 spell_rule = "persistent"
 metamagic_cost = { slot_increase = 6, casting_only = false }
 requirements = [
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Extend Spell" }], excluded = [], min_count = 1 } },
 ]
-summary = "Personal or fixed-range non-instantaneous, non-discharged spell lasts 24 hours (+6 spell slot levels)."
-page = 81
 
 [[feats]]
 id = "Repeat Spell"
@@ -568,13 +572,13 @@ page = 82
 id = "Sanctum Spell"
 name = "Sanctum Spell"
 feat_types = ["Metamagic", "Wizard"]
+summary = "Spell (+0 slot) has +1 effective spell level when cast inside your designated 10-ft./level sanctum, or -1 effective spell level when cast outside it."
+page = 82
 spell_rule = "sanctum"
 metamagic_cost = { slot_increase = 0, casting_only = false }
 requirements = [
-  { ability_requirement = { category = "FEAT", wanted = [{ kind = "type", value = "Metamagic" }], excluded = [], min_count = 1 } },
+  { ability_requirement = { category = "FEAT", excluded = [], min_count = 1, wanted = [{ kind = "type", value = "Metamagic" }] } },
 ]
-summary = "Spell (+0 slot) has +1 effective spell level when cast inside your designated 10-ft./level sanctum, or -1 effective spell level when cast outside it."
-page = 82
 
 [[feats]]
 id = "Sculpt Spell"
@@ -591,85 +595,85 @@ page = 83
 id = "Split Ray"
 name = "Split Ray"
 feat_types = ["Metamagic", "Wizard"]
+summary = "Any ray spell fires one additional ray (+2 spell slot levels; all rays target creatures within 30 ft. of each other)."
+page = 83
 metamagic_cost = { slot_increase = 2, casting_only = false }
 requirements = [
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "type", value = "Metamagic" }], excluded = [], min_count = 1 } },
 ]
-summary = "Any ray spell fires one additional ray (+2 spell slot levels; all rays target creatures within 30 ft. of each other)."
-page = 83
 
 [[feats]]
 id = "Sudden Empower"
 name = "Sudden Empower"
 feat_types = ["Metamagic", "Wizard"]
+summary = "1/day apply Empower Spell (+50% variable numeric effects) to any spell without increasing its spell slot level or casting time."
+page = 83
 sudden_rule = "empower"
 requirements = [
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "type", value = "Metamagic" }], excluded = [], min_count = 1 } },
 ]
-summary = "1/day apply Empower Spell (+50% variable numeric effects) to any spell without increasing its spell slot level or casting time."
-page = 83
 
 [[feats]]
 id = "Sudden Enlarge"
 name = "Sudden Enlarge"
 feat_types = ["Metamagic", "Wizard"]
-sudden_rule = "enlarge"
 summary = "1/day apply Enlarge Spell (2x Close/Medium/Long range) to any spell without increasing its spell slot level or casting time."
 page = 83
+sudden_rule = "enlarge"
 
 [[feats]]
 id = "Sudden Extend"
 name = "Sudden Extend"
 feat_types = ["Metamagic", "Wizard"]
-sudden_rule = "extend"
 summary = "1/day apply Extend Spell (2x duration) to any spell without increasing its spell slot level or casting time."
 page = 83
+sudden_rule = "extend"
 
 [[feats]]
 id = "Sudden Maximize"
 name = "Sudden Maximize"
 feat_types = ["Metamagic", "Wizard"]
+summary = "1/day apply Maximize Spell (maximize variable numeric effects) to any spell without increasing its spell slot level or casting time."
+page = 83
 sudden_rule = "maximize"
 requirements = [
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "type", value = "Metamagic" }], excluded = [], min_count = 1 } },
 ]
-summary = "1/day apply Maximize Spell (maximize variable numeric effects) to any spell without increasing its spell slot level or casting time."
-page = 83
 
 [[feats]]
 id = "Sudden Quicken"
 name = "Sudden Quicken"
 feat_types = ["Metamagic", "Wizard"]
+summary = "1/day apply Quicken Spell (swift-action cast) to any spell without increasing its spell slot level or casting time."
+page = 83
 sudden_rule = "quicken"
 requirements = [
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Quicken Spell" }, { kind = "name", value = "Sudden Empower" }, { kind = "name", value = "Sudden Extend" }, { kind = "name", value = "Sudden Maximize" }, { kind = "name", value = "Sudden Silent" }, { kind = "name", value = "Sudden Still" }], excluded = [], min_count = 6 } },
 ]
-summary = "1/day apply Quicken Spell (swift-action cast) to any spell without increasing its spell slot level or casting time."
-page = 83
 
 [[feats]]
 id = "Sudden Silent"
 name = "Sudden Silent"
 feat_types = ["Metamagic", "Wizard"]
-sudden_rule = "silent"
 summary = "1/day apply Silent Spell (omit verbal component; non-Bard spells) to any spell without increasing its spell slot level or casting time."
 page = 83
+sudden_rule = "silent"
 
 [[feats]]
 id = "Sudden Still"
 name = "Sudden Still"
 feat_types = ["Metamagic", "Wizard"]
-sudden_rule = "still"
 summary = "1/day apply Still Spell (omit somatic component) to any spell without increasing its spell slot level or casting time."
 page = 83
+sudden_rule = "still"
 
 [[feats]]
 id = "Sudden Widen"
 name = "Sudden Widen"
 feat_types = ["Metamagic", "Wizard"]
-sudden_rule = "widen"
 summary = "1/day apply Widen Spell (2x burst/emanation/line/spread area) to any spell without increasing its spell slot level or casting time."
 page = 83
+sudden_rule = "widen"
 
 [[feats]]
 id = "Transdimensional Spell"
@@ -683,9 +687,10 @@ page = 84
 id = "Twin Spell"
 name = "Twin Spell"
 feat_types = ["Metamagic", "Wizard"]
+summary = "Spell simultaneously takes effect twice on the same area or target, forcing separate attack rolls/saves for each instance (+4 spell slot levels)."
+page = 84
 metamagic_cost = { slot_increase = 4, casting_only = false }
 requirements = [
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "type", value = "Metamagic" }], excluded = [], min_count = 1 } },
 ]
-summary = "Spell simultaneously takes effect twice on the same area or target, forcing separate attack rolls/saves for each instance (+4 spell slot levels)."
-page = 84
+

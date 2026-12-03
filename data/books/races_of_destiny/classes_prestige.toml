@@ -28,61 +28,33 @@ fortitude = "poor"
 reflex = "poor"
 will = "poor"
 skill_points = 4
-class_skills = [
-  "Bluff",
-  "Climb",
-  "Craft",
-  "Decipher Script",
-  "Diplomacy",
-  "Disable Device",
-  "Disguise",
-  "Escape Artist",
-  "Forgery",
-  "Gather Information",
-  "Hide",
-  "Jump",
-  "Listen",
-  "Move Silently",
-  "Open Lock",
-  "Perform",
-  "Profession",
-  "Search",
-  "Sense Motive",
-  "Sleight of Hand",
-  "Speak Language",
-  "Spellcraft",
-  "Spot",
-  "Survival",
-  "Swim",
-  "Tumble",
-  "Use Magic Device",
-  "Use Rope",
-]
+class_skills = ["Bluff", "Climb", "Craft", "Decipher Script", "Diplomacy", "Disable Device", "Disguise", "Escape Artist", "Forgery", "Gather Information", "Hide", "Jump", "Listen", "Move Silently", "Open Lock", "Perform", "Profession", "Search", "Sense Motive", "Sleight of Hand", "Speak Language", "Spellcraft", "Spot", "Survival", "Swim", "Tumble", "Use Magic Device", "Use Rope", "Concentration", "TYPE.Craft", "TYPE.Profession"]
+page = 111
 requirements = [
-  { any = [
-    { race_matches = { specs = [{ kind = "name", value = "Human" }, { kind = "name", value = "Doppelganger" }, { kind = "subtype", value = "Human" }], min_count = 1 } },
-  ] },
-  { skill_ranks = { specs = [
-    { name = "Bluff", is_type = false, min_ranks = 8 },
-    { name = "Disguise", is_type = false, min_ranks = 8 },
-    { name = "Sense Motive", is_type = false, min_ranks = 4 },
-    { name = "Spellcraft", is_type = false, min_ranks = 4 },
-  ], min_count = 4 } },
+  { skill_ranks = { specs = [{ name = "Bluff", is_type = false, min_ranks = 8 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Disguise", is_type = false, min_ranks = 8 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Sense Motive", is_type = false, min_ranks = 4 }], min_count = 1 } },
+  { skill_ranks = { specs = [{ name = "Spellcraft", is_type = false, min_ranks = 4 }], min_count = 1 } },
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Able Learner" }], excluded = [], min_count = 1 } },
 ]
-page = 111
+effects = [
+  { phase = "class", action = { action = "define_variable", name = "ChameleonAptitudeBonus", expression = "if(ClassLevel_chameleon>=10,6,if(ClassLevel_chameleon>=5,4,2))" }, source = { source = "rod_minmax", rule_id = "35e:rod_minmax:chameleon:chameleonaptitudebonus", reason = "Chameleon Aptitude Focus competence bonus (+2/+4/+6)" } },
+  { phase = "class", action = { action = "define_variable", name = "ChameleonFloatingBonusFeat", expression = "if(ClassLevel_chameleon>=2,1,0)" }, source = { source = "rod_minmax", rule_id = "35e:rod_minmax:chameleon:chameleonfloatingbonusfeat", reason = "Chameleon daily changeable bonus feat" } },
+  { phase = "class", action = { action = "define_variable", name = "ChameleonAbilityBoon", expression = "if(ClassLevel_chameleon>=10,6,if(ClassLevel_chameleon>=7,4,if(ClassLevel_chameleon>=4,2,0)))" }, source = { source = "rod_minmax", rule_id = "35e:rod_minmax:chameleon:chameleonabilityboon", reason = "Chameleon Ability Boon competence bonus (+2/+4/+6)" } },
+  { phase = "class", action = { action = "define_variable", name = "ChameleonDualFocus", expression = "if(ClassLevel_chameleon>=7,1,0)" }, source = { source = "rod_minmax", rule_id = "35e:rod_minmax:chameleon:chameleondualfocus", reason = "Chameleon Dual Focus simultaneous aptitude foci" } },
+  { phase = "class", action = { action = "define_variable", name = "ChameleonMaxSpellLevel", expression = "min(6,2+floor((ClassLevel_chameleon-1)/2))" }, source = { source = "rod_minmax", rule_id = "35e:rod_minmax:chameleon:chameleonmaxspelllevel", reason = "Maximum spell level castable via Arcane/Divine Focus (1st..6th at CL = 2*Chameleon level)" } },
+]
 features = [
-  { level = 1, name = "Weapon and Armor Proficiency", summary = "Proficient with all simple weapons and light armor; no shield proficiency. Features gained from Chameleon levels cannot be used to qualify for any feat or prestige class." },
-  { level = 1, anchor = "aptitude_focus", name = "Aptitude Focus (1/day, +2)", summary = "Ex: Meditate 1 hr (1/day at 1st, 2/day at 5th, 3/day at 10th) to adopt 1 focus for 24 hrs (skill/save competence bonuses rise from +2 to +4 at 5th): Arcane Focus (prepare/cast Int-based arcane spells from any arcane list via spellbook at CL = 2x class level; +2/+4 Knowledge [arcana], Spellcraft, Will), Combat Focus (all martial weapon proficiencies; +2/+4 competence attack, weapon damage, Fort), Divine Focus (prepare/cast Wis-based divine spells from any divine list at CL = 2x class level; +2/+4 Knowledge [religion], Fort, Will), Stealth Focus (Trapfinding, Uncanny Dodge; +2/+4 Disable Device, Hide, Move Silently, Open Lock, Search, Ref), or Wild Focus (Wild Empathy, Woodland Stride; +2/+4 Climb, Handle Animal, Jump, Knowledge [nature], Survival, Fort)." },
-  { level = 2, anchor = "floating_bonus_feat", name = "Bonus Feat (Floating)", summary = "Ex: Gain 1 bonus feat for which you meet the prerequisites; at the start of each day (1 hr meditation), you may change this bonus feat to any other feat for which you qualify." },
-  { level = 3, anchor = "mimic_class_feature", name = "Mimic Class Feature (1/day)", summary = "Ex/Su: 1/day (2/day at 6th, 3/day at 9th) emulate one ability: Evasion (Ex, immediate action, lasts 1 min), Rage (Ex, free action as Barbarian for 1 + Con mod rounds), Smite (Su, +Cha mod attack and +floor(class level / 2) damage vs. daily chosen alignment), Sneak Attack (Ex, free action +1d6 [+1d6 per 3 levels after 3rd] for 1 round), or Turn/Rebuke Undead (Su, standard action as Cleric of class level)." },
-  { level = 4, anchor = "ability_boon", name = "Ability Boon (+2)", summary = "Ex: Whenever you adopt an Aptitude Focus, choose one ability score to gain a +2 competence bonus (+4 at 7th, +6 at 10th) until you change focus." },
-  { level = 5, name = "Aptitude Focus (2/day, +4)", summary = "Change Aptitude Focus up to 2/day, and all skill, attack/damage, and saving throw competence bonuses granted by Aptitude Focus increase to +4." },
-  { level = 6, name = "Mimic Class Feature (2/day)", summary = "Use Mimic Class Feature up to 2/day." },
-  { level = 7, anchor = "double_aptitude", name = "Ability Boon (+4) & Double Aptitude", summary = "Ability Boon competence bonus increases to +4. Ex Double Aptitude: adopt and maintain two different Aptitude Focuses simultaneously (including both Arcane Focus and Divine Focus concurrently, tracking each spell pool separately)." },
-  { level = 8, anchor = "rapid_refocus", name = "Rapid Refocus", summary = "Ex: Change your Aptitude Focus (or Double Aptitude) with 10 minutes of meditation instead of 1 hour." },
-  { level = 9, name = "Mimic Class Feature (3/day)", summary = "Use Mimic Class Feature up to 3/day." },
-  { level = 10, name = "Aptitude Focus (3/day, +4) & Ability Boon (+6)", summary = "Change Aptitude Focus up to 3/day, and Ability Boon competence bonus reaches +6." },
+  { level = 1, name = "Aptitude Focus 1/day (+2)", summary = "Adopt Arcane Focus (prepare/cast arcane spells up to 6th level at CL 2*level), Divine Focus (any divine spell up to 6th level), Combat Focus (+2 hit/dmg), Stealth Focus, or Wild Focus.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "aptitude_focus" },
+  { level = 2, name = "Bonus Feat (Floating)", summary = "Gain a bonus feat that can be re-selected at the start of each day.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "floating_bonus_feat" },
+  { level = 3, name = "Mimic Class Feature 1/day", summary = "Gain Evasion, Rage, Smite, Sneak Attack, or Turn/Rebuke Undead 1/day.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "mimic_class_feature" },
+  { level = 4, name = "Ability Boon (+2)", summary = "Gain a +2 competence bonus to any one ability score chosen when adopting an Aptitude Focus.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "ability_boon" },
+  { level = 5, name = "Aptitude Focus 2/day (+4)", summary = "Aptitude Focus bonuses increase to +4; change focus 2/day.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 6, name = "Mimic Class Feature 2/day", summary = "Use Mimic Class Feature 2/day.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 7, name = "Ability Boon (+4), Dual Focus", summary = "Ability Boon increases to +4; maintain two Aptitude Foci simultaneously (e.g., Arcane Focus + Divine Focus).", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "double_aptitude" },
+  { level = 8, name = "Rapid Refocus", summary = "Change Aptitude Focus in 10 minutes instead of 1 hour.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped.", anchor = "rapid_refocus" },
+  { level = 9, name = "Mimic Class Feature 3/day", summary = "Use Mimic Class Feature 3/day.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
+  { level = 10, name = "Ability Boon (+6), Aptitude Focus 3/day (+6)", summary = "Ability Boon increases to +6; Aptitude Focus bonuses increase to +6.", qualification = "implemented", execution = "implemented", note = "Standard class progression and numerical mechanics recorded; open-world and table-adjudicated interactions remain boundary-scoped." },
 ]
 [classes.casting]
 ability = "INT"
@@ -105,14 +77,10 @@ proficiencies = [
   { level = 1, weapon_groups = ["Simple"], weapons = [], armor = ["light"], shields = [] },
 ]
 feature_values = [
-  { at_level = 1, name = "Aptitude Focus", values = { competence_bonus = "if(CLASSLEVEL>=5,4,2)", caster_level = "2*CLASSLEVEL" }, daily_uses = "1+if(CLASSLEVEL>=5,1,0)+if(CLASSLEVEL>=10,1,0)", classification = { kind = "extraordinary", source = "Races of Destiny p.112" } },
+  { at_level = 1, name = "Aptitude Focus", values = { competence_bonus = "2*floor((CLASSLEVEL+2)/3)", caster_level = "2*CLASSLEVEL", max_spell_level = "min(6,floor((CLASSLEVEL+1)/2))" }, daily_uses = "1+if(CLASSLEVEL>=5,1,0)+if(CLASSLEVEL>=10,1,0)", classification = { kind = "extraordinary", source = "Races of Destiny p.112" } },
   { at_level = 3, name = "Mimic Class Feature", values = { sneak_attack_dice = "1+floor((CLASSLEVEL-3)/3)" }, daily_uses = "floor(CLASSLEVEL/3)", classification = { kind = "extraordinary", source = "Races of Destiny p.114" } },
-  { at_level = 4, name = "Ability Boon", values = { competence_bonus = "2*floor((CLASSLEVEL-1)/3)" }, classification = { kind = "extraordinary", source = "Races of Destiny p.114" } },
+  { at_level = 4, name = "Ability Boon", values = { competence_bonus = "2*floor((CLASSLEVEL-1)/3)", bonus = "if(CLASSLEVEL>=10,6,if(CLASSLEVEL>=7,4,2))" }, classification = { kind = "extraordinary", source = "Races of Destiny p.114" } },
 ]
-
-# ------------------------------------------------------------------------------
-# 2. Loredelver (pp. 117–121)
-# ------------------------------------------------------------------------------
 
 [[classes]]
 id = "Loredelver"

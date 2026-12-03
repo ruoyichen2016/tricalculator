@@ -130,12 +130,15 @@ page = 50
 id = "Imperious Command"
 name = "Imperious Command"
 feat_types = ["General"]
+summary = "Whenever you demoralize a foe in combat via Intimidate, the foe cowers in fear for 1 round and is shaken on the following round."
+page = 50
 requirements = [
   { stat = { stat = "CHA", min = 15 } },
   { skill_ranks = { specs = [{ name = "Intimidate", is_type = false, min_ranks = 8 }], min_count = 1 } },
 ]
-summary = "Whenever you demoralize a foe in combat via Intimidate, the foe cowers in fear for 1 round and is shaken on the following round."
-page = 50
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "ImperiousCommandCowerActive", expression = "1" }, source = { source = "dotu_w9", rule_id = "35e:dotu_w9:feat:imperious_command:imperiouscommandcoweractive", reason = "Drow of the Underdark p. 50" } },
+]
 
 [[feats]]
 id = "Instinctive Darkness"

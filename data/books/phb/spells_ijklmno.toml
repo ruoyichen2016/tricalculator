@@ -17,7 +17,7 @@ class_levels = { Druid = 4, Sorcerer = 4, Wizard = 4 }
 domains = ["Water"]
 summary = "Hailstones pound a 20-ft.-radius, 40-ft.-high cylinder for 1 full round, dealing 3d6 bludgeoning damage plus 2d6 cold damage (no save), imposing a -4 Listen penalty, and halving land movement within the area."
 page = 243
-profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "long", duration = "1 full round", instantaneous = false, discharged = false, hit_point_damage = true, variable_numeric_effect = true, widenable = true, affects_objects = true, defense = { save = "none", on_save = "none", harmless = false, spell_resistance = true } }
+profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "long", duration = "1 full round", instantaneous = false, discharged = false, hit_point_damage = true, variable_numeric_effect = true, widenable = true, affects_objects = true, defense = { save = "none", on_save = "none", harmless = false, spell_resistance = true }, targets_creatures = false, harmless_or_willing = false }
 
 [[spells]]
 id = "Identify"
@@ -378,7 +378,7 @@ descriptors = ["Light"]
 class_levels = { Bard = 0, Cleric = 0, Druid = 0, Sorcerer = 0, Wizard = 0 }
 summary = "Causes a touched object to shed bright light in a 20-ft. radius (and shadowy illumination out to 40 ft.) for 10 min./level; counters and dispels 0-level darkness spells."
 page = 248
-profile = { verbal = true, somatic = false, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "touch", duration = "10 minutes/level (D)", instantaneous = false, discharged = false, harmless_or_willing = true, targets_creatures = false, affects_objects = true, defense = { save = "none", on_save = "none", harmless = true, spell_resistance = false } }
+profile = { verbal = true, somatic = false, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "touch", duration = "10 min./level (D)", instantaneous = false, discharged = false, harmless_or_willing = true, targets_creatures = false, affects_objects = true, defense = { save = "none", on_save = "none", spell_resistance = false, harmless = true }, hit_point_damage = false, variable_numeric_effect = false, widenable = false, touch_uses = "1" }
 
 [[spells]]
 id = "Lightning Bolt"
@@ -540,7 +540,7 @@ descriptors = ["Force"]
 class_levels = { Sorcerer = 1, Wizard = 1 }
 summary = "Fires 1 missile of magical force at CL 1 (+1 per two caster levels beyond 1st, max 5 at CL 9) at up to five creatures <=15 ft. apart; each unerring missile deals 1d4+1 force damage (no save, SR applies)."
 page = 251
-profile = { verbal = true, somatic = true, material_or_focus = false, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "medium", duration = "Instantaneous", instantaneous = true, discharged = false, damage_kind = { kind = "untyped" }, hit_point_damage = true, variable_numeric_effect = true, targets_creatures = true, affects_objects = false, damage = { dice = "1", die_sides = 4, flat = "1", packets = "min(floor((CASTERLEVEL + 1) / 2), 5)", area = false }, targeting = { living_only = false, allied_only = false, creature_types = [], max_pair_distance_feet = 15, choices = [] }, defense = { save = "none", on_save = "none", harmless = false, spell_resistance = true } }
+profile = { verbal = true, somatic = true, material_or_focus = false, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "medium", duration = "Instantaneous", instantaneous = true, discharged = false, damage_kind = { kind = "untyped" }, hit_point_damage = true, variable_numeric_effect = true, targets_creatures = true, affects_objects = false, damage = { dice = "1", die_sides = 4, flat = "1", packets = "min(floor((CASTERLEVEL+1)/2),5)", area = false }, targeting = { living_only = false, allied_only = false, creature_types = [], max_pair_distance_feet = 15, choices = [] }, defense = { save = "none", on_save = "none", harmless = false, spell_resistance = true }, harmless_or_willing = false }
 
 [[spells]]
 id = "Magic Mouth"
@@ -865,7 +865,7 @@ descriptors = ["Acid"]
 class_levels = { Sorcerer = 2, Wizard = 2 }
 summary = "Magical arrow of acid strikes on a ranged touch attack (no save, no SR) for 2d4 acid damage on the initial round and 2d4 acid damage each round thereafter for 1 additional round per 3 caster levels (max 6 extra rounds at CL 18)."
 page = 253
-profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "long", duration = "1 round + 1 round/3 levels", instantaneous = false, discharged = false, ranged_touch = true, energy = "acid", damage_kind = { kind = "energy", energy = "acid" }, recurring_rounds = "min(floor(CASTERLEVEL / 3), 6) + 1", hit_point_damage = true, variable_numeric_effect = true, targets_creatures = true, affects_objects = true, damage = { dice = "2", die_sides = 4, flat = "0", packets = "1", area = false }, defense = { save = "none", on_save = "none", harmless = false, spell_resistance = false } }
+profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "long", duration = "1 round + 1 round per three levels", instantaneous = false, discharged = false, ranged_touch = true, energy = "acid", damage_kind = { kind = "energy", energy = "acid" }, recurring_rounds = "1+floor(min(CASTERLEVEL,18)/3)", hit_point_damage = true, variable_numeric_effect = true, targets_creatures = false, affects_objects = true, damage = { dice = "2", die_sides = 4, flat = "0", packets = "1", area = false }, defense = { save = "none", on_save = "none", harmless = false, spell_resistance = false }, harmless_or_willing = false, widenable = false }
 
 [[spells]]
 id = "Mending"

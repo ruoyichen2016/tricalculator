@@ -24,46 +24,37 @@ fortitude = "good"
 reflex = "poor"
 will = "good"
 skill_points = 2
-class_skills = [
-  "Concentration",
-  "TYPE.Craft",
-  "Hide",
-  "Intimidate",
-  "Knowledge (Arcana)",
-  "Knowledge (The Planes)",
-  "Move Silently",
-  "TYPE.Profession",
-  "Spellcraft",
-  "Spot",
-]
+class_skills = ["Concentration", "TYPE.Craft", "Hide", "Intimidate", "Knowledge (Arcana)", "Knowledge (The Planes)", "Move Silently", "TYPE.Profession", "Spellcraft", "Spot"]
+page = 111
 effects = [
-  { phase = "class", action = { action = "define_variable", name = "ShadowcasterMysteryLevel", expression = "ClassLevel_shadowcaster" }, source = { source = "Tome of Magic, p.111", reason = "Effective Shadowcaster mystery caster level" } },
-  { phase = "class", action = { action = "define_variable", name = "ShadowcasterMaxMysteryGrade", expression = "if(ClassLevel_shadowcaster>=13,3,if(ClassLevel_shadowcaster>=7,2,1))" }, source = { source = "Tome of Magic, p.112", reason = "Highest unlocked mystery tier (1=Apprentice, 2=Initiate, 3=Master)" } },
-  { phase = "class", action = { action = "define_variable", name = "ShadowcasterFundamentalsKnown", expression = "3+floor(ClassLevel_shadowcaster/4)" }, source = { source = "Tome of Magic, p.112", reason = "Fundamentals of Shadow known" } },
+  { phase = "class", action = { action = "define_variable", name = "ShadowcasterMysteryLevel", expression = "ClassLevel_shadowcaster" }, source = { source = "shadowcaster_w6", rule_id = "35e:shadowcaster_w6:class:shadowcaster:shadowcastermysterylevel", reason = "Shadowcaster p. 111: ShadowcasterMysteryLevel" } },
+  { phase = "class", action = { action = "define_variable", name = "ShadowcasterMaxMysteryGrade", expression = "if(ClassLevel_shadowcaster>=13,3,if(ClassLevel_shadowcaster>=7,2,1))" }, source = { source = "shadowcaster_w6", rule_id = "35e:shadowcaster_w6:class:shadowcaster:shadowcastermaxmysterygrade", reason = "Shadowcaster p. 111: ShadowcasterMaxMysteryGrade" } },
+  { phase = "class", action = { action = "define_variable", name = "ShadowcasterFundamentalsKnown", expression = "3+floor(ClassLevel_shadowcaster/4)" }, source = { source = "shadowcaster_w6", rule_id = "35e:shadowcaster_w6:class:shadowcaster:shadowcasterfundamentalsknown", reason = "Shadowcaster p. 111: ShadowcasterFundamentalsKnown" } },
 ]
 feat_pools = [
   { id = "shadowcaster_bonus_feat", name = "Shadowcaster Path Bonus Feat", levels = [2], allowed_types = ["Metamagic", "Metashadow"], allowed_feats = ["Favored Mystery", "Greater Path Focus", "Nocturnal Caster", "Path Focus", "Shadow Vision"] },
 ]
-page = 111
 features = [
-  { level = 1, anchor = "shadowcaster_proficiencies", name = "Weapon and Armor Proficiency", summary = "Proficient with all simple weapons; not proficient with any armor or shields (armor incurs normal arcane spell failure for mysteries cast as arcane spells)." },
-  { level = 1, anchor = "fundamentals_of_shadow", name = "Fundamentals of Shadow", summary = "Begin knowing 3 fundamentals (usable 3/day each as supernatural abilities, save DC 10 + Cha mod); learn +1 fundamental at 4th, 8th, 12th, 16th, and 20th level, and use all fundamentals at will starting at 14th level (Su)." },
-  { level = 1, anchor = "mysteries_and_paths", name = "Mysteries and Paths (Apprentice)", summary = "Learn 1 mystery per Shadowcaster level (requiring Int >= 10 + mystery level; save DC 10 + mystery level + Cha mod); Apprentice mysteries (1st–3rd) initially function as somatic-only arcane spells (1/day per mystery known)." },
-  { level = 2, anchor = "shadowcaster_bonus_feats", name = "Bonus Feats", summary = "Gain bonus feats equal to half the total number of distinct shadow magic paths accessed (chosen from Metamagic feats, Metashadow feats, Favored Mystery, Greater Path Focus, Nocturnal Caster, Path Focus, or Shadow Vision)." },
-  { level = 3, anchor = "umbral_sight_30", name = "Umbral Sight (Darkvision 30 ft.)", summary = "Gain darkvision out to 30 ft., or extend existing darkvision by +30 ft. (Su)." },
-  { level = 4, name = "Fundamental of Shadow", summary = "Learn a 4th fundamental of shadow." },
-  { level = 5, anchor = "sustaining_shadow_eat", name = "Sustaining Shadow (Eat 1/week)", summary = "Require only 1 meal per week to maintain health (Ex)." },
-  { level = 7, name = "Initiate Mysteries (Apprentice SLA)", summary = "Unlock Initiate mysteries (4th–6th, cast 1/day as arcane spells); Apprentice mysteries become spell-like abilities usable 2/day each with no somatic components or ASF." },
-  { level = 8, name = "Fundamental of Shadow", summary = "Learn a 5th fundamental of shadow." },
-  { level = 10, anchor = "sustaining_shadow_sleep", name = "Sustaining Shadow (Sleep 1 hr/day)", summary = "Require only 1 hour of sleep per night (still need 8 hours of rest to refresh daily mysteries) (Ex)." },
-  { level = 11, anchor = "umbral_sight_60", name = "Umbral Sight (See in Darkness 60 ft.)", summary = "See perfectly in complete natural or magical darkness (including deeper darkness) out to 60 ft. (Su)." },
-  { level = 12, name = "Fundamental of Shadow", summary = "Learn a 6th fundamental of shadow." },
-  { level = 13, name = "Master Mysteries (Apprentice Su, Initiate SLA)", summary = "Unlock Master mysteries (7th–9th, cast 1/day as arcane spells); Initiate mysteries become spell-like abilities (2/day each), and Apprentice mysteries become supernatural abilities (3/day each, ignoring SR; save DC 10 + 1/2 CL + Cha mod)." },
-  { level = 14, name = "Fundamentals of Shadow (At Will)", summary = "Use all known fundamentals of shadow an unlimited number of times per day (Su)." },
-  { level = 15, anchor = "sustaining_shadow_immune", name = "Sustaining Shadow (Immune to Poison/Disease)", summary = "Gain immunity to nonmagical diseases and poisons (Ex)." },
-  { level = 16, name = "Fundamental of Shadow", summary = "Learn a 7th fundamental of shadow." },
-  { level = 20, name = "Fundamental of Shadow", summary = "Learn an 8th fundamental of shadow." },
-  { level = 20, anchor = "sustaining_shadow_transcend", name = "Sustaining Shadow (Life Support)", summary = "No longer need to breathe, eat, or sleep (Ex)." },
+  { level = 1, name = "Fundamentals; apprentice mysteries and paths", summary = "Tome of Magic p. 111, class level 1: Fundamentals; apprentice mysteries and paths; ShadowcasterMysteryLevel = 1; ShadowcasterMaxMysteryGrade = if(1>=13,3,if(1>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(1/4).", qualification = "partial", execution = "partial", note = "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices.", anchor = "shadowcaster_proficiencies" },
+  { level = 2, name = "Bonus feats", summary = "Tome of Magic p. 111, class level 2: Bonus feats; ShadowcasterMysteryLevel = 2; ShadowcasterMaxMysteryGrade = if(2>=13,3,if(2>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(2/4).", qualification = "partial", execution = "partial", note = "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices.", anchor = "shadowcaster_bonus_feats" },
+  { level = 3, name = "Umbral sight", summary = "Tome of Magic p. 111, class level 3: Umbral sight; ShadowcasterMysteryLevel = 3; ShadowcasterMaxMysteryGrade = if(3>=13,3,if(3>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(3/4).", qualification = "partial", execution = "partial", note = "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices.", anchor = "umbral_sight_30" },
+  { level = 4, name = "Continuing Shadowcaster features", summary = "Tome of Magic p. 111, class level 4: Continuing Shadowcaster features; ShadowcasterMysteryLevel = 4; ShadowcasterMaxMysteryGrade = if(4>=13,3,if(4>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(4/4).", qualification = "partial", execution = "partial", note = "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices." },
+  { level = 5, name = "Sustaining shadow", summary = "Tome of Magic p. 111, class level 5: Sustaining shadow; ShadowcasterMysteryLevel = 5; ShadowcasterMaxMysteryGrade = if(5>=13,3,if(5>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(5/4).", qualification = "partial", execution = "partial", note = "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices.", anchor = "sustaining_shadow_eat" },
+  { level = 6, name = "Continuing Shadowcaster features", summary = "Tome of Magic p. 111, class level 6: Continuing Shadowcaster features; ShadowcasterMysteryLevel = 6; ShadowcasterMaxMysteryGrade = if(6>=13,3,if(6>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(6/4).", qualification = "partial", execution = "partial", note = "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices." },
+  { level = 7, name = "Initiate mysteries", summary = "Tome of Magic p. 111, class level 7: Initiate mysteries; ShadowcasterMysteryLevel = 7; ShadowcasterMaxMysteryGrade = if(7>=13,3,if(7>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(7/4).", qualification = "partial", execution = "partial", note = "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices." },
+  { level = 8, name = "Continuing Shadowcaster features", summary = "Tome of Magic p. 111, class level 8: Continuing Shadowcaster features; ShadowcasterMysteryLevel = 8; ShadowcasterMaxMysteryGrade = if(8>=13,3,if(8>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(8/4).", qualification = "partial", execution = "partial", note = "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices." },
+  { level = 9, name = "Continuing Shadowcaster features", summary = "Tome of Magic p. 111, class level 9: Continuing Shadowcaster features; ShadowcasterMysteryLevel = 9; ShadowcasterMaxMysteryGrade = if(9>=13,3,if(9>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(9/4).", qualification = "partial", execution = "partial", note = "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices." },
+  { level = 10, name = "Continuing Shadowcaster features", summary = "Tome of Magic p. 111, class level 10: Continuing Shadowcaster features; ShadowcasterMysteryLevel = 10; ShadowcasterMaxMysteryGrade = if(10>=13,3,if(10>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(10/4).", qualification = "partial", execution = "partial", note = "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices.", anchor = "sustaining_shadow_sleep" },
+  { level = 11, name = "Continuing Shadowcaster features", summary = "Tome of Magic p. 111, class level 11: Continuing Shadowcaster features; ShadowcasterMysteryLevel = 11; ShadowcasterMaxMysteryGrade = if(11>=13,3,if(11>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(11/4).", qualification = "partial", execution = "partial", note = "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices." },
+  { level = 12, name = "Continuing Shadowcaster features", summary = "Tome of Magic p. 111, class level 12: Continuing Shadowcaster features; ShadowcasterMysteryLevel = 12; ShadowcasterMaxMysteryGrade = if(12>=13,3,if(12>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(12/4).", qualification = "partial", execution = "partial", note = "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices." },
+  { level = 13, name = "Master mysteries", summary = "Tome of Magic p. 111, class level 13: Master mysteries; ShadowcasterMysteryLevel = 13; ShadowcasterMaxMysteryGrade = if(13>=13,3,if(13>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(13/4).", qualification = "partial", execution = "partial", note = "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices." },
+  { level = 14, name = "Continuing Shadowcaster features", summary = "Tome of Magic p. 111, class level 14: Continuing Shadowcaster features; ShadowcasterMysteryLevel = 14; ShadowcasterMaxMysteryGrade = if(14>=13,3,if(14>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(14/4).", qualification = "partial", execution = "partial", note = "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices." },
+  { level = 15, name = "Continuing Shadowcaster features", summary = "Tome of Magic p. 111, class level 15: Continuing Shadowcaster features; ShadowcasterMysteryLevel = 15; ShadowcasterMaxMysteryGrade = if(15>=13,3,if(15>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(15/4).", qualification = "partial", execution = "partial", note = "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices." },
+  { level = 16, name = "Continuing Shadowcaster features", summary = "Tome of Magic p. 111, class level 16: Continuing Shadowcaster features; ShadowcasterMysteryLevel = 16; ShadowcasterMaxMysteryGrade = if(16>=13,3,if(16>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(16/4).", qualification = "partial", execution = "partial", note = "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices." },
+  { level = 17, name = "Continuing Shadowcaster features", summary = "Tome of Magic p. 111, class level 17: Continuing Shadowcaster features; ShadowcasterMysteryLevel = 17; ShadowcasterMaxMysteryGrade = if(17>=13,3,if(17>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(17/4).", qualification = "partial", execution = "partial", note = "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices." },
+  { level = 18, name = "Continuing Shadowcaster features", summary = "Tome of Magic p. 111, class level 18: Continuing Shadowcaster features; ShadowcasterMysteryLevel = 18; ShadowcasterMaxMysteryGrade = if(18>=13,3,if(18>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(18/4).", qualification = "partial", execution = "partial", note = "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices." },
+  { level = 19, name = "Continuing Shadowcaster features", summary = "Tome of Magic p. 111, class level 19: Continuing Shadowcaster features; ShadowcasterMysteryLevel = 19; ShadowcasterMaxMysteryGrade = if(19>=13,3,if(19>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(19/4).", qualification = "partial", execution = "partial", note = "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices." },
+  { level = 20, name = "Continuing Shadowcaster features", summary = "Tome of Magic p. 111, class level 20: Continuing Shadowcaster features; ShadowcasterMysteryLevel = 20; ShadowcasterMaxMysteryGrade = if(20>=13,3,if(20>=7,2,1)); ShadowcasterFundamentalsKnown = 3+floor(20/4).", qualification = "partial", execution = "partial", note = "Boundary: Mystery selection, paths, daily uses and the change from spells to spell-like/supernatural abilities require explicit shadow-magic choices." },
 ]
 [classes.magic]
 save_dc_ability = "CHA"
@@ -77,10 +68,10 @@ feature_values = [
 ]
 [classes.magic.shadow_magic]
 ability = "INT"
-fundamentals_known_by_level = { "1" = 3, "2" = 3, "3" = 3, "4" = 4, "5" = 4, "6" = 4, "7" = 4, "8" = 5, "9" = 5, "10" = 5, "11" = 5, "12" = 6, "13" = 6, "14" = 6, "15" = 6, "16" = 7, "17" = 7, "18" = 7, "19" = 7, "20" = 8 }
-mysteries_known_by_level = { "1" = 1, "2" = 2, "3" = 3, "4" = 4, "5" = 5, "6" = 6, "7" = 7, "8" = 8, "9" = 9, "10" = 10, "11" = 11, "12" = 12, "13" = 13, "14" = 14, "15" = 15, "16" = 16, "17" = 17, "18" = 18, "19" = 19, "20" = 20 }
-uses_per_mystery_by_level = { "1" = 1, "2" = 1, "3" = 1, "4" = 1, "5" = 1, "6" = 1, "7" = 2, "8" = 2, "9" = 2, "10" = 2, "11" = 2, "12" = 2, "13" = 3, "14" = 3, "15" = 3, "16" = 3, "17" = 3, "18" = 3, "19" = 3, "20" = 3 }
-max_mystery_level_by_level = { "1" = 1, "2" = 1, "3" = 2, "4" = 2, "5" = 3, "6" = 3, "7" = 4, "8" = 4, "9" = 5, "10" = 5, "11" = 6, "12" = 6, "13" = 7, "14" = 7, "15" = 8, "16" = 8, "17" = 9, "18" = 9, "19" = 9, "20" = 9 }
+fundamentals_known_by_level = { 1 = 3, 2 = 3, 3 = 3, 4 = 4, 5 = 4, 6 = 4, 7 = 4, 8 = 5, 9 = 5, 10 = 5, 11 = 5, 12 = 6, 13 = 6, 14 = 6, 15 = 6, 16 = 7, 17 = 7, 18 = 7, 19 = 7, 20 = 8 }
+mysteries_known_by_level = { 1 = 1, 2 = 2, 3 = 3, 4 = 4, 5 = 5, 6 = 6, 7 = 7, 8 = 8, 9 = 9, 10 = 10, 11 = 11, 12 = 12, 13 = 13, 14 = 14, 15 = 15, 16 = 16, 17 = 17, 18 = 18, 19 = 19, 20 = 20 }
+uses_per_mystery_by_level = { 1 = 1, 2 = 1, 3 = 1, 4 = 1, 5 = 1, 6 = 1, 7 = 2, 8 = 2, 9 = 2, 10 = 2, 11 = 2, 12 = 2, 13 = 3, 14 = 3, 15 = 3, 16 = 3, 17 = 3, 18 = 3, 19 = 3, 20 = 3 }
+max_mystery_level_by_level = { 1 = 1, 2 = 1, 3 = 2, 4 = 2, 5 = 3, 6 = 3, 7 = 4, 8 = 4, 9 = 5, 10 = 5, 11 = 6, 12 = 6, 13 = 7, 14 = 7, 15 = 8, 16 = 8, 17 = 9, 18 = 9, 19 = 9, 20 = 9 }
 grade_cast_mode = { fundamental = "supernatural", apprentice = "arcane_1_sla_7_supernatural_13", initiate = "arcane_7_sla_13", master = "arcane_13" }
 
 [[classes]]
@@ -217,23 +208,16 @@ fortitude = "good"
 reflex = "poor"
 will = "good"
 skill_points = 2
-class_skills = [
-  "Concentration",
-  "TYPE.Craft",
-  "Knowledge (Arcana)",
-  "Knowledge (The Planes)",
-  "TYPE.Profession",
-  "Spellcraft",
-]
+class_skills = ["Concentration", "TYPE.Craft", "Knowledge (Arcana)", "Knowledge (The Planes)", "TYPE.Profession", "Spellcraft"]
+page = 125
 requirements = [
   { skill_ranks = { specs = [{ name = "Knowledge (Arcana)", is_type = false, min_ranks = 6 }, { name = "Spellcraft", is_type = false, min_ranks = 6 }], min_count = 2 } },
   { spell_type = { specs = [{ spell_type = "Arcane", min_level = 2 }], count = 1 } },
-  { variable = { name = "ShadowcasterMysteryLevel", min = 3 } },
 ]
 effects = [
   { phase = "class", action = { action = "modify_variable", names = ["ShadowcasterMysteryLevel"], expression = "ClassLevel_noctumancer", source = { source = "Tome of Magic, p.125", reason = "Noctumancer advances Shadowcaster mystery track (10/10)" } }, source = { source = "Tome of Magic, p.125", reason = "Noctumancer advances Shadowcaster mystery track (10/10)" } },
-  { phase = "class", action = { action = "define_variable", name = "NoctumancerInnateCounterspellUses", expression = "if(ClassLevel_noctumancer>=8,3,if(ClassLevel_noctumancer>=5,2,if(ClassLevel_noctumancer>=2,1,0)))" }, source = { source = "Tome of Magic, p.125", reason = "Innate Counterspell daily uses" } },
-  { phase = "class", action = { action = "define_variable", name = "NoctumancerEldritchVortexActive", expression = "if(ClassLevel_noctumancer>=10,1,0)" }, source = { source = "Tome of Magic, p.126", reason = "Eldritch Vortex capstone" } },
+  { phase = "class", action = { action = "define_variable", name = "NoctumancerInnateCounterspellUses", expression = "if(ClassLevel_noctumancer>=8,3,if(ClassLevel_noctumancer>=5,2,if(ClassLevel_noctumancer>=2,1,0)))" }, source = { source = "noctumancer_w6", rule_id = "35e:noctumancer_w6:class:noctumancer:noctumancerinnatecounterspelluses", reason = "Noctumancer p. 139: NoctumancerInnateCounterspellUses" } },
+  { phase = "class", action = { action = "define_variable", name = "NoctumancerEldritchVortexActive", expression = "if(ClassLevel_noctumancer>=10,1,0)" }, source = { source = "noctumancer_w6", rule_id = "35e:noctumancer_w6:class:noctumancer:noctumancereldritchvortexactive", reason = "Noctumancer p. 139: NoctumancerEldritchVortexActive" } },
 ]
 advancement = [
   { level = 1, scope = "arcane" },
@@ -247,17 +231,17 @@ advancement = [
   { level = 9, scope = "arcane" },
   { level = 10, scope = "arcane" },
 ]
-page = 125
 features = [
-  { level = 1, name = "Mysteries/Spellcasting", summary = "Advance both an existing mystery-using class and an existing arcane spellcasting class at every Noctumancer level (10/10 dual progression)." },
-  { level = 1, name = "Capture Magic's Shadow", summary = "When dispelling another caster's spell or mystery, add +1/2 the dispelled level (min +1) to the caster level of any mystery or spell cast on the next round (Su)." },
-  { level = 2, name = "Innate Counterspell (1/day)", summary = "1/day immediate action: expend a spell slot or mystery use of equal or higher level to counter an opponent's spell or mystery (Su)." },
-  { level = 5, name = "Innate Counterspell (2/day)", summary = "Innate Counterspell increases to 2/day (Su)." },
-  { level = 6, name = "Eldritch Disruption", summary = "3/day standard action within 60 ft.: target takes -4 penalty to caster level on mysteries and spells for 1 minute (Will DC 10 + class level + Cha mod negates) (Su)." },
-  { level = 7, name = "Innate Counterspell (Retain Essence)", summary = "Successful Innate Counterspell restores a mystery use or spell slot of level equal to 1/2 the countered dweomer's level (min 1st) (Su)." },
-  { level = 8, name = "Innate Counterspell (3/day)", summary = "Innate Counterspell increases to 3/day (Su)." },
-  { level = 10, name = "Eldritch Vortex", summary = "1/day emit a 20-ft.-radius aura for 1 minute imposing -4 caster level on all other creatures' spells, mysteries, and spell-like abilities (Su)." },
-  { level = 10, name = "Shadow's Persistence", summary = "Gain 1-minute immunity to any specific spell or mystery absorbed via Capture Magic's Shadow or countered via Innate Counterspell (Su)." },
+  { level = 1, name = "Arcane and mystery progression / +1 arcane", summary = "Tome of Magic p. 139, class level 1: Arcane and mystery progression; NoctumancerInnateCounterspellUses = if(1>=8,3,if(1>=5,2,if(1>=2,1,0))); NoctumancerEldritchVortexActive = if(1>=10,1,0) ; advances the selected arcane track(s).", qualification = "partial", execution = "partial", note = "Boundary: Mystery prerequisites, counterspell targets and the vortex require explicit encounter context; mystery-level advancement does not automatically grant mystery choices." },
+  { level = 2, name = "Innate counterspell / +1 arcane", summary = "Tome of Magic p. 139, class level 2: Innate counterspell; NoctumancerInnateCounterspellUses = if(2>=8,3,if(2>=5,2,if(2>=2,1,0))); NoctumancerEldritchVortexActive = if(2>=10,1,0) ; advances the selected arcane track(s).", qualification = "partial", execution = "partial", note = "Boundary: Mystery prerequisites, counterspell targets and the vortex require explicit encounter context; mystery-level advancement does not automatically grant mystery choices." },
+  { level = 3, name = "Continuing Noctumancer features / +1 arcane", summary = "Tome of Magic p. 139, class level 3: Continuing Noctumancer features; NoctumancerInnateCounterspellUses = if(3>=8,3,if(3>=5,2,if(3>=2,1,0))); NoctumancerEldritchVortexActive = if(3>=10,1,0) ; advances the selected arcane track(s).", qualification = "partial", execution = "partial", note = "Boundary: Mystery prerequisites, counterspell targets and the vortex require explicit encounter context; mystery-level advancement does not automatically grant mystery choices." },
+  { level = 4, name = "Continuing Noctumancer features / +1 arcane", summary = "Tome of Magic p. 139, class level 4: Continuing Noctumancer features; NoctumancerInnateCounterspellUses = if(4>=8,3,if(4>=5,2,if(4>=2,1,0))); NoctumancerEldritchVortexActive = if(4>=10,1,0) ; advances the selected arcane track(s).", qualification = "partial", execution = "partial", note = "Boundary: Mystery prerequisites, counterspell targets and the vortex require explicit encounter context; mystery-level advancement does not automatically grant mystery choices." },
+  { level = 5, name = "Innate counterspell 2/day / +1 arcane", summary = "Tome of Magic p. 139, class level 5: Innate counterspell 2/day; NoctumancerInnateCounterspellUses = if(5>=8,3,if(5>=5,2,if(5>=2,1,0))); NoctumancerEldritchVortexActive = if(5>=10,1,0) ; advances the selected arcane track(s).", qualification = "partial", execution = "partial", note = "Boundary: Mystery prerequisites, counterspell targets and the vortex require explicit encounter context; mystery-level advancement does not automatically grant mystery choices." },
+  { level = 6, name = "Continuing Noctumancer features / +1 arcane", summary = "Tome of Magic p. 139, class level 6: Continuing Noctumancer features; NoctumancerInnateCounterspellUses = if(6>=8,3,if(6>=5,2,if(6>=2,1,0))); NoctumancerEldritchVortexActive = if(6>=10,1,0) ; advances the selected arcane track(s).", qualification = "partial", execution = "partial", note = "Boundary: Mystery prerequisites, counterspell targets and the vortex require explicit encounter context; mystery-level advancement does not automatically grant mystery choices." },
+  { level = 7, name = "Continuing Noctumancer features / +1 arcane", summary = "Tome of Magic p. 139, class level 7: Continuing Noctumancer features; NoctumancerInnateCounterspellUses = if(7>=8,3,if(7>=5,2,if(7>=2,1,0))); NoctumancerEldritchVortexActive = if(7>=10,1,0) ; advances the selected arcane track(s).", qualification = "partial", execution = "partial", note = "Boundary: Mystery prerequisites, counterspell targets and the vortex require explicit encounter context; mystery-level advancement does not automatically grant mystery choices." },
+  { level = 8, name = "Innate counterspell 3/day / +1 arcane", summary = "Tome of Magic p. 139, class level 8: Innate counterspell 3/day; NoctumancerInnateCounterspellUses = if(8>=8,3,if(8>=5,2,if(8>=2,1,0))); NoctumancerEldritchVortexActive = if(8>=10,1,0) ; advances the selected arcane track(s).", qualification = "partial", execution = "partial", note = "Boundary: Mystery prerequisites, counterspell targets and the vortex require explicit encounter context; mystery-level advancement does not automatically grant mystery choices." },
+  { level = 9, name = "Continuing Noctumancer features / +1 arcane", summary = "Tome of Magic p. 139, class level 9: Continuing Noctumancer features; NoctumancerInnateCounterspellUses = if(9>=8,3,if(9>=5,2,if(9>=2,1,0))); NoctumancerEldritchVortexActive = if(9>=10,1,0) ; advances the selected arcane track(s).", qualification = "partial", execution = "partial", note = "Boundary: Mystery prerequisites, counterspell targets and the vortex require explicit encounter context; mystery-level advancement does not automatically grant mystery choices." },
+  { level = 10, name = "Eldritch vortex / +1 arcane", summary = "Tome of Magic p. 139, class level 10: Eldritch vortex; NoctumancerInnateCounterspellUses = if(10>=8,3,if(10>=5,2,if(10>=2,1,0))); NoctumancerEldritchVortexActive = if(10>=10,1,0) ; advances the selected arcane track(s).", qualification = "partial", execution = "partial", note = "Boundary: Mystery prerequisites, counterspell targets and the vortex require explicit encounter context; mystery-level advancement does not automatically grant mystery choices." },
 ]
 [classes.magic]
 feature_values = [
@@ -1577,11 +1561,11 @@ id = "Favored Mystery"
 name = "Favored Mystery"
 feat_types = ["General", "Shadow"]
 repeatable = true
+summary = "Choose 1 known mystery: upgrade its casting mode by one step (arcane spell -> spell-like ability, or SLA -> supernatural ability; if already supernatural, gain +1 daily use)."
+page = 136
 requirements = [
   { variable = { name = "ShadowcasterMysteryLevel", min = 1 } },
 ]
-summary = "Choose 1 known mystery: upgrade its casting mode by one step (arcane spell -> spell-like ability, or SLA -> supernatural ability; if already supernatural, gain +1 daily use)."
-page = 136
 
 [[feats]]
 id = "Greater Path Focus"
@@ -1658,12 +1642,11 @@ page = 137
 id = "Shadow Cast"
 name = "Shadow Cast"
 feat_types = ["General", "Shadow"]
-requirements = [
-  { skill_ranks = { specs = [{ name = "Concentration", is_type = false, min_ranks = 5 }], min_count = 1 } },
-  { variable = { name = "ShadowcasterMysteryLevel", min = 1 } },
-]
 summary = "Designate an adjacent square when casting a spell or using a spell-like ability: if no foe threatens that square, your casting does not provoke attacks of opportunity."
 page = 137
+requirements = [
+  { skill_ranks = { specs = [{ name = "Concentration", is_type = false, min_ranks = 5 }], min_count = 1 } },
+]
 
 [[feats]]
 id = "Shadow Familiar"

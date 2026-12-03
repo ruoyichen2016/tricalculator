@@ -30,26 +30,29 @@ name = "Shadow Weave Magic"
 feat_types = ["General"]
 summary = "Req: Wis 15 or patron deity Shar. Permanently attune to Shar's Shadow Weave instead of Mystra's Weave: +1 save DC and +1 CL checks vs. SR on Enchantment, Illusion, and Necromancy spells; -1 CL on Evocation and Transmutation spells (except [Darkness] spells); cannot cast [Light] spells or activate spell-completion/spell-trigger [Light] items; safely activate and craft Shadow Weave items."
 page = 43
+requirements = [
+  { stat = { stat = "WIS", min = 13 } },
+]
 
 [[feats]]
 id = "Insidious Magic"
 name = "Insidious Magic"
-feat_types = ["Metamagic", "Wizard"]
+feat_types = ["Metamagic", "Wizard", "General"]
+summary = "Req: Shadow Weave Magic. Any Weave user employing a divination spell, SLA, or item (such as detect magic or see invisibility) to detect or reveal your non-Evocation, non-Transmutation spells must pass a caster level check (DC 11 + your CL)."
+page = 40
 requirements = [
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Shadow Weave Magic" }], excluded = [], min_count = 1 } },
 ]
-summary = "Req: Shadow Weave Magic. Any Weave user employing a divination spell, SLA, or item (such as detect magic or see invisibility) to detect or reveal your non-Evocation, non-Transmutation spells must pass a caster level check (DC 11 + your CL)."
-page = 40
 
 [[feats]]
 id = "Pernicious Magic"
 name = "Pernicious Magic"
-feat_types = ["Metamagic", "Wizard"]
+feat_types = ["Metamagic", "Wizard", "General"]
+summary = "Req: Shadow Weave Magic. Gain +4 bonus on caster level checks to overcome the spell resistance of any Weave user (stacks with Spell Penetration; excludes Evocation and Transmutation spells)."
+page = 42
 requirements = [
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Shadow Weave Magic" }], excluded = [], min_count = 1 } },
 ]
-summary = "Req: Shadow Weave Magic. Gain +4 bonus on caster level checks to overcome the spell resistance of any Weave user (stacks with Spell Penetration; excludes Evocation and Transmutation spells)."
-page = 42
 
 [[feats]]
 id = "Tenacious Magic (Shadow Weave)"
@@ -124,11 +127,11 @@ id = "Signature Spell"
 name = "Signature Spell"
 feat_types = ["General"]
 repeatable = true
+summary = "Req: Spell Mastery. Choose one spell mastered via Spell Mastery; spontaneously convert any prepared arcane spell of equal or higher level into that signature spell."
+page = 43
 requirements = [
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Spell Mastery" }], excluded = [], min_count = 1 } },
 ]
-summary = "Req: Spell Mastery. Choose one spell mastered via Spell Mastery; spontaneously convert any prepared arcane spell of equal or higher level into that signature spell."
-page = 43
 
 [[feats]]
 id = "Spell Thematics"
@@ -258,12 +261,12 @@ page = 38
 [[feats]]
 id = "Ethran"
 name = "Ethran"
-feat_types = ["Regional"]
+feat_types = ["Regional", "General"]
+summary = "Regional (Rashemen female human, 1st level only). Gain +2 bonus on Handle Animal and Survival checks, +2 on Charisma-based checks with Rashemis, and eligibility to participate in Rashemi circle magic."
+page = 38
 effects = [
   { phase = "feat", action = { action = "modify", modifier = { target = "SKILL.Handle Animal,Survival", operation = "add", value = { numerator = 2, denominator = 1 }, source = { source = "PGtF p.38", reason = "Ethran regional feat" } } }, source = { source = "PGtF p.38", reason = "Ethran" } },
 ]
-summary = "Regional (Rashemen female human, 1st level only). Gain +2 bonus on Handle Animal and Survival checks, +2 on Charisma-based checks with Rashemis, and eligibility to participate in Rashemi circle magic."
-page = 38
 
 [[feats]]
 id = "Fearless"
@@ -348,7 +351,7 @@ page = 40
 [[feats]]
 id = "Magical Training"
 name = "Magical Training"
-feat_types = ["Regional"]
+feat_types = ["Regional", "General"]
 summary = "Regional (Evereska/Evermeet elf or Halruaa/Nimbral human, 1st level only, Int 10 or Cha 10). Cast three 0-level arcane spells/day as either a Sorcerer (2 cantrips known) or Wizard (spellbook with 3 cantrips) at arcane CL (min 1st); adds +3 cantrip slots if already a Sorcerer/Wizard."
 page = 41
 

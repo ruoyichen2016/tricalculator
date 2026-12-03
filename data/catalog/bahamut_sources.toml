@@ -1210,3 +1210,79 @@ umbrella = true
 bahamut_pcc = "data/_all_35e3e.pcc"
 lst_files = 0
 stage = "indexed"
+
+[[books]]
+id = "heroes_of_battle"
+title = "Heroes of Battle"
+zh_title = "战阵英雄"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+stage = "rewritten"
+
+[[books]]
+id = "faiths_of_eberron"
+title = "Faiths of Eberron"
+zh_title = "艾伯伦信仰"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_setting"
+setting = "Eberron"
+stage = "rewritten"
+
+[[books]]
+id = "players_guide_to_eberron"
+title = "Player's Guide to Eberron"
+zh_title = "艾伯伦玩家指南"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_setting"
+setting = "Eberron"
+stage = "rewritten"
+
+[[books]]
+id = "five_nations"
+title = "Five Nations"
+zh_title = "五国志"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_setting"
+setting = "Eberron"
+stage = "rewritten"
+
+[[books]]
+id = "magic_of_eberron"
+title = "Magic of Eberron"
+zh_title = "艾伯伦魔法"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_setting"
+setting = "Eberron"
+stage = "rewritten"
+
+[[books]]
+id = "wotc_web_enhancements"
+title = "Wizards of the Coast Web Enhancements (3.5e)"
+zh_title = "威世智官方网页增补 (3.5e)"
+publisher = "Wizards of the Coast"
+edition = "3.5e"
+tier = "wotc_supplement"
+stage = "rewritten"
+
+[[books]]
+id = "dm325"
+title = "Dragon Magazine 325"
+zh_title = "龙杂志 325期"
+publisher = "Paizo Publishing"
+edition = "3.5e"
+tier = "dragon_magazine"
+stage = "rewritten"
+
+[[books]]
+id = "dm344"
+title = "Dragon Magazine 344"
+zh_title = "龙杂志 344期"
+publisher = "Paizo Publishing"
+edition = "3.5e"
+tier = "dragon_magazine"
+stage = "rewritten"

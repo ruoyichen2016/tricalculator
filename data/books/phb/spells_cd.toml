@@ -81,7 +81,6 @@ school = "Evocation"
 descriptors = ["Electricity"]
 class_levels = { Sorcerer = 6, Wizard = 6 }
 domains = ["Air"]
-is_psionic = false
 summary = "Electrical bolt strikes one primary target for 1d6 electricity damage/level (max 20d6) and arcs to up to 1 secondary target/level within 30 ft., dealing half damage to each. Reflex half; SR applies."
 page = 208
 profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "long", duration = "Instantaneous", instantaneous = true, discharged = false, harmless_or_willing = false, targets_creatures = true, affects_objects = true, ranged_touch = false, spellguard_defensive = false, hit_point_damage = true, variable_numeric_effect = true, widenable = false, energy = "electricity", damage_kind = { kind = "energy", energy = "electricity" }, damage = { dice = "min(CASTERLEVEL,20)", die_sides = 6, flat = "0", packets = "1", area = false }, defense = { save = "reflex", on_save = "half", harmless = false, spell_resistance = true } }
@@ -160,10 +159,9 @@ id = "Chill Touch"
 name = "Chill Touch"
 school = "Necromancy"
 class_levels = { Sorcerer = 1, Wizard = 1 }
-is_psionic = false
 summary = "Grants up to 1 touch/level; each melee touch deals 1d6 negative energy damage to a living creature plus 1 Strength damage (Fortitude negates Strength damage only). Undead take no damage and instead flee as if panicked for 1d4 + caster level rounds (Will negates). SR applies."
 page = 209
-profile = { verbal = true, somatic = true, material_or_focus = false, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "touch", duration = "Instantaneous", instantaneous = true, discharged = false, harmless_or_willing = false, targets_creatures = true, affects_objects = false, ranged_touch = false, spellguard_defensive = false, hit_point_damage = true, variable_numeric_effect = true, widenable = false, touch_uses = "CASTERLEVEL", impact = { kind = "chill", strength_damage = 1 }, damage_kind = { kind = "negative_energy" }, damage = { dice = "1", die_sides = 6, flat = "0", packets = "1", area = false }, defense = { save = "fortitude", on_save = "none", harmless = false, spell_resistance = true } }
+profile = { verbal = true, somatic = true, material_or_focus = false, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "touch", duration = "Instantaneous", instantaneous = true, discharged = false, harmless_or_willing = false, targets_creatures = true, affects_objects = false, ranged_touch = false, spellguard_defensive = false, hit_point_damage = true, variable_numeric_effect = true, widenable = false, touch_uses = "CASTERLEVEL", impact = { kind = "chill", strength_damage = 1 }, damage_kind = { kind = "negative_energy" }, damage = { dice = "1", die_sides = 6, flat = "0", packets = "1", area = false }, defense = { save = "fortitude", on_save = "none", harmless = false, spell_resistance = true }, targeting = { living_only = false, allied_only = false, creature_types = [], choices = [] } }
 
 [[spells]]
 id = "Circle of Death"
@@ -216,10 +214,9 @@ name = "Cloudkill"
 school = "Conjuration"
 subschool = "Creation"
 class_levels = { Sorcerer = 5, Wizard = 5 }
-is_psionic = false
 summary = "Creates a 20-ft.-radius, 20-ft.-high moving fog bank that moves 10 ft./round away from you. Living creatures of 3 HD or less are slain (no save); 4-6 HD must save or die (1d4 Con on save); creatures with more than 6 HD take 1d4 Con damage/round (Fortitude half). SR does not apply."
 page = 210
-profile = { verbal = true, somatic = true, material_or_focus = false, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "medium", duration = "1 min./level", instantaneous = false, discharged = false, harmless_or_willing = false, targets_creatures = true, affects_objects = false, ranged_touch = false, spellguard_defensive = false, hit_point_damage = false, variable_numeric_effect = true, widenable = true, defense = { save = "fortitude", on_save = "partial", harmless = false, spell_resistance = false } }
+profile = { verbal = true, somatic = true, material_or_focus = false, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "medium", duration = "1 minute/level", instantaneous = false, discharged = false, harmless_or_willing = false, targets_creatures = true, affects_objects = false, ranged_touch = false, spellguard_defensive = false, hit_point_damage = false, variable_numeric_effect = true, widenable = true, defense = { save = "fortitude", on_save = "partial", harmless = false, spell_resistance = false } }
 
 [[spells]]
 id = "Color Spray"
@@ -304,7 +301,6 @@ school = "Evocation"
 descriptors = ["Cold"]
 class_levels = { Sorcerer = 5, Wizard = 5 }
 domains = ["Water"]
-is_psionic = false
 summary = "60-ft. cone-shaped burst deals 1d6 cold damage per caster level (max 15d6). Reflex half; SR applies."
 page = 212
 profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "fixed", fixed_range_feet = 60, duration = "Instantaneous", instantaneous = true, discharged = false, harmless_or_willing = false, targets_creatures = false, affects_objects = false, ranged_touch = false, spellguard_defensive = false, hit_point_damage = true, variable_numeric_effect = true, widenable = true, energy = "cold", damage_kind = { kind = "energy", energy = "cold" }, damage = { dice = "min(CASTERLEVEL,15)", die_sides = 6, flat = "0", packets = "1", area = true }, defense = { save = "reflex", on_save = "half", harmless = false, spell_resistance = true } }
@@ -589,10 +585,9 @@ name = "Darkness"
 school = "Evocation"
 descriptors = ["Darkness"]
 class_levels = { Bard = 2, Cleric = 2, Sorcerer = 2, Wizard = 2 }
-is_psionic = false
 summary = "Touched object radiates shadowy illumination in a 20-ft. radius (20% concealment, negates normal light and counters/dispels light spells of 2nd level or lower)."
 page = 216
-profile = { verbal = true, somatic = false, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "touch", duration = "10 min./level (D)", instantaneous = false, discharged = false, harmless_or_willing = true, targets_creatures = false, affects_objects = true, ranged_touch = false, spellguard_defensive = false, hit_point_damage = false, variable_numeric_effect = false, widenable = false, touch_uses = "1", defense = { save = "none", on_save = "none", harmless = true, spell_resistance = false } }
+profile = { verbal = true, somatic = false, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "touch", duration = "10 min./level (D)", instantaneous = false, discharged = false, harmless_or_willing = true, targets_creatures = false, affects_objects = true, ranged_touch = false, spellguard_defensive = false, hit_point_damage = false, variable_numeric_effect = false, widenable = false, touch_uses = "1", defense = { save = "none", on_save = "none", spell_resistance = false, harmless = true } }
 
 [[spells]]
 id = "Darkvision"
@@ -610,10 +605,9 @@ name = "Daylight"
 school = "Evocation"
 descriptors = ["Light"]
 class_levels = { Bard = 3, Cleric = 3, Druid = 3, Paladin = 3, Sorcerer = 3, Wizard = 3 }
-is_psionic = false
 summary = "Touched object sheds bright light in a 60-ft. radius and shadowy illumination out to 120 ft. (counters/dispels darkness spells of 3rd level or lower)."
 page = 216
-profile = { verbal = true, somatic = true, material_or_focus = false, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "touch", duration = "10 min./level (D)", instantaneous = false, discharged = false, harmless_or_willing = true, targets_creatures = false, affects_objects = true, ranged_touch = false, spellguard_defensive = false, hit_point_damage = false, variable_numeric_effect = false, widenable = false, touch_uses = "1", defense = { save = "none", on_save = "none", harmless = true, spell_resistance = false } }
+profile = { verbal = true, somatic = true, material_or_focus = false, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "touch", duration = "10 min./level (D)", instantaneous = false, discharged = false, harmless_or_willing = true, targets_creatures = false, affects_objects = true, ranged_touch = false, spellguard_defensive = false, hit_point_damage = false, variable_numeric_effect = false, widenable = false, touch_uses = "1", defense = { save = "none", on_save = "none", spell_resistance = false, harmless = true } }
 
 [[spells]]
 id = "Daze"
@@ -691,10 +685,9 @@ name = "Deeper Darkness"
 school = "Evocation"
 descriptors = ["Darkness"]
 class_levels = { Cleric = 3 }
-is_psionic = false
 summary = "Touched object radiates shadowy illumination in a 60-ft. radius for 1 day/level (20% concealment, counters/dispels light spells of 3rd level or lower)."
 page = 217
-profile = { verbal = true, somatic = false, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "touch", duration = "1 day/level (D)", instantaneous = false, discharged = false, harmless_or_willing = true, targets_creatures = false, affects_objects = true, ranged_touch = false, spellguard_defensive = false, hit_point_damage = false, variable_numeric_effect = false, widenable = false, touch_uses = "1", defense = { save = "none", on_save = "none", harmless = true, spell_resistance = false } }
+profile = { verbal = true, somatic = false, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "touch", duration = "1 day/level (D)", instantaneous = false, discharged = false, harmless_or_willing = true, targets_creatures = false, affects_objects = true, ranged_touch = false, spellguard_defensive = false, hit_point_damage = false, variable_numeric_effect = false, widenable = false, touch_uses = "1", defense = { save = "none", on_save = "none", spell_resistance = false, harmless = true } }
 
 [[spells]]
 id = "Delay Poison"
@@ -896,7 +889,6 @@ school = "Conjuration"
 subschool = "Teleportation"
 class_levels = { Bard = 4, Sorcerer = 4, Wizard = 4 }
 domains = ["Travel"]
-is_psionic = false
 summary = "Instantly transfers you and touched objects or up to 1 willing creature/3 levels within Long range; after casting, you cannot take any further actions until your next turn. Save: None and Will negates (object); SR: No and Yes (object)."
 page = 221
 profile = { verbal = true, somatic = false, material_or_focus = false, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "long", duration = "Instantaneous", instantaneous = true, discharged = false, harmless_or_willing = true, targets_creatures = true, affects_objects = true, ranged_touch = false, spellguard_defensive = false, hit_point_damage = false, variable_numeric_effect = false, widenable = false, defense = { save = "none", on_save = "none", harmless = true, spell_resistance = false } }
@@ -1050,7 +1042,6 @@ name = "Displacement"
 school = "Illusion"
 subschool = "Glamer"
 class_levels = { Bard = 3, Sorcerer = 3, Wizard = 3 }
-is_psionic = false
 summary = "Touched creature appears 2 ft. away from its true location, gaining total concealment (50% miss chance, without preventing attacks that target it). Will negates (harmless); SR applies (harmless)."
 page = 223
 profile = { verbal = true, somatic = false, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "touch", duration = "1 round/level (D)", instantaneous = false, discharged = false, harmless_or_willing = true, targets_creatures = true, affects_objects = false, ranged_touch = false, spellguard_defensive = true, hit_point_damage = false, variable_numeric_effect = false, widenable = false, defense = { save = "will", on_save = "negates", harmless = true, spell_resistance = true } }
@@ -1102,10 +1093,9 @@ name = "Divine Power"
 school = "Evocation"
 class_levels = { Cleric = 4 }
 domains = ["War"]
-is_psionic = false
 summary = "BAB becomes equal to character level, +6 enhancement bonus to Strength, and +1 temporary hit point per caster level for 1 round/level."
 page = 224
-profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "personal", duration = "1 round/level", instantaneous = false, discharged = false, harmless_or_willing = true, targets_creatures = true, affects_objects = false, ranged_touch = false, spellguard_defensive = true, hit_point_damage = false, variable_numeric_effect = false, widenable = false, defense = { save = "none", on_save = "none", harmless = true, spell_resistance = false } }
+profile = { verbal = true, somatic = true, material_or_focus = true, material_cost_gp = 0, xp_cost = 0, casting_time = "standard", range = "personal", duration = "1 round/level", instantaneous = false, discharged = false, harmless_or_willing = true, targets_creatures = true, affects_objects = false, ranged_touch = false, spellguard_defensive = true, hit_point_damage = false, variable_numeric_effect = false, widenable = false, defense = { save = "none", on_save = "none", harmless = true, spell_resistance = false }, targeting = { living_only = false, allied_only = false, creature_types = [], choices = [], requires_willing = false } }
 
 [[spells]]
 id = "Dominate Animal"

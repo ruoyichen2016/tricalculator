@@ -10,6 +10,7 @@ bahamut_pcc = "data/35e/wizards_of_the_coast/supplement/unearthed_arcana/_uneart
 includes = [
   "classes_paragon.toml",
   "classes_generic_prestige.toml",
+  "classes_variants.toml",
   "races.toml",
   "variants.toml",
   "feats_traits_flaws.toml",

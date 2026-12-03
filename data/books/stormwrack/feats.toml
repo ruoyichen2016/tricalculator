@@ -208,6 +208,9 @@ name = "Storm Magic"
 feat_types = ["General"]
 summary = "Cast all spells at +1 caster level while you are affected by a natural or magical storm."
 page = 94
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "StormMagicWeatherCasterLevelBonus", expression = "1" }, source = { source = "sw_w12", rule_id = "35e:sw_w12:feat:storm_magic:stormmagicweathercasterlevelbonus", reason = "Stormwrack p. 93" } },
+]
 
 [[feats]]
 id = "Sunken Song"

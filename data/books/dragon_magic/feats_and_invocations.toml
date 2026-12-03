@@ -718,22 +718,23 @@ page = 22
 id = "Double Draconic Aura"
 name = "Double Draconic Aura"
 feat_types = ["General"]
-requirements = [
-  { character_level = { min = 12 } },
-]
 summary = "Requires ability to project 2+ draconic auras: maintain up to two different Draconic Auras simultaneously (activated and dismissed separately)."
 page = 16
+requirements = [
+  { character_level = { min = 12 } },
+  { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Draconic Aura" }], excluded = [], min_count = 1 } },
+]
 
 [[feats]]
 id = "Draconic Aura"
 name = "Draconic Aura"
 feat_types = ["General"]
 repeatable = true
+summary = "Learn 1 Draconic Aura (DM p. 86: Energy [acid/cold/elec/fire save DC], Insight [Decipher Script/Knowledge/Spellcraft], Power [SR/PR checks], Resolve [Concentration & fear/paralysis/sleep saves], Stamina [Con checks & Fort saves], Swiftness [Climb/Jump/Swim & +5 ft.×bonus climb/fly/swim], or PHB2 auras); swift action 30-ft. aura grants +1 bonus (scales to +2/+3/+4 at class level 7/14/20 if Dragonblood)."
+page = 16
 requirements = [
   { character_level = { min = 3 } },
 ]
-summary = "Learn 1 Draconic Aura (DM p. 86: Energy [acid/cold/elec/fire save DC], Insight [Decipher Script/Knowledge/Spellcraft], Power [SR/PR checks], Resolve [Concentration & fear/paralysis/sleep saves], Stamina [Con checks & Fort saves], Swiftness [Climb/Jump/Swim & +5 ft.×bonus climb/fly/swim], or PHB2 auras); swift action 30-ft. aura grants +1 bonus (scales to +2/+3/+4 at class level 7/14/20 if Dragonblood)."
-page = 16
 
 [[feats]]
 id = "Dragontouched"
@@ -946,20 +947,12 @@ page = 17
 [[feats]]
 id = "Dragonfire Inspiration"
 name = "Dragonfire Inspiration"
-feat_types = ["Draconic"]
-requirements = [
-  { stat = { stat = "CHA", min = 11 } },
-  { any = [
-    { race_matches = { specs = [{ kind = "subtype", value = "Dragonblood" }], min_count = 1 } },
-    { ability_requirement = { category = "FEAT", wanted = [{ kind = "name", value = "Dragontouched" }, { kind = "name", value = "Draconic Heritage" }], excluded = [], min_count = 1 } },
-  ] },
-  { any = [
-    { special_ability = { prefixes = ["Bardic Music"], min_count = 1 } },
-    { class_requirement = { specs = [{ kind = "class", value = { class_id = "Bard", min_level = 1 } }], min_count = 1 } },
-  ] },
-]
+feat_types = ["Draconic", "General"]
 summary = "Su: When activating Inspire Courage, optionally replace the standard morale bonus to weapon attack/damage with +1d6 fire damage (or your Draconic Heritage / half-dragon energy type) per +1 morale attack bonus Inspire Courage would grant."
 page = 17
+requirements = [
+  { stat = { stat = "CHA", min = 11 } },
+]
 
 [[feats]]
 id = "Dragonfire Strike"

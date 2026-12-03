@@ -29,22 +29,14 @@ id = "Divine Metamagic"
 name = "Divine Metamagic"
 feat_types = ["Divine"]
 repeatable = true
+summary = "Free action: spend (1 + metamagic slot adjustment) Turn/Rebuke Undead attempts to apply one chosen Metamagic feat you already know to a divine spell without increasing its spell slot level (2004-09 Errata: divine spells only, requires knowing selected metamagic feat)."
+page = 80
 choice = { category = "FEAT", types = ["Metamagic"] }
 spell_rule = "divine_metamagic"
 requirements = [
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "type", value = "Metamagic" }], excluded = [], min_count = 1 } },
-  { any = [
-    { special_ability = { prefixes = ["Turn Undead", "Rebuke Undead", "Turn or Rebuke"], min_count = 1 } },
-    { class_requirement = { specs = [
-      { kind = "class", value = { class_id = "Cleric", min_level = 1 } },
-      { kind = "class", value = { class_id = "Paladin", min_level = 4 } },
-      { kind = "class", value = { class_id = "Sacred Exorcist", min_level = 1 } },
-      { kind = "class", value = { class_id = "Ur-Priest", min_level = 2 } },
-    ], min_count = 1 } },
-  ] },
+  { any = [{ special_ability = { prefixes = ["Turn Undead", "Rebuke Undead", "Turn or Rebuke"], min_count = 1 } }, { class_requirement = { specs = [{ kind = "class", value = { class_id = "Cleric", min_level = 1 } }, { kind = "class", value = { class_id = "Paladin", min_level = 4 } }, { kind = "class", value = { class_id = "Sacred Exorcist", min_level = 1 } }, { kind = "class", value = { class_id = "Ur-Priest", min_level = 2 } }], min_count = 1 } }] },
 ]
-summary = "Free action: spend (1 + metamagic slot adjustment) Turn/Rebuke Undead attempts to apply one chosen Metamagic feat you already know to a divine spell without increasing its spell slot level (2004-09 Errata: divine spells only, requires knowing selected metamagic feat)."
-page = 80
 
 [[feats]]
 id = "Divine Spell Power"
@@ -365,12 +357,12 @@ page = 86
 id = "Consecrate Spell"
 name = "Consecrate Spell"
 feat_types = ["Metamagic"]
-metamagic_cost = { slot_increase = 1, casting_only = false }
-requirements = [
-  { alignment = { allowed = ["LG", "NG", "CG"] } },
-]
 summary = "Add the Good descriptor to a spell and convert half of its damage into divine power not subject to energy resistance or immunity (+1 spell slot level)."
 page = 79
+metamagic_cost = { slot_increase = 1, casting_only = false }
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "ConsecrateSpellGoodDescriptorActive", expression = "1" }, source = { source = "boed_w12", rule_id = "35e:boed_w12:feat:consecrate_spell:consecratespellgooddescriptoractive", reason = "Book of Exalted Deeds p. 42" } },
+]
 
 [[feats]]
 id = "Corrupt Spell"
@@ -395,9 +387,9 @@ page = 84
 id = "Reach Spell"
 name = "Reach Spell"
 feat_types = ["Metamagic"]
-metamagic_cost = { slot_increase = 2, casting_only = false }
 summary = "Cast a Touch-range spell as a 30-ft. ranged touch ray (+2 spell slot levels)."
 page = 84
+metamagic_cost = { slot_increase = 2, casting_only = false }
 
 [[feats]]
 id = "Sanctify Relic"
@@ -491,11 +483,11 @@ id = "Practiced Spellcaster"
 name = "Practiced Spellcaster"
 feat_types = ["General"]
 repeatable = true
+summary = "Choose one spellcasting class you possess: increase its caster level by +4, up to a maximum equal to your total Hit Dice (does not grant extra spell slots or spells known)."
+page = 82
 requirements = [
   { skill_ranks = { specs = [{ name = "Spellcraft", is_type = false, min_ranks = 4 }], min_count = 1 } },
 ]
-summary = "Choose one spellcasting class you possess: increase its caster level by +4, up to a maximum equal to your total Hit Dice (does not grant extra spell slots or spells known)."
-page = 82
 
 [[feats]]
 id = "Quicken Turning"

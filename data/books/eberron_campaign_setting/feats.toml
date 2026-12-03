@@ -23,6 +23,9 @@ name = "Action Boost"
 feat_types = ["General"]
 summary = "When spending an action point to modify an attack roll, skill check, ability check, level check, or saving throw, roll d8s instead of d6s."
 page = 47
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "ActionBoostDieStepBonus", expression = "2" }, source = { source = "ecs_w13", rule_id = "35e:ecs_w13:feat:action_boost:actionboostdiestepbonus", reason = "Eberron Campaign Setting p. 50" } },
+]
 
 [[feats]]
 id = "Action Surge"
@@ -40,6 +43,9 @@ name = "Heroic Spirit"
 feat_types = ["General"]
 summary = "Maximum action points per character level increases by +3 (to 8 + 1/2 character level; grants NPCs 3 action points per level)."
 page = 55
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "HeroicSpiritExtraActionPoints", expression = "3" }, source = { source = "ecs_w13", rule_id = "35e:ecs_w13:feat:heroic_spirit:heroicspiritextraactionpoints", reason = "Eberron Campaign Setting p. 55" } },
+]
 
 [[feats]]
 id = "Pursue"
@@ -115,22 +121,22 @@ page = 53
 [[feats]]
 id = "Extraordinary Artisan"
 name = "Extraordinary Artisan"
-feat_types = ["ItemCreation"]
+feat_types = ["ItemCreation", "General"]
+summary = "Req: Any item creation feat. Reduce the raw-material gold piece cost required to craft any magic item by 25% (Errata 2006-02: not repeatable)."
+page = 53
 requirements = [
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "type", value = "ItemCreation" }], excluded = [], min_count = 1 } },
 ]
-summary = "Req: Any item creation feat. Reduce the raw-material gold piece cost required to craft any magic item by 25% (Errata 2006-02: not repeatable)."
-page = 53
 
 [[feats]]
 id = "Legendary Artisan"
 name = "Legendary Artisan"
-feat_types = ["ItemCreation"]
+feat_types = ["ItemCreation", "General"]
+summary = "Req: Any item creation feat. Reduce the base XP cost required to craft any magic item by 25% (Errata 2006-02: not repeatable)."
+page = 56
 requirements = [
   { ability_requirement = { category = "FEAT", wanted = [{ kind = "type", value = "ItemCreation" }], excluded = [], min_count = 1 } },
 ]
-summary = "Req: Any item creation feat. Reduce the base XP cost required to craft any magic item by 25% (Errata 2006-02: not repeatable)."
-page = 56
 
 [[feats]]
 id = "Wand Mastery"
@@ -274,11 +280,11 @@ page = 57
 id = "Song of the Heart"
 name = "Song of the Heart"
 feat_types = ["General"]
-requirements = [
-  { skill_ranks = { specs = [{ name = "TYPE.Perform", is_type = true, min_ranks = 6 }], min_count = 1 } },
-]
 summary = "Req: Bardic Music, Inspire Competence, Perform 6 ranks. Increase bonuses granted by Inspire Courage, Inspire Competence, Inspire Greatness (+1 bonus HD/+1 attack/+1 Fort), and Inspire Heroics by +1; +1 save DC on Fascinate, Suggestion, Mass Suggestion, and Haunting Melody; +2 on Music of Growth, Music of Making, and Soothe the Beast."
 page = 60
+requirements = [
+  { skill_ranks = { specs = [{ name = "Perform (Act)", is_type = false, min_ranks = 6 }, { name = "Perform (Comedy)", is_type = false, min_ranks = 6 }, { name = "Perform (Dance)", is_type = false, min_ranks = 6 }, { name = "Perform (Keyboard Instruments)", is_type = false, min_ranks = 6 }, { name = "Perform (Oratory)", is_type = false, min_ranks = 6 }, { name = "Perform (Percussion Instruments)", is_type = false, min_ranks = 6 }, { name = "Perform (Sing)", is_type = false, min_ranks = 6 }, { name = "Perform (String Instruments)", is_type = false, min_ranks = 6 }, { name = "Perform (Wind Instruments)", is_type = false, min_ranks = 6 }], min_count = 1 } },
+]
 
 [[feats]]
 id = "Soothe the Beast"
@@ -369,6 +375,9 @@ name = "Investigate"
 feat_types = ["General"]
 summary = "Use Search (full-round action, take 10 allowed) to locate physical crime-scene clues and make a followup secret DC 15+ Search analysis check to deduce objective facts (+2 synergy with 5+ ranks in a relevant Knowledge skill)."
 page = 55
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "InvestigateSearchClueActive", expression = "1" }, source = { source = "ecs_w13", rule_id = "35e:ecs_w13:feat:investigate:investigatesearchclueactive", reason = "Eberron Campaign Setting p. 55" } },
+]
 
 [[feats]]
 id = "Knight Training"
@@ -385,6 +394,9 @@ feat_types = ["General", "Monk"]
 repeatable = true
 summary = "Choose one character class (selectable as a Monk 1st/2nd/6th bonus feat): multiclassing into that class allows you to continue advancing as a Monk freely (and vice versa)."
 page = 57
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "MonasticTrainingMulticlassMonkActive", expression = "1" }, source = { source = "ecs_w9", rule_id = "35e:ecs_w9:feat:monastic_training:monastictrainingmulticlassmonkactive", reason = "Eberron Campaign Setting p. 57" } },
+]
 
 [[feats]]
 id = "Precise Swing"
@@ -412,6 +424,9 @@ name = "Research"
 feat_types = ["General"]
 summary = "Use Knowledge checks in libraries, archives, or coded ledgers (1d4+ hours, take 10/20 allowed; +1/+2/+4/+6 library quality bonus against DC 10–30+) to extract general or specific historical/factual records."
 page = 59
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "ResearchKnowledgeCheckActive", expression = "1" }, source = { source = "ecs_w13", rule_id = "35e:ecs_w13:feat:research:researchknowledgecheckactive", reason = "Eberron Campaign Setting p. 59" } },
+]
 
 [[feats]]
 id = "Right of Counsel"

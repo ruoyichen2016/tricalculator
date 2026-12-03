@@ -332,14 +332,13 @@ id = "Font of Inspiration"
 name = "Font of Inspiration"
 feat_types = ["General"]
 repeatable = true
-requirements = [
-  { stat = { stat = "INT", min = 15 } },
-  { special_ability = { prefixes = ["Inspiration"], min_count = 1 } },
-]
-effects = [
-  { phase = "feat", action = { action = "declare_variable", name = "FontOfInspirationCount", initial = { numerator = 0, denominator = 1 } }, source = { source = "Dungeonscape Web Enhancement", reason = "Font of Inspiration count" } },
-  { phase = "feat", action = { action = "modify_variable", names = ["FontOfInspirationCount"], expression = "1", source = { source = "Dungeonscape Web Enhancement", reason = "Font of Inspiration instance" } }, source = { source = "Dungeonscape Web Enhancement", reason = "Font of Inspiration" } },
-  { phase = "feat", action = { action = "modify_variable", names = ["FactotumInspirationPoints"], expression = "FontOfInspirationCount", source = { source = "Dungeonscape Web Enhancement", reason = "Font of Inspiration triangular progression (+1, +2, +3...)" } }, source = { source = "Dungeonscape Web Enhancement", reason = "Font of Inspiration" } },
-]
 summary = "Official WotC Dungeonscape Web Enhancement: gain +1 inspiration point on first selection, +2 on second (+3 total), +3 on third (+6 total), and +N on Nth selection; repeatable up to your Intelligence modifier times."
 page = 16
+requirements = [
+  { stat = { stat = "INT", min = 15 } },
+]
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "FontOfInspirationCount", expression = "max(1,FontOfInspirationSelections)" }, source = { source = "Dungeonscape Web Enhancement", reason = "Font of Inspiration count" } },
+  { phase = "feat", action = { action = "modify_variable", names = ["FactotumInspirationPoints"], expression = "FontOfInspirationCount*(FontOfInspirationCount+1)/2", source = { source = "Dungeonscape Web Enhancement", reason = "Font of Inspiration triangular progression (+1, +2, +3...)" } }, source = { source = "Dungeonscape Web Enhancement", reason = "Font of Inspiration" } },
+]
+

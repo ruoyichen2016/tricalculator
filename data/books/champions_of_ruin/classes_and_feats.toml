@@ -555,14 +555,15 @@ page = 17
 id = "Craven"
 name = "Craven"
 feat_types = ["General"]
+summary = "Req: Sneak Attack class feature, cannot be immune to fear. You take a -2 penalty on saving throws against fear effects, and deal +1 extra point of damage per character level on every sneak attack."
+page = 17
 requirements = [
   { special_ability = { prefixes = ["Sneak Attack"], min_count = 1 } },
 ]
 effects = [
   { phase = "feat", action = { action = "grant_special_ability", name = "Craven (+1 Sneak Attack Damage/Character Level; -2 Saves vs. Fear)" }, source = { source = "Champions of Ruin p.17", reason = "Craven" } },
+  { phase = "feat", action = { action = "define_variable", name = "CravenSneakAttackBonusDamage", expression = "TotalCharacterLevel" }, source = { source = "cor_w9", rule_id = "35e:cor_w9:feat:craven:cravensneakattackbonusdamage", reason = "Champions of Ruin p. 17" } },
 ]
-summary = "Req: Sneak Attack class feature, cannot be immune to fear. You take a -2 penalty on saving throws against fear effects, and deal +1 extra point of damage per character level on every sneak attack."
-page = 17
 
 [[feats]]
 id = "Dire Flail Smash"

@@ -70,14 +70,12 @@ page = 46
 id = "Purify Spell"
 name = "Purify Spell"
 feat_types = ["Metamagic"]
-metamagic_cost = { slot_increase = 1, casting_only = false }
-requirements = [
-  { alignment = { allowed = ["LG", "NG", "CG"] } },
-]
 summary = "Add [Good] descriptor (+1 spell slot level): good creatures take no damage, neutral creatures take half damage (one-quarter on save), and evil outsiders suffer damage dice increased by one size step."
 page = 44
-
-# --- Exalted Feats (34) ---
+metamagic_cost = { slot_increase = 1, casting_only = false }
+effects = [
+  { phase = "feat", action = { action = "define_variable", name = "PurifySpellGoodDescriptorBonus", expression = "1" }, source = { source = "boed_w12", rule_id = "35e:boed_w12:feat:purify_spell:purifyspellgooddescriptorbonus", reason = "Book of Exalted Deeds p. 45" } },
+]
 
 [[feats]]
 id = "Celestial Familiar"
@@ -539,16 +537,12 @@ page = 47
 id = "Words of Creation"
 name = "Words of Creation"
 feat_types = ["Exalted"]
-requirements = [
-  { alignment = { allowed = ["LG", "NG", "CG"] } },
-  { stat = { stat = "INT", min = 15 } },
-  { stat = { stat = "CHA", min = 15 } },
-  { base_save = { save = "Will", min = 5 } },
-]
 summary = "Speak supernal Words of Creation (taking nonlethal damage) to double Bardic Music bonuses/range, boost [Good] spells (+1 save DC or +1 CL), enhance good magic item creation, or empower Conjuration (Creation) spells (Ch. 2, pp. 31–32)."
 page = 48
-
-# --- Sacred Vow Feats (8) ---
+requirements = [
+  { stat = { stat = "INT", min = 15 } },
+  { stat = { stat = "CHA", min = 15 } },
+]
 
 [[feats]]
 id = "Sacred Vow"
