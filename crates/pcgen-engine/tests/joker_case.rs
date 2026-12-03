@@ -84,10 +84,8 @@ fn all_class_levels_before_joker_extremes() {
         .unwrap();
     assert_eq!(e.evaluate(&fs).spell_dcs["Zone of Truth|Favored Soul"], 13);
     assert_eq!(cast.save_dc, 13); // WIS +1, not CHA +7.
-    let case: JokerCase = serde_json::from_str(include_str!(
-        "../../../tests/fixtures/forum-builds/joker.json"
-    ))
-    .unwrap();
+    let case: JokerCase =
+        serde_json::from_str(include_str!("../../../data/cases/joker.json")).unwrap();
     let report = e.audit_joker_case(&case);
     assert!(report.errors.iter().any(|e| e.contains("cap is 8")));
     assert!(report.errors.iter().any(|e| e.contains("Level 15")));

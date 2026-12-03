@@ -89,8 +89,7 @@ fn complete_class_rows_then_shadow_pounce_extremes() {
         13
     );
     let case: MartialCase = serde_json::from_str(
-        &std::fs::read_to_string(root.join("tests/fixtures/forum-builds/shadow-pounce.json"))
-            .unwrap(),
+        &std::fs::read_to_string(root.join("data/cases/shadow-pounce.json")).unwrap(),
     )
     .unwrap();
     let report = engine.audit_martial_case(&case);

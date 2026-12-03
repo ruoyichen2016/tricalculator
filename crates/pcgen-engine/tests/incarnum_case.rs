@@ -59,8 +59,7 @@ fn all_class_levels_before_warforged_extremes() {
         }
     }
     let c: IncarnumCase = serde_json::from_str(
-        &std::fs::read_to_string(root.join("tests/fixtures/forum-builds/warforged-umbral.json"))
-            .unwrap(),
+        &std::fs::read_to_string(root.join("data/cases/warforged-umbral.json")).unwrap(),
     )
     .unwrap();
     let mut pre_entry = c.probe_character(5);

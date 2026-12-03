@@ -1,0 +1,7279 @@
+{
+  "sorcadin": {
+    "claims": [
+      {
+        "label": "BAB +16 (4 iterative attacks) & 9th-level Sorcerer spellcasting",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 16
+          },
+          {
+            "kind": "casting_level",
+            "class_id": "Sorcerer",
+            "expected": 18
+          },
+          {
+            "kind": "spell_slots_at_least",
+            "class_id": "Sorcerer",
+            "spell_level": 9,
+            "min": 1
+          },
+          {
+            "kind": "caster_level",
+            "class_id": "Sorcerer",
+            "expected": 20
+          },
+          {
+            "kind": "has_feat",
+            "name": "Practiced Spellcaster (Sorcerer)"
+          }
+        ]
+      },
+      {
+        "label": "Divine Grace + Abjurant Armor + Spellsword ASF reduction + Turn Undead",
+        "checks": [
+          {
+            "kind": "save",
+            "save": "Fortitude",
+            "expected": 16
+          },
+          {
+            "kind": "save",
+            "save": "Reflex",
+            "expected": 10
+          },
+          {
+            "kind": "save",
+            "save": "Will",
+            "expected": 21
+          },
+          {
+            "kind": "variable",
+            "name": "AbjurantArmorBonus",
+            "expected": 5
+          },
+          {
+            "kind": "variable",
+            "name": "SpellswordIgnoreASF",
+            "expected": 10
+          },
+          {
+            "kind": "turning_active",
+            "expected": true
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Assumes church/order ordination for Sacred Exorcist and non-magical single-combat victory for Spellsword entry.",
+      "Practiced Spellcaster (Sorcerer) offsets the 2 Paladin levels so Martial Arcanist / CL reaches 20."
+    ]
+  },
+  "ubercharger": {
+    "claims": [
+      {
+        "label": "Full BAB +20 & Frenzied Berserker 10 Supreme Power Attack (4:1)",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 20
+          },
+          {
+            "kind": "class_level",
+            "class_id": "Frenzied Berserker",
+            "expected": 10
+          },
+          {
+            "kind": "variable",
+            "name": "FrenzyStrBonus",
+            "expected": 10
+          },
+          {
+            "kind": "variable",
+            "name": "FrenzyUsesPerDay",
+            "expected": 5
+          },
+          {
+            "kind": "variable",
+            "name": "PowerAttackMax",
+            "expected": 20
+          }
+        ],
+        "note": "Frenzied Berserker 10 unlocks 4:1 two-handed Supreme Power Attack."
+      },
+      {
+        "label": "Deathless Frenzy + Tireless Frenzy + Shock Trooper + Leap Attack",
+        "checks": [
+          {
+            "kind": "save",
+            "save": "Fortitude",
+            "expected": 24
+          },
+          {
+            "kind": "save",
+            "save": "Reflex",
+            "expected": 6
+          },
+          {
+            "kind": "save",
+            "save": "Will",
+            "expected": 4
+          },
+          {
+            "kind": "class_level",
+            "class_id": "Horizon Walker",
+            "expected": 2
+          },
+          {
+            "kind": "has_feat",
+            "name": "Power Attack"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Shock Trooper"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Leap Attack"
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Horizon Walker 1–2 (Desert Terrain Mastery) provides fatigue immunity to synergize with Rage and Frenzy.",
+      "Exact Leap Attack + Supreme Power Attack multiplication order varies between table errata readings; base class/feat progression is strictly RAW-legal."
+    ]
+  },
+  "swift-hunter": {
+    "claims": [
+      {
+        "label": "Scout 4 + Ranger 16 full Skirmish & Favored Enemy stacking",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 19
+          },
+          {
+            "kind": "class_level",
+            "class_id": "Scout",
+            "expected": 4
+          },
+          {
+            "kind": "class_level",
+            "class_id": "Ranger",
+            "expected": 16
+          },
+          {
+            "kind": "skirmish_summary",
+            "effective_level": 20,
+            "dice": 5,
+            "ac_bonus": 5
+          },
+          {
+            "kind": "variable",
+            "name": "NativeScoutSkirmishDice",
+            "expected": 7
+          },
+          {
+            "kind": "variable",
+            "name": "SwiftHunterFavoredEnemyLevel",
+            "expected": 20
+          }
+        ]
+      },
+      {
+        "label": "Greater Manyshot + Travel Devotion mobility",
+        "checks": [
+          {
+            "kind": "has_feat",
+            "name": "Swift Hunter"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Improved Skirmish"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Manyshot"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Greater Manyshot"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Travel Devotion"
+          }
+        ],
+        "note": "Travel Devotion swift-action movement triggers full Skirmish + Improved Skirmish precision damage on Greater Manyshot arrows, including against Favored Enemies otherwise immune to critical hits."
+      }
+    ],
+    "assumptions": [
+      "Scout 4 taken at character level 6 allows selecting Swift Hunter immediately upon meeting the 1st Favored Enemy and Skirmish +1d6/+1 AC prerequisites."
+    ]
+  },
+  "ultimate-magus": {
+    "claims": [
+      {
+        "label": "Practiced Spellcaster (Beguiler) steers UM 1 & UM 4 into Wizard",
+        "checks": [
+          {
+            "kind": "casting_level",
+            "class_id": "Wizard",
+            "expected": 18
+          },
+          {
+            "kind": "spell_slots_at_least",
+            "class_id": "Wizard",
+            "spell_level": 9,
+            "min": 1
+          },
+          {
+            "kind": "caster_level",
+            "class_id": "Wizard",
+            "expected": 22
+          },
+          {
+            "kind": "casting_level",
+            "class_id": "Beguiler",
+            "expected": 9
+          },
+          {
+            "kind": "spell_slots_at_least",
+            "class_id": "Beguiler",
+            "spell_level": 4,
+            "min": 1
+          },
+          {
+            "kind": "caster_level",
+            "class_id": "Beguiler",
+            "expected": 17
+          },
+          {
+            "kind": "variable",
+            "name": "UltimateMagusSpellPower",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "Augmented Casting spontaneous metamagic without spell-level increase",
+        "checks": [
+          {
+            "kind": "class_level",
+            "class_id": "Ultimate Magus",
+            "expected": 10
+          },
+          {
+            "kind": "variable",
+            "name": "AugmentedCastingUses",
+            "expected": 8
+          },
+          {
+            "kind": "has_feat",
+            "name": "Practiced Spellcaster (Beguiler)"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Persistent Spell"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Quicken Spell"
+          }
+        ],
+        "note": "Ultimate Magus 10 sacrifices Beguiler slots up to 5th level to apply metamagic feats to Wizard spells without increasing casting time or slot level."
+      }
+    ],
+    "assumptions": [
+      "At Ultimate Magus 4 (character level 9), Beguiler base level (3) + Practiced Spellcaster (+4) ties Wizard base level (7); tie-breaker selects Wizard."
+    ]
+  },
+  "killer-gnome": {
+    "claims": [
+      {
+        "label": "20/20 Wizard Spellcasting + Cloak of Shadow concealment",
+        "checks": [
+          {
+            "kind": "casting_level",
+            "class_id": "Wizard",
+            "expected": 20
+          },
+          {
+            "kind": "spell_slots_at_least",
+            "class_id": "Wizard",
+            "spell_level": 9,
+            "min": 1
+          },
+          {
+            "kind": "caster_level",
+            "class_id": "Wizard",
+            "expected": 20
+          },
+          {
+            "kind": "variable",
+            "name": "CloakOfShadowMissChance",
+            "expected": 40
+          }
+        ]
+      },
+      {
+        "label": "Shadow Illusion + Powerful Shadow Magic + Earth Spell",
+        "checks": [
+          {
+            "kind": "class_level",
+            "class_id": "Shadowcraft Mage",
+            "expected": 5
+          },
+          {
+            "kind": "variable",
+            "name": "ShadowIllusionRealityBonus",
+            "expected": 20
+          },
+          {
+            "kind": "has_feat",
+            "name": "Spell Focus (Illusion)"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Heighten Spell"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Earth Sense"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Earth Spell"
+          }
+        ],
+        "note": "Figment spells heightened via Earth Spell convert into Shadow Evocation / Shadow Conjuration with +20% reality bonus."
+      }
+    ],
+    "assumptions": [
+      "Requires Gnome race, Spell Focus (Illusion), Heighten Spell, and Earth Sense -> Earth Spell chain."
+    ]
+  },
+  "ur-theurge": {
+    "claims": [
+      {
+        "label": "Dual 9th-Level Arcane (Wizard 18) & 9th-Level Divine (Ur-Priest 10)",
+        "checks": [
+          {
+            "kind": "casting_level",
+            "class_id": "Wizard",
+            "expected": 18
+          },
+          {
+            "kind": "spell_slots_at_least",
+            "class_id": "Wizard",
+            "spell_level": 9,
+            "min": 1
+          },
+          {
+            "kind": "caster_level",
+            "class_id": "Wizard",
+            "expected": 18
+          },
+          {
+            "kind": "casting_level",
+            "class_id": "Ur-Priest",
+            "expected": 10
+          },
+          {
+            "kind": "spell_slots_at_least",
+            "class_id": "Ur-Priest",
+            "spell_level": 9,
+            "min": 1
+          },
+          {
+            "kind": "caster_level",
+            "class_id": "Ur-Priest",
+            "expected": 14
+          }
+        ]
+      },
+      {
+        "label": "Mindbender 1 Telepathy + Mindsight + Ur-Priest 2 chassis",
+        "checks": [
+          {
+            "kind": "class_level",
+            "class_id": "Mindbender",
+            "expected": 1
+          },
+          {
+            "kind": "class_level",
+            "class_id": "Ur-Priest",
+            "expected": 2
+          },
+          {
+            "kind": "variable",
+            "name": "TelepathyRangeFeet",
+            "expected": 100
+          },
+          {
+            "kind": "variable",
+            "name": "MindsightRangeFeet",
+            "expected": 100
+          },
+          {
+            "kind": "variable",
+            "name": "UrPriestDivineSR",
+            "expected": 0
+          },
+          {
+            "kind": "has_feat",
+            "name": "Mindsight"
+          }
+        ],
+        "note": "Ur-Priest class level is 2 (casting level 10 via Mystic Theurge 8), so class-level Divine SR remains 0."
+      }
+    ],
+    "assumptions": [
+      "Mindbender 1 at character level 6 raises base Fortitude from +1 (Wizard 5) to +3, meeting Ur-Priest's Fort +3 and Will +3 prerequisites without losing more than 1 Wizard caster level."
+    ]
+  },
+  "ruby-knight-windicator": {
+    "claims": [
+      {
+        "label": "9th-Level Cleric Spellcasting + BAB +17 + 8th-Level Maneuvers",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 17
+          },
+          {
+            "kind": "casting_level",
+            "class_id": "Cleric",
+            "expected": 17
+          },
+          {
+            "kind": "spell_slots_at_least",
+            "class_id": "Cleric",
+            "spell_level": 9,
+            "min": 1
+          },
+          {
+            "kind": "caster_level",
+            "class_id": "Cleric",
+            "expected": 20
+          },
+          {
+            "kind": "initiator_level",
+            "class_id": "Crusader",
+            "expected": 15
+          }
+        ]
+      },
+      {
+        "label": "Divine Impetus + Divine Recovery + DMM (Persistent Spell)",
+        "checks": [
+          {
+            "kind": "class_level",
+            "class_id": "Ruby Knight Vindicator",
+            "expected": 10
+          },
+          {
+            "kind": "class_level",
+            "class_id": "Sacred Exorcist",
+            "expected": 5
+          },
+          {
+            "kind": "turning_active",
+            "expected": true
+          },
+          {
+            "kind": "has_feat",
+            "name": "Divine Metamagic (Persistent Spell)"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Persistent Spell"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Practiced Spellcaster (Cleric)"
+          }
+        ],
+        "note": "Dual Turn Undead pools (Cleric + Sacred Exorcist) fuel Divine Impetus and Divine Metamagic (Persistent Spell)."
+      }
+    ],
+    "assumptions": [
+      "Lawful Good Cleric of Wee Jas (one step from LN) satisfies both Ruby Knight Vindicator deity/alignment and Sacred Exorcist Good alignment requirements."
+    ]
+  },
+  "king-of-smack": {
+    "claims": [
+      {
+        "label": "BAB +17 & 19th-Level Psychic Warrior Manifesting (ML 20)",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 17
+          },
+          {
+            "kind": "psionic_level",
+            "class_id": "Psychic Warrior",
+            "expected": 19
+          },
+          {
+            "kind": "manifester_level",
+            "class_id": "Psychic Warrior",
+            "expected": 20
+          },
+          {
+            "kind": "power_points",
+            "class_id": "Psychic Warrior",
+            "expected": 155
+          },
+          {
+            "kind": "variable",
+            "name": "SlayerFavoredEnemyBonus",
+            "expected": 8
+          },
+          {
+            "kind": "variable",
+            "name": "SlayerLucidBufferBonus",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "Claws of the Beast + Expansion + Rapidstrike + Robilar's Gambit",
+        "checks": [
+          {
+            "kind": "has_feat",
+            "name": "Practiced Manifester (Psychic Warrior)"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Overchannel"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Talented"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Linked Power"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Rapidstrike"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Improved Rapidstrike"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Robilar's Gambit"
+          }
+        ],
+        "note": "Overchannel + Talented + Linked Power support Claws of the Beast / Expansion scaling while Rapidstrike, Improved Rapidstrike, and Robilar's Gambit multiply natural claw attacks."
+      }
+    ],
+    "assumptions": [
+      "Slayer 1–10 advances Psychic Warrior manifesting at levels 2–10 (9/10), and Practiced Manifester (Psychic Warrior) brings Manifester Level to 20."
+    ]
+  },
+  "mailman": {
+    "claims": [
+      {
+        "label": "20/20 Sorcerer Spellcasting + Incantatrix 10 Improved Metamagic",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 9
+          },
+          {
+            "kind": "casting_level",
+            "class_id": "Sorcerer",
+            "expected": 20
+          },
+          {
+            "kind": "spell_slots_at_least",
+            "class_id": "Sorcerer",
+            "spell_level": 9,
+            "min": 1
+          },
+          {
+            "kind": "caster_level",
+            "class_id": "Sorcerer",
+            "expected": 20
+          },
+          {
+            "kind": "variable",
+            "name": "TelepathyRangeFeet",
+            "expected": 100
+          },
+          {
+            "kind": "variable",
+            "name": "MindsightRangeFeet",
+            "expected": 100
+          },
+          {
+            "kind": "variable",
+            "name": "ImprovedMetamagicReduction",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "Arcane Thesis + Practical Metamagic + Twin/Empower/Split Ray/Ocular",
+        "checks": [
+          {
+            "kind": "class_level",
+            "class_id": "Incantatrix",
+            "expected": 10
+          },
+          {
+            "kind": "has_feat",
+            "name": "Mindsight"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Arcane Thesis"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Practical Metamagic"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Twin Spell"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Empower Spell"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Split Ray"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Ocular Spell"
+          }
+        ],
+        "note": "Incantatrix 10 Improved Metamagic (-1), Arcane Thesis, and Practical Metamagic stack metamagic reductions for direct-damage spells."
+      }
+    ],
+    "assumptions": [
+      "Sorcerer 6 provides 3rd-level Arcane spells before entering Mindbender 1 (L7) and Incantatrix 1–10 (L8–17)."
+    ]
+  },
+  "rainbow-warsnake": {
+    "claims": [
+      {
+        "label": "Rainbow Servant 10 Full Cleric Spell List on Spontaneous Warmage",
+        "checks": [
+          {
+            "kind": "casting_level",
+            "class_id": "Warmage",
+            "expected": 20
+          },
+          {
+            "kind": "spell_slots_at_least",
+            "class_id": "Warmage",
+            "spell_level": 9,
+            "min": 1
+          },
+          {
+            "kind": "caster_level",
+            "class_id": "Warmage",
+            "expected": 20
+          },
+          {
+            "kind": "spell_catalog_min",
+            "class_id": "Warmage",
+            "min": 1000
+          }
+        ],
+        "note": "Rainbow Servant 10 expands the spontaneous Warmage catalog with the full Cleric list plus Good/Air/Law domains."
+      },
+      {
+        "label": "Sacred Exorcist Turn Undead + Abjurant Champion 3 + Versatile Spellcaster",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 11
+          },
+          {
+            "kind": "class_level",
+            "class_id": "Abjurant Champion",
+            "expected": 3
+          },
+          {
+            "kind": "variable",
+            "name": "AbjurantArmorBonus",
+            "expected": 3
+          },
+          {
+            "kind": "turning_active",
+            "expected": true
+          },
+          {
+            "kind": "has_feat",
+            "name": "Versatile Spellcaster"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Divine Metamagic (Persistent Spell)"
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Uses Complete Divine text rule (10/10 Rainbow Servant spellcasting progression) or table rule with Practiced Spellcaster; Rainbow Servant 10 capstone grants Cleric list access."
+    ]
+  },
+  "jade-phoenix-gish": {
+    "claims": [
+      {
+        "label": "BAB +17 & 9th-Level Wizard Spellcasting (Level 17, CL 20) & IL 15",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 17
+          },
+          {
+            "kind": "casting_level",
+            "class_id": "Wizard",
+            "expected": 17
+          },
+          {
+            "kind": "spell_slots_at_least",
+            "class_id": "Wizard",
+            "spell_level": 9,
+            "min": 1
+          },
+          {
+            "kind": "caster_level",
+            "class_id": "Wizard",
+            "expected": 20
+          },
+          {
+            "kind": "initiator_level",
+            "class_id": "Crusader",
+            "expected": 15
+          }
+        ]
+      },
+      {
+        "label": "Arcane Wrath + Mystic Phoenix Stance + Empowering/Quickening Strike + Emerald Immolation",
+        "checks": [
+          {
+            "kind": "class_level",
+            "class_id": "Jade Phoenix Mage",
+            "expected": 10
+          },
+          {
+            "kind": "class_level",
+            "class_id": "Abjurant Champion",
+            "expected": 4
+          },
+          {
+            "kind": "variable",
+            "name": "JadePhoenixMysticStanceDR",
+            "expected": 10
+          },
+          {
+            "kind": "variable",
+            "name": "AbjurantArmorBonus",
+            "expected": 4
+          },
+          {
+            "kind": "has_feat",
+            "name": "Arcane Strike"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Practiced Spellcaster (Wizard)"
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Wizard 5 / Crusader 1 enters Jade Phoenix Mage at level 7 with 9 ranks in Concentration and 3rd-level arcane spells."
+    ]
+  },
+  "codzilla-dmm-cleric": {
+    "claims": [
+      {
+        "label": "20/20 Cleric Spellcasting + 5 Domains + Heavy-Armor Evasion",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 11
+          },
+          {
+            "kind": "casting_level",
+            "class_id": "Cleric",
+            "expected": 20
+          },
+          {
+            "kind": "spell_slots_at_least",
+            "class_id": "Cleric",
+            "spell_level": 9,
+            "min": 1
+          },
+          {
+            "kind": "caster_level",
+            "class_id": "Cleric",
+            "expected": 20
+          },
+          {
+            "kind": "variable",
+            "name": "PrescientSenseHeavyEvasion",
+            "expected": 1
+          },
+          {
+            "kind": "variable",
+            "name": "ContemplativeSpellResistance",
+            "expected": 23
+          },
+          {
+            "kind": "variable",
+            "name": "ContemplativeWholenessHP",
+            "expected": 32
+          }
+        ]
+      },
+      {
+        "label": "Radiant Servant of Pelor Greater Turning + DMM Persist",
+        "checks": [
+          {
+            "kind": "class_level",
+            "class_id": "Radiant Servant of Pelor",
+            "expected": 5
+          },
+          {
+            "kind": "variable",
+            "name": "ExtraGreaterTurningUses",
+            "expected": 6
+          },
+          {
+            "kind": "turning_active",
+            "expected": true
+          },
+          {
+            "kind": "has_feat",
+            "name": "Extra Turning",
+            "min_count": 2
+          },
+          {
+            "kind": "has_feat",
+            "name": "Divine Metamagic (Persistent Spell)"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Reach Spell"
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Combines Cleric 5, Divine Oracle 2 (Oracle Domain + Prescient Sense), Radiant Servant of Pelor 5 (Bonus Domain + Empower/Maximize Healing), and Contemplative 8 (two Bonus Domains + Divine Health/Body/Soul)."
+    ]
+  },
+  "anima-mage": {
+    "claims": [
+      {
+        "label": "19/20 Wizard Spellcasting + 13th-Level Soul Binding",
+        "checks": [
+          {
+            "kind": "casting_level",
+            "class_id": "Wizard",
+            "expected": 19
+          },
+          {
+            "kind": "spell_slots_at_least",
+            "class_id": "Wizard",
+            "spell_level": 9,
+            "min": 1
+          },
+          {
+            "kind": "caster_level",
+            "class_id": "Wizard",
+            "expected": 19
+          },
+          {
+            "kind": "variable",
+            "name": "SoulBindingEffectiveLevel",
+            "expected": 13
+          },
+          {
+            "kind": "variable",
+            "name": "VestigeMetamagicUses",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "Vestige Metamagic + Vestige Casting + Incantatrix 6 Metamagic",
+        "checks": [
+          {
+            "kind": "class_level",
+            "class_id": "Anima Mage",
+            "expected": 10
+          },
+          {
+            "kind": "class_level",
+            "class_id": "Incantatrix",
+            "expected": 6
+          },
+          {
+            "kind": "has_feat",
+            "name": "Improved Binding"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Persistent Spell"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Twin Spell"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Arcane Thesis"
+          }
+        ],
+        "note": "Anima Mage 10 provides 3/day Vestige Metamagic and Vestige Casting alongside Incantatrix 6 metamagic features."
+      }
+    ],
+    "assumptions": [
+      "Binder 1 + Improved Binding qualifies for 2nd-level vestiges at character level 1, enabling Anima Mage entry at level 5 after Wizard 3."
+    ]
+  },
+  "bear-warrior-warshaper": {
+    "claims": [
+      {
+        "label": "Master of Many Forms 7 Extraordinary Wild Shape + Druid 8",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 14
+          },
+          {
+            "kind": "casting_level",
+            "class_id": "Druid",
+            "expected": 8
+          },
+          {
+            "kind": "caster_level",
+            "class_id": "Druid",
+            "expected": 8
+          },
+          {
+            "kind": "variable",
+            "name": "MasterOfManyFormsWildShapeUses",
+            "expected": 7
+          },
+          {
+            "kind": "variable",
+            "name": "ExtraordinaryWildShape",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "Warshaper 5 Morphic Immunities, Body (+4 STR/+4 CON), Reach (+5 ft), Fast Healing 2",
+        "checks": [
+          {
+            "kind": "class_level",
+            "class_id": "Warshaper",
+            "expected": 5
+          },
+          {
+            "kind": "variable",
+            "name": "MorphicBodyStrBonus",
+            "expected": 4
+          },
+          {
+            "kind": "variable",
+            "name": "MorphicBodyConBonus",
+            "expected": 4
+          },
+          {
+            "kind": "variable",
+            "name": "MorphicReachFeet",
+            "expected": 5
+          },
+          {
+            "kind": "variable",
+            "name": "MorphicFastHealing",
+            "expected": 2
+          },
+          {
+            "kind": "variable",
+            "name": "MorphicImmunities",
+            "expected": 1
+          },
+          {
+            "kind": "has_feat",
+            "name": "Natural Spell"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Assume Supernatural Ability"
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Druid 5 unlocks Wild Shape at level 5 before entering Master of Many Forms 1–7 and Warshaper 1–5."
+    ]
+  },
+  "chameleon-factotum": {
+    "claims": [
+      {
+        "label": "Factotum 8 Cunning Surge + Chameleon 10 Dual Focus (6th-Level Arcane & Divine)",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 15
+          },
+          {
+            "kind": "class_level",
+            "class_id": "Factotum",
+            "expected": 8
+          },
+          {
+            "kind": "class_level",
+            "class_id": "Chameleon",
+            "expected": 10
+          },
+          {
+            "kind": "variable",
+            "name": "FactotumInspirationPoints",
+            "expected": 8
+          },
+          {
+            "kind": "variable",
+            "name": "ChameleonAptitudeBonus",
+            "expected": 6
+          },
+          {
+            "kind": "variable",
+            "name": "ChameleonDualFocus",
+            "expected": 1
+          },
+          {
+            "kind": "variable",
+            "name": "ChameleonMaxSpellLevel",
+            "expected": 6
+          }
+        ]
+      },
+      {
+        "label": "Ability Boon (+6) + Floating Bonus Feat + Warblade 2",
+        "checks": [
+          {
+            "kind": "class_level",
+            "class_id": "Warblade",
+            "expected": 2
+          },
+          {
+            "kind": "variable",
+            "name": "ChameleonAbilityBoon",
+            "expected": 6
+          },
+          {
+            "kind": "variable",
+            "name": "ChameleonFloatingBonusFeat",
+            "expected": 1
+          },
+          {
+            "kind": "variable",
+            "name": "FontOfInspirationCount",
+            "expected": 2
+          },
+          {
+            "kind": "has_feat",
+            "name": "Able Learner"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Font of Inspiration",
+            "min_count": 2
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Human Factotum 5 with Able Learner meets all Chameleon skill prerequisites at character level 6, then finishes Factotum 8 for Cunning Surge."
+    ]
+  },
+  "daring-outlaw-dervish": {
+    "claims": [
+      {
+        "label": "BAB +19 + Daring Outlaw (+5d6 Sneak Attack) + Dervish 10",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 19
+          },
+          {
+            "kind": "variable",
+            "name": "DaringOutlawSneakAttackDice",
+            "expected": 5
+          },
+          {
+            "kind": "variable",
+            "name": "DervishDanceBonus",
+            "expected": 5
+          },
+          {
+            "kind": "variable",
+            "name": "DervishDanceUses",
+            "expected": 5
+          },
+          {
+            "kind": "variable",
+            "name": "DervishACBonus",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "A Thousand Cuts + Full TWF Line + Insightful Strike",
+        "checks": [
+          {
+            "kind": "class_level",
+            "class_id": "Rogue",
+            "expected": 4
+          },
+          {
+            "kind": "class_level",
+            "class_id": "Swashbuckler",
+            "expected": 6
+          },
+          {
+            "kind": "class_level",
+            "class_id": "Dervish",
+            "expected": 10
+          },
+          {
+            "kind": "has_feat",
+            "name": "Daring Outlaw"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Two-Weapon Fighting"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Improved Two-Weapon Fighting"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Greater Two-Weapon Fighting"
+          }
+        ],
+        "note": "Dervish 10 capstone (A Thousand Cuts) pairs with the full TWF line while treating scimitars as light weapons."
+      }
+    ],
+    "assumptions": [
+      "Rogue 4 / Swashbuckler 6 with Daring Outlaw stacks all 10 levels for Sneak Attack (+5d6), Grace (+2), and Dodge (+2)."
+    ]
+  },
+  "cerebremancer-theurge": {
+    "claims": [
+      {
+        "label": "Dual 9th-Level Arcane (Wizard 17, CL 20) & 7th-Level Psionics (Psion 13, ML 17)",
+        "checks": [
+          {
+            "kind": "casting_level",
+            "class_id": "Wizard",
+            "expected": 17
+          },
+          {
+            "kind": "spell_slots_at_least",
+            "class_id": "Wizard",
+            "spell_level": 9,
+            "min": 1
+          },
+          {
+            "kind": "caster_level",
+            "class_id": "Wizard",
+            "expected": 20
+          },
+          {
+            "kind": "psionic_level",
+            "class_id": "Psion",
+            "expected": 13
+          },
+          {
+            "kind": "manifester_level",
+            "class_id": "Psion",
+            "expected": 17
+          },
+          {
+            "kind": "power_points",
+            "class_id": "Psion",
+            "expected": 206
+          }
+        ]
+      },
+      {
+        "label": "Practiced Spellcaster + Practiced Manifester + Overchannel + Linked Power",
+        "checks": [
+          {
+            "kind": "class_level",
+            "class_id": "Cerebremancer",
+            "expected": 10
+          },
+          {
+            "kind": "class_level",
+            "class_id": "Archmage",
+            "expected": 4
+          },
+          {
+            "kind": "has_feat",
+            "name": "Practiced Spellcaster (Wizard)"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Practiced Manifester (Psion)"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Overchannel"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Talented"
+          },
+          {
+            "kind": "has_feat",
+            "name": "Linked Power"
+          }
+        ],
+        "note": "Cerebremancer 1–10 simultaneously advances Wizard and Psion across all 10 levels, followed by Archmage 1–4."
+      }
+    ],
+    "assumptions": [
+      "Wizard 3 / Psion 3 enters Cerebremancer at character level 7 and reaches 7th-level Arcane spells at character level 16 to enter Archmage."
+    ]
+  },
+  "swiftblade-gish": {
+    "claims": [
+      {
+        "label": "BAB +17 & 8th-Level Wizard Spellcasting (Level 16, CL 20) & 50% Miss Chance",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 17
+          },
+          {
+            "kind": "casting_level",
+            "class_id": "Wizard",
+            "expected": 16
+          },
+          {
+            "kind": "spell_slots_at_least",
+            "class_id": "Wizard",
+            "spell_level": 8,
+            "min": 1
+          },
+          {
+            "kind": "caster_level",
+            "class_id": "Wizard",
+            "expected": 20
+          },
+          {
+            "kind": "variable",
+            "name": "SwiftbladeBlurredAlacrityMissChance",
+            "expected": 50
+          },
+          {
+            "kind": "variable",
+            "name": "AbjurantArmorBonus",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "Perpetual Options (Extra Standard Action) + Innervated Speed (Ex Time Stop)",
+        "checks": [
+          {
+            "kind": "class_level",
+            "class_id": "Swiftblade",
+            "expected": 10
+          },
+          {
+            "kind": "class_level",
+            "class_id": "Abjurant Champion",
+            "expected": 4
+          },
+          {
+            "kind": "variable",
+            "name": "SwiftbladePerpetualOptionsExtraStandardAction",
+            "expected": 1
+          },
+          {
+            "kind": "variable",
+            "name": "SwiftbladeInnervatedSpeedTimeStop",
+            "expected": 1
+          }
+        ],
+        "note": "Perpetual Options, Innervated Speed, and Fortified Hustle are active at Swiftblade 10."
+      }
+    ],
+    "assumptions": [
+      "Wizard 6 provides BAB +3 and 3rd-level Arcane spells (Haste) for Swiftblade entry at character level 7."
+    ]
+  },
+  "planar-shepherd": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 12
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Druid": 20
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Druid": 20
+            }
+          }
+        ]
+      },
+      {
+        "label": "PlanarWildShapeExSpSuQualities",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "PlanarWildShapeExSpSuQualities",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "PlanarBubbleUses",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "PlanarBubbleUses",
+            "expected": 3
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Knowledge Devotion selects Knowledge (Religion) as a class skill before Contemplative entry. Boundary: Chosen plane traits, wild-shape forms and inherited abilities require DM adjudication."
+    ]
+  },
+  "hellfire-glaivelock": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 13
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Warlock": 19
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "HellfireBlastBonusDice",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "HellfireBlastBonusDice",
+            "expected": 6
+          }
+        ]
+      },
+      {
+        "label": "HellfireShieldActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "HellfireShieldActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "TelepathyRangeFeet",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "TelepathyRangeFeet",
+            "expected": 100
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Naberius must be bound; Constitution damage payment and recovery are table-adjudicated, not immunity to hellfire costs."
+    ]
+  },
+  "blastificer": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 15
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Artificer": 20
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Artificer": 20
+            }
+          }
+        ]
+      },
+      {
+        "label": "ArtificerCraftReserve",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ArtificerCraftReserve",
+            "expected": 400
+          }
+        ]
+      },
+      {
+        "label": "ArtificerItemCreationEffectiveLevel",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ArtificerItemCreationEffectiveLevel",
+            "expected": 22
+          }
+        ]
+      },
+      {
+        "label": "MetamagicSpellTriggerActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "MetamagicSpellTriggerActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "MetamagicSpellCompletionActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "MetamagicSpellCompletionActive",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Craft reserve uses the specified bounded formula; item prices, XP expenditure and wand charges require explicit inventory accounting."
+    ]
+  },
+  "bear-fist-brawler": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 19
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {}
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "FistOfTheForestConToAC",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FistOfTheForestConToAC",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "BearFormStrBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BearFormStrBonus",
+            "expected": 20
+          }
+        ]
+      },
+      {
+        "label": "BearFormConBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BearFormConBonus",
+            "expected": 8
+          }
+        ]
+      },
+      {
+        "label": "MorphicImmunities",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "MorphicImmunities",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Bear form, rage and unarmored CON-to-AC depend on explicitly adjudicated equipment and form state."
+    ]
+  },
+  "soulbow-zen-archer": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 15
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {}
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {}
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {
+              "Psychic Warrior": 7,
+              "Soulknife": 2
+            }
+          },
+          {
+            "kind": "power_points_map",
+            "expected": {
+              "Psychic Warrior": 32,
+              "Soulknife": 5
+            }
+          }
+        ]
+      },
+      {
+        "label": "MindArrowEnhancement",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "MindArrowEnhancement",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "MindArrowWisToDamage",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "MindArrowWisToDamage",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "PhaseArrowActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "PhaseArrowActive",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Mind-arrow attacks, phase targets and ammunition interactions require encounter context."
+    ]
+  },
+  "malconvoker-summoner": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 8
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Wizard": 19
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Wizard": 20
+            }
+          }
+        ]
+      },
+      {
+        "label": "FiendishLegionExtraCreature",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FiendishLegionExtraCreature",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Fiendish Legion adds one creature of the same kind; it doubles only a single-creature summon, and calling bargains require adjudication."
+    ]
+  },
+  "dweomerkeeper-cheater": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 10
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Cleric": 20
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Cleric": 20
+            }
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "SupernaturalSpellDailyUses",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "SupernaturalSpellDailyUses",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "DweomerkeeperMantleOfSpellsCount",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "DweomerkeeperMantleOfSpellsCount",
+            "expected": 5
+          }
+        ]
+      },
+      {
+        "label": "CloakOfMysteriesMetamagicReduction",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "CloakOfMysteriesMetamagicReduction",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Divine Oracle precedes Sacred Exorcist to satisfy rank caps; supernatural spell components and SR exemptions require spell-level adjudication.",
+      "Zero acquisition errors does not establish legality when the audit reports missing evidence."
+    ]
+  },
+  "spelldancer-persister": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 9
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Wizard": 20
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Wizard": 20
+            }
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "SpelldanceFreeMetamagicActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "SpelldanceFreeMetamagicActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "ImprovedMetamagicReduction",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ImprovedMetamagicReduction",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Incantatrix 4 precedes Spelldancer so cross-class Perform (Dance) can reach 6 ranks; free metamagic still requires dancing, checks and fatigue resolution.",
+      "Zero acquisition errors does not establish legality when the audit reports missing evidence."
+    ]
+  },
+  "ordained-holy-warrior": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 19
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Cleric": 15
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Cleric": 19
+            }
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "OrdainedChampionChannelSpellActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "OrdainedChampionChannelSpellActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "OrdainedChampionFistOfTheGodsActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "OrdainedChampionFistOfTheGodsActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "OrdainedChampionWarCasterSwift",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "OrdainedChampionWarCasterSwift",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Standard multiclass BAB is +19, not the proposed +18; martial entry evidence, War-domain access and Holy Warrior reserve conditions remain table-dependent.",
+      "Zero acquisition errors does not establish legality when the audit reports missing evidence."
+    ]
+  },
+  "halruaan-circle-archmage": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 9
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Wizard": 20
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Wizard": 20
+            }
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "AdroitCastingMetamagicReductionCount",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "AdroitCastingMetamagicReductionCount",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "HalruaanCircleLeaderActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "HalruaanCircleLeaderActive",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Wizard 5 cannot independently meet the four-level arcane spell prerequisite; early-entry evidence is missing, and CL 40 requires a separately adjudicated circle.",
+      "Zero acquisition errors does not establish legality when the audit reports missing evidence."
+    ]
+  },
+  "thrallherd-overlord": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 10
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {}
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {}
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {
+              "Psion": 20
+            }
+          },
+          {
+            "kind": "power_points_map",
+            "expected": {
+              "Psion": 340
+            }
+          }
+        ]
+      },
+      {
+        "label": "ThrallherdScoreBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ThrallherdScoreBonus",
+            "expected": 10
+          }
+        ]
+      },
+      {
+        "label": "ThrallherdTwofoldMaster",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ThrallherdTwofoldMaster",
+            "expected": 2
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Uses the permitted Psion 10 / Thrallherd 10 alternative and the requested 8/10 advancement schedule; followers require campaign adjudication.",
+      "Zero acquisition errors does not establish legality when the audit reports missing evidence."
+    ]
+  },
+  "diplomancer-aura-king": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 18
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Paladin": 2
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Paladin": 0
+            }
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "MarshalMinorAuraKnown",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "MarshalMinorAuraKnown",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "MarshalMajorAuraBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "MarshalMajorAuraBonus",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "MarshalGrantMoveActionUses",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "MarshalGrantMoveActionUses",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Aura choices and recipients require encounter context; White Raven maneuvers are selected separately.",
+      "Zero acquisition errors does not establish legality when the audit reports missing evidence."
+    ]
+  },
+  "sublime-fochlucan-lyrist": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 15
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Bard": 2,
+              "Druid": 15,
+              "Sublime Chord": 10
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Bard": 2,
+              "Druid": 15,
+              "Sublime Chord": 10
+            }
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "FochlucanLyristBardicMusicAdvance",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FochlucanLyristBardicMusicAdvance",
+            "expected": 9
+          }
+        ]
+      },
+      {
+        "label": "FochlucanUnboundActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FochlucanUnboundActive",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Standard multiclass BAB is +15 (1+1+4+0+9), rather than the proposed +16; Bard 2 supplies no third-level arcane spells for Sublime Chord entry, so early-entry evidence is missing.",
+      "Zero acquisition errors does not establish legality when the audit reports missing evidence."
+    ]
+  },
+  "dragonfire-snowflake-bard": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 16
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Bard": 14
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Bard": 14
+            }
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "LyricThaumaturgeSpellSecrets",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "LyricThaumaturgeSpellSecrets",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "LyricThaumaturgeSonicMightActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "LyricThaumaturgeSonicMightActive",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Uses the permitted Bard 8 / Lyric Thaumaturge 6 / Warblade 6 alternative; dragonblood qualification, song choices, nonlethal costs and wardance conditions require table adjudication.",
+      "Zero acquisition errors does not establish legality when the audit reports missing evidence."
+    ]
+  },
+  "noctumancer-shadow-lord": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 9
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Wizard": 17
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Wizard": 20
+            }
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "ShadowcasterMysteryLevel",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ShadowcasterMysteryLevel",
+            "expected": 13
+          }
+        ]
+      },
+      {
+        "label": "NoctumancerInnateCounterspellUses",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "NoctumancerInnateCounterspellUses",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "NoctumancerEldritchVortexActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "NoctumancerEldritchVortexActive",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Uses the permitted Archmage 4 alternative; Wizard effective casting 17 and mystery level 13 are separate tracks, so the Dual-9s nickname does not itself prove ninth-level mysteries.",
+      "Zero acquisition errors does not establish legality when the audit reports missing evidence."
+    ]
+  },
+  "spell-to-power-erudite": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 10
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {}
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {}
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {
+              "Erudite": 20
+            }
+          },
+          {
+            "kind": "power_points_map",
+            "expected": {
+              "Erudite": 393
+            }
+          }
+        ]
+      },
+      {
+        "label": "EruditeUniquePowersPerDay",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "EruditeUniquePowersPerDay",
+            "expected": 11
+          }
+        ]
+      },
+      {
+        "label": "EruditeMaxPowerLevel",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "EruditeMaxPowerLevel",
+            "expected": 9
+          }
+        ]
+      },
+      {
+        "label": "EruditeBonusFeatsCount",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "EruditeBonusFeatsCount",
+            "expected": 5
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Uses the permitted Erudite 20 alternative; spell-to-power learning and unique daily power selections require explicit DM-approved acquisitions.",
+      "Zero acquisition errors does not establish legality when the audit reports missing evidence."
+    ]
+  },
+  "hulking-bloodstorm-hurler": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 20
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {}
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {}
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "ReallyThrowAnythingActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ReallyThrowAnythingActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "OverburdenedHeaveActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "OverburdenedHeaveActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "ThunderousThrowMeleeRanged",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ThunderousThrowMeleeRanged",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "LightningRicochetFullAttack",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "LightningRicochetFullAttack",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "BladeStormHitAll",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BladeStormHitAll",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Large-size entry, weight-based damage and applying melee Power Attack to ranged heavy objects require explicit physical and encounter rulings.",
+      "Zero acquisition errors does not establish legality when the audit reports missing evidence."
+    ]
+  },
+  "uncanny-legacy-hellfire": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 13
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Warlock": 16
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {}
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "HellfireBlastBonusDice",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "HellfireBlastBonusDice",
+            "expected": 6
+          }
+        ]
+      },
+      {
+        "label": "UncannyTricksterEffectiveClassAdvance",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "UncannyTricksterEffectiveClassAdvance",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "LegacyChampionEffectiveClassAdvance",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "LegacyChampionEffectiveClassAdvance",
+            "expected": 5
+          }
+        ]
+      },
+      {
+        "label": "Optional beyond-cap hellfire interpretation",
+        "checks": [
+          {
+            "kind": "hellfire_beyond_cap_projection",
+            "expected_native_dice": 6,
+            "expected_extra_stages": 7,
+            "expected_projected_dice": 20
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Trickster 1-2 precedes Hellfire Warlock to respect its 12-rank entry cap; advancing Hellfire past its printed level-three cap is an optional ruling, not an automatic native class-level increase.",
+      "Zero acquisition errors does not establish legality when the audit reports missing evidence."
+    ]
+  },
+  "dweomerkeeper-supernatural-spell": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 10
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Cleric": 19,
+              "Wizard": 7
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Cleric": 20,
+              "Wizard": 7
+            }
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {}
+          },
+          {
+            "kind": "power_points_map",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "DweomerkeeperMantleOfSpellsCount",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "DweomerkeeperMantleOfSpellsCount",
+            "expected": 5
+          }
+        ]
+      },
+      {
+        "label": "DweomerkeeperSupernaturalSpellUses",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "DweomerkeeperSupernaturalSpellUses",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "DweomerkeeperCloakOfMysteriesReduction",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "DweomerkeeperCloakOfMysteriesReduction",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Wizard 1 does not independently meet Mystic Theurge arcane entry; Alternative Source Spell and full historical entry evidence require adjudication."
+    ]
+  },
+  "suel-arcanamach-virtuoso": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 16
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Duskblade": 4,
+              "Paladin": 2,
+              "Sublime Chord": 4,
+              "Suel Arcanamach": 9
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Duskblade": 4,
+              "Paladin": 0,
+              "Sublime Chord": 4,
+              "Suel Arcanamach": 13
+            }
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {}
+          },
+          {
+            "kind": "power_points_map",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "SuelArcanamachIgnoreSpellFailurePercent",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "SuelArcanamachIgnoreSpellFailurePercent",
+            "expected": 10
+          }
+        ]
+      },
+      {
+        "label": "SuelArcanamachTenaciousSpellsBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "SuelArcanamachTenaciousSpellsBonus",
+            "expected": 6
+          }
+        ]
+      },
+      {
+        "label": "SuelArcanamachExtendedSpellstrength",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "SuelArcanamachExtendedSpellstrength",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "VirtuosoPerformanceUses",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "VirtuosoPerformanceUses",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "VirtuosoSustainingSong",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "VirtuosoSustainingSong",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "AbjurantArmorBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "AbjurantArmorBonus",
+            "expected": 5
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Sublime Chord Perform and training evidence, spell-school choices and exact performance effects require historical records; Virtuoso loses its first casting advance."
+    ]
+  },
+  "shadow-pouncer-shadowlord": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 15
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Telflammar Shadowlord": 6
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Telflammar Shadowlord": 6
+            }
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {}
+          },
+          {
+            "kind": "power_points_map",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "MasterThrowerThrownWeaponTricks",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "MasterThrowerThrownWeaponTricks",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "MasterThrowerWeakSpotTouchAttack",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "MasterThrowerWeakSpotTouchAttack",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "CrintiShadowPounce",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "CrintiShadowPounce",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "CrintiSuddenStrikeDice",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "CrintiSuddenStrikeDice",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "ShadowlordShadowJumpFeet",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ShadowlordShadowJumpFeet",
+            "expected": 120
+          }
+        ]
+      },
+      {
+        "label": "ShadowlordShadowPounce",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ShadowlordShadowPounce",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "ShadowlordDeathAttackDice",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ShadowlordDeathAttackDice",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "ShadowbladeDexToDamageActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ShadowbladeDexToDamageActive",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Standard BAB is +15 and the first Master Thrower entry is strictly rejected at BAB +3; the requested twenty-level composition is conditional on an ungranted early-entry ruling, and throwing tricks and double shadow pounce require encounter context."
+    ]
+  },
+  "supermount-halfling-outrider": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 20
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Paladin": 5,
+              "Ranger": 1
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Paladin": 2,
+              "Ranger": 0
+            }
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {}
+          },
+          {
+            "kind": "power_points_map",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "HalflingOutriderMountAndCompanionLevelBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "HalflingOutriderMountAndCompanionLevelBonus",
+            "expected": 10
+          }
+        ]
+      },
+      {
+        "label": "HalflingOutriderDefensiveRidingBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "HalflingOutriderDefensiveRidingBonus",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "HalflingOutriderFullMountedAttack",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "HalflingOutriderFullMountedAttack",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "DevotedTrackerSupermountActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "DevotedTrackerSupermountActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "BeastmasterEffectiveDruidLevel",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BeastmasterEffectiveDruidLevel",
+            "expected": 4
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Standard BAB is +20 rather than the proposed +19; companion ownership and Devoted Tracker stacking require one explicitly selected mount and companion."
+    ]
+  },
+  "sand-shaper-dry-lich": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 12
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Cleric": 11,
+              "Wizard": 6
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Cleric": 15,
+              "Wizard": 6
+            }
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {}
+          },
+          {
+            "kind": "power_points_map",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "SandShaperDesertInsightSpellsKnown",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "SandShaperDesertInsightSpellsKnown",
+            "expected": 25
+          }
+        ]
+      },
+      {
+        "label": "WalkerDesiccatingTouchDice",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "WalkerDesiccatingTouchDice",
+            "expected": 5
+          }
+        ]
+      },
+      {
+        "label": "WalkerCreateSandGolem",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "WalkerCreateSandGolem",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "WalkerDryLichApotheosis",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "WalkerDryLichApotheosis",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "SearingSpellIgnoreFireResistance",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "SearingSpellIgnoreFireResistance",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Both Sand Shaper and Walker are evaluated, but entry to Walker requires an adjudicated Alternative Source Spell conversion because native Cleric casting before entry is only level three."
+    ]
+  },
+  "thrallherd-mind-controller": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 10
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {}
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {}
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {
+              "Psion": 20
+            }
+          },
+          {
+            "kind": "power_points_map",
+            "expected": {
+              "Psion": 330
+            }
+          }
+        ]
+      },
+      {
+        "label": "ThrallherdThrallCount",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ThrallherdThrallCount",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "ThrallherdSuperiorDominate",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ThrallherdSuperiorDominate",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "MindsightRangeFeet",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "MindsightRangeFeet",
+            "expected": 100
+          }
+        ]
+      },
+      {
+        "label": "ExpandedKnowledgePowersCount",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ExpandedKnowledgePowersCount",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "ThrallherdLeadershipScore",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ThrallherdLeadershipScore",
+            "expected": 35
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Psion progression is 18 with 280 base power points; Practiced Manifester raises ML to 20 without raising power grade, while followers, telepathy for Mindsight and learned powers require explicit records."
+    ]
+  },
+  "arcane-hierophant-theurge": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 12
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Druid": 17,
+              "Wizard": 17
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Druid": 20,
+              "Wizard": 20
+            }
+          },
+          {
+            "kind": "psionic_tracks",
+            "expected": {}
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {}
+          },
+          {
+            "kind": "power_points_map",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "ArcaneHierophantCompanionFamiliarLevel",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ArcaneHierophantCompanionFamiliarLevel",
+            "expected": 10
+          }
+        ]
+      },
+      {
+        "label": "ArcaneHierophantIgnoreArcaneSpellFailure",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ArcaneHierophantIgnoreArcaneSpellFailure",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "ArcaneHierophantChannelAnimalPlantUses",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ArcaneHierophantChannelAnimalPlantUses",
+            "expected": 5
+          }
+        ]
+      },
+      {
+        "label": "CompanionSpellbondRangeFeet",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "CompanionSpellbondRangeFeet",
+            "expected": 30
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Companion-familiar identity and channeled spell targets require explicit selections; Natural Spell is recorded but its use and full feat qualification require a separately acquired wild-shape source, which Druid 3 does not supply."
+    ]
+  },
+  "frost-mage-cryomancer": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 9
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Wizard": 20
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Wizard": 20
+            }
+          },
+          {
+            "kind": "psionic_tracks",
+            "expected": {}
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {}
+          },
+          {
+            "kind": "power_points_map",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "FrostMageNaturalArmorBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FrostMageNaturalArmorBonus",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "FrostMageGainKnowledgeRank",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FrostMageGainKnowledgeRank",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "FrostMagePiercingColdGranted",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FrostMagePiercingColdGranted",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "FrostMageColdImmunity",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FrostMageColdImmunity",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "PiercingColdIgnoreColdResistance",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "PiercingColdIgnoreColdResistance",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "FlashFrostBonusDamagePerLevel",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FlashFrostBonusDamagePerLevel",
+            "expected": 2
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Cold descriptors, environmental caster bonuses and High Arcana spell-slot sacrifices require explicit spell and encounter selections."
+    ]
+  },
+  "wild-fatespinner-savant": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 9
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Wizard": 19
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Wizard": 20
+            }
+          },
+          {
+            "kind": "psionic_tracks",
+            "expected": {}
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {}
+          },
+          {
+            "kind": "power_points_map",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "WildMageRandomDeflectorUses",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "WildMageRandomDeflectorUses",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "WildMageRecklessDweomerActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "WildMageRecklessDweomerActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "WildMageWildStrikeActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "WildMageWildStrikeActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "FatespinnerSpinPool",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FatespinnerSpinPool",
+            "expected": 5
+          }
+        ]
+      },
+      {
+        "label": "FatespinnerDenyFateActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FatespinnerDenyFateActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "FatespinnerSealFateSavePenalty",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FatespinnerSealFateSavePenalty",
+            "expected": 10
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Wild magic exposes its minus-three adjustment and one-die surge separately; actual rolls, spin spending and reroll timing require encounter resolution."
+    ]
+  },
+  "revenant-tempest-whirlwind": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 20
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Ranger": 6
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Ranger": 3
+            }
+          },
+          {
+            "kind": "psionic_tracks",
+            "expected": {}
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {}
+          },
+          {
+            "kind": "power_points_map",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "ExoticWeaponMasterStuntsKnown",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ExoticWeaponMasterStuntsKnown",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "ExoticWeaponMasterUncannyBlowStrMultiplier",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ExoticWeaponMasterUncannyBlowStrMultiplier",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "ExoticWeaponMasterFlurryOfStrikesActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ExoticWeaponMasterFlurryOfStrikesActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "RevenantBladeAncestralGuidanceFeats",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "RevenantBladeAncestralGuidanceFeats",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "RevenantBladeGiantSlayerBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "RevenantBladeGiantSlayerBonus",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "RevenantBladeLegendaryForceTwoHandedBothEnds",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "RevenantBladeLegendaryForceTwoHandedBothEnds",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "TempestDefenseACBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "TempestDefenseACBonus",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "TempestAmbidexterityAttackBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "TempestAmbidexterityAttackBonus",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "TempestTwoWeaponSpringAttack",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "TempestTwoWeaponSpringAttack",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "TwoWeaponRendActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "TwoWeaponRendActive",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: The stunt flags describe selected sample stunts; Valenar identity, ancestral feat choices, double-weapon grip and attack routines require recorded weapon and campaign context."
+    ]
+  },
+  "anarchic-constructor-savant": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 11
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {}
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {}
+          },
+          {
+            "kind": "psionic_tracks",
+            "expected": {
+              "Psion": 19
+            }
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {
+              "Psion": 20
+            }
+          },
+          {
+            "kind": "power_points_map",
+            "expected": {
+              "Psion": 361
+            }
+          }
+        ]
+      },
+      {
+        "label": "Psion base power points",
+        "checks": [
+          {
+            "kind": "base_power_points",
+            "class_id": "Psion",
+            "expected": 311
+          }
+        ]
+      },
+      {
+        "label": "AnarchicInitiateWildSurgeBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "AnarchicInitiateWildSurgeBonus",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "AnarchicInitiateChaoticBreachComplete",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "AnarchicInitiateChaoticBreachComplete",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "ConstructorAdvancedConstructionMenuBChoices",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ConstructorAdvancedConstructionMenuBChoices",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "ConstructorEctoplasmicProtectionBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ConstructorEctoplasmicProtectionBonus",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "ConstructorEnhancedConstructionExtraConstructs",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ConstructorEnhancedConstructionExtraConstructs",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "BoostConstructExtraMenuAbilities",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BoostConstructExtraMenuAbilities",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "PsicrystalContainmentSecondFocus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "PsicrystalContainmentSecondFocus",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Psion effective progression is 19 with 311 base PP; Practiced Manifester raises ML to 20 without raising progression, while construct menu choices and chaotic surge resolution require encounter context."
+    ]
+  },
+  "warmind-sweeping-slayer": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 19
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Ranger": 2
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Ranger": 0
+            }
+          },
+          {
+            "kind": "psionic_tracks",
+            "expected": {
+              "Psychic Warrior": 17
+            }
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {
+              "Psychic Warrior": 20
+            }
+          },
+          {
+            "kind": "power_points_map",
+            "expected": {
+              "Psychic Warrior": 141
+            }
+          }
+        ]
+      },
+      {
+        "label": "WarMindChainOfPersonalSuperiorityBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "WarMindChainOfPersonalSuperiorityBonus",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "WarMindChainOfDefensivePostureACBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "WarMindChainOfDefensivePostureACBonus",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "WarMindEnduringBodyDR",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "WarMindEnduringBodyDR",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "WarMindSweepingStrikeAdjacent",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "WarMindSweepingStrikeAdjacent",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "WarMindChainOfOverwhelmingForceDice",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "WarMindChainOfOverwhelmingForceDice",
+            "expected": 10
+          }
+        ]
+      },
+      {
+        "label": "SlayerFavoredEnemyBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "SlayerFavoredEnemyBonus",
+            "expected": 4
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: The requested War Mind campaign profile advances Psychic Warrior at all ten levels rather than using the printed independent power track; chains and adjacent sweeping attacks require encounter context."
+    ]
+  },
+  "enlightened-fist-carmendine": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 14
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Wizard": 16
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Wizard": 20
+            }
+          },
+          {
+            "kind": "psionic_tracks",
+            "expected": {}
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {}
+          },
+          {
+            "kind": "power_points_map",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "EnlightenedFistMonkProgressionLevel",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "EnlightenedFistMonkProgressionLevel",
+            "expected": 10
+          }
+        ]
+      },
+      {
+        "label": "EnlightenedFistArcaneFistActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "EnlightenedFistArcaneFistActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "EnlightenedFistArcaneRejuvenationActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "EnlightenedFistArcaneRejuvenationActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "EnlightenedFistHoldRayActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "EnlightenedFistHoldRayActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "CarmendineMonkIntToACActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "CarmendineMonkIntToACActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "CarmendineMonkEffectiveLevelBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "CarmendineMonkEffectiveLevelBonus",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "SnapKickExtraUnarmedAttack",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "SnapKickExtraUnarmedAttack",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "SuperiorUnarmedStrikeEffectiveMonkBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "SuperiorUnarmedStrikeEffectiveMonkBonus",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "AbjurantArmorBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "AbjurantArmorBonus",
+            "expected": 4
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Monk progression, Carmendine AC, held rays, arcane rejuvenation and unarmed spell attacks expose bounded values; full stacking and encounter execution require explicit selections."
+    ]
+  },
+  "tashalatora-zuoken-monk": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 14
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {}
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {}
+          },
+          {
+            "kind": "psionic_tracks",
+            "expected": {
+              "Psychic Warrior": 18
+            }
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {
+              "Psychic Warrior": 20
+            }
+          },
+          {
+            "kind": "power_points_map",
+            "expected": {
+              "Psychic Warrior": 153
+            }
+          }
+        ]
+      },
+      {
+        "label": "FistOfZuokenMonkProgressionLevel",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FistOfZuokenMonkProgressionLevel",
+            "expected": 10
+          }
+        ]
+      },
+      {
+        "label": "FistOfZuokenExtraBonusFeats",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FistOfZuokenExtraBonusFeats",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "FistOfZuokenPowersKnown",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FistOfZuokenPowersKnown",
+            "expected": 20
+          }
+        ]
+      },
+      {
+        "label": "TashalatoraPsionicMonkStackingActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "TashalatoraPsionicMonkStackingActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "WildTalentPsionicReserve",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "WildTalentPsionicReserve",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "MonasticTrainingMulticlassMonkActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "MonasticTrainingMulticlassMonkActive",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: The requested Fist of Zuoken campaign profile advances Psychic Warrior instead of its printed independent manifesting track; power selection and Tashalatora monk-feature stacking require explicit subsystem choices."
+    ]
+  },
+  "runescarred-natures-warrior": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 19
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Druid": 6,
+              "Runescarred Berserker": 10
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Druid": 6,
+              "Runescarred Berserker": 10
+            }
+          },
+          {
+            "kind": "psionic_tracks",
+            "expected": {}
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {}
+          },
+          {
+            "kind": "power_points_map",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "NaturesWarriorWildShapeAdvance",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "NaturesWarriorWildShapeAdvance",
+            "expected": 5
+          }
+        ]
+      },
+      {
+        "label": "NaturesWarriorNaturesArmamentCount",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "NaturesWarriorNaturesArmamentCount",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "RunescarredBerserkerMaxRunescars",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "RunescarredBerserkerMaxRunescars",
+            "expected": 7
+          }
+        ]
+      },
+      {
+        "label": "RunescarredBerserkerMaxSpellLevel",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "RunescarredBerserkerMaxSpellLevel",
+            "expected": 5
+          }
+        ]
+      },
+      {
+        "label": "RunescarredBerserkerExtraRageUses",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "RunescarredBerserkerExtraRageUses",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "RunescarredBerserkerDRCold",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "RunescarredBerserkerDRCold",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "RunescarredBerserkerRitualScarBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "RunescarredBerserkerRitualScarBonus",
+            "expected": 3
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Wild-shape advancement does not itself grant wild shape to Druid four; actual forms, Multiattack eligibility, runescar spells and crafting rituals require explicit feature and campaign evidence."
+    ]
+  },
+  "bone-knight-templar": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 16
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Cleric": 13,
+              "Paladin": 2,
+              "Pious Templar": 4
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Cleric": 17,
+              "Paladin": 0,
+              "Pious Templar": 4
+            }
+          },
+          {
+            "kind": "psionic_tracks",
+            "expected": {}
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {}
+          },
+          {
+            "kind": "power_points_map",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "PiousTemplarMettleActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "PiousTemplarMettleActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "PiousTemplarSmiteUses",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "PiousTemplarSmiteUses",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "PiousTemplarDR",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "PiousTemplarDR",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "PiousTemplarBonusFeats",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "PiousTemplarBonusFeats",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "BoneKnightBonecraftArmorReduction",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BoneKnightBonecraftArmorReduction",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "BoneKnightBoneCraftShieldActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BoneKnightBoneCraftShieldActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "BoneKnightMasterOfTheWhiteBannerBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BoneKnightMasterOfTheWhiteBannerBonus",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "BoneKnightFillTheRanksActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BoneKnightFillTheRanksActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "BoneKnightExoskeletonUndeadImmunities",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BoneKnightExoskeletonUndeadImmunities",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "BoneKnightDeathStrikeSaveOrDie",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BoneKnightDeathStrikeSaveOrDie",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: The requested Pious Templar profile exposes features without its printed independent casting table; bonecraft equipment, undead targets, mettle and death strike require encounter context."
+    ]
+  },
+  "geometer-elemental-savant": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 9
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Wizard": 18
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Wizard": 20
+            }
+          },
+          {
+            "kind": "psionic_tracks",
+            "expected": {}
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {}
+          },
+          {
+            "kind": "power_points_map",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "ElementalSavantResistanceAmount",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ElementalSavantResistanceAmount",
+            "expected": 20
+          }
+        ]
+      },
+      {
+        "label": "ElementalSavantEnergyFocusBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ElementalSavantEnergyFocusBonus",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "ElementalSavantEnergyPenetrationBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ElementalSavantEnergyPenetrationBonus",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "ElementalSavantElementalPerfectionImmunity",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ElementalSavantElementalPerfectionImmunity",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "GeometerSpellglyphSinglePage",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "GeometerSpellglyphSinglePage",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "GeometerBookOfGeometrySinglePagePerSpell",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "GeometerBookOfGeometrySinglePagePerSpell",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "GeometerPowerfulSigilGreaterGlyph",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "GeometerPowerfulSigilGreaterGlyph",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "BornOfTheThreeThundersSonicElectricityActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BornOfTheThreeThundersSonicElectricityActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "ResidualMagicFreeMetamagicEcho",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ResidualMagicFreeMetamagicEcho",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Energy and spellglyph selections, spellbook costs, Three Thunders aftermath and Residual Magic timing require explicit spell and encounter records."
+    ]
+  },
+  "invisible-scarlet-corsair": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 19
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {}
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {}
+          },
+          {
+            "kind": "psionic_tracks",
+            "expected": {}
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {}
+          },
+          {
+            "kind": "power_points_map",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "InvisibleBladeDaggerSneakAttackDice",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "InvisibleBladeDaggerSneakAttackDice",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "InvisibleBladeUnfetteredDefenseMaxIntBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "InvisibleBladeUnfetteredDefenseMaxIntBonus",
+            "expected": 5
+          }
+        ]
+      },
+      {
+        "label": "InvisibleBladeBleedingWoundActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "InvisibleBladeBleedingWoundActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "InvisibleBladeUncannyFeintFreeAction",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "InvisibleBladeUncannyFeintFreeAction",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "ScarletCorsairSneakAttackDice",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ScarletCorsairSneakAttackDice",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "ScarletCorsairCorsairsFeintFreeEvery2d4",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ScarletCorsairCorsairsFeintFreeEvery2d4",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "ScarletCorsairScourgeOfTheSeasRadiusFeet",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ScarletCorsairScourgeOfTheSeasRadiusFeet",
+            "expected": 30
+          }
+        ]
+      },
+      {
+        "label": "ScarletCorsairSailorsStepDefenseBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ScarletCorsairSailorsStepDefenseBonus",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "ScarletCorsairFrighteningLungeSavePenalty",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ScarletCorsairFrighteningLungeSavePenalty",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "CravenSneakAttackBonusDamage",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "CravenSneakAttackBonusDamage",
+            "expected": 20
+          }
+        ]
+      },
+      {
+        "label": "StaggeringStrikeActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "StaggeringStrikeActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "ImperiousCommandCowerActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ImperiousCommandCowerActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "DeadEyeDexToRangedDamage30Ft",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "DeadEyeDexToRangedDamage30Ft",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Dagger eligibility, sneak-attack conditions, free-action feint timing, fear immunity and the Dead Eye thirty-foot limit require explicit weapon, target and encounter context."
+    ]
+  },
+  "shadow-adept-wyrm-wizard": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 9
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Wizard": 19
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Wizard": 20
+            }
+          }
+        ]
+      },
+      {
+        "label": "ShadowAdeptDefenseFeatCount",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ShadowAdeptDefenseFeatCount",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "ShadowAdeptShieldOfShadowsACBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ShadowAdeptShieldOfShadowsACBonus",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "ShadowAdeptMetamagicFeatBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ShadowAdeptMetamagicFeatBonus",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "ShadowAdeptShadowDoubleActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ShadowAdeptShadowDoubleActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "WyrmWizardSpellResearchCount",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "WyrmWizardSpellResearchCount",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "WyrmWizardKnowledgeOfTheWyrmBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "WyrmWizardKnowledgeOfTheWyrmBonus",
+            "expected": 5
+          }
+        ]
+      },
+      {
+        "label": "WyrmWizardDraconicSusurrusDCBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "WyrmWizardDraconicSusurrusDCBonus",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "MidnightMetamagicBonusEssentia",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "MidnightMetamagicBonusEssentia",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Insidious, Pernicious and Tenacious Magic come from Shadow Adept one; off-list spell research, shield and double activation and Shadow Weave interactions require explicit choices and encounter context."
+    ]
+  },
+  "stormlord-hammer-moradin": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 15
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Cleric": 15
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Cleric": 19
+            }
+          }
+        ]
+      },
+      {
+        "label": "StormlordEnhancedJavelinsBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "StormlordEnhancedJavelinsBonus",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "StormlordElectricityResistance",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "StormlordElectricityResistance",
+            "expected": 30
+          }
+        ]
+      },
+      {
+        "label": "StormlordShockingBurstJavelinActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "StormlordShockingBurstJavelinActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "StormlordStormOfElementalFuryActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "StormlordStormOfElementalFuryActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "HammerOfMoradinHammerReturnActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "HammerOfMoradinHammerReturnActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "HammerOfMoradinPowerfulGripBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "HammerOfMoradinPowerfulGripBonus",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "HammerOfMoradinDamageReduction",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "HammerOfMoradinDamageReduction",
+            "expected": 5
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: The requested Stormlord and Hammer profiles use the listed modeled prerequisites; Moradin or dwarf ordination, javelin and hammer equipment, resistance and storm effects require explicit campaign and encounter evidence."
+    ]
+  },
+  "frostrager-totem-rager": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 17
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {}
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "FrostragerOneTwoPunchExtraAttack",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FrostragerOneTwoPunchExtraAttack",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "FrostragerColdDamageDice",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FrostragerColdDamageDice",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "FrostragerNaturalArmorBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FrostragerNaturalArmorBonus",
+            "expected": 6
+          }
+        ]
+      },
+      {
+        "label": "FrostragerRendActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FrostragerRendActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "TotemRagerCobaltRageBonusEssentia",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "TotemRagerCobaltRageBonusEssentia",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "TotemRagerExtraRageUses",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "TotemRagerExtraRageUses",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "TotemRagerDamageReduction",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "TotemRagerDamageReduction",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "TotemRagerTotemChakraBindTier",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "TotemRagerTotemChakraBindTier",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "FrozenBerserkerColdSubtypeActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FrozenBerserkerColdSubtypeActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "BlazingBerserkerFireSubtypeActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BlazingBerserkerFireSubtypeActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "CobaltRageBonusEssentia",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "CobaltRageBonusEssentia",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "AzureToughnessBonusEssentia",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "AzureToughnessBonusEssentia",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "CobaltPowerBonusEssentia",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "CobaltPowerBonusEssentia",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: The requested rage counters and subtype flags do not execute rage, resolve opposing subtypes or advance the separate Totemist meldshaping table; temporary rage essentia, actual binds, unarmed hits and rend require subsystem choices and encounter context."
+    ]
+  },
+  "cragtop-bow-initiate": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 20
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Ranger": 6
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Ranger": 3
+            }
+          }
+        ]
+      },
+      {
+        "label": "OrderOfTheBowRangedPrecisionDice",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "OrderOfTheBowRangedPrecisionDice",
+            "expected": 5
+          }
+        ]
+      },
+      {
+        "label": "OrderOfTheBowCloseCombatShotNoAoO",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "OrderOfTheBowCloseCombatShotNoAoO",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "OrderOfTheBowExtendedPrecisionFeet",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "OrderOfTheBowExtendedPrecisionFeet",
+            "expected": 30
+          }
+        ]
+      },
+      {
+        "label": "CragtopArcherMountainSightPenaltyDivisor",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "CragtopArcherMountainSightPenaltyDivisor",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "CragtopArcherArcingShotMaxRangeIncrements",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "CragtopArcherArcingShotMaxRangeIncrements",
+            "expected": 15
+          }
+        ]
+      },
+      {
+        "label": "CragtopArcherHorizonShotActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "CragtopArcherHorizonShotActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "CragtopArcherStrikeFromTheSkyDice",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "CragtopArcherStrikeFromTheSkyDice",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "MountainWarriorHighGroundBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "MountainWarriorHighGroundBonus",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "SharpShootingCoverBonusDivisor",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "SharpShootingCoverBonusDivisor",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "RangedPinGrappleActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "RangedPinGrappleActive",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Rapid Shot comes from Ranger two archery style; ranged precision uses its own action rather than a full attack, while cover, grapple pins, terrain and long-range sky strikes require explicit target and encounter context."
+    ]
+  },
+  "nightsong-exemplar-infiltrator": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 16
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {}
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "NightsongEnforcerSneakAttackDice",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "NightsongEnforcerSneakAttackDice",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "NightsongEnforcerTeamworkBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "NightsongEnforcerTeamworkBonus",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "NightsongEnforcerOpportunistActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "NightsongEnforcerOpportunistActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "ExemplarSkillArtistryCount",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ExemplarSkillArtistryCount",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "ExemplarSkillMasteryCount",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ExemplarSkillMasteryCount",
+            "expected": 5
+          }
+        ]
+      },
+      {
+        "label": "ExemplarLendTalentShareBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ExemplarLendTalentShareBonus",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "ExemplarBonusFeats",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ExemplarBonusFeats",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "ExemplarIntellectualAgilityBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ExemplarIntellectualAgilityBonus",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "AbleSniperHideAfterSnipingBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "AbleSniperHideAfterSnipingBonus",
+            "expected": 4
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Exemplar may enter with any registered thirteen-rank skill and the requested Hide focus; mastery and artistry selections, lent talent targets, fear and opportunist triggers require explicit choices and encounter context."
+    ]
+  },
+  "midnight-wyrm-savant": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 10
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Wizard": 18
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Wizard": 20
+            }
+          }
+        ]
+      },
+      {
+        "label": "WyrmWizardSpellResearchCount",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "WyrmWizardSpellResearchCount",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "WyrmWizardKnowledgeOfTheWyrmBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "WyrmWizardKnowledgeOfTheWyrmBonus",
+            "expected": 10
+          }
+        ]
+      },
+      {
+        "label": "WyrmWizardDraconicSusurrusDCBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "WyrmWizardDraconicSusurrusDCBonus",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "WyrmWizardSurgeOfSorceryNoMaterialCost",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "WyrmWizardSurgeOfSorceryNoMaterialCost",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "ShadowAdeptDefenseFeatCount",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ShadowAdeptDefenseFeatCount",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "ShadowAdeptShieldOfShadowsACBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ShadowAdeptShieldOfShadowsACBonus",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "MidnightMetamagicBonusEssentia",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "MidnightMetamagicBonusEssentia",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "MidnightAugmentationBonusEssentia",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "MidnightAugmentationBonusEssentia",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "PsycarnumInfusionMaxEssentiaActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "PsycarnumInfusionMaxEssentiaActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "AzureToughnessBonusEssentia",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "AzureToughnessBonusEssentia",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Permanent essentia grants are distinct from temporary infusion; actual psionic focus, powers, metamagic allocations, off-list spell selections and Shadow Weave effects require explicit subsystem and encounter evidence."
+    ]
+  },
+  "sapphire-forgemaster-hierarch": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 13
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Cleric": 13
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Cleric": 17
+            }
+          }
+        ]
+      },
+      {
+        "label": "SapphireHierarchSmiteChaosUses",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "SapphireHierarchSmiteChaosUses",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "SapphireHierarchFavoredOfTheEidolonSR",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "SapphireHierarchFavoredOfTheEidolonSR",
+            "expected": 20
+          }
+        ]
+      },
+      {
+        "label": "SapphireHierarchDamageReductionLaw",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "SapphireHierarchDamageReductionLaw",
+            "expected": 6
+          }
+        ]
+      },
+      {
+        "label": "SapphireHierarchTimelessBodyActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "SapphireHierarchTimelessBodyActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "IronsoulForgemasterSecretsOfTheForgeBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "IronsoulForgemasterSecretsOfTheForgeBonus",
+            "expected": 5
+          }
+        ]
+      },
+      {
+        "label": "IronsoulForgemasterShieldBondEnergyResistance",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "IronsoulForgemasterShieldBondEnergyResistance",
+            "expected": 5
+          }
+        ]
+      },
+      {
+        "label": "IronsoulForgemasterArmorBondDR",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "IronsoulForgemasterArmorBondDR",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "IronsoulForgemasterForgeLoreMaxChakraTier",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "IronsoulForgemasterForgeLoreMaxChakraTier",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Bond equipment, essentia allocations, smite targets, law DR bypass and eidolon SR require explicit encounter evidence; no unspecified dual meldshaping progression is inferred."
+    ]
+  },
+  "soulcaster-blood-magus": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 9
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Wizard": 18
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Wizard": 20
+            }
+          }
+        ]
+      },
+      {
+        "label": "SoulcasterArcaneInvestmentBonusDC",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "SoulcasterArcaneInvestmentBonusDC",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "SoulcasterMagicalDistillationMaxEssentia",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "SoulcasterMagicalDistillationMaxEssentia",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "SoulcasterChakraBindsUnlockedTier",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "SoulcasterChakraBindsUnlockedTier",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "BloodMagusBloodComponentCasterLevelBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BloodMagusBloodComponentCasterLevelBonus",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "BloodMagusScarificationSlotCount",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BloodMagusScarificationSlotCount",
+            "expected": 5
+          }
+        ]
+      },
+      {
+        "label": "BloodMagusDurableCastingConcentrationBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BloodMagusDurableCastingConcentrationBonus",
+            "expected": 5
+          }
+        ]
+      },
+      {
+        "label": "BloodMagusDamageReduction",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BloodMagusDamageReduction",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Soulcaster chakra and distillation counters require actual allocation and soulmeld choices; blood components do not add an unconditional caster-level bonus and scarification or bloodwalk requires explicit targets."
+    ]
+  },
+  "sacred-fist-tattooed-monk": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 17
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Cleric": 12
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Cleric": 16
+            }
+          }
+        ]
+      },
+      {
+        "label": "SacredFistMonkProgressionLevel",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "SacredFistMonkProgressionLevel",
+            "expected": 10
+          }
+        ]
+      },
+      {
+        "label": "SacredFistSacredFlameUses",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "SacredFistSacredFlameUses",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "SacredFistInnerArmorBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "SacredFistInnerArmorBonus",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "TattooedMonkProgressionLevel",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "TattooedMonkProgressionLevel",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "TattooedMonkTattooCount",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "TattooedMonkTattooCount",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "FieryFistFireDamageDice",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FieryFistFireDamageDice",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "KiBlastForceOrbDice",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "KiBlastForceOrbDice",
+            "expected": 3
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: User-authorized swap takes Stunning Fist from Monk one and Improved Grapple as a general feat; stacking feats and tattoos expose counters and do not invent absent Paladin or Ranger class levels."
+    ]
+  },
+  "knight-phantom-cavalier": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 18
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Paladin": 2,
+              "Wizard": 13
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Paladin": 0,
+              "Wizard": 17
+            }
+          }
+        ]
+      },
+      {
+        "label": "KnightPhantomPhantomSteedAspectTier",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "KnightPhantomPhantomSteedAspectTier",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "KnightPhantomBonusFeats",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "KnightPhantomBonusFeats",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "KnightPhantomIncorporealGazeActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "KnightPhantomIncorporealGazeActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "CavalierDeadlyChargeUses",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "CavalierDeadlyChargeUses",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "CavalierMountedWeaponBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "CavalierMountedWeaponBonus",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "CavalierUnstoppableChargeMultiplier",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "CavalierUnstoppableChargeMultiplier",
+            "expected": 4
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Phantom mount aspects and gaze targets require encounter resolution; bonus feat choices and mounted-charge multipliers require selected mounts, weapons and actual movement."
+    ]
+  },
+  "hospitaler-cavalier-champion": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 19
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Cleric": 8,
+              "Paladin": 4
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Cleric": 12,
+              "Paladin": 2
+            }
+          }
+        ]
+      },
+      {
+        "label": "HospitalerBonusFeats",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "HospitalerBonusFeats",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "HospitalerLayOnHandsStackLevel",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "HospitalerLayOnHandsStackLevel",
+            "expected": 8
+          }
+        ]
+      },
+      {
+        "label": "HospitalerRemoveDiseaseWeeklyUses",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "HospitalerRemoveDiseaseWeeklyUses",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "CavalierDeadlyChargeUses",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "CavalierDeadlyChargeUses",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "CavalierMountedWeaponBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "CavalierMountedWeaponBonus",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "CavalierUnstoppableChargeMultiplier",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "CavalierUnstoppableChargeMultiplier",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "CavalierFullMountedAttackActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "CavalierFullMountedAttackActive",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Hospitaler healing resources and mounted attacks require explicit targets and movement; Paladin and Cleric remain distinct casting tracks and only Cleric receives the recorded advancement."
+    ]
+  },
+  "blood-magus-skin-acolyte": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 10
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Wizard": 15
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Wizard": 19
+            }
+          }
+        ]
+      },
+      {
+        "label": "BloodMagusBloodComponentCasterLevelBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BloodMagusBloodComponentCasterLevelBonus",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "BloodMagusScarificationSlotCount",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BloodMagusScarificationSlotCount",
+            "expected": 5
+          }
+        ]
+      },
+      {
+        "label": "BloodMagusDurableCastingConcentrationBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BloodMagusDurableCastingConcentrationBonus",
+            "expected": 10
+          }
+        ]
+      },
+      {
+        "label": "BloodMagusDamageReduction",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BloodMagusDamageReduction",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "BloodMagusBloodwalkActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BloodMagusBloodwalkActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "AcolyteOfTheSkinNaturalArmorBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "AcolyteOfTheSkinNaturalArmorBonus",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "AcolyteOfTheSkinDexBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "AcolyteOfTheSkinDexBonus",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "AcolyteOfTheSkinConBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "AcolyteOfTheSkinConBonus",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "AcolyteOfTheSkinIntBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "AcolyteOfTheSkinIntBonus",
+            "expected": 2
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Fiendish skin and blood features expose the requested counters; actual ability changes, graft rituals, subtype effects, blood components and bloodwalk need explicit campaign and encounter evidence."
+    ]
+  },
+  "green-star-silver-pyromancer": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 11
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Wizard": 14
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Wizard": 18
+            }
+          }
+        ]
+      },
+      {
+        "label": "GreenStarAdeptSavvyCasterLevelBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "GreenStarAdeptSavvyCasterLevelBonus",
+            "expected": 5
+          }
+        ]
+      },
+      {
+        "label": "GreenStarAdeptDamageReductionAdamantine",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "GreenStarAdeptDamageReductionAdamantine",
+            "expected": 10
+          }
+        ]
+      },
+      {
+        "label": "GreenStarAdeptNaturalArmorBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "GreenStarAdeptNaturalArmorBonus",
+            "expected": 8
+          }
+        ]
+      },
+      {
+        "label": "GreenStarAdeptStrBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "GreenStarAdeptStrBonus",
+            "expected": 8
+          }
+        ]
+      },
+      {
+        "label": "GreenStarAdeptEmeraldPerfectionConstruct",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "GreenStarAdeptEmeraldPerfectionConstruct",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "SilverPyromancerSacredFlameCasterLevelBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "SilverPyromancerSacredFlameCasterLevelBonus",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "SilverPyromancerTurnUndeadStackLevel",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "SilverPyromancerTurnUndeadStackLevel",
+            "expected": 5
+          }
+        ]
+      },
+      {
+        "label": "SilverPyromancerSmiteEvilUses",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "SilverPyromancerSmiteEvilUses",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "SilverPyromancerHolyFireSacredRatio",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "SilverPyromancerHolyFireSacredRatio",
+            "expected": 100
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Conditional savvy and sacred flame caster-level counters do not change unconditional CL; starmetal, construct traits, religious membership, fire conversion and actual spell selections need explicit campaign and encounter evidence."
+    ]
+  },
+  "stormcaster-wavekeeper-tempest": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 11
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Druid": 19
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Druid": 20
+            }
+          }
+        ]
+      },
+      {
+        "label": "StormcasterThunderclapStunActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "StormcasterThunderclapStunActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "StormcasterStormSpellCasterLevelBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "StormcasterStormSpellCasterLevelBonus",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "StormcasterElectricityResistance",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "StormcasterElectricityResistance",
+            "expected": 30
+          }
+        ]
+      },
+      {
+        "label": "StormcasterLordOfTheStormImmunity",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "StormcasterLordOfTheStormImmunity",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "WavekeeperChosenWatersBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "WavekeeperChosenWatersBonus",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "WavekeeperSwimSpeedFeet",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "WavekeeperSwimSpeedFeet",
+            "expected": 30
+          }
+        ]
+      },
+      {
+        "label": "StormMagicWeatherCasterLevelBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "StormMagicWeatherCasterLevelBonus",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Storm and weather caster-level counters are conditional; chosen waters, lightning spells, thunderclap saves, movement, companion sharing and form choices require encounter resolution."
+    ]
+  },
+  "dread-pirate-legendary-captain": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 17
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {}
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "DreadPirateSeamanshipBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "DreadPirateSeamanshipBonus",
+            "expected": 6
+          }
+        ]
+      },
+      {
+        "label": "DreadPirateFearsomeReputationBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "DreadPirateFearsomeReputationBonus",
+            "expected": 6
+          }
+        ]
+      },
+      {
+        "label": "DreadPirateAcrobaticChargeActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "DreadPirateAcrobaticChargeActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "DreadPirateScourgeOfTheSeasActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "DreadPirateScourgeOfTheSeasActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "DreadPiratePirateKingLeadershipActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "DreadPiratePirateKingLeadershipActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "LegendaryCaptainLeadershipScoreBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "LegendaryCaptainLeadershipScoreBonus",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "LegendaryCaptainSteadyStanceBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "LegendaryCaptainSteadyStanceBonus",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "LegendaryCaptainLuckyRerollDailyUses",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "LegendaryCaptainLuckyRerollDailyUses",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "LegendaryCaptainAlbatrossCharmSaveBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "LegendaryCaptainAlbatrossCharmSaveBonus",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "UnderfootCombatSoftCoverACBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "UnderfootCombatSoftCoverACBonus",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "ConfoundTheBigFolkKneeStrikerActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ConfoundTheBigFolkKneeStrikerActive",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Weapon Finesse comes from the actual Fighter one bonus pool; ships, crews, leadership, fear, acrobatic charges and relative-size tactics require campaign assets, target identity and encounter context."
+    ]
+  },
+  "bloodhound-dark-hunter": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 20
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Ranger": 5
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Ranger": 2
+            }
+          }
+        ]
+      },
+      {
+        "label": "BloodhoundMaxMarksCount",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BloodhoundMaxMarksCount",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "BloodhoundMarkBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BloodhoundMarkBonus",
+            "expected": 5
+          }
+        ]
+      },
+      {
+        "label": "BloodhoundSwiftTrackerActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BloodhoundSwiftTrackerActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "BloodhoundBringEmBackAliveNonlethalNoPenalty",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BloodhoundBringEmBackAliveNonlethalNoPenalty",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "BloodhoundCripplingStrikeActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BloodhoundCripplingStrikeActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "DarkHunterStonecraftBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "DarkHunterStonecraftBonus",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "DarkHunterSneakAttackDice",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "DarkHunterSneakAttackDice",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "DarkHunterDarkvisionRangeBonusFeet",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "DarkHunterDarkvisionRangeBonusFeet",
+            "expected": 30
+          }
+        ]
+      },
+      {
+        "label": "DarkHunterDeathAttackActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "DarkHunterDeathAttackActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "StonePowerMaxTempHP",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "StonePowerMaxTempHP",
+            "expected": 10
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Track comes from the native Ranger one grant; marks, pursuits, stonecraft, temp-HP expenditure, sneak attacks and death attacks require explicit target and encounter evidence."
+    ]
+  },
+  "brimstone-fiendbinder-truenamer": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 12
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {}
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "TruenamerEvolvingMindKnown",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "TruenamerEvolvingMindKnown",
+            "expected": 17
+          }
+        ]
+      },
+      {
+        "label": "BrimstoneSpeakerDelightOfBrimstoneFireDice",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BrimstoneSpeakerDelightOfBrimstoneFireDice",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "BrimstoneSpeakerTongueOfFireUses",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BrimstoneSpeakerTongueOfFireUses",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "BrimstoneSpeakerHeavenlyFireFlightActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BrimstoneSpeakerHeavenlyFireFlightActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "BrimstoneSpeakerSummonCriosphinxActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BrimstoneSpeakerSummonCriosphinxActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "FiendbinderBindFiendMaxCR",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FiendbinderBindFiendMaxCR",
+            "expected": 9
+          }
+        ]
+      },
+      {
+        "label": "FiendbinderGiftOfTheFiendCount",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FiendbinderGiftOfTheFiendCount",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "FiendbinderCallForthFiendActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FiendbinderCallForthFiendActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "FiendbinderSummonTormentedSoulUses",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FiendbinderSummonTormentedSoulUses",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "UtteranceFocusDCBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "UtteranceFocusDCBonus",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "EmpowerUtteranceActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "EmpowerUtteranceActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "ExtendUtteranceActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ExtendUtteranceActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "QuickenUtteranceActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "QuickenUtteranceActive",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Brimstone and Fiendbinder each add their own floored four-fifths contribution to the base Truenamer known count; actual utterance selection, checks, fire uses, fiend contracts, summons and flight need explicit choices and encounter resolution."
+    ]
+  },
+  "fiendbinder-brimstone-overlord": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 11
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {}
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "TruenamerEvolvingMindKnown",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "TruenamerEvolvingMindKnown",
+            "expected": 17
+          }
+        ]
+      },
+      {
+        "label": "FiendbinderBindFiendMaxCR",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FiendbinderBindFiendMaxCR",
+            "expected": 14
+          }
+        ]
+      },
+      {
+        "label": "FiendbinderGiftOfTheFiendCount",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FiendbinderGiftOfTheFiendCount",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "FiendbinderCallForthFiendActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FiendbinderCallForthFiendActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "FiendbinderSummonTormentedSoulUses",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FiendbinderSummonTormentedSoulUses",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "FiendbinderDoubleFiendBindActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FiendbinderDoubleFiendBindActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "BrimstoneSpeakerDelightOfBrimstoneFireDice",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BrimstoneSpeakerDelightOfBrimstoneFireDice",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "BrimstoneSpeakerTongueOfFireUses",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "BrimstoneSpeakerTongueOfFireUses",
+            "expected": 2
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Fiendbinder and Brimstone known-count contributions are additive without advancing base class level; fiend identities, gifts, contracts, tormented-soul uses, fire targets and utterance choices need explicit choices and encounter context."
+    ]
+  },
+  "shining-blade-exorcist": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 17
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Cleric": 13,
+              "Paladin": 1
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Cleric": 17,
+              "Paladin": 0
+            }
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "ExorcistSilverFlameWeaponOfGoodTier",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ExorcistSilverFlameWeaponOfGoodTier",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "ExorcistSilverFlameResistFiendishLureBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ExorcistSilverFlameResistFiendishLureBonus",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "ExorcistSilverFlameDetectThoughtsActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ExorcistSilverFlameDetectThoughtsActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "ShiningBladeShockBladeDailyUses",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ShiningBladeShockBladeDailyUses",
+            "expected": 5
+          }
+        ]
+      },
+      {
+        "label": "ShiningBladeHolyBladeActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ShiningBladeHolyBladeActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "ShiningBladeBrilliantBladeActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ShiningBladeBrilliantBladeActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "ActionBoostDieStepBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ActionBoostDieStepBonus",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "HeroicSpiritExtraActionPoints",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "HeroicSpiritExtraActionPoints",
+            "expected": 3
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: The specified deity and weapon profiles are bounded; Heironeous and Silver Flame ordination, weapon-of-good applicability, shock or holy blade uses, action dice and action-point resources require explicit campaign and encounter evidence."
+    ]
+  },
+  "windwalker-darkwood-stalker": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 19
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Druid": 13,
+              "Ranger": 3
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Druid": 17,
+              "Ranger": 0
+            }
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "WindwalkerAirAndColdResistance",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "WindwalkerAirAndColdResistance",
+            "expected": 15
+          }
+        ]
+      },
+      {
+        "label": "WindwalkerWindsongBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "WindwalkerWindsongBonus",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "WindwalkerFlightSpeedFeet",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "WindwalkerFlightSpeedFeet",
+            "expected": 100
+          }
+        ]
+      },
+      {
+        "label": "WindwalkerAirMasteryActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "WindwalkerAirMasteryActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "DarkwoodStalkerAncientFoeBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "DarkwoodStalkerAncientFoeBonus",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "DarkwoodStalkerUncannyDodgeTier",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "DarkwoodStalkerUncannyDodgeTier",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "DarkwoodStalkerSneakAttackDice",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "DarkwoodStalkerSneakAttackDice",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "DarkwoodStalkerDarkvisionFeet",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "DarkwoodStalkerDarkvisionFeet",
+            "expected": 30
+          }
+        ]
+      },
+      {
+        "label": "PhantomSparkSpeedBonusFeet",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "PhantomSparkSpeedBonusFeet",
+            "expected": 10
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Ranger grants Track and Endurance; Druid three does not grant wild shape, so Natural Spell needs a separate actual wild-shape source before it can qualify or be used; Shaundakul membership, racial stalker training, flight and wind conditions require campaign and encounter evidence."
+    ]
+  },
+  "alchemist-savant-exorcist": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 12
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Cleric": 19
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Cleric": 20
+            }
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "AlchemistSavantEfficientAlchemyFactor",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "AlchemistSavantEfficientAlchemyFactor",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "AlchemistSavantBrewSpellvialMaxSpellLevel",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "AlchemistSavantBrewSpellvialMaxSpellLevel",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "AlchemistSavantPoisonResistanceBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "AlchemistSavantPoisonResistanceBonus",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "AlchemistSavantUniversalBrewMaxSpellLevel",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "AlchemistSavantUniversalBrewMaxSpellLevel",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "ExorcistSilverFlameWeaponOfGoodTier",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ExorcistSilverFlameWeaponOfGoodTier",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "ExorcistSilverFlameResistFiendishLureBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ExorcistSilverFlameResistFiendishLureBonus",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "ExorcistSilverFlameDetectThoughtsActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ExorcistSilverFlameDetectThoughtsActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "ExorcistSilverFlameWardingFlameSRBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ExorcistSilverFlameWardingFlameSRBonus",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Alchemy production, poison resistance, spellvials and universal brews need ingredient, cost and selected-spell evidence; Silver Flame ordination, exorcism targets and action-point choices require explicit campaign and encounter context."
+    ]
+  },
+  "flayerspawn-ectopic-adept": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 10
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {}
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {}
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {
+              "Psion": 19
+            }
+          },
+          {
+            "kind": "power_points_map",
+            "expected": {
+              "Psion": 242
+            }
+          }
+        ]
+      },
+      {
+        "label": "FlayerspawnPsychicIllithidBonusFeats",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FlayerspawnPsychicIllithidBonusFeats",
+            "expected": 4
+          }
+        ]
+      },
+      {
+        "label": "FlayerspawnPsychicIllithidBlastBonusUses",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FlayerspawnPsychicIllithidBlastBonusUses",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "EctopicAdeptResilientCreationHPBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "EctopicAdeptResilientCreationHPBonus",
+            "expected": 5
+          }
+        ]
+      },
+      {
+        "label": "EctopicAdeptBonusEctopicForms",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "EctopicAdeptBonusEctopicForms",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "EctopicAdeptDoubleCreationDailyUses",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "EctopicAdeptDoubleCreationDailyUses",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "EctopicAdeptRapidCreationFullRoundActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "EctopicAdeptRapidCreationFullRoundActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "IllithidHeritageSaveBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "IllithidHeritageSaveBonus",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "IllithidSkinNaturalArmorBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "IllithidSkinNaturalArmorBonus",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "IllithidBlastMindBlastActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "IllithidBlastMindBlastActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "IllithidGrappleTentacleCount",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "IllithidGrappleTentacleCount",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "EctopicFormAstralConstructActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "EctopicFormAstralConstructActive",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Manifesting advances only at the specified six and four prestige levels; illithid bonus selections, blast use expenditure, tentacles, construct forms, double-creation costs and Overchannel activation require explicit power and encounter evidence."
+    ]
+  },
+  "quori-mindhunter-ectopic": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 10
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {}
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {}
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {
+              "Psion": 20
+            }
+          },
+          {
+            "kind": "power_points_map",
+            "expected": {
+              "Psion": 271
+            }
+          }
+        ]
+      },
+      {
+        "label": "QuoriMindhunterQuoriDreadBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "QuoriMindhunterQuoriDreadBonus",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "QuoriMindhunterNightmareTouchDice",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "QuoriMindhunterNightmareTouchDice",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "QuoriMindhunterRebukeQuoriActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "QuoriMindhunterRebukeQuoriActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "QuoriMindhunterExorcismOfDreamActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "QuoriMindhunterExorcismOfDreamActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "EctopicAdeptResilientCreationHPBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "EctopicAdeptResilientCreationHPBonus",
+            "expected": 5
+          }
+        ]
+      },
+      {
+        "label": "EctopicAdeptBonusEctopicForms",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "EctopicAdeptBonusEctopicForms",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "EctopicAdeptDoubleCreationDailyUses",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "EctopicAdeptDoubleCreationDailyUses",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "EctopicAdeptRapidCreationFullRoundActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "EctopicAdeptRapidCreationFullRoundActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "FlayerspawnPsychicIllithidBonusFeats",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FlayerspawnPsychicIllithidBonusFeats",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "FlayerspawnPsychicIllithidBlastBonusUses",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "FlayerspawnPsychicIllithidBlastBonusUses",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: This Human feat-allocation profile retains the Kalashtar-themed case title without granting racial mechanics; Quori targets and dream exorcism, illithid lineage, construct forms and action-point choices require explicit campaign and encounter evidence."
+    ]
+  },
+  "mindspy-master-inquisitive": {
+    "claims": [
+      {
+        "label": "Class progression",
+        "checks": [
+          {
+            "kind": "base_attack_bonus",
+            "expected": 17
+          },
+          {
+            "kind": "casting_tracks",
+            "expected": {
+              "Ranger": 2
+            }
+          },
+          {
+            "kind": "caster_levels",
+            "expected": {
+              "Ranger": 0
+            }
+          },
+          {
+            "kind": "manifester_levels",
+            "expected": {}
+          }
+        ]
+      },
+      {
+        "label": "MasterInquisitiveBonusFeats",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "MasterInquisitiveBonusFeats",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "MasterInquisitiveContactCount",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "MasterInquisitiveContactCount",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "MasterInquisitiveDiscernLiesActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "MasterInquisitiveDiscernLiesActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "MasterInquisitiveTrueSeeingDailyUses",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "MasterInquisitiveTrueSeeingDailyUses",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "MindspyCombatTelepathyBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "MindspyCombatTelepathyBonus",
+            "expected": 5
+          }
+        ]
+      },
+      {
+        "label": "MindspySphericalDetectThoughtsActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "MindspySphericalDetectThoughtsActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "MindspyMultipleTargetsCount",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "MindspyMultipleTargetsCount",
+            "expected": 3
+          }
+        ]
+      },
+      {
+        "label": "MindspyInstantMindscanFreeAction",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "MindspyInstantMindscanFreeAction",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "DarkwoodStalkerAncientFoeBonus",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "DarkwoodStalkerAncientFoeBonus",
+            "expected": 2
+          }
+        ]
+      },
+      {
+        "label": "DarkwoodStalkerUncannyDodgeTier",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "DarkwoodStalkerUncannyDodgeTier",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "DarkwoodStalkerSneakAttackDice",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "DarkwoodStalkerSneakAttackDice",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "InvestigateSearchClueActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "InvestigateSearchClueActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "ResearchKnowledgeCheckActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "ResearchKnowledgeCheckActive",
+            "expected": 1
+          }
+        ]
+      },
+      {
+        "label": "UrbanTrackingGatherInfoActive",
+        "checks": [
+          {
+            "kind": "variable",
+            "name": "UrbanTrackingGatherInfoActive",
+            "expected": 1
+          }
+        ]
+      }
+    ],
+    "assumptions": [
+      "Boundary: Track comes from Ranger one; actual contacts and clues, detect-thoughts access, scanned targets, combat telepathy, discern lies, true seeing and racial stalker training require explicit character choices and encounter evidence."
+    ]
+  }
+}

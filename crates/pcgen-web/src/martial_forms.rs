@@ -4,7 +4,7 @@ use super::*;
 use axum::Form;
 use pcgen_engine::martial_case::{MartialCase, MartialCaseReport};
 use std::{collections::BTreeMap, fmt::Write};
-const CASE: &str = include_str!("../../../tests/fixtures/forum-builds/shadow-pounce.json");
+const CASE: &str = include_str!("../../../data/cases/shadow-pounce.json");
 fn render(state: &AppState, id: &str, f: &BTreeMap<String, String>) -> String {
     let mut out = super::ui::start(
         super::ui::Page::Cases,

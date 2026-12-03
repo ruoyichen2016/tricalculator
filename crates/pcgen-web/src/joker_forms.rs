@@ -24,10 +24,8 @@ fn render(state: &AppState, id: &str, f: &BTreeMap<String, String>) -> String {
                 .cohort_root
                 .join(super::DEFAULT_RULE_PROFILE_REL),
         )?;
-        let c: JokerCase = serde_json::from_str(include_str!(
-            "../../../tests/fixtures/forum-builds/joker.json"
-        ))
-        .map_err(|e| e.to_string())?;
+        let c: JokerCase = serde_json::from_str(include_str!("../../../data/cases/joker.json"))
+            .map_err(|e| e.to_string())?;
         let r = e.audit_joker_case(&c);
         for message in &r.errors {
             ui::notice(&mut out, message, true);

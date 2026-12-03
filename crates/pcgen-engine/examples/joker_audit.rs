@@ -2,7 +2,7 @@ use pcgen_engine::{joker::JokerCase, Engine};
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let case: JokerCase = serde_json::from_str(&std::fs::read_to_string(
-        root.join("tests/fixtures/forum-builds/joker.json"),
+        root.join("data/cases/joker.json"),
     )?)?;
     let engine = Engine::new(pcgen_import::compile_toml_source(
         &root.join("data/profiles/wotc_official.toml"),

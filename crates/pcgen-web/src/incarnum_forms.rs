@@ -4,7 +4,7 @@ use super::*;
 use axum::Form;
 use pcgen_engine::{incarnum::*, incarnum_case::IncarnumCase};
 use std::{collections::BTreeMap, fmt::Write};
-const CASE: &str = include_str!("../../../tests/fixtures/forum-builds/warforged-umbral.json");
+const CASE: &str = include_str!("../../../data/cases/warforged-umbral.json");
 const INVESTMENTS: [(&str, &str); 11] = [
     ("kiss", "Kiss of the Shadows"),
     ("shadow", "Embrace of Shadow"),

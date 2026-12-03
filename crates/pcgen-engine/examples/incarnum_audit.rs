@@ -2,7 +2,7 @@ use pcgen_engine::{incarnum_case::IncarnumCase, Engine};
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let case: IncarnumCase = serde_json::from_str(&std::fs::read_to_string(
-        root.join("tests/fixtures/forum-builds/warforged-umbral.json"),
+        root.join("data/cases/warforged-umbral.json"),
     )?)?;
     let pack = pcgen_import::compile_toml_source(&root.join("data/profiles/wotc_official.toml"))?;
     println!(
