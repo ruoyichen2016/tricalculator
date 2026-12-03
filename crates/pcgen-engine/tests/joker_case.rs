@@ -2,8 +2,9 @@ use pcgen_core::{
     magic::{CastRequest, SpellProfile, SpellRange},
     AdvancementFrame, DraftSpell, SpellPowerType,
 };
-use pcgen_engine::{joker::JokerCase, spell_features::*, CharacterDraft, Engine};
-use std::{collections::BTreeMap, path::Path};
+use pcgen_engine::{joker::JokerCase, spell_features::*, CharacterDraft};
+use pcgen_test_support::official_engine;
+use std::collections::BTreeMap;
 fn character(class: &str, levels: u32) -> CharacterDraft {
     let mut d = CharacterDraft {
         race_id: "Human".into(),
@@ -24,10 +25,7 @@ fn character(class: &str, levels: u32) -> CharacterDraft {
 }
 #[test]
 fn all_class_levels_before_joker_extremes() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let e = Engine::new(
-        pcgen_import::compile_toml_source(&root.join("data/profiles/wotc_official.toml")).unwrap(),
-    );
+    let e = official_engine();
     for (class, max, advanced) in [
         ("Favored Soul", 20, 0),
         ("Church Inquisitor", 10, 10),

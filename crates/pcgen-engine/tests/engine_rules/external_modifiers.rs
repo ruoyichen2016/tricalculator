@@ -1,25 +1,7 @@
 use pcgen_engine::{CharacterDraft, Engine};
-use pcgen_ir::{lower_records, RawRecord, RawTag, SourceRef};
+use pcgen_ir::lower_records;
+use pcgen_test_support::record;
 use std::collections::BTreeMap;
-
-fn record(name: &str, tags: &[(&str, &str)]) -> RawRecord {
-    let source = SourceRef::new("/tmp/modifiers.lst", 1, "modifiers.pcc");
-    RawRecord {
-        category: "RACE".to_string(),
-        key: name.to_string(),
-        name: name.to_string(),
-        tags: tags
-            .iter()
-            .map(|(name, value)| RawTag {
-                name: (*name).to_string(),
-                value: (*value).to_string(),
-                source: source.clone(),
-            })
-            .collect(),
-        source,
-        raw: String::new(),
-    }
-}
 
 #[test]
 fn external_modifiers_apply_to_snapshot_fields() {
@@ -27,6 +9,7 @@ fn external_modifiers_apply_to_snapshot_fields() {
         Some("3e".to_string()),
         vec!["modifiers".to_string()],
         &[record(
+            "RACE",
             "Modifier Race",
             &[
                 ("BONUS", "HP|5"),

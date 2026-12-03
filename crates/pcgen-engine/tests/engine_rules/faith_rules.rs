@@ -1,25 +1,7 @@
 use pcgen_core::{AdvancementFrame, AdvancementLane};
 use pcgen_engine::{CharacterDraft, Engine};
-use pcgen_ir::{lower_records, RawRecord, RawTag, SourceRef};
-
-fn record(category: &str, name: &str, tags: &[(&str, &str)]) -> RawRecord {
-    let source = SourceRef::new("/tmp/faith.lst", 1, "faith.pcc");
-    RawRecord {
-        category: category.to_string(),
-        key: name.to_string(),
-        name: name.to_string(),
-        tags: tags
-            .iter()
-            .map(|(name, value)| RawTag {
-                name: (*name).to_string(),
-                value: (*value).to_string(),
-                source: source.clone(),
-            })
-            .collect(),
-        source,
-        raw: String::new(),
-    }
-}
+use pcgen_ir::lower_records;
+use pcgen_test_support::record;
 
 #[test]
 fn deity_domain_spells_and_weapon_alignment_are_checked() {

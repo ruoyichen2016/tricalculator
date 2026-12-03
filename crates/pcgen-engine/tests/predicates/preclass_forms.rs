@@ -24,26 +24,8 @@
 
 use pcgen_engine::{apply_effects, CharacterDraft};
 use pcgen_import::PcgClassLevel as DraftClassLevel;
-use pcgen_ir::{lower_records, RawRecord, RawTag, SourceRef};
-
-fn record(category: &str, name: &str, tags: &[(&str, &str)]) -> RawRecord {
-    let source = SourceRef::new("/tmp/preclass.lst", 1, "preclass.pcc");
-    RawRecord {
-        category: category.to_string(),
-        key: name.to_string(),
-        name: name.to_string(),
-        tags: tags
-            .iter()
-            .map(|(n, v)| RawTag {
-                name: (*n).to_string(),
-                value: (*v).to_string(),
-                source: source.clone(),
-            })
-            .collect(),
-        source,
-        raw: String::new(),
-    }
-}
+use pcgen_ir::lower_records;
+use pcgen_test_support::record;
 
 /// Is the ability gated on `preclass` active for a character with these levels?
 fn active(preclass: &str, levels: &[(&str, u32)]) -> bool {
@@ -201,28 +183,12 @@ fn prespelltype_accepts_any_power() {
     // PCGen's reference lists `Arcane`, `Divine`, `Psionic` and `ANY` for this
     // parameter. `ANY` used to fail `SpellPowerType::from_pcgen`, which made the
     // whole `PRESPELLTYPE` tag unsupported.
-    use pcgen_ir::{lower_records, RawRecord, RawTag, SourceRef};
-    let source = SourceRef::new("/tmp/any.lst", 1, "any.pcc");
-    let record = RawRecord {
-        category: "ABILITY".to_string(),
-        key: "Gated".to_string(),
-        name: "Gated".to_string(),
-        tags: vec![
-            RawTag {
-                name: "CATEGORY".to_string(),
-                value: "Special Ability".to_string(),
-                source: source.clone(),
-            },
-            RawTag {
-                name: "PRESPELLTYPE".to_string(),
-                value: "1,ANY=3".to_string(),
-                source: source.clone(),
-            },
-        ],
-        source,
-        raw: String::new(),
-    };
-    let (pack, _) = lower_records(Some("35e".to_string()), Vec::new(), &[record]);
+    let rec = record(
+        "ABILITY",
+        "Gated",
+        &[("CATEGORY", "Special Ability"), ("PRESPELLTYPE", "1,ANY=3")],
+    );
+    let (pack, _) = lower_records(Some("35e".to_string()), Vec::new(), &[rec]);
     let entity = pack
         .entities
         .iter()

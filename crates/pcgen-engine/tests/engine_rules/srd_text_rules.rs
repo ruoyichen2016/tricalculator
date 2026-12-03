@@ -12,27 +12,9 @@
 
 use pcgen_core::{AdvancementFrame, AdvancementLane, LaneId};
 use pcgen_engine::{CharacterDraft, Engine};
-use pcgen_ir::{lower_records, RawRecord, RawTag, SourceRef};
+use pcgen_ir::lower_records;
+use pcgen_test_support::record;
 use std::collections::BTreeMap;
-
-fn record(category: &str, name: &str, tags: &[(&str, &str)]) -> RawRecord {
-    let source = SourceRef::new("/tmp/srd_text.lst", 1, "srd_text.pcc");
-    RawRecord {
-        category: category.to_string(),
-        key: name.to_string(),
-        name: name.to_string(),
-        tags: tags
-            .iter()
-            .map(|(name, value)| RawTag {
-                name: (*name).to_string(),
-                value: (*value).to_string(),
-                source: source.clone(),
-            })
-            .collect(),
-        source,
-        raw: String::new(),
-    }
-}
 
 /// A cleric with a domain, so the domain-slot rule has something to act on.
 fn cleric_with_domain() -> Engine {

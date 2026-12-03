@@ -1,16 +1,8 @@
 //! One focused numeric probe, not an endorsement of early-entry legality.
 use pcgen_core::AdvancementFrame;
-use pcgen_engine::{CharacterDraft, Engine};
-use std::{collections::BTreeMap, path::Path, sync::OnceLock};
-
-fn wotc_engine() -> &'static Engine {
-    static E: OnceLock<Engine> = OnceLock::new();
-    E.get_or_init(|| {
-        let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/profiles/wotc_official.toml");
-        Engine::new(pcgen_import::compile_toml_source(&path).unwrap())
-    })
-}
+use pcgen_engine::CharacterDraft;
+use pcgen_test_support::official_engine as wotc_engine;
+use std::collections::BTreeMap;
 
 #[test]
 fn rainbow_native_progression_uses_one_casting_track() {

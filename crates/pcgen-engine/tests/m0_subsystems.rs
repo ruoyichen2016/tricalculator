@@ -10,26 +10,8 @@ use pcgen_core::{
 };
 use pcgen_engine::incarnum::IncarnumLoadout;
 use pcgen_engine::{CharacterDraft, DraftCompanion, Engine};
-use pcgen_import::load_or_compile_rule_source;
+use pcgen_test_support::{base_stats, official_engine, official_pack, workspace_root};
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
-
-fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
-fn official_engine() -> Engine {
-    let profile = workspace_root().join("data/profiles/wotc_official.toml");
-    let loaded = load_or_compile_rule_source(&profile, None).expect("compile wotc_official");
-    Engine::new(loaded.pack)
-}
-
-fn base_stats(val: i32) -> BTreeMap<String, i32> {
-    ["STR", "DEX", "CON", "INT", "WIS", "CHA"]
-        .into_iter()
-        .map(|s| (s.to_string(), val))
-        .collect()
-}
 
 #[test]
 fn cloistered_cleric_and_thug_variant_overrides_apply_in_engine() {
@@ -103,7 +85,7 @@ fn cloistered_cleric_and_thug_variant_overrides_apply_in_engine() {
 
 #[test]
 fn non_playable_race_and_racial_hd_and_template_type_override() {
-    let mut pack = official_engine().into_pack();
+    let mut pack = official_pack().clone();
 
     let mut non_playable = RaceDefinition::new("Ogre", "Ogre");
     non_playable.playability = RacePlayability::NonPlayable;
@@ -203,7 +185,7 @@ fn non_playable_race_and_racial_hd_and_template_type_override() {
 
 #[test]
 fn equipment_modifiers_companion_mods_and_r3_subsystems_evaluate() {
-    let mut pack = official_engine().into_pack();
+    let mut pack = official_pack().clone();
 
     // Equipment + EquipmentModifier
     let mut breastplate = EquipmentDefinition::new("Breastplate", "Breastplate");
@@ -393,7 +375,7 @@ fn equipment_modifiers_companion_mods_and_r3_subsystems_evaluate() {
 
 #[test]
 fn substitution_level_override_hit_die_does_not_leak_across_levels() {
-    let mut pack = official_engine().into_pack();
+    let mut pack = official_pack().clone();
 
     let mut fighter_sub_2 =
         pcgen_core::VariantDefinition::new("Fighter", "Fighter Substitution ~ level 2");

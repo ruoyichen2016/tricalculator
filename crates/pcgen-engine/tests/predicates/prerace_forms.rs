@@ -22,26 +22,8 @@
 //! grant path), so asserting on a selected ability would prove nothing.
 
 use pcgen_engine::{apply_effects, CharacterDraft};
-use pcgen_ir::{lower_records, RawRecord, RawTag, SourceRef};
-
-fn record(category: &str, name: &str, tags: &[(&str, &str)]) -> RawRecord {
-    let source = SourceRef::new("/tmp/prerace.lst", 1, "prerace.pcc");
-    RawRecord {
-        category: category.to_string(),
-        key: name.to_string(),
-        name: name.to_string(),
-        tags: tags
-            .iter()
-            .map(|(n, v)| RawTag {
-                name: (*n).to_string(),
-                value: (*v).to_string(),
-                source: source.clone(),
-            })
-            .collect(),
-        source,
-        raw: String::new(),
-    }
-}
+use pcgen_ir::lower_records;
+use pcgen_test_support::record;
 
 /// Does the ability gated on `prerace` apply to `race`?
 ///

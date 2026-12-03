@@ -24,26 +24,8 @@
 //!   `Globals.getCampaignKeyedSilently` compares `getKeyName()`.
 
 use pcgen_engine::{apply_effects, CharacterDraft};
-use pcgen_ir::{lower_records, RawRecord, RawTag, SourceRef};
-
-fn record(category: &str, name: &str, tags: &[(&str, &str)]) -> RawRecord {
-    let source = SourceRef::new("/tmp/campaign.lst", 1, "campaign.pcc");
-    RawRecord {
-        category: category.to_string(),
-        key: name.to_string(),
-        name: name.to_string(),
-        tags: tags
-            .iter()
-            .map(|(n, v)| RawTag {
-                name: (*n).to_string(),
-                value: (*v).to_string(),
-                source: source.clone(),
-            })
-            .collect(),
-        source,
-        raw: String::new(),
-    }
-}
+use pcgen_ir::lower_records;
+use pcgen_test_support::record;
 
 /// A pack compiled from Complete Divine, which includes the RSRD.
 fn campaigns() -> Vec<pcgen_core::CampaignSource> {

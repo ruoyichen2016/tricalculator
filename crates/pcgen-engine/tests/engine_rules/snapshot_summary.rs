@@ -2,12 +2,10 @@ use pcgen_engine::{CharacterDraft, Engine};
 use pcgen_import::compile_pcc;
 use pcgen_import::PcgClassLevel as DraftClassLevel;
 use std::collections::BTreeMap;
-use std::path::Path;
 
 #[test]
 fn mini_fighter_snapshot_matches_expected_core_values() {
-    let pcc =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/campaign-mini/mini.pcc");
+    let pcc = pcgen_test_support::fixture_path("campaign-mini/mini.pcc");
     if !pcc.exists() {
         eprintln!("skipping snapshot test: {} does not exist", pcc.display());
         return;

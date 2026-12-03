@@ -21,18 +21,8 @@ use pcgen_engine::{
     },
     CharacterDraft, Engine,
 };
+use pcgen_test_support::{bahamut_engine, official_engine, official_pack as wotc_pack};
 use std::collections::BTreeMap;
-use std::path::Path;
-use std::sync::OnceLock;
-
-fn wotc_pack() -> &'static CompiledRulePack {
-    static PACK: OnceLock<CompiledRulePack> = OnceLock::new();
-    PACK.get_or_init(|| {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        pcgen_import::compile_toml_source(&root.join("data/profiles/wotc_official.toml"))
-            .expect("compile wotc_official.toml")
-    })
-}
 
 fn draft_with_class(class_id: &str, levels: u32) -> CharacterDraft {
     let mut draft = CharacterDraft {
@@ -73,8 +63,8 @@ fn set_track_levels(pack: &mut CompiledRulePack, class_id: &str, track_id: &str,
     track.levels = levels;
 }
 
-fn assert_raw_tables(pack: &CompiledRulePack, label: &str) {
-    let engine = Engine::new(pack.clone());
+fn assert_raw_tables(engine: &Engine, label: &str) {
+    let pack = engine.pack();
 
     assert_eq!(
         engine.scout_bonus_feat_levels(),
@@ -199,13 +189,8 @@ fn assert_raw_tables(pack: &CompiledRulePack, label: &str) {
 
 #[test]
 fn official_and_inclusive_profiles_expose_exact_raw_bonus_feat_tables() {
-    assert_raw_tables(wotc_pack(), "wotc_official");
-
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let inclusive =
-        pcgen_import::compile_toml_source(&root.join("data/profiles/bahamut_inclusive.toml"))
-            .expect("compile bahamut_inclusive.toml");
-    assert_raw_tables(&inclusive, "bahamut_inclusive");
+    assert_raw_tables(official_engine(), "wotc_official");
+    assert_raw_tables(bahamut_engine(), "bahamut_inclusive");
 }
 
 #[test]

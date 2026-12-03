@@ -1,27 +1,9 @@
 use pcgen_core::SpellPowerType;
 use pcgen_engine::{CharacterDraft, Engine};
 use pcgen_import::PcgClassLevel as DraftClassLevel;
-use pcgen_ir::{lower_records, RawRecord, RawTag, SourceRef};
+use pcgen_ir::{lower_records, RawRecord};
+use pcgen_test_support::record;
 use std::collections::BTreeMap;
-
-fn record(category: &str, name: &str, tags: &[(&str, &str)]) -> RawRecord {
-    let source = SourceRef::new("/tmp/spell.lst", 1, "spell.pcc");
-    RawRecord {
-        category: category.to_string(),
-        key: name.to_string(),
-        name: name.to_string(),
-        tags: tags
-            .iter()
-            .map(|(n, v)| RawTag {
-                name: (*n).to_string(),
-                value: (*v).to_string(),
-                source: source.clone(),
-            })
-            .collect(),
-        source,
-        raw: String::new(),
-    }
-}
 
 fn wizard_records(cast: &str) -> Vec<RawRecord> {
     vec![

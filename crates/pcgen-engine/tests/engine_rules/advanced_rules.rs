@@ -1,25 +1,10 @@
 use pcgen_core::{AdvancementFrame, AdvancementLane};
 use pcgen_engine::{CharacterDraft, Engine};
-use pcgen_ir::{lower_records, RawRecord, RawTag, SourceRef};
+use pcgen_ir::{lower_records, RawRecord};
 use std::collections::BTreeMap;
 
 fn record(category: &str, name: &str, key: &str, tags: &[(&str, &str)]) -> RawRecord {
-    let source = SourceRef::new("/tmp/advanced.lst", 1, "advanced.pcc");
-    RawRecord {
-        category: category.to_string(),
-        key: key.to_string(),
-        name: name.to_string(),
-        tags: tags
-            .iter()
-            .map(|(name, value)| RawTag {
-                name: (*name).to_string(),
-                value: (*value).to_string(),
-                source: source.clone(),
-            })
-            .collect(),
-        source,
-        raw: String::new(),
-    }
+    pcgen_test_support::record_with_key(category, key, name, tags)
 }
 
 fn engine() -> Engine {

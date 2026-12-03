@@ -15,26 +15,8 @@
 
 use pcgen_engine::{CharacterDraft, Engine};
 use pcgen_import::PcgClassLevel as DraftClassLevel;
-use pcgen_ir::{lower_records, RawRecord, RawTag, SourceRef};
-
-fn record(category: &str, name: &str, tags: &[(&str, &str)]) -> RawRecord {
-    let source = SourceRef::new("/tmp/bonustype.lst", 1, "bonustype.pcc");
-    RawRecord {
-        category: category.to_string(),
-        key: name.to_string(),
-        name: name.to_string(),
-        tags: tags
-            .iter()
-            .map(|(n, v)| RawTag {
-                name: (*n).to_string(),
-                value: (*v).to_string(),
-                source: source.clone(),
-            })
-            .collect(),
-        source,
-        raw: String::new(),
-    }
-}
+use pcgen_ir::lower_records;
+use pcgen_test_support::record;
 
 /// Armour class for a character carrying these `BONUS:COMBAT|AC` rows.
 fn armor_class(rows: &[(&str, &str)]) -> i32 {

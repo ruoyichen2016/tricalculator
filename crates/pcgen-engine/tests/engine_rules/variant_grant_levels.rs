@@ -6,18 +6,11 @@
 //! level-aware these surfaced at class level 1, so a 1st-level Weapon Master
 //! already listed Weapon Training (PF has it at 5th) and Weapon Guard (9th).
 
-use pcgen_import::compile_pcc;
-use std::path::PathBuf;
+use pcgen_import::compile_pcc_cached;
 
 fn features(cls: &str, archetype: &str, level: u32) -> Option<Vec<String>> {
-    let pcc = PathBuf::from(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../../raw/pcgen-master/data/_pf35e_extension/rsrd_pf35e.pcc"
-    ));
-    if !pcc.exists() {
-        return None;
-    }
-    let (pack, _) = compile_pcc(&pcc).expect("compile the layered pack");
+    let pcc = pcgen_test_support::testdata_path("data/_pf35e_extension/rsrd_pf35e.pcc")?;
+    let (pack, _) = compile_pcc_cached(&pcc).expect("compile the layered pack");
     let variant = pack
         .variants
         .values()

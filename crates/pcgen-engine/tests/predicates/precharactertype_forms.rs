@@ -21,26 +21,8 @@
 //! the draft carries the 3e/3.5e default instead of importing it.
 
 use pcgen_engine::{apply_effects, default_character_type, CharacterDraft};
-use pcgen_ir::{lower_records, RawRecord, RawTag, SourceRef};
-
-fn record(category: &str, name: &str, tags: &[(&str, &str)]) -> RawRecord {
-    let source = SourceRef::new("/tmp/type.lst", 1, "type.pcc");
-    RawRecord {
-        category: category.to_string(),
-        key: name.to_string(),
-        name: name.to_string(),
-        tags: tags
-            .iter()
-            .map(|(n, v)| RawTag {
-                name: (*n).to_string(),
-                value: (*v).to_string(),
-                source: source.clone(),
-            })
-            .collect(),
-        source,
-        raw: String::new(),
-    }
-}
+use pcgen_ir::lower_records;
+use pcgen_test_support::record;
 
 /// Is `BONUS:VAR|Gated|1|<gate>` applied to a character of this type?
 fn gated(gate: &str, character_type: &str) -> bool {

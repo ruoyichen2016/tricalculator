@@ -1,34 +1,16 @@
 //! Psionic closed loop: power points, manifester level, power DC and powers.
 
 use pcgen_engine::{CharacterDraft, Engine};
-use pcgen_import::compile_pcc;
+use pcgen_import::compile_pcc_cached;
 use pcgen_import::PcgClassLevel as DraftClassLevel;
-use pcgen_ir::{lower_records, RawRecord, RawTag, SourceRef};
-use std::path::{Path, PathBuf};
+use pcgen_ir::lower_records;
+use pcgen_test_support::record;
+use std::path::PathBuf;
 
-fn psionics_pcc() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join(
-        "../../../raw/pcgen-master/data/35e/wizards_of_the_coast/rsrd/psionics/_rsrd_psionics.pcc",
+fn psionics_pcc() -> Option<PathBuf> {
+    pcgen_test_support::testdata_path(
+        "data/35e/wizards_of_the_coast/rsrd/psionics/_rsrd_psionics.pcc",
     )
-}
-
-fn record(category: &str, name: &str, tags: &[(&str, &str)]) -> RawRecord {
-    let source = SourceRef::new("/tmp/psionics.lst", 1, "psionics.pcc");
-    RawRecord {
-        category: category.to_string(),
-        key: name.to_string(),
-        name: name.to_string(),
-        tags: tags
-            .iter()
-            .map(|(n, v)| RawTag {
-                name: (*n).to_string(),
-                value: (*v).to_string(),
-                source: source.clone(),
-            })
-            .collect(),
-        source,
-        raw: String::new(),
-    }
 }
 
 #[test]
@@ -65,12 +47,11 @@ fn temp_based_psionic_power_counted_as_psionic_effect() {
 
 #[test]
 fn psion_power_points_manifester_level_and_dc() {
-    let pcc = psionics_pcc();
-    if !pcc.exists() {
-        eprintln!("skipping psionics test: {} does not exist", pcc.display());
+    let Some(pcc) = psionics_pcc() else {
+        eprintln!("skipping psionics test: PCGen testdata not available");
         return;
-    }
-    let (pack, report) = compile_pcc(&pcc).expect("psionics campaign should compile");
+    };
+    let (pack, report) = compile_pcc_cached(&pcc).expect("psionics campaign should compile");
     assert!(
         report.psionic_effects > 0,
         "POWER effects should be counted"
@@ -113,12 +94,11 @@ fn psion_power_points_manifester_level_and_dc() {
 
 #[test]
 fn psychic_warrior_power_points_use_wisdom() {
-    let pcc = psionics_pcc();
-    if !pcc.exists() {
-        eprintln!("skipping psionics test: {} does not exist", pcc.display());
+    let Some(pcc) = psionics_pcc() else {
+        eprintln!("skipping psionics test: PCGen testdata not available");
         return;
-    }
-    let (pack, _) = compile_pcc(&pcc).expect("psionics campaign should compile");
+    };
+    let (pack, _) = compile_pcc_cached(&pcc).expect("psionics campaign should compile");
     let draft = CharacterDraft {
         race_id: "Human".to_string(),
         stats: [("INT".to_string(), 10), ("WIS".to_string(), 16)]
@@ -141,12 +121,11 @@ fn psychic_warrior_power_points_use_wisdom() {
 
 #[test]
 fn wilder_is_the_third_psionic_class_golden() {
-    let pcc = psionics_pcc();
-    if !pcc.exists() {
-        eprintln!("skipping psionics test: {} does not exist", pcc.display());
+    let Some(pcc) = psionics_pcc() else {
+        eprintln!("skipping psionics test: PCGen testdata not available");
         return;
-    }
-    let (pack, _) = compile_pcc(&pcc).expect("psionics campaign should compile");
+    };
+    let (pack, _) = compile_pcc_cached(&pcc).expect("psionics campaign should compile");
     let draft = CharacterDraft {
         race_id: "Human".to_string(),
         stats: [("CHA".to_string(), 18)].into_iter().collect(),
@@ -172,12 +151,11 @@ fn wilder_is_the_third_psionic_class_golden() {
 
 #[test]
 fn psionic_prestige_class_advances_base_manifester_level() {
-    let pcc = psionics_pcc();
-    if !pcc.exists() {
-        eprintln!("skipping psionics test: {} does not exist", pcc.display());
+    let Some(pcc) = psionics_pcc() else {
+        eprintln!("skipping psionics test: PCGen testdata not available");
         return;
-    }
-    let (pack, _) = compile_pcc(&pcc).expect("psionics campaign should compile");
+    };
+    let (pack, _) = compile_pcc_cached(&pcc).expect("psionics campaign should compile");
     let draft = CharacterDraft {
         race_id: "Human".to_string(),
         stats: [("INT".to_string(), 18)].into_iter().collect(),

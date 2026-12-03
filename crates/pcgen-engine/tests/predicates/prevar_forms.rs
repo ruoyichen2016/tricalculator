@@ -16,26 +16,8 @@
 //! operand that is really a literal has to resolve to that literal.
 
 use pcgen_engine::{apply_effects, CharacterDraft};
-use pcgen_ir::{lower_records, RawRecord, RawTag, SourceRef};
-
-fn record(category: &str, name: &str, tags: &[(&str, &str)]) -> RawRecord {
-    let source = SourceRef::new("/tmp/var.lst", 1, "var.pcc");
-    RawRecord {
-        category: category.to_string(),
-        key: name.to_string(),
-        name: name.to_string(),
-        tags: tags
-            .iter()
-            .map(|(n, v)| RawTag {
-                name: (*n).to_string(),
-                value: (*v).to_string(),
-                source: source.clone(),
-            })
-            .collect(),
-        source,
-        raw: String::new(),
-    }
-}
+use pcgen_ir::lower_records;
+use pcgen_test_support::record;
 
 /// Is `BONUS:VAR|Gated|1|<gate>` applied, with `X` and `Y` defined as given?
 fn gated(gate: &str, x: i32, y: i32) -> bool {

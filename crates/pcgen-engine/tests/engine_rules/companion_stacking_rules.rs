@@ -15,36 +15,9 @@
 //! > special abilities.
 
 use pcgen_core::{AdvancementFrame, AdvancementLane, LaneId};
-use pcgen_engine::{CharacterDraft, DraftCompanion, Engine};
-use pcgen_ir::CompiledRulePack;
+use pcgen_engine::{CharacterDraft, DraftCompanion};
+use pcgen_test_support::rsrd_engine as rsrd;
 use std::collections::BTreeMap;
-use std::path::PathBuf;
-use std::sync::OnceLock;
-
-fn rsrd() -> Option<&'static Engine> {
-    static ENGINE: OnceLock<Option<Engine>> = OnceLock::new();
-    ENGINE
-        .get_or_init(|| {
-            const REL: &str = "data/35e/wizards_of_the_coast/rsrd/basics/_rsrd_basics.pcc";
-            let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-            let mut candidates = Vec::new();
-            if let Ok(dir) = std::env::var("PCGEN_TESTDATA_DIR") {
-                candidates.push(PathBuf::from(dir).join(REL));
-            }
-            candidates.push(manifest.join("../../../raw/pcgen-master").join(REL));
-            candidates.push(manifest.join("../../raw/pcgen-master").join(REL));
-            let Some(pcc) = candidates.into_iter().find(|p| p.exists()) else {
-                if std::env::var_os("PCGEN_REQUIRE_DATA").is_some() {
-                    panic!("RSRD testdata not found (set PCGEN_TESTDATA_DIR)");
-                }
-                return None;
-            };
-            let (pack, _): (CompiledRulePack, _) =
-                pcgen_import::compile_pcc_cached(&pcc).expect("compile RSRD basics");
-            Some(Engine::new(pack))
-        })
-        .as_ref()
-}
 
 fn draft(class_levels: &[(&str, u32)]) -> CharacterDraft {
     let total: u32 = class_levels.iter().map(|(_, levels)| *levels).sum();

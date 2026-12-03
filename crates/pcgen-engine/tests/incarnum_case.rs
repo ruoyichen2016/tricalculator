@@ -1,12 +1,11 @@
 use pcgen_core::AdvancementFrame;
-use pcgen_engine::{incarnum::*, incarnum_case::IncarnumCase, CharacterDraft, Engine};
-use std::{collections::BTreeMap, path::Path};
+use pcgen_engine::{incarnum::*, incarnum_case::IncarnumCase, CharacterDraft};
+use pcgen_test_support::{official_engine, workspace_root};
+use std::collections::BTreeMap;
 #[test]
 fn all_class_levels_before_warforged_extremes() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let e = Engine::new(
-        pcgen_import::compile_toml_source(&root.join("data/profiles/wotc_official.toml")).unwrap(),
-    );
+    let root = workspace_root();
+    let e = official_engine();
     for (c, max, bab_end, essentia_end) in [
         ("Ranger", 20, 20, 0),
         ("Sneak Attack Fighter", 20, 20, 0),

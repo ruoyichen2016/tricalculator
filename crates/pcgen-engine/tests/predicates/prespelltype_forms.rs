@@ -19,26 +19,8 @@
 
 use pcgen_engine::{apply_effects, CharacterDraft};
 use pcgen_import::PcgClassLevel as DraftClassLevel;
-use pcgen_ir::{lower_records, RawRecord, RawTag, SourceRef};
-
-fn record(category: &str, name: &str, tags: &[(&str, &str)]) -> RawRecord {
-    let source = SourceRef::new("/tmp/spelltype.lst", 1, "spelltype.pcc");
-    RawRecord {
-        category: category.to_string(),
-        key: name.to_string(),
-        name: name.to_string(),
-        tags: tags
-            .iter()
-            .map(|(n, v)| RawTag {
-                name: (*n).to_string(),
-                value: (*v).to_string(),
-                source: source.clone(),
-            })
-            .collect(),
-        source,
-        raw: String::new(),
-    }
-}
+use pcgen_ir::lower_records;
+use pcgen_test_support::record;
 
 /// Is `BONUS:VAR|Gated|1|<gate>` applied to a character with one class?
 fn gated(gate: &str, class_id: &str, cast: &str) -> bool {

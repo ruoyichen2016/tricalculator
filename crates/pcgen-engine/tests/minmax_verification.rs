@@ -1,21 +1,8 @@
 use pcgen_engine::minmax_cases::{
     MinMaxAssertion, MinMaxBuildCase, MinMaxCaseExpectations, MinMaxClaimSpec,
 };
-use pcgen_engine::Engine;
+use pcgen_test_support::{official_engine as engine, workspace_root};
 use std::collections::BTreeMap;
-use std::path::Path;
-use std::sync::OnceLock;
-
-fn engine() -> &'static Engine {
-    static ENGINE: OnceLock<Engine> = OnceLock::new();
-    ENGINE.get_or_init(|| {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let pack =
-            pcgen_import::compile_toml_source(&root.join("data/profiles/wotc_official.toml"))
-                .expect("compile wotc_official profile");
-        Engine::new(pack)
-    })
-}
 
 fn assert_single_tampered_claim_fails(
     case_id: &str,
@@ -476,7 +463,7 @@ fn tampered_build_inputs_fail_real_expectations() {
 
 #[test]
 fn migrated_case_fixtures_live_under_data_cases() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let root = workspace_root();
     for name in [
         "minmax-builds.json",
         "minmax-expectations.json",

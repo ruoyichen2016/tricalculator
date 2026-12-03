@@ -1,12 +1,11 @@
 use pcgen_core::AdvancementFrame;
-use pcgen_engine::{martial::MartialAction, martial_case::MartialCase, CharacterDraft, Engine};
-use std::{collections::HashMap, path::Path};
+use pcgen_engine::{martial::MartialAction, martial_case::MartialCase, CharacterDraft};
+use pcgen_test_support::{official_engine, workspace_root};
+use std::collections::HashMap;
 #[test]
 fn complete_class_rows_then_shadow_pounce_extremes() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let engine = Engine::new(
-        pcgen_import::compile_toml_source(&root.join("data/profiles/wotc_official.toml")).unwrap(),
-    );
+    let root = workspace_root();
+    let engine = official_engine();
     // Exercise every class level before constructing the forum combination.
     for (class, max) in [
         ("Cleric", 20),

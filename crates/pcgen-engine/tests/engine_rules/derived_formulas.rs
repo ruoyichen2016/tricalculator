@@ -1,25 +1,7 @@
 use pcgen_core::{AdvancementFrame, AdvancementLane};
 use pcgen_engine::{CharacterDraft, DraftCompanion, Engine};
-use pcgen_ir::{lower_records, RawRecord, RawTag, SourceRef};
-
-fn record(category: &str, key: &str, tags: &[(&str, &str)]) -> RawRecord {
-    let source = SourceRef::new("/tmp/derived.lst", 1, "derived.pcc");
-    RawRecord {
-        category: category.into(),
-        key: key.into(),
-        name: key.into(),
-        tags: tags
-            .iter()
-            .map(|(name, value)| RawTag {
-                name: (*name).into(),
-                value: (*value).into(),
-                source: source.clone(),
-            })
-            .collect(),
-        source,
-        raw: String::new(),
-    }
-}
+use pcgen_ir::lower_records;
+use pcgen_test_support::record;
 
 #[test]
 fn derived_class_formulas_propagate_errors_and_use_runtime_variables() {
