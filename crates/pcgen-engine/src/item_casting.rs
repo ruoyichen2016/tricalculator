@@ -2,6 +2,8 @@
 use crate::{CharacterDraft, Engine};
 use pcgen_core::{class_play::*, magic::*};
 use serde::Serialize;
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
 #[derive(Debug, Serialize)]
 pub struct ItemCastResolution {
     pub range_feet: Option<u32>,
@@ -316,9 +318,37 @@ pub(crate) fn dc_bonus(
     .unwrap_or(0)
 }
 
-pub fn item_templates() -> Result<std::collections::BTreeMap<String, TriggerItem>, String> {
-    serde_json::from_str(include_str!(
-        "../../../data/books/dmg/spell_trigger_items.json"
-    ))
-    .map_err(|e| e.to_string())
+pub fn item_templates() -> Result<&'static BTreeMap<String, TriggerItem>, String> {
+    static TEMPLATES: OnceLock<Result<BTreeMap<String, TriggerItem>, String>> = OnceLock::new();
+    TEMPLATES
+        .get_or_init(|| {
+            serde_json::from_str(include_str!(
+                "../../../data/books/dmg/spell_trigger_items.json"
+            ))
+            .map_err(|e| e.to_string())
+        })
+        .as_ref()
+        .map_err(Clone::clone)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn item_templates_returns_stable_static_reference_with_expected_presets() {
+        let first = item_templates().expect("embedded item templates should parse");
+        let second = item_templates().expect("cached item templates should resolve");
+        assert!(std::ptr::eq(first, second));
+
+        let staff = first
+            .get("Staff of Fire")
+            .expect("Staff of Fire preset should exist");
+        assert_eq!(staff.kind, TriggerKind::Staff);
+        assert_eq!(staff.caster_level, 8);
+        assert_eq!(staff.charges, 50);
+        assert!(staff.powers.contains_key("Fireball"));
+        assert!(staff.powers.contains_key("Burning Hands"));
+        assert!(staff.powers.contains_key("Wall of Fire"));
+    }
 }

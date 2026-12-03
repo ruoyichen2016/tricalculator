@@ -397,7 +397,8 @@ pub(super) fn execute(
     match value(f, "op")? {
         "register_preset" => {
             let mut item = pcgen_engine::item_casting::item_templates()?
-                .remove(value(f, "preset")?)
+                .get(value(f, "preset")?)
+                .cloned()
                 .ok_or("Unknown item template")?;
             item.casting_track = value(f, "item_track")?.into();
             e.register_trigger_item(d, value(f, "item")?, item)

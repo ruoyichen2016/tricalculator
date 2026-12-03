@@ -1360,7 +1360,8 @@ fn shared_staff_metamagic_and_initial_defenses() {
     seed_scene(&mut d, 3);
     let mut staff = pcgen_engine::item_casting::item_templates()
         .unwrap()
-        .remove("Staff of Fire")
+        .get("Staff of Fire")
+        .cloned()
         .unwrap();
     // Owning a staff does not require being able to activate every power.
     staff.powers.insert(

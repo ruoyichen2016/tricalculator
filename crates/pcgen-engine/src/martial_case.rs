@@ -3,7 +3,7 @@ use crate::{martial::*, CharacterDraft, Engine};
 use pcgen_core::{martial::*, AdvancementFrame};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MartialCase {
     pub name: String,

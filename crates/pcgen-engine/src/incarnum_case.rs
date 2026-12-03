@@ -3,7 +3,7 @@ use crate::{incarnum::*, martial::TrainingAudit, CharacterDraft, Engine};
 use pcgen_core::{martial::MartialTraining, AdvancementFrame};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct IncarnumCase {
     pub name: String,

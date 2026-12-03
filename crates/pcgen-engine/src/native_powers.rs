@@ -1,18 +1,25 @@
 //! Own-character learned powers with explicit class ownership and real effects.
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
 use pcgen_core::{class_play::ClassPlay, native_powers::*};
+use std::sync::OnceLock;
 const VIGOR_POOL: &str = "native-power:vigor:self";
 const EFFECT_PREFIX: &str = "native-power:";
 
-fn definitions() -> Result<NativePowerDatabase, String> {
-    let data: NativePowerDatabase = serde_json::from_str(include_str!(
-        "../../../data/powers/divine-mind-foundation.json"
-    ))
-    .map_err(|error| format!("Native power mechanics unavailable: {error}"))?;
-    if data.format != "gladius.powers/1" {
-        return Err("Unsupported native power mechanics format".into());
-    }
-    Ok(data)
+fn definitions() -> Result<&'static NativePowerDatabase, String> {
+    static DEFINITIONS: OnceLock<Result<NativePowerDatabase, String>> = OnceLock::new();
+    DEFINITIONS
+        .get_or_init(|| {
+            let data: NativePowerDatabase = serde_json::from_str(include_str!(
+                "../../../data/powers/divine-mind-foundation.json"
+            ))
+            .map_err(|error| format!("Native power mechanics unavailable: {error}"))?;
+            if data.format != "gladius.powers/1" {
+                return Err("Unsupported native power mechanics format".into());
+            }
+            Ok(data)
+        })
+        .as_ref()
+        .map_err(Clone::clone)
 }
 
 pub(crate) fn suppressed(state: &ClassPlay) -> bool {
@@ -272,12 +279,12 @@ impl Engine {
         ));
         crate::feature_resolution::finish(state,true,vec![format!("Native power {effect_id} dismissed with one actual standard action and its ordinary source-defined display; no opportunity attack, additional PP, focus expenditure or refund. Independent effects remain. Source: {source}")])
     }
-    pub fn native_power_definitions(&self) -> Result<Vec<NativePowerDefinition>, String> {
-        Ok(definitions()?.powers)
+    pub fn native_power_definitions(&self) -> Result<&'static [NativePowerDefinition], String> {
+        Ok(definitions()?.powers.as_slice())
     }
     pub fn native_divine_mind_power_definitions(
         &self,
-    ) -> Result<Vec<NativePowerDefinition>, String> {
+    ) -> Result<&'static [NativePowerDefinition], String> {
         self.native_power_definitions()
     }
 
@@ -557,11 +564,11 @@ impl Engine {
         }
         let definition = definitions()?
             .powers
-            .into_iter()
+            .iter()
             .find(|entry| entry.power == request.power)
             .ok_or("This power has no native mechanics")?;
         let (acquisition, mut manifester_level) =
-            self.native_power_acquisition(d, class, &definition)?;
+            self.native_power_acquisition(d, class, definition)?;
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
             return Err(snapshot.diagnostics.join("; "));
@@ -1000,5 +1007,43 @@ impl Engine {
         );
         facts.push(format!("{} {}: native manifestation action and {cost} PP spent; reserve {before} -> {after}; ML {manifester_level}, {ability} {wisdom}, derived power DC {save_dc} (these personal powers allow no save). Manifested {passed}. Zero PP ends focus; otherwise manifesting alone does not spend focus. Ordinary display: {}. Learned through {} slot {}, source: {}. Power rules: {}",class.name(),definition.name,definition.display,acquisition.mantle,acquisition.learned_slot,acquisition.source,definition.source));
         crate::feature_resolution::finish(state, passed, facts)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn native_power_definitions_return_stable_static_references() {
+        let db_a = definitions().expect("embedded native power database should parse");
+        let db_b = definitions().expect("cached native power database should resolve");
+        assert!(std::ptr::eq(db_a, db_b));
+        assert_eq!(db_a.format, "gladius.powers/1");
+
+        let (pack, _) = pcgen_ir::lower_records(Some("35e".into()), Vec::new(), &[]);
+        let engine = Engine::new(pack);
+        let slice_a = engine
+            .native_power_definitions()
+            .expect("engine native_power_definitions should resolve");
+        let slice_b = engine
+            .native_divine_mind_power_definitions()
+            .expect("engine native_divine_mind_power_definitions should resolve");
+        assert!(std::ptr::eq(slice_a, slice_b));
+        assert!(std::ptr::eq(slice_a, db_a.powers.as_slice()));
+
+        let force_screen = slice_a
+            .iter()
+            .find(|p| p.power == NativePower::ForceScreen)
+            .expect("Force Screen definition should exist");
+        assert_eq!(force_screen.name, "Force Screen");
+        assert_eq!(force_screen.level, 1);
+        assert_eq!(force_screen.base_cost, 1);
+        assert!(slice_a.iter().any(|p| p.power == NativePower::Vigor));
+        assert!(slice_a.iter().any(|p| p.power == NativePower::Burst));
+        assert!(slice_a.iter().any(|p| p.power == NativePower::Chameleon));
+        assert!(slice_a
+            .iter()
+            .any(|p| p.power == NativePower::OffensivePrecognition));
     }
 }

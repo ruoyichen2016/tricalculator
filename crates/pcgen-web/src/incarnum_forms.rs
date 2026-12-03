@@ -2,9 +2,8 @@
 use super::ui::escape;
 use super::*;
 use axum::Form;
-use pcgen_engine::{incarnum::*, incarnum_case::IncarnumCase};
+use pcgen_engine::incarnum::*;
 use std::{collections::BTreeMap, fmt::Write};
-const CASE: &str = include_str!("../../../data/cases/warforged-umbral.json");
 const INVESTMENTS: [(&str, &str); 11] = [
     ("kiss", "Kiss of the Shadows"),
     ("shadow", "Embrace of Shadow"),
@@ -50,7 +49,7 @@ fn render(state: &AppState, id: &str, f: &BTreeMap<String, String>) -> String {
         "<p class=\"sub-nav\"><a href=\"/cases{q}\">← All cases</a> <a href=\"/classes{q}\">Full class tables</a> <a href=\"/martial{q}\">Shadow Pounce case</a> <a href=\"/joker{q}\">Joker case</a></p><p>Read-only case study. The original post omits abilities, alignment and skill history. This probe assumes NG, CON 14, medium size, speed 30 and two light weapons. It removes the duplicate Bonus Essentia and replaces Dancing Mongoose with Wolf Fang Strike. These changes do not certify the original character.</p>"
     );
     let result = (|| -> Result<(), String> {
-        let mut c: IncarnumCase = serde_json::from_str(CASE).map_err(|e| e.to_string())?;
+        let mut c = pcgen_engine::cases::warforged_umbral_case()?.clone();
         let val = |key: &str, default: &str| f.get(key).cloned().unwrap_or(default.into());
         let _ = write!(
             out,

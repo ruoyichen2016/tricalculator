@@ -1,7 +1,7 @@
 //! Ordinary read-only forms; all arithmetic and class rules live in the engine.
 use super::*;
 use axum::Form;
-use pcgen_engine::{joker::JokerCase, spell_features::deity_favor};
+use pcgen_engine::spell_features::deity_favor;
 use std::{collections::BTreeMap, fmt::Write};
 fn render(state: &AppState, id: &str, f: &BTreeMap<String, String>) -> String {
     let mut out = ui::start(
@@ -24,9 +24,8 @@ fn render(state: &AppState, id: &str, f: &BTreeMap<String, String>) -> String {
                 .cohort_root
                 .join(super::DEFAULT_RULE_PROFILE_REL),
         )?;
-        let c: JokerCase = serde_json::from_str(include_str!("../../../data/cases/joker.json"))
-            .map_err(|e| e.to_string())?;
-        let r = e.audit_joker_case(&c);
+        let c = pcgen_engine::cases::joker_case()?;
+        let r = e.audit_joker_case(c);
         for message in &r.errors {
             ui::notice(&mut out, message, true);
         }

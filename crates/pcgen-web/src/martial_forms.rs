@@ -2,9 +2,8 @@
 use super::ui::escape;
 use super::*;
 use axum::Form;
-use pcgen_engine::martial_case::{MartialCase, MartialCaseReport};
+use pcgen_engine::martial_case::MartialCaseReport;
 use std::{collections::BTreeMap, fmt::Write};
-const CASE: &str = include_str!("../../../data/cases/shadow-pounce.json");
 fn render(state: &AppState, id: &str, f: &BTreeMap<String, String>) -> String {
     let mut out = super::ui::start(
         super::ui::Page::Cases,
@@ -84,7 +83,7 @@ fn render(state: &AppState, id: &str, f: &BTreeMap<String, String>) -> String {
     );
     out.push_str("<button>Recalculate case</button></form></section>");
     let result = (|| -> Result<MartialCaseReport, String> {
-        let mut c: MartialCase = serde_json::from_str(CASE).map_err(|e| e.to_string())?;
+        let mut c = pcgen_engine::cases::shadow_pounce_case()?.clone();
         if !f.is_empty() {
             c.plan.denied_dex = f.contains_key("denied_dex");
         }

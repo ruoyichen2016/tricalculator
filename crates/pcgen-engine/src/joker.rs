@@ -4,7 +4,7 @@ use pcgen_core::AdvancementFrame;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct JokerCase {
     pub name: String,
