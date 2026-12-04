@@ -1,55 +1,9 @@
 //! Complete Adventurer pp.15-16: Spellgrace is conditional competence vs spells.
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
 use pcgen_core::{class_play::EffectOrigin, magic::SaveKind};
-pub(crate) fn cursed_blow_penalty(state: &pcgen_core::class_play::ClassPlay, target: &str) -> i32 {
-    state
-        .martial_stealth
-        .cursed_blow_effects
-        .iter()
-        .filter(|effect| effect.target == target && effect.expires > state.scene.encounter.seconds)
-        .map(|effect| effect.penalty as i32)
-        .max()
-        .unwrap_or(0)
-}
-pub(crate) fn sneak_attack_dice(d: &CharacterDraft) -> u32 {
-    let level = d.level_in_class("Spellthief").min(20);
-    if level == 0 {
-        0
-    } else if d
-        .spellthief_substitutions
-        .contains(&pcgen_core::spelltheft::SpellthiefSubstitution::Trickster)
-    {
-        1
-    } else {
-        let base = 1 + (level - 1) / 4;
-        base - u32::from(
-            level >= 5
-                && d.spellthief_substitutions
-                    .contains(&pcgen_core::spelltheft::SpellthiefSubstitution::CursedBlow),
-        )
-    }
-}
-/// Dragon 353 removes these skills only from the Spellthief contribution.
-pub(crate) fn trickster_removes_class_skill(d: &CharacterDraft, class: &str, skill: &str) -> bool {
-    class.eq_ignore_ascii_case("Spellthief")
-        && d.spellthief_substitutions
-            .contains(&pcgen_core::spelltheft::SpellthiefSubstitution::Trickster)
-        && [
-            "Appraise",
-            "Bluff",
-            "Disable Device",
-            "Escape Artist",
-            "Hide",
-            "Jump",
-            "Move Silently",
-            "Open Lock",
-            "Search",
-            "Swim",
-            "Tumble",
-        ]
-        .iter()
-        .any(|name| skill.trim().eq_ignore_ascii_case(name))
-}
+pub(crate) use pcgen_engine_core::play_queries::spellthief::{
+    cursed_blow_penalty, sneak_attack_dice,
+};
 impl Engine {
     pub fn select_spellthief_trickster(
         &self,
@@ -97,43 +51,6 @@ impl Engine {
             .checked_add(1)
             .ok_or("Revision overflow")?;
         Ok(updated)
-    }
-    /// Dragon 353 p.85: preserve the Spellthief track identity while using
-    /// Bard daily/known capacities. This alone does not enable selection.
-    pub(crate) fn spellthief_casting_projection(
-        &self,
-        d: &CharacterDraft,
-        base: &pcgen_core::ClassDefinition,
-    ) -> Result<Option<pcgen_core::ClassDefinition>, String> {
-        use pcgen_core::spelltheft::SpellthiefSubstitution;
-        if !base.id.eq_ignore_ascii_case("Spellthief")
-            || !d
-                .spellthief_substitutions
-                .contains(&SpellthiefSubstitution::Trickster)
-        {
-            return Ok(None);
-        }
-        if d.spellthief_substitutions
-            .iter()
-            .any(|other| other.conflicts_with(SpellthiefSubstitution::Trickster))
-        {
-            return Err("Trickster conflicts with an acquired Spellthief substitution".into());
-        }
-        let bard = self
-            .pack()
-            .classes
-            .values()
-            .find(|class| class.id.eq_ignore_ascii_case("Bard"))
-            .ok_or("Trickster requires the native Bard casting progression")?;
-        if (1..=20).any(|level| {
-            !bard.spell_slots.contains_key(&level) || !bard.spells_known.contains_key(&level)
-        }) {
-            return Err("Trickster requires Bard daily and known spell capacities at every class level 1 through 20".into());
-        }
-        let mut projected = base.clone();
-        projected.spell_slots = bard.spell_slots.clone();
-        projected.spells_known = bard.spells_known.clone();
-        Ok(Some(projected))
     }
     /// Ordinary edits cannot silently restore features surrendered to a substitution.
     /// Retraining and historical acquisition require their own source-aware path.
@@ -662,16 +579,12 @@ impl Engine {
                     },
                 );
                 let mut closed = 0;
-                for (index, exposure) in state.combat.tactics.poison_exposures.iter().enumerate() {
+                let tactics = &mut state.combat.tactics;
+                for (index, exposure) in tactics.poison_exposures.iter().enumerate() {
                     if exposure.target != "self" {
                         continue;
                     }
-                    let progress = state
-                        .combat
-                        .tactics
-                        .poison_progress
-                        .entry(index)
-                        .or_default();
+                    let progress = tactics.poison_progress.entry(index).or_default();
                     if !progress.initial_resolved || !progress.secondary_resolved {
                         closed += 1;
                     }
@@ -834,43 +747,6 @@ impl Engine {
             )
             .ok_or("Spellgrace delta overflow".into())
     }
-}
-
-pub(crate) fn spellskill_bonuses(d: &CharacterDraft) -> Vec<crate::effects::TypedBonus> {
-    use pcgen_core::spelltheft::SpellthiefSubstitution;
-    if !d
-        .spellthief_substitutions
-        .contains(&SpellthiefSubstitution::Spellskill)
-        || d.spellthief_substitutions
-            .iter()
-            .any(|option| option.conflicts_with(SpellthiefSubstitution::Spellskill))
-    {
-        return Vec::new();
-    }
-    let Some(effect) = d
-        .class_play
-        .martial_stealth
-        .spellskill
-        .as_ref()
-        .filter(|effect| {
-            effect.expires > d.class_play.scene.encounter.seconds
-                && !effect.suppressed()
-                && d.level_in_class("Spellthief") >= effect.pair.minimum_level()
-        })
-    else {
-        return Vec::new();
-    };
-    effect
-        .pair
-        .skills()
-        .into_iter()
-        .map(|skill| crate::effects::TypedBonus {
-            target: format!("SKILL.{skill}"),
-            value: effect.bonus.min(i32::MAX as u32) as i32,
-            bonus_type: Some("Enhancement".into()),
-            stack_key: None,
-        })
-        .collect()
 }
 
 /// Used at a new casting attempt; existing spell effects retain captured CL.

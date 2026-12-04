@@ -1,5 +1,6 @@
 //! CW p.7: timed acquisition, with an explicitly external material payment.
 use crate::{CharacterDraft, Engine};
+pub(crate) use pcgen_engine_core::play_queries::hexblade_familiar::ordinary_profile_active;
 const SPECIES: &[&str] = &[
     "Bat",
     "Cat",
@@ -12,52 +13,6 @@ const SPECIES: &[&str] = &[
     "Toad",
     "Weasel",
 ];
-pub(crate) fn ordinary_profile_active(
-    state: &pcgen_core::class_play::ClassPlay,
-    target: &str,
-) -> bool {
-    let Some(profile) = state.companions.ordinary_familiar_health.get(target) else {
-        return false;
-    };
-    !profile.source.trim().is_empty()
-        && state
-            .combat
-            .tactics
-            .encounter_familiars
-            .get(target)
-            .is_some_and(|(master, source)| {
-                master == &profile.master && master != target && !source.trim().is_empty()
-            })
-        && state.scene.actors.get(target).is_some_and(|actor| {
-            actor.body == pcgen_core::class_play::TargetBody::Living
-                && actor.creature_type.eq_ignore_ascii_case("magical beast")
-        })
-}
-pub(crate) fn alertness_active(state: &pcgen_core::class_play::ClassPlay, master: &str) -> bool {
-    let Some(owner) = state.scene.actors.get(master) else {
-        return false;
-    };
-    state
-        .combat
-        .tactics
-        .encounter_familiars
-        .iter()
-        .any(|(target, (recorded_master, _))| {
-            recorded_master == master
-                && ordinary_profile_active(state, target)
-                && state.scene.actors.get(target).is_some_and(|familiar| {
-                    !familiar.dead
-                        && matches!(
-                            familiar.path,
-                            pcgen_core::class_play::TargetPath::Clear
-                                | pcgen_core::class_play::TargetPath::Obscured
-                        )
-                        && crate::monk_actions::actor_plane(state, target)
-                            == crate::monk_actions::actor_plane(state, master)
-                        && crate::targeting::distance(owner, familiar) <= owner.touch_reach_feet
-                })
-        })
-}
 pub(crate) fn capture_bound_death(state: &mut pcgen_core::class_play::ClassPlay) {
     let Some(binding) = state
         .companions
@@ -1804,9 +1759,8 @@ impl Engine {
             .checked_sub(i32::try_from(lost).map_err(|_| "Experience loss exceeds ledger range")?)
             .ok_or("Experience ledger overflow")?;
         result.companions.remove(familiar_index);
-        if let Some(binding) = result
-            .class_play
-            .companions
+        let companions = &mut *result.class_play.companions;
+        if let Some(binding) = companions
             .hexblade_familiar_binding
             .as_mut()
             .filter(|binding| binding.ritual_index == index)
@@ -1818,11 +1772,7 @@ impl Engine {
                 .tactics
                 .encounter_familiars
                 .remove(&binding.actor);
-            result
-                .class_play
-                .companions
-                .ordinary_familiar_health
-                .remove(&binding.actor);
+            companions.ordinary_familiar_health.remove(&binding.actor);
         }
         result
             .hexblade_familiar_losses

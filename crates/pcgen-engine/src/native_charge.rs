@@ -1,17 +1,8 @@
 //! SRD Charge and Complete Warrior p.12 Acrobatic Charge.
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
-use pcgen_core::{class_play::ClassPlay, tactics::NativeChargeRequest};
+use pcgen_core::tactics::NativeChargeRequest;
+pub(crate) use pcgen_engine_core::play_queries::native_charge::active;
 
-pub(crate) fn active(state: &ClassPlay) -> bool {
-    state.combat.tactics.native_charge_turn.is_some_and(|turn| {
-        state
-            .combat
-            .tactics
-            .reactive_actions
-            .as_ref()
-            .is_some_and(|ledger| ledger.turn == turn)
-    })
-}
 /// Ordinary attack actions cannot follow a charge on the same actual own turn.
 /// Keep this separate from general capability checks: swift/immediate actions
 /// and independently provoked opportunity attacks remain possible.

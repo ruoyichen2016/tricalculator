@@ -1,6 +1,9 @@
 //! Snapshot renderers for the new architecture.
 
-use pcgen_engine::CharacterSnapshot;
+use pcgen_core::class_play::PactQuality;
+use pcgen_core::shadow_magic::MysteryGrade;
+use pcgen_core::truenaming::UtteranceLexicon;
+use pcgen_engine_core::CharacterSnapshot;
 use std::fmt::Write as _;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -97,6 +100,7 @@ pub fn render_text(snapshot: &CharacterSnapshot) -> String {
             writeln!(out, "  {class_id:<24} PP {points}").ok();
         }
     }
+    render_non_vancian_text(&mut out, snapshot);
     if let Some(plan) = &snapshot.gestalt {
         writeln!(out, "\nGestalt Lanes").ok();
         writeln!(out, "-------------").ok();
@@ -182,6 +186,7 @@ pub fn render_markdown(snapshot: &CharacterSnapshot) -> String {
             writeln!(out, "- **{class_id}**: {points} PP").ok();
         }
     }
+    render_non_vancian_markdown(&mut out, snapshot);
     out
 }
 
@@ -472,6 +477,8 @@ pub fn render_html(snapshot: &CharacterSnapshot) -> String {
         out.push_str("</section>");
     }
 
+    render_non_vancian_html(&mut out, snapshot);
+
     if !snapshot.equipment.is_empty() {
         out.push_str("<section><h2>Equipment</h2><table>");
         out.push_str("<tr><th>Item</th><th>Cost</th><th>Armor</th><th>Max Dex</th><th>ACP</th><th>Type</th></tr>");
@@ -574,6 +581,721 @@ fn escape_html(value: &str) -> String {
         .replace('<', "&lt;")
         .replace('>', "&gt;")
         .replace('"', "&quot;")
+}
+
+fn pact_quality_label(quality: PactQuality) -> &'static str {
+    match quality {
+        PactQuality::Good => "Good",
+        PactQuality::Poor => "Poor",
+    }
+}
+
+fn mystery_grade_label(grade: MysteryGrade) -> &'static str {
+    match grade {
+        MysteryGrade::Fundamental => "Fundamental",
+        MysteryGrade::Apprentice => "Apprentice",
+        MysteryGrade::Initiate => "Initiate",
+        MysteryGrade::Master => "Master",
+    }
+}
+
+fn lexicon_label(lexicon: UtteranceLexicon) -> &'static str {
+    match lexicon {
+        UtteranceLexicon::EvolvingMind => "Evolving Mind",
+        UtteranceLexicon::CraftedTool => "Crafted Tool",
+        UtteranceLexicon::PerfectedMap => "Perfected Map",
+    }
+}
+
+fn render_non_vancian_text(out: &mut String, snapshot: &CharacterSnapshot) {
+    if let Some(pact) = &snapshot.pact_binding {
+        writeln!(out, "\nPact Binding").ok();
+        writeln!(
+            out,
+            "  Effective Binder Level: {} (Binding Check {:+})",
+            pact.effective_binder_level, pact.binding_check_bonus
+        )
+        .ok();
+        writeln!(
+            out,
+            "  Max Vestige Level:      {} (Max Simultaneous: {})",
+            pact.max_vestige_level, pact.max_simultaneous_vestiges
+        )
+        .ok();
+        if pact.pact_augmentations > 0 {
+            writeln!(out, "  Pact Augmentations:     {}", pact.pact_augmentations).ok();
+        }
+        if !pact.soul_guardian_immunities.is_empty() {
+            writeln!(
+                out,
+                "  Soul Guardian:          {}",
+                pact.soul_guardian_immunities.join(", ")
+            )
+            .ok();
+        }
+        if !pact.bound_vestiges.is_empty() {
+            writeln!(out, "  Bound Vestiges:").ok();
+            for vestige in &pact.bound_vestiges {
+                let sign_state = if vestige.sign_shown {
+                    "sign shown"
+                } else {
+                    "sign suppressed"
+                };
+                writeln!(
+                    out,
+                    "    {} (L{}) [{} pact, check {} vs DC {}, {sign_state}]",
+                    vestige.name,
+                    vestige.level,
+                    pact_quality_label(vestige.pact_quality),
+                    vestige.binding_check,
+                    vestige.binding_dc
+                )
+                .ok();
+                if !vestige.granted_abilities.is_empty() {
+                    writeln!(
+                        out,
+                        "      Abilities: {}",
+                        vestige.granted_abilities.join(", ")
+                    )
+                    .ok();
+                }
+            }
+        }
+    }
+
+    if let Some(shadow) = &snapshot.shadow_magic {
+        writeln!(out, "\nShadow Magic").ok();
+        writeln!(
+            out,
+            "  Effective Shadowcaster Level: {} (Casting: {}, Save DC base {} [{}])",
+            shadow.effective_shadowcaster_level,
+            shadow.casting_ability,
+            shadow.save_dc_base,
+            shadow.save_dc_ability
+        )
+        .ok();
+        writeln!(
+            out,
+            "  Max Mystery Level:            {} ({})",
+            shadow.max_mystery_level,
+            mystery_grade_label(shadow.max_mystery_grade)
+        )
+        .ok();
+        writeln!(
+            out,
+            "  Known Limits:                 {} fundamentals, {} mysteries",
+            shadow.fundamentals_known_limit, shadow.mysteries_known_limit
+        )
+        .ok();
+        if !shadow.uses_per_mystery_by_grade.is_empty() {
+            let summary = shadow
+                .uses_per_mystery_by_grade
+                .iter()
+                .map(|(grade, uses)| {
+                    let mode = shadow
+                        .cast_mode_by_grade
+                        .get(grade)
+                        .map(|m| format!(" [{m}]"))
+                        .unwrap_or_default();
+                    if *grade == MysteryGrade::Fundamental && shadow.fundamentals_at_will {
+                        format!("{} at-will{mode}", mystery_grade_label(*grade))
+                    } else {
+                        format!("{} {uses}/day{mode}", mystery_grade_label(*grade))
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
+            writeln!(out, "  Daily Uses / Mystery:         {summary}").ok();
+        }
+        if !shadow.mysteries_cast_today.is_empty() {
+            writeln!(out, "  Mysteries Cast Today:").ok();
+            for (mystery, spent) in &shadow.mysteries_cast_today {
+                let remaining = shadow
+                    .mystery_uses_remaining
+                    .get(mystery)
+                    .copied()
+                    .unwrap_or(0);
+                writeln!(out, "    {mystery}: {spent} spent ({remaining} remaining)").ok();
+            }
+        }
+    }
+
+    if let Some(tn) = &snapshot.truenaming {
+        writeln!(out, "\nTruenaming").ok();
+        writeln!(
+            out,
+            "  Effective Truenamer Level: {} (Truespeak {:+}, Save DC base {} [{}])",
+            tn.effective_truenamer_level, tn.truespeak_bonus, tn.save_dc_base, tn.save_dc_ability
+        )
+        .ok();
+        let em_max = tn
+            .max_level_by_lexicon
+            .get(&UtteranceLexicon::EvolvingMind)
+            .copied()
+            .unwrap_or(0);
+        let ct_max = tn
+            .max_level_by_lexicon
+            .get(&UtteranceLexicon::CraftedTool)
+            .copied()
+            .unwrap_or(0);
+        let pm_max = tn
+            .max_level_by_lexicon
+            .get(&UtteranceLexicon::PerfectedMap)
+            .copied()
+            .unwrap_or(0);
+        writeln!(
+            out,
+            "  Lexicons Known:            {} {} (max L{}), {} {} (max L{}), {} {} (max L{})",
+            lexicon_label(UtteranceLexicon::EvolvingMind),
+            tn.evolving_mind_known_limit,
+            em_max,
+            lexicon_label(UtteranceLexicon::CraftedTool),
+            tn.crafted_tool_known_limit,
+            ct_max,
+            lexicon_label(UtteranceLexicon::PerfectedMap),
+            tn.perfected_map_known_limit,
+            pm_max,
+        )
+        .ok();
+        if !tn.utterances_spoken_today.is_empty() {
+            writeln!(out, "  Utterances Spoken Today (Law of Resistance):").ok();
+            for (utterance, count) in &tn.utterances_spoken_today {
+                let dc_mod = tn
+                    .law_of_resistance_modifiers
+                    .get(utterance)
+                    .copied()
+                    .unwrap_or(0);
+                writeln!(out, "    {utterance}: {count} spoken (+{dc_mod} DC)").ok();
+            }
+        }
+    }
+
+    if let Some(martial) = &snapshot.martial_adept {
+        writeln!(out, "\nMartial Adepts").ok();
+        for track in &martial.tracks {
+            writeln!(
+                out,
+                "  {}: IL {} (max L{}), Known {}, Readied {}, Stances {} [{}]",
+                track.class_id,
+                track.initiator_level,
+                track.max_maneuver_level,
+                track.maneuvers_known_limit,
+                track.maneuvers_readied_limit,
+                track.stances_known_limit,
+                track.disciplines.join(", ")
+            )
+            .ok();
+        }
+        if let Some(stance) = &martial.active_stance {
+            writeln!(out, "  Active Stance:      {stance}").ok();
+        }
+        if !martial.readied_maneuvers.is_empty() {
+            writeln!(
+                out,
+                "  Readied Maneuvers:  {}",
+                martial.readied_maneuvers.join(", ")
+            )
+            .ok();
+        }
+        if !martial.expended_maneuvers.is_empty() {
+            writeln!(
+                out,
+                "  Expended Maneuvers: {}",
+                martial.expended_maneuvers.join(", ")
+            )
+            .ok();
+        }
+    }
+
+    if let Some(inc) = &snapshot.incarnum {
+        writeln!(out, "\nIncarnum").ok();
+        writeln!(
+            out,
+            "  Meldshaper Level: {} (Essentia Pool {}: {} invested / {} uninvested)",
+            inc.meldshaper_level,
+            inc.essentia_pool,
+            inc.invested_essentia_total,
+            inc.uninvested_essentia
+        )
+        .ok();
+        writeln!(
+            out,
+            "  Limits:           Max Soulmelds {}, Max Chakra Binds {}, Base Capacity {}",
+            inc.max_soulmelds, inc.max_chakra_binds, inc.base_essentia_capacity
+        )
+        .ok();
+        if !inc.unlocked_chakras.is_empty() {
+            writeln!(
+                out,
+                "  Unlocked Chakras: {}",
+                inc.unlocked_chakras.join(", ")
+            )
+            .ok();
+        }
+        if !inc.shaped_soulmelds.is_empty() {
+            writeln!(
+                out,
+                "  Shaped Soulmelds: {}",
+                inc.shaped_soulmelds.join(", ")
+            )
+            .ok();
+        }
+        if !inc.chakra_binds.is_empty() {
+            let binds = inc
+                .chakra_binds
+                .iter()
+                .map(|(chakra, meld)| format!("{chakra} -> {meld}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            writeln!(out, "  Chakra Binds:     {binds}").ok();
+        }
+        if !inc.invested_essentia.is_empty() {
+            writeln!(out, "  Invested Essentia:").ok();
+            for (target, pts) in &inc.invested_essentia {
+                let cap = inc
+                    .receptacle_capacities
+                    .get(target)
+                    .copied()
+                    .unwrap_or(inc.base_essentia_capacity);
+                writeln!(out, "    {target}: {pts} / {cap}").ok();
+            }
+        }
+    }
+}
+
+fn render_non_vancian_markdown(out: &mut String, snapshot: &CharacterSnapshot) {
+    if let Some(pact) = &snapshot.pact_binding {
+        writeln!(out, "\n## Pact Binding\n").ok();
+        writeln!(
+            out,
+            "- **Effective Binder Level:** {} (Binding Check {:+})",
+            pact.effective_binder_level, pact.binding_check_bonus
+        )
+        .ok();
+        writeln!(
+            out,
+            "- **Max Vestige Level:** {} (Max Simultaneous: {})",
+            pact.max_vestige_level, pact.max_simultaneous_vestiges
+        )
+        .ok();
+        if pact.pact_augmentations > 0 {
+            writeln!(out, "- **Pact Augmentations:** {}", pact.pact_augmentations).ok();
+        }
+        if !pact.soul_guardian_immunities.is_empty() {
+            writeln!(
+                out,
+                "- **Soul Guardian:** {}",
+                pact.soul_guardian_immunities.join(", ")
+            )
+            .ok();
+        }
+        for vestige in &pact.bound_vestiges {
+            let sign_state = if vestige.sign_shown {
+                "sign shown"
+            } else {
+                "sign suppressed"
+            };
+            writeln!(
+                out,
+                "- **{}** (L{}): {} pact (check {} vs DC {}, {sign_state})",
+                vestige.name,
+                vestige.level,
+                pact_quality_label(vestige.pact_quality),
+                vestige.binding_check,
+                vestige.binding_dc
+            )
+            .ok();
+            if !vestige.granted_abilities.is_empty() {
+                writeln!(
+                    out,
+                    "  - Granted Abilities: {}",
+                    vestige.granted_abilities.join(", ")
+                )
+                .ok();
+            }
+        }
+    }
+
+    if let Some(shadow) = &snapshot.shadow_magic {
+        writeln!(out, "\n## Shadow Magic\n").ok();
+        writeln!(
+            out,
+            "- **Effective Shadowcaster Level:** {} (Casting: {}, Save DC Base: {} [{}])",
+            shadow.effective_shadowcaster_level,
+            shadow.casting_ability,
+            shadow.save_dc_base,
+            shadow.save_dc_ability
+        )
+        .ok();
+        writeln!(
+            out,
+            "- **Max Mystery Level:** {} ({})",
+            shadow.max_mystery_level,
+            mystery_grade_label(shadow.max_mystery_grade)
+        )
+        .ok();
+        writeln!(
+            out,
+            "- **Known Limits:** {} fundamentals, {} mysteries",
+            shadow.fundamentals_known_limit, shadow.mysteries_known_limit
+        )
+        .ok();
+        for (mystery, spent) in &shadow.mysteries_cast_today {
+            let remaining = shadow
+                .mystery_uses_remaining
+                .get(mystery)
+                .copied()
+                .unwrap_or(0);
+            writeln!(
+                out,
+                "- **{mystery}:** {spent} spent ({remaining} remaining)"
+            )
+            .ok();
+        }
+    }
+
+    if let Some(tn) = &snapshot.truenaming {
+        writeln!(out, "\n## Truenaming\n").ok();
+        writeln!(
+            out,
+            "- **Effective Truenamer Level:** {} (Truespeak {:+}, Save DC Base: {} [{}])",
+            tn.effective_truenamer_level, tn.truespeak_bonus, tn.save_dc_base, tn.save_dc_ability
+        )
+        .ok();
+        writeln!(
+            out,
+            "- **Known Limits:** Evolving Mind {}, Crafted Tool {}, Perfected Map {}",
+            tn.evolving_mind_known_limit, tn.crafted_tool_known_limit, tn.perfected_map_known_limit
+        )
+        .ok();
+        for (utterance, count) in &tn.utterances_spoken_today {
+            let dc_mod = tn
+                .law_of_resistance_modifiers
+                .get(utterance)
+                .copied()
+                .unwrap_or(0);
+            writeln!(
+                out,
+                "- **{utterance}:** {count} spoken today (Law of Resistance +{dc_mod} DC)"
+            )
+            .ok();
+        }
+    }
+
+    if let Some(martial) = &snapshot.martial_adept {
+        writeln!(out, "\n## Martial Adepts\n").ok();
+        for track in &martial.tracks {
+            writeln!(
+                out,
+                "- **{}:** IL {} (max L{}), Known {}, Readied {}, Stances {} ({})",
+                track.class_id,
+                track.initiator_level,
+                track.max_maneuver_level,
+                track.maneuvers_known_limit,
+                track.maneuvers_readied_limit,
+                track.stances_known_limit,
+                track.disciplines.join(", ")
+            )
+            .ok();
+        }
+        if let Some(stance) = &martial.active_stance {
+            writeln!(out, "- **Active Stance:** {stance}").ok();
+        }
+        if !martial.readied_maneuvers.is_empty() {
+            writeln!(
+                out,
+                "- **Readied Maneuvers:** {}",
+                martial.readied_maneuvers.join(", ")
+            )
+            .ok();
+        }
+        if !martial.expended_maneuvers.is_empty() {
+            writeln!(
+                out,
+                "- **Expended Maneuvers:** {}",
+                martial.expended_maneuvers.join(", ")
+            )
+            .ok();
+        }
+    }
+
+    if let Some(inc) = &snapshot.incarnum {
+        writeln!(out, "\n## Incarnum\n").ok();
+        writeln!(
+            out,
+            "- **Meldshaper Level:** {} (Essentia Pool: {}, {} invested / {} uninvested)",
+            inc.meldshaper_level,
+            inc.essentia_pool,
+            inc.invested_essentia_total,
+            inc.uninvested_essentia
+        )
+        .ok();
+        writeln!(
+            out,
+            "- **Limits:** Max Soulmelds {}, Max Chakra Binds {}, Base Capacity {}",
+            inc.max_soulmelds, inc.max_chakra_binds, inc.base_essentia_capacity
+        )
+        .ok();
+        if !inc.unlocked_chakras.is_empty() {
+            writeln!(
+                out,
+                "- **Unlocked Chakras:** {}",
+                inc.unlocked_chakras.join(", ")
+            )
+            .ok();
+        }
+        if !inc.shaped_soulmelds.is_empty() {
+            writeln!(
+                out,
+                "- **Shaped Soulmelds:** {}",
+                inc.shaped_soulmelds.join(", ")
+            )
+            .ok();
+        }
+        if !inc.chakra_binds.is_empty() {
+            let binds = inc
+                .chakra_binds
+                .iter()
+                .map(|(chakra, meld)| format!("{chakra} -> {meld}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            writeln!(out, "- **Chakra Binds:** {binds}").ok();
+        }
+        for (target, pts) in &inc.invested_essentia {
+            let cap = inc
+                .receptacle_capacities
+                .get(target)
+                .copied()
+                .unwrap_or(inc.base_essentia_capacity);
+            writeln!(out, "- **Essentia ({target}):** {pts} / {cap}").ok();
+        }
+    }
+}
+
+fn render_non_vancian_html(out: &mut String, snapshot: &CharacterSnapshot) {
+    if let Some(pact) = &snapshot.pact_binding {
+        out.push_str("<section><h2>Pact Binding</h2><table>");
+        writeln!(
+            out,
+            "<tr><th>Effective Binder Level</th><td>{}</td><th>Binding Check</th><td>{:+}</td></tr>",
+            pact.effective_binder_level, pact.binding_check_bonus
+        )
+        .ok();
+        writeln!(
+            out,
+            "<tr><th>Max Vestige Level</th><td>{}</td><th>Max Simultaneous</th><td>{}</td></tr>",
+            pact.max_vestige_level, pact.max_simultaneous_vestiges
+        )
+        .ok();
+        out.push_str("</table>");
+        if !pact.bound_vestiges.is_empty() {
+            out.push_str("<table><tr><th>Vestige</th><th>Level</th><th>Pact</th><th>Check / DC</th><th>Granted Abilities</th></tr>");
+            for vestige in &pact.bound_vestiges {
+                writeln!(
+                    out,
+                    "<tr><td>{}</td><td>{}</td><td>{}</td><td>{} / {}</td><td>{}</td></tr>",
+                    escape_html(&vestige.name),
+                    vestige.level,
+                    pact_quality_label(vestige.pact_quality),
+                    vestige.binding_check,
+                    vestige.binding_dc,
+                    escape_html(&vestige.granted_abilities.join(", "))
+                )
+                .ok();
+            }
+            out.push_str("</table>");
+        }
+        out.push_str("</section>");
+    }
+
+    if let Some(shadow) = &snapshot.shadow_magic {
+        out.push_str("<section><h2>Shadow Magic</h2><table>");
+        writeln!(
+            out,
+            "<tr><th>Effective Shadowcaster Level</th><td>{}</td><th>Save DC Base</th><td>{} ({})</td></tr>",
+            shadow.effective_shadowcaster_level,
+            shadow.save_dc_base,
+            escape_html(&shadow.save_dc_ability)
+        )
+        .ok();
+        writeln!(
+            out,
+            "<tr><th>Max Mystery Level</th><td>{} ({})</td><th>Casting Ability</th><td>{}</td></tr>",
+            shadow.max_mystery_level,
+            mystery_grade_label(shadow.max_mystery_grade),
+            escape_html(&shadow.casting_ability)
+        )
+        .ok();
+        out.push_str("</table>");
+        if !shadow.mysteries_cast_today.is_empty() {
+            out.push_str("<table><tr><th>Mystery</th><th>Spent</th><th>Remaining</th></tr>");
+            for (mystery, spent) in &shadow.mysteries_cast_today {
+                let remaining = shadow
+                    .mystery_uses_remaining
+                    .get(mystery)
+                    .copied()
+                    .unwrap_or(0);
+                writeln!(
+                    out,
+                    "<tr><td>{}</td><td>{spent}</td><td>{remaining}</td></tr>",
+                    escape_html(mystery)
+                )
+                .ok();
+            }
+            out.push_str("</table>");
+        }
+        out.push_str("</section>");
+    }
+
+    if let Some(tn) = &snapshot.truenaming {
+        out.push_str("<section><h2>Truenaming</h2><table>");
+        writeln!(
+            out,
+            "<tr><th>Effective Truenamer Level</th><td>{}</td><th>Truespeak</th><td>{:+}</td></tr>",
+            tn.effective_truenamer_level, tn.truespeak_bonus
+        )
+        .ok();
+        writeln!(
+            out,
+            "<tr><th>Known Limits (EM / CT / PM)</th><td>{} / {} / {}</td><th>Save DC Base</th><td>{} ({})</td></tr>",
+            tn.evolving_mind_known_limit,
+            tn.crafted_tool_known_limit,
+            tn.perfected_map_known_limit,
+            tn.save_dc_base,
+            escape_html(&tn.save_dc_ability)
+        )
+        .ok();
+        out.push_str("</table>");
+        if !tn.utterances_spoken_today.is_empty() {
+            out.push_str(
+                "<table><tr><th>Utterance</th><th>Spoken Today</th><th>Law of Resistance</th></tr>",
+            );
+            for (utterance, count) in &tn.utterances_spoken_today {
+                let dc_mod = tn
+                    .law_of_resistance_modifiers
+                    .get(utterance)
+                    .copied()
+                    .unwrap_or(0);
+                writeln!(
+                    out,
+                    "<tr><td>{}</td><td>{count}</td><td>+{dc_mod} DC</td></tr>",
+                    escape_html(utterance)
+                )
+                .ok();
+            }
+            out.push_str("</table>");
+        }
+        out.push_str("</section>");
+    }
+
+    if let Some(martial) = &snapshot.martial_adept {
+        out.push_str("<section><h2>Martial Adepts</h2><table>");
+        out.push_str("<tr><th>Class</th><th>IL</th><th>Max Level</th><th>Known / Readied / Stances</th><th>Disciplines</th></tr>");
+        for track in &martial.tracks {
+            writeln!(
+                out,
+                "<tr><td>{}</td><td>{}</td><td>{}</td><td>{} / {} / {}</td><td>{}</td></tr>",
+                escape_html(&track.class_id),
+                track.initiator_level,
+                track.max_maneuver_level,
+                track.maneuvers_known_limit,
+                track.maneuvers_readied_limit,
+                track.stances_known_limit,
+                escape_html(&track.disciplines.join(", "))
+            )
+            .ok();
+        }
+        out.push_str("</table><ul>");
+        if let Some(stance) = &martial.active_stance {
+            writeln!(
+                out,
+                "<li><strong>Active Stance:</strong> {}</li>",
+                escape_html(stance)
+            )
+            .ok();
+        }
+        if !martial.readied_maneuvers.is_empty() {
+            writeln!(
+                out,
+                "<li><strong>Readied Maneuvers:</strong> {}</li>",
+                escape_html(&martial.readied_maneuvers.join(", "))
+            )
+            .ok();
+        }
+        if !martial.expended_maneuvers.is_empty() {
+            writeln!(
+                out,
+                "<li><strong>Expended Maneuvers:</strong> {}</li>",
+                escape_html(&martial.expended_maneuvers.join(", "))
+            )
+            .ok();
+        }
+        out.push_str("</ul></section>");
+    }
+
+    if let Some(inc) = &snapshot.incarnum {
+        out.push_str("<section><h2>Incarnum</h2><table>");
+        writeln!(
+            out,
+            "<tr><th>Meldshaper Level</th><td>{}</td><th>Essentia Pool</th><td>{} ({} invested / {} uninvested)</td></tr>",
+            inc.meldshaper_level,
+            inc.essentia_pool,
+            inc.invested_essentia_total,
+            inc.uninvested_essentia
+        )
+        .ok();
+        writeln!(
+            out,
+            "<tr><th>Max Soulmelds / Binds</th><td>{} / {}</td><th>Base Capacity</th><td>{}</td></tr>",
+            inc.max_soulmelds, inc.max_chakra_binds, inc.base_essentia_capacity
+        )
+        .ok();
+        out.push_str("</table><ul>");
+        if !inc.unlocked_chakras.is_empty() {
+            writeln!(
+                out,
+                "<li><strong>Unlocked Chakras:</strong> {}</li>",
+                escape_html(&inc.unlocked_chakras.join(", "))
+            )
+            .ok();
+        }
+        if !inc.shaped_soulmelds.is_empty() {
+            writeln!(
+                out,
+                "<li><strong>Shaped Soulmelds:</strong> {}</li>",
+                escape_html(&inc.shaped_soulmelds.join(", "))
+            )
+            .ok();
+        }
+        if !inc.chakra_binds.is_empty() {
+            let binds = inc
+                .chakra_binds
+                .iter()
+                .map(|(chakra, meld)| {
+                    format!("{} &rarr; {}", escape_html(chakra), escape_html(meld))
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
+            writeln!(out, "<li><strong>Chakra Binds:</strong> {binds}</li>").ok();
+        }
+        if !inc.invested_essentia.is_empty() {
+            let inv = inc
+                .invested_essentia
+                .iter()
+                .map(|(target, pts)| {
+                    let cap = inc
+                        .receptacle_capacities
+                        .get(target)
+                        .copied()
+                        .unwrap_or(inc.base_essentia_capacity);
+                    format!("{} ({pts}/{cap})", escape_html(target))
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
+            writeln!(out, "<li><strong>Invested Essentia:</strong> {inv}</li>").ok();
+        }
+        out.push_str("</ul></section>");
+    }
 }
 
 /// Build a JSON context for the minimal FreeMarker-style renderer.
@@ -1098,5 +1820,213 @@ mod validity_tests {
         assert_eq!(json["validity"]["status"], "available");
         assert_eq!(json["hit_points"], 0);
         assert!(!render_html(&snapshot).contains("Unavailable"));
+    }
+
+    #[test]
+    fn non_vancian_sections_render_when_present_and_omit_cleanly_when_none() {
+        use pcgen_engine_core::{
+            BoundVestigeSnapshot, IncarnumSnapshot, MartialAdeptSnapshot, MartialTrackSnapshot,
+            PactBindingSnapshot, ShadowMagicSnapshot, TruenamingSnapshot,
+        };
+        use std::collections::BTreeMap;
+
+        // Standard character with all five Option fields None: no non-Vancian headers or JSON keys.
+        let standard = CharacterSnapshot {
+            name: "Standard Fighter".into(),
+            race_id: "Human".into(),
+            total_level: 5,
+            ..Default::default()
+        };
+        for heading in [
+            "Pact Binding",
+            "Shadow Magic",
+            "Truenaming",
+            "Martial Adepts",
+            "Incarnum",
+        ] {
+            assert!(!render_text(&standard).contains(heading));
+            assert!(!render_markdown(&standard).contains(heading));
+            assert!(!render_html(&standard).contains(heading));
+        }
+        let standard_json: serde_json::Value =
+            serde_json::from_str(&render_json(&standard).unwrap()).unwrap();
+        let obj = standard_json.as_object().unwrap();
+        for key in [
+            "pact_binding",
+            "shadow_magic",
+            "truenaming",
+            "martial_adept",
+            "incarnum",
+        ] {
+            assert!(
+                !obj.contains_key(key),
+                "non-user JSON should omit `{key}` when None"
+            );
+        }
+
+        // Character with all five non-Vancian snapshots populated (including HTML-escaped text).
+        let rich = CharacterSnapshot {
+            name: "Omnibus <Adept>".into(),
+            race_id: "Human".into(),
+            total_level: 10,
+            pact_binding: Some(PactBindingSnapshot {
+                effective_binder_level: 5,
+                binding_check_bonus: 8,
+                max_vestige_level: 3,
+                max_simultaneous_vestiges: 1,
+                pact_augmentations: 2,
+                soul_guardian_immunities: vec!["fear".into()],
+                bound_vestiges: vec![BoundVestigeSnapshot {
+                    vestige_id: "Amon".into(),
+                    name: "Amon, <Void>".into(),
+                    level: 1,
+                    binding_dc: 20,
+                    binding_check: 22,
+                    pact_quality: PactQuality::Good,
+                    sign_shown: false,
+                    sign: "Ram horns".into(),
+                    influence: String::new(),
+                    granted_abilities: vec!["Fire Breath".into(), "Ram Attack".into()],
+                    ability_cooldowns: BTreeMap::new(),
+                }],
+            }),
+            shadow_magic: Some(ShadowMagicSnapshot {
+                effective_shadowcaster_level: 7,
+                casting_ability: "INT".into(),
+                save_dc_ability: "CHA".into(),
+                save_dc_base: 13,
+                max_mystery_level: 4,
+                max_mystery_grade: MysteryGrade::Initiate,
+                fundamentals_known_limit: 4,
+                mysteries_known_limit: 7,
+                fundamentals_at_will: false,
+                casting_classes: vec!["Shadowcaster".into()],
+                uses_per_mystery_by_grade: BTreeMap::from([
+                    (MysteryGrade::Fundamental, 3),
+                    (MysteryGrade::Apprentice, 2),
+                    (MysteryGrade::Initiate, 1),
+                ]),
+                cast_mode_by_grade: BTreeMap::from([
+                    (MysteryGrade::Fundamental, "supernatural".into()),
+                    (MysteryGrade::Apprentice, "spell_like".into()),
+                    (MysteryGrade::Initiate, "arcane_spell".into()),
+                ]),
+                mysteries_cast_today: BTreeMap::from([("Steel Shadows".into(), 1)]),
+                mystery_uses_remaining: BTreeMap::from([("Steel Shadows".into(), 1)]),
+            }),
+            truenaming: Some(TruenamingSnapshot {
+                effective_truenamer_level: 5,
+                truespeak_bonus: 14,
+                save_dc_ability: "CHA".into(),
+                save_dc_base: 12,
+                evolving_mind_known_limit: 5,
+                crafted_tool_known_limit: 1,
+                perfected_map_known_limit: 0,
+                max_level_by_lexicon: BTreeMap::from([
+                    (UtteranceLexicon::EvolvingMind, 2),
+                    (UtteranceLexicon::CraftedTool, 1),
+                    (UtteranceLexicon::PerfectedMap, 0),
+                ]),
+                law_of_resistance: true,
+                law_of_sequence: true,
+                utterances_spoken_today: BTreeMap::from([("Universal Aptitude".into(), 2)]),
+                law_of_resistance_modifiers: BTreeMap::from([("Universal Aptitude".into(), 4)]),
+            }),
+            martial_adept: Some(MartialAdeptSnapshot {
+                tracks: vec![MartialTrackSnapshot {
+                    class_id: "Warblade".into(),
+                    initiator_level: 5,
+                    max_maneuver_level: 3,
+                    disciplines: vec!["Diamond Mind".into(), "Iron Heart".into()],
+                    maneuvers_known_limit: 6,
+                    maneuvers_readied_limit: 4,
+                    stances_known_limit: 2,
+                    granted_maneuvers: 0,
+                    known_maneuvers: vec![],
+                    known_stances: vec![],
+                }],
+                disciplines: vec!["Diamond Mind".into(), "Iron Heart".into()],
+                highest_initiator_level: 5,
+                max_maneuver_level: 3,
+                total_readied_limit: 4,
+                readied_maneuvers: vec!["Steel Wind".into(), "Wall of Blades".into()],
+                expended_maneuvers: vec!["Steel Wind".into()],
+                available_maneuvers: vec!["Wall of Blades".into()],
+                active_stance: Some("Punishing Stance".into()),
+            }),
+            incarnum: Some(IncarnumSnapshot {
+                meldshaper_level: 4,
+                essentia_pool: 3,
+                invested_essentia_total: 2,
+                uninvested_essentia: 1,
+                max_soulmelds: 4,
+                max_chakra_binds: 1,
+                unlocked_chakras: vec!["Totem".into()],
+                base_essentia_capacity: 1,
+                soulmeld_capacity_bonus: 0,
+                totem_capacity_bonus: 1,
+                meldshaping_classes: vec!["Totemist".into()],
+                receptacle_capacities: BTreeMap::from([("Blink Shirt".into(), 2)]),
+                shaped_soulmelds: vec!["Blink Shirt".into()],
+                chakra_binds: BTreeMap::from([("Totem".into(), "Blink Shirt".into())]),
+                invested_essentia: BTreeMap::from([("Blink Shirt".into(), 2)]),
+            }),
+            ..Default::default()
+        };
+
+        let text = render_text(&rich);
+        let md = render_markdown(&rich);
+        let html = render_html(&rich);
+
+        for needle in [
+            "Pact Binding",
+            "Fire Breath",
+            "Shadow Magic",
+            "Steel Shadows",
+            "Truenaming",
+            "Universal Aptitude",
+            "+4 DC",
+            "Martial Adepts",
+            "Punishing Stance",
+            "Steel Wind",
+            "Incarnum",
+            "Blink Shirt",
+        ] {
+            assert!(text.contains(needle), "text missing `{needle}`:\n{text}");
+            assert!(md.contains(needle), "markdown missing `{needle}`:\n{md}");
+            assert!(html.contains(needle), "html missing `{needle}`:\n{html}");
+        }
+        assert!(html.contains("Amon, &lt;Void&gt;"));
+        assert!(!html.contains("Amon, <Void>"));
+
+        let rich_json: serde_json::Value =
+            serde_json::from_str(&render_json(&rich).unwrap()).unwrap();
+        assert_eq!(rich_json["pact_binding"]["effective_binder_level"], 5);
+        assert_eq!(rich_json["shadow_magic"]["effective_shadowcaster_level"], 7);
+        assert_eq!(rich_json["truenaming"]["truespeak_bonus"], 14);
+        assert_eq!(
+            rich_json["martial_adept"]["active_stance"],
+            "Punishing Stance"
+        );
+        assert_eq!(rich_json["incarnum"]["essentia_pool"], 3);
+
+        // Unavailable snapshot must suppress all five non-Vancian sections everywhere.
+        let mut invalid = rich;
+        invalid.diagnostics.push("test diagnostic".into());
+        let invalid_json: serde_json::Value =
+            serde_json::from_str(&render_json(&invalid).unwrap()).unwrap();
+        for key in [
+            "pact_binding",
+            "shadow_magic",
+            "truenaming",
+            "martial_adept",
+            "incarnum",
+        ] {
+            assert!(
+                invalid_json[key].is_null(),
+                "unavailable JSON leaked `{key}`"
+            );
+        }
+        assert!(!render_html(&invalid).contains("Blink Shirt"));
     }
 }

@@ -1,7 +1,15 @@
-//! Deterministic runtime engine and character snapshot model.
+//! Deterministic runtime engine, encounter resolvers, and character snapshot model.
+//!
+//! Core evaluation, effects, build chronology auditing, and snapshot types live in
+//! `pcgen-engine-core` and are re-exported here alongside encounter/class-action
+//! resolvers so callers using `pcgen_engine::Engine` keep full compatibility.
 
-pub mod error;
 pub use error::{EngineError, EngineResult};
+pub use pcgen_engine_core::{
+    bab, bonus_feats, build, draft, effects, error, native_overrides, progression, snapshot,
+};
+
+pub(crate) use pcgen_engine_core::bonuses;
 
 mod ability_damage;
 mod ambush;
@@ -9,19 +17,16 @@ mod ambush_hinder;
 pub mod animal_companion;
 mod attack_wards;
 mod augment_familiar;
-pub mod bab;
 pub mod bard;
 pub mod bard_freedom;
 pub mod bard_greatness;
 pub mod bard_heroics;
-pub mod bonus_feats;
 mod companion_feats;
 mod companion_scene;
 mod concentration;
 mod confusion_movement;
 mod cursed_blow;
 mod dark_companion;
-pub mod draft;
 mod dragon_adaptation;
 mod dragon_aura;
 mod dragon_totem;
@@ -29,7 +34,6 @@ mod dragon_vitality;
 mod dragon_voice;
 pub mod druid_actions;
 mod duskblade_attunement;
-pub mod effects;
 pub mod engine;
 mod favored_soul;
 mod fear;
@@ -47,10 +51,10 @@ mod native_charge;
 mod ninja;
 mod ninja_ghost;
 mod ninja_ki;
+pub mod non_vancian;
 mod one_round_casting;
 mod poison_damage;
 mod poison_use;
-pub mod progression;
 mod psionic_drain;
 mod reactive_actions;
 mod rogue_strike;
@@ -60,7 +64,6 @@ mod sensory_ambush;
 mod shield;
 pub mod shield_ally;
 mod single_ray;
-pub mod snapshot;
 pub mod social;
 mod spell_components;
 mod spell_resistance;
@@ -92,20 +95,16 @@ pub use draft::{
     default_character_type, CharacterDraft, ClassLevelSummary, DraftCompanion, DraftSpell,
 };
 pub use effects::{apply_effects, EffectState};
-pub use engine::{lane_summary, Engine};
+pub use engine::{lane_summary, CoreEngine, Engine};
 pub use progression::{evaluate_class_formula, ClassProgress};
 pub use snapshot::{
-    alignment_morality, AbilityPoolUsage, CharacterSnapshot, ClassInteraction, CompanionSnapshot,
-    SpellEffectApplication, TurningMode, TurningSnapshot,
+    alignment_morality, AbilityPoolUsage, BoundVestigeSnapshot, CharacterSnapshot,
+    ClassInteraction, CompanionSnapshot, IncarnumSnapshot, MartialAdeptSnapshot,
+    MartialTrackSnapshot, PactBindingSnapshot, ShadowMagicSnapshot, SpellEffectApplication,
+    TruenamingSnapshot, TurningMode, TurningSnapshot,
 };
 
-mod pools;
 mod skill_mastery;
-
-mod bonuses;
-mod variables;
-
-mod derived;
 
 pub mod magic;
 
@@ -146,8 +145,6 @@ pub mod incarnum;
 pub mod incarnum_case;
 pub mod joker;
 pub mod spell_features;
-
-pub mod build;
 
 pub mod execution;
 
@@ -230,5 +227,3 @@ mod wizard_spellbook;
 mod wizard_specialization;
 
 pub mod minmax_cases;
-
-pub mod native_overrides;

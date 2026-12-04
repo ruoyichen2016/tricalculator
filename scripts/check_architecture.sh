@@ -3,12 +3,16 @@
 #
 # Enforces the dependency direction documented in ARCHITECTURE.md:
 #
-#     pcgen-import  ->  pcgen-ir  ->  pcgen-core  <-  pcgen-engine
+#     pcgen-import  ->  pcgen-ir  ->  pcgen-core  <-  pcgen-engine-core  <-  pcgen-engine
+#                                                          ^
+#                                          pcgen-builder / pcgen-cli / pcgen-output
 #
-# 1. pcgen-engine must not depend on pcgen-import in production code.
+# 1. pcgen-engine-core and pcgen-engine must not depend on pcgen-import in production code.
 # 2. pcgen-ir must not depend on pcgen-import (no cycle).
-# 2b. pcgen-engine must not depend on pcgen-ir: the runtime reads persisted
-#     data, and the PCGen translator is a build-time concern.
+# 2b. pcgen-engine-core and pcgen-engine must not depend on pcgen-ir: the runtime reads
+#     persisted data, and the PCGen translator is a build-time concern.
+# 2c. pcgen-builder, pcgen-cli, and pcgen-output must depend on pcgen-engine-core, NOT
+#     on the encounter-action crate pcgen-engine.
 #
 # `cargo tree -e normal` excludes dev/build dependencies.
 set -euo pipefail
@@ -72,19 +76,32 @@ check_present() {
     fi
 }
 
+check_absent pcgen-engine-core pcgen-import
 check_absent pcgen-engine pcgen-import
 check_absent pcgen-ir pcgen-import
 # The engine reads the runtime data shape (pcgen_core::CompiledRulePack) and
 # must not depend on the PCGen translator.  It used to: `CompiledRulePack`
 # lived in pcgen-ir, so every engine build pulled in the .lst parser.  Moving
 # the pack types to pcgen-core is what lets this check exist.
+check_absent pcgen-engine-core pcgen-ir
 check_absent pcgen-engine pcgen-ir
+check_present pcgen-engine-core pcgen-core
 check_present pcgen-engine pcgen-core
+check_present pcgen-engine pcgen-engine-core
 check_present pcgen-import pcgen-ir
+
+# Core/encounter split guardrails: builder, CLI, and output must depend only on
+# pcgen-engine-core so encounter actions stay out of their compilation graph.
+check_absent pcgen-builder pcgen-engine
+check_absent pcgen-cli pcgen-engine
+check_absent pcgen-output pcgen-engine
+check_present pcgen-builder pcgen-engine-core
+check_present pcgen-cli pcgen-engine-core
+check_present pcgen-output pcgen-engine-core
 
 # 3. Engine source must not branch on raw PCGen category strings; use
 #    pcgen_core::EntityCategory / ChoiceKind instead.
-engine_src="$(find crates/pcgen-engine/src -name '*.rs' -print)"
+engine_src="$(find crates/pcgen-engine-core/src crates/pcgen-engine/src -name '*.rs' -print)"
 if grep -nE '"RACE"|"CLASS_LEVEL"|"EQUIPMENT"|"PCSTAT"' $engine_src; then
     echo "FAIL  engine source branches on raw category strings (use EntityCategory/ChoiceKind)"
     failures=$((failures + 1))

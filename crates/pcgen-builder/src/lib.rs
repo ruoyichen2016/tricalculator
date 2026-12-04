@@ -1,6 +1,6 @@
 //! Application service layer for native character storage.
 //!
-//! The builder crate sits between `pcgen-engine` and the CLI/Web front ends.
+//! The builder crate sits between `pcgen-engine-core` and the CLI/Web front ends.
 //! It owns the native save envelope and a small file-based character
 //! repository; creation / level-up workflows will live here as M9 progresses.
 
@@ -15,7 +15,7 @@ pub use creation::{
 // `BundleReport`, `validate_bundle` and `validate_bundle_fingerprint` live in
 // this module and are exported at the crate root by virtue of being `pub`.
 
-use pcgen_engine::CharacterDraft;
+use pcgen_engine_core::CharacterDraft;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 use std::fs;

@@ -96,6 +96,7 @@ impl Engine {
             .scene
             .social_attitudes
             .insert(r.target.clone(), result);
+        let seconds = state.scene.encounter.seconds;
         state.scene.rushed_diplomacy.insert(
             r.event.clone(),
             RushedDiplomacyOutcome {
@@ -105,7 +106,7 @@ impl Engine {
                 total,
                 initial: r.initial,
                 result,
-                seconds: state.scene.encounter.seconds,
+                seconds,
                 source: r.source.trim().into(),
             },
         );
@@ -368,6 +369,7 @@ impl Engine {
         } else {
             None
         };
+        let seconds = state.scene.encounter.seconds;
         state
             .scene
             .wild_empathy_outcomes
@@ -385,7 +387,7 @@ impl Engine {
                 total,
                 initial: r.initial_attitude,
                 result: attitude,
-                seconds: state.scene.encounter.seconds,
+                seconds,
                 interaction_seconds: r.interaction_seconds,
                 timing_source: r.timing_source.clone(),
                 level_components,

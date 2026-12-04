@@ -4,26 +4,7 @@ use pcgen_core::{
     class_play::{BodyImmunity, TargetBody},
     magic::SaveKind,
 };
-pub(crate) fn stunning_fist_stunned(
-    state: &pcgen_core::class_play::ClassPlay,
-    target: &str,
-) -> bool {
-    state
-        .martial_stealth
-        .stunning_fist_stuns
-        .iter()
-        .chain(state.psionics.lurk_stuns.iter())
-        .any(|stun| {
-            stun.target == target
-                && stun.ended.is_none()
-                && state
-                    .combat
-                    .tactics
-                    .reactive_actions
-                    .as_ref()
-                    .is_none_or(|turn| turn.turn < stun.ends_on_turn)
-        })
-}
+pub(crate) use pcgen_engine_core::play_queries::monk_actions::{actor_plane, require_same_plane};
 pub(crate) fn end_stunning_fist_stuns(
     state: &mut pcgen_core::class_play::ClassPlay,
     target: &str,
@@ -291,54 +272,6 @@ pub(crate) fn require_action_available(d: &CharacterDraft) -> Result<(), String>
         return Err("Resolve Empty Body materialization before taking another action".into());
     }
     require_teleport_action_available(&d.class_play)
-}
-
-pub(crate) fn actor_plane(
-    state: &pcgen_core::class_play::ClassPlay,
-    target: &str,
-) -> pcgen_core::class_play::EncounterPlane {
-    // Retain the ethereal return pending state until open-space/shunting resolution.
-    if target == "self"
-        && state
-            .combat
-            .tactics
-            .ninja_ghost_effect
-            .as_ref()
-            .is_some_and(|effect| effect.mode != pcgen_core::tactics::NinjaGhostMode::InvisibleStep)
-    {
-        return pcgen_core::class_play::EncounterPlane::Ethereal;
-    }
-    if target == "self"
-        && state
-            .martial_stealth
-            .empty_body
-            .as_ref()
-            .is_some_and(|effect| effect.expires > state.scene.encounter.seconds)
-    {
-        pcgen_core::class_play::EncounterPlane::Ethereal
-    } else {
-        state
-            .scene
-            .actor_planes
-            .get(target)
-            .copied()
-            .unwrap_or(pcgen_core::class_play::EncounterPlane::Material)
-    }
-}
-
-pub(crate) fn require_same_plane(
-    state: &pcgen_core::class_play::ClassPlay,
-    source: &str,
-    target: &str,
-) -> Result<(), String> {
-    if actor_plane(state, source) != actor_plane(state, target) {
-        Err(
-            "Ordinary physical interaction cannot cross between Material and Ethereal planes"
-                .into(),
-        )
-    } else {
-        Ok(())
-    }
 }
 
 pub(crate) fn material_space_occupied(
@@ -1380,6 +1313,7 @@ impl Engine {
             return Err("Record the actual sourced table precedence only for the current humanoid Perfect Self/Spirit Who Walks conflict".into());
         }
         let mut state = d.class_play.clone();
+        let seconds = state.scene.encounter.seconds;
         state
             .scene
             .magical_type_precedence
@@ -1388,7 +1322,7 @@ impl Engine {
                 original_type: actor.creature_type.clone(),
                 monk_level: d.level_in_class("Monk"),
                 spirit_shaman_level: d.level_in_class("Spirit Shaman"),
-                seconds: state.scene.encounter.seconds,
+                seconds,
                 source: source.trim().into(),
             });
         crate::feature_resolution::finish(state,true,vec![format!("Actual magical-type precedence recorded: {priority:?}, original type {}, source {source}. This is an explicit table ruling, not inferred official errata or a new class acquisition. Original body, physical type and prior effect parameters are retained.",actor.creature_type)])

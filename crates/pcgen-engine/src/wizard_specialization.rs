@@ -1,51 +1,7 @@
 //! PHB permanent Wizard-1 generalist/specialist selection.
 use crate::{CharacterDraft, Engine};
-const SCHOOLS: [&str; 8] = [
-    "Abjuration",
-    "Conjuration",
-    "Divination",
-    "Enchantment",
-    "Evocation",
-    "Illusion",
-    "Necromancy",
-    "Transmutation",
-];
-fn canonical(name: &str) -> Result<String, String> {
-    SCHOOLS
-        .iter()
-        .find(|school| school.eq_ignore_ascii_case(name.trim()))
-        .map(|school| school.to_string())
-        .ok_or("Choose one of the eight actual schools; Universal is not a specialty".into())
-}
-pub(crate) fn choices(d: &CharacterDraft) -> Result<(Option<String>, Vec<String>), String> {
-    let Some(record) = &d.class_play.arcane.wizard_specialization else {
-        return Ok((None, Vec::new()));
-    };
-    if record.source.trim().is_empty() || record.source.len() > 1000 {
-        return Err("Wizard school selection requires its actual bounded source".into());
-    }
-    let school = record.school.as_deref().map(canonical).transpose()?;
-    let prohibited = record
-        .prohibited
-        .iter()
-        .map(|school| canonical(school))
-        .collect::<Result<Vec<_>, _>>()?;
-    let unique = prohibited.iter().collect::<std::collections::BTreeSet<_>>();
-    let required = match school.as_deref() {
-        None => 0,
-        Some("Divination") => 1,
-        Some(_) => 2,
-    };
-    if prohibited.len() != required
-        || unique.len() != required
-        || prohibited
-            .iter()
-            .any(|ban| ban == "Divination" || Some(ban) == school.as_ref())
-    {
-        return Err("A generalist bans no school; a Diviner bans one, other specialists two distinct schools, excluding Divination and their specialty".into());
-    }
-    Ok((school, prohibited))
-}
+use pcgen_engine_core::play_queries::wizard_specialization::canonical;
+pub(crate) use pcgen_engine_core::play_queries::wizard_specialization::choices;
 impl Engine {
     pub fn select_wizard_specialization(
         &self,

@@ -106,17 +106,6 @@ impl Engine {
         Ok(result)
     }
 
-    pub(crate) fn companion_feat_matches(&self, held: &str, wanted: &str) -> bool {
-        held.eq_ignore_ascii_case(wanted)
-            || self.pack().entities.iter().any(|entity| {
-                entity.category == pcgen_core::EntityCategory::Feat
-                    && (entity.id.key.eq_ignore_ascii_case(held)
-                        || entity.name.eq_ignore_ascii_case(held))
-                    && (entity.id.key.eq_ignore_ascii_case(wanted)
-                        || entity.name.eq_ignore_ascii_case(wanted))
-            })
-    }
-
     fn companion_feat_requirement(
         &self,
         requirement: &Predicate,

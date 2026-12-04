@@ -8,8 +8,10 @@
 //!   `PCGEN_REQUIRE_DATA` lookup).
 //! - `import` adds `pcgen-import` profile paths and `OnceLock`-cached
 //!   `CompiledRulePack` loaders.
-//! - `engine` adds `pcgen-engine` `OnceLock<Engine>` singletons, synthetic
-//!   `engine_from_records*` constructors, and common draft builders.
+//! - `engine-core` adds `pcgen-engine-core` `OnceLock<CoreEngine>` singletons,
+//!   synthetic `core_engine_from_records*` constructors, and common draft builders.
+//! - `engine` adds `pcgen-engine` `OnceLock<Engine>` singletons and synthetic
+//!   `engine_from_records*` constructors on top of `engine-core`.
 
 use pcgen_ir::{RawRecord, RawTag, SourceRef};
 use std::collections::BTreeMap;
@@ -262,49 +264,52 @@ pub use import_support::{
     compile_official_pack, official_pack, official_profile_path, rsrd_pack,
 };
 
-#[cfg(feature = "engine")]
-mod engine_support {
+#[cfg(feature = "engine-core")]
+mod engine_core_support {
     use super::{bahamut_pack, official_pack, rsrd_pack};
     use pcgen_core::{AdvancementFrame, AdvancementLane, LaneId};
-    use pcgen_engine::{CharacterDraft, Engine};
+    use pcgen_engine_core::{CharacterDraft, Engine as CoreEngine};
     use pcgen_ir::RawRecord;
     use std::collections::BTreeMap;
     use std::sync::OnceLock;
 
-    /// Process-shared [`Engine`] backed by `data/profiles/wotc_official.toml`.
-    pub fn official_engine() -> &'static Engine {
-        static ENGINE: OnceLock<Engine> = OnceLock::new();
-        ENGINE.get_or_init(|| Engine::new(official_pack().clone()))
+    /// Process-shared core [`CoreEngine`] backed by `data/profiles/wotc_official.toml`.
+    pub fn official_core_engine() -> &'static CoreEngine {
+        static ENGINE: OnceLock<CoreEngine> = OnceLock::new();
+        ENGINE.get_or_init(|| CoreEngine::new(official_pack().clone()))
     }
 
-    /// Process-shared [`Engine`] backed by `data/profiles/bahamut_inclusive.toml`.
-    pub fn bahamut_engine() -> &'static Engine {
-        static ENGINE: OnceLock<Engine> = OnceLock::new();
-        ENGINE.get_or_init(|| Engine::new(bahamut_pack().clone()))
+    /// Process-shared core [`CoreEngine`] backed by `data/profiles/bahamut_inclusive.toml`.
+    pub fn bahamut_core_engine() -> &'static CoreEngine {
+        static ENGINE: OnceLock<CoreEngine> = OnceLock::new();
+        ENGINE.get_or_init(|| CoreEngine::new(bahamut_pack().clone()))
     }
 
-    /// Process-shared [`Engine`] backed by the external RSRD basics `.pcc`,
+    /// Process-shared core [`CoreEngine`] backed by the external RSRD basics `.pcc`,
     /// or `None` when external PCGen testdata is unavailable (panicking if `PCGEN_REQUIRE_DATA` is set).
-    pub fn rsrd_engine() -> Option<&'static Engine> {
-        static ENGINE: OnceLock<Option<Engine>> = OnceLock::new();
+    pub fn rsrd_core_engine() -> Option<&'static CoreEngine> {
+        static ENGINE: OnceLock<Option<CoreEngine>> = OnceLock::new();
         ENGINE
-            .get_or_init(|| rsrd_pack().map(|pack| Engine::new(pack.clone())))
+            .get_or_init(|| rsrd_pack().map(|pack| CoreEngine::new(pack.clone())))
             .as_ref()
     }
 
-    /// Lowers synthetic [`RawRecord`]s under game mode `"35e"` into a fresh [`Engine`].
-    pub fn engine_from_records(records: &[RawRecord]) -> Engine {
-        engine_from_records_with_mode(Some("35e"), records)
+    /// Lowers synthetic [`RawRecord`]s under game mode `"35e"` into a fresh [`CoreEngine`].
+    pub fn core_engine_from_records(records: &[RawRecord]) -> CoreEngine {
+        core_engine_from_records_with_mode(Some("35e"), records)
     }
 
-    /// Lowers synthetic [`RawRecord`]s under an explicit `game_mode` into a fresh [`Engine`].
-    pub fn engine_from_records_with_mode(game_mode: Option<&str>, records: &[RawRecord]) -> Engine {
+    /// Lowers synthetic [`RawRecord`]s under an explicit `game_mode` into a fresh [`CoreEngine`].
+    pub fn core_engine_from_records_with_mode(
+        game_mode: Option<&str>,
+        records: &[RawRecord],
+    ) -> CoreEngine {
         let (pack, _) = pcgen_ir::lower_records(
             game_mode.map(str::to_string),
             vec!["test".to_string()],
             records,
         );
-        Engine::new(pack)
+        CoreEngine::new(pack)
     }
 
     /// Builds a [`CharacterDraft`] taking `(class_id, levels)` entries in deterministic
@@ -345,10 +350,60 @@ mod engine_support {
     }
 }
 
+#[cfg(feature = "engine-core")]
+pub use engine_core_support::{
+    bahamut_core_engine, core_engine_from_records, core_engine_from_records_with_mode,
+    multiclass_draft, official_core_engine, rsrd_core_engine,
+};
+
+#[cfg(feature = "engine")]
+mod engine_support {
+    use super::{bahamut_pack, official_pack, rsrd_pack};
+    use pcgen_engine::Engine;
+    use pcgen_ir::RawRecord;
+    use std::sync::OnceLock;
+
+    /// Process-shared [`Engine`] backed by `data/profiles/wotc_official.toml`.
+    pub fn official_engine() -> &'static Engine {
+        static ENGINE: OnceLock<Engine> = OnceLock::new();
+        ENGINE.get_or_init(|| Engine::new(official_pack().clone()))
+    }
+
+    /// Process-shared [`Engine`] backed by `data/profiles/bahamut_inclusive.toml`.
+    pub fn bahamut_engine() -> &'static Engine {
+        static ENGINE: OnceLock<Engine> = OnceLock::new();
+        ENGINE.get_or_init(|| Engine::new(bahamut_pack().clone()))
+    }
+
+    /// Process-shared [`Engine`] backed by the external RSRD basics `.pcc`,
+    /// or `None` when external PCGen testdata is unavailable (panicking if `PCGEN_REQUIRE_DATA` is set).
+    pub fn rsrd_engine() -> Option<&'static Engine> {
+        static ENGINE: OnceLock<Option<Engine>> = OnceLock::new();
+        ENGINE
+            .get_or_init(|| rsrd_pack().map(|pack| Engine::new(pack.clone())))
+            .as_ref()
+    }
+
+    /// Lowers synthetic [`RawRecord`]s under game mode `"35e"` into a fresh [`Engine`].
+    pub fn engine_from_records(records: &[RawRecord]) -> Engine {
+        engine_from_records_with_mode(Some("35e"), records)
+    }
+
+    /// Lowers synthetic [`RawRecord`]s under an explicit `game_mode` into a fresh [`Engine`].
+    pub fn engine_from_records_with_mode(game_mode: Option<&str>, records: &[RawRecord]) -> Engine {
+        let (pack, _) = pcgen_ir::lower_records(
+            game_mode.map(str::to_string),
+            vec!["test".to_string()],
+            records,
+        );
+        Engine::new(pack)
+    }
+}
+
 #[cfg(feature = "engine")]
 pub use engine_support::{
-    bahamut_engine, engine_from_records, engine_from_records_with_mode, multiclass_draft,
-    official_engine, rsrd_engine,
+    bahamut_engine, engine_from_records, engine_from_records_with_mode, official_engine,
+    rsrd_engine,
 };
 
 #[cfg(test)]

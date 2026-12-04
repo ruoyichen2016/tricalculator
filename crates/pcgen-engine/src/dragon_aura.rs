@@ -1,181 +1,20 @@
 //! PHB II pp.12-13: one self-origin aura, with dynamic range and recipients.
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
-use pcgen_core::{
-    class_play::{ClassPlay, TargetPath},
-    dragon_aura::DraconicAura,
-    CompiledRulePack,
+use pcgen_core::{class_play::ClassPlay, dragon_aura::DraconicAura, CompiledRulePack};
+pub(crate) use pcgen_engine_core::play_queries::dragon_aura::{
+    adaptation, body_immune, bonus, compatible_totem, conscious_source,
 };
 
-pub(crate) fn compatible_totem(pack: &CompiledRulePack, d: &CharacterDraft) -> bool {
-    let Some(magic) = crate::magic::class_magic(pack, "Dragon Shaman") else {
-        return false;
-    };
-    magic
-        .choices
-        .iter()
-        .find(|rule| rule.options.iter().any(|option| option.breath.is_some()))
-        .and_then(|rule| {
-            d.choices
-                .get(&rule.key)
-                .and_then(|chosen| rule.options.iter().find(|option| option.value == *chosen))
-        })
-        .is_some_and(|option| {
-            option.alignments.is_empty()
-                || option
-                    .alignments
-                    .iter()
-                    .any(|alignment| alignment.eq_ignore_ascii_case(&d.alignment))
-        })
-}
 pub(crate) fn require_power(pack: &CompiledRulePack, d: &CharacterDraft) -> Result<(), String> {
     if d.level_in_class("Dragon Shaman") == 0 || !compatible_totem(pack, d) {
         return Err("Dragon Shaman powers require a currently alignment-compatible totem; changing an established totem requires its mentor ritual".into());
     }
     Ok(())
 }
-pub(crate) fn body_immune(
-    pack: &CompiledRulePack,
-    d: &CharacterDraft,
-    target: &str,
-    kind: pcgen_core::class_play::BodyImmunity,
-) -> bool {
-    target == "self"
-        && d.level_in_class("Dragon Shaman") >= 4
-        && compatible_totem(pack, d)
-        && matches!(
-            kind,
-            pcgen_core::class_play::BodyImmunity::Sleep
-                | pcgen_core::class_play::BodyImmunity::Paralysis
-        )
-}
-pub(crate) fn conscious_source(state: &ClassPlay) -> bool {
-    state
-        .scene
-        .actors
-        .get("self")
-        .is_some_and(|actor| !actor.dead && !actor.unconscious)
-        && state
-            .scene
-            .health
-            .get("self")
-            .is_none_or(|hp| hp.current >= 0)
-        && !["unconscious", "sleeping", "asleep"]
-            .iter()
-            .any(|name| crate::combat::condition(state, "self", name))
-}
 pub(crate) fn refresh(state: &mut ClassPlay) {
     if !conscious_source(state) {
         state.draconic.draconic_aura = None;
     }
-}
-pub(crate) fn adaptation(
-    pack: &CompiledRulePack,
-    d: &CharacterDraft,
-) -> Option<pcgen_core::dragon_aura::DraconicAdaptation> {
-    use pcgen_core::dragon_aura::DraconicAdaptation::*;
-    if d.level_in_class("Dragon Shaman") < 3 || !compatible_totem(pack, d) {
-        return None;
-    }
-    let magic = crate::magic::class_magic(pack, "Dragon Shaman")?;
-    let totem = magic.choices.iter().find_map(|rule| {
-        rule.options.iter().find(|option| {
-            d.choices.get(&rule.key) == Some(&option.value) && option.breath.is_some()
-        })
-    })?;
-    match totem.value.to_ascii_lowercase().as_str() {
-        "black" | "bronze" | "gold" | "green" => Some(UnderwaterBreathing),
-        "blue" => Some(Ventriloquism),
-        "brass" => Some(EndureElements),
-        "copper" => Some(SpiderClimb),
-        "silver" => Some(FeatherFall),
-        "red" => Some(RedSkillBonus),
-        "white" => Some(IceWalking),
-        _ => None,
-    }
-}
-pub(crate) fn bonus(
-    pack: &CompiledRulePack,
-    d: &CharacterDraft,
-    target: &str,
-    aura: DraconicAura,
-) -> u32 {
-    let level = d.level_in_class("Dragon Shaman");
-    if level == 0
-        || d.class_play.draconic.draconic_aura != Some(aura)
-        || !d.draconic_auras.contains(&aura)
-        || !compatible_totem(pack, d)
-    {
-        return 0;
-    }
-    let Some(origin) = d.class_play.scene.actors.get("self") else {
-        return 0;
-    };
-    let Some(recipient) = d.class_play.scene.actors.get(target) else {
-        return 0;
-    };
-    if !conscious_source(&d.class_play) || recipient.dead {
-        return 0;
-    }
-    if target != "self"
-        && (!recipient.allied
-            || crate::targeting::distance(origin, recipient) > 30
-            || !matches!(recipient.path, TargetPath::Clear | TargetPath::Obscured)
-            || crate::monk_actions::actor_plane(&d.class_play, "self")
-                != crate::monk_actions::actor_plane(&d.class_play, target))
-    {
-        return 0;
-    }
-    (1 + level / 5).min(5)
-}
-pub(crate) fn skill_bonuses(
-    pack: &CompiledRulePack,
-    d: &CharacterDraft,
-) -> Vec<crate::effects::TypedBonus> {
-    let mut bonuses = Vec::new();
-    if crate::dragon_adaptation::active(d, pcgen_core::dragon_aura::DraconicAdaptation::SpiderClimb)
-    {
-        bonuses.push(crate::effects::TypedBonus {
-            target: "SKILL.Climb".into(),
-            value: 8,
-            bonus_type: Some("Racial".into()),
-            stack_key: None,
-        });
-    }
-    if adaptation(pack, d) == Some(pcgen_core::dragon_aura::DraconicAdaptation::RedSkillBonus) {
-        for skill in ["Appraise", "Search"] {
-            bonuses.push(crate::effects::TypedBonus {
-                target: format!("SKILL.{skill}"),
-                value: 5,
-                bonus_type: Some("Competence".into()),
-                stack_key: None,
-            });
-        }
-    }
-    for (aura, targets) in [
-        (
-            DraconicAura::Presence,
-            vec!["SKILL.Bluff", "SKILL.Diplomacy", "SKILL.Intimidate"],
-        ),
-        (
-            DraconicAura::Senses,
-            vec!["SKILL.Listen", "SKILL.Spot", "INITIATIVE"],
-        ),
-    ] {
-        let value = bonus(pack, d, "self", aura) as i32;
-        if value > 0 {
-            bonuses.extend(
-                targets
-                    .into_iter()
-                    .map(|target| crate::effects::TypedBonus {
-                        target: target.into(),
-                        value,
-                        bonus_type: None,
-                        stack_key: None,
-                    }),
-            );
-        }
-    }
-    bonuses
 }
 pub(crate) fn energy(
     pack: &CompiledRulePack,

@@ -1,14 +1,9 @@
 //! Core Paladin class actions using persistent weekly resources.
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
 use pcgen_core::class_play::TargetPath;
-/// Paladin standing is independent of CPsi Divine Mind's Divine Grace grant.
-pub(crate) fn standing_allows(d: &CharacterDraft) -> bool {
-    d.class_play.divine.paladin_fall.is_none()
-        && ["lg", "lawful good"].contains(&d.alignment.trim().to_ascii_lowercase().as_str())
-}
-pub(crate) fn active(d: &CharacterDraft) -> bool {
-    d.level_in_class("Paladin") > 0 && standing_allows(d)
-}
+pub(crate) use pcgen_engine_core::play_queries::paladin::{
+    active, divine_grace_bonus, standing_allows,
+};
 fn require_mount_recall_eligibility(d: &CharacterDraft) -> Result<(), String> {
     if let Some(death) = d.class_play.companions.paladin_mount_deaths.last() {
         if d.class_play
@@ -23,16 +18,6 @@ fn require_mount_recall_eligibility(d: &CharacterDraft) -> Result<(), String> {
         }
     }
     Ok(())
-}
-/// Same-named Divine Grace grants apply positive Charisma once, not per class.
-pub(crate) fn divine_grace_bonus(d: &CharacterDraft, charisma: i32) -> i32 {
-    if d.level_in_class("Paladin") >= 2 && active(d)
-        || d.level_in_class("Divine Mind") >= 4 && crate::divine_mind::active(d)
-    {
-        (charisma - 10).div_euclid(2).max(0)
-    } else {
-        0
-    }
 }
 /// Registered baseline saves include the raw-profile Charisma grace amount;
 /// encounter Charisma damage/penalties change its native contribution.

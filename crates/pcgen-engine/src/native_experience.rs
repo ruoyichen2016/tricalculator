@@ -117,6 +117,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         if gain {
+            let seconds = state.scene.encounter.seconds;
             let ledger = state
                 .scene
                 .experience
@@ -136,7 +137,7 @@ impl Engine {
                 .ok_or("XP balance overflow")?;
             ledger.entries.push(ExperienceEntry {
                 event: event.trim().into(),
-                seconds: state.scene.encounter.seconds,
+                seconds,
                 change: i64::from(amount),
                 source: source.trim().into(),
             });

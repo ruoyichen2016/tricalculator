@@ -1,23 +1,7 @@
 //! SRD Confusion: close with the caster when a weapon attack is impossible.
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
 use pcgen_core::combat::{ConfusionApproach, ConfusionBehavior, ConfusionFlight};
-
-pub(crate) fn running_denies_dex(state: &pcgen_core::class_play::ClassPlay, target: &str) -> bool {
-    target == "self"
-        && state
-            .combat
-            .tactics
-            .running_defense
-            .is_some_and(|(turn, retained)| {
-                !retained
-                    && state
-                        .combat
-                        .tactics
-                        .reactive_actions
-                        .as_ref()
-                        .is_some_and(|ledger| ledger.turn == turn)
-            })
-}
+pub(crate) use pcgen_engine_core::play_queries::confusion_movement::running_denies_dex;
 
 impl Engine {
     pub fn flee_confusion_caster(

@@ -7,35 +7,7 @@ use pcgen_core::{
     },
     class_play::{ClassPlay, TargetBody},
 };
-
-pub(crate) fn active(state: &ClassPlay, target: &str) -> bool {
-    state.martial_stealth.hinder_effects.iter().any(|effect| {
-        effect.target == target
-            && effect.started <= state.scene.encounter.seconds
-            && effect.expires > state.scene.encounter.seconds
-    })
-}
-
-/// Each hit expires independently. The floor belongs only to Hinder: it never
-/// grants movement to a creature with zero or less than five feet of base speed.
-pub(crate) fn land_speed(state: &ClassPlay, target: &str, base: u32) -> u32 {
-    if base <= 5 {
-        return base;
-    }
-    let reduction = state
-        .martial_stealth
-        .hinder_effects
-        .iter()
-        .filter(|effect| {
-            effect.target == target
-                && effect.started <= state.scene.encounter.seconds
-                && effect.expires > state.scene.encounter.seconds
-        })
-        .fold(0u32, |sum, effect| {
-            sum.saturating_add(effect.reduction_feet)
-        });
-    base.saturating_sub(reduction).max(5)
-}
+pub(crate) use pcgen_engine_core::play_queries::ambush_hinder::{active, land_speed};
 
 fn source_text(source: &str) -> Result<(), String> {
     if source.trim().is_empty() || source.len() > 4000 {

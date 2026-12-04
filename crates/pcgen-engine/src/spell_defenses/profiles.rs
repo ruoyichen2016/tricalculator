@@ -148,6 +148,7 @@ impl Engine {
         end: bool,
     ) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
+        let seconds = state.scene.encounter.seconds;
         let c = state
             .scene
             .cast_effects
@@ -156,7 +157,7 @@ impl Engine {
         if c.ended || c.rounds <= 1 {
             return Err(EngineError::rule_failure("No active recurring effect").into());
         }
-        if !end && c.recurring_damage && state.scene.encounter.seconds > 0 {
+        if !end && c.recurring_damage && seconds > 0 {
             let prefix = format!("{}:", c.round);
             let resolved_at = d
                 .class_play
@@ -178,7 +179,7 @@ impl Engine {
             let due = resolved_at
                 .checked_add(6)
                 .ok_or_else(|| EngineError::overflow("Recurring damage round time overflow"))?;
-            if state.scene.encounter.seconds < due {
+            if seconds < due {
                 return Err(EngineError::rule_failure(format!(
                     "The next recurring damage round is not due until encounter second {due}; advancing it cannot repeat damage or Warmage Edge in the same round"
                 ))

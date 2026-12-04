@@ -1,0 +1,20 @@
+[package]
+name = "pcgen-engine-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+pcgen-core = { path = "../pcgen-core" }
+pcgen-formula = { path = "../pcgen-formula" }
+
+[dev-dependencies]
+# Unit tests lower synthetic fixtures directly; production code must not depend on pcgen-ir.
+pcgen-ir = { path = "../pcgen-ir" }
+pcgen-test-support = { path = "../pcgen-test-support", features = ["engine-core"] }
+
+[lints]
+workspace = true

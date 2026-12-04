@@ -92,16 +92,12 @@ pub(crate) fn apply(
         .diseases
         .retain(|case| case.target != target);
     let mut poisons = 0;
-    for (index, exposure) in state.combat.tactics.poison_exposures.iter().enumerate() {
+    let tactics = &mut state.combat.tactics;
+    for (index, exposure) in tactics.poison_exposures.iter().enumerate() {
         if exposure.target != target {
             continue;
         }
-        let progress = state
-            .combat
-            .tactics
-            .poison_progress
-            .entry(index)
-            .or_default();
+        let progress = tactics.poison_progress.entry(index).or_default();
         if !progress.initial_resolved || !progress.secondary_resolved {
             poisons += 1;
         }

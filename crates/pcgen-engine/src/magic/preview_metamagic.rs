@@ -1,6 +1,5 @@
-use super::metadata::serde_rule_name;
 use super::preview_validation::{CastAccessContext, CasterStatsContext};
-use super::progression::casting_levels;
+use super::{casting_levels, serde_rule_name};
 use crate::{CharacterDraft, EffectState, Engine, EngineError, EngineResult};
 use pcgen_core::magic::{CastRequest, SpellRange, SpellRule};
 use pcgen_core::{CastingType, SpellPowerType};

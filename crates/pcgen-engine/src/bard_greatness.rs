@@ -1,6 +1,7 @@
 //! Inspire Greatness: https://www.d20srd.org/srd/classes/bard.htm#inspireGreatness
 use crate::{CharacterDraft, Engine};
 use pcgen_core::class_play::{BodyImmunity, ClassPlay};
+pub(crate) use pcgen_engine_core::play_queries::bard_greatness::active;
 const TEMPORARY_SOURCE: &str = "Inspire Greatness";
 
 impl Engine {
@@ -182,15 +183,6 @@ impl Engine {
         }
         crate::feature_resolution::finish(state,true,vec!["Inspire Greatness stopped; benefits linger for each performance's recorded duration.".into()])
     }
-}
-
-pub(crate) fn active(state: &ClassPlay, target: &str) -> bool {
-    !crate::combat::immune(state, target, BodyImmunity::MindAffecting)
-        && state.bard.greatness.iter().any(|p| {
-            p.listeners.get(target).is_some_and(|until| {
-                until.map_or(p.performing, |n| n > state.scene.encounter.seconds)
-            })
-        })
 }
 
 pub(crate) fn attack_delta(state: &ClassPlay, target: &str) -> i32 {

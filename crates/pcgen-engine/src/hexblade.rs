@@ -1,15 +1,6 @@
 //! Complete Warrior pp.5–8: source-conditional resistance, not a blanket save bonus.
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
-pub(crate) fn curse_penalty(state: &pcgen_core::class_play::ClassPlay, target: &str) -> i32 {
-    state
-        .arcane
-        .hexblade_curses
-        .iter()
-        .filter(|curse| curse.target == target && curse.expires > state.scene.encounter.seconds)
-        .map(|curse| curse.penalty as i32)
-        .max()
-        .unwrap_or(0)
-}
+pub(crate) use pcgen_engine_core::play_queries::hexblade::{active, curse_penalty};
 pub(crate) fn remove_curses(
     state: &mut pcgen_core::class_play::ClassPlay,
     target: &str,
@@ -48,27 +39,6 @@ pub(crate) fn unluck_active(d: &CharacterDraft) -> bool {
             .arcane
             .hexblade_unluck_until
             .is_some_and(|until| until > d.class_play.scene.encounter.seconds)
-}
-pub(crate) fn active(d: &CharacterDraft) -> bool {
-    d.level_in_class("Hexblade") > 0
-        && d.class_play.arcane.hexblade_fall.is_none()
-        && [
-            "ln",
-            "le",
-            "n",
-            "tn",
-            "ne",
-            "cn",
-            "ce",
-            "lawful neutral",
-            "lawful evil",
-            "neutral",
-            "true neutral",
-            "neutral evil",
-            "chaotic neutral",
-            "chaotic evil",
-        ]
-        .contains(&d.alignment.trim().to_ascii_lowercase().as_str())
 }
 fn good_aligned(d: &CharacterDraft) -> bool {
     [

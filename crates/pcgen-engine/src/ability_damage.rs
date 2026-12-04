@@ -168,6 +168,7 @@ impl crate::Engine {
             }
             any |= !restored.is_empty();
             result.facts.push(format!("Actual recovery day for {target}: complete bed rest {complete_bed_rest}, care {care_record:?}, restored {restored:?}. Failed care retains ordinary eligible recovery; permanent drain remains separate. Source: {source}."));
+            let completed = result.state.scene.encounter.seconds;
             result
                 .state
                 .scene
@@ -176,7 +177,7 @@ impl crate::Engine {
                     care: care_record,
                     target: target.clone(),
                     started,
-                    completed: result.state.scene.encounter.seconds,
+                    completed,
                     complete_bed_rest,
                     restored,
                     source: source.trim().into(),

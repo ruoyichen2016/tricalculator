@@ -1,7 +1,7 @@
 //! Data-driven class actions commit atomically to the shared encounter model.
 use crate::{class_features::ResolvedClassFeature, class_play::PlayResult, CharacterDraft, Engine};
 use pcgen_core::{class_play::*, magic::*};
-use std::collections::BTreeMap;
+pub(crate) use pcgen_engine_core::play_queries::feature_resolution::encounter_stats;
 
 pub(crate) fn finish(
     mut state: ClassPlay,
@@ -357,13 +357,13 @@ pub(crate) fn refresh_aura_conditions(state: &mut ClassPlay) {
         .combat
         .feint_timing
         .retain(|target, _| state.scene.encounter.feints.contains_key(target));
-    state.scene.encounter.conditions.retain(|c| {
+    let scene = &mut *state.scene;
+    scene.encounter.conditions.retain(|c| {
         c.aura_radius_feet.is_none_or(|radius| {
-            state
-                .scene
+            scene
                 .actors
                 .get("self")
-                .zip(state.scene.actors.get(&c.target))
+                .zip(scene.actors.get(&c.target))
                 .is_some_and(|(origin, target)| {
                     !origin.dead
                         && !origin.unconscious
@@ -385,51 +385,6 @@ fn spend(state: &mut ClassPlay, f: &ResolvedClassFeature, amount: u32) -> Result
             .ok_or("Insufficient daily resource")?;
     }
     Ok(())
-}
-/// One ability-score input path for formula bindings and derived snapshots.
-pub(crate) fn encounter_stats(d: &CharacterDraft) -> BTreeMap<String, i32> {
-    let mut stats = encounter_base_stats(d);
-    for (key, n) in &mut stats {
-        *n = crate::combat::modified_score_for_character(d, "self", key, *n);
-    }
-    stats
-}
-pub(crate) fn encounter_base_stats(d: &CharacterDraft) -> BTreeMap<String, i32> {
-    let mut stats = d.stats.clone();
-    for key in ["STR", "DEX", "CON"] {
-        if let Some(value) = stats.get_mut(key) {
-            *value = (*value - d.class_play.scene.aging.physical_penalty).max(1);
-        }
-    }
-    for key in ["INT", "WIS", "CHA"] {
-        if let Some(value) = stats.get_mut(key) {
-            *value += d.class_play.scene.aging.mental_bonus;
-        }
-    }
-
-    if let Some(physical) =
-        crate::druid_actions::active_shape(d).and_then(|shape| shape.form.physical.as_ref())
-    {
-        stats.insert("STR".into(), physical.strength);
-        stats.insert("DEX".into(), physical.dexterity);
-        stats.insert("CON".into(), physical.constitution);
-    }
-    if let Some(rage) = &d.class_play.scene.encounter.rage {
-        for key in ["STR", "CON"] {
-            if let Some(n) = stats.get_mut(key) {
-                *n += rage.ability_bonus;
-            }
-        }
-    }
-    if let Some(a) = d.class_play.divine.necromancy.actors.get("self") {
-        for (key, n) in &mut stats {
-            *n = (*n
-                - a.damage.get(key).copied().unwrap_or(0) as i32
-                - a.drain.get(key).copied().unwrap_or(0) as i32)
-                .max(0);
-        }
-    }
-    stats
 }
 fn in_range(state: &ClassPlay, target: &str, feet: u32, sight: bool) -> Result<(), String> {
     let a = state
@@ -950,11 +905,8 @@ impl Engine {
                                 }
                                 return finish(d.class_play.clone(),false,vec!["Touch missed; no healing points spent. Choose the expenditure only after a hit.".into()]);
                             }
-                            state
-                                .scene
-                                .encounter
-                                .last_used
-                                .insert(key.clone(), state.scene.encounter.seconds);
+                            let seconds = state.scene.encounter.seconds;
+                            state.scene.encounter.last_used.insert(key.clone(), seconds);
                             return finish(state, false, facts);
                         }
                     }
@@ -1014,11 +966,8 @@ impl Engine {
                     }
                 }
                 if touch && energy == VitalityEnergy::Negative {
-                    state
-                        .scene
-                        .encounter
-                        .last_used
-                        .insert(key, state.scene.encounter.seconds);
+                    let seconds = state.scene.encounter.seconds;
+                    state.scene.encounter.last_used.insert(key, seconds);
                 }
             }
             FeatureResolution::FearAura { radius_feet } => {
@@ -1088,15 +1037,17 @@ impl Engine {
                         r.saves.get(&target).copied(),
                         &mut facts,
                     )? {
-                        state.scene.encounter.fear_immunity.insert(
-                            target,
-                            state
-                                .scene
-                                .encounter
-                                .seconds
-                                .checked_add(86400)
-                                .ok_or("Clock overflow")?,
-                        );
+                        let immune_until = state
+                            .scene
+                            .encounter
+                            .seconds
+                            .checked_add(86400)
+                            .ok_or("Clock overflow")?;
+                        state
+                            .scene
+                            .encounter
+                            .fear_immunity
+                            .insert(target, immune_until);
                     } else if !state
                         .scene
                         .encounter
@@ -1374,18 +1325,17 @@ impl Engine {
         // A mundane creature-sourced pin expires after one round, but its
         // expiration alone does not release the underlying grapple. Legacy
         // free-text and radius-based effects need their own source migration.
-        for condition in &mut state.scene.encounter.conditions {
+        let scene = &mut *state.scene;
+        for condition in &mut scene.encounter.conditions {
             if condition.name == "pinned"
                 && condition.remaining_seconds == Some(0)
                 && condition.aura_radius_feet.is_none()
                 && condition.source != condition.target
-                && state
-                    .scene
+                && scene
                     .actors
                     .get(&condition.source)
                     .is_some_and(|actor| !actor.dead && !actor.unconscious)
-                && state
-                    .scene
+                && scene
                     .actors
                     .get(&condition.target)
                     .is_some_and(|actor| !actor.dead)
@@ -1490,16 +1440,12 @@ impl Engine {
     }
 }
 fn end_rage_state(state: &mut ClassPlay, facts: &mut Vec<String>) -> Result<(), String> {
-    let rage = state.scene.encounter.rage.take().ok_or("No active rage")?;
-    let hp = state
-        .scene
-        .health
-        .get_mut("self")
-        .ok_or("Self HP unavailable")?;
+    let scene = &mut *state.scene;
+    let rage = scene.encounter.rage.take().ok_or("No active rage")?;
+    let hp = scene.health.get_mut("self").ok_or("Self HP unavailable")?;
     hp.maximum = hp.maximum.checked_sub(rage.hp_bonus).ok_or("HP overflow")?;
     hp.current = hp.current.checked_sub(rage.hp_bonus).ok_or("HP overflow")?;
-    let a = state
-        .scene
+    let a = scene
         .actors
         .get_mut("self")
         .ok_or("Self actor unavailable")?;
@@ -1509,7 +1455,7 @@ fn end_rage_state(state: &mut ClassPlay, facts: &mut Vec<String>) -> Result<(), 
         a.unconscious = true;
         hp.stable = false;
     }
-    state.scene.encounter.fatigued = !rage.tireless;
+    scene.encounter.fatigued = !rage.tireless;
     facts.push(format!(
         "Rage ended: removed {} actual HP; HP {}/{}; {}",
         rage.hp_bonus,

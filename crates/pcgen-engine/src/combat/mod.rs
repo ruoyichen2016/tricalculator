@@ -26,6 +26,6 @@ pub(crate) use confusion::{
     require_confused_opportunity, require_confused_spell_target, require_confused_weapon_target,
     require_confusion_nonattack_action, require_confusion_spell_allowed,
 };
-pub(crate) use reductions::{native_class_reductions, physical_after_dr};
+pub(crate) use reductions::physical_after_dr;
 pub(crate) use stench::refresh_stench;
 pub(crate) use temporary_hp::{apply_spell_temporary, apply_temporary, consume_temporary, expire};

@@ -49,21 +49,19 @@ pub(crate) fn refresh_stench(s: &mut ClassPlay) {
             present.insert(id);
         }
     }
-    s.combat
-        .combat_state
+    let combat_state = &mut s.combat.combat_state;
+    combat_state
         .exposures
         .retain(|id, e| e.saved.is_some() || present.contains(id));
     for id in present {
-        if !s.combat.combat_state.exposures.contains_key(&id) {
-            if let Some((key, aura)) = s
-                .combat
-                .combat_state
+        if !combat_state.exposures.contains_key(&id) {
+            if let Some((key, aura)) = combat_state
                 .stench
                 .iter()
                 .find(|(key, _)| id.starts_with(&format!("{key}:")))
             {
                 let target = id[key.len() + 1..].to_string();
-                s.combat.combat_state.exposures.insert(
+                combat_state.exposures.insert(
                     id,
                     StenchExposure {
                         aura: key.clone(),
@@ -76,10 +74,9 @@ pub(crate) fn refresh_stench(s: &mut ClassPlay) {
             }
         }
     }
-    s.combat
-        .combat_state
+    combat_state
         .exposures
-        .retain(|_, e| s.combat.combat_state.stench.contains_key(&e.aura));
+        .retain(|_, e| combat_state.stench.contains_key(&e.aura));
 }
 
 fn validate_class_immune_stench_recheck(

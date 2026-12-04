@@ -1,31 +1,10 @@
 //! Dragon #344 pp.102-103: Dazzling Strike and Ring the Ear.
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
 use pcgen_core::{ambush::AmbushPrecisionPool, class_play::ClassPlay, sensory_ambush::*};
+use pcgen_engine_core::play_queries::sensory_ambush::live;
 
 fn source(value: &str) -> bool {
     !value.trim().is_empty() && value.len() <= 4000
-}
-fn live(effect: &SensoryAmbushEffect, now: u64) -> bool {
-    effect.started <= now
-        && effect.expires > now
-        && effect.ended.is_none()
-        && effect.save.as_ref().is_none_or(|save| !save.passed)
-}
-pub(crate) fn condition(state: &ClassPlay, target: &str, name: &str) -> bool {
-    let kind = match name {
-        "dazzled" => SensoryAmbushKind::DazzlingStrike,
-        "deaf" | "deafened" => SensoryAmbushKind::RingTheEar,
-        _ => return false,
-    };
-    state
-        .martial_stealth
-        .sensory_ambush_effects
-        .iter()
-        .any(|effect| {
-            effect.target == target
-                && effect.kind == kind
-                && live(effect, state.scene.encounter.seconds)
-        })
 }
 /// A real named-condition cure ends its source, preserving the paid attack and
 /// save evidence instead of allowing a removed generic flag to reappear.

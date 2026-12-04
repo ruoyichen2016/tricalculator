@@ -4,7 +4,7 @@ use pcgen_core::{
     AdvancementFrame, AdvancementLane, AttackProgression, ClassDefinition, CompiledRulePack,
     RaceDefinition, SaveProgression,
 };
-use pcgen_engine::{CharacterDraft, ClassProgress, Engine};
+use pcgen_engine_core::{CharacterDraft, ClassProgress, Engine};
 use pcgen_import::{default_cache_dir, load_or_compile_rule_source, lower_records};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -296,7 +296,7 @@ pub(crate) fn demo_draft() -> CharacterDraft {
         campaign: "3e".to_string(),
         alignment: "N".to_string(),
         gender: String::new(),
-        character_type: pcgen_engine::default_character_type(),
+        character_type: pcgen_engine_core::default_character_type(),
         stats: BTreeMap::from([
             ("STR".to_string(), 14),
             ("DEX".to_string(), 12),

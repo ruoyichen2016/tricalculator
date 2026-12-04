@@ -1,29 +1,6 @@
 //! CAd pp.6-8: daily ki and Ki Dodge. Expenditure is separate from temporary effects.
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
-pub(crate) fn capacity(d: &CharacterDraft, wisdom: i32) -> u32 {
-    let level = d.level_in_class("Ninja");
-    if level == 0 {
-        0
-    } else {
-        (level / 2).max(1) + (wisdom - 10).div_euclid(2).max(0) as u32
-    }
-}
-pub(crate) fn will_bonus(d: &CharacterDraft, wisdom: i32) -> i32 {
-    if !d.class_play.combat.tactics.ninja_ki_suppressed
-        && d.class_play
-            .scene
-            .resources
-            .daily
-            .get("ninja_ki")
-            .copied()
-            .unwrap_or(0)
-            < capacity(d, wisdom)
-    {
-        2
-    } else {
-        0
-    }
-}
+pub(crate) use pcgen_engine_core::play_queries::ninja_ki::capacity;
 impl Engine {
     pub fn record_ninja_ki_suppression(
         &self,

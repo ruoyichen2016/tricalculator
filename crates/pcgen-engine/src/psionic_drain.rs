@@ -1,20 +1,7 @@
 //! SRD psionic negative levels: chosen power access and actual resource loss.
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
 use pcgen_core::class_play::{ClassPlay, PsionicDrainChoices, PsionicLevelLoss};
-pub(crate) fn blocked(state: &ClassPlay, target: &str, resource: &str) -> bool {
-    let power = state
-        .psionics
-        .power_manifester_resources
-        .get(target)
-        .and_then(|ledger| ledger.known.get(resource))
-        .map(|entry| entry.power.as_str());
-    state.psionics.psionic_level_losses.iter().any(|loss| {
-        loss.target == target
-            && (loss.resource == resource || power == Some(loss.power.as_str()))
-            && loss.ended.is_none()
-            && loss.expires > state.scene.encounter.seconds
-    })
-}
+pub(crate) use pcgen_engine_core::play_queries::psionic_drain::blocked;
 fn apply_self_track(
     engine: &Engine,
     d: &CharacterDraft,

@@ -420,12 +420,12 @@ pub(crate) fn apply_healing(
     crate::dragon_aura::refresh(state);
     crate::necromancy::require_actor(state, target)?;
     let loyal = crate::loyal_death::active(state, target);
-    let actor = state.scene.actors.get_mut(target).ok_or("Unknown target")?;
+    let scene = &mut *state.scene;
+    let actor = scene.actors.get_mut(target).ok_or("Unknown target")?;
     if actor.dead {
         return Err("Healing cannot restore a dead or destroyed creature".into());
     }
-    let hp = state
-        .scene
+    let hp = scene
         .health
         .get_mut(target)
         .ok_or("Target HP unavailable")?;
@@ -527,24 +527,27 @@ fn apply_damage_internal(
         }
     }
     crate::necromancy::require_actor(state, target)?;
-    let actor = state.scene.actors.get_mut(target).ok_or("Unknown target")?;
-    if matches!(actor.body, TargetBody::LivingConstruct | TargetBody::Object) {
-        return Err("HP rules for living constructs and objects are not yet structured".into());
-    }
-    let hp = state
-        .scene
-        .health
-        .get_mut(target)
-        .ok_or("Target HP unavailable; initialize encounter HP")?;
-    if actor.dead {
-        return Err("Target is dead or destroyed".into());
-    }
-    let absorbed = hp.temporary.min(damage);
-    hp.temporary -= absorbed;
-    hp.current = hp
-        .current
-        .checked_sub(damage - absorbed)
-        .ok_or("HP overflow")?;
+    let absorbed = {
+        let scene = &mut *state.scene;
+        let actor = scene.actors.get_mut(target).ok_or("Unknown target")?;
+        if matches!(actor.body, TargetBody::LivingConstruct | TargetBody::Object) {
+            return Err("HP rules for living constructs and objects are not yet structured".into());
+        }
+        let hp = scene
+            .health
+            .get_mut(target)
+            .ok_or("Target HP unavailable; initialize encounter HP")?;
+        if actor.dead {
+            return Err("Target is dead or destroyed".into());
+        }
+        let absorbed = hp.temporary.min(damage);
+        hp.temporary -= absorbed;
+        hp.current = hp
+            .current
+            .checked_sub(damage - absorbed)
+            .ok_or("HP overflow")?;
+        absorbed
+    };
     // Release HP/actor field borrows before the immediate source-bound Heal.
     let favored_triggered = crate::favored_spirits::try_trigger(
         draft,
@@ -567,13 +570,12 @@ fn apply_damage_internal(
         fort
     };
     let loyal = crate::loyal_death::active(state, target);
-    let actor = state
-        .scene
+    let scene = &mut *state.scene;
+    let actor = scene
         .actors
         .get_mut(target)
         .ok_or("Damage target disappeared")?;
-    let hp = state
-        .scene
+    let hp = scene
         .health
         .get_mut(target)
         .ok_or("Damage HP disappeared")?;
@@ -842,24 +844,27 @@ impl Engine {
             return Err("Resolve Loyal Beyond Death continuation or cessation instead of an ordinary dying-round stabilization roll".into());
         }
         let mut state = d.class_play.clone();
-        let actor = state.scene.actors.get(target).ok_or("Unknown target")?;
-        let hp = state.scene.health.get_mut(target).ok_or("HP unavailable")?;
-        if actor.body != TargetBody::Living || actor.dead || hp.current >= 0 || hp.stable {
-            return Err("Only a living, dying creature makes this stabilization roll".into());
-        }
         let mut facts = vec![];
-        if percentile <= 10 {
-            hp.stable = true;
-            facts.push("Stabilized; no HP lost this round".into());
-        } else {
-            hp.current -= 1;
-            let actor = state.scene.actors.get_mut(target).ok_or("Unknown target")?;
-            actor.dead = hp.current <= -10;
-            facts.push(format!(
-                "Stabilization failed: HP {}; {}",
-                hp.current,
-                if actor.dead { "dead" } else { "dying" }
-            ));
+        {
+            let scene = &mut *state.scene;
+            let actor = scene.actors.get(target).ok_or("Unknown target")?;
+            let hp = scene.health.get_mut(target).ok_or("HP unavailable")?;
+            if actor.body != TargetBody::Living || actor.dead || hp.current >= 0 || hp.stable {
+                return Err("Only a living, dying creature makes this stabilization roll".into());
+            }
+            if percentile <= 10 {
+                hp.stable = true;
+                facts.push("Stabilized; no HP lost this round".into());
+            } else {
+                hp.current -= 1;
+                let actor = scene.actors.get_mut(target).ok_or("Unknown target")?;
+                actor.dead = hp.current <= -10;
+                facts.push(format!(
+                    "Stabilization failed: HP {}; {}",
+                    hp.current,
+                    if actor.dead { "dead" } else { "dying" }
+                ));
+            }
         }
         crate::paladin::capture_mount_death(
             d,

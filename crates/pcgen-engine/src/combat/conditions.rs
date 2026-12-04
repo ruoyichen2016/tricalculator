@@ -2,28 +2,11 @@
 //! modifiers, modified ability scores, and standing up from prone.
 
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
-use pcgen_core::{class_play::*, combat::*};
-
-pub(crate) fn immune(s: &ClassPlay, target: &str, kind: BodyImmunity) -> bool {
-    if kind == BodyImmunity::CriticalHits && target == "self" && crate::spirit_form::active(s) {
-        return true;
-    }
-    s.scene.actors.get(target).is_some_and(|a| {
-        a.body.immunities().contains(&kind)
-            || a.body == TargetBody::Construct
-            || matches!(kind, BodyImmunity::CriticalHits)
-                && (["elemental", "ooze", "plant", "undead"]
-                    .iter()
-                    .any(|creature_type| a.creature_type.eq_ignore_ascii_case(creature_type))
-                    || a.creature_type.eq_ignore_ascii_case("construct")
-                        && a.body != TargetBody::LivingConstruct)
-    }) || s
-        .combat
-        .combat_state
-        .immunities
-        .get(target)
-        .is_some_and(|a| a.contains(&kind))
-}
+use pcgen_core::class_play::*;
+use pcgen_engine_core::play_queries::combat::modified_score_with_fatigue;
+pub(crate) use pcgen_engine_core::play_queries::combat::{
+    blinded, condition, immune, modified_score_for_character,
+};
 
 /// Precision damage treats an active Ghost Strike target as corporeal, but
 /// retains independent body/type/registered critical-hit immunity.
@@ -41,103 +24,6 @@ pub(crate) fn precision_damage_immune(state: &ClassPlay, target: &str) -> bool {
 
 pub(crate) fn deafened(s: &ClassPlay, target: &str) -> bool {
     condition(s, target, "deaf") || condition(s, target, "deafened")
-}
-
-pub(crate) fn condition(s: &ClassPlay, target: &str, name: &str) -> bool {
-    if crate::sensory_ambush::condition(s, target, name) {
-        return true;
-    }
-    if matches!(name, "grappling" | "grappled" | "pinned")
-        && crate::spirit_form::incorporeal(s, target)
-    {
-        return false;
-    }
-    if matches!(name, "shaken" | "frightened" | "panicked") {
-        return crate::fear::effective_severity(s, target)
-            == match name {
-                "shaken" => 1,
-                "frightened" => 2,
-                _ => 3,
-            };
-    }
-    if matches!(name, "unconscious" | "helpless" | "staggered")
-        && s.scene.nonlethal_wounds.get(target).is_some_and(|wounds| {
-            wounds.amount > 0
-                && s.scene.health.get(target).is_some_and(|hp| {
-                    if name == "staggered" {
-                        i64::from(wounds.amount) == hp.current
-                    } else {
-                        i64::from(wounds.amount) > hp.current
-                    }
-                })
-        })
-    {
-        return true;
-    }
-    if target == "self" && name == "invisible" && crate::ninja_ghost::invisible(s) {
-        return true;
-    }
-    if name == "dazed"
-        && s.combat
-            .tactics
-            .dazed_until
-            .get(target)
-            .is_some_and(|until| *until > s.scene.encounter.seconds)
-    {
-        return true;
-    }
-    if name == "dazed" && crate::class_actions::devoted_dazed(s, target) {
-        return true;
-    }
-    if name == "stunned"
-        && s.combat
-            .tactics
-            .stunned_until
-            .get(target)
-            .is_some_and(|until| *until > s.scene.encounter.seconds)
-    {
-        return true;
-    }
-    if name == "stunned" && crate::monk_actions::stunning_fist_stunned(s, target) {
-        return true;
-    }
-    if name == "fascinated"
-        && s.bard.fascinate.as_ref().is_some_and(|p| {
-            p.concentration_until > s.scene.encounter.seconds
-                && p.maximum_until > s.scene.encounter.seconds
-                && p.targets.iter().any(|id| id == target)
-        })
-        && crate::bard::fascinate_participants_eligible(s, target)
-    {
-        return true;
-    }
-
-    s.scene
-        .encounter
-        .conditions
-        .iter()
-        .any(|c| c.target == target && c.name == name)
-        || s.combat.combat_state.effects.values().any(|e| {
-            e.target == target
-                && e.expires > s.scene.encounter.seconds
-                && crate::animal_companion::shared_delivery_active(s, &e.casting)
-                && matches!(
-                    (&e.condition, name),
-                    (SpellCondition::Nauseated, "nauseated")
-                        | (SpellCondition::Confused, "confused")
-                        | (SpellCondition::Blinded, "blind" | "blinded")
-                        | (SpellCondition::Fatigued, "fatigued")
-                        | (SpellCondition::Paralyzed, "paralyzed")
-                        | (SpellCondition::Panicked, "panicked")
-                        | (SpellCondition::Sickened, "sickened")
-                        | (SpellCondition::Shaken, "shaken")
-                )
-        })
-        || target == "self" && name == "fatigued" && s.scene.encounter.fatigued
-}
-
-pub(crate) fn blinded(state: &ClassPlay, target: &str) -> bool {
-    condition(state, target, "blind") || condition(state, target, "blinded")
 }
 
 pub(crate) fn require_attention(d: &CharacterDraft) -> Result<(), String> {
@@ -294,100 +180,6 @@ pub(crate) fn modified_score(s: &ClassPlay, target: &str, key: &str, base: i32) 
         0
     };
     modified_score_with_fatigue(s, target, key, base, fatigue)
-}
-
-pub(crate) fn modified_score_for_character(
-    d: &CharacterDraft,
-    target: &str,
-    key: &str,
-    base: i32,
-) -> i32 {
-    modified_score_with_fatigue(
-        &d.class_play,
-        target,
-        key,
-        base,
-        crate::divine_mind::fatigue_severity(d, target),
-    )
-}
-
-fn modified_score_with_fatigue(
-    s: &ClassPlay,
-    target: &str,
-    key: &str,
-    base: i32,
-    fatigue: u8,
-) -> i32 {
-    if condition(s, target, "paralyzed") && ["STR", "DEX"].contains(&key) {
-        return 0;
-    }
-    let mut n = base.saturating_add(crate::physical_power::ability_bonus(s, target, key));
-    if ["STR", "DEX"].contains(&key) {
-        if fatigue == 2 {
-            n -= 6;
-        } else if fatigue == 1 {
-            n -= 2;
-        }
-    }
-    let mut penalty = 0;
-    let mut floor = 0;
-    for e in s.combat.combat_state.effects.values().filter(|e| {
-        e.target == target
-            && e.expires > s.scene.encounter.seconds
-            && crate::animal_companion::shared_delivery_active(s, &e.casting)
-    }) {
-        if let SpellCondition::AbilityPenalty {
-            abilities,
-            amount,
-            floor: f,
-        } = &e.condition
-        {
-            if abilities.iter().any(|a| a == key) {
-                penalty = penalty.max(*amount as i32);
-                floor = floor.max(*f);
-            }
-        }
-    }
-    if penalty > 0 {
-        n = (n - penalty).max(floor.min(n));
-    }
-    if key == "STR" {
-        let ray_penalty = s
-            .combat
-            .combat_state
-            .effects
-            .values()
-            .filter(|effect| {
-                effect.target == target
-                    && effect.expires > s.scene.encounter.seconds
-                    && crate::animal_companion::shared_delivery_active(s, &effect.casting)
-            })
-            .filter_map(|effect| {
-                if let SpellCondition::RayStrengthPenalty { amount } = effect.condition {
-                    Some(amount)
-                } else {
-                    None
-                }
-            })
-            .max()
-            .unwrap_or(0);
-        if ray_penalty > 0 {
-            n = (n - ray_penalty as i32).max(1.min(n));
-        }
-    }
-    if key == "DEX"
-        && s.combat.combat_state.effects.values().any(|effect| {
-            effect.target == target
-                && effect.expires > s.scene.encounter.seconds
-                && crate::animal_companion::shared_delivery_active(s, &effect.casting)
-                && matches!(effect.condition, SpellCondition::HellrimeDexterity)
-        })
-    {
-        // Hellrime copies do not stack with each other; unrelated penalties
-        // remain independent and retain their own sources and durations.
-        n -= 4;
-    }
-    n.max(0)
 }
 
 impl Engine {

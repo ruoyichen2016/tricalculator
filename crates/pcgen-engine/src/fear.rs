@@ -4,74 +4,10 @@ use pcgen_core::{
     class_play::{BodyImmunity, EncounterCondition},
     fear::*,
 };
-fn severity(name: &str) -> u32 {
-    match name {
-        "shaken" => 1,
-        "frightened" => 2,
-        "panicked" => 3,
-        _ => 0,
-    }
-}
+pub(crate) use pcgen_engine_core::play_queries::fear::effective_severity;
+use pcgen_engine_core::play_queries::fear::{active_sources, severity};
 pub(crate) fn save_source_key(target: &str, source: &str) -> String {
     format!("{}:{target}{source}", target.len())
-}
-fn active_sources(
-    state: &pcgen_core::class_play::ClassPlay,
-    target: &str,
-) -> std::collections::BTreeMap<String, u32> {
-    let mut sources = std::collections::BTreeMap::<String, u32>::new();
-    for effect in state.scene.encounter.conditions.iter().filter(|effect| {
-        effect.target == target && severity(&effect.name) > 0 && effect.remaining_seconds != Some(0)
-    }) {
-        let entry = sources
-            .entry(format!("condition:{}", effect.source))
-            .or_default();
-        *entry = (*entry).max(severity(&effect.name));
-    }
-    for effect in state.combat.combat_state.effects.values().filter(|effect| {
-        effect.target == target
-            && effect.expires > state.scene.encounter.seconds
-            && crate::animal_companion::shared_delivery_active(state, &effect.casting)
-    }) {
-        let rank = match effect.condition {
-            pcgen_core::combat::SpellCondition::Shaken => 1,
-            pcgen_core::combat::SpellCondition::Panicked => 3,
-            _ => 0,
-        };
-        if rank == 0 {
-            continue;
-        }
-        let source = state
-            .scene
-            .cast_effects
-            .get(&effect.casting)
-            .map(|cast| {
-                format!(
-                    "spell:{}:{}",
-                    cast.caster_actor.as_deref().unwrap_or("self"),
-                    cast.spell.to_ascii_lowercase()
-                )
-            })
-            .unwrap_or_else(|| format!("spell:{}", effect.casting));
-        let entry = sources.entry(source).or_default();
-        *entry = (*entry).max(rank);
-    }
-    sources
-}
-pub(crate) fn effective_severity(state: &pcgen_core::class_play::ClassPlay, target: &str) -> u32 {
-    let sources = active_sources(state, target);
-    let base = sources.values().copied().max().unwrap_or(0);
-    state
-        .scene
-        .fear_escalations
-        .get(target)
-        .filter(|record| {
-            record
-                .sources
-                .iter()
-                .any(|source| sources.contains_key(source))
-        })
-        .map_or(base, |record| base.max(record.severity))
 }
 pub(crate) fn refresh_escalations(state: &mut pcgen_core::class_play::ClassPlay) {
     let ended = state

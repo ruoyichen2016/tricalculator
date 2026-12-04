@@ -1248,6 +1248,7 @@ fn named_tapestry_geometry_and_spell_trigger_rules() {
         .scene
         .resources
         .tapestry
+        .as_ref()
         .unwrap()
         .stored
         .is_empty());

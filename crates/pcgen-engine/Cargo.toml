@@ -9,6 +9,7 @@ serde_json.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 pcgen-core = { path = "../pcgen-core" }
+pcgen-engine-core = { path = "../pcgen-engine-core" }
 pcgen-formula = { path = "../pcgen-formula" }
 
 [dev-dependencies]

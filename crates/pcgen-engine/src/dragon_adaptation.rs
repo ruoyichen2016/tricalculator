@@ -1,60 +1,9 @@
 //! PHB II p.13: self-only brass/copper spell-like adaptation transactions.
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
 use pcgen_core::dragon_aura::{DraconicAdaptation, DraconicAdaptationEffect};
-pub(crate) fn active(d: &CharacterDraft, adaptation: DraconicAdaptation) -> bool {
-    active_for(d, "self", adaptation)
-}
-pub(crate) fn active_for(d: &CharacterDraft, target: &str, adaptation: DraconicAdaptation) -> bool {
-    !magic_suppressed(&d.class_play, target)
-        && d.class_play
-            .draconic
-            .draconic_adaptation_effects
-            .iter()
-            .any(|(casting, effect)| {
-                effect.target == target
-                    && effect.adaptation == adaptation
-                    && ongoing(&d.class_play, casting, effect)
-            })
-}
-pub(crate) fn magic_suppressed(state: &pcgen_core::class_play::ClassPlay, target: &str) -> bool {
-    target == "self" && state.draconic.draconic_adaptation_magic_suppressed
-        || state
-            .draconic
-            .draconic_adaptation_suppression_sources
-            .get(target)
-            .is_some_and(|sources| !sources.is_empty())
-}
-pub(crate) fn ongoing(
-    state: &pcgen_core::class_play::ClassPlay,
-    casting: &str,
-    effect: &DraconicAdaptationEffect,
-) -> bool {
-    !effect.sharing_rescinded
-        && effect.expires > state.scene.encounter.seconds
-        && state.scene.cast_effects.get(casting).is_some_and(|cast| {
-            !cast.ended
-                && (effect.shared_from.is_none()
-                    || effect.adaptation == DraconicAdaptation::Ventriloquism
-                    || cast
-                        .resolved
-                        .values()
-                        .any(|outcome| outcome.effect == "full" && !outcome.resisted))
-        })
-        && effect.shared_from.as_ref().is_none_or(|parent| {
-            state
-                .scene
-                .cast_effects
-                .get(parent)
-                .is_some_and(|cast| !cast.ended)
-                && state
-                    .draconic
-                    .draconic_adaptation_effects
-                    .get(parent)
-                    .is_some_and(|source| {
-                        !source.sharing_rescinded && source.expires > state.scene.encounter.seconds
-                    })
-        })
-}
+pub(crate) use pcgen_engine_core::play_queries::dragon_adaptation::{
+    active, active_for, magic_suppressed, ongoing,
+};
 pub(crate) fn dispel_candidates(
     state: &pcgen_core::class_play::ClassPlay,
     target: &str,
@@ -652,10 +601,8 @@ impl Engine {
                 shared.sr_results.clear();
                 state.scene.cast_effects.insert(shared_key.clone(), shared);
                 castings.push(shared_key.clone());
-                state.scene.casting_planes.insert(
-                    shared_key.clone(),
-                    crate::monk_actions::actor_plane(&state, "self"),
-                );
+                let plane = crate::monk_actions::actor_plane(&state, "self");
+                state.scene.casting_planes.insert(shared_key.clone(), plane);
                 state.draconic.draconic_adaptation_effects.insert(
                     shared_key.clone(),
                     DraconicAdaptationEffect {

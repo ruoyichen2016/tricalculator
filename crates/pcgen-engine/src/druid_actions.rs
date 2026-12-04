@@ -3,27 +3,10 @@
 //! https://www.d20srd.org/srd/specialAbilities.htm#alternateForm
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
 use pcgen_core::druid::{ShapeKind, ShapeSize, WildShapeForm, WildShapeState};
+pub(crate) use pcgen_engine_core::play_queries::druid_actions::{
+    active_shape, druid_abilities_available, druid_alignment_allows_abilities, equipment_is_melded,
+};
 
-pub(crate) fn druid_alignment_allows_abilities(d: &CharacterDraft) -> bool {
-    [
-        "n",
-        "tn",
-        "neutral",
-        "true neutral",
-        "ng",
-        "neutral good",
-        "ln",
-        "lawful neutral",
-        "cn",
-        "chaotic neutral",
-        "ne",
-        "neutral evil",
-    ]
-    .contains(&d.alignment.trim().to_ascii_lowercase().as_str())
-}
-pub(crate) fn druid_abilities_available(d: &CharacterDraft) -> bool {
-    druid_alignment_allows_abilities(d) && d.class_play.divine.druid_fall.is_none()
-}
 pub(crate) fn require_druid_power(d: &CharacterDraft) -> Result<(), String> {
     if !druid_abilities_available(d) {
         return Err("Druid class abilities require an allowed neutral alignment; resolve ex-Druid standing and atonement before using them".into());
@@ -48,65 +31,6 @@ pub(crate) fn require_druid_power(d: &CharacterDraft) -> Result<(), String> {
         ));
     }
     Ok(())
-}
-
-pub(crate) fn active_shape(d: &CharacterDraft) -> Option<&WildShapeState> {
-    d.class_play.divine.wild_shape.as_ref().filter(|shape| {
-        shape.expires > d.class_play.scene.encounter.seconds
-            && !d
-                .class_play
-                .scene
-                .actors
-                .get("self")
-                .is_some_and(|actor| actor.dead)
-    })
-}
-pub(crate) fn thousand_faces_disguise_bonus(d: &CharacterDraft) -> i32 {
-    if active_shape(d).is_none()
-        && d.class_play
-            .divine
-            .thousand_faces
-            .as_ref()
-            .is_some_and(|effect| {
-                effect.expires > d.class_play.scene.encounter.seconds
-                    && effect.appearance.used_as_disguise
-            })
-    {
-        10
-    } else {
-        0
-    }
-}
-pub(crate) fn replaces_physical(d: &CharacterDraft, key: &str) -> bool {
-    matches!(key, "STR" | "DEX" | "CON")
-        && active_shape(d).is_some_and(|shape| shape.form.physical.is_some())
-}
-pub(crate) fn equipment_is_melded(d: &CharacterDraft, item: &str) -> bool {
-    let Some(shape) = active_shape(d) else {
-        return false;
-    };
-    shape.melded_equipment.iter().any(|melded| {
-        melded.trim().eq_ignore_ascii_case(item.trim())
-            || d.equipment_base_items
-                .get(&melded.to_ascii_lowercase())
-                .is_some_and(|name| name.eq_ignore_ascii_case(item))
-            || d.equipment_display_names
-                .get(&melded.to_ascii_lowercase())
-                .is_some_and(|name| name.eq_ignore_ascii_case(item))
-    })
-}
-pub(crate) fn shape_movement(
-    d: &CharacterDraft,
-) -> Option<std::collections::BTreeMap<String, u32>> {
-    active_shape(d)
-        .and_then(|shape| shape.form.movement.as_ref())
-        .map(|movement| {
-            movement
-                .speeds
-                .iter()
-                .map(|(mode, feet)| (mode.key().into(), *feet))
-                .collect()
-        })
 }
 
 impl Engine {

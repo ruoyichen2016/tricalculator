@@ -2,10 +2,10 @@
 //! `ClassPlay` after its Phase 1 subsystem decomposition.
 
 use pcgen_core::class_play::{
-    AirEffect, ArcanePlay, BardPlay, ClassPlay, CombatPlay, CompanionsPlay, ControlMode,
-    DivinePlay, DraconicPlay, DragonCommuneDistractionKind, EffectOrigin, EncounterPlane, Evasion,
-    MagicalTypePriority, MartialStealthPlay, PsionicsPlay, ScenePlay, SpellController, SpiritPlay,
-    TargetBody, TargetPath,
+    AirEffect, ArcanePlay, BardPlay, BoundVestige, ClassPlay, CombatPlay, CompanionsPlay,
+    ControlMode, DivinePlay, DraconicPlay, DragonCommuneDistractionKind, EffectOrigin,
+    EncounterPlane, Evasion, MagicalTypePriority, MartialStealthPlay, NonVancianPlay, PactQuality,
+    PlaySection, PsionicsPlay, ScenePlay, SpellController, SpiritPlay, TargetBody, TargetPath,
 };
 use pcgen_core::magic::Energy;
 use pcgen_core::CharacterDraft;
@@ -361,6 +361,19 @@ const BASELINE_49FC063_KEYS: &[&str] = &[
     "wu_jen_writings",
 ];
 
+/// Additional sorted JSON keys introduced by `NonVancianPlay` (9 keys; total 353).
+const NON_VANCIAN_KEYS: &[&str] = &[
+    "bound_vestiges",
+    "incarnum_chakra_binds",
+    "incarnum_invested_essentia",
+    "incarnum_shaped_soulmelds",
+    "martial_active_stance",
+    "martial_expended_maneuvers",
+    "martial_readied_maneuvers",
+    "mysteries_cast_today",
+    "utterances_spoken_today",
+];
+
 const SUBSTRUCT_WRAPPER_KEYS: &[&str] = &[
     "scene",
     "combat",
@@ -372,6 +385,7 @@ const SUBSTRUCT_WRAPPER_KEYS: &[&str] = &[
     "psionics",
     "draconic",
     "companions",
+    "non_vancian",
 ];
 
 fn legacy_flat_fixture() -> Value {
@@ -864,22 +878,47 @@ fn default_class_play_matches_pinned_49fc063_flat_key_set() {
     let mut actual_keys: Vec<&str> = obj.keys().map(String::as_str).collect();
     actual_keys.sort_unstable();
 
-    let expected_set: BTreeSet<&str> = BASELINE_49FC063_KEYS.iter().copied().collect();
+    let legacy_set: BTreeSet<&str> = BASELINE_49FC063_KEYS.iter().copied().collect();
+    let non_vancian_set: BTreeSet<&str> = NON_VANCIAN_KEYS.iter().copied().collect();
+    let mut expected_keys: Vec<&str> = BASELINE_49FC063_KEYS
+        .iter()
+        .chain(NON_VANCIAN_KEYS.iter())
+        .copied()
+        .collect();
+    expected_keys.sort_unstable();
+    let expected_set: BTreeSet<&str> = expected_keys.iter().copied().collect();
     let actual_set: BTreeSet<&str> = actual_keys.iter().copied().collect();
 
     assert_eq!(
-        expected_set.len(),
+        legacy_set.len(),
         344,
         "pinned 49fc063 baseline has 344 unique keys"
+    );
+    assert_eq!(
+        non_vancian_set.len(),
+        9,
+        "NonVancianPlay adds 9 unique flat keys"
+    );
+    assert!(
+        legacy_set.is_disjoint(&non_vancian_set),
+        "NonVancianPlay keys must not collide with legacy 49fc063 keys"
+    );
+    assert_eq!(expected_set.len(), 353);
+
+    // Every single one of the 344 pinned legacy keys must remain present.
+    let missing_legacy: Vec<&str> = legacy_set.difference(&actual_set).copied().collect();
+    assert!(
+        missing_legacy.is_empty(),
+        "ClassPlay dropped legacy 49fc063 keys: {missing_legacy:?}"
     );
 
     let missing: Vec<&str> = expected_set.difference(&actual_set).copied().collect();
     let extra: Vec<&str> = actual_set.difference(&expected_set).copied().collect();
     assert!(
         missing.is_empty() && extra.is_empty(),
-        "ClassPlay serialized keys drifted from 49fc063! missing={missing:?}, extra={extra:?}"
+        "ClassPlay serialized keys drifted! missing={missing:?}, extra={extra:?}"
     );
-    assert_eq!(actual_keys, BASELINE_49FC063_KEYS);
+    assert_eq!(actual_keys, expected_keys);
 
     // Ensure zero sub-struct wrapper keys leaked into top-level JSON.
     for &wrapper in SUBSTRUCT_WRAPPER_KEYS {
@@ -1176,12 +1215,19 @@ fn legacy_flat_json_populates_every_substruct_and_round_trips_losslessly() {
     );
     assert!(play.companions.animal_companion_retired);
 
+    // 11. non_vancian stays untouched & pointer-identical to static default on legacy JSON!
+    assert!(
+        PlaySection::ptr_eq(&play.non_vancian, &ClassPlay::default().non_vancian),
+        "legacy 344-key JSON must keep untouched non_vancian ptr_eq to ClassPlay::default()"
+    );
+    assert_eq!(*play.non_vancian, NonVancianPlay::default());
+
     // Re-serialize back to JSON and verify exact lossless flat Value equality on round-trip.
     let reserialized_val = serde_json::to_value(&play).expect("re-serialize populated ClassPlay");
     let reserialized_obj = reserialized_val
         .as_object()
         .expect("re-serialized ClassPlay must be a flat JSON object");
-    assert_eq!(reserialized_obj.len(), 344);
+    assert_eq!(reserialized_obj.len(), 353);
     for &wrapper in SUBSTRUCT_WRAPPER_KEYS {
         assert!(!reserialized_obj.contains_key(wrapper));
     }
@@ -1257,6 +1303,7 @@ fn unknown_fields_are_rejected_preserving_deny_unknown_fields() {
     assert!(serde_json::from_str::<PsionicsPlay>(r#"{"bogus": 1}"#).is_err());
     assert!(serde_json::from_str::<DraconicPlay>(r#"{"bogus": 1}"#).is_err());
     assert!(serde_json::from_str::<CompanionsPlay>(r#"{"bogus": 1}"#).is_err());
+    assert!(serde_json::from_str::<NonVancianPlay>(r#"{"bogus": 1}"#).is_err());
 }
 
 #[test]
@@ -1271,6 +1318,10 @@ fn duplicate_fields_are_rejected() {
         (
             r#"{"animal_companion_retired": false, "animal_companion_retired": true}"#,
             "animal_companion_retired",
+        ),
+        (
+            r#"{"martial_active_stance": "Punishing Stance", "martial_active_stance": "Leading the Charge"}"#,
+            "martial_active_stance",
         ),
     ] {
         let err = serde_json::from_str::<ClassPlay>(payload)
@@ -1340,7 +1391,7 @@ fn character_draft_with_non_default_class_play_round_trips_cleanly() {
     let cp_obj = val["class_play"]
         .as_object()
         .expect("draft.class_play must serialize as flat JSON object");
-    assert_eq!(cp_obj.len(), 344);
+    assert_eq!(cp_obj.len(), 353);
     assert_eq!(cp_obj["revision"], json!(42));
     assert_eq!(cp_obj["mounted_combat_used_turn"], json!(7));
     assert_eq!(cp_obj["air_spent"], json!(2));
@@ -1365,4 +1416,249 @@ fn character_draft_with_non_default_class_play_round_trips_cleanly() {
         err.to_string().contains("not_a_real_class_play_key"),
         "unexpected error: {err}"
     );
+}
+
+fn section_ptr_matches(a: &ClassPlay, b: &ClassPlay) -> [(&'static str, bool); 11] {
+    [
+        ("scene", PlaySection::ptr_eq(&a.scene, &b.scene)),
+        ("combat", PlaySection::ptr_eq(&a.combat, &b.combat)),
+        (
+            "martial_stealth",
+            PlaySection::ptr_eq(&a.martial_stealth, &b.martial_stealth),
+        ),
+        ("arcane", PlaySection::ptr_eq(&a.arcane, &b.arcane)),
+        ("bard", PlaySection::ptr_eq(&a.bard, &b.bard)),
+        ("divine", PlaySection::ptr_eq(&a.divine, &b.divine)),
+        ("spirit", PlaySection::ptr_eq(&a.spirit, &b.spirit)),
+        ("psionics", PlaySection::ptr_eq(&a.psionics, &b.psionics)),
+        ("draconic", PlaySection::ptr_eq(&a.draconic, &b.draconic)),
+        (
+            "companions",
+            PlaySection::ptr_eq(&a.companions, &b.companions),
+        ),
+        (
+            "non_vancian",
+            PlaySection::ptr_eq(&a.non_vancian, &b.non_vancian),
+        ),
+    ]
+}
+
+#[test]
+fn default_class_play_shares_static_arc_sections_without_reallocating() {
+    let a = ClassPlay::default();
+    let b = ClassPlay::default();
+
+    for (name, same_ptr) in section_ptr_matches(&a, &b) {
+        assert!(
+            same_ptr,
+            "ClassPlay::default() section `{name}` must share the static default Arc"
+        );
+    }
+    assert_eq!(a, b);
+}
+
+#[test]
+fn clone_shares_all_ten_sections_and_mutating_one_detaches_only_that_section() {
+    let play: ClassPlay =
+        serde_json::from_value(legacy_flat_fixture()).expect("build rich ClassPlay");
+    let mut play2 = play.clone();
+
+    // O(1) clone shares all 10 PlaySection allocations.
+    for (name, same_ptr) in section_ptr_matches(&play, &play2) {
+        assert!(
+            same_ptr,
+            "cloned ClassPlay section `{name}` must share Arc pointer before mutation"
+        );
+    }
+
+    // Mutate only `bard`: only `bard` detaches, leaving the other 9 subsystems shared.
+    play2
+        .bard
+        .attack_competence_included
+        .insert("wizard".into(), 3);
+    play2.bard.bardic_knack_source = Some("Mutated".into());
+
+    for (name, same_ptr) in section_ptr_matches(&play, &play2) {
+        if name == "bard" {
+            assert!(
+                !same_ptr,
+                "mutated `bard` section must detach to a fresh Arc allocation"
+            );
+        } else {
+            assert!(
+                same_ptr,
+                "unmodified section `{name}` must remain pointer-identical after mutating `bard`"
+            );
+        }
+    }
+
+    // Original snapshot is completely isolated from the mutation.
+    assert!(!play.bard.attack_competence_included.contains_key("wizard"));
+    assert_eq!(play.bard.bardic_knack_source.as_deref(), Some("PHB II"));
+    assert_eq!(play2.bard.attack_competence_included["wizard"], 3);
+    assert_eq!(play2.bard.bardic_knack_source.as_deref(), Some("Mutated"));
+    assert_ne!(play, play2);
+
+    // Subsequent writes to an already-unique section mutate in place without reallocating.
+    let bard_ptr_before = std::ptr::from_ref(&*play2.bard);
+    play2
+        .bard
+        .fortitude_competence_included
+        .insert("wizard".into(), 2);
+    let bard_ptr_after = std::ptr::from_ref(&*play2.bard);
+    assert_eq!(
+        bard_ptr_before, bard_ptr_after,
+        "unique PlaySection should mutate in place without cloning again"
+    );
+
+    // Mutating a second section (`draconic`) detaches only `draconic`, keeping 8 others shared.
+    play2.draconic.draconic_vigor_last_turn = Some(99);
+    for (name, same_ptr) in section_ptr_matches(&play, &play2) {
+        let expect_shared = name != "bard" && name != "draconic";
+        assert_eq!(
+            same_ptr, expect_shared,
+            "unexpected sharing state for section `{name}` after mutating `bard` and `draconic`"
+        );
+    }
+    assert_eq!(play.draconic.draconic_vigor_last_turn, Some(8));
+    assert_eq!(play2.draconic.draconic_vigor_last_turn, Some(99));
+}
+
+#[test]
+fn deserialization_preserves_shared_default_sections_for_untouched_subsystems() {
+    let default_play = ClassPlay::default();
+
+    // Empty JSON object keeps all 10 sections pointing to static defaults.
+    let from_empty: ClassPlay = serde_json::from_str("{}").expect("empty object");
+    for (name, same_ptr) in section_ptr_matches(&default_play, &from_empty) {
+        assert!(
+            same_ptr,
+            "empty JSON section `{name}` should stay on shared static default Arc"
+        );
+    }
+
+    // Sparse JSON detaches only the subsystem that actually changed.
+    let sparse: ClassPlay =
+        serde_json::from_str(r#"{"bardic_knack_source": "PHB II"}"#).expect("sparse JSON");
+    for (name, same_ptr) in section_ptr_matches(&default_play, &sparse) {
+        assert_eq!(
+            same_ptr,
+            name != "bard",
+            "sparse JSON should detach only `bard`, got same_ptr={same_ptr} for `{name}`"
+        );
+    }
+
+    // Full 344-key default JSON also keeps all 10 sections on static defaults.
+    let full_default_json =
+        serde_json::to_string(&default_play).expect("serialize default ClassPlay");
+    let from_full_default: ClassPlay =
+        serde_json::from_str(&full_default_json).expect("deserialize full default JSON");
+    for (name, same_ptr) in section_ptr_matches(&default_play, &from_full_default) {
+        assert!(
+            same_ptr,
+            "full default JSON section `{name}` should stay on shared static default Arc"
+        );
+    }
+}
+
+#[test]
+fn play_section_helpers_equality_and_standalone_serde() {
+    let raw = BardPlay {
+        bardic_knack_source: Some("PHB II".into()),
+        ..BardPlay::default()
+    };
+
+    let sec_a: PlaySection<BardPlay> = raw.clone().into();
+    let sec_b = sec_a.clone();
+    assert!(sec_a.ptr_eq(&sec_b));
+    assert_eq!(sec_a, sec_b);
+
+    // Separate allocation with equal contents compares equal even when ptr_eq is false.
+    let sec_c = PlaySection::new(raw.clone());
+    assert!(!sec_a.ptr_eq(&sec_c));
+    assert_eq!(sec_a, sec_c);
+
+    // Standalone Serialize/Deserialize delegates transparently to inner T.
+    let json_val = serde_json::to_value(&sec_a).expect("serialize PlaySection");
+    let raw_val = serde_json::to_value(&raw).expect("serialize inner BardPlay");
+    assert_eq!(json_val, raw_val);
+    let round_tripped: PlaySection<BardPlay> =
+        serde_json::from_value(json_val).expect("deserialize PlaySection");
+    assert_eq!(round_tripped, sec_a);
+    assert!(serde_json::from_str::<PlaySection<BardPlay>>(r#"{"bogus": 1}"#).is_err());
+
+    // `into_inner` works for both shared and uniquely owned sections.
+    let cloned_out = sec_a.into_inner();
+    assert_eq!(cloned_out, raw);
+    let moved_out = sec_b.into_inner();
+    assert_eq!(moved_out, raw);
+}
+
+#[test]
+fn non_vancian_play_round_trips_flat_and_cow_detaches_only_non_vancian() {
+    let default_play = ClassPlay::default();
+    let mut play = default_play.clone();
+
+    play.non_vancian.bound_vestiges.push(BoundVestige {
+        vestige_id: "Amon".into(),
+        binding_check: 22,
+        pact_quality: PactQuality::Good,
+        sign_shown: false,
+        ability_cooldowns: BTreeMap::from([("Fire Breath".into(), 5)]),
+    });
+    play.non_vancian
+        .mysteries_cast_today
+        .insert("Steel Shadows".into(), 1);
+    play.non_vancian
+        .utterances_spoken_today
+        .insert("Universal Aptitude".into(), 2);
+    play.non_vancian.martial_readied_maneuvers =
+        vec!["Steel Wind".into(), "Moment of Perfect Mind".into()];
+    play.non_vancian
+        .martial_expended_maneuvers
+        .insert("Steel Wind".into());
+    play.non_vancian.martial_active_stance = Some("Punishing Stance".into());
+    play.non_vancian.incarnum_shaped_soulmelds = vec!["Blink Shirt".into()];
+    play.non_vancian
+        .incarnum_chakra_binds
+        .insert("Totem".into(), "Blink Shirt".into());
+    play.non_vancian
+        .incarnum_invested_essentia
+        .insert("Blink Shirt".into(), 2);
+
+    // Only `non_vancian` detached; the other 10 sections remain ptr_eq to static default.
+    for (name, same_ptr) in section_ptr_matches(&default_play, &play) {
+        assert_eq!(
+            same_ptr,
+            name != "non_vancian",
+            "expected only `non_vancian` detached, got same_ptr={same_ptr} for `{name}`"
+        );
+    }
+
+    let json_val = serde_json::to_value(&play).expect("serialize NonVancianPlay in ClassPlay");
+    let obj = json_val.as_object().expect("flat object");
+    assert_eq!(obj.len(), 353);
+    assert!(!obj.contains_key("non_vancian"));
+    assert_eq!(obj["bound_vestiges"][0]["vestige_id"], json!("Amon"));
+    assert_eq!(obj["bound_vestiges"][0]["pact_quality"], json!("good"));
+    assert_eq!(obj["mysteries_cast_today"]["Steel Shadows"], json!(1));
+    assert_eq!(
+        obj["utterances_spoken_today"]["Universal Aptitude"],
+        json!(2)
+    );
+    assert_eq!(obj["martial_active_stance"], json!("Punishing Stance"));
+    assert_eq!(obj["incarnum_chakra_binds"]["Totem"], json!("Blink Shirt"));
+    assert_eq!(obj["incarnum_invested_essentia"]["Blink Shirt"], json!(2));
+
+    let round_tripped: ClassPlay =
+        serde_json::from_value(json_val).expect("round-trip ClassPlay with NonVancianPlay");
+    assert_eq!(round_tripped, play);
+    // Untouched 10 sections stay on shared static defaults after deserialization.
+    for (name, same_ptr) in section_ptr_matches(&default_play, &round_tripped) {
+        assert_eq!(
+            same_ptr,
+            name != "non_vancian",
+            "deserialized non-vancian-only ClassPlay should detach only `non_vancian`, got same_ptr={same_ptr} for `{name}`"
+        );
+    }
 }

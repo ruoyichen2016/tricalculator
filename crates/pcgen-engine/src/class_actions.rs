@@ -2,22 +2,6 @@
 use crate::{CharacterDraft, Engine};
 use pcgen_core::magic::*;
 use serde::Serialize;
-pub(crate) fn devoted_dazed(state: &pcgen_core::class_play::ClassPlay, target: &str) -> bool {
-    state
-        .martial_stealth
-        .devoted_inquisitor_dazes
-        .iter()
-        .any(|effect| {
-            effect.target == target
-                && effect.ended.is_none()
-                && state
-                    .combat
-                    .tactics
-                    .reactive_actions
-                    .as_ref()
-                    .is_none_or(|turn| turn.turn < effect.ends_on_turn)
-        })
-}
 pub(crate) fn end_devoted_dazes(
     state: &mut pcgen_core::class_play::ClassPlay,
     target: &str,
@@ -74,28 +58,6 @@ pub struct ClassActionResolution {
     pub charges_spent: Option<u32>,
 }
 impl Engine {
-    pub(crate) fn selected_class_pair_feat(&self, d: &CharacterDraft, name: &str) -> bool {
-        let Some(entity) = self.pack().entities.iter().find(|entity| {
-            entity.category == pcgen_core::EntityCategory::Feat
-                && entity.name.eq_ignore_ascii_case(name)
-                && crate::effects::ability_matches_draft(self.pack(), d, entity)
-        }) else {
-            return false;
-        };
-        let mut state = self.apply_effects(d);
-        if !crate::paladin::standing_allows(d) {
-            state.active_abilities.retain(|key| {
-                !key.trim()
-                    .to_ascii_lowercase()
-                    .replace(' ', "_")
-                    .starts_with("paladin_~_")
-            });
-        }
-        entity
-            .requirements
-            .iter()
-            .all(|predicate| crate::effects::predicate_holds(Some(predicate), d, &state))
-    }
     pub(crate) fn bardic_music_linger_seconds(&self, d: &CharacterDraft) -> u64 {
         if self.selected_class_pair_feat(d, "Lingering Song") {
             60

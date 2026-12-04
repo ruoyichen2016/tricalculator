@@ -292,12 +292,13 @@ impl Engine {
             "Original spell target resolution completed without triggering this survival declaration",
             &mut facts,
         );
+        let seconds = state.scene.encounter.seconds;
         state
             .scene
             .spell_defense_times
             .entry(casting.into())
             .or_default()
-            .insert(prepared.event_key.clone(), state.scene.encounter.seconds);
+            .insert(prepared.event_key.clone(), seconds);
         if prepared.cast.spell.eq_ignore_ascii_case("Magic Missile") {
             crate::magic_missile::finish_if_resolved(&mut state, casting);
         }

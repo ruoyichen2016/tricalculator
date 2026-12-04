@@ -1,22 +1,6 @@
 //! SRD psionic Concentration: an actual reserve and one native focus.
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
-pub(crate) fn focused(state: &pcgen_core::class_play::ClassPlay) -> bool {
-    state.psionics.psionic_focus.is_some()
-        && (state
-            .psionics
-            .psionic_reserve
-            .as_ref()
-            .is_some_and(|reserve| reserve.available > 0)
-            || crate::lurk_drain::temporary_available(state).is_ok_and(|points| points > 0))
-        && state
-            .scene
-            .actors
-            .get("self")
-            .is_some_and(|actor| !actor.dead && !actor.unconscious)
-        && !["unconscious", "sleeping", "asleep", "meditative trance"]
-            .iter()
-            .any(|name| crate::combat::condition(state, "self", name))
-}
+pub(crate) use pcgen_engine_core::play_queries::psionic_focus::focused;
 pub(crate) fn refresh(state: &mut pcgen_core::class_play::ClassPlay) {
     if !focused(state) {
         state.psionics.psionic_focus = None;

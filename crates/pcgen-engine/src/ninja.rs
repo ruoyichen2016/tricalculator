@@ -1,5 +1,6 @@
 //! Complete Adventurer pp.6-8: Ninja Acrobatics and Great Leap.
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
+pub(crate) use pcgen_engine_core::play_queries::ninja::acrobatics;
 pub(crate) fn unarmored_light(
     d: &CharacterDraft,
     equipment: &[pcgen_core::EquipmentDefinition],
@@ -24,14 +25,6 @@ pub(crate) fn unarmored_light(
                         || location.eq_ignore_ascii_case("Not Carried")
                 })
         })
-}
-pub(crate) fn acrobatics(d: &CharacterDraft) -> i32 {
-    match d.level_in_class("Ninja") {
-        0..=5 => 0,
-        6..=11 => 2,
-        12..=17 => 4,
-        _ => 6,
-    }
 }
 pub(crate) fn ghost_mind_active(d: &CharacterDraft) -> bool {
     d.level_in_class("Ninja") >= 14 && !d.class_play.combat.tactics.ninja_ki_suppressed

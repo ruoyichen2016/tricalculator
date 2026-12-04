@@ -4,6 +4,7 @@ use pcgen_core::{
     class_play::{TargetBody, TargetPath},
     combat::SpellCondition,
 };
+pub(crate) use pcgen_engine_core::play_queries::dragon_vitality::flight_from_features;
 
 pub(crate) fn end_commune(state: &mut pcgen_core::class_play::ClassPlay, reason: &str) {
     if let Some(session) = state
@@ -57,44 +58,6 @@ fn spell_condition_matches(condition: &SpellCondition, name: &str) -> bool {
             | (SpellCondition::Fatigued, "fatigued")
             | (SpellCondition::Sickened, "sickened")
     )
-}
-pub(crate) fn flight_from_features(
-    d: &CharacterDraft,
-    features: &[crate::class_features::ResolvedClassFeature],
-) -> Result<pcgen_core::movement::DraconicFlight, String> {
-    use pcgen_core::movement::{DraconicFlight, LoadCategory};
-    let wings = features
-        .iter()
-        .find(|feature| feature.class_id == "Dragon Shaman" && feature.name == "Draconic Wings")
-        .ok_or("Acquire Draconic Wings first")?;
-    let load = d
-        .class_play
-        .combat
-        .land_movement
-        .as_ref()
-        .ok_or("Record carried load before deriving winged flight")?
-        .load;
-    let blocked = matches!(load, LoadCategory::Heavy | LoadCategory::Overloaded);
-    let speed = if blocked {
-        0
-    } else {
-        u32::try_from(
-            *wings
-                .values
-                .get(if load == LoadCategory::Medium {
-                    "medium_load_speed_feet"
-                } else {
-                    "speed_feet"
-                })
-                .ok_or("Draconic wing speed unavailable")?,
-        )
-        .map_err(|_| "Invalid draconic wing speed")?
-    };
-    Ok(DraconicFlight {
-        speed_feet: speed,
-        good_maneuverability: true,
-        heavy_load_prevents_flight: blocked,
-    })
 }
 impl Engine {
     pub fn check_dragon_commune_distraction(
@@ -848,16 +811,12 @@ impl Engine {
         }
         if selected.contains("poisoned") {
             let mut closed = 0;
-            for (index, exposure) in state.combat.tactics.poison_exposures.iter().enumerate() {
+            let tactics = &mut state.combat.tactics;
+            for (index, exposure) in tactics.poison_exposures.iter().enumerate() {
                 if exposure.target != target {
                     continue;
                 }
-                let progress = state
-                    .combat
-                    .tactics
-                    .poison_progress
-                    .entry(index)
-                    .or_default();
+                let progress = tactics.poison_progress.entry(index).or_default();
                 if !progress.initial_resolved || !progress.secondary_resolved {
                     closed += 1;
                 }

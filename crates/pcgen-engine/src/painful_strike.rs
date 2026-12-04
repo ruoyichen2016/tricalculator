@@ -1,6 +1,7 @@
 //! Dragon #344 p.103: real attack/skill/ability penalties from precision damage.
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
 use pcgen_core::{ambush::AmbushPrecisionPool, class_play::ClassPlay, painful_strike::*};
+pub(crate) use pcgen_engine_core::play_queries::painful_strike::{active, penalty};
 
 fn source(value: &str) -> bool {
     !value.trim().is_empty() && value.len() <= 4000
@@ -113,26 +114,6 @@ pub(crate) fn require_lacerate_weapon(
         Ok(())
     } else {
         Err("The selected weapon is not recorded in a currently usable hand; dropped items require a separate pickup transition".into())
-    }
-}
-pub(crate) fn active(state: &ClassPlay, target: &str) -> bool {
-    state
-        .martial_stealth
-        .painful_strike_effects
-        .iter()
-        .any(|effect| {
-            effect.target == target
-                && effect.started <= state.scene.encounter.seconds
-                && effect.expires > state.scene.encounter.seconds
-        })
-}
-/// This is not sickened: it has no save, damage or other sickened penalty.
-/// Multiple applications supply one -2 penalty with independent expirations.
-pub(crate) fn penalty(state: &ClassPlay, target: &str) -> i32 {
-    if active(state, target) {
-        2
-    } else {
-        0
     }
 }
 

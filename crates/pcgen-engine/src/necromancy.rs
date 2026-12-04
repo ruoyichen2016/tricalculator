@@ -3,6 +3,7 @@ use crate::{class_play::PlayResult, CharacterDraft, Engine};
 /// Origin matters for Purity of Body and inherited ordinary-disease cures.
 pub use pcgen_core::necromancy::DiseaseOrigin;
 use pcgen_core::{class_play::*, necromancy::*};
+pub use pcgen_engine_core::play_queries::necromancy::negative_levels;
 use std::collections::BTreeMap;
 
 pub(crate) fn require_turning_action(d: &CharacterDraft) -> Result<(), String> {
@@ -80,20 +81,6 @@ fn finish(mut state: ClassPlay, facts: Vec<String>) -> Result<PlayResult, String
         success: true,
         facts,
     })
-}
-pub fn negative_levels(s: &ClassPlay, target: &str) -> i32 {
-    s.divine
-        .necromancy
-        .negative_levels
-        .iter()
-        .filter(|x| x.target == target)
-        .count() as i32
-        + s.divine
-            .necromancy
-            .timed_negative_levels
-            .iter()
-            .filter(|level| level.target == target && level.expires > s.scene.encounter.seconds)
-            .count() as i32
 }
 pub(crate) fn score(s: &ClassPlay, target: &str, key: &str) -> Result<i32, String> {
     score_with_context(s, target, key, None)
@@ -1856,6 +1843,13 @@ impl Engine {
                 snapshot.diagnostics.join("; ")
             ));
         }
+        let spell_resistance = next
+            .class_play
+            .scene
+            .defenses
+            .get("self")
+            .map(|d| d.spell_resistance)
+            .unwrap_or(0);
         next.class_play.scene.defenses.insert(
             "self".into(),
             SpellDefenses {
@@ -1868,13 +1862,7 @@ impl Engine {
                     .get("Reflex")
                     .ok_or("Lich Reflex unavailable")?,
                 will: *snapshot.saves.get("Will").ok_or("Lich Will unavailable")?,
-                spell_resistance: next
-                    .class_play
-                    .scene
-                    .defenses
-                    .get("self")
-                    .map(|d| d.spell_resistance)
-                    .unwrap_or(0),
+                spell_resistance,
             },
         );
         let maximum = i64::from(snapshot.hit_points);
@@ -2556,32 +2544,33 @@ pub(crate) fn apply_timed_negative_levels(
         .checked_sub(5 * i64::from(count))
         .ok_or("Energy-drain maximum HP overflow")?;
     let current_hp = hp.current;
-    let actor = state
-        .scene
-        .actors
-        .get_mut(target)
-        .ok_or("Register drain target")?;
-    if actor.living() && current_hp < 0 {
-        if !actor.unconscious {
-            state
-                .divine
-                .necromancy
-                .timed_level_unconscious
-                .insert(target.into());
-        }
-        actor.unconscious = true;
-        state
-            .scene
-            .health
+    {
+        let scene = &mut *state.scene;
+        let actor = scene
+            .actors
             .get_mut(target)
-            .ok_or("Target HP unavailable")?
-            .stable = false;
-        if current_hp <= -10 {
+            .ok_or("Register drain target")?;
+        if actor.living() && current_hp < 0 {
+            if !actor.unconscious {
+                state
+                    .divine
+                    .necromancy
+                    .timed_level_unconscious
+                    .insert(target.into());
+            }
+            actor.unconscious = true;
+            scene
+                .health
+                .get_mut(target)
+                .ok_or("Target HP unavailable")?
+                .stable = false;
+            if current_hp <= -10 {
+                actor.dead = true;
+            }
+        } else if !actor.living() && current_hp <= 0 {
             actor.dead = true;
+            actor.unconscious = true;
         }
-    } else if !actor.living() && current_hp <= 0 {
-        actor.dead = true;
-        actor.unconscious = true;
     }
     if negative_levels(state, target) >= hd as i32 {
         let actor = state

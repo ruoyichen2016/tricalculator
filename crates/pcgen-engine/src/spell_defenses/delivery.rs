@@ -370,14 +370,12 @@ fn resolve_shielded_magic_missile(
         "Shield prevented the assigned Magic Missile damage",
         &mut facts,
     );
+    let seconds = state.scene.encounter.seconds;
     state
         .scene
         .spell_defense_times
         .entry(casting.into())
         .or_default()
-        .insert(
-            format!("{}:{}", cast.round, r.target),
-            state.scene.encounter.seconds,
-        );
+        .insert(format!("{}:{}", cast.round, r.target), seconds);
     crate::feature_resolution::finish(state, true, facts)
 }

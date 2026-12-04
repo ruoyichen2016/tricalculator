@@ -1,6 +1,7 @@
 //! Named recipients and current scene facts; no caller-supplied legality flags.
 use crate::{CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::{class_play::*, magic::*};
+pub use pcgen_engine_core::play_queries::targeting::distance;
 use std::collections::BTreeSet;
 #[derive(Debug)]
 pub struct TargetResolution {
@@ -45,17 +46,6 @@ impl Engine {
         }
         Ok(())
     }
-}
-pub fn distance(a: &SceneActor, b: &SceneActor) -> u32 {
-    let axis = |x: i32, w: u32, y: i32, v: u32| {
-        let (x, y) = (i64::from(x), i64::from(y));
-        (y - (x + i64::from(w) - 1))
-            .max(x - (y + i64::from(v) - 1))
-            .max(0) as u32
-    };
-    let dx = axis(a.x, a.space, b.x, b.space);
-    let dy = axis(a.y, a.space, b.y, b.space);
-    (dx.max(dy) + dx.min(dy) / 2) * 5
 }
 /// Resolve approach only for the actor that caused the recorded turning.
 /// Endpoints do not describe intermediate squares of a longer route.

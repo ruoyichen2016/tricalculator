@@ -1,32 +1,12 @@
 //! Complete Psionic pp.9–12: native Divine Mind patron qualification.
 use crate::{CharacterDraft, Engine};
-pub(crate) fn active(d: &CharacterDraft) -> bool {
-    d.level_in_class("Divine Mind") > 0 && d.class_play.psionics.divine_mind_fall.is_none()
-}
-pub(crate) fn mental_power_pp_modifier(d: &CharacterDraft) -> i32 {
-    i32::from(mantle_granted(d, "Mental Power"))
-}
-pub(crate) fn magic_mantle_class_skill(d: &CharacterDraft) -> bool {
-    crate::mantle_access::acquired(d, "Magic")
-}
+pub(crate) use pcgen_engine_core::play_queries::divine_mind::{
+    active, basic_aura_bonus, compatible, elements_mantle_acquired, fatigue_severity,
+    focused_mantle_element, granted_mantle, granted_mantle_acquisition, mantle_granted,
+};
+use pcgen_engine_core::play_queries::divine_mind::{aura_known, axes};
 pub(crate) fn natural_world_empathy(d: &CharacterDraft) -> bool {
     mantle_granted(d, "Natural World")
-}
-pub(crate) fn elements_mantle_acquired(d: &CharacterDraft) -> bool {
-    crate::mantle_access::acquired(d, "Elements")
-}
-pub(crate) fn focused_mantle_element(
-    d: &CharacterDraft,
-) -> Option<pcgen_core::magic::MantleElement> {
-    if elements_mantle_acquired(d) && crate::psionic_focus::focused(&d.class_play) {
-        d.class_play
-            .psionics
-            .psionic_focus
-            .as_ref()
-            .and_then(|focus| focus.element)
-    } else {
-        None
-    }
 }
 pub(crate) fn communication_rushed(d: &CharacterDraft) -> bool {
     crate::mantle_access::acquired(d, "Communication")
@@ -72,14 +52,6 @@ pub(crate) fn require_repose_focus(d: &CharacterDraft) -> Result<(), String> {
     crate::monk_actions::require_action_available(d)?;
     crate::spellthief::require_supernatural_use(d, "self")
 }
-pub(crate) fn freedom_mantle_speed(d: &CharacterDraft) -> u32 {
-    if crate::mantle_access::acquired(d, "Freedom") && crate::psionic_focus::focused(&d.class_play)
-    {
-        10
-    } else {
-        0
-    }
-}
 #[allow(dead_code)]
 pub(crate) fn freedom_mantle_focus_bonus(d: &CharacterDraft) -> Result<i32, String> {
     Ok(crate::mantle_access::freedom_focus_source(d, None)?.manifester_level as i32)
@@ -121,56 +93,6 @@ pub(crate) fn consume_force_attack(state: &mut pcgen_core::class_play::ClassPlay
             }
         }
     }
-}
-/// Effective penalties only: never erase the underlying fatigue sources.
-pub(crate) fn fatigue_severity(d: &CharacterDraft, target: &str) -> u8 {
-    let raw = if crate::combat::condition(&d.class_play, target, "exhausted") {
-        2
-    } else if crate::combat::condition(&d.class_play, target, "fatigued") {
-        1
-    } else {
-        0
-    };
-    // The printed exhaustion downgrade names an ally, whereas fatigue
-    // suppression expressly includes the emitter.
-    if raw == 2 && target == "self" {
-        return raw;
-    }
-    if raw > 0
-        && crate::psionic_focus::focused(&d.class_play)
-        && basic_aura_bonus(d, target, pcgen_core::magic::DivineMindAura::Repose) > 0
-    {
-        raw - 1
-    } else {
-        raw
-    }
-}
-fn axes(alignment: &str) -> Result<(i8, i8), String> {
-    match alignment
-        .trim()
-        .to_ascii_lowercase()
-        .replace([' ', '_', '-'], "")
-        .as_str()
-    {
-        "lg" | "lawfulgood" => Ok((1, 1)),
-        "ng" | "neutralgood" => Ok((0, 1)),
-        "cg" | "chaoticgood" => Ok((-1, 1)),
-        "ln" | "lawfulneutral" => Ok((1, 0)),
-        "n" | "tn" | "neutral" | "trueneutral" => Ok((0, 0)),
-        "cn" | "chaoticneutral" => Ok((-1, 0)),
-        "le" | "lawfulevil" => Ok((1, -1)),
-        "ne" | "neutralevil" => Ok((0, -1)),
-        "ce" | "chaoticevil" => Ok((-1, -1)),
-        _ => Err(
-            "Record one of the nine standard alignments for Divine Mind patron qualification"
-                .into(),
-        ),
-    }
-}
-pub(crate) fn compatible(character: &str, deity: &str) -> Result<bool, String> {
-    let (law, moral) = axes(character)?;
-    let (divine_law, divine_moral) = axes(deity)?;
-    Ok(law * divine_law != -1 && moral * divine_moral != -1)
 }
 /// CPsi p.11, Table 1–4. These are deity assignments, not Cleric domains.
 fn mantle_names(deity: &str) -> Option<&'static [&'static str]> {
@@ -298,84 +220,6 @@ pub(crate) fn refresh_aura_meditation(state: &mut pcgen_core::class_play::ClassP
         interrupt_aura_meditation(state, "Aura meditation interrupted by incapacity or Rage");
     }
 }
-pub(crate) fn mantle_granted(d: &CharacterDraft, name: &str) -> bool {
-    granted_mantle(d, name).is_some()
-}
-pub(crate) fn granted_mantle<'a>(
-    d: &'a CharacterDraft,
-    name: &str,
-) -> Option<&'a pcgen_core::character::DivineMindMantle> {
-    granted_mantle_acquisition(d, name).map(|(_, record)| record)
-}
-pub(crate) fn granted_mantle_acquisition<'a>(
-    d: &'a CharacterDraft,
-    name: &str,
-) -> Option<(u32, &'a pcgen_core::character::DivineMindMantle)> {
-    if !active(d) {
-        return None;
-    }
-    d.divine_mind_mantles
-        .iter()
-        .find(|(slot, record)| {
-            [1, 6, 12].contains(slot)
-                && d.level_in_class("Divine Mind") >= **slot
-                && record.character_level <= d.total_level()
-                && record.mantle.eq_ignore_ascii_case(name)
-                && d.divine_mind_patron.as_ref().is_some_and(|patron| {
-                    patron.deity == record.deity
-                        && compatible(&d.alignment, &patron.deity_alignment) == Ok(true)
-                })
-        })
-        .map(|(slot, record)| (*slot, record))
-}
-fn aura_known(d: &CharacterDraft, aura: pcgen_core::magic::DivineMindAura) -> bool {
-    if aura == pcgen_core::magic::DivineMindAura::Elements {
-        return mantle_granted(d, "Elements");
-    }
-    if aura == pcgen_core::magic::DivineMindAura::LightAndDarkness {
-        return mantle_granted(d, "Light and Darkness");
-    }
-    if aura == pcgen_core::magic::DivineMindAura::CorruptionAndMadness {
-        return mantle_granted(d, "Corruption and Madness");
-    }
-    if aura == pcgen_core::magic::DivineMindAura::Destruction {
-        return mantle_granted(d, "Destruction");
-    }
-    if aura == pcgen_core::magic::DivineMindAura::Fate {
-        return mantle_granted(d, "Fate");
-    }
-    if aura == pcgen_core::magic::DivineMindAura::Consumption {
-        return mantle_granted(d, "Consumption");
-    }
-    let required = match aura {
-        pcgen_core::magic::DivineMindAura::Conflict => "Conflict",
-        pcgen_core::magic::DivineMindAura::Time => "Time",
-        pcgen_core::magic::DivineMindAura::Good => "Good",
-        pcgen_core::magic::DivineMindAura::Evil => "Evil",
-        pcgen_core::magic::DivineMindAura::Magic => "Magic",
-        pcgen_core::magic::DivineMindAura::Law => "Law",
-        pcgen_core::magic::DivineMindAura::Chaos => "Chaos",
-        pcgen_core::magic::DivineMindAura::Guardian => "Guardian",
-        pcgen_core::magic::DivineMindAura::Knowledge => "Knowledge",
-        pcgen_core::magic::DivineMindAura::Deception => "Deception",
-        pcgen_core::magic::DivineMindAura::PainAndSuffering => "Pain and Suffering",
-        pcgen_core::magic::DivineMindAura::PhysicalPower => "Physical Power",
-        pcgen_core::magic::DivineMindAura::Freedom => "Freedom",
-        pcgen_core::magic::DivineMindAura::Life => "Life",
-        pcgen_core::magic::DivineMindAura::MentalPower => "Mental Power",
-        pcgen_core::magic::DivineMindAura::Communication => "Communication",
-        pcgen_core::magic::DivineMindAura::Death => "Death",
-        pcgen_core::magic::DivineMindAura::ThePlanes => "The Planes",
-        pcgen_core::magic::DivineMindAura::Justice => "Justice",
-        pcgen_core::magic::DivineMindAura::Energy => "Energy",
-        pcgen_core::magic::DivineMindAura::Creation => "Creation",
-        pcgen_core::magic::DivineMindAura::NaturalWorld => "Natural World",
-        pcgen_core::magic::DivineMindAura::Repose => "Repose",
-        pcgen_core::magic::DivineMindAura::Force => "Force",
-        _ => return true,
-    };
-    mantle_granted(d, required)
-}
 pub(crate) fn critical_confirmation_bonus(
     d: &CharacterDraft,
     recipient: &str,
@@ -386,137 +230,6 @@ pub(crate) fn critical_confirmation_bonus(
         facts.push(format!("Divine Mind Conflict aura: +{value} on {recipient}'s critical confirmation only; threat range and damage are unchanged."));
     }
     value
-}
-pub(crate) fn basic_aura_bonus(
-    d: &CharacterDraft,
-    target: &str,
-    aura: pcgen_core::magic::DivineMindAura,
-) -> i32 {
-    let level = d.level_in_class("Divine Mind");
-    if !active(d)
-        || !aura_known(d, aura)
-        || d.class_play.psionics.divine_mind_aura_suppression.is_some()
-        || !d
-            .class_play
-            .psionics
-            .divine_mind_auras
-            .as_ref()
-            .is_some_and(|state| state.active.contains(&aura))
-    {
-        return 0;
-    }
-    let cap = if level >= 20 {
-        3
-    } else if level >= 10 {
-        2
-    } else {
-        1
-    };
-    if d.class_play
-        .psionics
-        .divine_mind_auras
-        .as_ref()
-        .is_some_and(|state| {
-            state.active.len() > cap
-                || state
-                    .active
-                    .iter()
-                    .collect::<std::collections::BTreeSet<_>>()
-                    .len()
-                    != state.active.len()
-        })
-    {
-        return 0;
-    }
-    let Some(patron) = &d.divine_mind_patron else {
-        return 0;
-    };
-    if compatible(&d.alignment, &patron.deity_alignment) != Ok(true) {
-        return 0;
-    }
-    let Some(origin) = d.class_play.scene.actors.get("self") else {
-        return 0;
-    };
-    let Some(recipient) = d.class_play.scene.actors.get(target) else {
-        return 0;
-    };
-    let radius = (5 + 5 * ((level.min(20) - 1) / 2)).min(50);
-    let hostile = aura == pcgen_core::magic::DivineMindAura::CorruptionAndMadness;
-    if origin.dead
-        || recipient.dead
-        || hostile && (target == "self" || recipient.allied)
-        || !hostile
-            && target != "self"
-            && !recipient.allied
-            && !matches!(
-                aura,
-                pcgen_core::magic::DivineMindAura::Creation
-                    | pcgen_core::magic::DivineMindAura::NaturalWorld
-                    | pcgen_core::magic::DivineMindAura::Consumption
-            )
-        || crate::monk_actions::require_same_plane(&d.class_play, "self", target).is_err()
-        || crate::targeting::distance(origin, recipient) > radius
-        || target != "self"
-            && !matches!(
-                recipient.path,
-                pcgen_core::class_play::TargetPath::Clear
-                    | pcgen_core::class_play::TargetPath::Obscured
-            )
-        || matches!(
-            aura,
-            pcgen_core::magic::DivineMindAura::Attack
-                | pcgen_core::magic::DivineMindAura::Defense
-                | pcgen_core::magic::DivineMindAura::Perception
-                | pcgen_core::magic::DivineMindAura::Communication
-        ) && crate::combat::immune(
-            &d.class_play,
-            target,
-            pcgen_core::class_play::BodyImmunity::MindAffecting,
-        )
-    {
-        return 0;
-    }
-    if aura == pcgen_core::magic::DivineMindAura::Conflict {
-        return if level >= 10 { 5 } else { 2 };
-    }
-    if matches!(
-        aura,
-        pcgen_core::magic::DivineMindAura::Time
-            | pcgen_core::magic::DivineMindAura::Deception
-            | pcgen_core::magic::DivineMindAura::ThePlanes
-    ) {
-        return 2;
-    }
-    if aura == pcgen_core::magic::DivineMindAura::Freedom {
-        return (2 + level.min(20) / 4).min(7) as i32;
-    }
-    if aura == pcgen_core::magic::DivineMindAura::Life {
-        return (2 + level.min(20) / 5).min(5) as i32;
-    }
-    if aura == pcgen_core::magic::DivineMindAura::Fate {
-        return (2 + level.min(20) / 5).min(5) as i32;
-    }
-    if aura == pcgen_core::magic::DivineMindAura::MentalPower {
-        return (2 + level.min(20) / 6) as i32;
-    }
-    if aura == pcgen_core::magic::DivineMindAura::Justice {
-        return (1 + level.min(20) / 6) as i32;
-    }
-    if aura == pcgen_core::magic::DivineMindAura::Knowledge {
-        return (1 + level.min(20) / 6) as i32;
-    }
-    if matches!(
-        aura,
-        pcgen_core::magic::DivineMindAura::Law | pcgen_core::magic::DivineMindAura::Chaos
-    ) {
-        return (2 + level.min(20) / 6) as i32;
-    }
-    let base = if aura == pcgen_core::magic::DivineMindAura::Perception {
-        2
-    } else {
-        1
-    };
-    (base + level.min(20) / 5) as i32
 }
 /// These traits only answer DR bypass; they are not item enchantments.
 pub(crate) fn wounded_weapon_bonus(
@@ -659,116 +372,6 @@ pub(crate) fn weapon_aura_traits(
         }
         if basic_aura_bonus(d, recipient, DivineMindAura::Evil) > 0 {
             result.push(WeaponTrait::Evil);
-        }
-    }
-    result
-}
-pub(crate) fn basic_aura_self_bonuses(
-    pack: &pcgen_core::CompiledRulePack,
-    d: &CharacterDraft,
-) -> Vec<crate::effects::TypedBonus> {
-    use pcgen_core::magic::DivineMindAura::*;
-    let mut result = Vec::new();
-    if crate::psionic_focus::focused(&d.class_play) {
-        if focused_mantle_element(d) == Some(pcgen_core::magic::MantleElement::Water) {
-            result.push(crate::effects::TypedBonus {
-                target: "SKILL.Swim".into(),
-                value: 8,
-                bonus_type: Some("Racial".into()),
-                stack_key: Some("native_divine_mind_elements_water_swim".into()),
-            });
-        }
-        if focused_mantle_element(d) == Some(pcgen_core::magic::MantleElement::Earth) {
-            result.push(crate::effects::TypedBonus {
-                target: "SKILL.Balance".into(),
-                value: 4,
-                bonus_type: None,
-                stack_key: Some("native_divine_mind_elements_earth_balance".into()),
-            });
-        }
-        if crate::mantle_access::acquired(d, "Communication") {
-            result.push(crate::effects::TypedBonus {
-                target: "SKILL.Diplomacy".into(),
-                value: 2,
-                bonus_type: Some("Competence".into()),
-                stack_key: Some("native_divine_mind_communication_mantle".into()),
-            });
-        }
-        if crate::mantle_access::acquired(d, "Force") {
-            result.push(crate::effects::TypedBonus {
-                target: "COMBAT.AC".into(),
-                value: 1,
-                bonus_type: Some("Deflection".into()),
-                stack_key: Some("native_divine_mind_force_mantle".into()),
-            });
-        }
-        if crate::mantle_access::acquired(d, "Repose") {
-            result.push(crate::effects::TypedBonus {
-                target: "SKILL.Concentration".into(),
-                value: 2,
-                bonus_type: None,
-                stack_key: Some("native_divine_mind_repose_mantle".into()),
-            });
-        }
-    }
-    for (aura, targets) in [
-        (Defense, vec!["COMBAT.AC"]),
-        (Perception, vec!["INITIATIVE", "SKILL.Listen", "SKILL.Spot"]),
-        (Freedom, vec!["SKILL.Escape Artist"]),
-    ] {
-        let value = basic_aura_bonus(d, "self", aura);
-        if value > 0 {
-            for target in targets {
-                result.push(crate::effects::TypedBonus {
-                    target: target.into(),
-                    value,
-                    bonus_type: if aura == Freedom {
-                        None
-                    } else {
-                        Some("Morale".into())
-                    },
-                    stack_key: if aura == Freedom {
-                        Some("native_divine_mind_freedom_escape".into())
-                    } else {
-                        None
-                    },
-                });
-            }
-        }
-    }
-    let knowledge = basic_aura_bonus(d, "self", Knowledge);
-    if knowledge > 0 {
-        for skill in pack.skills.values().filter(|skill| {
-            skill
-                .type_tags
-                .iter()
-                .any(|tag| tag.eq_ignore_ascii_case("Knowledge"))
-                || skill.name.to_ascii_lowercase().starts_with("knowledge (")
-        }) {
-            result.push(crate::effects::TypedBonus {
-                target: format!("SKILL.{}", skill.name),
-                value: knowledge,
-                bonus_type: None,
-                stack_key: Some(format!("native_divine_mind_knowledge_{}", skill.id)),
-            });
-        }
-    }
-    if crate::mantle_access::acquired(d, "Time") {
-        result.push(crate::effects::TypedBonus {
-            target: "INITIATIVE".into(),
-            value: 2,
-            bonus_type: None,
-            stack_key: Some("native_divine_mind_time_mantle".into()),
-        });
-    }
-    if basic_aura_bonus(d, "self", Time) > 0 {
-        for (target, value) in [("INITIATIVE", 2), ("SAVE.Reflex", 1)] {
-            result.push(crate::effects::TypedBonus {
-                target: target.into(),
-                value,
-                bonus_type: None,
-                stack_key: Some(format!("native_divine_mind_time_{target}")),
-            });
         }
     }
     result
@@ -2955,21 +2558,6 @@ impl Engine {
             None
         };
         crate::feature_resolution::finish(state,true,vec![format!("Divine Mind psychic aura suppression {suppressed}. Selected auras are retained; other supernatural abilities require their own suppression provenance. Source: {source}")])
-    }
-    pub(crate) fn divine_mind_patron_diagnostics(&self, d: &CharacterDraft) -> Vec<String> {
-        if d.level_in_class("Divine Mind") == 0 {
-            return Vec::new();
-        }
-        let Some(patron) = &d.divine_mind_patron else {
-            return vec!["Divine Mind requires a sourced native patron selection; no mantle or power eligibility is inferred from another class's deity".into()];
-        };
-        match compatible(&d.alignment, &patron.deity_alignment) {
-            Ok(true) => Vec::new(),
-            Ok(false) => {
-                vec!["Divine Mind alignment opposes its recorded deity on an alignment axis".into()]
-            }
-            Err(error) => vec![error],
-        }
     }
     pub fn select_divine_mind_patron(
         &self,

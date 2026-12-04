@@ -1,52 +1,6 @@
 //! Complete Warrior pp.11-12: native base-class defensive and critical features.
 use crate::CharacterDraft;
-
-pub(crate) fn lightly_equipped(
-    d: &CharacterDraft,
-    equipment: &[pcgen_core::EquipmentDefinition],
-) -> bool {
-    use pcgen_core::movement::{ArmorWeight, LoadCategory};
-    let Some(context) = &d.class_play.combat.land_movement else {
-        return false;
-    };
-    if context.load != LoadCategory::Light {
-        return false;
-    }
-    if let Some(armor) = context.effective_armor_override {
-        return matches!(armor, ArmorWeight::None | ArmorWeight::Light);
-    }
-    !equipment.iter().any(|item| {
-        item.type_tags
-            .iter()
-            .any(|tag| tag.eq_ignore_ascii_case("Armor"))
-            && !item
-                .type_tags
-                .iter()
-                .any(|tag| tag.eq_ignore_ascii_case("Shield"))
-            && !item.location.as_deref().is_some_and(|location| {
-                location.eq_ignore_ascii_case("Carried")
-                    || location.eq_ignore_ascii_case("Not Carried")
-            })
-            && item
-                .type_tags
-                .iter()
-                .any(|tag| tag.eq_ignore_ascii_case("Medium") || tag.eq_ignore_ascii_case("Heavy"))
-    })
-}
-
-pub(crate) fn grace(d: &CharacterDraft, equipment: &[pcgen_core::EquipmentDefinition]) -> i32 {
-    let level = d.level_in_class("Swashbuckler");
-    if level < 2 || !lightly_equipped(d, equipment) {
-        return 0;
-    }
-    let effective = level
-        .saturating_sub(crate::necromancy::negative_levels(&d.class_play, "self").max(0) as u32);
-    match effective {
-        0..=10 => 1,
-        11..=19 => 2,
-        _ => 3,
-    }
-}
+pub(crate) use pcgen_engine_core::play_queries::swashbuckler::lightly_equipped;
 
 pub(crate) fn insightful_strike(
     d: &CharacterDraft,

@@ -1,15 +1,7 @@
 //! SRD Shield: source-bound, dismissible force shield and Magic Missile immunity.
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
-use pcgen_core::{class_play::ClassPlay, combat::SpellCondition};
-
-pub(crate) fn active(state: &ClassPlay, target: &str) -> bool {
-    state.combat.combat_state.effects.values().any(|effect| {
-        effect.target == target
-            && effect.expires > state.scene.encounter.seconds
-            && crate::animal_companion::shared_delivery_active(state, &effect.casting)
-            && matches!(effect.condition, SpellCondition::Shield)
-    })
-}
+use pcgen_core::combat::SpellCondition;
+pub(crate) use pcgen_engine_core::play_queries::shield::active;
 
 impl Engine {
     pub fn dismiss_native_shield(

@@ -1,5 +1,4 @@
-use super::catalog::AccessibleSpell;
-use super::metadata::{find_class, policy_dc_ability};
+use super::{find_class, policy_dc_ability, AccessibleSpell};
 use crate::{CharacterDraft, CharacterSnapshot, EffectState, Engine, EngineError, EngineResult};
 use pcgen_core::magic::{CastRequest, SpellRule};
 use pcgen_core::{ClassDefinition, SpellDefinition, SpellPowerType};

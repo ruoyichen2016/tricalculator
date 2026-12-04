@@ -192,10 +192,11 @@ impl Engine {
         };
         check_source(d, &work)?;
         let mut state = d.class_play.clone();
+        let remaining_cp = state.arcane.spellbook_ink.available_value_cp() - material_cp;
         state
             .arcane
             .spellbook_ink
-            .set_available_value_cp(state.arcane.spellbook_ink.available_value_cp() - material_cp);
+            .set_available_value_cp(remaining_cp);
         state.arcane.spellbook_ink.events.insert(
             format!("reconstruct-reserve:{id}"),
             SpellbookInkEvent {

@@ -150,7 +150,8 @@ impl Engine {
         {
             return Ok(());
         }
-        for (casting, target) in &state.combat.tactics.lowered_sr_exposures {
+        let combat = &mut *state.combat;
+        for (casting, target) in &combat.tactics.lowered_sr_exposures {
             if target != "self" {
                 continue;
             }
@@ -176,13 +177,12 @@ impl Engine {
                     spell.name.eq_ignore_ascii_case(&cast.spell)
                         && spell.profile.instantaneous == Some(false)
                 })
-                || !state.combat.combat_state.effects.values().any(|effect| {
+                || !combat.combat_state.effects.values().any(|effect| {
                     effect.casting == *casting
                         && effect.target == *target
                         && effect.expires > state.scene.encounter.seconds
                 })
-                || state
-                    .combat
+                || combat
                     .tactics
                     .stolen_spell_effects
                     .values()
@@ -190,8 +190,7 @@ impl Engine {
             {
                 continue;
             }
-            if state
-                .combat
+            if combat
                 .tactics
                 .pending_restored_sr
                 .insert((casting.clone(), target.clone()))

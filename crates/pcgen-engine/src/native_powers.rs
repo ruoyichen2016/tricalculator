@@ -1,6 +1,7 @@
 //! Own-character learned powers with explicit class ownership and real effects.
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::{class_play::ClassPlay, native_powers::*};
+pub(crate) use pcgen_engine_core::play_queries::native_powers::{force_screen_bonus, suppressed};
 use std::sync::OnceLock;
 const VIGOR_POOL: &str = "native-power:vigor:self";
 const EFFECT_PREFIX: &str = "native-power:";
@@ -27,104 +28,6 @@ fn definitions() -> EngineResult<&'static NativePowerDatabase> {
         })
         .as_ref()
         .map_err(Clone::clone)
-}
-
-pub(crate) fn suppressed(state: &ClassPlay) -> bool {
-    state
-        .psionics
-        .native_power_suppressions
-        .values()
-        .any(|source| source.ended.is_none())
-        || crate::dragon_adaptation::magic_suppressed(state, "self")
-}
-
-pub(crate) fn force_screen_bonus(state: &ClassPlay, target: &str) -> i32 {
-    if target != "self" || suppressed(state) {
-        return 0;
-    }
-    state
-        .psionics
-        .native_power_effects
-        .values()
-        .filter(|effect| {
-            effect.power == NativePower::ForceScreen
-                && effect.ended.is_none()
-                && effect.expires > state.scene.encounter.seconds
-        })
-        .map(|effect| effect.amount as i32)
-        .max()
-        .unwrap_or(0)
-}
-pub(crate) fn burst_speed(state: &ClassPlay) -> i32 {
-    if suppressed(state) {
-        return 0;
-    }
-    state
-        .psionics
-        .native_power_effects
-        .iter()
-        .filter(|(id, effect)| {
-            effect.power == NativePower::Burst
-                && effect.ended.is_none()
-                && effect.expires > state.scene.encounter.seconds
-                && state
-                    .psionics
-                    .native_power_turns
-                    .get(*id)
-                    .is_none_or(|turn| {
-                        state
-                            .combat
-                            .tactics
-                            .reactive_actions
-                            .as_ref()
-                            .is_some_and(|ledger| ledger.turn == *turn)
-                    })
-        })
-        .map(|(_, effect)| effect.amount as i32)
-        .max()
-        .unwrap_or(0)
-}
-pub(crate) fn skill_bonuses(state: &ClassPlay) -> Vec<crate::effects::TypedBonus> {
-    if suppressed(state) {
-        return Vec::new();
-    }
-    state
-        .psionics
-        .native_power_effects
-        .values()
-        .filter(|effect| {
-            effect.power == NativePower::Chameleon
-                && effect.ended.is_none()
-                && effect.expires > state.scene.encounter.seconds
-        })
-        .map(|effect| crate::effects::TypedBonus {
-            target: "SKILL.Hide".into(),
-            value: effect.amount as i32,
-            bonus_type: Some("Enhancement".into()),
-            stack_key: None,
-        })
-        .collect()
-}
-pub(crate) fn attack_bonuses(state: &ClassPlay) -> Vec<crate::effects::TypedBonus> {
-    if suppressed(state) {
-        return Vec::new();
-    }
-    state
-        .psionics
-        .native_power_effects
-        .values()
-        .filter(|effect| {
-            effect.power == NativePower::OffensivePrecognition
-                && effect.ended.is_none()
-                && effect.expires > state.scene.encounter.seconds
-        })
-        .map(|effect| crate::effects::TypedBonus {
-            target: "TOHIT".into(),
-            value: effect.amount as i32,
-            bonus_type: Some("Insight".into()),
-            stack_key: None,
-        })
-        .collect()
 }
 
 fn remove_vigor_pool(state: &mut ClassPlay) -> i64 {

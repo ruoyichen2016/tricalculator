@@ -10,7 +10,7 @@ clap.workspace = true
 serde_json.workspace = true
 pcgen-builder = { path = "../pcgen-builder" }
 pcgen-core = { path = "../pcgen-core" }
-pcgen-engine = { path = "../pcgen-engine" }
+pcgen-engine-core = { path = "../pcgen-engine-core" }
 pcgen-import = { path = "../pcgen-import" }
 pcgen-transpile = { path = "../pcgen-transpile" }
 pcgen-output = { path = "../pcgen-output" }

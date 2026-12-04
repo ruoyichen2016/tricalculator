@@ -4,6 +4,7 @@ use pcgen_core::{
     ambush::{AmbushPrecisionPool, EldritchErosionAttack, EldritchErosionEffect},
     class_play::ClassPlay,
 };
+pub(crate) use pcgen_engine_core::play_queries::ambush::native_precision_dice;
 pub(crate) fn end_native_burning_links(
     state: &mut ClassPlay,
     master: &str,
@@ -51,25 +52,6 @@ pub(crate) fn refresh_companion_link_deaths(state: &mut ClassPlay, facts: &mut V
             facts.push(format!("Burning Link {} ended at {now}: its captured native animal companion is dead. Companion selection and unrelated class links remain unchanged.",link.id));
         }
     }
-}
-
-/// The article permits alternative precision abilities for prerequisites. It
-/// does not expressly authorize summing unlike pools, so use the largest
-/// supported pool. Rogue and Spellthief are the same stacking Sneak Attack pool.
-pub(crate) fn native_precision_dice(d: &CharacterDraft) -> u32 {
-    let ninja = d.level_in_class("Ninja");
-    let scout = d.level_in_class("Scout");
-    crate::rogue_strike::native_sneak_dice(d)
-        .max(if ninja == 0 {
-            0
-        } else {
-            1 + (ninja.min(20) - 1) / 2
-        })
-        .max(if scout == 0 {
-            0
-        } else {
-            1 + (scout.min(20) - 1) / 4
-        })
 }
 
 fn active(state: &ClassPlay, target: &str) -> bool {

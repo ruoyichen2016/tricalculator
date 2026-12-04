@@ -1,8 +1,9 @@
 //! Complete Adventurer pp.12-13: Scout conditional class bonuses.
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
-use pcgen_core::{
-    movement::{ArmorWeight, LoadCategory},
-    EquipmentDefinition,
+use pcgen_core::EquipmentDefinition;
+pub use pcgen_engine_core::play_queries::scout::effective_skirmish_level;
+pub(crate) use pcgen_engine_core::play_queries::scout::{
+    battle_fortitude, light_armor, lightly_equipped,
 };
 /// Current, target-specific native Scout blindsight; descriptive vision strings
 /// do not establish a functioning sensory channel.
@@ -52,79 +53,6 @@ fn crossbow_proficient(
             .weapon_proficiencies
             .contains(&format!("{word}_crossbow"))
 }
-pub(crate) fn lightly_equipped(d: &CharacterDraft, equipment: &[EquipmentDefinition]) -> bool {
-    if d.class_play
-        .combat
-        .land_movement
-        .as_ref()
-        .is_some_and(|context| context.load != LoadCategory::Light)
-    {
-        return false;
-    }
-    light_armor(d, equipment)
-}
-pub(crate) fn light_armor(d: &CharacterDraft, equipment: &[EquipmentDefinition]) -> bool {
-    if let Some(armor) = d
-        .class_play
-        .combat
-        .land_movement
-        .as_ref()
-        .and_then(|context| context.effective_armor_override)
-    {
-        return matches!(armor, ArmorWeight::None | ArmorWeight::Light);
-    }
-    !equipment.iter().any(|item| {
-        item.type_tags
-            .iter()
-            .any(|tag| tag.eq_ignore_ascii_case("Armor"))
-            && !item
-                .type_tags
-                .iter()
-                .any(|tag| tag.eq_ignore_ascii_case("Shield"))
-            && item
-                .type_tags
-                .iter()
-                .any(|tag| tag.eq_ignore_ascii_case("Medium") || tag.eq_ignore_ascii_case("Heavy"))
-            && !item.location.as_deref().is_some_and(|location| {
-                location.eq_ignore_ascii_case("Carried")
-                    || location.eq_ignore_ascii_case("Not Carried")
-            })
-    })
-}
-pub(crate) fn battle_fortitude(d: &CharacterDraft, equipment: &[EquipmentDefinition]) -> i32 {
-    if !lightly_equipped(d, equipment) {
-        return 0;
-    }
-    match d.level_in_class("Scout") {
-        0..=1 => 0,
-        2..=10 => 1,
-        11..=19 => 2,
-        _ => 3,
-    }
-}
-pub(crate) fn fast_movement(d: &CharacterDraft, equipment: &[EquipmentDefinition]) -> i32 {
-    if !lightly_equipped(d, equipment) {
-        return 0;
-    }
-    match d.level_in_class("Scout") {
-        0..=2 => 0,
-        3..=10 => 10,
-        _ => 20,
-    }
-}
-pub fn effective_skirmish_level(d: &CharacterDraft) -> u32 {
-    let scout = d.level_in_class("Scout");
-    let ranger = d.level_in_class("Ranger");
-    let has_swift_hunter = d
-        .abilities
-        .iter()
-        .any(|(_, feat)| feat.eq_ignore_ascii_case("Swift Hunter"));
-    if scout >= 3 && ranger >= 1 && has_swift_hunter {
-        scout + ranger
-    } else {
-        scout
-    }
-}
 impl Engine {
     pub fn skirmish_summary(&self, d: &CharacterDraft) -> (u32, u32, i32) {
         let eff = effective_skirmish_level(d).min(20);
@@ -139,27 +67,6 @@ impl Engine {
         };
         (eff, dice, ac)
     }
-}
-pub(crate) fn skirmish_ac(d: &CharacterDraft, equipment: &[EquipmentDefinition]) -> i32 {
-    let level = effective_skirmish_level(d);
-    if level < 3
-        || !lightly_equipped(d, equipment)
-        || d.class_play.combat.tactics.riding_mount.is_some()
-        || !d
-            .class_play
-            .combat
-            .tactics
-            .scout_turn
-            .as_ref()
-            .is_some_and(|turn| {
-                turn.qualifying_movement
-                    && turn.expires > d.class_play.scene.encounter.seconds
-                    && turn.plane == crate::monk_actions::actor_plane(&d.class_play, "self")
-            })
-    {
-        return 0;
-    }
-    1 + ((level.min(20) - 3) / 4) as i32
 }
 pub(crate) fn skirmish_damage(
     d: &CharacterDraft,
@@ -281,13 +188,14 @@ impl Engine {
             .and_then(|bonus| bonus.checked_add(granted))
             .ok_or("Initiative bonus overflow")?;
         let total = i64::from(die) + i64::from(modifier);
+        let seconds = state.scene.encounter.seconds;
         state.scene.native_initiative_checks.insert(
             event.into(),
             pcgen_core::class_play::NativeInitiativeCheck {
                 die,
                 modifier,
                 total,
-                seconds: state.scene.encounter.seconds,
+                seconds,
                 source: source.trim().into(),
             },
         );
@@ -485,37 +393,6 @@ impl Engine {
             return crate::feature_resolution::saved(&adjusted, target, kind, dc, roll, facts);
         }
         crate::feature_resolution::saved(input, target, kind, dc, roll, facts)
-    }
-    /// Read-only effective context. Preserve the real effect so it resumes if
-    /// the class benefit is lost; only source-bound native magical paralysis
-    /// is covered here, not poison/body facts or an ambiguous condition name.
-    pub(crate) fn scout_freedom_context(&self, d: &CharacterDraft) -> Option<CharacterDraft> {
-        if d.level_in_class("Scout") < 18 {
-            return None;
-        }
-        let mut diagnostics = vec![];
-        let equipment = self.resolve_equipment(d, &mut diagnostics);
-        if !diagnostics.is_empty() || !lightly_equipped(d, &equipment) {
-            return None;
-        }
-        let mut effective = d.clone();
-        let castings = &d.class_play.scene.cast_effects;
-        let before = effective.class_play.combat.combat_state.effects.len();
-        effective
-            .class_play
-            .combat
-            .combat_state
-            .effects
-            .retain(|_, effect| {
-                effect.target != "self"
-                    || effect.expires <= d.class_play.scene.encounter.seconds
-                    || !matches!(
-                        &effect.condition,
-                        pcgen_core::combat::SpellCondition::Paralyzed
-                    )
-                    || !castings.contains_key(&effect.casting)
-            });
-        (before != effective.class_play.combat.combat_state.effects.len()).then_some(effective)
     }
     /// CAd p.13 / Freedom of Movement. A rules query, not effect dispelling.
     pub fn scout_free_movement(

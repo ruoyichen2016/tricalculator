@@ -1,7 +1,7 @@
-use super::armor::resolve_arcane_failure_percent;
 use super::preview::CastResolution;
 use super::preview_metamagic::{SlotPayment, TransformedCast};
 use super::preview_validation::{CastAccessContext, CasterStatsContext};
+use super::resolve_arcane_failure_percent;
 use crate::{CharacterDraft, ClassLevelSummary, Engine, EngineError, EngineResult};
 use pcgen_core::magic::{CastRequest, FeatureResolution, SpellCastingTime, SpellRange, SpellRule};
 use pcgen_core::CastingType;

@@ -1,5 +1,6 @@
 //! Complete Arcane p.8: explicit supernatural suppression for native Warlock features.
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
+pub(crate) use pcgen_engine_core::play_queries::warlock::valid_energy_choices;
 impl Engine {
     /// Preserve the spell-specific retry barrier and completed substitutions.
     /// New checks use the dedicated operation, never editable result fields.
@@ -500,14 +501,4 @@ pub(crate) fn add_energy_resistance(
             *existing = (*existing).max(amount);
         }
     }
-}
-pub(crate) fn valid_energy_choices(energies: &[pcgen_core::magic::Energy; 2]) -> bool {
-    use pcgen_core::magic::Energy;
-    energies[0] != energies[1]
-        && energies.iter().all(|energy| {
-            matches!(
-                energy,
-                Energy::Acid | Energy::Cold | Energy::Electricity | Energy::Fire | Energy::Sonic
-            )
-        })
 }

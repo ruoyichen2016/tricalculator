@@ -1,5 +1,6 @@
 //! Complete Warrior pp.8–10; Charisma-dependent features require current standing.
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
+pub(crate) use pcgen_engine_core::play_queries::samurai::charisma_features_active;
 pub(crate) fn daisho_one_handed(
     d: &CharacterDraft,
     weapon: &pcgen_core::EquipmentDefinition,
@@ -14,22 +15,6 @@ pub(crate) fn daisho_one_handed(
                 .to_ascii_lowercase()
                 .as_str(),
         )
-}
-pub(crate) fn charisma_features_active(d: &CharacterDraft) -> bool {
-    d.level_in_class("Samurai") > 0
-        && crate::knight_defense::lawful(d)
-        && d.class_play.combat.samurai_dishonor.is_none()
-}
-pub(crate) fn skill_bonuses(d: &CharacterDraft) -> Vec<crate::effects::TypedBonus> {
-    if d.level_in_class("Samurai") < 6 || !charisma_features_active(d) {
-        return vec![];
-    }
-    vec![crate::effects::TypedBonus {
-        target: "SKILL.Intimidate".into(),
-        value: 4,
-        bonus_type: None,
-        stack_key: Some("Samurai Staredown".into()),
-    }]
 }
 pub(crate) fn kiai_bonus(d: &CharacterDraft) -> i32 {
     if charisma_features_active(d) {

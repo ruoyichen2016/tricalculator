@@ -1,17 +1,10 @@
 //! CAr pp.132-134: duration-bound skill and selected luck-save invocations.
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
 use pcgen_core::{magic::ArmorWeight, warlock::*};
-pub(crate) fn effective_invocation_level(d: &CharacterDraft) -> u32 {
-    d.level_in_class("Warlock")
-        .saturating_sub(crate::necromancy::negative_levels(&d.class_play, "self").max(0) as u32)
-}
-fn skills(name: &str) -> Option<&'static [&'static str]> {
-    match name {
-        "Beguiling Influence" => Some(&["Bluff", "Diplomacy", "Intimidate"]),
-        "Leaps and Bounds" => Some(&["Balance", "Jump", "Tumble"]),
-        _ => None,
-    }
-}
+use pcgen_engine_core::play_queries::warlock_skill_invocations::skills;
+pub(crate) use pcgen_engine_core::play_queries::warlock_skill_invocations::{
+    active, effective_invocation_level,
+};
 fn equivalent_level(name: &str) -> Option<u32> {
     if name == "Eldritch Blast" {
         return Some(1);
@@ -39,15 +32,6 @@ fn equivalent_level(name: &str) -> Option<u32> {
 fn supported(name: &str) -> bool {
     equivalent_level(name).is_some()
 }
-pub(crate) fn active(d: &CharacterDraft, name: &str) -> bool {
-    !d.class_play.combat.tactics.warlock_invocations_suppressed
-        && d.class_play
-            .combat
-            .tactics
-            .warlock_skill_invocations
-            .get(name)
-            .is_some_and(|effect| effect.expires > d.class_play.scene.encounter.seconds)
-}
 pub(crate) fn entropic_shield_active(d: &CharacterDraft) -> bool {
     active(d, "Entropic Warding")
         && d.class_play
@@ -62,15 +46,6 @@ pub(crate) fn entropic_shield_active(d: &CharacterDraft) -> bool {
                     > d.class_play.scene.encounter.seconds
             })
 }
-pub(crate) fn walk_unseen_active(state: &pcgen_core::class_play::ClassPlay) -> bool {
-    !state.combat.tactics.warlock_invocations_suppressed
-        && state
-            .combat
-            .tactics
-            .warlock_skill_invocations
-            .get("Walk Unseen")
-            .is_some_and(|effect| effect.expires > state.scene.encounter.seconds)
-}
 pub(crate) fn break_walk_unseen(
     state: &mut pcgen_core::class_play::ClassPlay,
     facts: &mut Vec<String>,
@@ -84,22 +59,6 @@ pub(crate) fn break_walk_unseen(
     {
         facts.push("Walk Unseen ends because its subject directly attacked a creature, including on a miss. Other invisibility sources are unchanged.".into());
     }
-}
-pub(crate) fn vision_modes(d: &CharacterDraft) -> Vec<String> {
-    let mut modes = vec![];
-    if active(d, "Devil's Sight") {
-        modes.push("Devil's Sight (normal sight in ordinary and magical darkness, 30 feet)".into());
-    }
-    if active(d, "See the Unseen") {
-        modes.extend([
-            "See Invisibility (See the Unseen)".into(),
-            "Darkvision (60 feet)".into(),
-        ]);
-    }
-    if active(d, "Voidsense") {
-        modes.push("Blindsense (30 feet)".into());
-    }
-    modes
 }
 pub(crate) fn dispel_candidates(
     state: &pcgen_core::class_play::ClassPlay,
@@ -197,54 +156,6 @@ pub(crate) fn remove_dispelled(
             .remove(name)
             .is_some()
     })
-}
-pub(crate) fn bonuses(d: &CharacterDraft, charisma: i32) -> Vec<crate::effects::TypedBonus> {
-    if d.class_play.combat.tactics.warlock_invocations_suppressed {
-        return vec![];
-    }
-    let mut result = vec![];
-    for (name, effect) in &d.class_play.combat.tactics.warlock_skill_invocations {
-        if effect.expires <= d.class_play.scene.encounter.seconds {
-            continue;
-        }
-        if name == "Spiderwalk" {
-            result.push(crate::effects::TypedBonus {
-                target: "SKILL.Climb".into(),
-                value: 8,
-                bonus_type: Some("Racial".into()),
-                stack_key: None,
-            });
-        }
-        if name == "Dark One's Own Luck" {
-            let save = match effect.save {
-                Some(pcgen_core::magic::SaveKind::Fortitude) => Some("Fortitude"),
-                Some(pcgen_core::magic::SaveKind::Reflex) => Some("Reflex"),
-                Some(pcgen_core::magic::SaveKind::Will) => Some("Will"),
-                _ => None,
-            };
-            if let Some(save) = save {
-                let value = (charisma - 10)
-                    .div_euclid(2)
-                    .max(0)
-                    .min(effective_invocation_level(d).min(i32::MAX as u32) as i32);
-                result.push(crate::effects::TypedBonus {
-                    target: format!("SAVE.{save}"),
-                    value,
-                    bonus_type: Some("Luck".into()),
-                    stack_key: None,
-                });
-            }
-        }
-        for skill in skills(name).unwrap_or(&[]) {
-            result.push(crate::effects::TypedBonus {
-                target: format!("SKILL.{skill}"),
-                value: 6,
-                bonus_type: None,
-                stack_key: Some(format!("native_invocation_{name}")),
-            });
-        }
-    }
-    result
 }
 impl Engine {
     pub fn record_walk_unseen_hostile_action(

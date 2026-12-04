@@ -466,10 +466,8 @@ impl Engine {
                     .ok_or("Original projection unavailable")?
                     .clone();
                 state.scene.cast_effects.insert(child.clone(), shared);
-                state.scene.casting_planes.insert(
-                    child.clone(),
-                    crate::monk_actions::actor_plane(&state, "self"),
-                );
+                let plane = crate::monk_actions::actor_plane(&state, "self");
+                state.scene.casting_planes.insert(child.clone(), plane);
                 let projection = state
                     .draconic
                     .draconic_ventriloquism

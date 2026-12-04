@@ -1,28 +1,6 @@
 //! SRD War domain: source-bound automatic favored-weapon feats.
 use crate::{CharacterDraft, Engine};
-pub(crate) fn active_grant(d: &CharacterDraft) -> Option<&pcgen_core::class_play::ClericWarWeapon> {
-    let record = d.class_play.divine.cleric_war_weapon.as_ref()?;
-    if let Some(alignment) = record.deity_alignment.as_deref() {
-        let (law, good) = crate::spontaneous_domain::cleric_alignment_axes(&d.alignment).ok()?;
-        let (deity_law, deity_good) =
-            crate::spontaneous_domain::cleric_alignment_axes(alignment).ok()?;
-        if (law - deity_law).abs() + (good - deity_good).abs() > 1
-            || (law, good) == (0, 0) && (deity_law, deity_good) != (0, 0)
-        {
-            return None;
-        }
-    }
-    (d.level_in_class("Cleric") > 0
-        && crate::cleric_faith::active(d)
-        && d.domains
-            .iter()
-            .any(|domain| domain.eq_ignore_ascii_case("War"))
-        && d.deity
-            .as_deref()
-            .is_some_and(|deity| deity.eq_ignore_ascii_case(&record.deity))
-        && !record.source.trim().is_empty())
-    .then_some(record)
-}
+pub(crate) use pcgen_engine_core::play_queries::cleric_war::active_grant;
 impl Engine {
     pub fn bind_cleric_war_weapon(
         &self,

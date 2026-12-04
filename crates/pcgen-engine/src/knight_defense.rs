@@ -1,17 +1,7 @@
 //! PHB II pp.27-28: Shield Block, Bulwark of Defense and Vigilant Defender.
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
-use pcgen_core::movement::{ArmorWeight, LandMovementContext, LandMovementResult, LoadCategory};
-pub(crate) fn lawful(d: &CharacterDraft) -> bool {
-    [
-        "lg",
-        "ln",
-        "le",
-        "lawful good",
-        "lawful neutral",
-        "lawful evil",
-    ]
-    .contains(&d.alignment.trim().to_ascii_lowercase().as_str())
-}
+use pcgen_core::movement::LandMovementContext;
+pub(crate) use pcgen_engine_core::play_queries::knight_defense::{land_movement, lawful};
 pub(crate) fn bulwark_active(d: &CharacterDraft) -> bool {
     d.level_in_class("Knight") >= 3
         && d.class_play
@@ -22,97 +12,6 @@ pub(crate) fn bulwark_active(d: &CharacterDraft) -> bool {
         && !["stunned", "paralyzed", "helpless", "fascinated"]
             .iter()
             .any(|name| crate::combat::condition(&d.class_play, "self", name))
-}
-
-pub(crate) fn land_movement(
-    d: &CharacterDraft,
-    equipment: &[pcgen_core::EquipmentDefinition],
-    normal_speed: u32,
-    context: &LandMovementContext,
-    run_feat: bool,
-) -> Result<LandMovementResult, String> {
-    if normal_speed > 10000 || context.other_speed_cap.is_some_and(|cap| cap > 10000) {
-        return Err("Movement constraints require bounded speeds".into());
-    }
-    let mut armor = ArmorWeight::None;
-    for item in equipment.iter().filter(|item| {
-        item.type_tags
-            .iter()
-            .any(|tag| tag.eq_ignore_ascii_case("Armor"))
-            && !item
-                .type_tags
-                .iter()
-                .any(|tag| tag.eq_ignore_ascii_case("Shield"))
-            && !item.location.as_deref().is_some_and(|location| {
-                location.eq_ignore_ascii_case("Carried")
-                    || location.eq_ignore_ascii_case("Not Carried")
-            })
-    }) {
-        if armor != ArmorWeight::None {
-            return Err("Record only one worn armor or an explicit corrected equipment set".into());
-        }
-        armor = if item
-            .type_tags
-            .iter()
-            .any(|tag| tag.eq_ignore_ascii_case("Heavy"))
-        {
-            ArmorWeight::Heavy
-        } else if item
-            .type_tags
-            .iter()
-            .any(|tag| tag.eq_ignore_ascii_case("Medium"))
-        {
-            ArmorWeight::Medium
-        } else {
-            ArmorWeight::Light
-        };
-    }
-    armor = context.effective_armor_override.unwrap_or(armor);
-    let knight = d.level_in_class("Knight");
-    let mastery =
-        armor == ArmorWeight::Medium && knight >= 4 || armor == ArmorWeight::Heavy && knight >= 9;
-    let armor_reduces = matches!(armor, ArmorWeight::Medium | ArmorWeight::Heavy)
-        && !mastery
-        && !context.ignores_armor_slowing;
-    let load_reduces = matches!(context.load, LoadCategory::Medium | LoadCategory::Heavy)
-        && !context.ignores_load_slowing;
-    let overloaded = context.load == LoadCategory::Overloaded;
-    let mut speed = normal_speed;
-    if armor_reduces || load_reduces {
-        if context
-            .standard_reduced_speed
-            .is_some_and(|speed| speed > normal_speed)
-        {
-            return Err("Reduced speed cannot exceed the unencumbered speed".into());
-        }
-        speed = if let Some(reduced) = context.standard_reduced_speed {
-            reduced
-        } else {
-            match normal_speed {0=>0,20=>15,30=>20,40=>30,50=>35,60=>40,70=>50,80=>55,90=>60,100=>70,
-                _=>return Err("This speed needs an explicit standard reduced speed from its applicable movement rule".into())}
-        };
-    }
-    if overloaded {
-        speed = speed.min(5);
-    }
-    if let Some(cap) = context.other_speed_cap {
-        speed = speed.min(cap);
-    }
-    let heavy_run = armor == ArmorWeight::Heavy || context.load == LoadCategory::Heavy;
-    Ok(LandMovementResult {
-        unencumbered_speed: normal_speed,
-        effective_armor: armor,
-        armor_mastery_applies: mastery,
-        armor_reduces_speed: armor_reduces,
-        load_reduces_speed: load_reduces,
-        speed,
-        run_multiplier: if overloaded || speed == 0 {
-            0
-        } else {
-            (if heavy_run { 3 } else { 4 }) + u32::from(run_feat)
-        },
-        overloaded_full_round: overloaded,
-    })
 }
 
 impl Engine {
@@ -459,13 +358,12 @@ impl Engine {
             return Err("End this opponent's current turn before recording another, and never reuse an earlier actual turn identity".into());
         }
         let mut state = d.class_play.clone();
-        state
-            .combat
+        let combat = &mut *state.combat;
+        combat
             .knight_foe_turn_history
             .insert((opponent.into(), turn_id.into()));
-        if let Some(previous) = state.combat.tactics.knight_foe_turns.get(opponent) {
-            state
-                .combat
+        if let Some(previous) = combat.tactics.knight_foe_turns.get(opponent) {
+            combat
                 .knight_foe_turn_history
                 .insert((opponent.into(), previous.turn_id.clone()));
         }

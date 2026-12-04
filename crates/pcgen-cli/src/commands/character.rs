@@ -6,7 +6,7 @@ use pcgen_builder::{
     create_draft_with_engine, level_up_draft, preview_level_up, starting_gold_for_class,
     CreateRequest, LevelUpRequest, NativeSaveEnvelope,
 };
-use pcgen_engine::Engine;
+use pcgen_engine_core::Engine;
 use pcgen_output::{render, render_json, OutputFormat};
 
 pub(crate) fn run_create(args: CreateArgs) -> Result<()> {

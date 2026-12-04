@@ -44,18 +44,19 @@ fn phb2_source_rules_and_daunting_duration_ruling() {
     let mut ally = d.class_play.scene.actors["foe"].clone();
     ally.allied = true;
     d.class_play.scene.actors.insert("ally".into(), ally);
-    d.class_play.scene.encounter.combat.insert(
-        "ally".into(),
-        d.class_play.scene.encounter.combat["foe"].clone(),
-    );
+    let foe_combat = d.class_play.scene.encounter.combat["foe"].clone();
+    let foe_defenses = d.class_play.scene.defenses["foe"].clone();
+    let foe_health = d.class_play.scene.health["foe"].clone();
+    d.class_play
+        .scene
+        .encounter
+        .combat
+        .insert("ally".into(), foe_combat);
     d.class_play
         .scene
         .defenses
-        .insert("ally".into(), d.class_play.scene.defenses["foe"].clone());
-    d.class_play
-        .scene
-        .health
-        .insert("ally".into(), d.class_play.scene.health["foe"].clone());
+        .insert("ally".into(), foe_defenses);
+    d.class_play.scene.health.insert("ally".into(), foe_health);
     for target in ["foe", "ally", "undead"] {
         d.class_play = e
             .save_tactical_facts(

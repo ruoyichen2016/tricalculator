@@ -1,7 +1,7 @@
 use crate::args::{CliOutputFormat, EvalRuleSourceArgs, RecalculateArgs, TextOrJsonFormat};
 use crate::rules::{demo_draft, demo_engine, load_pack_from_args, resolve_evaluation_engine};
 use anyhow::{Context, Result};
-use pcgen_engine::{CharacterDraft, Engine};
+use pcgen_engine_core::{CharacterDraft, Engine};
 use pcgen_import::{draft_from_pcg, parse_pcg_draft_file};
 use pcgen_output::{render, render_json, render_text, OutputFormat};
 use std::path::Path;

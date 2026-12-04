@@ -103,12 +103,13 @@ impl Engine {
             );
         }
         let mut state = d.class_play.clone();
+        let seconds = state.scene.encounter.seconds;
         state.scene.ordinary_readings.insert(
             event.into(),
             pcgen_core::class_play::OrdinaryReading {
                 document: document.trim().into(),
                 language: language.trim().into(),
-                seconds: state.scene.encounter.seconds,
+                seconds,
                 source: source.trim().into(),
             },
         );

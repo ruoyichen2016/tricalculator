@@ -1,6 +1,7 @@
 //! Complete Psionic pp.15–16: delayed, expiring attack-drained PP.
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
 use pcgen_core::class_play::{ClassPlay, LurkDrainedPoints, LurkPowerDrain};
+pub(crate) use pcgen_engine_core::play_queries::lurk_drain::temporary_available;
 pub(crate) fn active(state: &ClassPlay) -> bool {
     state
         .psionics
@@ -14,25 +15,6 @@ pub(crate) fn active(state: &ClassPlay) -> bool {
                     .reactive_actions
                     .as_ref()
                     .is_some_and(|turn| turn.turn == pending.activated_turn)
-        })
-}
-fn usable(state: &ClassPlay, pool: &LurkDrainedPoints) -> bool {
-    state
-        .combat
-        .tactics
-        .reactive_actions
-        .as_ref()
-        .is_some_and(|turn| turn.own_turn_open && turn.turn == pool.usable_turn)
-}
-pub(crate) fn temporary_available(state: &ClassPlay) -> Result<u32, String> {
-    state
-        .psionics
-        .lurk_drained_points
-        .iter()
-        .filter(|pool| usable(state, pool))
-        .try_fold(0u32, |sum, pool| {
-            sum.checked_add(pool.remaining)
-                .ok_or("Drained PP total overflow".into())
         })
 }
 pub(crate) fn spend(state: &mut ClassPlay, points: u32, purpose: &str) -> Result<(), String> {

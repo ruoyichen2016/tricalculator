@@ -4,34 +4,7 @@ use pcgen_core::{
     class_play::{ClassPlay, TargetBody},
     magic::{MantlePhysicalAbility, PhysicalPowerBoost},
 };
-
-fn current(state: &ClassPlay, effect: &PhysicalPowerBoost) -> bool {
-    effect.ended.is_none()
-        && effect.started <= state.scene.encounter.seconds
-        && effect.expires > state.scene.encounter.seconds
-        && state
-            .combat
-            .tactics
-            .reactive_actions
-            .as_ref()
-            .is_some_and(|turn| turn.turn < effect.expires_before_turn)
-}
-
-/// Repeated uses of the same granted ability never add twice to one score.
-/// Spending focus is the activation cost, not a maintenance condition.
-pub(crate) fn ability_bonus(state: &ClassPlay, target: &str, key: &str) -> i32 {
-    if target == "self"
-        && state
-            .psionics
-            .physical_power_boosts
-            .iter()
-            .any(|effect| effect.ability.key() == key && current(state, effect))
-    {
-        2
-    } else {
-        0
-    }
-}
+use pcgen_engine_core::play_queries::physical_power::current;
 
 /// Settle actual Constitution HP at the same boundary as the score benefit.
 /// A removed increase is not damage and cannot trigger damage reactions.
@@ -47,10 +20,11 @@ pub(crate) fn expire(state: &mut ClassPlay, facts: &mut Vec<String>) -> Result<(
     for (index, ability, amount) in due {
         if amount > 0 {
             let loyal = crate::loyal_death::active(state, "self");
-            let hp =
-                state.scene.health.get_mut("self").ok_or(
-                    "Physical Power Constitution expiry requires the original self HP record",
-                )?;
+            let scene = &mut *state.scene;
+            let hp = scene
+                .health
+                .get_mut("self")
+                .ok_or("Physical Power Constitution expiry requires the original self HP record")?;
             hp.maximum = hp
                 .maximum
                 .checked_sub(amount)
@@ -59,8 +33,7 @@ pub(crate) fn expire(state: &mut ClassPlay, facts: &mut Vec<String>) -> Result<(
                 .current
                 .checked_sub(amount)
                 .ok_or("Constitution HP overflow")?;
-            let actor = state
-                .scene
+            let actor = scene
                 .actors
                 .get_mut("self")
                 .ok_or("Physical Power Constitution expiry requires the original self actor")?;

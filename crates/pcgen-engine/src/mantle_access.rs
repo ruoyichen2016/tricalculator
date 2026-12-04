@@ -1,12 +1,7 @@
 //! CPsi pp.66-71: shared granted abilities, separate from Divine Mind auras.
 use crate::CharacterDraft;
+pub(crate) use pcgen_engine_core::play_queries::mantle_access::acquired;
 
-/// Identical, class-independent mantle benefits apply once even when both
-/// supported classes acquired that mantle. This must not qualify psychic auras
-/// or choose a class/manifester level for an ability that scales with its source.
-pub(crate) fn acquired(d: &CharacterDraft, name: &str) -> bool {
-    crate::divine_mind::mantle_granted(d, name) || crate::ardent::mantle_granted(d, name)
-}
 pub(crate) fn freedom_focus_source(
     d: &CharacterDraft,
     choice: Option<&str>,

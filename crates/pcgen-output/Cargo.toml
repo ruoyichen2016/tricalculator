@@ -6,7 +6,7 @@ license.workspace = true
 
 [dependencies]
 pcgen-core = { path = "../pcgen-core" }
-pcgen-engine = { path = "../pcgen-engine" }
+pcgen-engine-core = { path = "../pcgen-engine-core" }
 serde_json.workspace = true
 
 [lints]

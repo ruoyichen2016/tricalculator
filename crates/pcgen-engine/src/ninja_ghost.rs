@@ -2,6 +2,7 @@
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
 use pcgen_core::class_play::{ClassPlay, EncounterPlane};
 use pcgen_core::tactics::{NinjaGhostEffect, NinjaGhostMode};
+pub(crate) use pcgen_engine_core::play_queries::ninja_ghost::invisible;
 
 /// Invisibility needs no materialization geometry. Ethereal returns do.
 pub(crate) fn refresh_invisible_step(state: &mut ClassPlay) {
@@ -29,19 +30,6 @@ pub(crate) fn refresh_invisible_step(state: &mut ClassPlay) {
     }
 }
 
-pub(crate) fn invisible(state: &ClassPlay) -> bool {
-    (!state.combat.tactics.ninja_ki_suppressed
-        && state
-            .combat
-            .tactics
-            .ninja_ghost_effect
-            .as_ref()
-            .is_some_and(|effect| {
-                effect.expires > state.scene.encounter.seconds
-                    && effect.mode == NinjaGhostMode::InvisibleStep
-            }))
-        || crate::warlock_skill_invocations::walk_unseen_active(state)
-}
 pub(crate) fn invisible_melee_terms(
     d: &CharacterDraft,
     target: &str,

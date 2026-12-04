@@ -3,43 +3,8 @@
 
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::combat::*;
+pub(crate) use pcgen_engine_core::play_queries::combat::native_class_reductions;
 use std::collections::BTreeSet;
-
-/// Core I class DR is native typed rule data. No equipment, load or alignment
-/// restriction applies to these retained class features.
-pub(crate) fn native_class_reductions(d: &CharacterDraft) -> Vec<PhysicalReduction> {
-    let mut rules = vec![];
-    let barbarian = d.level_in_class("Barbarian");
-    if barbarian >= 7 {
-        rules.push(PhysicalReduction {
-            amount: 1 + (barbarian.min(20) - 7) / 3,
-            bypass: vec![],
-        });
-    }
-    if d.level_in_class("Monk") >= 20 {
-        rules.push(PhysicalReduction {
-            amount: 10,
-            bypass: vec![vec![WeaponTrait::Magic]],
-        });
-    }
-    if d.level_in_class("Spirit Shaman") >= 20 {
-        rules.push(PhysicalReduction {
-            amount: 5,
-            bypass: vec![vec![WeaponTrait::ColdIron]],
-        });
-    }
-    let warlock = d.level_in_class("Warlock");
-    if warlock >= 3 && !d.class_play.combat.tactics.warlock_supernatural_suppressed {
-        rules.push(PhysicalReduction {
-            amount: 1 + crate::warlock_skill_invocations::effective_invocation_level(d)
-                .min(20)
-                .saturating_sub(3)
-                / 4,
-            bypass: vec![vec![WeaponTrait::ColdIron]],
-        });
-    }
-    rules
-}
 
 pub(crate) fn physical_after_dr(
     rules: &[PhysicalReduction],

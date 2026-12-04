@@ -4,6 +4,9 @@ use pcgen_core::ardent::{
     ArdentHistoricalLearning, ArdentLearningLevel, ArdentMantle, ArdentPower,
     ArdentPriorityDecision, MANTLE_LEVELS,
 };
+pub(crate) use pcgen_engine_core::play_queries::ardent::{
+    granted_mantle, granted_mantle_acquisition, mantle_granted,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 fn source_text(source: &str) -> Result<(), String> {
@@ -50,36 +53,6 @@ fn require_mantles(d: &CharacterDraft, level: u32) -> Result<(), String> {
         }
     }
     Ok(())
-}
-
-pub(crate) fn mantle_granted(d: &CharacterDraft, name: &str) -> bool {
-    granted_mantle(d, name).is_some()
-}
-pub(crate) fn granted_mantle<'a>(d: &'a CharacterDraft, name: &str) -> Option<&'a ArdentMantle> {
-    granted_mantle_acquisition(d, name).map(|(_, record)| record)
-}
-pub(crate) fn granted_mantle_acquisition<'a>(
-    d: &'a CharacterDraft,
-    name: &str,
-) -> Option<(u32, &'a ArdentMantle)> {
-    d.ardent_mantles
-        .iter()
-        .find(|(slot, record)| {
-            **slot > 0
-                && MANTLE_LEVELS.get(slot.saturating_sub(1) as usize)
-                    == Some(&record.acquisition_class_level)
-                && d.level_in_class("Ardent") >= record.acquisition_class_level
-                && record.character_level <= d.total_level()
-                && d.ardent_learning
-                    .get(&record.acquisition_class_level)
-                    .is_some_and(|learning| {
-                        learning.class_level == record.acquisition_class_level
-                            && learning.character_level == record.character_level
-                            && learning.character_level >= learning.class_level
-                    })
-                && record.mantle.eq_ignore_ascii_case(name)
-        })
-        .map(|(slot, record)| (*slot, record))
 }
 
 fn primary_at(d: &CharacterDraft, level: u32) -> Result<BTreeSet<String>, String> {

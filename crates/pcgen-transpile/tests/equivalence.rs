@@ -5,7 +5,7 @@
 //! field for field, and the engine produces the same numbers from it, then the
 //! load path no longer needs the translator.
 
-use pcgen_engine::{CharacterDraft, Engine};
+use pcgen_engine_core::{CharacterDraft, Engine};
 use pcgen_import::PcgClassLevel as DraftClassLevel;
 use pcgen_ir::rulepack::CompiledRulePack;
 use pcgen_transpile::{read_pack, write_pack};

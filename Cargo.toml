@@ -5,6 +5,7 @@ members = [
     "crates/pcgen-formula",
     "crates/pcgen-ir",
     "crates/pcgen-import",
+    "crates/pcgen-engine-core",
     "crates/pcgen-engine",
     "crates/pcgen-builder",
     "crates/pcgen-output",
@@ -51,6 +52,13 @@ codegen-units = 16
 strip = "symbols"
 codegen-units = 16
 lto = false
+
+[profile.dist]
+inherits = "release"
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
 
 [workspace.package]
 version = "0.1.0"

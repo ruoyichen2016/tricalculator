@@ -1,19 +1,7 @@
 //! Complete Divine p.17 temporary incorporeal form, independent of base subtypes.
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
 use pcgen_core::class_play::ClassPlay;
-pub(crate) fn active(state: &ClassPlay) -> bool {
-    state.spirit.spirit_forms.last().is_some_and(|form| {
-        form.ended.is_none() && !form.suppressed && form.expires > state.scene.encounter.seconds
-    })
-}
-pub(crate) fn incorporeal(state: &ClassPlay, target: &str) -> bool {
-    target == "self" && active(state)
-        || state.scene.actor_subtypes.get(target).is_some_and(|types| {
-            types
-                .iter()
-                .any(|kind| kind.eq_ignore_ascii_case("incorporeal"))
-        })
-}
+pub(crate) use pcgen_engine_core::play_queries::spirit_form::{active, incorporeal};
 pub(crate) fn materialization_pending(state: &ClassPlay) -> bool {
     state
         .spirit

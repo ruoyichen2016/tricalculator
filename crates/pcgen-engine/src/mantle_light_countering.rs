@@ -342,12 +342,13 @@ impl Engine {
         ) {
             result.facts.push(fact);
         }
+        let seconds = result.state.scene.encounter.seconds;
         result.state.scene.light_dispels.insert(
             counter_casting.clone(),
             LightDispelOutcome {
                 counter_casting: counter_casting.clone(),
                 target_casting: target_casting.into(),
-                seconds: result.state.scene.encounter.seconds,
+                seconds,
                 effective_level,
                 aura_bonus,
                 target_level,

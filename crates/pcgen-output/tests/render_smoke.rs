@@ -1,4 +1,4 @@
-use pcgen_engine::CharacterSnapshot;
+use pcgen_engine_core::CharacterSnapshot;
 use pcgen_output::{
     render_csv, render_html, render_json, render_markdown, render_template_file_snapshot,
     render_template_snapshot, render_text,

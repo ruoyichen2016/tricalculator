@@ -897,9 +897,12 @@ impl Engine {
         if state.arcane.spellbook_ink.events.contains_key(&event) {
             return Err("Inscription reservation already exists".into());
         }
-        state.arcane.spellbook_ink.set_available_value_cp(
-            state.arcane.spellbook_ink.available_value_cp() - u64::from(pages) * 10000,
-        );
+        let remaining_cp =
+            state.arcane.spellbook_ink.available_value_cp() - u64::from(pages) * 10000;
+        state
+            .arcane
+            .spellbook_ink
+            .set_available_value_cp(remaining_cp);
         state.arcane.spellbook_ink.events.insert(
             event,
             pcgen_core::magic::SpellbookInkEvent {

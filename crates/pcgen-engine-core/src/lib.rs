@@ -1,0 +1,39 @@
+//! Deterministic core evaluation engine, build audit, and character snapshot model.
+//!
+//! Separated from encounter/class-action resolvers in `pcgen-engine` so `pcgen-builder`,
+//! `pcgen-cli`, and `pcgen-output` compile against pure character evaluation without
+//! pulling ~100k LOC of encounter actions into their dependency graph.
+
+pub mod error;
+pub use error::{EngineError, EngineResult};
+
+pub mod bab;
+pub mod bonus_feats;
+pub mod bonuses;
+pub mod build;
+pub mod derived;
+pub mod draft;
+pub mod effects;
+pub mod engine;
+pub mod magic;
+pub mod native_overrides;
+pub mod non_vancian;
+pub mod play_queries;
+pub mod pools;
+pub mod progression;
+pub mod snapshot;
+pub mod variables;
+
+pub use bab::{compute_bab, derive_prereq_bab};
+pub use draft::{
+    default_character_type, CharacterDraft, ClassLevelSummary, DraftCompanion, DraftSpell,
+};
+pub use effects::{apply_effects, EffectState};
+pub use engine::{lane_summary, Engine};
+pub use progression::{evaluate_class_formula, ClassProgress};
+pub use snapshot::{
+    alignment_morality, AbilityPoolUsage, BoundVestigeSnapshot, CharacterSnapshot,
+    ClassInteraction, CompanionSnapshot, IncarnumSnapshot, MartialAdeptSnapshot,
+    MartialTrackSnapshot, PactBindingSnapshot, ShadowMagicSnapshot, SpellEffectApplication,
+    TruenamingSnapshot, TurningMode, TurningSnapshot,
+};

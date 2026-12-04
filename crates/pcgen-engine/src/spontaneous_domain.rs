@@ -1,5 +1,6 @@
 //! PHB II p.37: sourced ordinary-preparation conversion.
 use crate::{CharacterDraft, Engine};
+pub(crate) use pcgen_engine_core::play_queries::spontaneous_domain::cleric_alignment_axes;
 pub(crate) struct DomainConversionPayment {
     pub preparation: pcgen_core::class_play::ClericPreparationKinds,
     pub spell_level: u32,
@@ -132,8 +133,8 @@ impl Engine {
             .get(&key)
             .copied()
             .unwrap_or(0);
-        let record = state
-            .divine
+        let divine = &mut *state.divine;
+        let record = divine
             .cleric_preparation_kinds
             .get_mut(&key)
             .ok_or("Record current preparation origins before spending")?;
@@ -156,8 +157,7 @@ impl Engine {
         }
         let newly_classified_domain = domain - record.domain_spent;
         if newly_classified_domain > 0 {
-            let domain_slots = state
-                .divine
+            let domain_slots = divine
                 .cleric_domain_slots_spent
                 .entry(record.level)
                 .or_default();
@@ -673,25 +673,6 @@ impl Engine {
     }
 }
 
-pub(crate) fn cleric_alignment_axes(alignment: &str) -> Result<(i8, i8), String> {
-    let key = alignment
-        .chars()
-        .filter(|c| c.is_ascii_alphabetic())
-        .collect::<String>()
-        .to_ascii_lowercase();
-    match key.as_str() {
-        "lg" | "lawfulgood" => Ok((1, 1)),
-        "ng" | "neutralgood" => Ok((0, 1)),
-        "cg" | "chaoticgood" => Ok((-1, 1)),
-        "ln" | "lawfulneutral" => Ok((1, 0)),
-        "n" | "tn" | "neutral" | "trueneutral" => Ok((0, 0)),
-        "cn" | "chaoticneutral" => Ok((-1, 0)),
-        "le" | "lawfulevil" => Ok((1, -1)),
-        "ne" | "neutralevil" => Ok((0, -1)),
-        "ce" | "chaoticevil" => Ok((-1, -1)),
-        _ => Err("Cleric alignment restriction requires an actual recognized alignment".into()),
-    }
-}
 impl Engine {
     pub(crate) fn require_cleric_spell_alignment(
         &self,
@@ -821,77 +802,7 @@ impl Engine {
     }
 }
 
-impl Engine {
-    /// Original polarity identity; it does not restore an ACF's surrendered conversion.
-    pub fn cleric_conversion_cure(&self, d: &CharacterDraft) -> Result<Option<bool>, String> {
-        crate::cleric_faith::require(d)?;
-        if d.level_in_class("Cleric") == 0 {
-            return Ok(None);
-        }
-        let (_, morality) = cleric_alignment_axes(&d.alignment)?;
-        let fixed = if morality != 0 {
-            Some(morality > 0)
-        } else if let Some(deity) = d.deity.as_deref() {
-            self.pack()
-                .deities
-                .values()
-                .find(|entry| {
-                    entry.id.eq_ignore_ascii_case(deity) || entry.name.eq_ignore_ascii_case(deity)
-                })
-                .and_then(|entry| entry.alignment.as_deref())
-                .map(cleric_alignment_axes)
-                .transpose()?
-                .and_then(|(_, morality)| {
-                    if morality == 0 {
-                        None
-                    } else {
-                        Some(morality > 0)
-                    }
-                })
-        } else {
-            None
-        };
-        if let Some(record) = &d.class_play.divine.cleric_polarity {
-            if record.source.trim().is_empty()
-                || record.source.len() > 1000
-                || record.deity != d.deity
-                || cleric_alignment_axes(&record.alignment)? != cleric_alignment_axes(&d.alignment)?
-            {
-                return Err("Permanent Cleric polarity needs its original valid source and unchanged alignment/deity context; changed context requires a separate lifecycle".into());
-            }
-            if fixed.is_some_and(|cure| cure != record.cure) {
-                return Err(
-                    "Permanent Cleric polarity conflicts with current mandatory alignment polarity"
-                        .into(),
-                );
-            }
-            return Ok(Some(record.cure));
-        }
-        if let Some(choice) = d
-            .class_play
-            .divine
-            .spontaneous_domain_casting
-            .as_ref()
-            .filter(|choice| choice.original_cure.is_some())
-        {
-            if choice
-                .polarity_source
-                .as_deref()
-                .is_none_or(|source| source.trim().is_empty() || source.len() > 1000)
-            {
-                return Err("Original ACF polarity requires its actual bounded source".into());
-            }
-            let cure = choice
-                .original_cure
-                .ok_or("Original ACF polarity unavailable")?;
-            if fixed.is_some_and(|fixed| fixed != cure) {
-                return Err("Original ACF polarity conflicts with current mandatory Cleric/deity polarity; reconcile the actual change before using alternative preparations".into());
-            }
-            return Ok(Some(cure));
-        }
-        Ok(fixed)
-    }
-}
+impl Engine {}
 
 impl Engine {
     fn ordinary_cleric_conversion_preparation(

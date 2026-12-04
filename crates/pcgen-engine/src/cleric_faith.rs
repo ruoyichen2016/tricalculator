@@ -1,19 +1,8 @@
 //! PHB/SRD Ex-Clerics: source-resolved loss and atonement history.
 use crate::{CharacterDraft, Engine};
-pub(crate) fn active(d: &CharacterDraft) -> bool {
-    d.class_play
-        .divine
-        .cleric_faith_events
-        .last()
-        .is_none_or(|event| event.restored)
-}
-pub(crate) fn require(d: &CharacterDraft) -> Result<(), String> {
-    if active(d) {
-        Ok(())
-    } else {
-        Err("Ex-Cleric spellcasting and domain preparation remain unavailable until actual atonement is recorded".into())
-    }
-}
+pub(crate) use pcgen_engine_core::play_queries::cleric_faith::{
+    active, domain_available, independent_domain_grant, require,
+};
 impl Engine {
     pub fn record_cleric_faith_event(
         &self,
@@ -73,38 +62,4 @@ impl Engine {
         }
         Ok(())
     }
-}
-
-pub(crate) fn independent_domain_grant(
-    pack: &pcgen_core::CompiledRulePack,
-    d: &CharacterDraft,
-    domain: &str,
-) -> bool {
-    d.advancement
-        .iter()
-        .flat_map(|frame| frame.lanes.iter())
-        .any(|lane| {
-            !lane.class_id.eq_ignore_ascii_case("Cleric")
-                && lane
-                    .domains
-                    .iter()
-                    .any(|name| name.eq_ignore_ascii_case(domain))
-        })
-        || crate::engine::effective_class_levels(pack, d)
-            .iter()
-            .filter(|level| !level.class_id.eq_ignore_ascii_case("Cleric"))
-            .any(|level| {
-                crate::magic::class_magic(pack, &level.class_id).is_some_and(|magic| {
-                    magic.domains.iter().any(|grant| {
-                        grant.domain.eq_ignore_ascii_case(domain) && level.level >= grant.level
-                    })
-                })
-            })
-}
-pub(crate) fn domain_available(
-    pack: &pcgen_core::CompiledRulePack,
-    d: &CharacterDraft,
-    domain: &str,
-) -> bool {
-    active(d) || independent_domain_grant(pack, d, domain)
 }

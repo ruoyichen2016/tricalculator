@@ -1,5 +1,6 @@
 //! Native core Bard rules; requests contain rule facts, not imported tag syntax.
 use crate::{CharacterDraft, Engine};
+pub(crate) use pcgen_engine_core::play_queries::bard::fascinate_participants_eligible;
 use serde::{Deserialize, Serialize};
 pub(crate) fn performer_incapacitated(state: &pcgen_core::class_play::ClassPlay) -> bool {
     state
@@ -602,39 +603,6 @@ pub(crate) fn refresh_performances(state: &mut pcgen_core::class_play::ClassPlay
     if !concentrating(state) {
         state.bard.performance_injuries.clear();
     }
-}
-
-pub(crate) fn fascinate_participants_eligible(
-    state: &pcgen_core::class_play::ClassPlay,
-    target: &str,
-) -> bool {
-    crate::monk_actions::require_same_plane(state, "self", target).is_ok()
-        && !crate::combat::condition(state, "self", "unconscious")
-        && !crate::combat::condition(state, target, "unconscious")
-        && state
-            .scene
-            .actors
-            .get("self")
-            .zip(state.scene.actors.get(target))
-            .is_some_and(|(bard, listener)| {
-                target != "self"
-                    && !bard.dead
-                    && !bard.unconscious
-                    && !listener.dead
-                    && !listener.unconscious
-                    && crate::targeting::distance(bard, listener) <= 90
-                    && listener.path == pcgen_core::class_play::TargetPath::Clear
-            })
-        && !["deaf", "deafened"]
-            .iter()
-            .any(|name| crate::combat::condition(state, target, name))
-        && !crate::combat::condition(state, target, "blinded")
-        && !crate::combat::condition(state, "self", "blinded")
-        && !crate::combat::immune(
-            state,
-            target,
-            pcgen_core::class_play::BodyImmunity::MindAffecting,
-        )
 }
 
 fn competence_participants_eligible(

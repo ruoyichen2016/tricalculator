@@ -432,7 +432,7 @@ name = "pcgen-builder"
 version = "0.1.0"
 dependencies = [
  "pcgen-core",
- "pcgen-engine",
+ "pcgen-engine-core",
  "pcgen-import",
  "serde",
  "serde_json",
@@ -448,7 +448,7 @@ dependencies = [
  "libc",
  "pcgen-builder",
  "pcgen-core",
- "pcgen-engine",
+ "pcgen-engine-core",
  "pcgen-import",
  "pcgen-output",
  "pcgen-transpile",
@@ -469,8 +469,22 @@ name = "pcgen-engine"
 version = "0.1.0"
 dependencies = [
  "pcgen-core",
+ "pcgen-engine-core",
  "pcgen-formula",
  "pcgen-import",
+ "pcgen-ir",
+ "pcgen-test-support",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "pcgen-engine-core"
+version = "0.1.0"
+dependencies = [
+ "pcgen-core",
+ "pcgen-formula",
  "pcgen-ir",
  "pcgen-test-support",
  "serde",
@@ -521,7 +535,7 @@ name = "pcgen-output"
 version = "0.1.0"
 dependencies = [
  "pcgen-core",
- "pcgen-engine",
+ "pcgen-engine-core",
  "serde_json",
 ]
 
@@ -531,6 +545,7 @@ version = "0.1.0"
 dependencies = [
  "pcgen-core",
  "pcgen-engine",
+ "pcgen-engine-core",
  "pcgen-import",
  "pcgen-ir",
 ]
@@ -540,7 +555,7 @@ name = "pcgen-transpile"
 version = "0.1.0"
 dependencies = [
  "pcgen-core",
- "pcgen-engine",
+ "pcgen-engine-core",
  "pcgen-import",
  "pcgen-ir",
  "serde",

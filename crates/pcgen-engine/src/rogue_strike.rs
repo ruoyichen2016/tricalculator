@@ -4,79 +4,10 @@ use pcgen_core::{
     class_play::{BodyImmunity, ClassPlay, TargetPath},
     tactics::RogueSneakAttack,
 };
-pub(crate) fn native_sneak_dice(d: &CharacterDraft) -> u32 {
-    let rogue = d.level_in_class("Rogue");
-    (if rogue == 0 {
-        0
-    } else {
-        1 + (rogue.min(20) - 1) / 2
-    }) + crate::spellthief::sneak_attack_dice(d)
-        + extra_sneak_dice(&d.class_play)
-        + if crate::psionic_focus::focused(&d.class_play) {
-            lurk_sneak_dice(d)
-        } else {
-            0
-        }
-}
-pub(crate) fn extra_sneak_dice(state: &ClassPlay) -> u32 {
-    state
-        .psionics
-        .lurk_extra_sneak
-        .as_ref()
-        .filter(|augment| {
-            augment.expires > state.scene.encounter.seconds
-                && augment.activated_turn.is_none_or(|turn| {
-                    state
-                        .combat
-                        .tactics
-                        .reactive_actions
-                        .as_ref()
-                        .is_some_and(|ledger| ledger.turn == turn)
-                })
-        })
-        .map_or(0, |augment| augment.dice)
-}
-fn lurk_sneak_dice(d: &CharacterDraft) -> u32 {
-    match d.level_in_class("Lurk") {
-        0..=1 => 0,
-        2..=6 => 1,
-        7..=11 => 2,
-        12..=16 => 3,
-        _ => 4,
-    }
-}
-pub(crate) fn lurk_learning_errors(d: &CharacterDraft) -> Vec<String> {
-    let mut errors = Vec::new();
-    let mut names = std::collections::BTreeSet::new();
-    for (slot, record) in &d.class_play.psionics.lurk_powers {
-        let frame = d.advancement.iter().find(|frame| {
-            frame
-                .lanes
-                .iter()
-                .any(|lane| lane.class_id.eq_ignore_ascii_case("Lurk") && lane.class_level == *slot)
-        });
-        let valid = *slot > 0
-            && *slot <= 20
-            && record.class_level == *slot
-            && pcgen_core::lurk::power_level(&record.power) == Some(record.power_level)
-            && record.power_level <= pcgen_core::lurk::maximum_power_level(*slot)
-            && (1..=1000).contains(&record.intelligence)
-            && record.intelligence >= 10 + record.power_level as i32
-            && !record.source.trim().is_empty()
-            && record.source.len() <= 1000
-            && frame.is_some_and(|frame| frame.character_level == record.character_level);
-        if !valid {
-            errors.push(format!("Lurk power acquisition at class level {slot} lacks valid list, Intelligence, source or advancement-frame evidence"));
-        }
-        if !names.insert(record.power.trim().to_ascii_lowercase()) {
-            errors.push(format!(
-                "Lurk power {} is selected more than once",
-                record.power
-            ));
-        }
-    }
-    errors
-}
+use pcgen_engine_core::play_queries::rogue_strike::lurk_sneak_dice;
+pub(crate) use pcgen_engine_core::play_queries::rogue_strike::{
+    extra_sneak_dice, lurk_learning_errors, native_sneak_dice,
+};
 pub(crate) fn require_supported_lurk_delivery(d: &CharacterDraft) -> Result<(), String> {
     if crate::lurk_drain::stygian_active(&d.class_play)
         || crate::lurk_drain::active(&d.class_play)

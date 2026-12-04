@@ -4,7 +4,7 @@ use crate::point_buy;
 use crate::BuilderError;
 use pcgen_core::CompiledRulePack;
 use pcgen_core::{AdvancementFrame, AdvancementLane, LaneId};
-use pcgen_engine::{CharacterDraft, DraftSpell};
+use pcgen_engine_core::{CharacterDraft, DraftSpell};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -128,8 +128,8 @@ pub struct LevelUpRequest {
 /// Build a `CharacterDraft` from a creation request, validating against the
 /// compiled rule pack.
 ///
-/// Prefer [`create_draft_with_engine`] when an [`pcgen_engine::Engine`] (or
-/// shared `Arc<CompiledRulePack>` via [`pcgen_engine::Engine::from_arc`]) is
+/// Prefer [`create_draft_with_engine`] when an [`pcgen_engine_core::Engine`] (or
+/// shared `Arc<CompiledRulePack>` via [`pcgen_engine_core::Engine::from_arc`]) is
 /// already available so skill-budget validation avoids cloning the rule pack.
 pub fn create_draft(
     pack: &CompiledRulePack,
@@ -139,10 +139,10 @@ pub fn create_draft(
 }
 
 /// Build a `CharacterDraft` from a creation request using an existing
-/// [`pcgen_engine::Engine`], reusing its shared `Arc<CompiledRulePack>` and
+/// [`pcgen_engine_core::Engine`], reusing its shared `Arc<CompiledRulePack>` and
 /// cached effect index without cloning the rule pack.
 pub fn create_draft_with_engine(
-    engine: &pcgen_engine::Engine,
+    engine: &pcgen_engine_core::Engine,
     request: &CreateRequest,
 ) -> Result<CharacterDraft, BuilderError> {
     create_draft_impl(engine.pack(), Some(engine), request)
@@ -150,7 +150,7 @@ pub fn create_draft_with_engine(
 
 fn create_draft_impl(
     pack: &CompiledRulePack,
-    engine: Option<&pcgen_engine::Engine>,
+    engine: Option<&pcgen_engine_core::Engine>,
     request: &CreateRequest,
 ) -> Result<CharacterDraft, BuilderError> {
     let race_id = canonical_race(pack, &request.race)
@@ -349,7 +349,7 @@ fn create_draft_impl(
         advancement: advancement.clone(),
         ..Default::default()
     };
-    let class_skill_names = pcgen_engine::effects::class_skill_names(pack, &skill_context);
+    let class_skill_names = pcgen_engine_core::effects::class_skill_names(pack, &skill_context);
     let is_class_skill = |skill: &str| class_skill_names.contains(&skill.to_ascii_lowercase());
 
     let mut spent_skill_points = 0.0_f64;
@@ -417,7 +417,7 @@ fn create_draft_impl(
         let eval_engine = match engine {
             Some(engine) => engine,
             None => {
-                owned_engine = pcgen_engine::Engine::new(pack.clone());
+                owned_engine = pcgen_engine_core::Engine::new(pack.clone());
                 &owned_engine
             }
         };
@@ -1084,7 +1084,7 @@ mod tests {
         assert_eq!(preview.total_level(), 2);
         assert_eq!(preview.advancement.len(), 2);
         assert_eq!(preview.advancement[1].lanes[0].class_level, 2);
-        let engine = pcgen_engine::Engine::new(pack);
+        let engine = pcgen_engine_core::Engine::new(pack);
         assert_eq!(
             engine.evaluate(&preview).hit_points,
             engine.evaluate(&draft).hit_points + 6
@@ -1835,7 +1835,7 @@ mod tests {
     #[test]
     fn create_draft_with_engine_matches_create_draft_and_enforces_skill_budget() {
         let shared = std::sync::Arc::new(sample_pack());
-        let engine = pcgen_engine::Engine::from_arc(std::sync::Arc::clone(&shared));
+        let engine = pcgen_engine_core::Engine::from_arc(std::sync::Arc::clone(&shared));
         engine.warm_index();
 
         let valid = CreateRequest {

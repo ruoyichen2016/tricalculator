@@ -183,10 +183,8 @@ impl Engine {
         if event.spell.eq_ignore_ascii_case("Shield") {
             event.bound_target = Some(actor_id.into());
         }
-        state.scene.casting_planes.insert(
-            key.clone(),
-            crate::monk_actions::actor_plane(state, actor_id),
-        );
+        let plane = crate::monk_actions::actor_plane(state, actor_id);
+        state.scene.casting_planes.insert(key.clone(), plane);
         Ok(key)
     }
 

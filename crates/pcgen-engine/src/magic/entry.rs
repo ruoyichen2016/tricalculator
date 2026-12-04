@@ -1,5 +1,5 @@
+use super::casting_levels;
 use super::preview::CastResolution;
-use super::progression::casting_levels;
 use crate::{CharacterDraft, EffectState, Engine, EngineError, EngineResult};
 use pcgen_core::magic::CastRequest;
 use serde::Serialize;

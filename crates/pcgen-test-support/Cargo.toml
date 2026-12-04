@@ -9,12 +9,14 @@ description = "Internal feature-gated test fixtures and helpers shared across wo
 [features]
 default = []
 import = ["dep:pcgen-import"]
-engine = ["import", "dep:pcgen-engine"]
+engine-core = ["import", "dep:pcgen-engine-core"]
+engine = ["engine-core", "dep:pcgen-engine"]
 
 [dependencies]
 pcgen-core = { path = "../pcgen-core" }
 pcgen-ir = { path = "../pcgen-ir" }
 pcgen-import = { path = "../pcgen-import", optional = true }
+pcgen-engine-core = { path = "../pcgen-engine-core", optional = true }
 pcgen-engine = { path = "../pcgen-engine", optional = true }
 
 [lints]
