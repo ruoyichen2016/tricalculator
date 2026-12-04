@@ -53,6 +53,16 @@ pub(super) fn derive_undead_immunity(def: &SpellDefinition) -> Option<bool> {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct SpellEffectRecord<'a> {
+    pub spell: &'a str,
+    pub cl: i32,
+    pub dc: i32,
+    pub damage: Option<&'a crate::class_actions::DamageResolution>,
+    pub use_feats: bool,
+    pub metamagic: &'a [SpellRule],
+}
+
 impl Engine {
     /// Conditional class bonuses are not part of the unconditional save totals.
     /// Resolve the school from the spell catalog, not from a caller's verdict.
@@ -169,8 +179,18 @@ impl Engine {
             .spirit_shaman_target_eligibility(&aura_context, actor_id, None)
             .ok();
         let caster_incorporeal = Some(crate::spirit_form::incorporeal(state, actor_id));
-        let key =
-            self.record_spell_effect(d, state, spell, caster_level, save_dc, None, false, &[])?;
+        let key = self.record_spell_effect(
+            d,
+            state,
+            SpellEffectRecord {
+                spell,
+                cl: caster_level,
+                dc: save_dc,
+                damage: None,
+                use_feats: false,
+                metamagic: &[],
+            },
+        )?;
         let event = state
             .scene
             .cast_effects
@@ -188,18 +208,20 @@ impl Engine {
         Ok(key)
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub fn record_spell_effect(
         &self,
         d: &CharacterDraft,
         state: &mut ClassPlay,
-        spell: &str,
-        cl: i32,
-        dc: i32,
-        damage: Option<&crate::class_actions::DamageResolution>,
-        use_feats: bool,
-        metamagic: &[SpellRule],
+        record: SpellEffectRecord<'_>,
     ) -> Result<String, String> {
+        let SpellEffectRecord {
+            spell,
+            cl,
+            dc,
+            damage,
+            use_feats,
+            metamagic,
+        } = record;
         let def = self
             .pack()
             .spells

@@ -1,9 +1,10 @@
 use crate::{assert_wave_entities_unique_and_cited, character, engine};
 use pcgen_core::{AdvancementFrame, DraftSpell};
+use pcgen_engine_cases::EngineCasesExt;
 
 #[test]
 fn wave4_entry_choices_and_subsystem_tracks_are_bounded() {
-    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    use pcgen_engine_cases::minmax_cases::MinMaxBuildCase;
     let e = engine();
     let c = MinMaxBuildCase::load("planar-shepherd").unwrap();
     let d = c.character(20);
@@ -67,7 +68,7 @@ fn wave4_entry_choices_and_subsystem_tracks_are_bounded() {
 fn wave5_build_values_and_casting_tracks() {
     let e = engine();
     {
-        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("dweomerkeeper-cheater")
+        let d = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("dweomerkeeper-cheater")
             .unwrap()
             .character(20);
         let snap = e.evaluate(&d);
@@ -97,7 +98,7 @@ fn wave5_build_values_and_casting_tracks() {
         assert_eq!(snap.caster_levels.get("Cleric").copied(), Some(20));
     }
     {
-        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("spelldancer-persister")
+        let d = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("spelldancer-persister")
             .unwrap()
             .character(20);
         let snap = e.evaluate(&d);
@@ -118,7 +119,7 @@ fn wave5_build_values_and_casting_tracks() {
         assert_eq!(snap.caster_levels.get("Wizard").copied(), Some(20));
     }
     {
-        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("ordained-holy-warrior")
+        let d = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("ordained-holy-warrior")
             .unwrap()
             .character(20);
         let snap = e.evaluate(&d);
@@ -151,7 +152,7 @@ fn wave5_build_values_and_casting_tracks() {
         assert_eq!(snap.caster_levels.get("Cleric").copied(), Some(19));
     }
     {
-        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("halruaan-circle-archmage")
+        let d = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("halruaan-circle-archmage")
             .unwrap()
             .character(20);
         let snap = e.evaluate(&d);
@@ -174,7 +175,7 @@ fn wave5_build_values_and_casting_tracks() {
         assert_eq!(snap.caster_levels.get("Wizard").copied(), Some(20));
     }
     {
-        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("thrallherd-overlord")
+        let d = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("thrallherd-overlord")
             .unwrap()
             .character(20);
         let snap = e.evaluate(&d);
@@ -199,7 +200,7 @@ fn wave5_build_values_and_casting_tracks() {
         assert_eq!(snap.manifester_levels.get("Psion").copied(), Some(20));
     }
     {
-        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("diplomancer-aura-king")
+        let d = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("diplomancer-aura-king")
             .unwrap()
             .character(20);
         let snap = e.evaluate(&d);
@@ -380,7 +381,8 @@ fn wave5_advancement_and_entry_boundaries() {
             );
         }
     }
-    let c = pcgen_engine::minmax_cases::MinMaxBuildCase::load("halruaan-circle-archmage").unwrap();
+    let c = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("halruaan-circle-archmage")
+        .unwrap();
     let early = c.character(5);
     let snap = e.evaluate(&early);
     assert!(
@@ -399,7 +401,7 @@ fn wave5_advancement_and_entry_boundaries() {
         ("ordained-holy-warrior", "Cleric", 8),
         ("halruaan-circle-archmage", "Wizard", 9),
     ] {
-        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load(id)
+        let d = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load(id)
             .unwrap()
             .character(20);
         assert!(
@@ -797,7 +799,7 @@ fn wave6_sources_prerequisites_and_boundaries() {
         );
     }
     let case =
-        pcgen_engine::minmax_cases::MinMaxBuildCase::load("uncanny-legacy-hellfire").unwrap();
+        pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("uncanny-legacy-hellfire").unwrap();
     let d = case.character(20);
     let history = d.build_history.as_ref().unwrap();
     let before = d.build_at(7, history.events.len()).unwrap();
@@ -1074,8 +1076,8 @@ fn wave7_feature_thresholds_and_casting_schedules() {
 fn wave7_entry_boundaries_and_music_progression_are_explicit() {
     use pcgen_core::build::DecisionStatus;
     let e = engine();
-    let case =
-        pcgen_engine::minmax_cases::MinMaxBuildCase::load("shadow-pouncer-shadowlord").unwrap();
+    let case = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("shadow-pouncer-shadowlord")
+        .unwrap();
     let d = case.character(20);
     let strict = e.audit_sequence(&d, &case.feats);
     assert!(strict

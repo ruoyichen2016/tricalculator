@@ -1,0 +1,749 @@
+//! PHB/SRD Combat Casting applies to defensive spell/SLA activation checks.
+use crate::{CharacterDraft, Engine};
+pub(crate) fn grappled(state: &pcgen_core::class_play::ClassPlay) -> bool {
+    ["grappling", "grappled", "pinned"]
+        .iter()
+        .any(|condition| crate::combat::condition(state, "self", condition))
+}
+pub(crate) fn end_detection_concentration(state: &mut pcgen_core::class_play::ClassPlay) -> bool {
+    let magic = if crate::spirit_detection::detection_is_guided(state, "detect_magic") {
+        false
+    } else {
+        state
+            .combat
+            .tactics
+            .spellthief_detect_magic
+            .take()
+            .is_some()
+    };
+    let evil = if crate::spirit_detection::detection_is_guided(state, "detect_evil") {
+        false
+    } else {
+        state.combat.tactics.paladin_evil_detection.take().is_some()
+    };
+    let spirits = if state
+        .spirit
+        .spirit_detection
+        .as_ref()
+        .is_some_and(|session| session.guide_source.is_some())
+    {
+        false
+    } else {
+        state.spirit.spirit_detection.take().is_some()
+    };
+    magic || evil || spirits
+}
+pub(crate) fn refresh_detections(state: &mut pcgen_core::class_play::ClassPlay) {
+    crate::spirit_detection::refresh_guide_suppression(state);
+    let incapable = state
+        .scene
+        .actors
+        .get("self")
+        .is_none_or(|actor| actor.dead || actor.unconscious)
+        || [
+            "unconscious",
+            "sleeping",
+            "asleep",
+            "stunned",
+            "dazed",
+            "fascinated",
+            "nauseated",
+        ]
+        .iter()
+        .any(|condition| crate::combat::condition(state, "self", condition))
+        || state.scene.encounter.rage.is_some();
+    if incapable {
+        end_detection_concentration(state);
+        if state
+            .spirit
+            .spirit_detection
+            .as_ref()
+            .is_some_and(|session| session.expires <= state.scene.encounter.seconds)
+        {
+            state.spirit.spirit_detection = None;
+        }
+        if state
+            .combat
+            .tactics
+            .spellthief_detect_magic
+            .as_ref()
+            .is_some_and(|session| session.expires <= state.scene.encounter.seconds)
+        {
+            state.combat.tactics.spellthief_detect_magic = None;
+        }
+        if state
+            .combat
+            .tactics
+            .paladin_evil_detection
+            .as_ref()
+            .is_some_and(|session| session.expires <= state.scene.encounter.seconds)
+        {
+            state.combat.tactics.paladin_evil_detection = None;
+        }
+        return;
+    }
+    let now = state.scene.encounter.seconds;
+    if state
+        .combat
+        .tactics
+        .spellthief_detect_magic
+        .as_ref()
+        .is_some_and(|session| {
+            session.expires <= now
+                || session.guide_source.is_none() && session.concentration_until < now
+        })
+    {
+        state.combat.tactics.spellthief_detect_magic = None;
+    }
+    if state
+        .combat
+        .tactics
+        .paladin_evil_detection
+        .as_ref()
+        .is_some_and(|session| {
+            session.expires <= now
+                || session.guide_source.is_none() && session.concentration_until < now
+        })
+    {
+        state.combat.tactics.paladin_evil_detection = None;
+    }
+    if state
+        .spirit
+        .spirit_detection
+        .as_ref()
+        .is_some_and(|session| {
+            session.expires <= now
+                || session.guide_source.is_none() && session.concentration_until < now
+        })
+    {
+        state.spirit.spirit_detection = None;
+    }
+}
+pub(crate) fn default_sla_caster_level(d: &CharacterDraft) -> Result<i32, String> {
+    let actual = d
+        .class_play
+        .scene
+        .encounter
+        .combat
+        .get("self")
+        .ok_or("Register actual self Hit Dice before using a SLA with no designated caster level")?
+        .hit_dice;
+    if actual == 0 || actual < d.total_level() {
+        return Err("Self Hit Dice are missing or stale below current character levels; include actual racial HD, but not level adjustment or temporary effective-HD bonuses".into());
+    }
+    let base = i32::try_from(actual)
+        .map_err(|_| "SLA Hit Dice overflow")?
+        .checked_sub(crate::necromancy::negative_levels(&d.class_play, "self").max(0))
+        .ok_or("SLA negative-level overflow")?;
+    if base <= 0 {
+        return Err("Negative levels leave no positive caster level for this SLA".into());
+    }
+    crate::spellthief::hampered_caster_level(&d.class_play, "self", base)
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ConcentrationRoll<'a> {
+    pub(crate) die: u32,
+    pub(crate) event: &'a str,
+    pub(crate) source: &'a str,
+    pub(crate) combat_casting: bool,
+}
+
+struct EnvironmentChecksRequest<'a> {
+    level: u32,
+    checks: &'a [pcgen_core::spelltheft::SpellLikeEnvironmentCheck],
+    activation: bool,
+}
+
+impl Engine {
+    pub(crate) fn resolve_sla_environment_checks(
+        &self,
+        d: &CharacterDraft,
+        state: &mut pcgen_core::class_play::ClassPlay,
+        level: u32,
+        checks: &[pcgen_core::spelltheft::SpellLikeEnvironmentCheck],
+        facts: &mut Vec<String>,
+    ) -> Result<bool, String> {
+        self.resolve_concentration_environment_checks(
+            d,
+            state,
+            EnvironmentChecksRequest {
+                level,
+                checks,
+                activation: true,
+            },
+            facts,
+        )
+    }
+    pub(crate) fn resolve_ongoing_environment_checks(
+        &self,
+        d: &CharacterDraft,
+        state: &mut pcgen_core::class_play::ClassPlay,
+        level: u32,
+        checks: &[pcgen_core::spelltheft::SpellLikeEnvironmentCheck],
+        facts: &mut Vec<String>,
+    ) -> Result<bool, String> {
+        self.resolve_concentration_environment_checks(
+            d,
+            state,
+            EnvironmentChecksRequest {
+                level,
+                checks,
+                activation: false,
+            },
+            facts,
+        )
+    }
+    fn resolve_concentration_environment_checks(
+        &self,
+        d: &CharacterDraft,
+        state: &mut pcgen_core::class_play::ClassPlay,
+        req: EnvironmentChecksRequest<'_>,
+        facts: &mut Vec<String>,
+    ) -> Result<bool, String> {
+        let EnvironmentChecksRequest {
+            level,
+            checks,
+            activation,
+        } = req;
+        use pcgen_core::tactics::DetectionEnvironment::*;
+        if checks.len() > 20 {
+            return Err("Supply at most 20 actual environmental distractions".into());
+        }
+        let entangled = crate::combat::condition(&d.class_play, "self", "entangled");
+        if entangled && !checks.iter().any(|check| matches!(check.kind, Entangled)) {
+            return Err(
+                "The entangled caster requires an actual environmental Concentration check".into(),
+            );
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        let mut passed = true;
+        for (index, check) in checks.iter().enumerate() {
+            if !check.actual_during_activation
+                || check.source.trim().is_empty()
+                || check.source.len() > 1000
+                || !(1..=20).contains(&check.die)
+                || !seen.insert(format!("{:?}:{}", check.kind, check.source.trim()))
+            {
+                return Err("Supply distinct actual distractions with source evidence and Concentration d20s".into());
+            }
+            if !matches!(check.kind, NondamagingSpell) && check.spell.is_some() {
+                return Err("Spell-caused distractions require the source spell DC path".into());
+            }
+            if matches!(check.kind, Entangled) && !seen.insert("condition:entangled".into()) {
+                return Err("The current entangled condition requires one activation check, not repeated checks under different source descriptions".into());
+            }
+            let base: i64 = match check.kind {
+                VigorousMotion | WindDrivenDebris => 10,
+                ViolentMotion => 15,
+                ExtraordinaryMotion => 20,
+                BlindingWindRain => 5,
+                Entangled => {
+                    if !entangled {
+                        return Err("No current native entangled condition".into());
+                    }
+                    15
+                }
+                NondamagingSpell => {
+                    let event = check
+                        .spell
+                        .as_ref()
+                        .ok_or("Select the distracting casting and resolution round")?;
+                    if !seen.insert(format!("spell:{}:{}", event.casting, event.round)) {
+                        return Err("Duplicate source-spell distraction in this activation".into());
+                    }
+                    let source = d
+                        .class_play
+                        .scene
+                        .cast_effects
+                        .get(&event.casting)
+                        .ok_or("Unknown distracting spell")?;
+                    let key = format!("{}:self", event.round);
+                    let outcome = source
+                        .resolved
+                        .get(&key)
+                        .ok_or("Resolve the source spell on self first")?;
+                    let when = d
+                        .class_play
+                        .scene
+                        .spell_defense_times
+                        .get(&event.casting)
+                        .and_then(|events| events.get(&key))
+                        .copied();
+                    if source.hit_point_damage != Some(false)
+                        || outcome.resisted
+                        || outcome.effect != "full"
+                        || when != Some(d.class_play.scene.encounter.seconds)
+                    {
+                        return Err("Require a current resolved nondamaging spell that actually affected self; resisted, negated, damaging or untimed outcomes do not qualify".into());
+                    }
+                    facts.push(format!("Distraction source {} round {}: frozen save DC {}; source effects and costs are not replayed.",event.casting,event.round,source.save_dc));
+                    i64::from(source.save_dc)
+                }
+            };
+            // Specific Casting Spells entanglement paragraph, applied through
+            // the SLA equivalent-spell rule; general maintenance stays separate.
+            let dc = if activation && matches!(check.kind, Entangled) {
+                15
+            } else {
+                base.checked_add(i64::from(level))
+                    .ok_or("Distraction DC overflow")?
+            };
+            let total = self.actual_concentration_total(
+                d,
+                state,
+                crate::concentration::ConcentrationRoll {
+                    die: check.die,
+                    event: &format!("sla-environment:{}:{index}", d.class_play.revision),
+                    source: &check.source,
+                    combat_casting: false,
+                },
+                facts,
+            )?;
+            let success = total >= dc;
+            passed &= success;
+            if matches!(check.kind, Entangled) {
+                facts.push(if activation {"SLA activation entanglement DC 15: specific casting paragraph applied through equivalent-spell behavior.".into()} else {format!("Ongoing concentration entanglement: table DC 15 + equivalent spell level {level}.")});
+            }
+            facts.push(format!("SLA environmental distraction {:?}: Concentration {total} vs DC {dc}; passed {success}. No Combat Casting bonus or extra action. Source: {}",check.kind,check.source));
+        }
+        Ok(passed)
+    }
+    /// Already-resolved injuries occurring during this actual SLA activation.
+    /// No damage is replayed, and native/weapon aliases identify one injury.
+    pub(crate) fn resolve_sla_activation_injuries(
+        &self,
+        d: &CharacterDraft,
+        state: &mut pcgen_core::class_play::ClassPlay,
+        spell_level: u32,
+        injuries: &[pcgen_core::spelltheft::SpellLikeActivationInjury],
+        facts: &mut Vec<String>,
+    ) -> Result<bool, String> {
+        if injuries.len() > 100 {
+            return Err("Supply at most 100 distinct actual activation injuries".into());
+        }
+        let now = d.class_play.scene.encounter.seconds;
+        let mut seen = std::collections::BTreeSet::new();
+        let mut passed = true;
+        for injury in injuries {
+            if !(1..=20).contains(&injury.die) {
+                return Err("Supply an activation injury Concentration d20 from 1 to 20".into());
+            }
+            let (damage, continuous, identity) = if let Some(index) =
+                injury.hit_id.strip_prefix("damage:")
+            {
+                if d.class_play
+                    .combat
+                    .tactics
+                    .incoming_weapon_hits
+                    .contains_key(&injury.hit_id)
+                {
+                    return Err("Ambiguous weapon/native damage identity; reconcile it before Concentration".into());
+                }
+                let index = index
+                    .parse::<usize>()
+                    .map_err(|_| "Invalid native damage event identity")?;
+                let event = d
+                    .class_play
+                    .combat
+                    .native_damage_events
+                    .get(index)
+                    .ok_or("Unknown native damage event")?;
+                if event.target != "self" || event.seconds != now || event.damage <= 0 {
+                    return Err(
+                        "Select actual current positive damage to the activating caster".into(),
+                    );
+                }
+                (
+                    event.damage,
+                    event.continuous,
+                    event
+                        .source_hit
+                        .as_ref()
+                        .map(|hit| format!("weapon:{hit}"))
+                        .unwrap_or_else(|| format!("damage:{index}")),
+                )
+            } else {
+                let hit = d
+                    .class_play
+                    .combat
+                    .tactics
+                    .incoming_weapon_hits
+                    .get(&injury.hit_id)
+                    .ok_or("Resolve the actual interrupting hit first")?;
+                let damage = hit
+                    .resolved_damage
+                    .filter(|damage| *damage > 0)
+                    .ok_or("The activation injury requires actual positive resolved damage")?;
+                if hit.target != "self" || hit.cancelled || hit.resolved_at != Some(now) {
+                    return Err("Select a current resolved hit on the activating caster".into());
+                }
+                (damage, false, format!("weapon:{}", injury.hit_id))
+            };
+            if !seen.insert(identity) {
+                return Err(
+                    "The same injury cannot be checked twice through damage/weapon aliases".into(),
+                );
+            }
+            let total = self.actual_concentration_total(
+                d,
+                state,
+                crate::concentration::ConcentrationRoll {
+                    die: injury.die,
+                    event: &format!("sla-injury:{}:{}", d.class_play.revision, injury.hit_id),
+                    source: &format!("Actual SLA activation injury {}", injury.hit_id),
+                    combat_casting: false,
+                },
+                facts,
+            )?;
+            let basis = if continuous { damage / 2 } else { damage };
+            let dc = basis
+                .checked_add(10 + i64::from(spell_level))
+                .ok_or("Activation injury Concentration DC overflow")?;
+            let survived = total >= dc;
+            passed &= survived;
+            facts.push(format!("SLA activation injury {}: Concentration {total} vs DC {dc}; passed {survived}; actual damage {damage}, continuous {continuous}, spell level {spell_level}. No Combat Casting injury bonus, additional action or repeated damage.",injury.hit_id));
+        }
+        Ok(passed)
+    }
+    pub fn resolve_detection_spell_distraction(
+        &self,
+        d: &CharacterDraft,
+        detection: &str,
+        casting: &str,
+        round: u32,
+        die: u32,
+        actual_distraction: bool,
+    ) -> Result<crate::class_play::PlayResult, String> {
+        if crate::spirit_detection::detection_is_guided(&d.class_play, detection) {
+            return Err("The spirit guide is not exposed to the shaman's distractions; no Concentration roll is required".into());
+        }
+        let now = d.class_play.scene.encounter.seconds;
+        let (expires, until, level) = match detection {
+            "detect_magic" => {
+                let session = d
+                    .class_play
+                    .combat
+                    .tactics
+                    .spellthief_detect_magic
+                    .as_ref()
+                    .ok_or("No ongoing Detect Magic")?;
+                (session.expires, session.concentration_until, 0)
+            }
+            "detect_evil" => {
+                let session = d
+                    .class_play
+                    .combat
+                    .tactics
+                    .paladin_evil_detection
+                    .as_ref()
+                    .ok_or("No ongoing Detect Evil")?;
+                (session.expires, session.concentration_until, 1)
+            }
+            "detect_spirits" => {
+                let session = d
+                    .class_play
+                    .spirit
+                    .spirit_detection
+                    .as_ref()
+                    .ok_or("No ongoing Detect Spirits")?;
+                (session.expires, session.concentration_until, 1)
+            }
+            _ => return Err("Choose the active detection session".into()),
+        };
+        if expires <= now || until < now || !actual_distraction || !(1..=20).contains(&die) {
+            return Err("Confirm an actual distracting spell during current detection concentration with a valid d20".into());
+        }
+        let source = d
+            .class_play
+            .scene
+            .cast_effects
+            .get(casting)
+            .ok_or("Unknown distracting spell event")?;
+        let outcome_key = format!("{round}:self");
+        let outcome = source
+            .resolved
+            .get(&outcome_key)
+            .ok_or("Resolve the source spell on self first")?;
+        let seconds = d
+            .class_play
+            .scene
+            .spell_defense_times
+            .get(casting)
+            .and_then(|events| events.get(&outcome_key))
+            .copied()
+            .ok_or("Source spell resolution time unavailable")?;
+        let event = format!("spell-distraction:{casting}:{round}");
+        if event.len() > 200
+            || source.hit_point_damage != Some(false)
+            || outcome.effect != "full"
+            || outcome.resisted
+            || seconds != now
+            || d.class_play
+                .combat
+                .tactics
+                .detection_distraction_checks
+                .contains_key(&event)
+        {
+            return Err("Use a new current nondamaging source spell that actually affected self; resisted, negated, damaging or untimed events do not qualify".into());
+        }
+        let dc = i64::from(source.save_dc)
+            .checked_add(level)
+            .ok_or("Distraction DC overflow")?;
+        let mut state = d.class_play.clone();
+        let mut facts = Vec::new();
+        let total = self.actual_concentration_total(
+            d,
+            &mut state,
+            crate::concentration::ConcentrationRoll {
+                die,
+                event: &format!("detection:{event}"),
+                source: &format!("{casting}, round {round}, resolved second {seconds}"),
+                combat_casting: false,
+            },
+            &mut facts,
+        )?;
+        let passed = total >= dc;
+        state.combat.tactics.detection_distraction_checks.insert(
+            event.clone(),
+            pcgen_core::tactics::DetectionDistractionCheck {
+                detection: detection.into(),
+                kind: pcgen_core::tactics::DetectionEnvironment::NondamagingSpell,
+                source: format!("{casting}, round {round}, resolved second {seconds}"),
+                seconds: now,
+                die,
+                total,
+                dc,
+                passed,
+            },
+        );
+        if !passed {
+            match detection {
+                "detect_magic" => state.combat.tactics.spellthief_detect_magic = None,
+                "detect_spirits" => state.spirit.spirit_detection = None,
+                _ => state.combat.tactics.paladin_evil_detection = None,
+            }
+        }
+        facts.push(format!("{detection} source-spell distraction {event}: Concentration {total} vs DC {dc}; maintained {passed}. Uses frozen source DC plus detection spell level; no source effects, damage or resources are replayed."));
+        crate::feature_resolution::finish(state, passed, facts)
+    }
+    pub fn resolve_detection_environment(
+        &self,
+        d: &CharacterDraft,
+        detection: &str,
+        event: &str,
+        kind: pcgen_core::tactics::DetectionEnvironment,
+        source: &str,
+        die: u32,
+    ) -> Result<crate::class_play::PlayResult, String> {
+        if crate::spirit_detection::detection_is_guided(&d.class_play, detection) {
+            return Err("The spirit guide is not exposed to the shaman's distractions; no Concentration roll is required".into());
+        }
+        use pcgen_core::tactics::{DetectionDistractionCheck, DetectionEnvironment};
+        if event.trim().is_empty()
+            || event.len() > 200
+            || source.trim().is_empty()
+            || source.len() > 1000
+            || !(1..=20).contains(&die)
+            || d.class_play
+                .combat
+                .tactics
+                .detection_distraction_checks
+                .contains_key(event)
+        {
+            return Err(
+                "Use a unique distraction event, bounded source and Concentration d20".into(),
+            );
+        }
+        let now = d.class_play.scene.encounter.seconds;
+        let (expires, until, level) = match detection {
+            "detect_magic" => {
+                let session = d
+                    .class_play
+                    .combat
+                    .tactics
+                    .spellthief_detect_magic
+                    .as_ref()
+                    .ok_or("No ongoing Detect Magic")?;
+                (session.expires, session.concentration_until, 0)
+            }
+            "detect_evil" => {
+                let session = d
+                    .class_play
+                    .combat
+                    .tactics
+                    .paladin_evil_detection
+                    .as_ref()
+                    .ok_or("No ongoing Detect Evil")?;
+                (session.expires, session.concentration_until, 1)
+            }
+            "detect_spirits" => {
+                let session = d
+                    .class_play
+                    .spirit
+                    .spirit_detection
+                    .as_ref()
+                    .ok_or("No ongoing Detect Spirits")?;
+                (session.expires, session.concentration_until, 1)
+            }
+            _ => {
+                return Err(
+                    "Choose the active Detect Magic, Detect Evil or Detect Spirits session".into(),
+                )
+            }
+        };
+        if expires <= now || until < now {
+            return Err("Detection concentration is no longer current".into());
+        }
+        if matches!(kind, DetectionEnvironment::Entangled)
+            && !crate::combat::condition(&d.class_play, "self", "entangled")
+        {
+            return Err(
+                "An entanglement maintenance check requires the actual current native condition"
+                    .into(),
+            );
+        }
+        let base = match kind {
+            DetectionEnvironment::VigorousMotion | DetectionEnvironment::WindDrivenDebris => 10,
+            DetectionEnvironment::ViolentMotion | DetectionEnvironment::Entangled => 15,
+            DetectionEnvironment::ExtraordinaryMotion => 20,
+            DetectionEnvironment::BlindingWindRain => 5,
+            DetectionEnvironment::NondamagingSpell => {
+                return Err("Use the resolved-source spell distraction operation".into())
+            }
+        };
+        let mut state = d.class_play.clone();
+        let mut facts = Vec::new();
+        let dc = base + level;
+        let total = self.actual_concentration_total(
+            d,
+            &mut state,
+            crate::concentration::ConcentrationRoll {
+                die,
+                event: &format!("detection:{event}"),
+                source,
+                combat_casting: false,
+            },
+            &mut facts,
+        )?;
+        let passed = total >= dc;
+        state.combat.tactics.detection_distraction_checks.insert(
+            event.into(),
+            DetectionDistractionCheck {
+                detection: detection.into(),
+                kind,
+                source: source.into(),
+                seconds: now,
+                die,
+                total,
+                dc,
+                passed,
+            },
+        );
+        if !passed {
+            match detection {
+                "detect_magic" => state.combat.tactics.spellthief_detect_magic = None,
+                "detect_spirits" => state.spirit.spirit_detection = None,
+                _ => state.combat.tactics.paladin_evil_detection = None,
+            }
+        }
+        facts.push(format!("{detection} environmental distraction {event}: Concentration {total} vs DC {dc}, maintained {passed}. Spell level included; no Combat Casting bonus, extra action, resource refund or repeated event check."));
+        crate::feature_resolution::finish(state, passed, facts)
+    }
+    pub(crate) fn resolve_grappled_casting_check(
+        &self,
+        d: &CharacterDraft,
+        state: &mut pcgen_core::class_play::ClassPlay,
+        effective_level: i64,
+        facts: &mut Vec<String>,
+    ) -> Result<bool, String> {
+        let check = state.combat.tactics.next_grappled_casting_check.take();
+        if !grappled(&d.class_play) {
+            return Ok(true);
+        }
+        let check = check
+            .filter(|check| check.components_in_hand)
+            .ok_or("Queue the grapple casting Concentration check first")?;
+        let mut context = d.clone();
+        context.class_play = state.clone();
+        let repose_bonus = if check.spend_repose_focus {
+            crate::divine_mind::require_repose_focus(&context)?;
+            state.psionics.psionic_focus = None;
+            5
+        } else {
+            0
+        };
+        let total = self.actual_concentration_total(
+            d,
+            state,
+            crate::concentration::ConcentrationRoll {
+                die: check.die,
+                event: &format!("grapple-casting:{}", d.class_play.revision),
+                source: "Actual grappled casting with components in hand",
+                combat_casting: true,
+            },
+            facts,
+        )? + repose_bonus;
+        if check.spend_repose_focus {
+            state.psionics.psionic_focus = None;
+            facts.push("Repose mantle: focus spent for +5 to this grapple casting Concentration check, without the focused passive +2. The next check receives neither the spent focus nor this one-check bonus.".into());
+        }
+        let dc = effective_level
+            .checked_add(20)
+            .ok_or("Grapple Concentration DC overflow")?;
+        facts.push(format!("Grapple casting Concentration {total} vs DC {dc}; Combat Casting applies. Failure loses committed casting resources without an effect."));
+        Ok(total >= dc)
+    }
+    /// Commit attempt-triggered consequences only at an actual casting consumer.
+    /// The ordinary numeric helper remains usable for nonmutating previews.
+    pub(crate) fn actual_concentration_total(
+        &self,
+        d: &CharacterDraft,
+        state: &mut pcgen_core::class_play::ClassPlay,
+        roll: ConcentrationRoll<'_>,
+        facts: &mut Vec<String>,
+    ) -> Result<i64, String> {
+        let ConcentrationRoll {
+            die,
+            event,
+            source,
+            combat_casting,
+        } = roll;
+        if !(1..=20).contains(&die) {
+            return Err("An actual Concentration attempt needs a d20 from 1 to 20".into());
+        }
+        facts.extend(crate::weaken_heart::trigger_attempt(
+            state, "self", event, source,
+        )?);
+        let fate = crate::fate_granted::consume_concentration(d, state, event, die, facts)?;
+        let repose = crate::repose::consume(d, state, event, facts)?;
+        let mut context = d.clone();
+        context.class_play = state.clone();
+        let total = if combat_casting {
+            self.defensive_concentration_total(&context, die)?
+        } else {
+            self.skill_check_total(&context, "Concentration", Some(die), true)?
+        };
+        total
+            .checked_add(i64::from(repose))
+            .and_then(|value| value.checked_add(i64::from(fate)))
+            .ok_or("Granted Concentration bonus total overflow".into())
+    }
+    pub(crate) fn defensive_concentration_total(
+        &self,
+        d: &CharacterDraft,
+        die: u32,
+    ) -> Result<i64, String> {
+        if !(1..=20).contains(&die) {
+            return Err("Defensive Concentration requires a d20 from 1 to 20".into());
+        }
+        let total = self.skill_check_total(d, "Concentration", Some(die), true)?;
+        let combat_casting = self.pack().entities.iter().any(|feat| {
+            feat.name.eq_ignore_ascii_case("Combat Casting")
+                && crate::effects::ability_matches_draft(self.pack(), d, feat)
+        });
+        total
+            .checked_add(if combat_casting { 4 } else { 0 })
+            .ok_or("Defensive Concentration total overflow".into())
+    }
+}

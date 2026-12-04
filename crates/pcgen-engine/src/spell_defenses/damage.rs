@@ -3,9 +3,38 @@
 //! retries, and committing the defense record.
 
 use super::delivery::PreparedDelivery;
-use super::resistance::SrState;
+use super::resistance::{SrState, ValidatedDefenseContext};
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError};
 use pcgen_core::{class_play::*, magic::*};
+
+pub(super) struct SpellDamageInput<'a> {
+    pub(super) effective_state: &'a ClassPlay,
+    pub(super) prepared: &'a PreparedDelivery<'a>,
+    pub(super) ctx: &'a ValidatedDefenseContext,
+    pub(super) request: &'a DefenseRequest,
+    pub(super) effect: &'a str,
+    pub(super) critical: bool,
+}
+
+pub(super) struct DeliveredSpellCommit<'a> {
+    pub(super) state: ClassPlay,
+    pub(super) prepared: &'a PreparedDelivery<'a>,
+    pub(super) rule: &'a SpellDefenseRule,
+    pub(super) sr: &'a SrState,
+    pub(super) request: &'a DefenseRequest,
+    pub(super) saved: Option<bool>,
+    pub(super) effect: &'static str,
+    pub(super) damage_res: ResolvedSpellDamage,
+    pub(super) facts: Vec<String>,
+}
+
+struct EnchantmentRetryContext<'a> {
+    prepared: &'a PreparedDelivery<'a>,
+    rule: &'a SpellDefenseRule,
+    request: &'a DefenseRequest,
+    saved: Option<bool>,
+    effect: &'a str,
+}
 
 pub(super) struct ResolvedSpellDamage {
     pub(super) rolled: Option<i64>,
@@ -21,20 +50,20 @@ fn is_negated_effect(effect: &str) -> bool {
 }
 
 impl Engine {
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn resolve_spell_damage(
         &self,
         d: &CharacterDraft,
-        effective_state: &ClassPlay,
-        casting: &str,
-        cast: &CastEffect,
-        protections: &Protections,
-        r: &DefenseRequest,
-        effect: &str,
-        critical: bool,
-        chill_undead: bool,
+        input: &SpellDamageInput<'_>,
         facts: &mut Vec<String>,
     ) -> Result<ResolvedSpellDamage, String> {
+        let effective_state = input.effective_state;
+        let casting = input.prepared.casting;
+        let cast = &input.prepared.cast;
+        let protections = &input.ctx.protections;
+        let chill_undead = input.ctx.chill_undead;
+        let r = input.request;
+        let effect = input.effect;
+        let critical = input.critical;
         if cast.shared_damage
             && r.damage_roll
                 .zip(cast.shared_damage_roll)
@@ -176,21 +205,23 @@ impl Engine {
         })
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn commit_delivered_spell(
         &self,
         d: &CharacterDraft,
-        mut state: ClassPlay,
-        casting: &str,
-        prepared: &PreparedDelivery<'_>,
-        rule: &SpellDefenseRule,
-        sr: &SrState,
-        r: &DefenseRequest,
-        saved: Option<bool>,
-        effect: &'static str,
-        damage_res: ResolvedSpellDamage,
-        mut facts: Vec<String>,
+        commit: DeliveredSpellCommit<'_>,
     ) -> Result<PlayResult, String> {
+        let DeliveredSpellCommit {
+            mut state,
+            prepared,
+            rule,
+            sr,
+            request: r,
+            saved,
+            effect,
+            damage_res,
+            mut facts,
+        } = commit;
+        let casting = prepared.casting;
         if let Some(event) = state.scene.cast_effects.get_mut(casting) {
             event.attack_damage_bonus = 0;
         }
@@ -220,39 +251,34 @@ impl Engine {
         };
         if let Some(n) = damage_res.damage.filter(|n| *n > 0) {
             self.apply_spell_hp_damage_and_concentration(
-                d,
-                &mut state,
-                casting,
-                &prepared.cast,
-                &prepared.event_key,
-                &prepared.source,
-                r,
-                n,
-                &mut facts,
+                d, &mut state, prepared, r, n, &mut facts,
             )?;
         }
         if !is_negated_effect(effect) {
             self.resolve_touch_impact(
-                d,
+                &crate::spell_impacts::TouchImpactContext {
+                    draft: d,
+                    cast: &prepared.cast,
+                    casting,
+                    request: r,
+                    saved,
+                    damage: damage_res.damage,
+                    victim_hp_before,
+                },
                 &mut state,
-                &prepared.cast,
-                casting,
-                r,
-                saved,
-                damage_res.damage,
-                victim_hp_before,
                 &mut facts,
             )?;
         }
         self.record_enchantment_retry_hooks(
             d,
             &mut state,
-            casting,
-            &prepared.cast,
-            rule,
-            r,
-            saved,
-            effect,
+            &EnchantmentRetryContext {
+                prepared,
+                rule,
+                request: r,
+                saved,
+                effect,
+            },
             &mut facts,
         )?;
         facts.push(format!("Result: {effect}"));
@@ -316,24 +342,34 @@ impl Engine {
         })
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn apply_spell_hp_damage_and_concentration(
         &self,
         d: &CharacterDraft,
         state: &mut ClassPlay,
-        casting: &str,
-        cast: &CastEffect,
-        event_key: &str,
-        source: &str,
+        prepared: &PreparedDelivery<'_>,
         r: &DefenseRequest,
         n: i64,
         facts: &mut Vec<String>,
     ) -> Result<(), String> {
+        let casting = prepared.casting;
+        let cast = &prepared.cast;
+        let event_key = prepared.event_key.as_str();
+        let source = prepared.source.as_str();
         let continuous =
             cast.recurring_damage && (cast.round > 0 || d.class_play.scene.encounter.seconds == 0);
         if r.target == "self" {
             crate::loyal_death::trigger_spell(
-                self, d, state, casting, event_key, source, cast, n, facts,
+                self,
+                d,
+                state,
+                crate::loyal_death::LoyalDeathSpellTrigger {
+                    casting,
+                    event: event_key,
+                    attacker: source,
+                    cast,
+                    damage: n,
+                },
+                facts,
             )?;
         }
         let injury_start = state.combat.native_damage_events.len();
@@ -356,10 +392,12 @@ impl Engine {
             self,
             d,
             state,
-            &r.target,
-            n,
-            r.massive_roll,
-            self.effective_save_bonus(d, &r.target, SaveKind::Fortitude)?,
+            crate::encounter_health::DamagePacket {
+                target: &r.target,
+                damage: n,
+                massive: r.massive_roll,
+                fort: self.effective_save_bonus(d, &r.target, SaveKind::Fortitude)?,
+            },
             continuous,
             facts,
         )?;
@@ -378,11 +416,13 @@ impl Engine {
             crate::tactical_features::record_native_knight_defeat(
                 d,
                 state,
-                source,
-                &r.target,
-                &format!("spell:{casting}:{event_key}"),
-                before,
-                after,
+                crate::tactical_features::NativeKnightDefeat {
+                    attacker: source,
+                    original_target: &r.target,
+                    event: &format!("spell:{casting}:{event_key}"),
+                    before,
+                    after,
+                },
                 facts,
             )?;
         }
@@ -431,19 +471,19 @@ impl Engine {
         Ok(())
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn record_enchantment_retry_hooks(
         &self,
         d: &CharacterDraft,
         state: &mut ClassPlay,
-        casting: &str,
-        cast: &CastEffect,
-        rule: &SpellDefenseRule,
-        r: &DefenseRequest,
-        saved: Option<bool>,
-        effect: &str,
+        ctx: &EnchantmentRetryContext<'_>,
         facts: &mut Vec<String>,
     ) -> Result<(), String> {
+        let casting = ctx.prepared.casting;
+        let cast = &ctx.prepared.cast;
+        let rule = ctx.rule;
+        let r = ctx.request;
+        let saved = ctx.saved;
+        let effect = ctx.effect;
         let eligible = r.target == "self"
             && saved == Some(false)
             && !r.waive_save

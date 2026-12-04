@@ -749,12 +749,14 @@ impl Engine {
             self.consume_divine_mind_fate(
                 d,
                 &mut state,
-                "self",
-                pcgen_core::magic::FateAuraRoll::MeleeAttack,
-                target,
-                ctx.strike.roll,
-                &format!("melee:{}:{target}", d.class_play.revision),
-                None,
+                crate::mantle_fate::DivineMindFateCheck {
+                    recipient: "self",
+                    roll: pcgen_core::magic::FateAuraRoll::MeleeAttack,
+                    subject: target,
+                    die: ctx.strike.roll,
+                    event: &format!("melee:{}:{target}", d.class_play.revision),
+                    save: None,
+                },
                 &mut facts,
             )?
         } else {
@@ -787,12 +789,14 @@ impl Engine {
         let attack_roll = crate::swashbuckler::lucky_attack_roll(
             d,
             &mut state,
-            lucky.as_ref(),
-            target,
-            LuckyAttackPhase::Attack,
-            ctx.strike.roll,
-            bonus,
-            modifiers.ac,
+            crate::swashbuckler::LuckyAttackRoll {
+                queued: lucky.as_ref(),
+                target,
+                phase: LuckyAttackPhase::Attack,
+                original: ctx.strike.roll,
+                bonus,
+                ac: modifiers.ac,
+            },
             &mut facts,
         )?;
         let (mut lurk, lurk_solid_active) = snapshot_lurk_augments(

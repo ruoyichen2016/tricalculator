@@ -1,3 +1,4 @@
+use super::preview::CastPreviewOptions;
 use super::preview_validation::{CastAccessContext, CasterStatsContext};
 use super::{casting_levels, serde_rule_name};
 use crate::{CharacterDraft, EffectState, Engine, EngineError, EngineResult};
@@ -17,9 +18,20 @@ pub(super) struct TransformedCast {
     pub(super) applied: Vec<SpellRule>,
 }
 
+#[derive(Debug, Clone, Copy)]
 pub(super) struct SlotPayment {
     pub(super) paid_slot_level: u32,
     pub(super) paid_slots: u32,
+}
+
+struct MetamagicRuleAccum<'a> {
+    effective: &'a mut i32,
+    duration: &'a mut Option<String>,
+    range: SpellRange,
+    range_multiplier: &'a mut u32,
+    slot: &'a mut u32,
+    turning_cost: &'a mut u32,
+    applied: &'a mut Vec<SpellRule>,
 }
 
 impl Engine {
@@ -99,21 +111,15 @@ impl Engine {
         request: &CastRequest,
         ctx: &CastAccessContext<'_>,
         domain_payment: Option<&crate::spontaneous_domain::DomainConversionPayment>,
-        effective: &mut i32,
-        duration: &mut Option<String>,
-        range: SpellRange,
-        range_multiplier: &mut u32,
-        slot: &mut u32,
-        turning_cost: &mut u32,
-        applied: &mut Vec<SpellRule>,
+        accum: &mut MetamagicRuleAccum<'_>,
     ) -> EngineResult<()> {
         for rule in &request.metamagic {
-            if applied.contains(rule) {
+            if accum.applied.contains(rule) {
                 return Err(EngineError::invalid_input(
                     "A metamagic feat cannot be applied twice",
                 ));
             }
-            applied.push(*rule);
+            accum.applied.push(*rule);
             let sudden = request.sudden.contains(rule);
             if sudden {
                 if !crate::class_features::sudden_granted(self.pack(), draft, *rule) {
@@ -154,10 +160,12 @@ impl Engine {
                 ctx.spell,
                 *rule,
                 request.inside_sanctum,
-                effective,
-                duration,
-                range,
-                range_multiplier,
+                crate::metamagic::MetamagicState {
+                    effective: accum.effective,
+                    duration: accum.duration,
+                    range: accum.range,
+                    multiplier: accum.range_multiplier,
+                },
             )
             .map_err(EngineError::from_legacy)?;
             let adjustment = crate::class_features::improved_cost(self.pack(), draft, adjustment);
@@ -168,9 +176,9 @@ impl Engine {
             }
             if request.divine_metamagic == Some(*rule) {
                 self.validate_divine_metamagic_binding(draft, &ctx.state, ctx.access.power, *rule)?;
-                *turning_cost = 1 + adjustment;
+                *accum.turning_cost = 1 + adjustment;
             } else if !sudden && !instant {
-                *slot += adjustment;
+                *accum.slot += adjustment;
             }
         }
         Ok(())
@@ -258,10 +266,12 @@ impl Engine {
                 ctx.spell,
                 *rule,
                 request.inside_sanctum,
-                &mut effective,
-                &mut duration,
-                range,
-                &mut range_multiplier,
+                crate::metamagic::MetamagicState {
+                    effective: &mut effective,
+                    duration: &mut duration,
+                    range,
+                    multiplier: &mut range_multiplier,
+                },
             )
             .map_err(EngineError::from_legacy)?;
             applied.push(*rule);
@@ -271,13 +281,15 @@ impl Engine {
             request,
             ctx,
             domain_payment,
-            &mut effective,
-            &mut duration,
-            range,
-            &mut range_multiplier,
-            &mut slot,
-            &mut turning_cost,
-            &mut applied,
+            &mut MetamagicRuleAccum {
+                effective: &mut effective,
+                duration: &mut duration,
+                range,
+                range_multiplier: &mut range_multiplier,
+                slot: &mut slot,
+                turning_cost: &mut turning_cost,
+                applied: &mut applied,
+            },
         )?;
         if request
             .divine_metamagic
@@ -334,10 +346,13 @@ impl Engine {
         ctx: &CastAccessContext<'_>,
         stats: &CasterStatsContext,
         transformed: &TransformedCast,
-        stolen_energy: Option<u32>,
-        domain_payment: Option<&crate::spontaneous_domain::DomainConversionPayment>,
-        domain_slot: bool,
+        options: CastPreviewOptions<'_>,
     ) -> EngineResult<SlotPayment> {
+        let CastPreviewOptions {
+            domain_payment,
+            domain_slot,
+            ..
+        } = options;
         if domain_payment.is_some_and(|payment| payment.preparation.level < transformed.slot) {
             return Err(EngineError::rule_failure(
                 "The surrendered ordinary preparation is too low for the domain spell's adjusted metamagic slot requirement",
@@ -356,25 +371,16 @@ impl Engine {
         } else {
             (transformed.slot, 1)
         };
-        self.validate_sudden_and_instant_metamagic(draft, request, ctx, stats, transformed.slot)?;
-        self.validate_slot_capacity(
-            draft,
-            request,
-            ctx,
-            stats.modifier,
+        let payment = SlotPayment {
             paid_slot_level,
             paid_slots,
-            stolen_energy,
-            domain_payment,
-            domain_slot,
-        )?;
+        };
+        self.validate_sudden_and_instant_metamagic(draft, request, ctx, stats, transformed.slot)?;
+        self.validate_slot_capacity(draft, request, ctx, stats.modifier, payment, options)?;
         if ctx.class.casting_type == CastingType::Prepared {
             self.validate_prepared_cast_copy(draft, request, ctx, domain_payment, domain_slot)?;
         }
-        Ok(SlotPayment {
-            paid_slot_level,
-            paid_slots,
-        })
+        Ok(payment)
     }
 
     fn validate_sudden_and_instant_metamagic(
@@ -446,12 +452,19 @@ impl Engine {
         request: &CastRequest,
         ctx: &CastAccessContext<'_>,
         modifier: i32,
-        paid_slot_level: u32,
-        paid_slots: u32,
-        stolen_energy: Option<u32>,
-        domain_payment: Option<&crate::spontaneous_domain::DomainConversionPayment>,
-        domain_slot: bool,
+        payment: SlotPayment,
+        options: CastPreviewOptions<'_>,
     ) -> EngineResult<()> {
+        let SlotPayment {
+            paid_slot_level,
+            paid_slots,
+        } = payment;
+        let CastPreviewOptions {
+            stolen_energy,
+            domain_payment,
+            domain_slot,
+            ..
+        } = options;
         let progression = casting_levels(self.pack(), draft, &mut Vec::new());
         let track_level = progression.get(&ctx.class.id).ok_or_else(|| {
             EngineError::rule_failure("Character does not have this casting track")

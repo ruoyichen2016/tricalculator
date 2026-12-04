@@ -5,8 +5,7 @@
 
 use super::conditions::{condition, immune};
 use super::reductions::physical_after_dr;
-use super::weapon_attack::{PreparedWeaponAttack, WeaponDeliveryContext};
-use super::weapon_precision::PrecisionOutcome;
+use super::weapon_attack::{PreparedWeaponAttack, WeaponDeliveryContext, WeaponHitResolution};
 use super::weapon_roll::{AttackCommitOutcome, AttackModifiers, HitResolution};
 use crate::{CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::{class_play::*, combat::*, tactics::LuckyAttackPhase};
@@ -147,12 +146,14 @@ impl Engine {
                 self.consume_divine_mind_fate(
                     d,
                     &mut commit.state,
-                    "self",
-                    pcgen_core::magic::FateAuraRoll::MeleeConfirmation,
-                    target,
-                    die,
-                    &format!("melee-confirmation:{}:{target}", d.class_play.revision),
-                    None,
+                    crate::mantle_fate::DivineMindFateCheck {
+                        recipient: "self",
+                        roll: pcgen_core::magic::FateAuraRoll::MeleeConfirmation,
+                        subject: target,
+                        die,
+                        event: &format!("melee-confirmation:{}:{target}", d.class_play.revision),
+                        save: None,
+                    },
                     &mut commit.facts,
                 )?
             } else {
@@ -164,12 +165,14 @@ impl Engine {
             let die = crate::swashbuckler::lucky_attack_roll(
                 d,
                 &mut commit.state,
-                commit.lucky.as_ref(),
-                target,
-                LuckyAttackPhase::Confirmation,
-                die,
-                confirmation_bonus,
-                modifiers.ac,
+                crate::swashbuckler::LuckyAttackRoll {
+                    queued: commit.lucky.as_ref(),
+                    target,
+                    phase: LuckyAttackPhase::Confirmation,
+                    original: die,
+                    bonus: confirmation_bonus,
+                    ac: modifiers.ac,
+                },
                 &mut commit.facts,
             )?;
             die == 20
@@ -343,13 +346,14 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         ctx: &WeaponDeliveryContext<'_>,
-        prepared: &PreparedWeaponAttack,
-        modifiers: &AttackModifiers,
-        crit: &CriticalOutcome,
-        traits_outcome: &WeaponTraitsOutcome,
-        precision: &PrecisionOutcome,
+        hit: &WeaponHitResolution<'_>,
         commit: &mut AttackCommitOutcome,
     ) -> Result<i64, String> {
+        let prepared = hit.prepared;
+        let modifiers = hit.modifiers;
+        let crit = hit.crit;
+        let traits_outcome = hit.traits_outcome;
+        let precision = hit.precision;
         let target = &ctx.strike.target;
         let str_damage = compute_str_damage(ctx, prepared)?;
         let insightful = crate::swashbuckler::insightful_strike(
@@ -473,10 +477,12 @@ impl Engine {
                     self,
                     d,
                     &mut commit.state,
-                    target,
-                    amount,
-                    ctx.strike.spell.massive_roll,
-                    fort,
+                    crate::encounter_health::DamagePacket {
+                        target,
+                        damage: amount,
+                        massive: ctx.strike.spell.massive_roll,
+                        fort,
+                    },
                     &mut commit.facts,
                 )?;
             }

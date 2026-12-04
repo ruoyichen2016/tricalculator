@@ -4,12 +4,15 @@
 
 use super::conditions::{condition, require_attention};
 use super::confusion::{require_confused_opportunity, require_confused_weapon_target};
+use super::weapon_damage::{CriticalOutcome, WeaponTraitsOutcome};
+use super::weapon_precision::PrecisionOutcome;
+use super::weapon_roll::AttackModifiers;
 use crate::{
     class_play::PlayResult, CharacterDraft, CharacterSnapshot, Engine, EngineError, EngineResult,
 };
 use pcgen_core::{class_play::*, combat::*, tactics::MeleeStrike};
 
-pub(super) struct WeaponDeliveryContext<'a> {
+pub(crate) struct WeaponDeliveryContext<'a> {
     pub strike: &'a MeleeStrike,
     pub iterative: i32,
     pub flurry_attack: bool,
@@ -34,6 +37,14 @@ pub(super) struct PreparedWeaponAttack {
     pub distance_feet: u32,
     pub target_body: TargetBody,
     pub target_creature_type: String,
+}
+
+pub(super) struct WeaponHitResolution<'a> {
+    pub prepared: &'a PreparedWeaponAttack,
+    pub modifiers: &'a AttackModifiers,
+    pub crit: &'a CriticalOutcome,
+    pub traits_outcome: &'a WeaponTraitsOutcome,
+    pub precision: &'a PrecisionOutcome,
 }
 
 fn validate_ranged_terms(terms: &RangedWeaponTerms) -> EngineResult<()> {
@@ -324,73 +335,46 @@ impl Engine {
             .equipment
             .get(&setup.equipment)
             .ok_or("Weapon definition unavailable")?;
-        self.weapon_hit_with_profile(d, strike, iterative, flurry_attack, setup, eq, false, None)
-    }
-
-    pub(crate) fn weapon_hit_with_profile(
-        &self,
-        d: &CharacterDraft,
-        strike: &MeleeStrike,
-        iterative: i32,
-        flurry_attack: bool,
-        setup: &WeaponSetup,
-        eq: &pcgen_core::EquipmentDefinition,
-        manufactured_off_hand: bool,
-        natural: Option<(bool, bool)>,
-    ) -> Result<(ClassPlay, bool, Vec<String>), String> {
         self.weapon_hit_with_delivery(
             d,
-            strike,
-            iterative,
-            flurry_attack,
-            setup,
-            eq,
-            manufactured_off_hand,
-            natural,
-            None,
+            &WeaponDeliveryContext {
+                strike,
+                iterative,
+                flurry_attack,
+                setup,
+                eq,
+                manufactured_off_hand: false,
+                natural: None,
+                ranged: None,
+            },
         )
     }
 
     pub(crate) fn weapon_hit_with_delivery(
         &self,
         d: &CharacterDraft,
-        strike: &MeleeStrike,
-        iterative: i32,
-        flurry_attack: bool,
-        setup: &WeaponSetup,
-        eq: &pcgen_core::EquipmentDefinition,
-        manufactured_off_hand: bool,
-        natural: Option<(bool, bool)>,
-        ranged: Option<&RangedWeaponTerms>,
+        ctx: &WeaponDeliveryContext<'_>,
     ) -> Result<(ClassPlay, bool, Vec<String>), String> {
-        let ctx = WeaponDeliveryContext {
-            strike,
-            iterative,
-            flurry_attack,
-            setup,
-            eq,
-            manufactured_off_hand,
-            natural,
-            ranged,
-        };
         // Phase 1: Validate request, consume Fate mantle melee declaration, evaluate snapshot & geometry.
-        let (fate_context, prepared) = self.prepare_weapon_attack(d, &ctx)?;
+        let (fate_context, prepared) = self.prepare_weapon_attack(d, ctx)?;
         let d = &fate_context;
 
         // Phase 2: Compute target AC and total attack modifiers.
-        let modifiers = self.compute_attack_modifiers(d, &ctx, &prepared)?;
+        let modifiers = self.compute_attack_modifiers(d, ctx, &prepared)?;
 
         // Phase 3: Commit attack roll, consume one-shot queues, and evaluate concealment/incorporeal misses.
-        let mut commit = self.commit_weapon_attack_roll(d, &ctx, &prepared, &modifiers)?;
-        let hit_resolution = self.resolve_hit_defenses(d, &ctx, &modifiers, &mut commit)?;
+        let mut commit = self.commit_weapon_attack_roll(d, ctx, &prepared, &modifiers)?;
+        let hit_resolution = self.resolve_hit_defenses(d, ctx, &modifiers, &mut commit)?;
         if !hit_resolution.hit {
             self.resolve_stunning_fist(
                 d,
                 &mut commit.state,
-                &ctx.strike.target,
-                false,
-                prepared.unarmed,
-                false,
+                crate::monk_actions::StunningFistHit {
+                    target: &ctx.strike.target,
+                    damaging_hit: false,
+                    unarmed: prepared.unarmed,
+                    qualifying_sneak: false,
+                },
                 &mut commit.facts,
             )?;
             crate::monk_actions::resolve_declared_blow(
@@ -405,44 +389,27 @@ impl Engine {
         }
 
         // Phase 4: Critical confirmation, Strength damage, DR-bypass weapon traits, favored enemy.
-        let crit = self.resolve_critical_hit(
-            d,
-            &ctx,
-            &prepared,
-            &modifiers,
-            &hit_resolution,
-            &mut commit,
-        )?;
+        let crit =
+            self.resolve_critical_hit(d, ctx, &prepared, &modifiers, &hit_resolution, &mut commit)?;
         let traits_outcome =
-            self.build_weapon_traits_and_favored_enemy(d, &ctx, &prepared, &mut commit)?;
+            self.build_weapon_traits_and_favored_enemy(d, ctx, &prepared, &mut commit)?;
 
         // Phase 5: Precision damage (Skirmish, Sudden Strike, Sneak Attack), Spellthief & Ambush substitutions.
-        let precision = self.resolve_weapon_precision(d, &ctx, &prepared, &mut commit)?;
+        let precision = self.resolve_weapon_precision(d, ctx, &prepared, &mut commit)?;
+
+        let hit_context = WeaponHitResolution {
+            prepared: &prepared,
+            modifiers: &modifiers,
+            crit: &crit,
+            traits_outcome: &traits_outcome,
+            precision: &precision,
+        };
 
         // Phase 6: Final physical damage, DR mitigation, poison hit, mantle energy, and HP application.
-        let amount = self.resolve_and_apply_weapon_damage(
-            d,
-            &ctx,
-            &prepared,
-            &modifiers,
-            &crit,
-            &traits_outcome,
-            &precision,
-            &mut commit,
-        )?;
+        let amount = self.resolve_and_apply_weapon_damage(d, ctx, &hit_context, &mut commit)?;
 
         // Phase 7: Post-damage hit riders (Burning Link, Devoted Inquisitor, Lacerate, Lurk augments, Monk/Spellthief).
-        self.resolve_weapon_hit_riders(
-            d,
-            &ctx,
-            &prepared,
-            &modifiers,
-            &crit,
-            &traits_outcome,
-            &precision,
-            amount,
-            &mut commit,
-        )?;
+        self.resolve_weapon_hit_riders(d, ctx, &hit_context, amount, &mut commit)?;
 
         commit
             .facts

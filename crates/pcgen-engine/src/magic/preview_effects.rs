@@ -1,7 +1,7 @@
-use super::preview::CastResolution;
+use super::preview::{CastPreviewOptions, CastResolution};
 use super::preview_metamagic::{SlotPayment, TransformedCast};
 use super::preview_validation::{CastAccessContext, CasterStatsContext};
-use super::resolve_arcane_failure_percent;
+use super::{resolve_arcane_failure_percent, ArcaneFailureInput};
 use crate::{CharacterDraft, ClassLevelSummary, Engine, EngineError, EngineResult};
 use pcgen_core::magic::{CastRequest, FeatureResolution, SpellCastingTime, SpellRange, SpellRule};
 use pcgen_core::CastingType;
@@ -29,6 +29,16 @@ pub(super) struct ActionAndCloakedOutcome {
     pub(super) immediate_action: bool,
 }
 
+pub(super) struct CastAssemblyInputs<'a> {
+    pub(super) ctx: &'a CastAccessContext<'a>,
+    pub(super) stats: &'a CasterStatsContext,
+    pub(super) transformed: &'a TransformedCast,
+    pub(super) payment: &'a SlotPayment,
+    pub(super) targeting: TapestryAndTargetingOutcome,
+    pub(super) action: ActionAndCloakedOutcome,
+    pub(super) action_override: Option<pcgen_core::actions::ActionCost>,
+}
+
 impl Engine {
     pub(super) fn resolve_tapestry_and_targeting(
         &self,
@@ -54,14 +64,16 @@ impl Engine {
         let arcane_failure_percent = resolve_arcane_failure_percent(
             self.pack(),
             draft,
-            &stats.snapshot.equipment,
-            &ctx.class.id,
-            track_magic,
-            levels,
-            ctx.spell,
-            ctx.access.power,
-            &transformed.applied,
-            request.armor.as_ref(),
+            ArcaneFailureInput {
+                equipment: &stats.snapshot.equipment,
+                class_id: &ctx.class.id,
+                track_magic,
+                levels,
+                spell: ctx.spell,
+                power: ctx.access.power,
+                applied: &transformed.applied,
+                explicit_armor: request.armor.as_ref(),
+            },
         )?;
         let mut material_cost_gp = ctx.spell.profile.material_cost_gp;
         let mut xp_cost = ctx.spell.profile.xp_cost;
@@ -202,10 +214,14 @@ impl Engine {
         ctx: &CastAccessContext<'_>,
         stats: &CasterStatsContext,
         transformed: &TransformedCast,
-        immediate_override: bool,
-        action_override: Option<pcgen_core::actions::ActionCost>,
-        domain_payment: Option<&crate::spontaneous_domain::DomainConversionPayment>,
+        options: CastPreviewOptions<'_>,
     ) -> EngineResult<ActionAndCloakedOutcome> {
+        let CastPreviewOptions {
+            immediate_override,
+            action_override,
+            domain_payment,
+            ..
+        } = options;
         let supports_cloaked = self
             .class_magic(&ctx.class.id)
             .is_some_and(|magic| magic.cloaked_casting);
@@ -378,14 +394,17 @@ impl Engine {
         &self,
         draft: &CharacterDraft,
         request: &CastRequest,
-        ctx: &CastAccessContext<'_>,
-        stats: &CasterStatsContext,
-        transformed: &TransformedCast,
-        payment: &SlotPayment,
-        targeting: TapestryAndTargetingOutcome,
-        action: ActionAndCloakedOutcome,
-        action_override: Option<pcgen_core::actions::ActionCost>,
+        inputs: CastAssemblyInputs<'_>,
     ) -> CastResolution {
+        let CastAssemblyInputs {
+            ctx,
+            stats,
+            transformed,
+            payment,
+            targeting,
+            action,
+            action_override,
+        } = inputs;
         let cloaked_casting = if action.cloaked {
             Some(pcgen_core::class_play::CloakedCastingTarget {
                 target: action

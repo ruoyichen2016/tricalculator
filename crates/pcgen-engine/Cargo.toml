@@ -20,6 +20,9 @@ pcgen-import = { path = "../pcgen-import" }
 # layering check reads the production tree, and production code must not
 # reach for the PCGen translator.
 pcgen-ir = { path = "../pcgen-ir" }
+# Case integration audits and examples use the extracted `pcgen-engine-cases`
+# fixtures in dev/test builds only; production `pcgen-engine` must not depend on it.
+pcgen-engine-cases = { path = "../pcgen-engine-cases" }
 pcgen-test-support = { path = "../pcgen-test-support", features = ["engine"] }
 
 [lints]

@@ -477,7 +477,17 @@ fn single_class_raw_necromancy_persistent_afflictions_and_atomic_touch() {
         "cure does not heal ability damage"
     );
     let (next, _) = e
-        .resolve_negative_level(&d, 0, 20, &Default::default(), None, None, None)
+        .resolve_negative_level(
+            &d,
+            pcgen_engine::necromancy::NegativeLevelResolution {
+                index: 0,
+                roll: 20,
+                removed_ranks: &Default::default(),
+                lost_ability: None,
+                lost_feat: None,
+                external_hp_loss: None,
+            },
+        )
         .unwrap();
     d = next;
     assert_eq!(d.class_play.divine.necromancy.negative_levels.len(), 1);
@@ -631,7 +641,17 @@ fn single_class_raw_breath_mitigation_and_negative_level_loss() {
     assert_eq!(drained.saves["Will"], original.saves["Will"] - 1);
     d.class_play = e.advance_ability_time(&d, 86400).unwrap().state;
     let (d, _) = e
-        .resolve_negative_level(&d, 0, 1, &Default::default(), None, None, None)
+        .resolve_negative_level(
+            &d,
+            pcgen_engine::necromancy::NegativeLevelResolution {
+                index: 0,
+                roll: 1,
+                removed_ranks: &Default::default(),
+                lost_ability: None,
+                lost_feat: None,
+                external_hp_loss: None,
+            },
+        )
         .unwrap();
     assert_eq!(d.total_level(), 11);
     assert!(d.class_play.divine.necromancy.negative_levels.is_empty());

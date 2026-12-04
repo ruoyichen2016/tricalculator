@@ -5,6 +5,7 @@ use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError};
 use pcgen_core::class_play::*;
 
 pub(super) struct PreparedDelivery<'a> {
+    pub(super) casting: &'a str,
     pub(super) cast: CastEffect,
     pub(super) source: String,
     pub(super) event_key: String,
@@ -93,86 +94,59 @@ impl Engine {
         let ctx =
             self.validate_defense_inputs(d, casting, &mut prepared.cast, r, prepared.actor)?;
         let mut sr = super::resistance::check_cached_sr_and_spell_immunity(
-            d,
-            &prepared.cast,
-            &ctx.rule,
-            &ctx.defense,
-            &ctx.protections,
-            &prepared.source,
-            r,
-            &mut facts,
+            d, &prepared, &ctx, r, &mut facts,
         )?;
         self.apply_target_immunities(d, &prepared.cast, r, &ctx, &mut sr.resisted, &mut facts);
-        self.resolve_active_spell_resistance(
-            d,
-            &prepared.cast,
-            &ctx.rule,
-            &ctx.defense,
-            &ctx.protections,
-            &prepared.source,
-            r,
-            &mut sr,
-            &mut facts,
-        )?;
+        self.resolve_active_spell_resistance(d, &prepared, &ctx, r, &mut sr, &mut facts)?;
 
-        let (saving_context, saved) = self.resolve_saving_throw(
-            d,
-            casting,
-            &prepared.cast,
-            &prepared.event_key,
-            &prepared.source,
-            &ctx.rule,
-            &ctx.protections,
-            sr.resisted,
-            r,
-            &mut facts,
-        )?;
+        let (saving_context, saved) =
+            self.resolve_saving_throw(d, &prepared, &ctx, sr.resisted, r, &mut facts)?;
         let (effect, absorption) = self.classify_defense_outcome(
             d,
-            &saving_context,
-            casting,
-            &prepared.cast,
-            &ctx.rule,
-            prepared.actor,
-            &ctx.protections,
-            sr.resisted,
-            saved,
-            r,
+            &super::saving::DefenseOutcomeInput {
+                saving_context: &saving_context,
+                prepared: &prepared,
+                ctx: &ctx,
+                resisted: sr.resisted,
+                saved,
+                request: r,
+            },
             &mut facts,
         )?;
 
         let damage_res = self.resolve_spell_damage(
             d,
-            effective_state,
-            casting,
-            &prepared.cast,
-            &ctx.protections,
-            r,
-            effect,
-            critical,
-            ctx.chill_undead,
+            &super::damage::SpellDamageInput {
+                effective_state,
+                prepared: &prepared,
+                ctx: &ctx,
+                request: r,
+                effect,
+                critical,
+            },
             &mut facts,
         )?;
 
         self.commit_delivered_spell(
             d,
-            absorption.unwrap_or(saving_context.class_play),
-            casting,
-            &prepared,
-            &ctx.rule,
-            &sr,
-            r,
-            saved,
-            effect,
-            damage_res,
-            facts,
+            super::damage::DeliveredSpellCommit {
+                state: absorption.unwrap_or(saving_context.class_play),
+                prepared: &prepared,
+                rule: &ctx.rule,
+                sr: &sr,
+                request: r,
+                saved,
+                effect,
+                damage_res,
+                facts,
+            },
         )
     }
 
     fn prepare_spell_delivery<'a>(
         &self,
         d: &'a CharacterDraft,
-        casting: &str,
+        casting: &'a str,
         r: &DefenseRequest,
         critical: bool,
     ) -> Result<PreparedDelivery<'a>, String> {
@@ -325,6 +299,7 @@ impl Engine {
             .get(&r.target)
             .ok_or_else(|| EngineError::missing_evidence("Unknown scene actor"))?;
         Ok(PreparedDelivery {
+            casting,
             cast,
             source,
             event_key,

@@ -1,6 +1,7 @@
 use crate::{character, engine};
 use pcgen_core::AdvancementFrame;
 use pcgen_engine::{CharacterDraft, Engine};
+use pcgen_engine_cases::EngineCasesExt;
 
 #[test]
 fn expanded_base_and_prestige_classes_audit() {
@@ -424,7 +425,7 @@ fn audit_minmax_full_classes(e: &Engine) {
 
     assert_eq!(minmax_classes.len(), 122);
     assert_eq!(
-        pcgen_engine::minmax_cases::MinMaxBuildCase::load_all()
+        pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load_all()
             .unwrap()
             .len(),
         78
@@ -831,7 +832,7 @@ fn audit_all_seventy_eight_minmax_cases(e: &Engine) {
 fn audit_wave6_minmax_builds(e: &Engine) {
     // Wave 6: actual numerical values; acquisition evidence is audited above.
     {
-        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("sublime-fochlucan-lyrist")
+        let d = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("sublime-fochlucan-lyrist")
             .unwrap()
             .character(20);
         let snap = e.evaluate(&d);
@@ -862,9 +863,10 @@ fn audit_wave6_minmax_builds(e: &Engine) {
         );
     }
     {
-        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("dragonfire-snowflake-bard")
-            .unwrap()
-            .character(20);
+        let d =
+            pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("dragonfire-snowflake-bard")
+                .unwrap()
+                .character(20);
         let snap = e.evaluate(&d);
         assert_eq!(snap.base_attack_bonus, 16, "dragonfire-snowflake-bard BAB");
         assert_eq!(
@@ -890,7 +892,7 @@ fn audit_wave6_minmax_builds(e: &Engine) {
         );
     }
     {
-        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("noctumancer-shadow-lord")
+        let d = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("noctumancer-shadow-lord")
             .unwrap()
             .character(20);
         let snap = e.evaluate(&d);
@@ -921,7 +923,7 @@ fn audit_wave6_minmax_builds(e: &Engine) {
         assert!(snap.spell_slots["Wizard|9"] > 0);
     }
     {
-        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("spell-to-power-erudite")
+        let d = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("spell-to-power-erudite")
             .unwrap()
             .character(20);
         let snap = e.evaluate(&d);
@@ -957,9 +959,10 @@ fn audit_wave6_minmax_builds(e: &Engine) {
         );
     }
     {
-        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("hulking-bloodstorm-hurler")
-            .unwrap()
-            .character(20);
+        let d =
+            pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("hulking-bloodstorm-hurler")
+                .unwrap()
+                .character(20);
         let snap = e.evaluate(&d);
         assert_eq!(snap.base_attack_bonus, 20, "hulking-bloodstorm-hurler BAB");
         assert_eq!(
@@ -999,7 +1002,7 @@ fn audit_wave6_minmax_builds(e: &Engine) {
         assert_eq!(d.level_in_class("Hulking Hurler"), 3);
     }
     {
-        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("uncanny-legacy-hellfire")
+        let d = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("uncanny-legacy-hellfire")
             .unwrap()
             .character(20);
         let snap = e.evaluate(&d);
@@ -1047,10 +1050,11 @@ fn audit_wave6_minmax_builds(e: &Engine) {
 fn audit_wave7_minmax_builds(e: &Engine) {
     // Wave 7 numerical acceptance; explicit pending entry rulings remain visible.
     {
-        let d =
-            pcgen_engine::minmax_cases::MinMaxBuildCase::load("dweomerkeeper-supernatural-spell")
-                .unwrap()
-                .character(20);
+        let d = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load(
+            "dweomerkeeper-supernatural-spell",
+        )
+        .unwrap()
+        .character(20);
         let snap = e.evaluate(&d);
         assert_eq!(
             snap.variables.get("DweomerkeeperMantleOfSpellsCount"),
@@ -1074,7 +1078,7 @@ fn audit_wave7_minmax_builds(e: &Engine) {
         assert!(snap.spell_slots["Cleric|9"] > 0);
     }
     {
-        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("suel-arcanamach-virtuoso")
+        let d = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("suel-arcanamach-virtuoso")
             .unwrap()
             .character(20);
         let snap = e.evaluate(&d);
@@ -1117,9 +1121,10 @@ fn audit_wave7_minmax_builds(e: &Engine) {
         assert_eq!(e.bardic_music_daily_limit(&d), 5);
     }
     {
-        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("shadow-pouncer-shadowlord")
-            .unwrap()
-            .character(20);
+        let d =
+            pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("shadow-pouncer-shadowlord")
+                .unwrap()
+                .character(20);
         let snap = e.evaluate(&d);
         assert_eq!(
             snap.base_attack_bonus, 15,
@@ -1171,9 +1176,10 @@ fn audit_wave7_minmax_builds(e: &Engine) {
         assert!(tracks.is_empty() || !tracks.contains_key("Cleric"));
     }
     {
-        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("supermount-halfling-outrider")
-            .unwrap()
-            .character(20);
+        let d =
+            pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("supermount-halfling-outrider")
+                .unwrap()
+                .character(20);
         let snap = e.evaluate(&d);
         assert_eq!(
             snap.base_attack_bonus, 20,
@@ -1211,7 +1217,7 @@ fn audit_wave7_minmax_builds(e: &Engine) {
         assert!(tracks.is_empty() || !tracks.contains_key("Cleric"));
     }
     {
-        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("sand-shaper-dry-lich")
+        let d = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("sand-shaper-dry-lich")
             .unwrap()
             .character(20);
         let snap = e.evaluate(&d);
@@ -1247,9 +1253,10 @@ fn audit_wave7_minmax_builds(e: &Engine) {
         assert_eq!(tracks["Wizard"], 6);
     }
     {
-        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("thrallherd-mind-controller")
-            .unwrap()
-            .character(20);
+        let d =
+            pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("thrallherd-mind-controller")
+                .unwrap()
+                .character(20);
         let snap = e.evaluate(&d);
         assert_eq!(
             snap.variables.get("ThrallherdThrallCount"),
@@ -1294,7 +1301,7 @@ fn audit_wave7_minmax_builds(e: &Engine) {
 fn audit_core_minmax_builds(e: &Engine) {
     // 4. Verify specific mechanical assertions on the 12 MinMax Forum Builds
     // 4a. Sorcadin: BAB 16, Sorcerer effective level 18, Sorcerer CL 20 (with Practiced Spellcaster)
-    let sorcadin = pcgen_engine::minmax_cases::MinMaxBuildCase::load("sorcadin")
+    let sorcadin = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("sorcadin")
         .unwrap()
         .character(20);
     let sorc_snap = e.evaluate(&sorcadin);
@@ -1311,7 +1318,7 @@ fn audit_core_minmax_builds(e: &Engine) {
     assert!(sorc_snap.turning.is_some());
 
     // 4b. Ubercharger: BAB 20, Frenzy +10 STR, 5/day
-    let ubercharger = pcgen_engine::minmax_cases::MinMaxBuildCase::load("ubercharger")
+    let ubercharger = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("ubercharger")
         .unwrap()
         .character(20);
     let uber_snap = e.evaluate(&ubercharger);
@@ -1320,7 +1327,7 @@ fn audit_core_minmax_builds(e: &Engine) {
     assert_eq!(uber_snap.variables["FrenzyUsesPerDay"], 5);
 
     // 4c. Swift Hunter: Scout 4 / Ranger 16 -> BAB 19, Skirmish 7d6 (5d6 + 2d6 Improved Skirmish), +5 AC, Favored Enemy level 20
-    let swift_hunter = pcgen_engine::minmax_cases::MinMaxBuildCase::load("swift-hunter")
+    let swift_hunter = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("swift-hunter")
         .unwrap()
         .character(20);
     let sh_snap = e.evaluate(&swift_hunter);
@@ -1337,7 +1344,7 @@ fn audit_core_minmax_builds(e: &Engine) {
     // 4d. Ultimate Magus: Beguiler 1 / Wizard 4 / Ultimate Magus 10 / Archmage 5
     // With Practiced Spellcaster (Beguiler), UM 1 & UM 4 advance Wizard, UM 7 advances Beguiler:
     // Wizard effective level = 4 + 9 (UM) + 5 (Archmage) = 18; Beguiler effective level = 1 + 8 (UM) = 9
-    let um = pcgen_engine::minmax_cases::MinMaxBuildCase::load("ultimate-magus")
+    let um = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("ultimate-magus")
         .unwrap()
         .character(20);
     let um_snap = e.evaluate(&um);
@@ -1352,7 +1359,7 @@ fn audit_core_minmax_builds(e: &Engine) {
     );
 
     // 4e. Killer Gnome: Wizard 3 / Master Specialist 4 / Shadowcraft Mage 5 / Archmage 3 / Incantatrix 5 -> 20/20 Wizard
-    let kg = pcgen_engine::minmax_cases::MinMaxBuildCase::load("killer-gnome")
+    let kg = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("killer-gnome")
         .unwrap()
         .character(20);
     let kg_snap = e.evaluate(&kg);
@@ -1364,7 +1371,7 @@ fn audit_core_minmax_builds(e: &Engine) {
 
     // 4f. Ur-Theurge: Wizard 5 / Mindbender 1 / Ur-Priest 2 / Mystic Theurge 8 / Archmage 4
     // Dual 9th-level Arcane (Wizard 18) & 9th-level Divine (Ur-Priest 10)
-    let ut = pcgen_engine::minmax_cases::MinMaxBuildCase::load("ur-theurge")
+    let ut = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("ur-theurge")
         .unwrap()
         .character(20);
     let ut_snap = e.evaluate(&ut);
@@ -1379,7 +1386,7 @@ fn audit_core_minmax_builds(e: &Engine) {
 
     // 4g. Ruby Knight Windicator: Cleric 4 / Crusader 1 / Ruby Knight Vindicator 10 / Sacred Exorcist 5
     // BAB 17, Cleric effective level 17 (9th-level spells), CL 20 (Practiced Spellcaster), Crusader IL 15
-    let rkw = pcgen_engine::minmax_cases::MinMaxBuildCase::load("ruby-knight-windicator")
+    let rkw = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("ruby-knight-windicator")
         .unwrap()
         .character(20);
     let rkw_snap = e.evaluate(&rkw);
@@ -1393,7 +1400,7 @@ fn audit_core_minmax_builds(e: &Engine) {
 
     // 4h. King of Smack: Psychic Warrior 10 / Slayer 10
     // BAB 17, Effective Manifester Level 19 (10 + 9), ML 20 with Practiced Manifester
-    let kos = pcgen_engine::minmax_cases::MinMaxBuildCase::load("king-of-smack")
+    let kos = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("king-of-smack")
         .unwrap()
         .character(20);
     let kos_snap = e.evaluate(&kos);
@@ -1405,7 +1412,7 @@ fn audit_core_minmax_builds(e: &Engine) {
 
     // 4i. The Mailman: Sorcerer 6 / Mindbender 1 / Incantatrix 10 / Archmage 3
     // BAB 9, Sorcerer 20/20, Telepathy 100 ft
-    let mailman = pcgen_engine::minmax_cases::MinMaxBuildCase::load("mailman")
+    let mailman = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("mailman")
         .unwrap()
         .character(20);
     let mm_snap = e.evaluate(&mailman);
@@ -1418,7 +1425,7 @@ fn audit_core_minmax_builds(e: &Engine) {
 
     // 4j. Rainbow Warsnake: Warmage 6 / Rainbow Servant 10 / Sacred Exorcist 1 / Abjurant Champion 3
     // BAB 11, Warmage effective level 16 (20 CL with Practiced Spellcaster), Cleric spell list access, Turn Undead active
-    let rws = pcgen_engine::minmax_cases::MinMaxBuildCase::load("rainbow-warsnake")
+    let rws = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("rainbow-warsnake")
         .unwrap()
         .character(20);
     let rws_snap = e.evaluate(&rws);
@@ -1436,7 +1443,7 @@ fn audit_core_minmax_builds(e: &Engine) {
 
     // 4k. Jade Phoenix Gish: Wizard 5 / Crusader 1 / Jade Phoenix Mage 10 / Abjurant Champion 4
     // BAB 17, Wizard effective level 17 (9th-level spells), Wizard CL 20, Crusader IL 15
-    let jpg = pcgen_engine::minmax_cases::MinMaxBuildCase::load("jade-phoenix-gish")
+    let jpg = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("jade-phoenix-gish")
         .unwrap()
         .character(20);
     let jpg_snap = e.evaluate(&jpg);
@@ -1450,7 +1457,7 @@ fn audit_core_minmax_builds(e: &Engine) {
 
     // 4l. CoDzilla DMM Cleric: Cleric 5 / Divine Oracle 2 / Radiant Servant of Pelor 5 / Contemplative 8
     // BAB 11, Cleric effective level 20, Cleric CL 20, Prescient Sense + Contemplative DR 10/magic
-    let cod = pcgen_engine::minmax_cases::MinMaxBuildCase::load("codzilla-dmm-cleric")
+    let cod = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("codzilla-dmm-cleric")
         .unwrap()
         .character(20);
     let cod_snap = e.evaluate(&cod);
@@ -1465,7 +1472,7 @@ fn audit_core_minmax_builds(e: &Engine) {
 
     // 4m. Anima Mage: Binder 1 / Wizard 3 / Anima Mage 10 / Incantatrix 6
     // Wizard effective level 19, SoulBindingEffectiveLevel = 13 (1 + 10 + 2), VestigeMetamagicUses = 3
-    let am = pcgen_engine::minmax_cases::MinMaxBuildCase::load("anima-mage")
+    let am = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("anima-mage")
         .unwrap()
         .character(20);
     let am_snap = e.evaluate(&am);
@@ -1478,7 +1485,7 @@ fn audit_core_minmax_builds(e: &Engine) {
 
     // 4n. Bear Warrior Warshaper (MoMF / Warshaper Shifter): Druid 5 / Master of Many Forms 7 / Warshaper 5 / Druid +3
     // BAB 14 (Druid 8 = 6, MoMF 7 = 5, Warshaper 5 = 3), ExtraordinaryWildShape = 1, MorphicBodyStrBonus = 4
-    let bww = pcgen_engine::minmax_cases::MinMaxBuildCase::load("bear-warrior-warshaper")
+    let bww = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("bear-warrior-warshaper")
         .unwrap()
         .character(20);
     let bww_snap = e.evaluate(&bww);
@@ -1492,7 +1499,7 @@ fn audit_core_minmax_builds(e: &Engine) {
 
     // 4o. Chameleon Factotum: Factotum 8 / Chameleon 10 / Warblade 2
     // BAB 15 (Factotum 8 = 6, Chameleon 10 = 7, Warblade 2 = 2), ChameleonAptitudeBonus = 6, ChameleonAbilityBoon = 6, ChameleonDualFocus = 1
-    let cf = pcgen_engine::minmax_cases::MinMaxBuildCase::load("chameleon-factotum")
+    let cf = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("chameleon-factotum")
         .unwrap()
         .character(20);
     let cf_snap = e.evaluate(&cf);
@@ -1505,7 +1512,7 @@ fn audit_core_minmax_builds(e: &Engine) {
 
     // 4p. Daring Outlaw Dervish: Rogue 4 / Swashbuckler 6 / Dervish 10
     // BAB 19 (Rogue 4 = 3, Swashbuckler 6 = 6, Dervish 10 = 10), DaringOutlawSneakAttackDice = 5, DervishDanceBonus = 5
-    let dod = pcgen_engine::minmax_cases::MinMaxBuildCase::load("daring-outlaw-dervish")
+    let dod = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("daring-outlaw-dervish")
         .unwrap()
         .character(20);
     let dod_snap = e.evaluate(&dod);
@@ -1516,7 +1523,7 @@ fn audit_core_minmax_builds(e: &Engine) {
 
     // 4q. Cerebremancer Theurge: Wizard 3 / Psion 3 / Cerebremancer 10 / Archmage 4
     // Wizard effective level 17 (CL 20 with Practiced Spellcaster), Psion effective level 13 (ML 17 with Practiced Manifester)
-    let ct = pcgen_engine::minmax_cases::MinMaxBuildCase::load("cerebremancer-theurge")
+    let ct = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("cerebremancer-theurge")
         .unwrap()
         .character(20);
     let ct_snap = e.evaluate(&ct);
@@ -1528,7 +1535,7 @@ fn audit_core_minmax_builds(e: &Engine) {
 
     // 4r. Swiftblade Gish: Wizard 6 / Swiftblade 10 / Abjurant Champion 4
     // BAB 17, Wizard effective level 16 (CL 20 with Practiced Spellcaster), Blurred Alacrity 50%, Perpetual Options = 1, Innervated Speed = 1
-    let sb = pcgen_engine::minmax_cases::MinMaxBuildCase::load("swiftblade-gish")
+    let sb = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("swiftblade-gish")
         .unwrap()
         .character(20);
     let sb_snap = e.evaluate(&sb);
@@ -1549,7 +1556,7 @@ fn audit_core_minmax_builds(e: &Engine) {
 fn audit_wave4_minmax_builds(e: &Engine) {
     // Wave 4 numerical regression assertions.
     {
-        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("planar-shepherd")
+        let d = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("planar-shepherd")
             .unwrap()
             .character(20);
         let snap = e.evaluate(&d);
@@ -1572,7 +1579,7 @@ fn audit_wave4_minmax_builds(e: &Engine) {
         assert_eq!(snap.caster_levels.get("Druid").copied(), Some(20));
     }
     {
-        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("hellfire-glaivelock")
+        let d = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("hellfire-glaivelock")
             .unwrap()
             .character(20);
         let snap = e.evaluate(&d);
@@ -1598,7 +1605,7 @@ fn audit_wave4_minmax_builds(e: &Engine) {
         );
     }
     {
-        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("blastificer")
+        let d = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("blastificer")
             .unwrap()
             .character(20);
         let snap = e.evaluate(&d);
@@ -1628,7 +1635,7 @@ fn audit_wave4_minmax_builds(e: &Engine) {
         );
     }
     {
-        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("bear-fist-brawler")
+        let d = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("bear-fist-brawler")
             .unwrap()
             .character(20);
         let snap = e.evaluate(&d);
@@ -1655,7 +1662,7 @@ fn audit_wave4_minmax_builds(e: &Engine) {
         );
     }
     {
-        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("soulbow-zen-archer")
+        let d = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("soulbow-zen-archer")
             .unwrap()
             .character(20);
         let snap = e.evaluate(&d);
@@ -1677,7 +1684,7 @@ fn audit_wave4_minmax_builds(e: &Engine) {
         );
     }
     {
-        let d = pcgen_engine::minmax_cases::MinMaxBuildCase::load("malconvoker-summoner")
+        let d = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::load("malconvoker-summoner")
             .unwrap()
             .character(20);
         let snap = e.evaluate(&d);

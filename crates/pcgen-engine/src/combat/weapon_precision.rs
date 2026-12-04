@@ -211,6 +211,13 @@ fn resolve_base_precision_damage(
     Ok((skirmish, sudden_strike, sneak_attack))
 }
 
+#[derive(Debug, Clone, Copy)]
+struct SneakSubstitutionState {
+    dice_forgone: usize,
+    qualified_damage: i64,
+    remaining_damage: i64,
+}
+
 impl Engine {
     fn apply_hamper_magic_substitution(
         &self,
@@ -218,10 +225,13 @@ impl Engine {
         ctx: &WeaponDeliveryContext<'_>,
         prepared: &PreparedWeaponAttack,
         commit: &mut AttackCommitOutcome,
-        sneak_dice_forgone: usize,
-        qualified_sneak_attack: i64,
-        sneak_attack: i64,
+        sneak: SneakSubstitutionState,
     ) -> Result<(usize, i64), String> {
+        let SneakSubstitutionState {
+            dice_forgone: sneak_dice_forgone,
+            qualified_damage: qualified_sneak_attack,
+            remaining_damage: sneak_attack,
+        } = sneak;
         let target = &ctx.strike.target;
         let Some(hamper) = commit
             .queued
@@ -456,9 +466,11 @@ impl Engine {
             ctx,
             prepared,
             commit,
-            sneak_dice_forgone,
-            qualified_sneak_attack,
-            sneak_attack,
+            SneakSubstitutionState {
+                dice_forgone: sneak_dice_forgone,
+                qualified_damage: qualified_sneak_attack,
+                remaining_damage: sneak_attack,
+            },
         )
     }
 
@@ -477,9 +489,11 @@ impl Engine {
                 d,
                 &mut commit.state,
                 declaration,
-                target,
-                remaining,
-                qualified,
+                crate::ambush::AmbushPrecisionContext {
+                    target,
+                    remaining_dice: remaining,
+                    qualified_damage: qualified,
+                },
                 &mut commit.facts,
             )?;
             let paid = if forgone > 0 { 2 } else { 0 };
@@ -492,9 +506,11 @@ impl Engine {
                 d,
                 &mut commit.state,
                 declaration,
-                target,
-                remaining,
-                qualified,
+                crate::ambush::AmbushPrecisionContext {
+                    target,
+                    remaining_dice: remaining,
+                    qualified_damage: qualified,
+                },
                 &mut commit.facts,
             )?;
             pools.deduct(
@@ -510,9 +526,11 @@ impl Engine {
                 d,
                 &mut commit.state,
                 declaration,
-                target,
-                remaining,
-                qualified,
+                crate::ambush::AmbushPrecisionContext {
+                    target,
+                    remaining_dice: remaining,
+                    qualified_damage: qualified,
+                },
                 &mut commit.facts,
             )?;
             let paid = if forgone > 0 {
@@ -529,9 +547,11 @@ impl Engine {
                 d,
                 &mut commit.state,
                 declaration,
-                target,
-                remaining,
-                qualified,
+                crate::ambush::AmbushPrecisionContext {
+                    target,
+                    remaining_dice: remaining,
+                    qualified_damage: qualified,
+                },
                 prepared.unarmed,
                 &mut commit.facts,
             )?;
@@ -544,9 +564,11 @@ impl Engine {
                 d,
                 &mut commit.state,
                 declaration,
-                target,
-                remaining,
-                qualified,
+                crate::ambush::AmbushPrecisionContext {
+                    target,
+                    remaining_dice: remaining,
+                    qualified_damage: qualified,
+                },
                 &mut commit.facts,
             )?;
             let paid = if forgone > 0 { 2 } else { 0 };
@@ -572,9 +594,11 @@ impl Engine {
                 d,
                 &mut commit.state,
                 declaration,
-                target,
-                remaining,
-                qualified,
+                crate::ambush::AmbushPrecisionContext {
+                    target,
+                    remaining_dice: remaining,
+                    qualified_damage: qualified,
+                },
                 &mut commit.facts,
             )?;
             let paid = if forgone > 0 { 2 } else { 0 };

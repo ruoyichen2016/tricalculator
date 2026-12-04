@@ -28,8 +28,8 @@ struct BlastHitState {
 }
 
 enum BlastAttackOutcome {
-    Missed(PlayResult),
-    Hit(BlastHitState),
+    Missed(Box<PlayResult>),
+    Hit(Box<BlastHitState>),
 }
 
 pub(super) fn validate_blast_delivery_inputs(
@@ -66,8 +66,8 @@ impl Engine {
         let terms = self.compute_blast_attack_and_ac(d, r, validated.cast, &validated.snapshot)?;
         let mut hit =
             match self.resolve_blast_attack_roll(d, r, validated.cast, terms, visual, nonvisual)? {
-                BlastAttackOutcome::Missed(result) => return Ok(result),
-                BlastAttackOutcome::Hit(hit) => hit,
+                BlastAttackOutcome::Missed(result) => return Ok(*result),
+                BlastAttackOutcome::Hit(hit) => *hit,
             };
 
         hit.current
@@ -91,12 +91,14 @@ impl Engine {
         )?;
 
         self.apply_blast_essence(
-            d,
-            &hit.current,
-            r,
-            validated.cast,
-            validated.observer,
-            validated.target,
+            &super::essences::BlastEssenceContext {
+                draft: d,
+                current: &hit.current,
+                delivery: r,
+                cast: validated.cast,
+                observer: validated.observer,
+                target: validated.target,
+            },
             &mut result.state,
             &mut hit.facts,
         )?;
@@ -275,12 +277,14 @@ impl Engine {
         let attack_die = crate::swashbuckler::lucky_attack_roll(
             d,
             &mut current.class_play,
-            lucky.as_ref(),
-            &r.defense.target,
-            pcgen_core::tactics::LuckyAttackPhase::Attack,
-            r.attack_die,
-            terms.attack,
-            terms.ac,
+            crate::swashbuckler::LuckyAttackRoll {
+                queued: lucky.as_ref(),
+                target: &r.defense.target,
+                phase: pcgen_core::tactics::LuckyAttackPhase::Attack,
+                original: r.attack_die,
+                bonus: terms.attack,
+                ac: terms.ac,
+            },
             &mut facts,
         )?;
         crate::object_sunder::note_attack_roll(&mut current.class_play);
@@ -372,20 +376,20 @@ impl Engine {
         crate::warlock_skill_invocations::break_walk_unseen(&mut current.class_play, &mut facts);
 
         if !hit || concealed || incorporeal_ignored {
-            return Ok(BlastAttackOutcome::Missed(record_blast_miss(
+            return Ok(BlastAttackOutcome::Missed(Box::new(record_blast_miss(
                 current,
                 &r.casting,
                 &r.defense.target,
                 incorporeal_ignored,
                 facts,
-            )?));
+            )?)));
         }
-        Ok(BlastAttackOutcome::Hit(BlastHitState {
+        Ok(BlastAttackOutcome::Hit(Box::new(BlastHitState {
             current,
             facts,
             kiai_bonus: terms.kiai_bonus,
             critical,
-        }))
+        })))
     }
 }
 
@@ -407,12 +411,14 @@ fn resolve_blast_critical(
     let die = crate::swashbuckler::lucky_attack_roll(
         d,
         state,
-        lucky,
-        &r.defense.target,
-        pcgen_core::tactics::LuckyAttackPhase::Confirmation,
-        die,
-        confirmation_bonus,
-        ac,
+        crate::swashbuckler::LuckyAttackRoll {
+            queued: lucky,
+            target: &r.defense.target,
+            phase: pcgen_core::tactics::LuckyAttackPhase::Confirmation,
+            original: die,
+            bonus: confirmation_bonus,
+            ac,
+        },
         facts,
     )?;
     Ok(die == 20 || die != 1 && i64::from(die) + i64::from(confirmation_bonus) >= i64::from(ac))

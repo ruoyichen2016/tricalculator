@@ -4,6 +4,15 @@ use pcgen_core::SpellPowerType;
 use serde::Serialize;
 use std::collections::BTreeMap;
 
+#[derive(Clone, Copy)]
+pub(crate) struct CastPreviewOptions<'a> {
+    pub(crate) stolen_energy: Option<u32>,
+    pub(crate) immediate_override: bool,
+    pub(crate) action_override: Option<pcgen_core::actions::ActionCost>,
+    pub(crate) domain_payment: Option<&'a crate::spontaneous_domain::DomainConversionPayment>,
+    pub(crate) domain_slot: bool,
+}
+
 #[derive(Debug, Serialize)]
 pub struct CastResolution {
     pub cloaked_casting: Option<pcgen_core::class_play::CloakedCastingTarget>,
@@ -75,11 +84,13 @@ impl Engine {
         self.cast_preview_domain_payment(
             draft,
             request,
-            stolen_energy,
-            immediate_override,
-            action_override,
-            None,
-            false,
+            CastPreviewOptions {
+                stolen_energy,
+                immediate_override,
+                action_override,
+                domain_payment: None,
+                domain_slot: false,
+            },
         )
     }
 
@@ -87,12 +98,14 @@ impl Engine {
         &self,
         draft: &CharacterDraft,
         request: &CastRequest,
-        stolen_energy: Option<u32>,
-        immediate_override: bool,
-        action_override: Option<pcgen_core::actions::ActionCost>,
-        domain_payment: Option<&crate::spontaneous_domain::DomainConversionPayment>,
-        domain_slot: bool,
+        options: CastPreviewOptions<'_>,
     ) -> EngineResult<CastResolution> {
+        let CastPreviewOptions {
+            action_override,
+            domain_payment,
+            domain_slot,
+            ..
+        } = options;
         crate::monk_actions::require_action_available(draft).map_err(EngineError::rule_failure)?;
         crate::rogue_strike::require_synaptic_access(&draft.class_play, "self")
             .map_err(EngineError::rule_failure)?;
@@ -100,15 +113,7 @@ impl Engine {
         crate::combat::require_confusion_spell_allowed(draft).map_err(EngineError::rule_failure)?;
         if draft.build_history.is_some() {
             let materialized = draft.materialized().map_err(EngineError::from_legacy)?;
-            return self.cast_preview_domain_payment(
-                &materialized,
-                request,
-                stolen_energy,
-                immediate_override,
-                action_override,
-                domain_payment,
-                domain_slot,
-            );
+            return self.cast_preview_domain_payment(&materialized, request, options);
         }
 
         let spirit_retrieved = self.validate_cast_preconditions(draft, request)?;
@@ -128,9 +133,7 @@ impl Engine {
             &ctx,
             &stats,
             &transformed,
-            stolen_energy,
-            domain_payment,
-            domain_slot,
+            options,
         )?;
         let levels = crate::engine::effective_class_levels(self.pack(), draft);
         let targeting = self.resolve_tapestry_and_targeting(
@@ -147,20 +150,20 @@ impl Engine {
             &ctx,
             &stats,
             &transformed,
-            immediate_override,
-            action_override,
-            domain_payment,
+            options,
         )?;
         Ok(self.assemble_cast_resolution(
             draft,
             request,
-            &ctx,
-            &stats,
-            &transformed,
-            &payment,
-            targeting,
-            action,
-            action_override,
+            super::preview_effects::CastAssemblyInputs {
+                ctx: &ctx,
+                stats: &stats,
+                transformed: &transformed,
+                payment: &payment,
+                targeting,
+                action,
+                action_override,
+            },
         ))
     }
 }

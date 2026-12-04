@@ -4,10 +4,8 @@
 //! Cursed Blow opportunities).
 
 use super::conditions::immune;
-use super::weapon_attack::{PreparedWeaponAttack, WeaponDeliveryContext};
-use super::weapon_damage::{CriticalOutcome, WeaponTraitsOutcome};
-use super::weapon_precision::PrecisionOutcome;
-use super::weapon_roll::{AttackCommitOutcome, AttackModifiers};
+use super::weapon_attack::{WeaponDeliveryContext, WeaponHitResolution};
+use super::weapon_roll::AttackCommitOutcome;
 use crate::{CharacterDraft, CharacterSnapshot, Engine, EngineError, EngineResult};
 use pcgen_core::class_play::*;
 
@@ -271,67 +269,15 @@ impl Engine {
         Ok(())
     }
 
-    pub(super) fn resolve_weapon_hit_riders(
+    fn resolve_lurk_hit_augments(
         &self,
         d: &CharacterDraft,
-        ctx: &WeaponDeliveryContext<'_>,
-        prepared: &PreparedWeaponAttack,
-        modifiers: &AttackModifiers,
-        crit: &CriticalOutcome,
-        traits_outcome: &WeaponTraitsOutcome,
-        precision: &PrecisionOutcome,
+        prepared: &super::weapon_attack::PreparedWeaponAttack,
+        target: &str,
         amount: i64,
+        critical: bool,
         commit: &mut AttackCommitOutcome,
     ) -> Result<(), String> {
-        let target = &ctx.strike.target;
-        if let (Some(attack), Some((recipient, dice, packet_precision))) = (
-            commit.queued.burning_link.as_ref(),
-            precision.burning_link_packet.as_ref(),
-        ) {
-            self.apply_burning_link_packet(
-                d,
-                &mut commit.state,
-                attack,
-                recipient,
-                *dice,
-                *packet_precision,
-                &traits_outcome.traits,
-                prepared.nonlethal_weapon,
-                &mut commit.facts,
-            )?;
-        }
-        if modifiers.smite.effective
-            && precision.qualified_sneak_attack > 0
-            && self.devoted_inquisitor_available(d)
-        {
-            self.resolve_devoted_inquisitor(
-                d,
-                &mut commit.state,
-                target,
-                commit.queued.inquisitor_save.as_ref(),
-                &mut commit.facts,
-            )?;
-        }
-        if let (Some(attack), Some(dice)) =
-            (commit.queued.lacerate.as_ref(), precision.lacerate_paid)
-        {
-            self.resolve_lacerate_hit(
-                d,
-                &mut commit.state,
-                attack,
-                dice,
-                amount,
-                &mut commit.facts,
-            )?;
-        }
-        self.resolve_crippling_strike(
-            d,
-            &mut commit.state,
-            target,
-            precision.qualified_sneak_attack,
-            amount,
-            &mut commit.facts,
-        )?;
         if let Some(augment) = commit.lurk.mental_assault.take() {
             if commit
                 .state
@@ -342,7 +288,7 @@ impl Engine {
             {
                 let mental_damage = augment
                     .damage
-                    .checked_mul(if crit.critical { 2 } else { 1 })
+                    .checked_mul(if critical { 2 } else { 1 })
                     .ok_or("Mental Assault critical ability damage overflow")?;
                 crate::ability_damage::apply(
                     d,
@@ -353,8 +299,8 @@ impl Engine {
                     &mut commit.facts,
                 )?;
                 commit.facts.push(format!(
-                    "Mental Assault applied {mental_damage} {} ability damage on the melee hit, critical doubled {}, independently of physical DR; {} PP were paid at activation. Source: {}",
-                    augment.ability, crit.critical, augment.power_points, augment.source
+                    "Mental Assault applied {mental_damage} {} ability damage on the melee hit, critical doubled {critical}, independently of physical DR; {} PP were paid at activation. Source: {}",
+                    augment.ability, augment.power_points, augment.source
                 ));
             }
         }
@@ -408,11 +354,74 @@ impl Engine {
                 &mut commit.facts,
             )?;
         }
+        Ok(())
+    }
+
+    pub(super) fn resolve_weapon_hit_riders(
+        &self,
+        d: &CharacterDraft,
+        ctx: &WeaponDeliveryContext<'_>,
+        hit: &WeaponHitResolution<'_>,
+        amount: i64,
+        commit: &mut AttackCommitOutcome,
+    ) -> Result<(), String> {
+        let target = &ctx.strike.target;
+        if let (Some(attack), Some((recipient, dice, packet_precision))) = (
+            commit.queued.burning_link.as_ref(),
+            hit.precision.burning_link_packet.as_ref(),
+        ) {
+            self.apply_burning_link_packet(
+                d,
+                &mut commit.state,
+                crate::ambush::BurningLinkPacket {
+                    attack,
+                    recipient,
+                    dice: *dice,
+                    precision: *packet_precision,
+                    traits: &hit.traits_outcome.traits,
+                    nonlethal: hit.prepared.nonlethal_weapon,
+                },
+                &mut commit.facts,
+            )?;
+        }
+        if hit.modifiers.smite.effective
+            && hit.precision.qualified_sneak_attack > 0
+            && self.devoted_inquisitor_available(d)
+        {
+            self.resolve_devoted_inquisitor(
+                d,
+                &mut commit.state,
+                target,
+                commit.queued.inquisitor_save.as_ref(),
+                &mut commit.facts,
+            )?;
+        }
+        if let (Some(attack), Some(dice)) =
+            (commit.queued.lacerate.as_ref(), hit.precision.lacerate_paid)
+        {
+            self.resolve_lacerate_hit(
+                d,
+                &mut commit.state,
+                attack,
+                dice,
+                amount,
+                &mut commit.facts,
+            )?;
+        }
+        self.resolve_crippling_strike(
+            d,
+            &mut commit.state,
+            target,
+            hit.precision.qualified_sneak_attack,
+            amount,
+            &mut commit.facts,
+        )?;
+        self.resolve_lurk_hit_augments(d, hit.prepared, target, amount, hit.crit.critical, commit)?;
         crate::swashbuckler::critical_abilities(
             d,
             &mut commit.state,
             target,
-            crit.critical,
+            hit.crit.critical,
             &mut commit.facts,
         )?;
         crate::monk_actions::resolve_declared_blow(
@@ -425,14 +434,16 @@ impl Engine {
         self.resolve_stunning_fist(
             d,
             &mut commit.state,
-            target,
-            amount > 0,
-            prepared.unarmed,
-            precision.qualified_sneak_attack > 0,
+            crate::monk_actions::StunningFistHit {
+                target,
+                damaging_hit: amount > 0,
+                unarmed: hit.prepared.unarmed,
+                qualifying_sneak: hit.precision.qualified_sneak_attack > 0,
+            },
             &mut commit.facts,
         )?;
         if amount > 0
-            && precision.sneak_attack > 0
+            && hit.precision.sneak_attack > 0
             && d.level_in_class("Spellthief") >= 5
             && d.spellthief_substitutions
                 .contains(&pcgen_core::spelltheft::SpellthiefSubstitution::CursedBlow)
@@ -441,7 +452,7 @@ impl Engine {
                 Some(pcgen_core::spelltheft::CursedBlowOpportunity {
                     target: target.clone(),
                     seconds: commit.state.scene.encounter.seconds,
-                    sneak_damage: precision.sneak_attack,
+                    sneak_damage: hit.precision.sneak_attack,
                     physical_damage: amount,
                     available_revision: commit
                         .state

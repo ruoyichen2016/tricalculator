@@ -1,9 +1,10 @@
 use crate::{assert_wave_entities_unique_and_cited, character, engine};
+use pcgen_engine_cases::EngineCasesExt;
 
 #[test]
 fn wave8_build_values_and_entry_evidence() {
     use pcgen_core::build::DecisionStatus;
-    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    use pcgen_engine_cases::minmax_cases::MinMaxBuildCase;
     let e = engine();
     {
         let case = MinMaxBuildCase::load("arcane-hierophant-theurge").unwrap();
@@ -644,7 +645,7 @@ fn wave8_feature_thresholds_and_advancement_tracks() {
 
 #[test]
 fn wave8_native_sources_uniqueness_and_grade_boundaries() {
-    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    use pcgen_engine_cases::minmax_cases::MinMaxBuildCase;
     let e = engine();
     assert_wave_entities_unique_and_cited(
         e,
@@ -709,7 +710,7 @@ fn wave8_native_sources_uniqueness_and_grade_boundaries() {
 #[test]
 fn wave8_bonus_feat_pool_records_reject_unavailable_or_ineligible_rewards() {
     use pcgen_core::build::Acquisition;
-    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    use pcgen_engine_cases::minmax_cases::MinMaxBuildCase;
     let e = engine();
     let d = MinMaxBuildCase::load("frost-mage-cryomancer")
         .unwrap()
@@ -776,7 +777,7 @@ fn wave8_bonus_feat_pool_records_reject_unavailable_or_ineligible_rewards() {
 #[test]
 fn wave9_build_values_and_historical_entries() {
     use pcgen_core::build::DecisionStatus;
-    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    use pcgen_engine_cases::minmax_cases::MinMaxBuildCase;
     let e = engine();
     {
         let case = MinMaxBuildCase::load("enlightened-fist-carmendine").unwrap();
@@ -1535,7 +1536,7 @@ fn wave9_feature_thresholds_and_advancement_tracks() {
 
 #[test]
 fn wave9_sources_feat_values_and_historical_boundaries() {
-    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    use pcgen_engine_cases::minmax_cases::MinMaxBuildCase;
     let e = engine();
     assert_wave_entities_unique_and_cited(
         e,
@@ -1634,7 +1635,7 @@ fn wave9_sources_feat_values_and_historical_boundaries() {
 #[test]
 fn wave9_authorized_flaw_and_divine_philosophy_are_source_scoped() {
     use pcgen_core::build::{Acquisition, DecisionStatus};
-    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    use pcgen_engine_cases::minmax_cases::MinMaxBuildCase;
     let e = engine();
     let d = MinMaxBuildCase::load("runescarred-natures-warrior")
         .unwrap()

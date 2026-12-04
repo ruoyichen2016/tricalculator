@@ -89,6 +89,25 @@ pub(crate) fn end_incompatible_attention(state: &mut ClassPlay) {
     crate::bard::end_concentrating_music(state);
 }
 
+#[derive(Debug, Clone, Copy)]
+struct ControlAcquireArgs<'a> {
+    other: i64,
+    mode: ControlMode,
+    track: &'a str,
+    distance_feet: u32,
+    willing: bool,
+    roll: u32,
+    original_roll: u32,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct ControlDismissArgs<'a> {
+    other: i64,
+    track: &'a str,
+    roll: u32,
+    original_roll: u32,
+}
+
 impl Engine {
     fn caster_control_bonus(&self, snap: &CharacterSnapshot, track: &str) -> EngineResult<i64> {
         let level = *snap
@@ -328,7 +347,7 @@ impl Engine {
                     }
                 }
                 AirMode::DispelTurning => "Turning dispelled",
-                AirMode::BolsterAir => unreachable!(),
+                AirMode::BolsterAir => continue,
             };
             success = true;
             facts.push(format!("{}: {outcome}", t.id));
@@ -498,13 +517,7 @@ impl Engine {
         draft: &CharacterDraft,
         snap: &CharacterSnapshot,
         spell: &mut ControlledSpell,
-        other: i64,
-        mode: ControlMode,
-        track: &str,
-        distance_feet: u32,
-        willing: bool,
-        roll: u32,
-        original_roll: u32,
+        req: ControlAcquireArgs<'_>,
         facts: &mut Vec<String>,
     ) -> EngineResult<bool> {
         if spell.controller != SpellController::Original || spell.awaiting_reassertion {
@@ -516,7 +529,7 @@ impl Engine {
             .iter()
             .any(|l| {
                 self.class_magic(&l.class_id).is_some_and(|m| {
-                    match mode {
+                    match req.mode {
                         ControlMode::Seize => m.seize_from_level,
                         ControlMode::Snatch => m.snatch_from_level,
                     }
@@ -528,28 +541,28 @@ impl Engine {
                 "Required Incantatrix class feature not acquired",
             ));
         }
-        if distance_feet > 30
-            || (mode == ControlMode::Seize && !spell.concentration)
-            || (mode == ControlMode::Snatch && (spell.concentration || !spell.controllable))
+        if req.distance_feet > 30
+            || (req.mode == ControlMode::Seize && !spell.concentration)
+            || (req.mode == ControlMode::Snatch && (spell.concentration || !spell.controllable))
         {
             return Err(EngineError::rule_failure(
                 "Seize requires concentration and the caster within 30 feet; Snatch requires a non-concentration controllable effect within 30 feet",
             ));
         }
-        let won = if mode == ControlMode::Seize && willing {
+        let won = if req.mode == ControlMode::Seize && req.willing {
             Some(true)
         } else {
             opposed(
-                self.caster_control_bonus(snap, track)?,
-                other,
-                roll,
-                original_roll,
+                self.caster_control_bonus(snap, req.track)?,
+                req.other,
+                req.roll,
+                req.original_roll,
             )?
         };
         match won {
             Some(true) => {
                 spell.controller = SpellController::Incantatrix;
-                spell.control_mode = Some(mode);
+                spell.control_mode = Some(req.mode);
                 facts.push(
                     "Control transferred; original casting variables and remaining duration preserved".into(),
                 );
@@ -572,10 +585,7 @@ impl Engine {
         &self,
         snap: &CharacterSnapshot,
         spell: &mut ControlledSpell,
-        other: i64,
-        track: &str,
-        roll: u32,
-        original_roll: u32,
+        req: ControlDismissArgs<'_>,
         facts: &mut Vec<String>,
     ) -> EngineResult<bool> {
         if spell.controller != SpellController::Incantatrix || !spell.dismissible {
@@ -585,10 +595,10 @@ impl Engine {
         }
         if spell.control_mode == Some(ControlMode::Snatch) {
             match opposed(
-                self.caster_control_bonus(snap, track)?,
-                other,
-                roll,
-                original_roll,
+                self.caster_control_bonus(snap, req.track)?,
+                req.other,
+                req.roll,
+                req.original_roll,
             )? {
                 Some(true) => {
                     end_spell(spell, "Dismissed");
@@ -652,13 +662,15 @@ impl Engine {
                     draft,
                     &snap,
                     spell,
-                    other,
-                    *mode,
-                    track,
-                    *distance_feet,
-                    *willing,
-                    *roll,
-                    *original_roll,
+                    ControlAcquireArgs {
+                        other,
+                        mode: *mode,
+                        track,
+                        distance_feet: *distance_feet,
+                        willing: *willing,
+                        roll: *roll,
+                        original_roll: *original_roll,
+                    },
                     &mut facts,
                 )?;
             }
@@ -744,10 +756,12 @@ impl Engine {
                 success = self.apply_control_dismiss(
                     &snap,
                     spell,
-                    other,
-                    track,
-                    *roll,
-                    *original_roll,
+                    ControlDismissArgs {
+                        other,
+                        track,
+                        roll: *roll,
+                        original_roll: *original_roll,
+                    },
                     &mut facts,
                 )?;
             }

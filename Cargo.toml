@@ -7,6 +7,7 @@ members = [
     "crates/pcgen-import",
     "crates/pcgen-engine-core",
     "crates/pcgen-engine",
+    "crates/pcgen-engine-cases",
     "crates/pcgen-builder",
     "crates/pcgen-output",
     "crates/pcgen-cli",
@@ -68,9 +69,8 @@ repository = "https://github.com/pcgen/PCGen"
 
 # Single source of truth for the lint policy (was duplicated in check.sh and
 # ci.yml).  CI runs `cargo clippy --workspace --all-targets -- -D warnings`.
+# Zero workspace Clippy allows.
 [workspace.lints.clippy]
-too_many_arguments = "allow"
-large_enum_variant = "allow"
 
 [workspace.dependencies]
 anyhow = "1"

@@ -3,7 +3,7 @@
 mod damage;
 mod delivery;
 mod profiles;
-mod recording;
+pub mod recording;
 mod resistance;
 mod saving;
 

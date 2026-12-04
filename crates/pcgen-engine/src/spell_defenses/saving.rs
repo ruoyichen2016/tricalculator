@@ -1,8 +1,19 @@
 //! Phase 3 of delivered spell resolution: saving throw evaluation, rerolls,
 //! Countersong, Absorb Spell, Evasion, Mettle, and outcome classification.
 
+use super::delivery::PreparedDelivery;
+use super::resistance::ValidatedDefenseContext;
 use crate::{spell_saves::SpellSaveAdjustments, CharacterDraft, Engine, EngineError};
 use pcgen_core::{class_play::*, magic::*};
+
+pub(super) struct DefenseOutcomeInput<'a> {
+    pub(super) saving_context: &'a CharacterDraft,
+    pub(super) prepared: &'a PreparedDelivery<'a>,
+    pub(super) ctx: &'a ValidatedDefenseContext,
+    pub(super) resisted: bool,
+    pub(super) saved: Option<bool>,
+    pub(super) request: &'a DefenseRequest,
+}
 
 fn push_conditional_save_facts(
     adj: &SpellSaveAdjustments,
@@ -61,20 +72,21 @@ fn push_conditional_save_facts(
 }
 
 impl Engine {
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn resolve_saving_throw(
         &self,
         d: &CharacterDraft,
-        casting: &str,
-        cast: &CastEffect,
-        event_key: &str,
-        source: &str,
-        rule: &SpellDefenseRule,
-        protections: &Protections,
+        prepared: &PreparedDelivery<'_>,
+        ctx: &ValidatedDefenseContext,
         resisted: bool,
         r: &DefenseRequest,
         facts: &mut Vec<String>,
     ) -> Result<(CharacterDraft, Option<bool>), String> {
+        let casting = prepared.casting;
+        let cast = &prepared.cast;
+        let event_key = prepared.event_key.as_str();
+        let source = prepared.source.as_str();
+        let rule = &ctx.rule;
+        let protections = &ctx.protections;
         let mut saving_context = d.clone();
         if resisted
             || cast
@@ -111,12 +123,14 @@ impl Engine {
         let fate = self.consume_divine_mind_fate(
             d,
             &mut saving_context.class_play,
-            &r.target,
-            FateAuraRoll::SpellSave,
-            casting,
-            die,
-            &fate_event,
-            Some(rule.save),
+            crate::mantle_fate::DivineMindFateCheck {
+                recipient: &r.target,
+                roll: FateAuraRoll::SpellSave,
+                subject: casting,
+                die,
+                event: &fate_event,
+                save: Some(rule.save),
+            },
             facts,
         )?;
         let bonus = bonus
@@ -141,10 +155,12 @@ impl Engine {
             let die = self.guardian_spirit_save_roll(
                 d,
                 &mut saving_context.class_play,
-                GuardianSpiritSaveKind::Spell,
-                casting,
-                cast.round,
-                die,
+                crate::class_features::GuardianSpiritSaveRoll {
+                    kind: GuardianSpiritSaveKind::Spell,
+                    casting,
+                    round: cast.round,
+                    original: die,
+                },
                 facts,
             )?;
             crate::swashbuckler::lucky_save_roll(
@@ -194,21 +210,21 @@ impl Engine {
         Ok((saving_context, Some(success)))
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn classify_defense_outcome(
         &self,
         d: &CharacterDraft,
-        saving_context: &CharacterDraft,
-        casting: &str,
-        cast: &CastEffect,
-        rule: &SpellDefenseRule,
-        actor: &SceneActor,
-        protections: &Protections,
-        resisted: bool,
-        saved: Option<bool>,
-        r: &DefenseRequest,
+        input: &DefenseOutcomeInput<'_>,
         facts: &mut Vec<String>,
     ) -> Result<(&'static str, Option<ClassPlay>), String> {
+        let saving_context = input.saving_context;
+        let casting = input.prepared.casting;
+        let cast = &input.prepared.cast;
+        let actor = input.prepared.actor;
+        let rule = &input.ctx.rule;
+        let protections = &input.ctx.protections;
+        let resisted = input.resisted;
+        let saved = input.saved;
+        let r = input.request;
         let evasion = rule.save == SaveKind::Reflex
             && rule.on_save == SaveEffect::Half
             && self.evasion_with_freedom(d, &d.class_play, &r.target, actor, protections);

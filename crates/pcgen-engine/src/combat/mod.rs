@@ -19,8 +19,6 @@ pub(crate) use conditions::{
     modified_score_for_character, precision_damage_immune, prone_ac_delta, prone_melee_penalty,
     require_attention, require_patient_attention, stunned_ac_delta,
 };
-#[allow(unused_imports)]
-pub(crate) use confusion::confusion_devoted_to;
 pub(crate) use confusion::{
     active_confusion_sources, confusion_behavior_current, confusion_caster, note_confusion_attack,
     require_confused_opportunity, require_confused_spell_target, require_confused_weapon_target,
@@ -29,3 +27,4 @@ pub(crate) use confusion::{
 pub(crate) use reductions::physical_after_dr;
 pub(crate) use stench::refresh_stench;
 pub(crate) use temporary_hp::{apply_spell_temporary, apply_temporary, consume_temporary, expire};
+pub(crate) use weapon_attack::WeaponDeliveryContext;

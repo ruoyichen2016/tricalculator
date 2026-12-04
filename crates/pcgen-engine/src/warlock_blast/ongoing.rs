@@ -243,10 +243,16 @@ impl Engine {
                 self,
                 d,
                 &mut state,
-                target,
-                damage,
-                massive,
-                self.effective_save_bonus(d, target, pcgen_core::magic::SaveKind::Fortitude)?,
+                crate::encounter_health::DamagePacket {
+                    target,
+                    damage,
+                    massive,
+                    fort: self.effective_save_bonus(
+                        d,
+                        target,
+                        pcgen_core::magic::SaveKind::Fortitude,
+                    )?,
+                },
                 true,
                 &mut facts,
             )?;
@@ -416,10 +422,16 @@ impl Engine {
                 self,
                 d,
                 &mut state,
-                &acid.target,
-                damage,
-                massive,
-                self.effective_save_bonus(d, &acid.target, pcgen_core::magic::SaveKind::Fortitude)?,
+                crate::encounter_health::DamagePacket {
+                    target: &acid.target,
+                    damage,
+                    massive,
+                    fort: self.effective_save_bonus(
+                        d,
+                        &acid.target,
+                        pcgen_core::magic::SaveKind::Fortitude,
+                    )?,
+                },
                 true,
                 &mut facts,
             )?;

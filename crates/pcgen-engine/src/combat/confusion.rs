@@ -86,7 +86,7 @@ pub(crate) fn note_confusion_attack(
     }
 }
 
-pub(crate) fn confusion_devoted_to(d: &CharacterDraft, target: &str) -> bool {
+fn confusion_devoted_to(d: &CharacterDraft, target: &str) -> bool {
     let active = active_confusion_sources(d, &d.class_play);
     d.class_play
         .combat

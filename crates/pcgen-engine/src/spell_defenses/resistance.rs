@@ -1,6 +1,7 @@
 //! Phase 2 of delivered spell resolution: target eligibility, immunities,
 //! cached/lowered SR, and active spell resistance checks.
 
+use super::delivery::PreparedDelivery;
 use crate::{CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::{class_play::*, magic::*};
 
@@ -34,17 +35,18 @@ pub(super) fn validate_defense_d20_rolls(r: &DefenseRequest) -> EngineResult<()>
     Ok(())
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(super) fn check_cached_sr_and_spell_immunity(
     d: &CharacterDraft,
-    cast: &CastEffect,
-    rule: &SpellDefenseRule,
-    defense: &SpellDefenses,
-    protections: &Protections,
-    source: &str,
+    prepared: &PreparedDelivery<'_>,
+    ctx: &ValidatedDefenseContext,
     r: &DefenseRequest,
     facts: &mut Vec<String>,
 ) -> Result<SrState, String> {
+    let cast = &prepared.cast;
+    let source = prepared.source.as_str();
+    let rule = &ctx.rule;
+    let defense = &ctx.defense;
+    let protections = &ctx.protections;
     let mut sr_checked = None;
     let sr_applies = !cast.bypass_sr && rule.spell_resistance && (source != r.target || r.trap);
     let lowered = if sr_applies && (defense.spell_resistance > 0 || protections.spell_immunity) {
@@ -260,19 +262,20 @@ impl Engine {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn resolve_active_spell_resistance(
         &self,
         d: &CharacterDraft,
-        cast: &CastEffect,
-        rule: &SpellDefenseRule,
-        defense: &SpellDefenses,
-        protections: &Protections,
-        source: &str,
+        prepared: &PreparedDelivery<'_>,
+        ctx: &ValidatedDefenseContext,
         r: &DefenseRequest,
         sr: &mut SrState,
         facts: &mut Vec<String>,
     ) -> Result<(), String> {
+        let cast = &prepared.cast;
+        let source = prepared.source.as_str();
+        let rule = &ctx.rule;
+        let defense = &ctx.defense;
+        let protections = &ctx.protections;
         if cast.bypass_sr
             || sr.resisted
             || cast

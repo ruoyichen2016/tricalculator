@@ -1,9 +1,10 @@
 use crate::{assert_wave_entities_unique_and_cited, character, engine};
+use pcgen_engine_cases::EngineCasesExt;
 
 #[test]
 fn wave10_build_values_and_historical_entries() {
     use pcgen_core::build::DecisionStatus;
-    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    use pcgen_engine_cases::minmax_cases::MinMaxBuildCase;
     let e = engine();
     {
         let case = MinMaxBuildCase::load("shadow-adept-wyrm-wizard").unwrap();
@@ -727,7 +728,7 @@ fn wave10_feature_thresholds_and_casting_schedules() {
 
 #[test]
 fn wave10_sources_grants_essentia_and_entry_boundaries() {
-    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    use pcgen_engine_cases::minmax_cases::MinMaxBuildCase;
     let e = engine();
     assert_wave_entities_unique_and_cited(
         e,
@@ -851,7 +852,7 @@ fn wave10_sources_grants_essentia_and_entry_boundaries() {
 #[test]
 fn all_seventy_eight_minmax_reports_and_recorded_history_frames_remain_auditable() {
     use pcgen_core::build::{Acquisition, BuildEvent, BuildHistory};
-    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    use pcgen_engine_cases::minmax_cases::MinMaxBuildCase;
     let e = engine();
     let cases = MinMaxBuildCase::load_all().unwrap();
     assert_eq!(cases.len(), 78);
@@ -892,7 +893,7 @@ fn all_seventy_eight_minmax_reports_and_recorded_history_frames_remain_auditable
 #[test]
 fn wave11_build_values_and_historical_entries() {
     use pcgen_core::build::DecisionStatus;
-    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    use pcgen_engine_cases::minmax_cases::MinMaxBuildCase;
     let e = engine();
     {
         let case = MinMaxBuildCase::load("sapphire-forgemaster-hierarch").unwrap();
@@ -1586,7 +1587,7 @@ fn wave11_feature_thresholds_and_casting_schedules() {
 
 #[test]
 fn wave11_sources_essentia_and_prerequisite_boundaries() {
-    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    use pcgen_engine_cases::minmax_cases::MinMaxBuildCase;
     let e = engine();
     let wave11_feats = [
         "Cobalt Expertise",

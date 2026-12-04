@@ -8,13 +8,13 @@ use pcgen_core::{
     warlock::{BlastEssence, BrimstoneBurn, EldritchBlastDelivery, RepellingImpact, VitriolicAcid},
 };
 
-struct BlastEssenceContext<'a> {
-    draft: &'a CharacterDraft,
-    current: &'a CharacterDraft,
-    delivery: &'a EldritchBlastDelivery,
-    cast: &'a CastEffect,
-    observer: &'a SceneActor,
-    target: &'a SceneActor,
+pub(super) struct BlastEssenceContext<'a> {
+    pub(super) draft: &'a CharacterDraft,
+    pub(super) current: &'a CharacterDraft,
+    pub(super) delivery: &'a EldritchBlastDelivery,
+    pub(super) cast: &'a CastEffect,
+    pub(super) observer: &'a SceneActor,
+    pub(super) target: &'a SceneActor,
 }
 
 fn blast_outcome<'a>(
@@ -154,40 +154,31 @@ pub(super) fn validate_repelling_impact(
 }
 
 impl Engine {
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn apply_blast_essence(
         &self,
-        draft: &CharacterDraft,
-        current: &CharacterDraft,
-        delivery: &EldritchBlastDelivery,
-        cast: &CastEffect,
-        observer: &SceneActor,
-        target: &SceneActor,
+        ctx: &BlastEssenceContext<'_>,
         state: &mut ClassPlay,
         facts: &mut Vec<String>,
     ) -> Result<(), String> {
-        let Some(essence) = cast.native_blast.as_ref().and_then(|blast| blast.essence) else {
+        let Some(essence) = ctx
+            .cast
+            .native_blast
+            .as_ref()
+            .and_then(|blast| blast.essence)
+        else {
             return Ok(());
         };
-        let ctx = BlastEssenceContext {
-            draft,
-            current,
-            delivery,
-            cast,
-            observer,
-            target,
-        };
         match essence {
-            BlastEssence::RepellingBlast => self.apply_repelling_blast(&ctx, state, facts),
-            BlastEssence::UtterdarkBlast => self.apply_utterdark_blast(&ctx, state, facts),
-            BlastEssence::VitriolicBlast => apply_vitriolic_blast(&ctx, state, facts),
-            BlastEssence::NoxiousBlast => self.apply_noxious_blast(&ctx, state, facts),
-            BlastEssence::BewitchingBlast => self.apply_bewitching_blast(&ctx, state, facts),
-            BlastEssence::BrimstoneBlast => self.apply_brimstone_blast(&ctx, state, facts),
-            BlastEssence::BeshadowedBlast => self.apply_beshadowed_blast(&ctx, state, facts),
-            BlastEssence::HellrimeBlast => self.apply_hellrime_blast(&ctx, state, facts),
-            BlastEssence::FrightfulBlast => self.apply_frightful_blast(&ctx, state, facts),
-            BlastEssence::SickeningBlast => self.apply_sickening_blast(&ctx, state, facts),
+            BlastEssence::RepellingBlast => self.apply_repelling_blast(ctx, state, facts),
+            BlastEssence::UtterdarkBlast => self.apply_utterdark_blast(ctx, state, facts),
+            BlastEssence::VitriolicBlast => apply_vitriolic_blast(ctx, state, facts),
+            BlastEssence::NoxiousBlast => self.apply_noxious_blast(ctx, state, facts),
+            BlastEssence::BewitchingBlast => self.apply_bewitching_blast(ctx, state, facts),
+            BlastEssence::BrimstoneBlast => self.apply_brimstone_blast(ctx, state, facts),
+            BlastEssence::BeshadowedBlast => self.apply_beshadowed_blast(ctx, state, facts),
+            BlastEssence::HellrimeBlast => self.apply_hellrime_blast(ctx, state, facts),
+            BlastEssence::FrightfulBlast => self.apply_frightful_blast(ctx, state, facts),
+            BlastEssence::SickeningBlast => self.apply_sickening_blast(ctx, state, facts),
         }
     }
 
@@ -261,10 +252,16 @@ impl Engine {
                     self,
                     &context,
                     state,
-                    target_id,
-                    damage,
-                    None,
-                    self.effective_save_bonus(&context, target_id, SaveKind::Fortitude)?,
+                    crate::encounter_health::DamagePacket {
+                        target: target_id,
+                        damage,
+                        massive: None,
+                        fort: self.effective_save_bonus(
+                            &context,
+                            target_id,
+                            SaveKind::Fortitude,
+                        )?,
+                    },
                     facts,
                 )?;
             }
@@ -314,7 +311,16 @@ impl Engine {
         )?;
         if !saved {
             crate::necromancy::apply_timed_negative_levels(
-                self, &context, state, casting, target_id, 2, 3600, facts,
+                self,
+                &context,
+                state,
+                crate::necromancy::TimedNegativeLevels {
+                    source: casting,
+                    target: target_id,
+                    count: 2,
+                    seconds: 3600,
+                },
+                facts,
             )?;
         }
         record_essence_save(state, casting, target_id, saved);

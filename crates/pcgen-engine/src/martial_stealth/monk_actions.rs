@@ -1,0 +1,2259 @@
+//! Native Monk actions. Source: https://www.d20srd.org/srd/classes/monk.htm
+use crate::{CharacterDraft, Engine};
+use pcgen_core::{
+    class_play::{BodyImmunity, TargetBody},
+    magic::SaveKind,
+};
+pub(crate) use pcgen_engine_core::play_queries::monk_actions::{actor_plane, require_same_plane};
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct StunningFistHit<'a> {
+    pub(crate) target: &'a str,
+    pub(crate) damaging_hit: bool,
+    pub(crate) unarmed: bool,
+    pub(crate) qualifying_sneak: bool,
+}
+
+pub(crate) fn end_stunning_fist_stuns(
+    state: &mut pcgen_core::class_play::ClassPlay,
+    target: &str,
+    source: &str,
+) {
+    for stun in state
+        .martial_stealth
+        .stunning_fist_stuns
+        .iter_mut()
+        .chain(state.psionics.lurk_stuns.iter_mut())
+        .filter(|stun| stun.target == target && stun.ended.is_none())
+    {
+        stun.ended = Some(state.scene.encounter.seconds);
+        stun.source.push_str(&format!("; ended: {source}"));
+    }
+}
+pub(crate) fn expire_stunning_fist_stuns(
+    state: &mut pcgen_core::class_play::ClassPlay,
+    facts: &mut Vec<String>,
+) {
+    let Some(turn) = state
+        .combat
+        .tactics
+        .reactive_actions
+        .as_ref()
+        .map(|turn| turn.turn)
+    else {
+        return;
+    };
+    for stun in state
+        .martial_stealth
+        .stunning_fist_stuns
+        .iter_mut()
+        .chain(state.psionics.lurk_stuns.iter_mut())
+        .filter(|stun| stun.ended.is_none() && turn >= stun.ends_on_turn)
+    {
+        stun.ended = Some(state.scene.encounter.seconds);
+        facts.push(format!("Stun on {} ended before actual own turn {turn}; its source and dropped-item history remain.",stun.target));
+    }
+}
+pub(crate) fn drop_stunned_objects(
+    state: &mut pcgen_core::class_play::ClassPlay,
+    target: &str,
+    source: &str,
+    record_unresolved: bool,
+    facts: &mut Vec<String>,
+) {
+    let Some(actor) = state.scene.actors.get(target) else {
+        return;
+    };
+    let body = actor.body;
+    let creature_type = actor.creature_type.clone();
+    let mut items = std::collections::BTreeMap::new();
+    let mut unresolved_hands = true;
+    if let Some(profile) = state
+        .martial_stealth
+        .lacerate_hands
+        .get_mut(target)
+        .filter(|profile| profile.body == body && profile.creature_type == creature_type)
+    {
+        unresolved_hands = false;
+        for (hand, item) in &mut profile.hands {
+            if let Some(item) = item.take() {
+                items.insert(hand.clone(), item);
+            }
+        }
+    }
+    if items.is_empty() && !record_unresolved {
+        return;
+    }
+    facts.push(format!("Stunned held items dropped {items:?} for {target}; unresolved or changed hand profile {unresolved_hands}. Unknown held identities are not invented."));
+    state
+        .martial_stealth
+        .stunned_held_drops
+        .push(pcgen_core::class_play::StunnedHeldDrop {
+            target: target.into(),
+            seconds: state.scene.encounter.seconds,
+            items,
+            unresolved_hands,
+            source: source.into(),
+        });
+}
+pub(crate) fn refresh_stunned_held_objects(
+    state: &mut pcgen_core::class_play::ClassPlay,
+    facts: &mut Vec<String>,
+) {
+    let targets = state
+        .martial_stealth
+        .lacerate_hands
+        .keys()
+        .filter(|target| {
+            state
+                .scene
+                .actors
+                .get(*target)
+                .is_some_and(|actor| !actor.dead)
+                && crate::combat::condition(state, target, "stunned")
+        })
+        .cloned()
+        .collect::<Vec<_>>();
+    for target in targets {
+        let sources = state
+            .scene
+            .encounter
+            .conditions
+            .iter()
+            .filter(|condition| {
+                condition.target == target
+                    && condition.name.eq_ignore_ascii_case("stunned")
+                    && condition
+                        .remaining_seconds
+                        .is_none_or(|remaining| remaining > 0)
+            })
+            .map(|condition| condition.source.clone())
+            .collect::<Vec<_>>();
+        let source = if sources.is_empty() {
+            "Actual registered native stunned state at operation commit".into()
+        } else {
+            format!(
+                "Actual registered stunned condition sources: {}",
+                sources.join("; ")
+            )
+        };
+        drop_stunned_objects(state, &target, &source, false, facts);
+    }
+}
+pub(crate) fn stunning_fist_declaration_active(state: &pcgen_core::class_play::ClassPlay) -> bool {
+    match (
+        state.martial_stealth.stunning_fist_used_turn,
+        state.combat.tactics.reactive_actions.as_ref(),
+    ) {
+        (Some(used), Some(turn)) => used == turn.turn,
+        (Some(_), None) => false,
+        (None, _) => state.combat.tactics.stunning_fist_next_use > state.scene.encounter.seconds,
+    }
+}
+
+/// The GM supplies the random open destination and confirms that nearer
+/// search regions contain no suitable space. Dice are individual d6 results.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum StepArrival {
+    Clear,
+    Shunted100 {
+        x: i32,
+        y: i32,
+        damage: [u32; 1],
+    },
+    Shunted1000 {
+        x: i32,
+        y: i32,
+        damage: [u32; 3],
+        no_space_within_100: bool,
+    },
+    Failed {
+        damage: [u32; 7],
+        no_space_within_1000: bool,
+    },
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StepPassengerSize {
+    MediumOrSmaller,
+    Large,
+    Huge,
+    Gargantuan,
+    Colossal,
+}
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StepPassenger {
+    pub size: StepPassengerSize,
+    pub within_maximum_load: bool,
+    /// A selected creature or self, physically touched at departure.
+    pub touching: String,
+    pub arrival_x: i32,
+    pub arrival_y: i32,
+    pub arrival_clear: bool,
+}
+
+/// Teleport distance is displacement, not melee reach between occupied edges.
+pub(crate) fn step_distance(ax: i32, ay: i32, bx: i32, by: i32) -> u64 {
+    let dx = (i64::from(ax) - i64::from(bx)).unsigned_abs();
+    let dy = (i64::from(ay) - i64::from(by)).unsigned_abs();
+    (dx.max(dy) + dx.min(dy) / 2) * 5
+}
+
+pub(crate) fn require_teleport_action_available(
+    state: &pcgen_core::class_play::ClassPlay,
+) -> Result<(), String> {
+    crate::time_mantle::require_no_due_damage(state)?;
+    crate::loyal_death::require_no_due(state)?;
+    if crate::spirit_form::materialization_pending(state) {
+        return Err("Resolve actual Spirit Form materialization from solid terrain before taking another action; no ejection or open-space destination is assumed".into());
+    }
+    let locked = match (
+        state.martial_stealth.dimension_door_action_turn,
+        state.combat.tactics.reactive_actions.as_ref(),
+    ) {
+        (Some(turn), Some(ledger)) => turn == ledger.turn,
+        _ => state
+            .martial_stealth
+            .dimension_door_actions_until
+            .is_some_and(|until| until > state.scene.encounter.seconds),
+    };
+    if locked {
+        Err("Dimension Door prevents further actions until the next actual own turn; elapsed seconds do not discharge a tracked lock".into())
+    } else {
+        Ok(())
+    }
+}
+pub(crate) fn require_action_available(d: &CharacterDraft) -> Result<(), String> {
+    if crate::combat::condition(&d.class_play, "self", "unconscious") {
+        return Err("An unconscious actor cannot take actions; nonlethal damage is compared with current HP".into());
+    }
+    if crate::mantle_confusion::confused(d, "self") {
+        if !crate::combat::confusion_behavior_current(d) {
+            return Err("Record behavior for the currently active confusion source".into());
+        }
+        let ledger = d
+            .class_play
+            .combat
+            .tactics
+            .reactive_actions
+            .as_ref()
+            .filter(|ledger| ledger.own_turn_open)
+            .ok_or("Track the confused actor's actual own turn before taking an action")?;
+        let (_, behavior) = d
+            .class_play
+            .combat
+            .tactics
+            .confusion_turn
+            .filter(|(turn, _)| *turn == ledger.turn)
+            .ok_or("Record this own turn's confusion behavior before taking an action")?;
+        if behavior == pcgen_core::combat::ConfusionBehavior::Babble {
+            return Err("Confusion requires doing nothing but babbling this turn".into());
+        }
+    }
+    if d.class_play
+        .combat
+        .tactics
+        .ninja_ghost_effect
+        .as_ref()
+        .is_some_and(|effect| {
+            effect.mode != pcgen_core::tactics::NinjaGhostMode::InvisibleStep
+                && (effect.expires <= d.class_play.scene.encounter.seconds
+                    || d.class_play.combat.tactics.ninja_ki_suppressed)
+        })
+    {
+        return Err("Resolve Ninja ethereal materialization before taking another action".into());
+    }
+    if crate::combat::condition(&d.class_play, "self", "dazed") {
+        return Err("A dazed creature cannot take actions".into());
+    }
+    if crate::combat::condition(&d.class_play, "self", "stunned") {
+        return Err("A stunned creature cannot take actions".into());
+    }
+    if d.class_play
+        .martial_stealth
+        .empty_body
+        .as_ref()
+        .is_some_and(|effect| effect.expires <= d.class_play.scene.encounter.seconds)
+    {
+        return Err("Resolve Empty Body materialization before taking another action".into());
+    }
+    require_teleport_action_available(&d.class_play)
+}
+
+pub(crate) fn material_space_occupied(
+    state: &pcgen_core::class_play::ClassPlay,
+    x: i32,
+    y: i32,
+    space: u32,
+) -> bool {
+    state.scene.actors.iter().any(|(id, actor)| {
+        id != "self"
+            && actor_plane(state, id) == pcgen_core::class_play::EncounterPlane::Material
+            && i64::from(x) < i64::from(actor.x) + i64::from(actor.space)
+            && i64::from(actor.x) < i64::from(x) + i64::from(space)
+            && i64::from(y) < i64::from(actor.y) + i64::from(actor.space)
+            && i64::from(actor.y) < i64::from(y) + i64::from(space)
+    })
+}
+
+/// Commit the declared attack's physical result without another revision.
+pub(crate) fn resolve_declared_blow(
+    state: &mut pcgen_core::class_play::ClassPlay,
+    level: u32,
+    target: &str,
+    dealt_damage: bool,
+    facts: &mut Vec<String>,
+) -> Result<bool, String> {
+    let Some(declared_target) = state.martial_stealth.pending_quivering_palm.take() else {
+        return Ok(false);
+    };
+    if crate::spellthief::supernatural_use_blocked(state, "self") {
+        facts.push("Hamper Magic prevents establishing Quivering Palm vibrations on this attack; its prior weekly expenditure is not refunded. Ordinary weapon damage still resolves.".into());
+        return Ok(false);
+    }
+    if declared_target != target {
+        facts.push(format!("Quivering Palm was declared against {declared_target}, but the next attack targeted {target}; the declaration ends and its weekly use remains spent."));
+        return Ok(false);
+    }
+    let actor = state
+        .scene
+        .actors
+        .get(target)
+        .ok_or("Unknown Quivering Palm victim")?;
+    let immune = actor.dead
+        || actor.body != TargetBody::Living
+        || ["ooze", "plant", "construct", "undead"]
+            .iter()
+            .any(|kind| actor.creature_type.eq_ignore_ascii_case(kind))
+        || state.scene.actor_subtypes.get(target).is_some_and(|types| {
+            types
+                .iter()
+                .any(|kind| kind.eq_ignore_ascii_case("incorporeal"))
+        })
+        || crate::combat::immune(state, target, BodyImmunity::CriticalHits);
+    let success = dealt_damage && !immune;
+    if success {
+        let until = state
+            .scene
+            .encounter
+            .seconds
+            .checked_add(u64::from(level) * 86400)
+            .ok_or("Time overflow")?;
+        state
+            .martial_stealth
+            .quivering_palms
+            .insert(target.into(), until);
+    }
+    facts.push(format!(
+        "{target}: declared Quivering Palm established {success}; weekly use spent"
+    ));
+    Ok(success)
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct AbundantStepGroupRequest<'a> {
+    pub x: i32,
+    pub y: i32,
+    pub within_maximum_load: bool,
+    pub passengers: &'a std::collections::BTreeMap<String, StepPassenger>,
+    pub arrival: &'a StepArrival,
+    pub passenger_damage: &'a std::collections::BTreeMap<String, Vec<u32>>,
+}
+
+impl Engine {
+    /// SRD Combat Reflexes: one normal opportunity plus positive Dexterity
+    /// bonus, and permission to react while flat-footed. The caller supplies
+    /// an actual provoking event; this function does not infer threatened squares.
+    pub(crate) fn spend_opportunity(
+        &self,
+        d: &CharacterDraft,
+        event: &pcgen_core::tactics::OpportunityEvent,
+    ) -> Result<pcgen_core::class_play::ClassPlay, String> {
+        require_teleport_action_available(&d.class_play)?;
+        if crate::combat::condition(&d.class_play, "self", "unconscious")
+            || crate::combat::condition(&d.class_play, "self", "helpless")
+        {
+            return Err(
+                "An unconscious or helpless actor cannot make an opportunity attack".into(),
+            );
+        }
+        crate::combat::require_confused_opportunity(d, &event.opponent)?;
+        if event.cover || event.total_concealment {
+            return Err("Cover or total concealment prevents this opportunity attack".into());
+        }
+        if d.level_in_class("Knight") >= 5 {
+            if self.knight_tumble_protects(d, event)? {
+                return Err("This actual movement successfully Tumbled against Vigilant Defender; omitting the movement-protection marker cannot create an opportunity attack".into());
+            }
+            if event.movement_protection
+                == pcgen_core::tactics::MovementProtection::SuccessfulTumble
+            {
+                return Err("Resolve the actual trained Tumble event against this knight's modified DC with this exact movement opportunity identity first".into());
+            }
+        }
+        if event.movement_protection != pcgen_core::tactics::MovementProtection::None {
+            return Err(if event.movement {
+                "This movement is protected by a five-foot step, withdrawal starting square or successful Tumble"
+            } else {"Movement protection cannot describe a nonmovement provocation"}.into());
+        }
+        if event.id.trim().is_empty()
+            || event.id.len() > 200
+            || event.opponent == "self"
+            || !d.class_play.scene.actors.contains_key(&event.opponent)
+        {
+            return Err("Supply a provoking event ID and a registered opponent".into());
+        }
+        let snapshot = self.evaluate(d);
+        if !snapshot.is_available() {
+            return Err(snapshot.diagnostics.join("; "));
+        }
+        let reflexes = snapshot
+            .active_abilities
+            .iter()
+            .any(|key| key.eq_ignore_ascii_case("combat_reflexes"));
+        if crate::combat::condition(&d.class_play, "self", "total defense")
+            || crate::combat::condition(&d.class_play, "self", "total-defense")
+        {
+            return Err("Total defense prevents opportunity attacks".into());
+        }
+        let setup = d
+            .class_play
+            .combat
+            .combat_state
+            .weapon
+            .as_ref()
+            .ok_or("Save the threatening melee weapon first")?;
+        let weapon = self
+            .pack()
+            .equipment
+            .get(&setup.equipment)
+            .ok_or("Unknown threatening weapon")?;
+        let unarmed = weapon.name.eq_ignore_ascii_case("Unarmed Strike")
+            || weapon
+                .type_tags
+                .iter()
+                .any(|tag| tag.eq_ignore_ascii_case("Unarmed"));
+        if unarmed
+            && d.level_in_class("Monk") == 0
+            && !snapshot
+                .active_abilities
+                .iter()
+                .any(|key| key.eq_ignore_ascii_case("improved_unarmed_strike"))
+        {
+            return Err("An ordinary unarmed attacker does not threaten squares; Improved Unarmed Strike is required".into());
+        }
+        if !reflexes && crate::combat::condition(&d.class_play, "self", "flat-footed") {
+            return Err("Opportunity attacks while flat-footed require Combat Reflexes".into());
+        }
+        let dex = (*snapshot.stats.get("DEX").ok_or("Dexterity unavailable")? - 10)
+            .div_euclid(2)
+            .max(0) as u32;
+        let limit = 1 + if reflexes { dex } else { 0 };
+        let mut state = d.class_play.clone();
+        let round = state.scene.encounter.seconds / 6;
+        let tracked_turn = state
+            .combat
+            .tactics
+            .reactive_actions
+            .as_ref()
+            .map(|ledger| ledger.turn);
+        let refresh = match (tracked_turn, state.combat.tactics.opportunity_turn) {
+            (Some(current), Some(previous)) => current != previous,
+            _ => state.combat.tactics.opportunity_round != round,
+        };
+        state.combat.tactics.opportunity_turn = tracked_turn;
+        if refresh {
+            state.combat.tactics.opportunity_round = round;
+            state.combat.tactics.opportunities_used = 0;
+            state.combat.tactics.opportunity_events.clear();
+            state.combat.tactics.opportunity_movers.clear();
+        }
+        if state.combat.tactics.opportunity_events.contains(&event.id)
+            || event.movement
+                && state
+                    .combat
+                    .tactics
+                    .opportunity_movers
+                    .contains(&event.opponent)
+        {
+            return Err("This provocation or this opponent's movement opportunity was already used this round".into());
+        }
+        if state.combat.tactics.opportunities_used >= limit {
+            return Err("Opportunity attack budget exhausted for this round".into());
+        }
+        if crate::mantle_confusion::confused(d, "self") {
+            state.combat.tactics.confusion_opportunity_target = Some(event.opponent.clone());
+        }
+        state.combat.tactics.opportunities_used += 1;
+        state
+            .combat
+            .tactics
+            .opportunity_events
+            .insert(event.id.clone());
+        if event.movement {
+            state
+                .combat
+                .tactics
+                .opportunity_movers
+                .insert(event.opponent.clone());
+        }
+        Ok(state)
+    }
+
+    pub fn melee_opportunity_attack(
+        &self,
+        d: &CharacterDraft,
+        strike: &pcgen_core::tactics::MeleeStrike,
+        event: &pcgen_core::tactics::OpportunityEvent,
+    ) -> Result<crate::class_play::PlayResult, String> {
+        let mut working = d.clone();
+        if strike.target != event.opponent {
+            return Err("Opportunity attack must target the provoking opponent".into());
+        }
+        working.class_play = self.spend_opportunity(d, event)?;
+        let mut result = self.resolve_melee_attack_without_action(&working, strike)?;
+        result
+            .facts
+            .push("One provoked opportunity attack spent; full attack bonus used.".into());
+        Ok(result)
+    }
+
+    /// Source: https://www.d20srd.org/srd/feats.htm#deflectArrows
+    /// Non-action reaction against a registered, unresolved ranged weapon hit.
+    /// Cancellation is enforced by the shared incoming damage resolver.
+    pub fn deflect_arrows(
+        &self,
+        d: &CharacterDraft,
+        r: &pcgen_core::tactics::DeflectArrowsRequest,
+    ) -> Result<crate::class_play::PlayResult, String> {
+        crate::painful_strike::require_lacerate_free_hand(&d.class_play)?;
+        let hit = d
+            .class_play
+            .combat
+            .tactics
+            .incoming_weapon_hits
+            .get(&r.attack_id)
+            .ok_or("Record the confirmed incoming weapon hit before attempting Deflect Arrows")?;
+        if hit.target != "self"
+            || hit.attacker != r.attacker
+            || hit.source != pcgen_core::tactics::PhysicalWeaponSource::Ranged
+            || hit.cancelled
+            || hit.resolved_damage.is_some()
+        {
+            return Err("Deflect Arrows requires an uncancelled, unresolved ranged weapon hit against self from the recorded attacker".into());
+        }
+        crate::mounted_combat::require_resolved_weapon_miss_chance(hit)?;
+        let snapshot = self.evaluate(d);
+        if !snapshot.is_available() {
+            return Err(snapshot.diagnostics.join("; "));
+        }
+        if !snapshot
+            .active_abilities
+            .iter()
+            .any(|id| id.eq_ignore_ascii_case("deflect_arrows"))
+        {
+            return Err("Deflect Arrows is not active".into());
+        }
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
+        if actor.dead
+            || actor.unconscious
+            || ["stunned", "paralyzed", "helpless", "flat-footed"]
+                .iter()
+                .any(|condition| crate::combat::condition(&d.class_play, "self", condition))
+        {
+            return Err("The defender cannot deflect this attack in the current condition".into());
+        }
+        if r.attack_id.trim().is_empty()
+            || r.attack_id.len() > 200
+            || r.attacker == "self"
+            || !d.class_play.scene.actors.contains_key(&r.attacker)
+        {
+            return Err("Supply a unique ranged attack ID and a registered attacker".into());
+        }
+        require_same_plane(&d.class_play, &r.attacker, "self")?;
+        if !r.would_hit
+            || !r.free_hand
+            || !r.aware
+            || r.flat_footed
+            || r.unusually_massive
+            || r.spell_generated
+        {
+            return Err("Deflection requires a normal ranged weapon hit, awareness, an empty hand and a defender who is not flat-footed; massive or spell-generated attacks are excluded".into());
+        }
+        if d.class_play
+            .combat
+            .tactics
+            .deflected_attacks
+            .contains(&r.attack_id)
+        {
+            return Err("This ranged attack has already been deflected".into());
+        }
+        let tracked_turn = d
+            .class_play
+            .combat
+            .tactics
+            .reactive_actions
+            .as_ref()
+            .map(|ledger| ledger.turn);
+        let already_used = match (
+            tracked_turn,
+            d.class_play.combat.tactics.deflect_arrows_used_turn,
+        ) {
+            (Some(current), Some(used)) => current == used,
+            _ => {
+                d.class_play.combat.tactics.deflect_arrows_next_use
+                    > d.class_play.scene.encounter.seconds
+            }
+        };
+        if already_used {
+            return Err("Deflect Arrows has already been used this round; advancing seconds does not refresh a tracked use".into());
+        }
+        let mut state = d.class_play.clone();
+        state.combat.tactics.deflect_arrows_used_turn = tracked_turn;
+        state.combat.tactics.deflect_arrows_next_use = state
+            .scene
+            .encounter
+            .seconds
+            .checked_add(6)
+            .ok_or("Time overflow")?;
+        state
+            .combat
+            .tactics
+            .deflected_attacks
+            .insert(r.attack_id.clone());
+        state
+            .combat
+            .tactics
+            .incoming_weapon_hits
+            .get_mut(&r.attack_id)
+            .ok_or("Hit unavailable")?
+            .cancelled = true;
+        crate::feature_resolution::finish(state,true,vec![
+            format!("Ranged attack {} from {} deflected: no damage; no action spent.",r.attack_id,r.attacker),
+            "The incoming weapon hit is cancelled. Its damage resolver can only close it without applying damage.".into(),
+        ])
+    }
+
+    /// Source: https://www.d20srd.org/srd/feats.htm#stunningFist
+    /// The target's die is recorded in advance but consumed only on a damaging hit.
+    /// Unverified boundary: dropped equipment and all actor-specific action
+    /// paths still require integration. AC consumers require recorded Dexterity.
+    pub fn declare_stunning_fist(
+        &self,
+        d: &CharacterDraft,
+        target: &str,
+        fortitude_roll: u32,
+    ) -> Result<crate::class_play::PlayResult, String> {
+        require_action_available(d)?;
+        let snapshot = self.evaluate(d);
+        if !snapshot.is_available() {
+            return Err(snapshot.diagnostics.join("; "));
+        }
+        if !snapshot
+            .active_abilities
+            .iter()
+            .any(|id| id.eq_ignore_ascii_case("stunning_fist"))
+        {
+            return Err("Stunning Fist is not active".into());
+        }
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
+        if actor.dead || actor.unconscious {
+            return Err("A conscious attacker is required".into());
+        }
+        if target == "self"
+            || !d.class_play.scene.actors.contains_key(target)
+            || !(1..=20).contains(&fortitude_roll)
+        {
+            return Err("Choose another registered target and a Fortitude d20 from 1 to 20".into());
+        }
+        if d.class_play
+            .martial_stealth
+            .stunning_fist_used_turn
+            .is_some()
+            && d.class_play.combat.tactics.reactive_actions.is_none()
+        {
+            return Err("Restore actual turn tracking before declaring another turn-bound Stunning Fist attempt".into());
+        }
+        let used_this_round =
+            if let Some(turn) = d.class_play.combat.tactics.reactive_actions.as_ref() {
+                d.class_play.martial_stealth.stunning_fist_used_turn == Some(turn.turn)
+                    || d.class_play
+                        .martial_stealth
+                        .stunning_fist_used_turn
+                        .is_none()
+                        && d.class_play.combat.tactics.stunning_fist_next_use
+                            > d.class_play.scene.encounter.seconds
+            } else {
+                d.class_play.combat.tactics.stunning_fist_next_use
+                    > d.class_play.scene.encounter.seconds
+            };
+        if used_this_round {
+            return Err("Stunning Fist can be attempted only once per round".into());
+        }
+        let monk = d.level_in_class("Monk");
+        let limit = monk + d.total_level().saturating_sub(monk) / 4;
+        let mut state = d.class_play.clone();
+        let spent = state
+            .scene
+            .resources
+            .daily
+            .entry("stunning_fist".into())
+            .or_default();
+        if *spent >= limit {
+            return Err("No Stunning Fist uses remain today".into());
+        }
+        *spent += 1;
+        state.combat.tactics.stunning_fist = Some(pcgen_core::tactics::StunningFistDeclaration {
+            target: target.into(),
+            fortitude_roll,
+        });
+        state.martial_stealth.stunning_fist_used_turn = state
+            .combat
+            .tactics
+            .reactive_actions
+            .as_ref()
+            .map(|turn| turn.turn);
+        state.combat.tactics.stunning_fist_next_use = state
+            .scene
+            .encounter
+            .seconds
+            .checked_add(6)
+            .ok_or("Time overflow")?;
+        crate::feature_resolution::finish(
+            state,
+            true,
+            vec!["Stunning Fist declared; one daily use spent even if the attack misses.".into()],
+        )
+    }
+
+    pub(crate) fn resolve_stunning_fist(
+        &self,
+        d: &CharacterDraft,
+        state: &mut pcgen_core::class_play::ClassPlay,
+        hit: StunningFistHit<'_>,
+        facts: &mut Vec<String>,
+    ) -> Result<(), String> {
+        let StunningFistHit {
+            target,
+            damaging_hit,
+            unarmed,
+            qualifying_sneak,
+        } = hit;
+        if !stunning_fist_declaration_active(state) {
+            state.combat.tactics.stunning_fist = None;
+            return Ok(());
+        }
+        let Some(pending) = state.combat.tactics.stunning_fist.take() else {
+            return Ok(());
+        };
+        if pending.target != target {
+            facts.push(format!("Stunning Fist was declared against {}, but the next attack targeted {target}; the declaration ends and its daily use remains spent.",pending.target));
+            return Ok(());
+        }
+        if !damaging_hit {
+            facts.push("Stunning Fist failed to deliver damage; use remains spent.".into());
+            return Ok(());
+        }
+        let actor = state.scene.actors.get(target).ok_or("Unknown victim")?;
+        if actor.dead {
+            facts.push("Stunning Fist target died from the attack; no additional stun save or live-hand drop event is created. The attempt remains spent.".into());
+            return Ok(());
+        }
+        if ["construct", "ooze", "plant", "undead"]
+            .iter()
+            .any(|kind| actor.creature_type.eq_ignore_ascii_case(kind))
+            || crate::combat::immune(state, target, BodyImmunity::Stunning)
+            || crate::combat::immune(state, target, BodyImmunity::CriticalHits)
+        {
+            facts.push(format!("{target}: immune to Stunning Fist"));
+            return Ok(());
+        }
+        let snapshot = self.evaluate(d);
+        let wisdom = (*snapshot.stats.get("WIS").ok_or("Wisdom unavailable")? - 10).div_euclid(2);
+        let hunter = if unarmed && self.selected_class_pair_feat(d, "Ascetic Hunter") {
+            let enemy = pcgen_core::favored_enemy::EnemyIdentity {
+                creature_type: actor.creature_type.clone(),
+                subtypes: state
+                    .scene
+                    .actor_subtypes
+                    .get(target)
+                    .cloned()
+                    .unwrap_or_default(),
+            };
+            self.favored_enemy_weapon_damage_bonus(d, &enemy)?.max(0) / 2
+        } else {
+            0
+        };
+        let rogue =
+            if unarmed && qualifying_sneak && self.selected_class_pair_feat(d, "Ascetic Rogue") {
+                2
+            } else {
+                0
+            };
+        let dc = 10 + (d.total_level() / 2) as i32 + wisdom + hunter + rogue;
+        let bonus = self.effective_save_bonus(d, target, SaveKind::Fortitude)?;
+        let saved = crate::feature_resolution::saving_throw_succeeds(
+            d,
+            target,
+            pending.fortitude_roll,
+            bonus,
+            i64::from(dc),
+        );
+        facts.push(format!("{target}: Stunning Fist Fortitude {} + {bonus} vs DC {dc}; Ascetic Hunter +{hunter}, Ascetic Rogue +{rogue}; saved {saved}",pending.fortitude_roll));
+        if !saved {
+            if let Some(turn) = state
+                .combat
+                .tactics
+                .reactive_actions
+                .as_ref()
+                .filter(|turn| turn.own_turn_open)
+                .map(|turn| turn.turn)
+            {
+                state.martial_stealth.stunning_fist_stuns.push(
+                    pcgen_core::class_play::StunningFistStun {
+                        target: target.into(),
+                        applied_turn: turn,
+                        ends_on_turn: turn.checked_add(1).ok_or("Stun turn overflow")?,
+                        started: state.scene.encounter.seconds,
+                        ended: None,
+                        source: format!(
+                            "Native Stunning Fist failed Fortitude save against DC {dc}"
+                        ),
+                    },
+                );
+            } else {
+                let until = state
+                    .scene
+                    .encounter
+                    .seconds
+                    .checked_add(6)
+                    .ok_or("Time overflow")?;
+                state
+                    .combat
+                    .tactics
+                    .stunned_until
+                    .entry(target.into())
+                    .and_modify(|old| *old = (*old).max(until))
+                    .or_insert(until);
+            }
+            drop_stunned_objects(
+                state,
+                target,
+                &format!("Native Stunning Fist failed Fortitude save against DC {dc}"),
+                true,
+                facts,
+            );
+        }
+        Ok(())
+    }
+
+    /// SRD Monk, Bonus Feat: these selections waive ordinary prerequisites
+    /// and do not consume general feat slots.
+    pub fn select_monk_bonus_feat(
+        &self,
+        d: &CharacterDraft,
+        feat: pcgen_core::character::MonkBonusFeat,
+    ) -> Result<CharacterDraft, String> {
+        let Some(level) = crate::bonus_feats::monk_bonus_feat_level_for(self.pack(), feat) else {
+            return Err(format!(
+                "{} is not configured in any Monk bonus feat slot in the active rules",
+                feat.name()
+            ));
+        };
+        if d.level_in_class("Monk") < level {
+            return Err(format!("This selection requires Monk level {level}"));
+        }
+        if !self.pack().entities.iter().any(|entity| {
+            entity.category.is_ability_like() && entity.name.eq_ignore_ascii_case(feat.name())
+        }) {
+            return Err(format!("{} is absent from the active rules", feat.name()));
+        }
+        if d.abilities.iter().any(|(_, name)| {
+            name.eq_ignore_ascii_case(feat.name())
+                || name.eq_ignore_ascii_case(&feat.name().to_ascii_lowercase().replace(' ', "_"))
+        }) {
+            return Err("This feat is already selected outside the Monk bonus slot".into());
+        }
+        let mut result = d.clone();
+        result.monk_bonus_feats.insert(level, feat);
+        result.class_play.revision = result
+            .class_play
+            .revision
+            .checked_add(1)
+            .ok_or("Revision overflow")?;
+        Ok(result)
+    }
+
+    /// Full attack using the saved melee weapon. External extra attacks are not
+    /// inferred. A six-second interval carries the penalty to subsequent attacks.
+    /// Source: SRD Monk, Flurry of Blows and Greater Flurry.
+    pub fn monk_flurry(
+        &self,
+        d: &CharacterDraft,
+        light_load_confirmed: bool,
+        strikes: &[pcgen_core::tactics::MeleeStrike],
+    ) -> Result<crate::class_play::PlayResult, String> {
+        let weapon = d
+            .class_play
+            .combat
+            .combat_state
+            .weapon
+            .as_ref()
+            .ok_or("Save a weapon setup first")?;
+        let attacks = strikes
+            .iter()
+            .map(|attack| pcgen_core::tactics::FlurryStrike {
+                weapon: weapon.clone(),
+                attack: attack.clone(),
+                stunning_fist_save: None,
+            })
+            .collect::<Vec<_>>();
+        self.monk_mixed_flurry(d, light_load_confirmed, &attacks)
+    }
+
+    /// Weapon changes here describe attacks with weapons already available;
+    /// they do not grant free draws, equipment swaps or extra hands.
+    pub fn monk_mixed_flurry(
+        &self,
+        d: &CharacterDraft,
+        light_load_confirmed: bool,
+        strikes: &[pcgen_core::tactics::FlurryStrike],
+    ) -> Result<crate::class_play::PlayResult, String> {
+        crate::native_charge::require_attack_action(d)?;
+        require_action_available(d)?;
+        let level = d.level_in_class("Monk");
+        if level == 0 {
+            return Err("Flurry of Blows requires Monk levels".into());
+        }
+        let snapshot = self.evaluate(d);
+        if !snapshot.is_available() {
+            return Err(snapshot.diagnostics.join("; "));
+        }
+        if !light_load_confirmed
+            || d.class_play
+                .combat
+                .land_movement
+                .as_ref()
+                .is_some_and(|context| context.load != pcgen_core::movement::LoadCategory::Light)
+            || snapshot.equipment.iter().any(|item| {
+                item.type_tags.iter().any(|tag| {
+                    tag.eq_ignore_ascii_case("Armor") || tag.eq_ignore_ascii_case("Shield")
+                })
+            })
+        {
+            return Err("Flurry requires no armor, no shield and no more than a light load".into());
+        }
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self first")?;
+        if actor.dead || actor.unconscious {
+            return Err("A conscious attacker is required".into());
+        }
+        if d.class_play
+            .combat
+            .tactics
+            .flurry
+            .as_ref()
+            .is_some_and(|round| round.expires > d.class_play.scene.encounter.seconds)
+        {
+            return Err("A flurry has already been used during this turn interval".into());
+        }
+        let mut weapons = Vec::with_capacity(strikes.len());
+        for strike in strikes {
+            let weapon = self
+                .pack()
+                .equipment
+                .get(&strike.weapon.equipment)
+                .ok_or("Unknown flurry weapon")?;
+            let unarmed = weapon.name.eq_ignore_ascii_case("Unarmed Strike")
+                || weapon
+                    .type_tags
+                    .iter()
+                    .any(|tag| tag.eq_ignore_ascii_case("Unarmed"));
+            if !unarmed
+                && !["kama", "nunchaku", "quarterstaff", "sai", "siangham"]
+                    .iter()
+                    .any(|name| weapon.name.eq_ignore_ascii_case(name))
+            {
+                return Err("This melee flurry requires unarmed strikes or a supported special monk melee weapon".into());
+            }
+            weapons.push(self.validated_melee_weapon_setup(d, strike.weapon.clone())?);
+        }
+        let base_attacks = 1 + (snapshot.base_attack_bonus.max(1) - 1) / 5;
+        let extras = if level >= 11 { 2 } else { 1 };
+        let mut penalties = vec![0; extras];
+        penalties.extend((0..base_attacks).map(|index| index * 5));
+        if strikes.is_empty() || strikes.len() > penalties.len() {
+            return Err(format!(
+                "Supply between 1 and {} attacks; omitted attacks are forfeited",
+                penalties.len()
+            ));
+        }
+        let mut working = d.clone();
+        working.class_play.combat.tactics.flurry = Some(pcgen_core::tactics::FlurryRound {
+            penalty: if level >= 9 {
+                0
+            } else if level >= 5 {
+                1
+            } else {
+                2
+            },
+            expires: d
+                .class_play
+                .scene
+                .encounter
+                .seconds
+                .checked_add(6)
+                .ok_or("Time overflow")?,
+        });
+        crate::reactive_actions::spend_full_round_action(&mut working.class_play)?;
+        let mut facts=vec!["Flurry consumes a full attack; remaining attacks omitted from this action are forfeited.".into()];
+        let mut any_hit = false;
+        for ((strike, weapon), penalty) in strikes.iter().zip(weapons).zip(penalties) {
+            working.class_play.combat.combat_state.weapon = Some(weapon);
+            if let Some(save) = strike.stunning_fist_save {
+                let declaration =
+                    self.declare_stunning_fist(&working, &strike.attack.target, save)?;
+                working.class_play = declaration.state;
+                facts.extend(declaration.facts);
+            }
+            let (state, hit, events) =
+                self.weapon_hit_in_routine(&working, &strike.attack, penalty, true)?;
+            working.class_play = state;
+            any_hit |= hit;
+            facts.extend(events);
+        }
+        for strike in strikes {
+            crate::weapon_finesse::close_sequence(
+                &mut working.class_play,
+                &strike.weapon.equipment,
+                &mut facts,
+            );
+        }
+        working.class_play.combat.combat_state.weapon =
+            d.class_play.combat.combat_state.weapon.clone();
+        crate::feature_resolution::finish(working.class_play, any_hit, facts)
+    }
+
+    /// SRD Monk tables: intrinsic dice, before effects that improve damage.
+    /// Only the explicitly published Small/Medium/Large tables are resolved.
+    pub fn monk_unarmed_damage_dice(
+        &self,
+        d: &CharacterDraft,
+        size_rank: usize,
+    ) -> Result<Option<(i64, i64)>, String> {
+        let level = self.ascetic_unarmed_level(d);
+        if level == 0 {
+            return Ok(None);
+        }
+        let tier = match level {
+            1..=3 => 0,
+            4..=7 => 1,
+            8..=11 => 2,
+            12..=15 => 3,
+            16..=19 => 4,
+            _ => 5,
+        };
+        let table=match size_rank {
+            3=>[(1,4),(1,6),(1,8),(1,10),(2,6),(2,8)],
+            4=>[(1,6),(1,8),(1,10),(2,6),(2,8),(2,10)],
+            5=>[(1,8),(2,6),(2,8),(3,6),(3,8),(4,8)],
+            _=>return Err("Monk unarmed damage outside Small, Medium and Large requires a size-adjustment rule".into()),
+        };
+        Ok(Some(table[tier]))
+    }
+
+    /// Ki Strike changes DR bypass without granting enhancement attack/damage
+    /// bonuses or changing weapon material for unrelated purposes.
+    pub fn monk_ki_strike_traits(
+        &self,
+        d: &CharacterDraft,
+    ) -> std::collections::BTreeSet<pcgen_core::combat::WeaponTrait> {
+        use pcgen_core::combat::WeaponTrait;
+        let level = d.level_in_class("Monk");
+        let mut traits = std::collections::BTreeSet::new();
+        if !d
+            .class_play
+            .martial_stealth
+            .monk_ki_strike_suppressions
+            .is_empty()
+            || crate::spellthief::supernatural_use_blocked(&d.class_play, "self")
+        {
+            return traits;
+        }
+        if level >= 4 {
+            traits.insert(WeaponTrait::Magic);
+        }
+        if level >= 10 {
+            traits.insert(WeaponTrait::Lawful);
+        }
+        if level >= 16 {
+            traits.insert(WeaponTrait::Adamantine);
+        }
+        traits
+    }
+
+    pub fn require_magical_type_precedence_edit(
+        &self,
+        before: &CharacterDraft,
+        after: &CharacterDraft,
+    ) -> Result<(), String> {
+        if before.class_play.combat.external_attack_wards
+            != after.class_play.combat.external_attack_wards
+        {
+            return Err(
+                "Use source-bound external attack ward operations instead of ordinary editing"
+                    .into(),
+            );
+        }
+        if before.class_play.combat.samurai_kiai_turn != after.class_play.combat.samurai_kiai_turn {
+            return Err("Use native Kiai Smite activation and actual turns instead of rewriting its per-round limit".into());
+        }
+        if before.class_play.arcane.hexblade_curse_turn
+            != after.class_play.arcane.hexblade_curse_turn
+        {
+            return Err("Use native Hexblade's Curse and actual turns instead of rewriting its per-round limit".into());
+        }
+        if before.class_play.arcane.hexblade_curse_endings
+            != after.class_play.arcane.hexblade_curse_endings
+        {
+            return Err("Use source-bound curse removal instead of rewriting Hexblade curse termination history".into());
+        }
+        if before.class_play.martial_stealth.stunning_fist_used_turn
+            != after.class_play.martial_stealth.stunning_fist_used_turn
+        {
+            return Err("Use native Stunning Fist declarations and actual turn boundaries instead of rewriting its round allowance".into());
+        }
+        if before.class_play.martial_stealth.stunned_held_drops
+            != after.class_play.martial_stealth.stunned_held_drops
+        {
+            return Err("Use native stunned-object drop and pickup transitions instead of rewriting held-drop history".into());
+        }
+        if before.class_play.martial_stealth.stunning_fist_stuns
+            != after.class_play.martial_stealth.stunning_fist_stuns
+        {
+            return Err("Use native Stunning Fist duration, cure and actual turn boundaries instead of editing stun history".into());
+        }
+        if before.class_play.martial_stealth.devoted_inquisitor_dazes
+            != after.class_play.martial_stealth.devoted_inquisitor_dazes
+        {
+            return Err("Use native Devoted Inquisitor delivery, cures and actual turns instead of editing daze history".into());
+        }
+        if before.class_play.combat.mounted_combat_used_turn
+            != after.class_play.combat.mounted_combat_used_turn
+        {
+            return Err("Use actual Mounted Combat reactions and turn boundaries instead of rewriting their round allowance".into());
+        }
+        if before.class_play.combat.loyal_death_closed_declarations
+            != after.class_play.combat.loyal_death_closed_declarations
+        {
+            return Err("Use actual injury resolution instead of editing untriggered Loyal Beyond Death declaration history".into());
+        }
+        if before.class_play.combat.tactics.shield_ally_full_turn
+            != after.class_play.combat.tactics.shield_ally_full_turn
+            || before.class_play.combat.tactics.shield_ally_next_full
+                != after.class_play.combat.tactics.shield_ally_next_full
+            || before.class_play.combat.tactics.shield_ally
+                != after.class_play.combat.tactics.shield_ally
+        {
+            return Err("Use native Shield Ally activation, absorption and actual turn boundaries instead of editing protection or its full-absorption allowance".into());
+        }
+        if before.class_play.combat.five_foot_steps != after.class_play.combat.five_foot_steps
+            || before.class_play.combat.ordinary_movement_turn
+                != after.class_play.combat.ordinary_movement_turn
+        {
+            return Err("Use actual five-foot-step movement instead of ordinary editing".into());
+        }
+        if before.class_play.martial_stealth.shuriken_stocks
+            != after.class_play.martial_stealth.shuriken_stocks
+            || before.class_play.martial_stealth.throws_rounds
+                != after.class_play.martial_stealth.throws_rounds
+        {
+            return Err("Use sourced shuriken stock, Flurry of Throws, actual throw and recovery operations instead of ordinary editing".into());
+        }
+        if before.class_play.martial_stealth.burning_link_connections
+            != after.class_play.martial_stealth.burning_link_connections
+        {
+            return Err(
+                "Use sourced Burning Link connection operations instead of ordinary editing".into(),
+            );
+        }
+        if before.class_play.martial_stealth.burning_link_attack
+            != after.class_play.martial_stealth.burning_link_attack
+            || before.class_play.martial_stealth.burning_link_outcomes
+                != after.class_play.martial_stealth.burning_link_outcomes
+        {
+            return Err(
+                "Use actual native Burning Link attack operations instead of ordinary editing"
+                    .into(),
+            );
+        }
+        if before.class_play.martial_stealth.lacerate_hands
+            != after.class_play.martial_stealth.lacerate_hands
+            || before.class_play.martial_stealth.lacerate_attack
+                != after.class_play.martial_stealth.lacerate_attack
+            || before.class_play.martial_stealth.lacerate_outcomes
+                != after.class_play.martial_stealth.lacerate_outcomes
+        {
+            return Err("Use native Lacerate anatomy, declaration and effect operations instead of ordinary editing".into());
+        }
+        if before.class_play.combat.power_attack_round != after.class_play.combat.power_attack_round
+        {
+            return Err("Record Power Attack through its actual own-turn operation instead of ordinary editing".into());
+        }
+        if before.class_play.combat.native_attack_roll_turn
+            != after.class_play.combat.native_attack_roll_turn
+        {
+            return Err("Native attack timing cannot be rewritten through ordinary editing".into());
+        }
+        if before.class_play.combat.power_attack_history
+            != after.class_play.combat.power_attack_history
+        {
+            return Err(
+                "Retain completed Power Attack round history through ordinary editing".into(),
+            );
+        }
+        if before
+            .class_play
+            .martial_stealth
+            .monk_diamond_body_suppressions
+            != after
+                .class_play
+                .martial_stealth
+                .monk_diamond_body_suppressions
+        {
+            return Err("Use source-specific Diamond Body suppression operations instead of rewriting poison-immunity availability".into());
+        }
+        if before
+            .class_play
+            .martial_stealth
+            .monk_ki_strike_suppressions
+            != after.class_play.martial_stealth.monk_ki_strike_suppressions
+        {
+            return Err("Use actual source-specific Ki Strike suppression operations instead of rewriting current suppression facts".into());
+        }
+        if before.class_play.scene.magical_type_precedence
+            != after.class_play.scene.magical_type_precedence
+        {
+            return Err("Use the sourced magical-type precedence operation instead of rewriting capstone ruling history".into());
+        }
+        Ok(())
+    }
+    pub fn record_monk_ki_strike_suppression(
+        &self,
+        d: &CharacterDraft,
+        source: &str,
+        present: bool,
+    ) -> Result<crate::class_play::PlayResult, String> {
+        let source = source.trim();
+        if source.is_empty() || source.len() > 1000 || present && d.level_in_class("Monk") < 4 {
+            return Err(
+                "Identify the actual suppression source affecting acquired Ki Strike".into(),
+            );
+        }
+        let mut state = d.class_play.clone();
+        if present {
+            state
+                .martial_stealth
+                .monk_ki_strike_suppressions
+                .insert(source.into());
+        } else if !state
+            .martial_stealth
+            .monk_ki_strike_suppressions
+            .remove(source)
+        {
+            return Err("No matching Ki Strike suppression source is recorded".into());
+        }
+        let remaining = state.martial_stealth.monk_ki_strike_suppressions.len();
+        crate::feature_resolution::finish(state,true,vec![format!("Ki Strike suppression source {source}: present {present}, {remaining} independent sources remain. Future unarmed DR-bypass traits follow current supernatural availability; ordinary unarmed damage and other independent weapon enhancements remain separate. Actual area geometry is externally adjudicated.")])
+    }
+    pub fn record_monk_diamond_body_suppression(
+        &self,
+        d: &CharacterDraft,
+        source: &str,
+        present: bool,
+    ) -> Result<crate::class_play::PlayResult, String> {
+        let source = source.trim();
+        if source.is_empty() || source.len() > 1000 || present && d.level_in_class("Monk") < 11 {
+            return Err(
+                "Identify the actual suppression source affecting acquired Diamond Body".into(),
+            );
+        }
+        let mut state = d.class_play.clone();
+        if present {
+            state
+                .martial_stealth
+                .monk_diamond_body_suppressions
+                .insert(source.into());
+        } else if !state
+            .martial_stealth
+            .monk_diamond_body_suppressions
+            .remove(source)
+        {
+            return Err("No matching Diamond Body suppression source is recorded".into());
+        }
+        let remaining = state.martial_stealth.monk_diamond_body_suppressions.len();
+        self.reopen_class_immune_stench(d, &mut state)?;
+        crate::feature_resolution::finish(state,true,vec![format!("Diamond Body suppression source {source}: present {present}; {remaining} independent sources remain. Current class poison-immunity checks follow this source set and supernatural availability. Immunity-only Ghoul Touch stench closures reopen while actually exposed if no class poison immunity remains; independent immunities and rolled saves remain separate. Other area effects remain outside this operation.")])
+    }
+    pub fn record_magical_type_precedence(
+        &self,
+        d: &CharacterDraft,
+        priority: pcgen_core::class_play::MagicalTypePriority,
+        source: &str,
+        confirmed: bool,
+    ) -> Result<crate::class_play::PlayResult, String> {
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self's actual original creature type")?;
+        if !confirmed
+            || source.trim().is_empty()
+            || source.len() > 4000
+            || d.level_in_class("Monk") < 20
+            || d.level_in_class("Spirit Shaman") < 20
+            || !actor.creature_type.eq_ignore_ascii_case("humanoid")
+        {
+            return Err("Record the actual sourced table precedence only for the current humanoid Perfect Self/Spirit Who Walks conflict".into());
+        }
+        let mut state = d.class_play.clone();
+        let seconds = state.scene.encounter.seconds;
+        state
+            .scene
+            .magical_type_precedence
+            .push(pcgen_core::class_play::MagicalTypePrecedence {
+                priority,
+                original_type: actor.creature_type.clone(),
+                monk_level: d.level_in_class("Monk"),
+                spirit_shaman_level: d.level_in_class("Spirit Shaman"),
+                seconds,
+                source: source.trim().into(),
+            });
+        crate::feature_resolution::finish(state,true,vec![format!("Actual magical-type precedence recorded: {priority:?}, original type {}, source {source}. This is an explicit table ruling, not inferred official errata or a new class acquisition. Original body, physical type and prior effect parameters are retained.",actor.creature_type)])
+    }
+    /// Perfect Self changes magical targeting, not the stored original type.
+    /// Resurrection may therefore continue using the creature's original type.
+    pub fn magical_creature_type(
+        &self,
+        d: &CharacterDraft,
+        target: &str,
+    ) -> Result<String, String> {
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get(target)
+            .ok_or("Unknown scene actor")?;
+        if target == "self"
+            && d.level_in_class("Spirit Shaman") >= 20
+            && actor.creature_type.eq_ignore_ascii_case("humanoid")
+        {
+            if d.level_in_class("Monk") >= 20 {
+                let ruling=d.class_play.scene.magical_type_precedence.iter().rev().find(|ruling|ruling.original_type.eq_ignore_ascii_case(&actor.creature_type))
+                    .ok_or("Spirit Who Walks and Perfect Self conflict; record their actual sourced table precedence before resolving a type-restricted effect")?;
+                return Ok(match ruling.priority {
+                    pcgen_core::class_play::MagicalTypePriority::PerfectSelf => "outsider",
+                    pcgen_core::class_play::MagicalTypePriority::SpiritWhoWalks => "fey",
+                }
+                .into());
+            }
+            return Ok("fey".into());
+        }
+        if target == "self" && d.level_in_class("Monk") >= 20 {
+            Ok("outsider".into())
+        } else {
+            Ok(actor.creature_type.clone())
+        }
+    }
+
+    /// Force and abjuration extend Material -> Ethereal, never in reverse.
+    /// Source: SRD Ethereal Jaunt, inherited by Etherealness and Empty Body.
+    pub fn spell_reaches_plane(
+        &self,
+        d: &CharacterDraft,
+        source: &str,
+        target: &str,
+        spell: &str,
+    ) -> Result<bool, String> {
+        let from = actor_plane(&d.class_play, source);
+        let to = actor_plane(&d.class_play, target);
+        self.spell_reaches_between_planes(from, to, spell)
+    }
+
+    pub(crate) fn spell_reaches_between_planes(
+        &self,
+        from: pcgen_core::class_play::EncounterPlane,
+        to: pcgen_core::class_play::EncounterPlane,
+        spell: &str,
+    ) -> Result<bool, String> {
+        use pcgen_core::class_play::EncounterPlane;
+        if from == to {
+            return Ok(true);
+        }
+        if from != EncounterPlane::Material || to != EncounterPlane::Ethereal {
+            return Ok(false);
+        }
+        let definition = self
+            .pack()
+            .spells
+            .values()
+            .find(|s| s.name.eq_ignore_ascii_case(spell) || s.id.eq_ignore_ascii_case(spell))
+            .ok_or("Unknown spell for planar interaction")?;
+        Ok(definition.school.eq_ignore_ascii_case("Abjuration")
+            || definition
+                .descriptors
+                .iter()
+                .any(|descriptor| descriptor.eq_ignore_ascii_case("Force")))
+    }
+
+    /// Scene fact editing does not spend a character action. Empty Body remains
+    /// a temporary override and cannot be silently cancelled by this operation.
+    pub fn record_actor_plane(
+        &self,
+        d: &CharacterDraft,
+        target: &str,
+        plane: pcgen_core::class_play::EncounterPlane,
+    ) -> Result<crate::class_play::PlayResult, String> {
+        if !d.class_play.scene.actors.contains_key(target) {
+            return Err("Unknown scene actor".into());
+        }
+        if target == "self" && d.class_play.martial_stealth.empty_body.is_some() {
+            return Err("End Empty Body before changing the monk's underlying plane".into());
+        }
+        if target == "self" && d.class_play.combat.tactics.ninja_ghost_effect.is_some() {
+            return Err(
+                "Resolve the Ninja ghost effect before editing the underlying plane".into(),
+            );
+        }
+        let mut state = d.class_play.clone();
+        state.scene.actor_planes.insert(target.into(), plane);
+        crate::feature_resolution::refresh_aura_conditions(&mut state);
+        crate::feature_resolution::finish(
+            state,
+            true,
+            vec![format!("{target}: scene plane recorded as {plane:?}")],
+        )
+    }
+
+    pub fn start_empty_body(
+        &self,
+        d: &CharacterDraft,
+        rounds: u32,
+    ) -> Result<crate::class_play::PlayResult, String> {
+        crate::spellthief::require_supernatural_use(d, "self")?;
+        crate::native_charge::require_ordinary_action(d)?;
+        require_action_available(d)?;
+        crate::combat::require_attention(d)?;
+        let level = d.level_in_class("Monk");
+        if level < 19 || rounds == 0 {
+            return Err("Empty Body requires Monk 19 and a positive number of rounds".into());
+        }
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
+        if actor.dead || actor.unconscious || crate::bard::fascinated(d, "self") {
+            return Err("The monk cannot act".into());
+        }
+        if d.class_play.martial_stealth.empty_body.is_some() {
+            return Err("End the current Empty Body use first".into());
+        }
+        if d.class_play.combat.tactics.ninja_ghost_effect.is_some() {
+            return Err("Resolve the Ninja ghost effect before Empty Body".into());
+        }
+        let spent = d
+            .class_play
+            .scene
+            .resources
+            .daily
+            .get("monk_empty_body_rounds")
+            .copied()
+            .unwrap_or(0);
+        let total = spent
+            .checked_add(rounds)
+            .filter(|n| *n <= level)
+            .ok_or("Insufficient Empty Body rounds today")?;
+        if crate::combat::condition(&d.class_play, "self", "dimensional_anchor") {
+            return Err("Dimensional Anchor prevents ethereal travel".into());
+        }
+        let mut state = d.class_play.clone();
+        let now = state.scene.encounter.seconds;
+        crate::reactive_actions::spend_standard_action(&mut state)?;
+        state
+            .scene
+            .resources
+            .daily
+            .insert("monk_empty_body_rounds".into(), total);
+        state.martial_stealth.empty_body = Some(pcgen_core::class_play::EmptyBodyState {
+            started: now,
+            expires: now
+                .checked_add(u64::from(rounds) * 6)
+                .ok_or("Time overflow")?,
+            reserved_rounds: rounds,
+        });
+        crate::feature_resolution::refresh_aura_conditions(&mut state);
+        crate::feature_resolution::finish(state,true,vec![format!("Empty Body entered with a standard supernatural action for up to {rounds} rounds; daily rounds reserved")])
+    }
+
+    pub fn end_empty_body(
+        &self,
+        d: &CharacterDraft,
+    ) -> Result<crate::class_play::PlayResult, String> {
+        let voluntary = d
+            .class_play
+            .martial_stealth
+            .empty_body
+            .as_ref()
+            .is_some_and(|effect| effect.expires > d.class_play.scene.encounter.seconds);
+        if voluntary {
+            require_action_available(d)?;
+            crate::combat::require_attention(d)?;
+            crate::native_charge::require_ordinary_action(d)?;
+        }
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
+        if voluntary && (actor.dead || actor.unconscious || crate::bard::fascinated(d, "self")) {
+            return Err(
+                "A capable conscious Monk is required to end Empty Body voluntarily".into(),
+            );
+        }
+        if material_space_occupied(&d.class_play, actor.x, actor.y, actor.space) {
+            return Err(
+                "Materialization space is occupied; resolve shunting to the nearest open space"
+                    .into(),
+            );
+        }
+        let mut state = d.class_play.clone();
+        if voluntary {
+            crate::reactive_actions::spend_standard_action(&mut state)?;
+        }
+        let effect = state
+            .martial_stealth
+            .empty_body
+            .take()
+            .ok_or("No active Empty Body use")?;
+        let elapsed = state.scene.encounter.seconds.saturating_sub(effect.started);
+        let used = elapsed
+            .div_ceil(6)
+            .max(1)
+            .min(u64::from(effect.reserved_rounds)) as u32;
+        let refund = effect.reserved_rounds - used;
+        if let Some(spent) = state
+            .scene
+            .resources
+            .daily
+            .get_mut("monk_empty_body_rounds")
+        {
+            *spent = spent.saturating_sub(refund);
+        }
+        crate::feature_resolution::refresh_aura_conditions(&mut state);
+        crate::feature_resolution::finish(state,true,vec![format!("Empty Body ended (voluntary standard action {voluntary}); {used} rounds spent, {refund} unused reserved rounds returned. Expired materialization does not spend an action.")])
+    }
+
+    /// The GM confirms both the obstruction and nearest open space, including
+    /// terrain that is not represented by scene actors.
+    pub fn end_empty_body_shunted(
+        &self,
+        d: &CharacterDraft,
+        x: i32,
+        y: i32,
+        nearest_open_confirmed: bool,
+        dice: &[u32],
+        massive_roll: Option<u32>,
+    ) -> Result<crate::class_play::PlayResult, String> {
+        if !nearest_open_confirmed {
+            return Err("Confirm an obstructed return and the nearest open space".into());
+        }
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
+        let distance = step_distance(actor.x, actor.y, x, y);
+        if distance == 0
+            || dice.len() as u64 != distance / 5
+            || dice.iter().any(|n| !(1..=6).contains(n))
+        {
+            return Err(
+                "Supply one d6 for each five feet shunted to a different open space".into(),
+            );
+        }
+        if x.unsigned_abs() > 10000
+            || y.unsigned_abs() > 10000
+            || material_space_occupied(&d.class_play, x, y, actor.space)
+        {
+            return Err("The chosen materialization space is not open within the scene".into());
+        }
+        let mut moved = d.clone();
+        let destination = moved
+            .class_play
+            .scene
+            .actors
+            .get_mut("self")
+            .ok_or("Register self")?;
+        destination.x = x;
+        destination.y = y;
+        let mut result = self.end_empty_body(&moved)?;
+        let damage = dice.iter().map(|n| i64::from(*n)).sum();
+        let fort = self.effective_save_bonus(d, "self", SaveKind::Fortitude)?;
+        crate::encounter_health::apply_damage(
+            self,
+            d,
+            &mut result.state,
+            crate::encounter_health::DamagePacket {
+                target: "self",
+                damage,
+                massive: massive_roll,
+                fort,
+            },
+            &mut result.facts,
+        )?;
+        result.facts.push(format!(
+            "Materialization shunted {distance} feet to ({x}, {y}); {damage} damage"
+        ));
+        Ok(result)
+    }
+
+    /// Speaking with a living creature neither changes attitude nor supplies
+    /// literacy, control, or the ability to speak through silence.
+    pub fn spoken_communication(
+        &self,
+        d: &CharacterDraft,
+        target: &str,
+        target_languages: &[String],
+        audible: bool,
+    ) -> Result<pcgen_core::social::SpokenCommunication, String> {
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get(target)
+            .ok_or("Unknown interlocutor")?;
+        let speaker = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
+        let snapshot = self.evaluate(d);
+        if !snapshot.is_available() {
+            return Err(snapshot.diagnostics.join("; "));
+        }
+        let shared_languages: Vec<String> = snapshot
+            .languages
+            .iter()
+            .filter(|language| {
+                target_languages
+                    .iter()
+                    .any(|other| language.eq_ignore_ascii_case(other.trim()))
+            })
+            .cloned()
+            .collect();
+        let living =
+            !actor.dead && matches!(actor.body, TargetBody::Living | TargetBody::LivingConstruct);
+        let tongue_of_sun_and_moon = d.level_in_class("Monk") >= 17 && living;
+        let mutual_hearing = audible
+            && !crate::combat::condition(&d.class_play, target, "deafened")
+            && !crate::combat::condition(&d.class_play, "self", "deafened")
+            && !crate::combat::condition(&d.class_play, target, "silenced")
+            && !crate::combat::condition(&d.class_play, "self", "silenced");
+        let can_converse = !actor.dead
+            && !actor.unconscious
+            && !speaker.dead
+            && !speaker.unconscious
+            && mutual_hearing
+            && (tongue_of_sun_and_moon || !shared_languages.is_empty());
+        Ok(pcgen_core::social::SpokenCommunication {
+            shared_languages,
+            tongue_of_sun_and_moon,
+            mutual_hearing,
+            can_converse,
+        })
+    }
+
+    /// Group travel to open destinations. Contact edges are explicit scene
+    /// facts; each chain must reach the monk and satisfy recorded reach.
+    pub fn abundant_step_group_clear(
+        &self,
+        d: &CharacterDraft,
+        x: i32,
+        y: i32,
+        within_maximum_load: bool,
+        passengers: &std::collections::BTreeMap<String, StepPassenger>,
+    ) -> Result<crate::class_play::PlayResult, String> {
+        let passenger_damage = std::collections::BTreeMap::new();
+        self.abundant_step_group(
+            d,
+            AbundantStepGroupRequest {
+                x,
+                y,
+                within_maximum_load,
+                passengers,
+                arrival: &StepArrival::Clear,
+                passenger_damage: &passenger_damage,
+            },
+        )
+    }
+
+    pub fn abundant_step_group(
+        &self,
+        d: &CharacterDraft,
+        req: AbundantStepGroupRequest<'_>,
+    ) -> Result<crate::class_play::PlayResult, String> {
+        let (dice_count, shunt_range, failed) = match req.arrival {
+            StepArrival::Clear => (0, 0, false),
+            StepArrival::Shunted100 { .. } => (1, 100, false),
+            StepArrival::Shunted1000 { .. } => (3, 1000, false),
+            StepArrival::Failed { .. } => (7, 0, true),
+        };
+        let mut capacity = 0u32;
+        let mut destinations = std::collections::BTreeMap::new();
+        let mut monk = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?
+            .clone();
+        let (origin_x, origin_y) = (monk.x, monk.y);
+        let range = 400u64 + u64::from(d.level_in_class("Monk") / 2) * 40;
+        match req.arrival {
+            StepArrival::Clear => {
+                monk.x = req.x;
+                monk.y = req.y;
+            }
+            StepArrival::Shunted100 { x, y, .. } | StepArrival::Shunted1000 { x, y, .. } => {
+                monk.x = *x;
+                monk.y = *y;
+            }
+            StepArrival::Failed { .. } => {}
+        }
+        destinations.insert("self".to_string(), monk);
+        for (id, input) in req.passengers {
+            let actor = d
+                .class_play
+                .scene
+                .actors
+                .get(id)
+                .ok_or("Unknown passenger")?;
+            require_same_plane(&d.class_play, "self", id)?;
+            if id == "self"
+                || actor.dead
+                || !actor.willing
+                || !input.within_maximum_load
+                || (!failed && !input.arrival_clear)
+            {
+                return Err(
+                    "Passengers must be willing, within maximum load, and have open arrival spaces"
+                        .into(),
+                );
+            }
+            capacity = capacity
+                .checked_add(match input.size {
+                    StepPassengerSize::MediumOrSmaller => 1,
+                    StepPassengerSize::Large => 2,
+                    StepPassengerSize::Huge => 4,
+                    StepPassengerSize::Gargantuan => 8,
+                    StepPassengerSize::Colossal => 16,
+                })
+                .ok_or("Passenger capacity overflow")?;
+            let mut visited = std::collections::BTreeSet::new();
+            let mut current = id.as_str();
+            while current != "self" {
+                if !visited.insert(current.to_string()) {
+                    return Err("Passenger contact chain does not reach the monk".into());
+                }
+                let edge = req
+                    .passengers
+                    .get(current)
+                    .ok_or("Contact chain includes an unselected passenger")?;
+                let from = d
+                    .class_play
+                    .scene
+                    .actors
+                    .get(current)
+                    .ok_or("Unknown contact participant")?;
+                let to = d
+                    .class_play
+                    .scene
+                    .actors
+                    .get(&edge.touching)
+                    .ok_or("Unknown contact participant")?;
+                if crate::targeting::distance(from, to) > from.touch_reach_feet {
+                    return Err("Contact participants exceed touch reach".into());
+                }
+                current = &edge.touching;
+            }
+            if input.arrival_x.unsigned_abs() > 10000 || input.arrival_y.unsigned_abs() > 10000 {
+                return Err("Passenger arrival exceeds scene bounds".into());
+            }
+            let mut destination = actor.clone();
+            destination.x = input.arrival_x;
+            destination.y = input.arrival_y;
+            destination.path = pcgen_core::class_play::TargetPath::Clear;
+            if !failed
+                && shunt_range == 0
+                && step_distance(origin_x, origin_y, destination.x, destination.y) > range
+            {
+                return Err("Passenger arrival exceeds Abundant Step range".into());
+            }
+            if shunt_range > 0
+                && step_distance(req.x, req.y, destination.x, destination.y) > shunt_range
+            {
+                return Err("Passenger arrival exceeds the shunting search radius".into());
+            }
+            let anchored = crate::combat::condition(&d.class_play, id, "dimensional_anchor");
+            if dice_count > 0 && !anchored {
+                let dice = req
+                    .passenger_damage
+                    .get(id)
+                    .ok_or("Supply shunting dice for every passenger")?;
+                if dice.len() != dice_count || dice.iter().any(|n| !(1..=6).contains(n)) {
+                    return Err("Passenger shunting dice must match the arrival outcome".into());
+                }
+            }
+            if anchored || failed {
+                destinations.insert(id.clone(), actor.clone());
+            } else {
+                destinations.insert(id.clone(), destination);
+            }
+        }
+        if capacity > (d.level_in_class("Monk") / 2) / 3 {
+            return Err("Passengers exceed Dimension Door's caster-level capacity".into());
+        }
+        Self::ensure_group_arrival_nonoverlapping(d, &destinations)?;
+        destinations.remove("self");
+        let mut result = self.abundant_step_commit(
+            d,
+            req.x,
+            req.y,
+            req.within_maximum_load,
+            req.arrival,
+            &destinations,
+        )?;
+        self.record_group_passenger_outcomes(d, req, dice_count, &mut result)?;
+        crate::feature_resolution::refresh_aura_conditions(&mut result.state);
+        Ok(result)
+    }
+
+    fn ensure_group_arrival_nonoverlapping(
+        d: &CharacterDraft,
+        destinations: &std::collections::BTreeMap<String, pcgen_core::class_play::SceneActor>,
+    ) -> Result<(), String> {
+        let overlaps = |a: &pcgen_core::class_play::SceneActor,
+                        b: &pcgen_core::class_play::SceneActor| {
+            i64::from(a.x) < i64::from(b.x) + i64::from(b.space)
+                && i64::from(b.x) < i64::from(a.x) + i64::from(a.space)
+                && i64::from(a.y) < i64::from(b.y) + i64::from(b.space)
+                && i64::from(b.y) < i64::from(a.y) + i64::from(a.space)
+        };
+        for (id, destination) in destinations {
+            if destinations
+                .iter()
+                .any(|(other, a)| other != id && overlaps(destination, a))
+                || d.class_play.scene.actors.iter().any(|(other, a)| {
+                    !destinations.contains_key(other) && !a.dead && overlaps(destination, a)
+                })
+            {
+                return Err("Group arrival spaces must be open and nonoverlapping".into());
+            }
+        }
+        Ok(())
+    }
+
+    fn record_group_passenger_outcomes(
+        &self,
+        d: &CharacterDraft,
+        req: AbundantStepGroupRequest<'_>,
+        dice_count: usize,
+        result: &mut crate::class_play::PlayResult,
+    ) -> Result<(), String> {
+        for id in req.passengers.keys() {
+            let anchored = crate::combat::condition(&d.class_play, id, "dimensional_anchor");
+            result.facts.push(format!(
+                "{id}: passenger transported {}",
+                result.success && !anchored
+            ));
+            if dice_count > 0
+                && !anchored
+                && !crate::combat::condition(&d.class_play, "self", "dimensional_anchor")
+            {
+                let damage = req.passenger_damage[id].iter().map(|n| i64::from(*n)).sum();
+                crate::encounter_health::apply_damage(
+                    self,
+                    d,
+                    &mut result.state,
+                    crate::encounter_health::DamagePacket {
+                        target: id,
+                        damage,
+                        massive: None,
+                        fort: 0,
+                    },
+                    &mut result.facts,
+                )?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Clear-destination, self-only Abundant Step. Occupied destinations and
+    /// accompanying creatures require the separate Dimension Door resolver.
+    pub fn abundant_step_clear(
+        &self,
+        d: &CharacterDraft,
+        x: i32,
+        y: i32,
+        within_maximum_load: bool,
+        destination_clear: bool,
+    ) -> Result<crate::class_play::PlayResult, String> {
+        if !destination_clear {
+            return Err("Use shunting resolution for an occupied destination".into());
+        }
+        self.abundant_step_arrival(d, x, y, within_maximum_load, &StepArrival::Clear)
+    }
+
+    pub fn abundant_step_arrival(
+        &self,
+        d: &CharacterDraft,
+        x: i32,
+        y: i32,
+        within_maximum_load: bool,
+        arrival: &StepArrival,
+    ) -> Result<crate::class_play::PlayResult, String> {
+        self.abundant_step_commit(
+            d,
+            x,
+            y,
+            within_maximum_load,
+            arrival,
+            &std::collections::BTreeMap::new(),
+        )
+    }
+
+    fn abundant_step_commit(
+        &self,
+        d: &CharacterDraft,
+        x: i32,
+        y: i32,
+        within_maximum_load: bool,
+        arrival: &StepArrival,
+        passengers: &std::collections::BTreeMap<String, pcgen_core::class_play::SceneActor>,
+    ) -> Result<crate::class_play::PlayResult, String> {
+        crate::spellthief::require_supernatural_use(d, "self")?;
+        require_action_available(d)?;
+        crate::combat::require_attention(d)?;
+        crate::native_charge::require_ordinary_action(d)?;
+        let level = d.level_in_class("Monk");
+        if level < 12 {
+            return Err("Abundant Step requires Monk 12".into());
+        }
+        let origin = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
+        if origin.dead || origin.unconscious || crate::bard::fascinated(d, "self") {
+            return Err("The monk cannot act".into());
+        }
+        require_teleport_action_available(&d.class_play)?;
+        if !within_maximum_load {
+            return Err("Carried objects must be within maximum load".into());
+        }
+        if d.class_play
+            .scene
+            .resources
+            .daily
+            .get("monk_abundant_step")
+            .copied()
+            .unwrap_or(0)
+            > 0
+        {
+            return Err("Abundant Step's daily use has been spent".into());
+        }
+        if x.unsigned_abs() > 10000 || y.unsigned_abs() > 10000 {
+            return Err("Destination is outside the scene bounds".into());
+        }
+        let mut destination = origin.clone();
+        destination.x = x;
+        destination.y = y;
+        let caster_level = level / 2;
+        let range = 400u32
+            .checked_add(caster_level.checked_mul(40).ok_or("Range overflow")?)
+            .ok_or("Range overflow")?;
+        if step_distance(origin.x, origin.y, destination.x, destination.y) > u64::from(range) {
+            return Err("Destination exceeds Abundant Step range".into());
+        }
+        let intended = destination.clone();
+        let (dice, search_range, arrived): (&[u32], u32, bool) = match arrival {
+            StepArrival::Clear => (&[], 0, true),
+            StepArrival::Shunted100 { x, y, damage } => {
+                destination.x = *x;
+                destination.y = *y;
+                (damage, 100, true)
+            }
+            StepArrival::Shunted1000 {
+                x,
+                y,
+                damage,
+                no_space_within_100,
+            } => {
+                if !no_space_within_100 {
+                    return Err(
+                        "The 1,000-foot search requires no suitable space within 100 feet".into(),
+                    );
+                }
+                destination.x = *x;
+                destination.y = *y;
+                (damage, 1000, true)
+            }
+            StepArrival::Failed {
+                damage,
+                no_space_within_1000,
+            } => {
+                if !no_space_within_1000 {
+                    return Err("Failure requires no suitable space within 1,000 feet".into());
+                }
+                (damage, 0, false)
+            }
+        };
+        if dice.iter().any(|die| !(1..=6).contains(die)) {
+            return Err("Shunting damage requires valid individual d6 rolls".into());
+        }
+        if arrived
+            && search_range > 0
+            && step_distance(intended.x, intended.y, destination.x, destination.y)
+                > u64::from(search_range)
+        {
+            return Err("Random open destination exceeds the shunting search radius".into());
+        }
+        let (x, y) = (destination.x, destination.y);
+        if x.unsigned_abs() > 10000 || y.unsigned_abs() > 10000 {
+            return Err("Arrival is outside the scene bounds".into());
+        }
+        if arrived
+            && d.class_play.scene.actors.iter().any(|(id, actor)| {
+                id != "self"
+                    && !passengers.contains_key(id)
+                    && !actor.dead
+                    && i64::from(x) < i64::from(actor.x) + i64::from(actor.space)
+                    && i64::from(actor.x) < i64::from(x) + i64::from(origin.space)
+                    && i64::from(y) < i64::from(actor.y) + i64::from(actor.space)
+                    && i64::from(actor.y) < i64::from(y) + i64::from(origin.space)
+            })
+        {
+            return Err("Occupied destinations require shunting resolution".into());
+        }
+        let mut state = d.class_play.clone();
+        crate::reactive_actions::spend_standard_action(&mut state)?;
+        state
+            .scene
+            .resources
+            .daily
+            .insert("monk_abundant_step".into(), 1);
+        let blocked = crate::combat::condition(&state, "self", "dimensional_anchor");
+        state.martial_stealth.dimension_door_actions_until = Some(
+            state
+                .scene
+                .encounter
+                .seconds
+                .checked_add(6)
+                .ok_or("Time overflow")?,
+        );
+        state.martial_stealth.dimension_door_action_turn = state
+            .combat
+            .tactics
+            .reactive_actions
+            .as_ref()
+            .map(|ledger| ledger.turn);
+        if !blocked && arrived {
+            destination.path = pcgen_core::class_play::TargetPath::Clear;
+            state.scene.actors.insert("self".into(), destination);
+            for (id, actor) in passengers {
+                state.scene.actors.insert(id.clone(), actor.clone());
+            }
+        }
+        let mut facts = Vec::new();
+        if !blocked && !dice.is_empty() {
+            crate::encounter_health::apply_damage(
+                self,
+                d,
+                &mut state,
+                crate::encounter_health::DamagePacket {
+                    target: "self",
+                    damage: dice.iter().map(|n| i64::from(*n)).sum(),
+                    massive: None,
+                    fort: 0,
+                },
+                &mut facts,
+            )?;
+        }
+        crate::feature_resolution::refresh_aura_conditions(&mut state);
+        facts.push(format!("Abundant Step: standard action, caster level {caster_level}, range {range} feet; arrived {}; dimensional anchor blocked {blocked}; daily use and attempted action spent",arrived && !blocked));
+        crate::feature_resolution::finish(state, !blocked && arrived, facts)
+    }
+
+    pub fn declare_quivering_palm(
+        &self,
+        d: &CharacterDraft,
+        target: &str,
+    ) -> Result<crate::class_play::PlayResult, String> {
+        crate::spellthief::require_supernatural_use(d, "self")?;
+        require_action_available(d)?;
+        if d.level_in_class("Monk") < 15 {
+            return Err("Quivering Palm requires Monk 15".into());
+        }
+        let monk = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
+        if monk.dead || monk.unconscious {
+            return Err("A conscious monk is required".into());
+        }
+        if !d.class_play.scene.actors.contains_key(target) || target == "self" {
+            return Err("Choose another creature".into());
+        }
+        if d.class_play
+            .martial_stealth
+            .pending_quivering_palm
+            .is_some()
+        {
+            return Err("Resolve the previously declared strike first".into());
+        }
+        if d.class_play
+            .scene
+            .resources
+            .weekly
+            .get("monk_quivering_palm")
+            .copied()
+            .unwrap_or(0)
+            > 0
+        {
+            return Err("Quivering Palm's weekly use has been spent".into());
+        }
+        let mut state = d.class_play.clone();
+        state
+            .scene
+            .resources
+            .weekly
+            .insert("monk_quivering_palm".into(), 1);
+        state.martial_stealth.pending_quivering_palm = Some(target.into());
+        crate::feature_resolution::finish(
+            state,
+            true,
+            vec!["Quivering Palm declared before the attack; weekly use spent.".into()],
+        )
+    }
+
+    /// External attack resolution supplies whether the declared blow dealt
+    /// damage. This does not apply the blow's damage a second time.
+    pub fn resolve_quivering_palm_blow(
+        &self,
+        d: &CharacterDraft,
+        dealt_damage: bool,
+        incorporeal: bool,
+    ) -> Result<crate::class_play::PlayResult, String> {
+        let target = d
+            .class_play
+            .martial_stealth
+            .pending_quivering_palm
+            .as_ref()
+            .ok_or("Declare Quivering Palm before rolling the attack")?;
+        let mut state = d.class_play.clone();
+        let mut facts = Vec::new();
+        let success = resolve_declared_blow(
+            &mut state,
+            d.level_in_class("Monk"),
+            target,
+            dealt_damage && !incorporeal,
+            &mut facts,
+        )?;
+        crate::feature_resolution::finish(state, success, facts)
+    }
+
+    pub fn trigger_quivering_palm(
+        &self,
+        d: &CharacterDraft,
+        target: &str,
+        roll: u32,
+    ) -> Result<crate::class_play::PlayResult, String> {
+        crate::spellthief::require_supernatural_use(d, "self")?;
+        require_action_available(d)?;
+        let until = d
+            .class_play
+            .martial_stealth
+            .quivering_palms
+            .get(target)
+            .ok_or("No Quivering Palm on this victim")?;
+        if *until <= d.class_play.scene.encounter.seconds {
+            return Err("Quivering Palm expired".into());
+        }
+        if !(1..=20).contains(&roll) {
+            return Err("Supply a Fortitude d20".into());
+        }
+        let monk = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
+        if monk.dead || monk.unconscious {
+            return Err("A conscious monk must will the victim to die".into());
+        }
+        let wisdom = *crate::feature_resolution::encounter_stats(d)
+            .get("WIS")
+            .ok_or("Wisdom unavailable")?;
+        let dc =
+            10 + i64::from(d.level_in_class("Monk") / 2) + i64::from((wisdom - 10).div_euclid(2));
+        let bonus = self.effective_save_bonus(d, target, SaveKind::Fortitude)?;
+        let saved = crate::feature_resolution::saving_throw_succeeds(d, target, roll, bonus, dc);
+        let mut state = d.class_play.clone();
+        state.martial_stealth.quivering_palms.remove(target);
+        let victim = state.scene.actors.get_mut(target).ok_or("Unknown victim")?;
+        if victim.dead {
+            return Err("Victim is already dead".into());
+        }
+        if !saved {
+            victim.dead = true;
+            victim.unconscious = true;
+        }
+        crate::feature_resolution::refresh_aura_conditions(&mut state);
+        let mut facts=vec![format!("{target}: free-action Quivering Palm; Fortitude {roll} + {bonus} vs {dc}; saved {saved}; this vibration ends")];
+        crate::paladin::capture_mount_death(
+            d,
+            &mut state,
+            target,
+            "Native Quivering Palm death",
+            &mut facts,
+        );
+        crate::animal_companion::capture_companion_link_death(d, &mut state, target);
+        crate::feature_resolution::finish(state, !saved, facts)
+    }
+}

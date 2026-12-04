@@ -1,11 +1,12 @@
 use crate::{assert_wave_entities_unique_and_cited, character, engine};
 use pcgen_core::AdvancementFrame;
 use pcgen_engine::Engine;
+use pcgen_engine_cases::EngineCasesExt;
 
 #[test]
 fn wave12_build_values_and_historical_entries() {
     use pcgen_core::build::DecisionStatus;
-    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    use pcgen_engine_cases::minmax_cases::MinMaxBuildCase;
     let e = engine();
     {
         let case = MinMaxBuildCase::load("green-star-silver-pyromancer").unwrap();
@@ -775,7 +776,7 @@ fn wave12_feature_thresholds_and_advancement_schedules() {
 
 #[test]
 fn wave12_additive_utterances_sources_and_feat_boundaries() {
-    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    use pcgen_engine_cases::minmax_cases::MinMaxBuildCase;
     let e = engine();
     let wave12_feats = [
         "Storm Magic",
@@ -990,7 +991,7 @@ fn wave12_additive_utterances_sources_and_feat_boundaries() {
 #[test]
 fn wave13_build_values_and_historical_entries() {
     use pcgen_core::build::DecisionStatus;
-    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    use pcgen_engine_cases::minmax_cases::MinMaxBuildCase;
     let e = engine();
     {
         let case = MinMaxBuildCase::load("shining-blade-exorcist").unwrap();
@@ -1768,7 +1769,7 @@ fn wave13_feature_thresholds_and_advancement_schedules() {
 
 #[test]
 fn wave13_sources_feats_and_psionic_grade_boundaries() {
-    use pcgen_engine::minmax_cases::MinMaxBuildCase;
+    use pcgen_engine_cases::minmax_cases::MinMaxBuildCase;
     let e = engine();
     let wave13_feats = [
         "Illithid Heritage",

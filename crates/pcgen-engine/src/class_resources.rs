@@ -1017,12 +1017,14 @@ impl Engine {
             .record_spell_effect(
                 d,
                 &mut state,
-                power_spell,
-                r.caster_level,
-                r.save_dc,
-                r.damage.as_ref(),
-                item.kind == TriggerKind::Staff,
-                &metamagic,
+                crate::spell_defenses::recording::SpellEffectRecord {
+                    spell: power_spell,
+                    cl: r.caster_level,
+                    dc: r.save_dc,
+                    damage: r.damage.as_ref(),
+                    use_feats: item.kind == TriggerKind::Staff,
+                    metamagic: &metamagic,
+                },
             )
             .map_err(EngineError::from_legacy)?;
         facts.push(format!(
@@ -1396,11 +1398,13 @@ impl Engine {
         let cast = self.cast_preview_domain_payment(
             d,
             &request,
-            None,
-            false,
-            action_override,
-            domain_payment,
-            preparation_origin.is_some_and(|(domain, _)| domain),
+            crate::magic::CastPreviewOptions {
+                stolen_energy: None,
+                immediate_override: false,
+                action_override,
+                domain_payment,
+                domain_slot: preparation_origin.is_some_and(|(domain, _)| domain),
+            },
         )?;
         let mut state = d.class_play.clone();
         record_cast_costs(
@@ -1442,12 +1446,14 @@ impl Engine {
             .record_spell_effect(
                 d,
                 &mut state,
-                &cast.spell,
-                cast.caster_level,
-                cast.save_dc,
-                cast.damage.as_ref(),
-                true,
-                &cast.applied_metamagic,
+                crate::spell_defenses::recording::SpellEffectRecord {
+                    spell: &cast.spell,
+                    cl: cast.caster_level,
+                    dc: cast.save_dc,
+                    damage: cast.damage.as_ref(),
+                    use_feats: true,
+                    metamagic: &cast.applied_metamagic,
+                },
             )
             .map_err(EngineError::from_legacy)?;
         self.arm_touch_charge(&mut state, &effect)

@@ -196,7 +196,18 @@ fn core_still_mind_changes_spell_save_outcome() {
             .insert("self".into(), Protections::default());
         let mut state = d.class_play.clone();
         let key = e
-            .record_spell_effect(&d, &mut state, "Hold Person", 3, 12, None, false, &[])
+            .record_spell_effect(
+                &d,
+                &mut state,
+                pcgen_engine::spell_defenses::recording::SpellEffectRecord {
+                    spell: "Hold Person",
+                    cl: 3,
+                    dc: 12,
+                    damage: None,
+                    use_feats: false,
+                    metamagic: &[],
+                },
+            )
             .unwrap();
         // Isolate the save gate: full Hold Person condition execution is a
         // separate subsystem, not implied by this test.
@@ -333,7 +344,18 @@ fn core_trap_reflex_bonus_and_trap_spell_resistance() {
             .insert("self".into(), Protections::default());
         let mut state = d.class_play.clone();
         let key = e
-            .record_spell_effect(&d, &mut state, "Fireball", 3, 11, None, false, &[])
+            .record_spell_effect(
+                &d,
+                &mut state,
+                pcgen_engine::spell_defenses::recording::SpellEffectRecord {
+                    spell: "Fireball",
+                    cl: 3,
+                    dc: 11,
+                    damage: None,
+                    use_feats: false,
+                    metamagic: &[],
+                },
+            )
             .unwrap();
         state
             .scene
@@ -368,7 +390,18 @@ fn core_trap_reflex_bonus_and_trap_spell_resistance() {
         .insert("self".into(), Protections::default());
     let mut state = d.class_play.clone();
     let key = e
-        .record_spell_effect(&d, &mut state, "Fireball", 3, 11, None, false, &[])
+        .record_spell_effect(
+            &d,
+            &mut state,
+            pcgen_engine::spell_defenses::recording::SpellEffectRecord {
+                spell: "Fireball",
+                cl: 3,
+                dc: 11,
+                damage: None,
+                use_feats: false,
+                metamagic: &[],
+            },
+        )
         .unwrap();
     state
         .scene
@@ -425,7 +458,18 @@ fn spell_saves_include_all_save_penalties_like_other_save_paths() {
         }
         let mut state = d.class_play.clone();
         let key = e
-            .record_spell_effect(&d, &mut state, "Fireball", 3, 11, None, false, &[])
+            .record_spell_effect(
+                &d,
+                &mut state,
+                pcgen_engine::spell_defenses::recording::SpellEffectRecord {
+                    spell: "Fireball",
+                    cl: 3,
+                    dc: 11,
+                    damage: None,
+                    use_feats: false,
+                    metamagic: &[],
+                },
+            )
             .unwrap();
         state
             .scene
@@ -1423,8 +1467,19 @@ fn core_resist_natures_lure_uses_frozen_sla_origin() {
             e.record_spell_like_effect(&d, &mut state, "foe", "Hold Person", 3, 14)
                 .unwrap()
         } else {
-            e.record_spell_effect(&d, &mut state, "Hold Person", 3, 14, None, false, &[])
-                .unwrap()
+            e.record_spell_effect(
+                &d,
+                &mut state,
+                pcgen_engine::spell_defenses::recording::SpellEffectRecord {
+                    spell: "Hold Person",
+                    cl: 3,
+                    dc: 14,
+                    damage: None,
+                    use_feats: false,
+                    metamagic: &[],
+                },
+            )
+            .unwrap()
         };
         // Altering the actor after creation must not change the recorded origin.
         state.scene.actors.get_mut("foe").unwrap().creature_type = "Dragon".into();

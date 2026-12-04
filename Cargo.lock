@@ -469,10 +469,25 @@ name = "pcgen-engine"
 version = "0.1.0"
 dependencies = [
  "pcgen-core",
+ "pcgen-engine-cases",
  "pcgen-engine-core",
  "pcgen-formula",
  "pcgen-import",
  "pcgen-ir",
+ "pcgen-test-support",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "pcgen-engine-cases"
+version = "0.1.0"
+dependencies = [
+ "pcgen-core",
+ "pcgen-engine",
+ "pcgen-engine-core",
+ "pcgen-formula",
  "pcgen-test-support",
  "serde",
  "serde_json",
@@ -572,6 +587,7 @@ dependencies = [
  "pcgen-builder",
  "pcgen-core",
  "pcgen-engine",
+ "pcgen-engine-cases",
  "pcgen-import",
  "pcgen-output",
  "serde",

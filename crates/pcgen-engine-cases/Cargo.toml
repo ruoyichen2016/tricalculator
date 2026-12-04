@@ -1,0 +1,20 @@
+[package]
+name = "pcgen-engine-cases"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+pcgen-core = { path = "../pcgen-core" }
+pcgen-engine-core = { path = "../pcgen-engine-core" }
+pcgen-engine = { path = "../pcgen-engine" }
+
+[dev-dependencies]
+pcgen-formula = { path = "../pcgen-formula" }
+pcgen-test-support = { path = "../pcgen-test-support", features = ["engine"] }
+
+[lints]
+workspace = true
