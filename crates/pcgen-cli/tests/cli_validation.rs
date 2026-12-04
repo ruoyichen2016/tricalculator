@@ -724,3 +724,162 @@ fn recalculate_and_create_support_default_raw_toml_profile() {
     assert_eq!(leveled_snap["total_level"].as_u64(), Some(3));
     assert_eq!(leveled_snap["base_attack_bonus"], 2);
 }
+
+#[test]
+fn export_recalculate_and_create_support_statblock_and_foundry_vtt_formats() {
+    let root = workspace_root();
+    let tmp = TempDirGuard::new("statblock-foundry-export");
+    let bard_pcg = tmp.path().join("raw_bard.pcg");
+    write_bard_rogue_pcg(&bard_pcg);
+
+    // `pcgen export --help` documents the new formats.
+    let help = pcgen()
+        .args(["export", "--help"])
+        .output()
+        .expect("spawn pcgen export --help");
+    assert!(help.status.success());
+    let help_text = String::from_utf8_lossy(&help.stdout);
+    assert!(
+        help_text.contains("statblock") && help_text.contains("foundry-vtt"),
+        "expected export --help to list statblock and foundry-vtt, got:\n{help_text}"
+    );
+
+    // 1. `export --format statblock` and alias `--format sb`.
+    let sb = pcgen()
+        .current_dir(&root)
+        .env_remove("PCGEN_DATA_ROOT")
+        .env_remove("PCGEN_RULE_PROFILE")
+        .args([
+            "export",
+            bard_pcg.to_str().unwrap(),
+            "--format",
+            "statblock",
+        ])
+        .output()
+        .expect("spawn pcgen export --format statblock");
+    assert!(
+        sb.status.success(),
+        "export --format statblock failed: stderr={}",
+        String::from_utf8_lossy(&sb.stderr)
+    );
+    let sb_text = String::from_utf8_lossy(&sb.stdout);
+    for expected in [
+        "RawBard", "Human", "Bard 4", "Rogue 1", "DEFENSE", "OFFENSE", "AC ", "hp ",
+    ] {
+        assert!(
+            sb_text.contains(expected),
+            "expected statblock output to contain {expected:?}, got:\n{sb_text}"
+        );
+    }
+
+    let sb_alias = pcgen()
+        .current_dir(&root)
+        .env_remove("PCGEN_DATA_ROOT")
+        .env_remove("PCGEN_RULE_PROFILE")
+        .args(["export", bard_pcg.to_str().unwrap(), "--format", "sb"])
+        .output()
+        .expect("spawn pcgen export --format sb");
+    assert!(sb_alias.status.success());
+    assert_eq!(sb_alias.stdout, sb.stdout);
+
+    // 2. `export --format foundry-vtt` and aliases (`foundry`, `d35e`).
+    let foundry = pcgen()
+        .current_dir(&root)
+        .env_remove("PCGEN_DATA_ROOT")
+        .env_remove("PCGEN_RULE_PROFILE")
+        .args([
+            "export",
+            bard_pcg.to_str().unwrap(),
+            "--format",
+            "foundry-vtt",
+        ])
+        .output()
+        .expect("spawn pcgen export --format foundry-vtt");
+    assert!(
+        foundry.status.success(),
+        "export --format foundry-vtt failed: stderr={}",
+        String::from_utf8_lossy(&foundry.stderr)
+    );
+    let actor: Value =
+        serde_json::from_slice(&foundry.stdout).expect("foundry-vtt output must be valid JSON");
+    assert_eq!(actor["name"], "RawBard");
+    assert_eq!(actor["type"], "character");
+    assert!(actor["system"]["abilities"].is_object());
+    assert!(actor["system"]["attributes"].is_object());
+    assert!(actor["system"]["saves"].is_object());
+    assert!(
+        actor["items"]
+            .as_array()
+            .is_some_and(|items| !items.is_empty()),
+        "expected non-empty Foundry items array, got {actor}"
+    );
+    assert_eq!(
+        actor["flags"]["gladius"]["exporter"],
+        "pcgen-output/foundry-vtt-d35e"
+    );
+    assert!(actor["flags"]["gladius"]["domain_validity"].is_object());
+
+    for alias in ["foundry", "d35e"] {
+        let alias_out = pcgen()
+            .current_dir(&root)
+            .env_remove("PCGEN_DATA_ROOT")
+            .env_remove("PCGEN_RULE_PROFILE")
+            .args(["export", bard_pcg.to_str().unwrap(), "--format", alias])
+            .output()
+            .unwrap_or_else(|e| panic!("spawn pcgen export --format {alias}: {e}"));
+        assert!(alias_out.status.success());
+        assert_eq!(alias_out.stdout, foundry.stdout);
+    }
+
+    // 3. `recalculate --format foundry-vtt` and `create --format statblock` work end-to-end.
+    let recalc_foundry = pcgen()
+        .current_dir(&root)
+        .env_remove("PCGEN_DATA_ROOT")
+        .env_remove("PCGEN_RULE_PROFILE")
+        .args([
+            "recalculate",
+            bard_pcg.to_str().unwrap(),
+            "--format",
+            "foundry-vtt",
+        ])
+        .output()
+        .expect("spawn pcgen recalculate --format foundry-vtt");
+    assert!(
+        recalc_foundry.status.success(),
+        "recalculate --format foundry-vtt failed: stderr={}",
+        String::from_utf8_lossy(&recalc_foundry.stderr)
+    );
+    assert_eq!(recalc_foundry.stdout, foundry.stdout);
+
+    let create_sb = pcgen()
+        .current_dir(&root)
+        .env_remove("PCGEN_DATA_ROOT")
+        .env_remove("PCGEN_RULE_PROFILE")
+        .args([
+            "create",
+            "--name",
+            "Statblock Cleric",
+            "--race",
+            "Human",
+            "--class",
+            "Cleric",
+            "--level",
+            "2",
+            "--format",
+            "statblock",
+        ])
+        .output()
+        .expect("spawn pcgen create --format statblock");
+    assert!(
+        create_sb.status.success(),
+        "create --format statblock failed: stderr={}",
+        String::from_utf8_lossy(&create_sb.stderr)
+    );
+    let create_sb_text = String::from_utf8_lossy(&create_sb.stdout);
+    assert!(
+        create_sb_text.contains("Statblock Cleric")
+            && create_sb_text.contains("Cleric 2")
+            && create_sb_text.contains("DEFENSE"),
+        "unexpected create --format statblock output:\n{create_sb_text}"
+    );
+}

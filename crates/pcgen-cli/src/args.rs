@@ -48,14 +48,30 @@ pub(crate) enum TextOrJsonFormat {
 /// Output format for character-sheet evaluation and export subcommands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub(crate) enum CliOutputFormat {
+    /// Plain text character sheet (aliases: txt, plain).
     #[value(alias = "txt", alias = "plain")]
     Text,
+    /// Markdown character sheet (alias: md).
     #[value(alias = "md")]
     Markdown,
+    /// CSV summary table.
     Csv,
+    /// Structured snapshot JSON.
     Json,
+    /// Print-ready HTML character sheet (alias: htm).
     #[value(alias = "htm")]
     Html,
+    /// Standard D&D 3.5e statblock (alias: sb).
+    #[value(alias = "sb")]
+    Statblock,
+    /// Foundry VTT D35E actor JSON (aliases: foundry, foundry_vtt, d35e).
+    #[value(
+        name = "foundry-vtt",
+        alias = "foundry",
+        alias = "foundry_vtt",
+        alias = "d35e"
+    )]
+    FoundryVtt,
 }
 
 impl From<CliOutputFormat> for OutputFormat {
@@ -66,6 +82,8 @@ impl From<CliOutputFormat> for OutputFormat {
             CliOutputFormat::Csv => OutputFormat::Csv,
             CliOutputFormat::Json => OutputFormat::Json,
             CliOutputFormat::Html => OutputFormat::Html,
+            CliOutputFormat::Statblock => OutputFormat::Statblock,
+            CliOutputFormat::FoundryVtt => OutputFormat::FoundryVtt,
         }
     }
 }
@@ -271,11 +289,6 @@ pub(crate) struct Cli {
 }
 
 /// CLI subcommands.
-///
-/// The `Create` variant is much larger than the others, but this is a one-shot
-/// argv DTO, so the stack footprint does not matter; boxing the fields would
-/// only make the clap derive less readable.
-#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Subcommand)]
 pub(crate) enum Command {
     /// Render a built-in 2-class Gestalt demo snapshot (Fighter/Wizard only).
@@ -314,7 +327,7 @@ pub(crate) enum Command {
     },
     /// Recalculate a `.pcg` against a rule pack (defaults to `data/profiles/wotc_official.toml`).
     Recalculate(RecalculateArgs),
-    /// Export a `.pcg` character to text, Markdown, CSV, JSON, or HTML
+    /// Export a `.pcg` character to text, Markdown, CSV, JSON, HTML, statblock, or Foundry VTT JSON
     /// (defaults to `data/profiles/wotc_official.toml`; pass `--demo` explicitly for the built-in demo engine).
     Export {
         pcg: PathBuf,
@@ -548,9 +561,11 @@ mod tests {
                 "hero.json",
             ],
             &["pcgen", "history", "hero.json", "--format", "jsno"],
-            // Text-or-JSON subcommands also reject HTML/markdown formats.
+            // Text-or-JSON subcommands also reject HTML/markdown/statblock/Foundry formats.
             &["pcgen", "parse-pcg", "a.pcg", "--format", "html"],
             &["pcgen", "history", "hero.json", "--format", "markdown"],
+            &["pcgen", "evaluate", "hero.json", "--format", "statblock"],
+            &["pcgen", "evaluate-pcg", "a.pcg", "--format", "foundry-vtt"],
         ];
         for argv in cases {
             assert!(
@@ -591,6 +606,38 @@ mod tests {
                 ..
             }
         ));
+
+        for alias in ["statblock", "STATBLOCK", "sb", "SB"] {
+            let parsed = Cli::try_parse_from(["pcgen", "export", "a.pcg", "--format", alias])
+                .unwrap_or_else(|e| panic!("expected {alias:?} to parse: {e}"));
+            assert!(matches!(
+                parsed.command,
+                Command::Export {
+                    format: CliOutputFormat::Statblock,
+                    ..
+                }
+            ));
+        }
+
+        for alias in [
+            "foundry-vtt",
+            "FOUNDRY-VTT",
+            "foundry",
+            "foundry_vtt",
+            "d35e",
+            "D35E",
+        ] {
+            let parsed = Cli::try_parse_from(["pcgen", "export", "a.pcg", "--format", alias])
+                .unwrap_or_else(|e| panic!("expected {alias:?} to parse: {e}"));
+            assert!(matches!(
+                parsed.command,
+                Command::Export {
+                    format: CliOutputFormat::FoundryVtt,
+                    ..
+                }
+            ));
+        }
+
         assert_eq!(
             OutputFormat::from(CliOutputFormat::Markdown),
             OutputFormat::Markdown
@@ -607,6 +654,14 @@ mod tests {
         assert_eq!(
             OutputFormat::from(CliOutputFormat::Text),
             OutputFormat::Text
+        );
+        assert_eq!(
+            OutputFormat::from(CliOutputFormat::Statblock),
+            OutputFormat::Statblock
+        );
+        assert_eq!(
+            OutputFormat::from(CliOutputFormat::FoundryVtt),
+            OutputFormat::FoundryVtt
         );
     }
 
