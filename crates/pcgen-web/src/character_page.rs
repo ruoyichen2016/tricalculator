@@ -8,8 +8,15 @@ fn render(state: &AppState, q: &character_context::CharacterQuery) -> String {
     } else {
         Some(character_context::load(state, &q.id))
     };
-    let anchors: &[(&str, &str)] = if matches!(&loaded, Some(Ok(_))) {
-        &[
+    let evaluated = loaded
+        .as_ref()
+        .and_then(|res| res.as_ref().ok())
+        .map(|(env, engine)| engine.evaluate(&env.character));
+    let show_non_vancian = evaluated
+        .as_ref()
+        .is_some_and(|s| s.is_available() && non_vancian_forms::has_snapshot_subsystems(s));
+    let mut anchors: Vec<(&str, &str)> = if matches!(&loaded, Some(Ok(_))) {
+        vec![
             ("summary", "Overview"),
             ("attention", "Needs attention"),
             ("sheet", "Abilities & combat"),
@@ -17,14 +24,17 @@ fn render(state: &AppState, q: &character_context::CharacterQuery) -> String {
             ("skills", "Feats & skills"),
         ]
     } else {
-        &[]
+        Vec::new()
     };
+    if show_non_vancian {
+        anchors.insert(3, ("non-vancian", "Non-Vancian"));
+    }
     let mut out = ui::start(
         ui::Page::Workbench,
         &q.id,
         "Character",
         "Current values, acquisition status and the next useful action.",
-        anchors,
+        &anchors,
     );
     if q.id.is_empty() {
         out.push_str("<section><h2>Start or open a character</h2><div class=\"directory-grid\"><a class=\"directory-card\" href=\"/build\"><strong>Create with build history →</strong><small>Recommended: level-by-level chronological feat, skill and class entry audit.</small></a><a class=\"directory-card\" href=\"/editor\"><strong>Quick flat studio →</strong><small>Configure a current-projection sheet directly without historical ordering.</small></a><a class=\"directory-card\" href=\"/cases\"><strong>Audit 81 extreme cases →</strong><small>Inspect stress probes and 20-level CharOp / MinMax builds.</small></a><a class=\"directory-card\" href=\"/classes\"><strong>Browse 200 class tables →</strong><small>Read base &amp; prestige progression tables and coverage limits.</small></a></div>");
@@ -100,7 +110,7 @@ fn render(state: &AppState, q: &character_context::CharacterQuery) -> String {
         let result = (|| -> Result<(), String> {
             let (env, e) = load_result?;
             let d = &env.character;
-            let s = e.evaluate(d);
+            let s = evaluated.unwrap_or_else(|| e.evaluate(d));
             let audit = e.audit_build(d);
             let tags_badge = if audit.tags.is_empty() {
                 String::new()
@@ -332,6 +342,9 @@ fn render(state: &AppState, q: &character_context::CharacterQuery) -> String {
                 out.push_str("<p class=\"error\">Derived combat and ability totals are currently unavailable because the engine reported unresolved diagnostics. Resolve the items in Needs attention above.</p>");
             }
             out.push_str("</section>");
+            if s.is_available() {
+                render_non_vancian_summary(&mut out, &q.id, &s);
+            }
 
             out.push_str("<section id=\"classes\"><h2>Class levels</h2><div class=\"table-scroll\"><table><thead><tr><th>Class</th><th>Actual level</th><th>Caster level (not class level)</th><th>Recorded HP rolls</th></tr></thead><tbody>");
             for c in d.class_levels() {
@@ -432,6 +445,101 @@ fn render(state: &AppState, q: &character_context::CharacterQuery) -> String {
         "Rules, build history and encounter resources are separate",
     );
     out
+}
+
+pub(super) fn render_non_vancian_summary(
+    out: &mut String,
+    id: &str,
+    s: &pcgen_engine::CharacterSnapshot,
+) {
+    if !non_vancian_forms::has_snapshot_subsystems(s) {
+        return;
+    }
+    let _ = write!(
+        out,
+        "<section id=\"non-vancian\"><div class=\"section-heading\"><div><h2>Non-Vancian subsystems</h2></div><div class=\"heading-actions\"><a class=\"text-link\" href=\"/class-play?id={}#non-vancian\">Manage in encounter desk →</a></div></div><div class=\"combat-strip\">",
+        url(id)
+    );
+    if let Some(pact) = &s.pact_binding {
+        let bound_names = if pact.bound_vestiges.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " · {}",
+                pact.bound_vestiges
+                    .iter()
+                    .map(|v| v.name.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        };
+        let _ = write!(
+            out,
+            "<div class=\"combat-cell\"><span>Pact Binding</span><strong>EBL {} · Check {:+}</strong><small class=\"muted\">Max L{} · {}/{} bound{}</small></div>",
+            pact.effective_binder_level,
+            pact.binding_check_bonus,
+            pact.max_vestige_level,
+            pact.bound_vestiges.len(),
+            pact.max_simultaneous_vestiges,
+            escape(&bound_names)
+        );
+    }
+    if let Some(shadow) = &s.shadow_magic {
+        let cast_total: u32 = shadow.mysteries_cast_today.values().copied().sum();
+        let _ = write!(
+            out,
+            "<div class=\"combat-cell\"><span>Shadow Magic</span><strong>SCL {} · Max L{} ({})</strong><small class=\"muted\">{} / DC {}+lvl ({}) · {} cast today</small></div>",
+            shadow.effective_shadowcaster_level,
+            shadow.max_mystery_level,
+            escape(non_vancian_forms::mystery_grade_label(shadow.max_mystery_grade)),
+            escape(&shadow.casting_ability),
+            shadow.save_dc_base,
+            escape(&shadow.save_dc_ability),
+            cast_total
+        );
+    }
+    if let Some(tn) = &s.truenaming {
+        let spoken_total: u32 = tn.utterances_spoken_today.values().copied().sum();
+        let _ = write!(
+            out,
+            "<div class=\"combat-cell\"><span>Truenaming</span><strong>ETL {} · Truespeak {:+}</strong><small class=\"muted\">DC {}+lvl ({}) · EM {} / CT {} / PM {} · {} spoken</small></div>",
+            tn.effective_truenamer_level,
+            tn.truespeak_bonus,
+            tn.save_dc_base,
+            escape(&tn.save_dc_ability),
+            tn.evolving_mind_known_limit,
+            tn.crafted_tool_known_limit,
+            tn.perfected_map_known_limit,
+            spoken_total
+        );
+    }
+    if let Some(martial) = &s.martial_adept {
+        let stance = martial.active_stance.as_deref().unwrap_or("None");
+        let _ = write!(
+            out,
+            "<div class=\"combat-cell\"><span>Martial Adepts</span><strong>IL {} · Max L{}</strong><small class=\"muted\">{}/{} ready (cap {}) · Stance: {}</small></div>",
+            martial.highest_initiator_level,
+            martial.max_maneuver_level,
+            martial.available_maneuvers.len(),
+            martial.readied_maneuvers.len(),
+            martial.total_readied_limit,
+            escape(stance)
+        );
+    }
+    if let Some(inc) = &s.incarnum {
+        let _ = write!(
+            out,
+            "<div class=\"combat-cell\"><span>Magic of Incarnum</span><strong>ML {} · Essentia {}/{}</strong><small class=\"muted\">{}/{} soulmelds · {}/{} binds</small></div>",
+            inc.meldshaper_level,
+            inc.invested_essentia_total,
+            inc.essentia_pool,
+            inc.shaped_soulmelds.len(),
+            inc.max_soulmelds,
+            inc.chakra_binds.len(),
+            inc.max_chakra_binds
+        );
+    }
+    out.push_str("</div></section>");
 }
 
 pub(super) async fn page(

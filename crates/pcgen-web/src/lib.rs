@@ -327,6 +327,7 @@ mod monk_forms;
 mod mounted_forms;
 mod native_powers_forms;
 mod necromancy_forms;
+mod non_vancian_forms;
 mod ordinary_casting_forms;
 mod pain_mantle_forms;
 mod painful_strike_forms;

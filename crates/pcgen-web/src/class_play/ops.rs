@@ -10,6 +10,7 @@ use super::companions_martial::CompanionsMartialOp;
 use super::hexblade_spellbook::HexbladeSpellbookOp;
 use super::psionics_writing::PsionicsWritingOp;
 use crate::forms::value;
+use crate::non_vancian_forms::NonVancianOp;
 use serde::de::{self, DeserializeOwned, IntoDeserializer};
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -24,6 +25,7 @@ pub(super) enum ClassPlayOp {
     ArcaneDraconic(ArcaneDraconicOp),
     HexbladeSpellbook(HexbladeSpellbookOp),
     AirControl(AirControlOp),
+    NonVancian(NonVancianOp),
 }
 
 /// Dispatch decision for a submitted `/class-play` form's `"op"` field.

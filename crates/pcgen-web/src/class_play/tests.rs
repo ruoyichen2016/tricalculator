@@ -18,11 +18,21 @@ use super::ops::{
 };
 use super::psionics_writing::PsionicsWritingOp;
 use super::render::{control_events_for_spell, render_air_section, render_control_section};
+use crate::character_page::render_non_vancian_summary;
+use crate::non_vancian_forms::{self, NonVancianOp};
 use pcgen_core::class_play::{
-    AirMode, ControlEvent, ControlMode, ControlledSpell, SpellController,
+    AirMode, BoundVestige, ControlEvent, ControlMode, ControlledSpell, PactQuality, SpellController,
 };
-use pcgen_core::magic::Energy;
-use pcgen_core::CompiledRulePack;
+use pcgen_core::incarnum::{IncarnumClass, IncarnumLevel, SoulmeldDefinition};
+use pcgen_core::magic::{ClassMagic, Energy};
+use pcgen_core::martial::{Maneuver, MartialClass, MartialLevel};
+use pcgen_core::pact_binding::{PactBindingClass, VestigeDefinition};
+use pcgen_core::shadow_magic::{MysteryDefinition, MysteryGrade, ShadowMagicClass};
+use pcgen_core::truenaming::{TruenamingClass, UtteranceDefinition, UtteranceLexicon};
+use pcgen_core::{
+    AdvancementFrame, ClassDefinition, ClassProgression, CompiledEntity, CompiledRulePack,
+    EntityCategory, EntityId, EntityMetadata, RaceDefinition, SkillDefinition,
+};
 use pcgen_engine::{CharacterDraft, Engine};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -211,6 +221,23 @@ const AIR_CONTROL_OPS: &[(&str, AirControlOp)] = &[
     ("control", AirControlOp::Control),
 ];
 
+const NON_VANCIAN_OPS: &[(&str, NonVancianOp)] = &[
+    ("bind_vestige", NonVancianOp::BindVestige),
+    ("expel_vestige", NonVancianOp::ExpelVestige),
+    ("cast_mystery", NonVancianOp::CastMystery),
+    ("refresh_mysteries", NonVancianOp::RefreshMysteries),
+    ("speak_utterance", NonVancianOp::SpeakUtterance),
+    ("refresh_utterances", NonVancianOp::RefreshUtterances),
+    ("ready_maneuvers", NonVancianOp::ReadyManeuvers),
+    ("initiate_maneuver", NonVancianOp::InitiateManeuver),
+    ("recover_maneuvers", NonVancianOp::RecoverManeuvers),
+    ("switch_stance", NonVancianOp::SwitchStance),
+    ("shape_soulmeld", NonVancianOp::ShapeSoulmeld),
+    ("bind_chakra", NonVancianOp::BindChakra),
+    ("invest_essentia", NonVancianOp::InvestEssentia),
+    ("unshape_soulmelds", NonVancianOp::UnshapeSoulmelds),
+];
+
 /// Exhaustiveness guard: compile-time verification that every variant of every `ClassPlayOp`
 /// sub-enum is accounted for in the test tables above.
 fn op_wire_name(op: ClassPlayOp) -> &'static str {
@@ -287,11 +314,27 @@ fn op_wire_name(op: ClassPlayOp) -> &'static str {
             AirControlOp::Register => "register",
             AirControlOp::Control => "control",
         },
+        ClassPlayOp::NonVancian(sub) => match sub {
+            NonVancianOp::BindVestige => "bind_vestige",
+            NonVancianOp::ExpelVestige => "expel_vestige",
+            NonVancianOp::CastMystery => "cast_mystery",
+            NonVancianOp::RefreshMysteries => "refresh_mysteries",
+            NonVancianOp::SpeakUtterance => "speak_utterance",
+            NonVancianOp::RefreshUtterances => "refresh_utterances",
+            NonVancianOp::ReadyManeuvers => "ready_maneuvers",
+            NonVancianOp::InitiateManeuver => "initiate_maneuver",
+            NonVancianOp::RecoverManeuvers => "recover_maneuvers",
+            NonVancianOp::SwitchStance => "switch_stance",
+            NonVancianOp::ShapeSoulmeld => "shape_soulmeld",
+            NonVancianOp::BindChakra => "bind_chakra",
+            NonVancianOp::InvestEssentia => "invest_essentia",
+            NonVancianOp::UnshapeSoulmelds => "unshape_soulmelds",
+        },
     }
 }
 
 fn all_class_play_ops() -> Vec<(&'static str, ClassPlayOp)> {
-    let mut all = Vec::with_capacity(58);
+    let mut all = Vec::with_capacity(72);
     all.extend(
         PSIONICS_WRITING_OPS
             .iter()
@@ -317,13 +360,18 @@ fn all_class_play_ops() -> Vec<(&'static str, ClassPlayOp)> {
             .iter()
             .map(|&(raw, op)| (raw, ClassPlayOp::AirControl(op))),
     );
+    all.extend(
+        NON_VANCIAN_OPS
+            .iter()
+            .map(|&(raw, op)| (raw, ClassPlayOp::NonVancian(op))),
+    );
     all
 }
 
 #[test]
-fn deserializes_all_58_class_play_op_variants_with_trimming_and_uniqueness() {
+fn deserializes_all_72_class_play_op_variants_with_trimming_and_uniqueness() {
     let all = all_class_play_ops();
-    assert_eq!(all.len(), 58);
+    assert_eq!(all.len(), 72);
 
     let mut seen = BTreeSet::new();
     for (raw, expected) in all {
@@ -919,6 +967,39 @@ fn apply_commit_op_handles_direct_delegated_and_error_paths() {
             &[("op", "control"), ("event", "not_event")],
             "Unknown control event",
         ),
+        (
+            &[
+                ("op", "bind_vestige"),
+                ("vestige_id", "   "),
+                ("d20_roll", "10"),
+            ],
+            "Choose a vestige to bind",
+        ),
+        (
+            &[
+                ("op", "bind_vestige"),
+                ("vestige_id", "Amon"),
+                ("d20_roll", "bad"),
+            ],
+            "Invalid binding d20 roll",
+        ),
+        (
+            &[
+                ("op", "speak_utterance"),
+                ("utterance_id", "Universal Aptitude"),
+                ("target_cr_or_level", "bad"),
+                ("d20_roll", "10"),
+            ],
+            "Invalid target CR or level",
+        ),
+        (
+            &[
+                ("op", "invest_essentia"),
+                ("target", "Blink Shirt"),
+                ("points", "bad"),
+            ],
+            "Invalid essentia points",
+        ),
     ];
     for (pairs, expected_err) in error_cases {
         assert_eq!(
@@ -1003,4 +1084,543 @@ fn render_helpers_emit_expected_air_and_control_markup() {
     assert!(ctrl_html.contains("name=\"op\" value=\"register\""));
     assert!(ctrl_html.contains("eff-1 · Flaming Sphere"));
     assert!(ctrl_html.contains("Save DC: 16"));
+}
+
+fn non_vancian_test_engine() -> Engine {
+    let mut pack = CompiledRulePack::default();
+    pack.races
+        .insert("Human".into(), RaceDefinition::new("Human", "Human"));
+    pack.skills.insert(
+        "Truespeak".into(),
+        SkillDefinition {
+            id: "Truespeak".into(),
+            name: "Truespeak".into(),
+            type_tags: Vec::new(),
+            key_stat: Some("INT".into()),
+            armor_check: false,
+            trained_only: true,
+        },
+    );
+
+    let add_class = |pack: &mut CompiledRulePack, name: &str, magic: Option<ClassMagic>| {
+        let def: ClassDefinition = serde_json::from_value(serde_json::json!({
+            "id": name,
+            "name": name,
+            "is_prestige": false,
+            "hit_die": "d8",
+            "max_level": 20,
+        }))
+        .unwrap();
+        pack.classes.insert(name.into(), def);
+        let prog: ClassProgression = serde_json::from_value(serde_json::json!({
+            "base_attack_bonus": [0, 1, 2, 3],
+            "fortitude": [2, 3, 3, 4],
+            "reflex": [0, 0, 1, 1],
+            "will": [2, 3, 3, 4],
+            "skill_points_per_level": 4,
+            "first_level_skill_points": 16,
+            "hit_die": "d8",
+            "skill_multiplier": 4,
+            "levels_per_feat": 3,
+            "class_skills": ["Truespeak"],
+        }))
+        .unwrap();
+        pack.progressions.insert(name.into(), prog);
+        if let Some(class_magic) = magic {
+            pack.entities.push(CompiledEntity {
+                id: EntityId::new("35e", "test", "class", name),
+                category: EntityCategory::Class,
+                name: name.into(),
+                type_tags: Vec::new(),
+                effects: Vec::new(),
+                requirements: Vec::new(),
+                legacy_tags: Vec::new(),
+                unsupported_tags: Vec::new(),
+                source: "test".into(),
+                ability_category: None,
+                temporary_value: None,
+                facts: BTreeMap::new(),
+                traits: Default::default(),
+                metadata: EntityMetadata {
+                    class_magic: Some(class_magic),
+                    ..Default::default()
+                },
+            });
+        }
+    };
+
+    add_class(&mut pack, "Fighter", None);
+    add_class(
+        &mut pack,
+        "Binder",
+        Some(ClassMagic {
+            pact_binding: Some(PactBindingClass {
+                max_vestige_level_by_level: BTreeMap::from([("1".into(), 1), ("3".into(), 2)]),
+                simultaneous_vestiges_by_level: BTreeMap::from([("1".into(), 1), ("8".into(), 2)]),
+                pact_augmentations_by_level: BTreeMap::from([("2".into(), 1)]),
+                soul_guardian_immunities: BTreeMap::from([("6".into(), vec!["Fear".into()])]),
+            }),
+            ..Default::default()
+        }),
+    );
+    add_class(
+        &mut pack,
+        "Shadowcaster",
+        Some(ClassMagic {
+            save_dc_ability: Some("CHA".into()),
+            shadow_magic: Some(ShadowMagicClass {
+                ability: "INT".into(),
+                fundamentals_known_by_level: BTreeMap::from([("1".into(), 3)]),
+                mysteries_known_by_level: BTreeMap::from([("1".into(), 1)]),
+                uses_per_mystery_by_level: BTreeMap::from([("1".into(), 1)]),
+                max_mystery_level_by_level: BTreeMap::from([("1".into(), 1)]),
+                grade_cast_mode: BTreeMap::from([("apprentice".into(), "arcane_spell".into())]),
+            }),
+            ..Default::default()
+        }),
+    );
+    add_class(
+        &mut pack,
+        "Truenamer",
+        Some(ClassMagic {
+            save_dc_ability: Some("CHA".into()),
+            truenaming: Some(TruenamingClass {
+                ability: "INT".into(),
+                evolving_mind_known_by_level: BTreeMap::from([("1".into(), 1)]),
+                crafted_tool_known_by_level: BTreeMap::from([("4".into(), 1)]),
+                perfected_map_known_by_level: BTreeMap::from([("8".into(), 1)]),
+                max_level_by_lexicon_and_level: BTreeMap::from([(
+                    "evolving_mind".into(),
+                    BTreeMap::from([("1".into(), 1)]),
+                )]),
+                law_of_resistance: true,
+                law_of_sequence: true,
+            }),
+            ..Default::default()
+        }),
+    );
+    add_class(
+        &mut pack,
+        "Warblade",
+        Some(ClassMagic {
+            martial: Some(MartialClass {
+                disciplines: vec!["Iron Heart".into(), "Diamond Mind".into()],
+                prestige: false,
+                levels: BTreeMap::from([(
+                    "3".into(),
+                    MartialLevel {
+                        known: 5,
+                        readied: 3,
+                        stances: 1,
+                        granted: 0,
+                    },
+                )]),
+            }),
+            ..Default::default()
+        }),
+    );
+    add_class(
+        &mut pack,
+        "Totemist",
+        Some(ClassMagic {
+            incarnum: Some(IncarnumClass {
+                entry_essentia: 0,
+                levels: BTreeMap::from([(
+                    "2".into(),
+                    IncarnumLevel {
+                        essentia: 2,
+                        soulmelds: 3,
+                        binds: 1,
+                        chakras: vec!["Totem".into()],
+                        totem_capacity_bonus: 1,
+                    },
+                )]),
+                investments: BTreeMap::new(),
+            }),
+            ..Default::default()
+        }),
+    );
+
+    pack.vestiges.insert(
+        "Amon".into(),
+        VestigeDefinition {
+            id: "Amon".into(),
+            name: "Amon".into(),
+            level: 1,
+            binding_dc: 20,
+            sign: "Ram horns".into(),
+            influence: "Prideful".into(),
+            granted_abilities: vec!["Fire Breath".into(), "Darkvision".into()],
+            ..Default::default()
+        },
+    );
+    pack.mysteries.insert(
+        "Steel Shadows".into(),
+        MysteryDefinition {
+            id: "Steel Shadows".into(),
+            name: "Steel Shadows".into(),
+            path: "Umbral Mind".into(),
+            grade: MysteryGrade::Apprentice,
+            level: 1,
+            classes: vec!["Shadowcaster".into()],
+            ..Default::default()
+        },
+    );
+    pack.utterances.insert(
+        "Universal Aptitude".into(),
+        UtteranceDefinition {
+            id: "Universal Aptitude".into(),
+            name: "Universal Aptitude".into(),
+            lexicon: UtteranceLexicon::EvolvingMind,
+            level: 1,
+            ..Default::default()
+        },
+    );
+    for (name, disc, stance) in [
+        ("Steel Wind", "Iron Heart", false),
+        ("Moment of Perfect Mind", "Diamond Mind", false),
+        ("Punishing Stance", "Iron Heart", true),
+    ] {
+        pack.maneuvers.insert(
+            name.into(),
+            Maneuver {
+                name: name.into(),
+                discipline: disc.into(),
+                level: 1,
+                stance,
+                action: "Standard".into(),
+                prerequisite_count: 0,
+                teleportation: false,
+                source: "ToB".into(),
+            },
+        );
+    }
+    pack.soulmelds.insert(
+        "Blink Shirt".into(),
+        SoulmeldDefinition {
+            id: "Blink Shirt".into(),
+            name: "Blink Shirt".into(),
+            classes: vec!["Totemist".into()],
+            chakras: vec!["Totem".into()],
+            chakra_effects: BTreeMap::from([("Totem".into(), "Move-action dimension door".into())]),
+            ..Default::default()
+        },
+    );
+
+    Engine::new(pack)
+}
+
+fn non_vancian_draft(id: &str, class_id: &str, level: u32) -> CharacterDraft {
+    let mut stats = BTreeMap::new();
+    for stat in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
+        stats.insert(stat.into(), 16);
+    }
+    let advancement = (1..=level)
+        .map(|lvl| AdvancementFrame::single(lvl, class_id, lvl, 6, 0))
+        .collect();
+    CharacterDraft {
+        id: id.into(),
+        name: id.into(),
+        race_id: "Human".into(),
+        alignment: "TN".into(),
+        stats,
+        advancement,
+        ..Default::default()
+    }
+}
+
+#[test]
+fn non_vancian_render_commit_and_character_summary_end_to_end() {
+    let engine = non_vancian_test_engine();
+
+    // 0. Standard Fighter omits both encounter non-Vancian forms and `/` summary cards.
+    let fighter = non_vancian_draft("fighter-1", "Fighter", 3);
+    let fighter_snap = engine.evaluate(&fighter);
+    assert!(
+        fighter_snap.is_available(),
+        "{:?}",
+        fighter_snap.diagnostics
+    );
+    assert!(!non_vancian_forms::has_active_subsystems(
+        &fighter_snap,
+        &fighter
+    ));
+    let mut empty_enc = String::new();
+    non_vancian_forms::render(
+        &mut empty_enc,
+        "fighter-1",
+        &fighter,
+        &engine,
+        &fighter_snap,
+        "",
+    );
+    assert!(empty_enc.is_empty());
+    let mut empty_home = String::new();
+    render_non_vancian_summary(&mut empty_home, "fighter-1", &fighter_snap);
+    assert!(empty_home.is_empty());
+
+    // 1. Pact Binding: bind_vestige -> render -> expel_vestige.
+    let mut binder = non_vancian_draft("binder-1", "Binder", 3);
+    let b_snap = engine.evaluate(&binder);
+    let mut b_html = String::new();
+    non_vancian_forms::render(
+        &mut b_html,
+        "binder-1",
+        &binder,
+        &engine,
+        &b_snap,
+        "casting",
+    );
+    assert!(b_html.contains(r#"<section id="non-vancian">"#));
+    assert!(b_html.contains(r#"name="op" value="bind_vestige""#));
+    assert!(b_html.contains(r#"name="view" value="casting""#));
+    assert!(b_html.contains(r#"<option value="Amon">"#));
+    assert!(!b_html.contains("<script"));
+
+    let bind_facts = apply_commit_op(
+        &engine,
+        &mut binder,
+        &form(&[
+            ("op", "bind_vestige"),
+            ("vestige_id", "Amon"),
+            ("d20_roll", "15"),
+            ("misc_bonus", "0"),
+            ("suppress_sign", "on"),
+        ]),
+    )
+    .unwrap();
+    assert!(bind_facts.iter().any(|f| f.contains("Good pact with Amon")));
+    assert_eq!(binder.class_play.revision, 1);
+
+    let b_snap_bound = engine.evaluate(&binder);
+    let mut b_bound_html = String::new();
+    non_vancian_forms::render(
+        &mut b_bound_html,
+        "binder-1",
+        &binder,
+        &engine,
+        &b_snap_bound,
+        "",
+    );
+    assert!(b_bound_html.contains(r#"name="op" value="expel_vestige""#));
+    assert!(b_bound_html.contains("Fire Breath"));
+    let mut b_home = String::new();
+    render_non_vancian_summary(&mut b_home, "binder-1", &b_snap_bound);
+    assert!(b_home.contains("Pact Binding"));
+    assert!(b_home.contains("EBL 3"));
+    assert!(b_home.contains("Amon"));
+
+    let expel_facts = apply_commit_op(
+        &engine,
+        &mut binder,
+        &form(&[("op", "expel_vestige"), ("vestige_id", "Amon")]),
+    )
+    .unwrap();
+    assert!(expel_facts.iter().any(|f| f.contains("Expelled")));
+    assert!(binder.class_play.non_vancian.bound_vestiges.is_empty());
+
+    // 2. Shadow Magic: cast_mystery -> daily cap -> refresh_mysteries.
+    let mut shadow = non_vancian_draft("shadow-1", "Shadowcaster", 1);
+    let s_facts = apply_commit_op(
+        &engine,
+        &mut shadow,
+        &form(&[("op", "cast_mystery"), ("mystery_id", "Steel Shadows")]),
+    )
+    .unwrap();
+    assert!(s_facts.iter().any(|f| f.contains("Steel Shadows")));
+    let s_snap = engine.evaluate(&shadow);
+    let mut s_html = String::new();
+    non_vancian_forms::render(&mut s_html, "shadow-1", &shadow, &engine, &s_snap, "");
+    assert!(s_html.contains(r#"name="op" value="cast_mystery""#));
+    assert!(s_html.contains(r#"name="op" value="refresh_mysteries""#));
+    let mut s_home = String::new();
+    render_non_vancian_summary(&mut s_home, "shadow-1", &s_snap);
+    assert!(s_home.contains("Shadow Magic"));
+    assert!(s_home.contains("1 cast today"));
+    assert!(apply_commit_op(
+        &engine,
+        &mut shadow,
+        &form(&[("op", "cast_mystery"), ("mystery_id", "Steel Shadows")]),
+    )
+    .is_err());
+    apply_commit_op(&engine, &mut shadow, &form(&[("op", "refresh_mysteries")])).unwrap();
+    assert!(shadow
+        .class_play
+        .non_vancian
+        .mysteries_cast_today
+        .is_empty());
+
+    // 3. Truenaming: speak_utterance (Law of Resistance) -> refresh_utterances.
+    let mut truenamer = non_vancian_draft("tn-1", "Truenamer", 1);
+    truenamer.skills.insert("Truespeak".into(), 4.0);
+    let tn_facts = apply_commit_op(
+        &engine,
+        &mut truenamer,
+        &form(&[
+            ("op", "speak_utterance"),
+            ("utterance_id", "Universal Aptitude"),
+            ("target_cr_or_level", "1"),
+            ("d20_roll", "15"),
+            ("misc_bonus", "0"),
+        ]),
+    )
+    .unwrap();
+    assert!(tn_facts.iter().any(|f| f.contains("+2 DC")));
+    let tn_snap = engine.evaluate(&truenamer);
+    let mut tn_html = String::new();
+    non_vancian_forms::render(&mut tn_html, "tn-1", &truenamer, &engine, &tn_snap, "");
+    assert!(tn_html.contains(r#"name="op" value="speak_utterance""#));
+    assert!(tn_html.contains(r#"name="op" value="refresh_utterances""#));
+    assert!(tn_html.contains("+2 DC"));
+    let mut tn_home = String::new();
+    render_non_vancian_summary(&mut tn_home, "tn-1", &tn_snap);
+    assert!(tn_home.contains("Truenaming"));
+    assert!(tn_home.contains("1 spoken"));
+    apply_commit_op(
+        &engine,
+        &mut truenamer,
+        &form(&[("op", "refresh_utterances")]),
+    )
+    .unwrap();
+    assert!(truenamer
+        .class_play
+        .non_vancian
+        .utterances_spoken_today
+        .is_empty());
+
+    // 4. Martial Adepts: ready_maneuvers -> switch_stance -> initiate_maneuver -> recover_maneuvers.
+    let mut warblade = non_vancian_draft("wb-1", "Warblade", 3);
+    apply_commit_op(
+        &engine,
+        &mut warblade,
+        &form(&[
+            ("op", "ready_maneuvers"),
+            ("maneuvers", "Steel Wind; Moment of Perfect Mind"),
+        ]),
+    )
+    .unwrap();
+    apply_commit_op(
+        &engine,
+        &mut warblade,
+        &form(&[("op", "switch_stance"), ("stance_name", "Punishing Stance")]),
+    )
+    .unwrap();
+    apply_commit_op(
+        &engine,
+        &mut warblade,
+        &form(&[("op", "initiate_maneuver"), ("maneuver_name", "Steel Wind")]),
+    )
+    .unwrap();
+    let wb_snap = engine.evaluate(&warblade);
+    let mut wb_html = String::new();
+    non_vancian_forms::render(&mut wb_html, "wb-1", &warblade, &engine, &wb_snap, "");
+    for op in [
+        "ready_maneuvers",
+        "initiate_maneuver",
+        "recover_maneuvers",
+        "switch_stance",
+    ] {
+        assert!(wb_html.contains(&format!(r#"name="op" value="{op}""#)));
+    }
+    assert!(wb_html.contains("Expended"));
+    let mut wb_home = String::new();
+    render_non_vancian_summary(&mut wb_home, "wb-1", &wb_snap);
+    assert!(wb_home.contains("Martial Adepts"));
+    assert!(wb_home.contains("Punishing Stance"));
+    apply_commit_op(
+        &engine,
+        &mut warblade,
+        &form(&[("op", "recover_maneuvers"), ("maneuver_name", "Steel Wind")]),
+    )
+    .unwrap();
+    assert!(warblade
+        .class_play
+        .non_vancian
+        .martial_expended_maneuvers
+        .is_empty());
+    apply_commit_op(
+        &engine,
+        &mut warblade,
+        &form(&[("op", "recover_maneuvers")]),
+    )
+    .unwrap();
+
+    // 5. Magic of Incarnum: shape_soulmeld -> bind_chakra -> invest_essentia -> unshape_soulmelds.
+    let mut totemist = non_vancian_draft("tot-1", "Totemist", 2);
+    apply_commit_op(
+        &engine,
+        &mut totemist,
+        &form(&[("op", "shape_soulmeld"), ("soulmeld_id", "Blink Shirt")]),
+    )
+    .unwrap();
+    apply_commit_op(
+        &engine,
+        &mut totemist,
+        &form(&[
+            ("op", "bind_chakra"),
+            ("soulmeld_id", "Blink Shirt"),
+            ("chakra", "Totem"),
+        ]),
+    )
+    .unwrap();
+    apply_commit_op(
+        &engine,
+        &mut totemist,
+        &form(&[
+            ("op", "invest_essentia"),
+            ("target", "Blink Shirt"),
+            ("points", "1"),
+        ]),
+    )
+    .unwrap();
+    let inc_snap = engine.evaluate(&totemist);
+    let mut inc_html = String::new();
+    non_vancian_forms::render(&mut inc_html, "tot-1", &totemist, &engine, &inc_snap, "");
+    for op in [
+        "shape_soulmeld",
+        "bind_chakra",
+        "invest_essentia",
+        "unshape_soulmelds",
+    ] {
+        assert!(inc_html.contains(&format!(r#"name="op" value="{op}""#)));
+    }
+    assert!(inc_html.contains("Blink Shirt"));
+    let mut inc_home = String::new();
+    render_non_vancian_summary(&mut inc_home, "tot-1", &inc_snap);
+    assert!(inc_home.contains("Magic of Incarnum"));
+    assert!(inc_home.contains("Essentia 1/2"));
+    apply_commit_op(
+        &engine,
+        &mut totemist,
+        &form(&[("op", "unshape_soulmelds")]),
+    )
+    .unwrap();
+    assert!(totemist
+        .class_play
+        .non_vancian
+        .incarnum_shaped_soulmelds
+        .is_empty());
+
+    // 6. XSS escaping on persisted untrusted strings in both encounter forms & `/` summary.
+    let mut xss_binder = non_vancian_draft("xss-1", "Binder", 3);
+    xss_binder
+        .class_play
+        .non_vancian
+        .bound_vestiges
+        .push(BoundVestige {
+            vestige_id: r#"<script>alert('xss')</script>"#.into(),
+            binding_check: 15,
+            pact_quality: PactQuality::Poor,
+            sign_shown: true,
+            ability_cooldowns: BTreeMap::new(),
+        });
+    let xss_snap = engine.evaluate(&xss_binder);
+    let mut xss_enc = String::new();
+    non_vancian_forms::render(&mut xss_enc, "xss-1", &xss_binder, &engine, &xss_snap, "");
+    assert!(!xss_enc.contains("<script>"));
+    assert!(xss_enc.contains("&lt;script&gt;alert(&#39;xss&#39;)&lt;/script&gt;"));
+    let mut xss_home = String::new();
+    render_non_vancian_summary(&mut xss_home, "xss-1", &xss_snap);
+    assert!(!xss_home.contains("<script>"));
+    assert!(xss_home.contains("&lt;script&gt;alert(&#39;xss&#39;)&lt;/script&gt;"));
 }

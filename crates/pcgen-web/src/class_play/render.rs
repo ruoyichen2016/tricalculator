@@ -51,7 +51,8 @@ fn compute_anchors(
     vis: &SectionVisibility,
     d: &CharacterDraft,
     engine: &Engine,
-) -> (Vec<(&'static str, &'static str)>, bool, bool) {
+    snap: &pcgen_engine::CharacterSnapshot,
+) -> (Vec<(&'static str, &'static str)>, bool, bool, bool) {
     let mut anchors: Vec<(&'static str, &'static str)> = vec![("overview", "Overview")];
     if vis.show_scene {
         anchors.extend([
@@ -63,6 +64,7 @@ fn compute_anchors(
             ("class-abilities", "Class abilities"),
         ]);
     }
+    let mut show_non_vancian = false;
     if vis.show_casting {
         anchors.push(("resources", "Resources"));
         let has_cast = d
@@ -77,6 +79,10 @@ fn compute_anchors(
             || !vis.show_all;
         if has_cast {
             anchors.push(("cast", "Cast a spell"));
+        }
+        show_non_vancian = crate::non_vancian_forms::has_active_subsystems(snap, d);
+        if show_non_vancian {
+            anchors.push(("non-vancian", "Non-Vancian"));
         }
         anchors.push(("items", "Items"));
     }
@@ -98,7 +104,12 @@ fn compute_anchors(
             anchors.push(("control", "Spell control"));
         }
     }
-    (anchors, show_air_section, show_control_section)
+    (
+        anchors,
+        show_non_vancian,
+        show_air_section,
+        show_control_section,
+    )
 }
 
 fn render_sub_nav(out: &mut String, id: &str, active_view: &str) {
@@ -442,9 +453,16 @@ pub(super) fn render(
         Some(crate::character_context::load(state, id))
     };
 
-    let (anchors, show_air_section, show_control_section) = match &loaded {
-        Some(Ok((env, engine))) => compute_anchors(&vis, &env.character, engine),
-        _ => (Vec::new(), false, false),
+    let snap = match &loaded {
+        Some(Ok((env, engine))) => Some(engine.evaluate(&env.character)),
+        _ => None,
+    };
+    let (anchors, show_non_vancian, show_air_section, show_control_section) = match (&loaded, &snap)
+    {
+        (Some(Ok((env, engine))), Some(snap)) => {
+            compute_anchors(&vis, &env.character, engine, snap)
+        }
+        _ => (Vec::new(), false, false, false),
     };
 
     let mut out = crate::ui::start(
@@ -481,6 +499,11 @@ pub(super) fn render(
     render_sub_nav(&mut out, id, &vis.active_view);
     render_overview(&mut out, id, d, &vis);
     crate::class_resource_forms::render(&mut out, id, d, &engine, &vis.active_view);
+    if vis.show_casting && show_non_vancian {
+        if let Some(snap) = &snap {
+            crate::non_vancian_forms::render(&mut out, id, d, &engine, snap, vis.hidden_view());
+        }
+    }
     if vis.show_defenses && show_air_section {
         render_air_section(&mut out, id, d, &engine, rev);
     }
