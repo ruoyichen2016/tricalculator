@@ -13,6 +13,7 @@ mod import_smoke;
 mod monster_class_formula;
 mod pcc_graph;
 mod pcg_gender;
+mod portable_gladpack;
 mod real_import;
 mod rsrd_tables;
 mod tag_split;

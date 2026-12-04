@@ -52,5 +52,6 @@ pub mod native;
 pub use books::{collect_toml_paths, compile_toml_source};
 pub use cache::{
     compile_pcc_cached, compile_pcc_with_cache_dir, default_cache_dir, dependencies_current,
-    load_or_compile_rule_source, CachedLoad, DepStamp, COMPILER_FINGERPRINT,
+    load_or_compile_rule_source, precompile_portable_snapshot, sibling_portable_snapshot_path,
+    CachedLoad, DepStamp, PortableDepStamp, COMPILER_FINGERPRINT,
 };
