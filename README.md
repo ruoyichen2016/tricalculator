@@ -27,21 +27,22 @@ PCGen-Rust 是围绕统一 Rule IR、`CharacterDraft` / `CharacterSnapshot`
 - [`docs/archive/README.md`](docs/archive/README.md)（历史阶段设计 spike 与 sprint 记录归档，含 P4/P5/P6/P7、M9 进度、tag triage/worklist 与 deep-field 记录）
 - [`RELEASE_NOTES.md`](RELEASE_NOTES.md)
 
-## 工作区
+## 工作区（13 个 crate）
 
 | crate | 作用 |
 |---|---|
-| `pcgen-core` | ID、精确有理数、Rule IR、确定性结构化 `rules/v2` 指纹、Advancement、Gestalt、图算法、`EntityCategory`/`ChoiceKind`、模块化 `class_play/`（11 个 `Arc` 透明 Copy-on-Write `PlaySection<T>` 领域子结构体，含 `NonVancianPlay` 与顶层 `revision`，`OnceLock` 零分配 `Default`、`ptr_eq` 快速相等、`#[serde(flatten)]` 353 键扁平 JSON 兼容与零缓冲 `MapAccess` 反序列化，保留 344 历史键、`deny_unknown_fields` 及整数键映射） |
-| `pcgen-formula` | 公式解析与求值（含纯 `std` 的 `tests/formula_eval.rs` 集成/边界/随机代数恒等与 fuzz 套件，共 24 项测试） |
-| `pcgen-ir` | 源规则编译：RawRecord、PatchOperation、模块化 `rulepack/`（含按谓词家族拆分的 `rulepack/predicate/`）与公式方言转换 |
-| `pcgen-import` | RAW TOML 书籍/Profile 与 PCGen `.pcc`/`.lst`/`.pcg` 编译（模块化 `books/` 编译器与共享 `SupersessionIndex` 覆盖索引；集成测试合并为 `import_suite` + `toml_books` 两个二进制），双格式 `.gladpack` 快照缓存（本地 `GLADPK02` + 可移植捆绑 `GLADPK03`，含相对 POSIX 依赖路径与 FNV-1a 内容哈希、同目录自动加载及 `pcgen-validate --precompile*`） |
-| `pcgen-engine-core` | 纯核心求值与构建审计引擎（~23k LOC：`effects/`、`build/`、`engine/`、`snapshot`、`progression`、`bab`、`bonuses`、`pools`、`variables`、`bonus_feats`、`native_overrides`、只读 `magic/`、`non_vancian/evaluate.rs` 与 8 域 `play_queries/`），与遭遇动作解耦，供 `pcgen-builder`/`pcgen-cli`/`pcgen-output` 独立依赖 |
-| `pcgen-engine` | 完整运行时与遭遇动作引擎（~100.5k LOC：基于 `Engine(CoreEngine)` `Deref` 门面透传核心能力并保留 100% 公共路径；含 `combat/`、`magic/{entry,preview*}`、`non_vancian/actions.rs` 五大非 Vancian 子系统遭遇动作、`warlock_blast/`、`spell_defenses/`、`execution`、`class_resources` 与案例验证；`EngineError`/`EngineResult` 穷尽映射 `DecisionStatus`） |
-| `pcgen-builder` | 原生存档 envelope、角色仓库、建卡/升级应用服务（仅依赖 `pcgen-engine-core`，`create_draft_with_engine` 零整包克隆） |
-| `pcgen-output` | Snapshot text/Markdown/CSV/JSON/HTML 渲染（仅依赖 `pcgen-engine-core`，支持五大非 Vancian 子系统分节渲染且为 `None` 时自动省略） |
-| `pcgen-cli` | `pcgen` 命令行（仅依赖 `pcgen-engine-core`，按 `args`/`rules`/`helpers`/`commands/` 分模块；求值与建卡默认使用仓内 RAW TOML `data/profiles/wotc_official.toml`，`--demo` 仅显式启用） |
+| `pcgen-core` | ID、精确有理数、Rule IR、模块化 `fingerprint/`（`CanonicalHash` + 宏，逐字节等价 `pcgen-rust/rules/v2`，净减 1,372 LOC）、拆分后的 `build/`（`build_at` 765 → 28 LOC）、Advancement、Gestalt、图算法、`EntityCategory`/`ChoiceKind`、模块化 `class_play/`（11 个 `Arc` 透明 Copy-on-Write `PlaySection<T>` 领域子结构体，含 `NonVancianPlay` 与顶层 `revision`，`OnceLock` 零分配 `Default`、`ptr_eq` 快速相等、`#[serde(flatten)]` 353 键扁平 JSON 兼容与零缓冲 `MapAccess` 反序列化，保留 344 历史键、`deny_unknown_fields` 及整数键映射） |
+| `pcgen-formula` | 公式解析与求值（0 生产 `unreachable!()`；含纯 `std` 的 `tests/formula_eval.rs` 集成/边界/随机代数恒等与 fuzz 套件，共 24 项测试） |
+| `pcgen-ir` | 源规则编译：RawRecord、PatchOperation、模块化 `rulepack/`（含按谓词家族拆分的 `rulepack/predicate/`）与公式方言转换（0 生产 `.unwrap()`/`.expect()`） |
+| `pcgen-import` | RAW TOML 书籍/Profile 与 PCGen `.pcc`/`.lst`/`.pcg` 编译（模块化 `books/` 编译器、共享 `SupersessionIndex`、拆分后的 `native.rs` 与结构化 `ImportError`；集成测试合并为 `import_suite` + `toml_books`），双格式 `.gladpack` 快照缓存（本地 `GLADPK02` + 可移植捆绑 `GLADPK03`，含相对 POSIX 依赖路径与 FNV-1a 内容哈希、同目录自动加载及 `pcgen-validate --precompile*`） |
+| `pcgen-engine-core` | 纯核心求值与构建审计引擎（~24.6k LOC，61 文件：`effects/`、深化后的 `build/` 审计含原取得等级重训合法性/Domain+Equipment+EquipMod `requirements`/规则包驱动自发施法已知法术配额、`engine/`、按真实依赖分域的 `SnapshotDomain`/`DomainValidity` 与增量 JSON `domain_validity`、`progression`、`bab`、`bonuses`、`pools`、`variables`、`bonus_feats`、`native_overrides`、只读 `magic/`、`non_vancian/evaluate.rs` 与 8 域 `play_queries/`），与遭遇动作和案例夹具解耦，供 `pcgen-builder`/`pcgen-cli`/`pcgen-output` 独立依赖 |
+| `pcgen-engine` | 完整运行时与遭遇动作引擎（~102.3k LOC，178 文件：重组为 16 个领域目录 + 4 个根文件，通过 `Engine(CoreEngine)` `Deref` 门面保留 100% 公共路径；拆分全部超大函数并清零 147 处 `too_many_arguments` 与 `large_enum_variant`；含五大非 Vancian 子系统遭遇动作、`EngineError`/`EngineResult` 穷尽映射 `DecisionStatus`；集成测试合并为 `engine_rules`/`class_registry`/`subsystems_suite` 3 个二进制） |
+| `pcgen-engine-cases` | 极端案例（Joker / Shadow Pounce / Warforged Umbral）与 78 个 MinMax 构筑结构化断言验证（~1.8k LOC，6 文件：`EngineCasesExt` trait 与独立 `cases_suite` 集成测试二进制），与核心求值、遭遇动作及 CLI/builder/output 严格解耦 |
+| `pcgen-builder` | 模块化原生存档 envelope、角色仓库（`error`/`bundle`/`history`/`repository`/`point_buy` + `creation/`，含跨进程 `flock` 与历史集成测试 `repository_integration`）、建卡/升级应用服务（仅依赖 `pcgen-engine-core`，`create_draft_with_engine` 零整包克隆） |
+| `pcgen-output` | 10 模块渲染引擎（`text`/`markdown`/`csv`/`json`/`html`/`statblock`/`foundry_vtt`/`template`/`helpers`/`lib`），仅依赖 `pcgen-engine-core`，全面支持分域快照渲染、五大非 Vancian 子系统分节、`Statblock` 文本与 `Foundry VTT`（D35E JSON）导出及 `@media print` 打印样式 |
+| `pcgen-cli` | `pcgen` 命令行（仅依赖 `pcgen-engine-core`，按 `args`/`rules`/`helpers`/`commands/` 分模块；支持 `statblock`/`foundry-vtt` 导出格式；求值与建卡默认使用仓内 RAW TOML `data/profiles/wotc_official.toml`，`--demo` 仅显式启用） |
 | `pcgen-transpile` | 构建期转译器：将旧版 PCGen 规则包归一化为磁盘中间格式并验证等价性（测试仅依赖 `pcgen-engine-core`） |
-| `pcgen-web` | 本地 HTTP API + 零 JS 服务端 HTML 页面（axum；含声明式表单框架 `form_spec.rs` 及 13 个已迁移遭遇表单 + `non_vancian_forms.rs`、`/` 非 Vancian 概览卡片，按 `security`、`api/{dto,characters,options,curated}`、`class_play/`、`class_resource_forms/` 与 `tracking_forms/` 模块化，不直接依赖 `pcgen-ir`，全面采用强类型 `serde` 操作分发 `ClassPlayOp`/`NonVancianOp`/`ClassResourceOp`/`TrackingOp`） |
+| `pcgen-web` | 本地 HTTP API + 零 JS 服务端 HTML 页面（axum；**100%** `form_spec` 声明式表单收敛、0 未迁移 HTML 表单模块；HTML 变更表单接入 `.history/` 撤销/重做并提供 `/undo`、`/redo`、`/history/restore`；分域快照告警横幅、ARIA 地标、`@media print` 打印样式、`/classes` 与 `/spellcasting` 服务端分页、`/api/export` 支持 `statblock`/`foundry-vtt`；按 `security`、`api/{dto,characters,options,curated}`、`class_play/`、`class_resource_forms/` 与 `tracking_forms/` 模块化，不直接依赖 `pcgen-ir`，强类型 `serde` 操作分发；含 `wave3_ux_e2e` 端到端测试） |
 | `pcgen-test-support` | 内部 dev-only 测试辅助 crate（`publish = false`）：按 `default`/`import`/`engine-core`/`engine` feature 分层提供 `RawRecord` 构造、`PCGEN_TESTDATA_DIR`/`PCGEN_REQUIRE_DATA` 定位与 `OnceLock` 规则包/核心引擎/完整引擎单例 |
 
 ## 构建与测试
@@ -78,31 +79,36 @@ PCGEN_WEB_ADDR=0.0.0.0:8787 cargo run -p pcgen-web -- \
 - 请求中的 `pcc` / `pcg` 与 `/api/curated` 案例/清单路径均经规范化并严格限制在 `--data-root` 或 `--cohort-root` 之内（拒绝路径穿越与越界符号链接）；所有阻塞型 HTML GET/POST 与 JSON API 处理器均通过 `tokio::task::spawn_blocking` 卸载规则编译与文件 I/O。
 - `POST /api/characters/{id}/level-up` 可带可选 `revision`；与存档不符时返回 409。
 
-GUI 主导航为 **Character → Build → Spellcasting → Encounter → Rules → Cases**，全部使用英文静态普通表单。
+GUI 主导航为 **Character → Build → Spellcasting → Encounter → Rules → Cases**，全部使用英文零 JS 声明式表单（**100%** `form_spec` 收敛），并提供 ARIA 地标、分域快照告警横幅、`@media print` 打印布局以及 `/`, `/build`, `/class-play` 上的 Undo/Redo/History 历史条。
 
 - `/build` 按等级记录取得顺序；没有历史的角色显示 Missing Evidence，不从最终专长反推资格。
-- `/spellcasting` 按施法职业选择法术，分开处理已知法术、当天准备和资源支出。
+- `/spellcasting` 按施法职业选择法术（支持服务端 `?q=&page=&per_page=` 搜索与分页），分开处理已知法术、当天准备和资源支出。
 - `/cases` 统一查看三个极端案例，原始构筑与实验假设分开显示。
-- `/classes` 分别显示数据、资格检查和效果执行的覆盖情况。
+- `/classes` 分别显示数据、资格检查和效果执行的覆盖情况（支持服务端 `?q=&page=&per_page=` 搜索与分页）。
 - `/editor` 用于创建角色；启用取得历史后，职业与选择改在 Build 编辑。高级施法工具保留在 `/workbench`。
 
 API：
 
 ```text
-GET  /                 # Character 概况
-GET/POST /build        # 取得历史与逐级资格
-GET/POST /spellcasting # 施法轨道、准备、预览与执行
-GET  /cases           # 原案、主张、证据与实验入口
+GET  /                      # Character 概况（含分域快照横幅、历史条与直链导出）
+POST /undo                  # 零 JS HTML 撤销（回到上一个 .history/ 版本）
+POST /redo                  # 零 JS HTML 重做
+POST /history/restore       # 零 JS HTML 恢复指定历史版本
+GET/POST /build             # 取得历史与逐级资格
+GET/POST /spellcasting      # 施法轨道、准备、预览与执行（支持 ?q=&page=&per_page=）
+GET  /classes               # 职业与规则表（支持 ?q=&page=&per_page=）
+GET  /cases                 # 原案、主张、证据与实验入口
 GET  /api/health
-GET  /api/curated      # curated cohort 列表 + repeatable abilities
-POST /api/recalculate  # { "pcc", "pcg", "overrides": { choices, abilities,
-                       #   active_states, class_subclasses, deity, domains } }
-POST /api/export       # 同上入参，返回可回写 .pcg 文本 + unresolved + pool usage
-GET  /api/characters          # 原生角色列表
-                             # 过滤参数：?pcc=…（规则指纹）、?q=…（名称/id）、?class=…、
-                             # ?min_level=…、?max_level=…
-                             # 页面上有 “only current campaign” 开关与搜索框
-                             # 搜索条件会写入地址栏（可分享/刷新保留）
+GET  /api/curated           # curated cohort 列表 + repeatable abilities
+POST /api/recalculate       # { "pcc", "pcg", "overrides": { choices, abilities,
+                            #   active_states, class_subclasses, deity, domains } }
+GET/POST /api/export        # 支持按 id 或 pcc+pcg 导出 .pcg、statblock、foundry-vtt
+                            # 及全部 OutputFormat（text/markdown/csv/json/html）
+GET  /api/characters        # 原生角色列表
+                            # 过滤参数：?pcc=…（规则指纹）、?q=…（名称/id）、?class=…、
+                            # ?min_level=…、?max_level=…
+                            # 页面上有 “only current campaign” 开关与搜索框
+                            # 搜索条件会写入地址栏（可分享/刷新保留）
 POST /api/characters          # 从 pcc + pcg 保存为原生角色
 GET  /api/characters/bundle   # 导出全部原生角色为一个 JSON bundle
 POST /api/characters/bundle   # 导入 bundle（覆盖同 id）；不兼容 schema 返回 400，
@@ -124,21 +130,21 @@ GET  /api/pack-options?pcc=…  # 种族 / 职业 / 技能 / 法术 / 装备候�
 
 建卡向导对购点预算与技能点预算做实时校验（超支高亮）。
 页面功能：curated PCG 下拉列表、choice 覆盖、ability pool 编辑、
-active state 输入，并展示 snapshot / choices / pools / diagnostics /
-HTML 角色卡。角色卡区域提供打印友好的单页布局（`@media print` 只保留 sheet）。
+active state 输入，并展示分域 snapshot / choices / pools / diagnostics /
+HTML 角色卡与 `Statblock` / `Foundry VTT` 导出。角色卡与工作台均提供打印友好的单页布局（`@media print` 隐藏导航/表单/历史条/分页控件并保留清晰黑白边框）。
 原生角色面板支持导入 / 打开 / 删除，以及升级：选择职业、
 可填 HP、并用模板搜索选择器追加生物模板，升级后立即回写存档并刷新快照。
 
-完整开发检查（fmt → 架构护栏 → clippy → RAW TOML 校验 → 全部测试 → 打包 smoke）：
+完整开发检查（fmt → 28 条架构护栏 → 零豁免 clippy → RAW TOML 校验 → 全部 949 项测试 → 打包 smoke → 性能与体积基线 smoke）：
 
 ```bash
 bash scripts/check.sh
 ```
 
 需要 `../raw/pcgen-master` 的测试在没有该数据时显示为 *ignored*（不会失败）。
-CI 分为 `no-data`（push / PR）与 `full-data`（手动触发 / 每周，稀疏检出
+CI 包含 `no-data`（push / PR，含异地 `GLADPK03` 预编译往返与 `bench_baseline.py --smoke`）、`windows-check`（Windows 路径/文件锁/`.gladpack` 兼容校验）与 `full-data`（手动触发 / 每周，稀疏检出
 `PCGen/pcgen` 到 `../raw/pcgen-master` 并以 `PCGEN_REQUIRE_DATA=1` 运行全部测试）
-两个 job。细节见 [`docs/TESTING.md`](docs/TESTING.md)。
+三个 job。细节见 [`docs/TESTING.md`](docs/TESTING.md)。
 
 ## M9 打包发布
 
@@ -156,7 +162,7 @@ bash scripts/build-web.sh --dist
 
 ## M9 建卡命令（进行中）
 
-求值与建卡命令（`evaluate` / `evaluate-pcg` / `recalculate` / `export` / `create` / `level-up`）默认加载仓内自包含的 RAW TOML Profile（`data/profiles/wotc_official.toml`），可通过 `--rule-profile <名称|路径>` 或 `--pcc <路径>` 切换；2 职业内置示例引擎仅在 `evaluate` / `evaluate-pcg` / `export` 中显式传入 `--demo`（或运行 `demo` 子命令）时使用，绝不静默回退。
+求值与建卡命令（`evaluate` / `evaluate-pcg` / `recalculate` / `export` / `create` / `level-up`）默认加载仓内自包含的 RAW TOML Profile（`data/profiles/wotc_official.toml`），可通过 `--rule-profile <名称|路径>` 或 `--pcc <路径>` 切换；输出格式支持 `text` / `markdown` / `csv` / `json` / `html` / `statblock`（`sb`）/ `foundry-vtt`（`foundry` / `d35e`）；2 职业内置示例引擎仅在 `evaluate` / `evaluate-pcg` / `export` 中显式传入 `--demo`（或运行 `demo` 子命令）时使用，绝不静默回退。
 
 ```bash
 # 使用默认 RAW TOML profile 3.5e 购点建卡，输出 snapshot（或通过 --pcc / --rule-profile 显式指定规则源）
@@ -202,9 +208,8 @@ POST /api/characters/{id}/level-up   # { pcc, request, preview? }
 POST /api/characters/{id}/undo       # 无请求体；还原上一次写入前的版本
 ```
 
-通过 JSON API / CLI 写入时，旧版本会按序号压入 `<characters-root>/.history/<id>/`；
-`undo` 弹出最新一份并还原，`redo` 反向重做；任何新的写入都会清空 redo 栈；删除角色会一并删除其历史。
-（HTML 表单走滚动替换，不产生历史文件，见 ARCHITECTURE.md 的 Persistence 一节。）
+通过 HTML 变更表单（`/build`、`/class-play`、`/spellcasting`、`/editor`、`/workbench/school`，经 `save_with_history`）、JSON API 或 CLI 写入时，旧版本会统一按序号压入 `<characters-root>/.history/<id>/`；
+`undo` 弹出最新一份并还原，`redo` 反向重做；任何新的写入都会清空 redo 栈；删除角色会一并删除其历史；Web HTML 页面同时提供零 JS `POST /undo`、`/redo`、`/history/restore` 与历史面板（`CharacterRepository::replace_current` 仅保留作显式无历史覆盖接口，见 `ARCHITECTURE.md` 的 Persistence 一节）。
 写入使用临时文件 + fsync + 原子 rename，并同时使用进程内读写锁与基于 `<characters-root>/.repository.lock` 的跨进程文件锁（`std::fs::File::lock` / `lock_shared`），并发 CLI 与 Web 写入会安全串行化。CLI 等价命令：
 
 ```bash
@@ -385,11 +390,10 @@ Build and clean intermediate compiler files with `scripts/build-web.sh`, then ru
 ./dist/bin/pcgen-web --data-root . --cohort-root . --characters-root characters
 ```
 
-Open `/classes` for full class-level reference tables, `/editor` for the static
-character studio, `/class-play` for committed casting, class resources, tapestry, Air and spell-control actions, and
-`/` for casting previews. These pages use ordinary HTML
-forms and do not request browser scripts. The editor overwrites the current
-character; HTML forms do not create backup/history copies (the JSON API/CLI undo stack is separate). Feat, skill, spell, equipment and class-choice inputs use ordinary form rows.
+Open `/classes` for paginated class-level reference tables, `/editor` for the static
+character studio, `/class-play` for committed casting, class resources, tapestry, Air, non-Vancian and spell-control actions, and
+`/` for character overview, domain-granular validity banners, direct exports (`statblock`, `foundry-vtt`, etc.) and casting previews. These pages use ordinary HTML
+forms (100% declarative `form_spec`) and do not request browser scripts. Mutating HTML forms persist via `save_with_history` (`CharacterRepository::save`) into `.history/<id>/`, sharing the Undo/Redo/History stack via zero-JS `POST /undo`, `/redo`, `/history/restore` as well as the JSON API and CLI. Feat, skill, spell, equipment and class-choice inputs use ordinary form rows.
 Noncleric Air-domain effective levels require an explicit table ruling; the
 resource pool itself is implemented. See `ARCHITECTURE.md` for model boundaries.
 

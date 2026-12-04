@@ -16,11 +16,11 @@
 | full-data（CI 手动/每周） | `PCGEN_REQUIRE_DATA=1 cargo test --workspace --no-fail-fast` | 是；缺失即失败 | `workflow_dispatch` / 每周一 |
 | 本地完整检查 | `bash scripts/check.sh` | 有数据时完整，无数据时与 no-data 相同 | 发布或大改前 |
 
-`scripts/check.sh` 依次运行：`cargo fmt --check` → `check_architecture.sh` →
+`scripts/check.sh` 依次运行 7 步：`cargo fmt --all -- --check` → `check_architecture.sh`（28 条护栏）→
 `cargo clippy --workspace --all-targets -- -D warnings` →
-`cargo run -q -p pcgen-import --bin pcgen-validate` → `cargo test --workspace`
-→ `scripts/test_package.py`。clippy 的豁免清单只在根 `Cargo.toml` 的
-`[workspace.lints.clippy]` 中维护（仅保留 `too_many_arguments` 与 `large_enum_variant` 两项结构性豁免），CI 与脚本不再各写一份。
+`cargo run -q -p pcgen-import --bin pcgen-validate` → `cargo test --workspace`（13 个 crate，完整数据时 **949/949** 通过）
+→ `scripts/test_package.py` → `scripts/bench_baseline.py --smoke`。根 `Cargo.toml` 的
+`[workspace.lints.clippy]` 现已清空（**0** 工作区 Clippy 豁免，全部 147 处 `too_many_arguments` 与 2 处 `large_enum_variant` 均已重构消除），工作区生产代码保持 **0** `.unwrap()`、**0** `.expect()`、**0** `unreachable!()`。
 
 ### 1.1 测试基础设施与集成套件组织
 
@@ -29,20 +29,27 @@
   - `import` feature（增加 `pcgen-import`）：`official_profile_path` / `bahamut_profile_path` / `canonical_35e_profile_path`、`compile_official_pack` / `compile_bahamut_pack` 以及进程内 `OnceLock` 缓存的 `official_pack` / `bahamut_pack` / `rsrd_pack`；
   - `engine-core` feature（增加 `import` + `pcgen-engine-core`）：进程内 `OnceLock<CoreEngine>` 单例 `official_core_engine` / `bahamut_core_engine` / `rsrd_core_engine`、`core_engine_from_records*` 与 `multiclass_draft`；
   - `engine` feature（增加 `engine-core` + `pcgen-engine`）：进程内 `OnceLock<Engine>` 单例 `official_engine` / `bahamut_engine` / `rsrd_engine` 与 `engine_from_records*`。
-- **合并与分域集成测试二进制**（减少测试链接开销，完整保留所有用例）：
-  - `pcgen-formula`：5 个单元测试外新增纯 `std` 集成套件 `crates/pcgen-formula/tests/formula_eval.rs`（`--test formula_eval`，19 项测试，合计 24 项），覆盖全部运算符优先级/结合性、9 个内建函数、短路求值、解析器与 `i32` 边界、除零/溢出/嵌套深度与长度上限、确定性随机代数恒等式、随机表达式树 oracle 与 token/UTF-8 fuzzing；
-  - `pcgen-import`：13 个独立集成测试二进制合并为 2 个目标——`.pcc`/`.lst`/`.pcg` 与可移植 `GLADPK03` 快照模块（`portable_gladpack`）归入 `crates/pcgen-import/tests/import_suite/`（`--test import_suite`，29 项测试，共享 `pcgen_test_support::rsrd_pack()` `OnceLock`），RAW TOML 规则书与 Profile 套件保持独立 `crates/pcgen-import/tests/toml_books.rs`（`--test toml_books`，5 项测试），另有 `pcgen-validate` CLI 解析单测 3 项；
-  - `pcgen-ir`：11 个降低/补丁/谓词测试模块合并为 `crates/pcgen-ir/tests/ir_lowering/`（`--test ir_lowering`）；
-  - `pcgen-engine-core`：19 项核心单元测试（`effects`、`engine`、`error`、`native_overrides`、`progression`）+ 独立集成套件 `crates/pcgen-engine-core/tests/core_evaluation.rs`（`--test core_evaluation`，3 项测试，不依赖 `pcgen-engine` 即可验证 `CoreEngine` 求值、`audit_build` 与非 Vancian 快照）；
-  - `pcgen-engine`：29 个合成/规则级测试模块合并为 `crates/pcgen-engine/tests/engine_rules/`（`--test engine_rules`），25 个 `PRE*` 谓词模块归于 `crates/pcgen-engine/tests/predicates.rs`（`--test predicates`），`crates/pcgen-engine/tests/class_registry/` 按 8 个领域子模块 + `main.rs` 组织（`--test class_registry`，共享 `pcgen_test_support::official_engine()`）；
-  - 主要独立回归目标保持原名不变：`bonus_feat_tables`、`build_history`（6 项测试，覆盖逐级技能点预算、累计专长位配额、自发施法已知法术配额与重训反事实依赖审计）、`engine_error`（11 项测试，覆盖 `magic/`、`execution`、`class_play`、`class_resources` 的 `EngineError`/`DecisionStatus` 主线映射）、`non_vancian_subsystems`（6 项端到端测试，覆盖 Pact Binding、Shadow Magic、Truenaming + Law of Resistance、Martial Adepts 与 Incarnum）、`martial_case`、`incarnum_case`、`joker_case`、`minmax_verification`、`engine_pack_immutability`、`m0_subsystems`、`native_database`。
+- **合并与分域集成测试二进制**（全工作区 13 个 crate 共 **20** 个集成测试二进制，**949** 项测试，减少链接开销并完整保留全部用例）：
+  - `pcgen-core`（86 项）：58 项单元测试 + `class_play_serde`（12 项）+ `fingerprint_stability`（16 项，验证模块化 `fingerprint/` 与 `pcgen-rust/rules/v2` 逐字节稳定）；
+  - `pcgen-formula`（24 项）：5 项单元测试 + 纯 `std` 集成套件 `tests/formula_eval.rs`（`--test formula_eval`，19 项），覆盖全部运算符优先级/结合性、9 个内建函数、短路求值、解析器与 `i32` 边界、除零/溢出/嵌套深度与长度上限、确定性随机代数恒等式、随机表达式树 oracle 与 token/UTF-8 fuzzing；
+  - `pcgen-ir`（130 项）：32 项单元测试 + 合并集成套件 `tests/ir_lowering/`（`--test ir_lowering`，98 项）；
+  - `pcgen-import`（69 项）：32 项单元测试 + `pcgen-validate` CLI 单测（3 项）+ `tests/import_suite/`（`--test import_suite`，29 项，含 `portable_gladpack`，共享 `rsrd_pack()` `OnceLock`）+ `tests/toml_books.rs`（`--test toml_books`，5 项）；
+  - `pcgen-engine-core`（30 项）：19 项核心单元测试 + `tests/core_evaluation.rs`（`--test core_evaluation`，3 项）+ `tests/domain_and_audit.rs`（`--test domain_and_audit`，8 项，覆盖 8 域 `SnapshotDomain`/`DomainValidity` 依赖级联、原取得等级重训合法性、Domain/Equipment/EquipMod `requirements` 与规则包驱动自发施法已知法术配额）；
+  - `pcgen-engine` 与 `pcgen-engine-cases`（集成测试二进制从 **14 → 4** 个）：
+    - `pcgen-engine`（394 项）：20 项单元测试 + `tests/engine_rules/`（`--test engine_rules`，129 项）+ `tests/class_registry/`（`--test class_registry`，71 项，按 8 个领域子模块组织，共享 `official_engine()`）+ `tests/subsystems_suite/`（`--test subsystems_suite`，174 项，整合原 `bonus_feat_tables`、`build_history`、`engine_error`、`engine_pack_immutability`、`m0_subsystems`、`native_database`、`non_vancian_subsystems` 与 `predicates`）；
+    - `pcgen-engine-cases`（9 项）：1 项单元测试 + `tests/cases_suite/`（`--test cases_suite`，8 项，整合 `joker_case`、`martial_case`、`incarnum_case` 与 `minmax_verification`）；
+  - `pcgen-builder`（61 项）：52 项单元测试 + `tests/repository_integration.rs`（`--test repository_integration`，9 项，覆盖跨进程 `flock`、并发写入串行化、`save` vs `replace_current`、undo/redo/`restore_version`、非法 ID 拒绝、bundle 往返与原子替换恢复）；
+  - `pcgen-output`（17 项）：3 项单元测试 + `tests/render_smoke.rs`（`--test render_smoke`，5 项）+ `tests/formats_and_domains.rs`（`--test formats_and_domains`，9 项，覆盖分域快照渲染、`Statblock`、`FoundryVtt` D35E JSON 与 `@media print` 样式）；
+  - `pcgen-cli`（22 项）：13 项单测 + `tests/cli_validation.rs`（`--test cli_validation`，9 项，含 `statblock`/`foundry-vtt` 格式导出验证）；
+  - `pcgen-transpile`（4 项）：`tests/equivalence.rs`（4 项）；
+  - `pcgen-test-support`（7 项）：7 项单元测试；
+  - `pcgen-web`（96 项）：36 项库单测 + 6 项二进制单测 + `tests/async_and_curated_security.rs`（5 项）+ `tests/web_smoke.rs`（43 项）+ `tests/wave3_ux_e2e.rs`（6 项，覆盖 HTML `/undo`/`/redo`/`/history/restore`、分域快照横幅、服务端分页、`/api/export` `statblock`/`foundry-vtt` 与 ARIA/打印样式）。
 
 ## 2. 数据依赖用例如何标记
 
 项目默认规则集为仓内自包含的模块化 RAW TOML 规则库（`data/books/` +
 `data/profiles/wotc_official.toml`，支持本地缓存 `GLADPK02` 与可移植捆绑快照 `GLADPK03`），原 `data/rules/*.rules.json` 已退役。
-`pcgen-core` 的确定性指纹套件（`fingerprint_stability`，验证零 `{:?}` 结构化编码与 `BonusFeatTrack` 敏感性）与 `ClassPlay` 扁平 JSON 线协议及 11 分区 `PlaySection<T>` CoW 回归套件（`class_play_serde`，验证 344 历史键 + 9 个 `NonVancianPlay` 键 = 353 键扁平兼容、`OnceLock` 共享默认指针、单分区 CoW 写时分离、整数键 `BTreeMap<u32, _>` 往返及严格 `deny_unknown_fields`）、`pcgen-formula` 全量公式套件（`formula_eval`）、`pcgen-import` 的 RAW TOML 套件（`toml_books`）与 `import_suite`（含 `portable_gladpack` 重定位/哈希失效测试）、`pcgen-engine-core`（`--lib` + `core_evaluation`）、`pcgen-output`（含非 Vancian 渲染单测与 `render_smoke`）、`pcgen-cli` 的规则源与校验套件（`cli_validation`）、`pcgen-web` 全量测试（含 `form_spec::tests`、`class_play::tests` 强类型 `ClassPlayOp`/`NonVancianOp` 分发单测、`non_vancian_forms` 表单回归与 `async_and_curated_security`）、78 个 MinMax 构筑及其结构化断言（`data/cases/minmax-builds.json` + `data/cases/minmax-expectations.json`，由 `minmax_verification` 覆盖）、三大极端案例（`data/cases/`）、`bonus_feat_tables`、`build_history`、`engine_error`、`non_vancian_subsystems`、`engine_pack_immutability` 与 `class_registry`
-均不再依赖 `../raw/pcgen-master`。
+`pcgen-core`（`fingerprint_stability`、`class_play_serde`）、`pcgen-formula`（`formula_eval`）、`pcgen-import`（`toml_books` 及 `import_suite` 中的 `portable_gladpack` 等）、`pcgen-engine-core`（`--lib`、`core_evaluation`、`domain_and_audit`）、`pcgen-engine-cases`（`cases_suite`，覆盖 78 个 MinMax 构筑断言与三大极端案例）、`pcgen-builder`（`--lib`、`repository_integration`）、`pcgen-output`（`--lib`、`render_smoke`、`formats_and_domains`）、`pcgen-cli`（`cli_validation`）、`pcgen-web` 全量测试（`web_smoke`、`async_and_curated_security`、`wave3_ux_e2e`）、以及 `pcgen-engine` 的 `class_registry` 与 `subsystems_suite` 中的原生规则子模块均不再依赖 `../raw/pcgen-master`。
 
 仅少量面向旧版 PCGen `.pcc`/`.lst` 数据包的兼容/等价测试仍依赖外部
 `../raw/pcgen-master` 快照：
@@ -65,8 +72,9 @@
 
 `.github/workflows/ci.yml`：
 
-- **no-data**：架构护栏、fmt、clippy、`cargo test --workspace`、CLI smoke、
-  mini import smoke、`pcgen-validate`（校验全部 RAW TOML 书籍、catalog parity 与 profile）、`test_package.py`（无外部 PCGen 数据时仍执行自包含 RAW TOML 发布 dry-run、许可证与启动脚本检查）。
+- **no-data**（`ubuntu-latest`）：28 条架构护栏、fmt、零豁免 clippy、`cargo test --workspace`、CLI smoke、
+  mini import smoke、`pcgen-validate`（校验全部 RAW TOML 书籍、catalog parity 与 profile）、异地 `GLADPK03` 预编译往返（临时目录 `pcgen-validate --precompile` → 校验 `GLADPK03` 魔数 → 迁移目录 → `PCGEN_PACK_CACHE_DIR=off pcgen-validate`）、`python3 scripts/bench_baseline.py --smoke`（冷启动 vs `GLADPK03` 耗时、CLI 评估耗时与可选 `dist/bin` 体积预算校验：实测 `[profile.dist]` 下 `pcgen-web` 46.62 / 55.00 MiB、`pcgen-validate` 12.37 / 18.00 MiB，`GLADPK03` 加载 215.64 ms vs 冷 TOML 1151.08 ms，**5.34x** 加速）、`test_package.py`（无外部 PCGen 数据时仍执行自包含 RAW TOML 发布 dry-run、许可证与启动脚本检查）。
+- **windows-check**（`windows-latest`）：校验 Windows 路径规范、跨进程文件锁与 `.gladpack` 兼容性，运行 `cargo test -p pcgen-core -p pcgen-formula -p pcgen-ir -p pcgen-import -p pcgen-engine-core -p pcgen-builder -p pcgen-output -p pcgen-cli`、`pcgen-validate` 与 `python scripts/test_package.py`。
 - **full-data**：把本仓库检出到 `<ws>/pcgen-rust`，把 `PCGen/pcgen`
   （默认 `master`，可在手动触发时指定 ref）稀疏检出 `data` 与 `system` 到
   `<ws>/raw/pcgen-master`，然后在 `PCGEN_REQUIRE_DATA=1` 下运行全部测试与
@@ -104,15 +112,14 @@ cargo test -p pcgen-formula --test formula_eval
 cargo test -p pcgen-import --test import_suite --test toml_books
 cargo test -p pcgen-ir --test ir_lowering
 cargo test -p pcgen-engine-core
-cargo test -p pcgen-engine --test bonus_feat_tables --test build_history \
-  --test engine_error --test non_vancian_subsystems --test martial_case \
-  --test incarnum_case --test joker_case --test minmax_verification \
-  --test engine_pack_immutability
-cargo test -p pcgen-engine --test engine_rules --test predicates
+cargo test -p pcgen-engine --test subsystems_suite --test engine_rules
 cargo test -p pcgen-engine --test class_registry spell_saves   # 豁免路径一致性
+cargo test -p pcgen-engine-cases --test cases_suite
+cargo test -p pcgen-builder --test repository_integration
 cargo test -p pcgen-output
 cargo test -p pcgen-cli --test cli_validation
-cargo test -p pcgen-web --test web_smoke --test async_and_curated_security
+cargo test -p pcgen-web --test web_smoke --test async_and_curated_security --test wave3_ux_e2e
+python3 scripts/bench_baseline.py --smoke
 ```
 
 ## 7. tag 直方图与工作清单
@@ -191,19 +198,19 @@ unsupported pending 均为 0，且 gate 已显式检查该值。
 依赖方向（与 `scripts/check_architecture.sh` 一致）：
 
 ```text
-pcgen-import  ->  pcgen-ir  ->  pcgen-core  <-  pcgen-engine-core  <-  pcgen-engine
+pcgen-import  ->  pcgen-ir  ->  pcgen-core  <-  pcgen-engine-core  <-  pcgen-engine  <-  pcgen-engine-cases
                                                       ^
                                       pcgen-builder / pcgen-cli / pcgen-output
 ```
 
-`scripts/check.sh` 与 CI 都会运行 `check_architecture.sh`（共 18 条护栏）。`cargo tree`
+`scripts/check.sh` 与 CI 都会运行 `check_architecture.sh`（共 **28** 条护栏）。`cargo tree`
 失败或输出为空时现在判为 **FAIL**（以前会静默 SKIP）。检查内容：
 
-1. `pcgen-engine-core`、`pcgen-engine`、`pcgen-ir` 的生产依赖树不含 `pcgen-import`
-2. `pcgen-engine-core` 与 `pcgen-engine` 的生产依赖树不含 `pcgen-ir`（运行时只读 `pcgen_core::CompiledRulePack`）
-3. `pcgen-engine-core` / `pcgen-engine` 含 `pcgen-core`，`pcgen-engine` 含 `pcgen-engine-core`，`pcgen-import` 含 `pcgen-ir`
-4. `pcgen-builder`、`pcgen-cli`、`pcgen-output` 的生产依赖树仅含 `pcgen-engine-core`、**不含** `pcgen-engine`（避免 ~100.5k LOC 遭遇动作进入构建图）
-5. `pcgen-engine-core/src` 与 `pcgen-engine/src` 源码均不出现 `"RACE"` / `"CLASS_LEVEL"` / `"EQUIPMENT"` / `"PCSTAT"`
+1. `pcgen-engine-core`、`pcgen-engine`、`pcgen-engine-cases`、`pcgen-ir` 的生产依赖树不含 `pcgen-import`
+2. `pcgen-engine-core`、`pcgen-engine` 与 `pcgen-engine-cases` 的生产依赖树不含 `pcgen-ir`（运行时只读 `pcgen_core::CompiledRulePack`）
+3. `pcgen-engine-core` / `pcgen-engine` / `pcgen-engine-cases` 含 `pcgen-core`，`pcgen-engine` 含 `pcgen-engine-core`，`pcgen-engine-cases` 含 `pcgen-engine-core` 与 `pcgen-engine`，`pcgen-import` 含 `pcgen-ir`
+4. `pcgen-builder`、`pcgen-cli`、`pcgen-output` 的生产依赖树仅含 `pcgen-engine-core`、**不含** `pcgen-engine` 与 `pcgen-engine-cases`（避免 ~104k LOC 遭遇动作与案例夹具进入构建图）；`pcgen-engine` 与 `pcgen-engine-core` 同样**不含** `pcgen-engine-cases`
+5. `pcgen-engine-core/src`、`pcgen-engine/src` 与 `pcgen-engine-cases/src` 源码均不出现 `"RACE"` / `"CLASS_LEVEL"` / `"EQUIPMENT"` / `"PCSTAT"`
    等原始 category 字符串分支（应使用 `pcgen_core::EntityCategory` / `ChoiceKind`）
 6. `PcgDraft` 数据类型定义在 `pcgen-ir`，而非 `pcgen-import`
-7. `pcgen-engine-core/src` 与 `pcgen-engine/src` 源码（去掉注释后）均不解释 PCGen 语法（`classlevel`、`"PRE…:"`、`"BONUS:"` 等）
+7. `pcgen-engine-core/src`、`pcgen-engine/src` 与 `pcgen-engine-cases/src` 源码（去掉注释后）均不解释 PCGen 语法（`classlevel`、`"PRE…:"`、`"BONUS:"` 等）

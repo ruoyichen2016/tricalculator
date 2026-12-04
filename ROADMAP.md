@@ -5,6 +5,28 @@
 > 数字来自固定数据 `scripts/testdata.lock.json`
 > （ref `f91bd03f2dbe1145d5526b52aa3e48fcd0f2fc8d`）。
 
+## 架构收敛与质量闭环（P3/P4/P5，2026-12）
+
+- **13-crate 工作区与架构护栏**：新增 `pcgen-engine-cases` 隔离三大极端案例与 78 个 MinMax 构筑断言（`EngineCasesExt`）；`scripts/check_architecture.sh` 扩展至 **28** 条护栏，严禁 `pcgen-engine`/`pcgen-engine-core`/`pcgen-builder`/`pcgen-cli`/`pcgen-output` 依赖 `pcgen-engine-cases`，并确保 `pcgen-engine-cases` 零 `pcgen-import`/`pcgen-ir` 依赖与零 PCGen 语法解析。
+- **`pcgen-core` 模块化与拆分**：`fingerprint/` 模块化（`CanonicalHash` + 宏，保持 `pcgen-rust/rules/v2` 逐字节稳定，净减 **1,372 LOC**）；`build/` 拆分（`CharacterDraft::build_at` 从 **765 → 28 LOC**）。
+- **`pcgen-engine-core` 分域快照与构建审计深化**：
+  - **按真实依赖细分快照有效性已收敛**：新增 8 域 `SnapshotDomain`（`CoreStats` / `Combat` / `Skills` / `Spellcasting` / `Psionics` / `Companions` / `NonVancian` / `General`）与 `DomainValidity`（`domain_diagnostics`、增量 JSON `"domain_validity"` 保留兼容 `"validity"`）；`CoreStats` 及未归属诊断级联全域，装备（`Combat`+`Skills`）、Gestalt 进度公式（`Combat`+`Skills`+`General`）与激活态 Truenaming（`Skills`→`NonVancian`）按真实依赖路由，孤立域错误仅失效自身。
+  - **`build/` 审计扩展**：新增原取得等级重训合法性检查（追踪链式重训回溯至原取得等级）、Domain / Equipment / Equipment Modifier（`EQUIPMOD`）`requirements` 校验，以及规则包驱动的自发施法已知法术配额审计；新增 26 处 `EngineResult` API 与 `tests/domain_and_audit.rs`。
+- **`pcgen-engine` 领域重组与测试合并**：源码重组为 **16** 个领域目录 + **4** 个根文件（保留全部 `pcgen_engine::*` 公共路径），拆分所有超大函数；引擎与案例集成测试二进制由 **14 → 4** 个（`pcgen-engine`：`engine_rules` / `class_registry` / `subsystems_suite`；`pcgen-engine-cases`：`cases_suite`）。
+- **存储、导入、导出与 CLI 收口**：
+  - `pcgen-builder` 拆分为 `error`/`bundle`/`history`/`repository`/`point_buy` + `creation/`，新增 `repository_integration` 覆盖跨进程 `flock`、并发写入与 `.history/` 恢复；
+  - `pcgen-import` 拆分 `native.rs` 并统一内部结构化 `ImportError`；
+  - `pcgen-output` 拆分为 10 个模块、全面支持分域快照渲染、新增 `Statblock` 与 `FoundryVtt`（D35E JSON）格式及 `@media print` 打印样式；
+  - `pcgen-cli` 接入 `statblock` / `foundry-vtt` 导出格式。
+- **`pcgen-web` UX 与历史统一**：
+  - **100%** `form_spec` 收敛（**0** 个未迁移 HTML 表单模块，全 crate 仅 `form_spec.rs` 含 `<form` 标签）；
+  - **HTML 表单纳入 `.history/` 撤销/重做**：全部 HTML 变更表单（`/build`、`/class-play`、`/spellcasting`、`/editor`、`/workbench/school`）经 `save_with_history` 统一写入 `.history/<id>/`，并提供零 JS `POST /undo`、`/redo`、`/history/restore` 与历史面板；
+  - 接入分域快照告警横幅、ARIA 地标、`@media print` 打印样式、`/classes` 与 `/spellcasting` 服务端分页、`/api/export` 的 `statblock`/`foundry-vtt` 支持与 `tests/wave3_ux_e2e.rs`。
+- **质量门禁、CI 与 `[profile.dist]` 滚动二进制**：
+  - 工作区生产代码 **0** `.unwrap()`、**0** `.expect()`、**0** `unreachable!()`、**0** 工作区 Clippy 豁免（`[workspace.lints.clippy]` 清空，全部 147 处 `too_many_arguments` + 2 处 `large_enum_variant` 已消除），全工作区 **949/949** 测试通过；
+  - CI 新增 `windows-check` 任务、异地 `GLADPK03` 预编译往返与 `scripts/bench_baseline.py --smoke`（同步纳入 `scripts/check.sh`）；
+  - 最新 `[profile.dist]` 滚动二进制：`dist/bin/pcgen-web` **46.62 MiB**（48,884,224 字节，预算 ≤ 55.00 MiB），`dist/bin/pcgen-validate` **12.37 MiB**（12,969,400 字节，预算 ≤ 18.00 MiB；125 catalog / 113 books / 3 profiles 校验通过）；`bench_baseline.py --smoke` 实测 `GLADPK03` 加载 **215.64 ms** vs 冷 RAW TOML **1151.08 ms**（**5.34x** 加速）。
+
 ## 滚动架构重构（2026-10-17）
 
 - 原生角色只持久化 advancement；职业汇总为只读派生结果，删除双写同步。
@@ -19,7 +41,7 @@
 - 职业/伙伴/STATMOD/SR 的公式错误统一进入角色诊断；移除导入期公式零值表，普通和 Gestalt 都在角色作用域求值。失败快照明确标记计算不完整。
 - 已统一快照有效性：未解决诊断令整份派生结果 unavailable；模型序列化置 null，Web 与导出显示不可用，升级差值不再伪造零。
 - 初始实体门禁收敛：`audit_build` 纳入初始身份实体（Race / Template）的 `requirements` 前置条件校验，避免身份实体前置失效被静默忽略。
-- 仍待收敛：按真实依赖细分有效性粒度、Web 实体 ID 与页面状态职责。详见 ARCHITECTURE.md。
+- 后续收敛状态：按真实依赖细分有效性粒度已在 2026-12 P3/P4/P5 闭环中通过 `SnapshotDomain` / `DomainValidity` 解决，HTML 变更表单亦已统一接入 `.history/` 撤销/重做。详见上节与 `ARCHITECTURE.md`。
 
 下方门禁记录是此前历史结果，不代表当前滚动版本执行过全量验证。
 
