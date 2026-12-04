@@ -1,673 +1,466 @@
 //! Bard performance controls; hearing is an explicit scene fact.
 use super::{
-    forms::{begin, checked, input, value},
-    ui::escape,
+    form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec},
+    forms::value,
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
+
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     if d.level_in_class("Bard") == 0 {
         return;
     }
-    out.push_str("<details><summary>Inspire Greatness</summary><p>Choose willing allies who hear the bard within 30 feet. Record two d10 rolls per selected target; leave both blank to exclude a creature.</p>");
-    begin(out, id, d.class_play.revision, "greatness_start");
-    for target in d.class_play.scene.actors.keys() {
-        out.push_str(&format!("<fieldset><legend>{}</legend>", escape(target)));
-        input(
-            out,
-            "First bonus Hit Die",
-            &format!("greatness_first_{target}"),
-            "",
-            "number",
-        );
-        input(
-            out,
-            "Second bonus Hit Die",
-            &format!("greatness_second_{target}"),
-            "",
-            "number",
-        );
-        out.push_str("</fieldset>");
-    }
-    input(
-        out,
-        "Deaf performer percentile roll, if required",
-        "deaf_roll",
-        "",
-        "number",
-    );
-    out.push_str("<button>Start Inspire Greatness</button></form>");
-    for performance in &d.class_play.bard.greatness {
-        for (target, expiry) in &performance.listeners {
-            out.push_str(&format!(
-                "<p>{}: Inspire Greatness expires {}</p>",
-                escape(target),
-                expiry.map_or("after hearing ends".into(), |n| format!(
-                    "at encounter second {n}"
-                ))
-            ));
-            if expiry.is_none() {
-                begin(out, id, d.class_play.revision, "greatness_hearing_ended");
-                out.push_str(&format!("<input type=hidden name=target value=\"{}\"><button>Record loss of hearing</button></form>",escape(target)));
-            }
-        }
-    }
-    if d.class_play.bard.greatness.iter().any(|p| p.performing) {
-        begin(out, id, d.class_play.revision, "greatness_stop");
-        out.push_str("<button>Stop Inspire Greatness</button></form>");
-    }
-    for target in d.class_play.scene.actors.keys() {
-        begin(out, id, d.class_play.revision, "greatness_competence");
-        out.push_str(&format!(
-            "<p>{}: existing competence components</p><input type=hidden name=target value=\"{}\">",
-            escape(target),
-            escape(target)
-        ));
-        input(
-            out,
-            "Competence already included in attack total",
-            "attack",
-            &d.class_play
-                .bard
-                .attack_competence_included
-                .get(target)
-                .copied()
-                .unwrap_or(0)
-                .to_string(),
-            "number",
-        );
-        input(
-            out,
-            "Competence already included in Fortitude total",
-            "fortitude",
-            &d.class_play
-                .bard
-                .fortitude_competence_included
-                .get(target)
-                .copied()
-                .unwrap_or(0)
-                .to_string(),
-            "number",
-        );
-        out.push_str("<button>Record included components</button></form>");
-    }
-    out.push_str("</details>");
-    if d.class_play.bard.song_of_freedom.is_some()
-        || d.class_play.bard.fascinate.is_some()
-        || d.class_play.bard.competence.is_some()
-    {
-        out.push_str("<details><summary>Performance concentration</summary><p>To use a chosen Fate aura die, first declare the Performance Concentration roll for self with that exact subject. The actual distraction check spends the chosen daily use whether the performance continues or ends.</p>");
-        if let Some(injury) = d.class_play.bard.performance_injuries.first() {
-            out.push_str(&format!("<p>Next pending injury: {} damage; continuous: {}. Include any applicable equivalent spell level in the DC. Resolve injuries in order.</p>",injury.damage,injury.continuous));
-        }
-        begin(out, id, d.class_play.revision, "bard_concentration");
-        input(out, "Distraction and DC basis", "distraction", "", "text");
-        input(out, "Concentration d20", "roll", "", "number");
-        input(
-            out,
-            "Adjudicated DC, including applicable spell-level adjustment",
-            "difficulty",
-            "",
-            "number",
-        );
-        out.push_str("<button>Resolve distraction</button></form></details>");
-    }
-    out.push_str("<details><summary>Song of Freedom</summary><p>Choose another creature within 30 feet. Maintain concentration for one minute; interruption spends the performance without releasing the target.</p>");
-    if let Some(performance) = &d.class_play.bard.song_of_freedom {
-        out.push_str(&format!(
-            "<p>Target: {}. Next round boundary: {}. Minute completes at: {}.</p>",
-            escape(&performance.target),
-            performance.concentration_until,
-            performance.completes_at
-        ));
-        if d.class_play.scene.encounter.seconds < performance.completes_at {
-            begin(out, id, d.class_play.revision, "freedom_maintain");
-            out.push_str("<button>Maintain concentration at round boundary</button></form>");
-        } else {
-            begin(out, id, d.class_play.revision, "freedom_release");
-            out.push_str("<p>Roll separately for each selected effect. Leave a roll blank to exclude it. Confirm spell level and dispelling exceptions from the original effect.</p>");
-            let mut shown = std::collections::BTreeSet::new();
-            for effect in d
-                .class_play
-                .combat
-                .combat_state
-                .effects
-                .values()
-                .filter(|effect| {
-                    effect.target == performance.target
-                        && effect.expires > d.class_play.scene.encounter.seconds
-                })
-            {
-                if !shown.insert(&effect.casting) {
-                    continue;
-                }
-                let key = &effect.casting;
-                out.push_str(&format!(
-                    "<fieldset><legend>{}</legend>",
-                    escape(&effect.name)
-                ));
-                input(
-                    out,
-                    "Caster-level check d20",
-                    &format!("freedom_roll_{key}"),
-                    "",
-                    "number",
-                );
-                out.push_str("<p>Original spell level comes from the recorded casting. Missing source levels require the external effect-check path.</p>");
-                for (prefix, label) in [
-                    ("freedom_dispellable", "Can be dispelled by Dispel Magic"),
-                    (
-                        "freedom_curse",
-                        "Confirmed curse if not enchantment or transmutation",
-                    ),
-                    ("freedom_item", "Effect comes from a cursed magic item"),
-                ] {
-                    out.push_str(&format!(
-                        "<label><input type=checkbox name=\"{}\">{}</label>",
-                        escape(&format!("{prefix}_{key}")),
-                        label
+    let mut ui = FormCtx::new(out, id, d.class_play.revision);
+    render_greatness(&mut ui, d);
+    render_concentration(&mut ui, d);
+    render_song_of_freedom(&mut ui, d);
+    render_heroics(&mut ui, d);
+    render_suggestion(&mut ui, d);
+    render_fascinate(&mut ui, d);
+    render_countersong(&mut ui, d);
+    render_competence(&mut ui, d);
+    render_courage(&mut ui, d);
+}
+
+fn render_greatness(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.details_intro(
+        "Inspire Greatness",
+        "Choose willing allies who hear the bard within 30 feet. Record two d10 rolls per selected target; leave both blank to exclude a creature.",
+        |ui| {
+            ui.form(
+                FormSpec::new("greatness_start", "Start Inspire Greatness")
+                    .for_each(d.class_play.scene.actors.keys(), |f, target| {
+                        f.fieldset(target, |g| {
+                            g.suffixed(
+                                &format!("_{target}"),
+                                &[
+                                    F::Num("First bonus Hit Die", "greatness_first"),
+                                    F::Num("Second bonus Hit Die", "greatness_second"),
+                                ],
+                            )
+                        })
+                    })
+                    .number("Deaf performer percentile roll, if required", "deaf_roll", ""),
+            );
+            for perf in &d.class_play.bard.greatness {
+                for (target, expiry) in &perf.listeners {
+                    ui.p(format!(
+                        "{target}: Inspire Greatness expires {}",
+                        expiry.map_or("after hearing ends".into(), |n| format!("at encounter second {n}"))
                     ));
+                    if expiry.is_none() {
+                        ui.action_hidden("greatness_hearing_ended", "Record loss of hearing", &[("target", target)]);
+                    }
                 }
-                out.push_str("</fieldset>");
             }
-            for (key, task) in d
-                .class_play
-                .bard
-                .bard_suggestions
-                .iter()
-                .filter(|(_, task)| {
-                    task.target == performance.target
+            if d.class_play.bard.greatness.iter().any(|p| p.performing) {
+                ui.action("greatness_stop", "Stop Inspire Greatness");
+            }
+            for target in d.class_play.scene.actors.keys() {
+                let atk = d.class_play.bard.attack_competence_included.get(target).copied().unwrap_or(0);
+                let fort = d.class_play.bard.fortitude_competence_included.get(target).copied().unwrap_or(0);
+                ui.form(
+                    FormSpec::new("greatness_competence", "Record included components")
+                        .hidden("target", target)
+                        .note(format!("{target}: existing competence components"))
+                        .number("Competence already included in attack total", "attack", atk.to_string())
+                        .number("Competence already included in Fortitude total", "fortitude", fort.to_string()),
+                );
+            }
+        },
+    );
+}
+
+fn render_concentration(ui: &mut FormCtx, d: &CharacterDraft) {
+    if d.class_play.bard.song_of_freedom.is_none()
+        && d.class_play.bard.fascinate.is_none()
+        && d.class_play.bard.competence.is_none()
+    {
+        return;
+    }
+    ui.details_intro(
+        "Performance concentration",
+        "To use a chosen Fate aura die, first declare the Performance Concentration roll for self with that exact subject. The actual distraction check spends the chosen daily use whether the performance continues or ends.",
+        |ui| {
+            if let Some(injury) = d.class_play.bard.performance_injuries.first() {
+                ui.p(format!(
+                    "Next pending injury: {} damage; continuous: {}. Include any applicable equivalent spell level in the DC. Resolve injuries in order.",
+                    injury.damage, injury.continuous
+                ));
+            }
+            ui.form_defs(
+                "bard_concentration",
+                "Resolve distraction",
+                &[
+                    F::Text("Distraction and DC basis", "distraction"),
+                    F::Num("Concentration d20", "roll"),
+                    F::Num("Adjudicated DC, including applicable spell-level adjustment", "difficulty"),
+                ],
+            );
+        },
+    );
+}
+
+fn render_song_of_freedom(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.details_intro(
+        "Song of Freedom",
+        "Choose another creature within 30 feet. Maintain concentration for one minute; interruption spends the performance without releasing the target.",
+        |ui| {
+            let Some(perf) = &d.class_play.bard.song_of_freedom else {
+                ui.form_defs(
+                    "freedom_start",
+                    "Start Song of Freedom",
+                    &[
+                        F::Text("Target ID", "target"),
+                        F::Num("Deaf performer percentile roll, if required", "deaf_roll"),
+                    ],
+                );
+                return;
+            };
+            ui.p(format!(
+                "Target: {}. Next round boundary: {}. Minute completes at: {}.",
+                perf.target, perf.concentration_until, perf.completes_at
+            ));
+            if d.class_play.scene.encounter.seconds < perf.completes_at {
+                ui.action("freedom_maintain", "Maintain concentration at round boundary");
+            } else {
+                let mut shown = std::collections::BTreeSet::new();
+                let effects: Vec<_> = d
+                    .class_play
+                    .combat
+                    .combat_state
+                    .effects
+                    .values()
+                    .filter(|fx| {
+                        fx.target == perf.target
+                            && fx.expires > d.class_play.scene.encounter.seconds
+                            && shown.insert(&fx.casting)
+                    })
+                    .collect();
+                let suggestions = d.class_play.bard.bard_suggestions.iter().filter(|(_, task)| {
+                    task.target == perf.target
                         && !task.completed
                         && task.expires > d.class_play.scene.encounter.seconds
-                })
-            {
-                out.push_str(&format!(
-                    "<fieldset><legend>Bard Suggestion: {}</legend><p>{}</p>",
-                    escape(key),
-                    escape(&task.instruction)
-                ));
-                input(
-                    out,
-                    "Separate caster-level check d20",
-                    &format!("freedom_suggestion_{key}"),
-                    "",
-                    "number",
+                });
+                ui.form(
+                    FormSpec::new("freedom_release", "Resolve selected effects and finish performance")
+                        .note("Roll separately for each selected effect. Leave a roll blank to exclude it. Confirm spell level and dispelling exceptions from the original effect.")
+                        .for_each(effects, |f, fx| {
+                            f.fieldset(&fx.name, |g| {
+                                g.suffixed(
+                                    &format!("_{}", fx.casting),
+                                    &[
+                                        F::Num("Caster-level check d20", "freedom_roll"),
+                                        F::Note("Original spell level comes from the recorded casting. Missing source levels require the external effect-check path."),
+                                        F::Check("Can be dispelled by Dispel Magic", "freedom_dispellable"),
+                                        F::Check("Confirmed curse if not enchantment or transmutation", "freedom_curse"),
+                                        F::Check("Effect comes from a cursed magic item", "freedom_item"),
+                                    ],
+                                )
+                            })
+                        })
+                        .for_each(suggestions, |f, (key, task)| {
+                            f.fieldset(format!("Bard Suggestion: {key}"), |g| {
+                                g.paragraph(&task.instruction).number(
+                                    "Separate caster-level check d20",
+                                    format!("freedom_suggestion_{key}"),
+                                    "",
+                                )
+                            })
+                        }),
                 );
-                out.push_str("</fieldset>");
             }
-            out.push_str("<button>Resolve selected effects and finish performance</button></form>");
-        }
-        begin(out, id, d.class_play.revision, "freedom_stop");
-        out.push_str("<button>End performance</button></form>");
-    } else {
-        begin(out, id, d.class_play.revision, "freedom_start");
-        input(out, "Target ID", "target", "", "text");
-        input(
-            out,
-            "Deaf performer percentile roll, if required",
-            "deaf_roll",
-            "",
-            "number",
-        );
-        out.push_str("<button>Start Song of Freedom</button></form>");
-    }
-    out.push_str("</details>");
-    out.push_str("<details><summary>Inspire Heroics</summary><p>Select willing allies within 30 feet who hear the bard. Benefits require one full round of hearing.</p>");
-    begin(out, id, d.class_play.revision, "heroics_start");
-    for target in d.class_play.scene.actors.keys() {
-        out.push_str(&format!(
-            "<label><input type=checkbox name=\"listener_{}\">{}</label>",
-            escape(target),
-            escape(target)
-        ));
-    }
-    input(
-        out,
-        "Deaf performer percentile roll, if required",
-        "deaf_roll",
-        "",
-        "number",
+            ui.action("freedom_stop", "End performance");
+        },
     );
-    out.push_str("<button>Start Inspire Heroics</button></form>");
-    if d.class_play.bard.heroics.iter().any(|p| p.performing) {
-        begin(out, id, d.class_play.revision, "heroics_stop");
-        out.push_str("<button>Stop Inspire Heroics</button></form>");
-    }
-    for performance in &d.class_play.bard.heroics {
-        for (target, listener) in &performance.listeners {
-            out.push_str(&format!(
-                "<p>{}: benefits ready at {}; expiration {}</p>",
-                escape(target),
-                listener.ready_at,
-                listener
-                    .expires
-                    .map_or("while hearing".into(), |n| n.to_string())
-            ));
-            if listener.expires.is_none() {
-                begin(out, id, d.class_play.revision, "heroics_hearing_ended");
-                out.push_str(&format!("<input type=hidden name=target value=\"{}\"><button>Record loss of hearing</button></form>",escape(target)));
-            } else if performance.performing {
-                begin(out, id, d.class_play.revision, "heroics_hearing_resumed");
-                out.push_str(&format!("<input type=hidden name=target value=\"{}\"><button>Confirm hearing resumed</button></form>",escape(target)));
+}
+
+fn render_heroics(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.details_intro(
+        "Inspire Heroics",
+        "Select willing allies within 30 feet who hear the bard. Benefits require one full round of hearing.",
+        |ui| {
+            ui.form(
+                FormSpec::new("heroics_start", "Start Inspire Heroics")
+                    .for_each(d.class_play.scene.actors.keys(), |f, t| f.check(t, format!("listener_{t}")))
+                    .number("Deaf performer percentile roll, if required", "deaf_roll", ""),
+            );
+            if d.class_play.bard.heroics.iter().any(|p| p.performing) {
+                ui.action("heroics_stop", "Stop Inspire Heroics");
             }
+            for perf in &d.class_play.bard.heroics {
+                for (target, listener) in &perf.listeners {
+                    ui.p(format!(
+                        "{target}: benefits ready at {}; expiration {}",
+                        listener.ready_at,
+                        listener.expires.map_or("while hearing".into(), |n| n.to_string())
+                    ));
+                    if listener.expires.is_none() {
+                        ui.action_hidden("heroics_hearing_ended", "Record loss of hearing", &[("target", target)]);
+                    } else if perf.performing {
+                        ui.action_hidden("heroics_hearing_resumed", "Confirm hearing resumed", &[("target", target)]);
+                    }
+                }
+            }
+        },
+    );
+}
+
+fn render_suggestion(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.details("Suggestion and Mass Suggestion", |ui| {
+        if let Some(p) = &d.class_play.bard.fascinate {
+            ui.form(
+                FormSpec::new("bard_suggestion", "Make suggestion")
+                    .defs(&[
+                        F::Area("Suggested activity", "instruction"),
+                        F::Check("Reasonable wording; not obviously harmful", "reasonable"),
+                        F::Check("Mass Suggestion", "mass"),
+                        F::Num("Deafness percentile (only when the bard is deaf)", "suggest_deaf_roll"),
+                    ])
+                    .for_each(&p.targets, |f, target| {
+                        f.paragraph(target).suffixed(
+                            &format!("_{target}"),
+                            &[
+                                F::Num("Will d20 (blank excludes target)", "suggest_will"),
+                                F::Num("Caster-level d20 against SR, if needed", "suggest_sr"),
+                                F::NumVal("Very reasonable suggestion save penalty (0–2)", "suggest_penalty", "0"),
+                                F::Check("Target has actually lowered spell resistance", "suggest_lowered"),
+                                F::Check("Understands the language", "suggest_language"),
+                            ],
+                        )
+                    }),
+            );
         }
-    }
-    out.push_str("</details>");
-    out.push_str("<details><summary>Suggestion and Mass Suggestion</summary>");
-    if let Some(p) = &d.class_play.bard.fascinate {
-        begin(out, id, d.class_play.revision, "bard_suggestion");
-        out.push_str("<label>Suggested activity<textarea name=instruction></textarea></label>");
-        checked(
-            out,
-            "Reasonable wording; not obviously harmful",
-            "reasonable",
-            false,
-        );
-        checked(out, "Mass Suggestion", "mass", false);
-        input(
-            out,
-            "Deafness percentile (only when the bard is deaf)",
-            "suggest_deaf_roll",
-            "",
-            "number",
-        );
-        for target in &p.targets {
-            out.push_str(&format!("<p>{}</p>", escape(target)));
-            input(
-                out,
-                "Will d20 (blank excludes target)",
-                &format!("suggest_will_{target}"),
-                "",
-                "number",
-            );
-            input(
-                out,
-                "Caster-level d20 against SR, if needed",
-                &format!("suggest_sr_{target}"),
-                "",
-                "number",
-            );
-            input(
-                out,
-                "Very reasonable suggestion save penalty (0–2)",
-                &format!("suggest_penalty_{target}"),
-                "0",
-                "number",
-            );
-            checked(
-                out,
-                "Target has actually lowered spell resistance",
-                &format!("suggest_lowered_{target}"),
-                false,
-            );
-            let name = format!("suggest_language_{target}");
-            out.push_str(&format!(
-                "<label><input type=checkbox name=\"{}\">Understands the language</label>",
-                escape(&name)
-            ));
+        if !d.class_play.bard.bard_suggestion_sources.is_empty() {
+            ui.details("Original Bard Suggestion parameters", |ui| {
+                ui.status_items(d.class_play.bard.bard_suggestion_sources.iter().map(|(key, s)| {
+                    format!(
+                        "{key}: recipient {}, started {}, Bard level {}, native HD {}, baseline CL {}, effective CL {}, DC {}, mass {}, original duration {} seconds, original expiry {}. Hamper source captured: {}.",
+                        s.target, s.started, s.bard_level, s.native_hit_dice, s.baseline_caster_level, s.caster_level, s.save_dc, s.mass, s.duration_seconds, s.expires, s.hamper.is_some()
+                    )
+                }));
+            });
         }
-        out.push_str("<button>Make suggestion</button></form>");
-    }
-    if !d.class_play.bard.bard_suggestion_sources.is_empty() {
-        out.push_str("<details><summary>Original Bard Suggestion parameters</summary>");
-        for (key, source) in &d.class_play.bard.bard_suggestion_sources {
-            out.push_str(&format!("<p>{}: recipient {}, started {}, Bard level {}, native HD {}, baseline CL {}, effective CL {}, DC {}, mass {}, original duration {} seconds, original expiry {}. Hamper source captured: {}.</p>",escape(key),escape(&source.target),source.started,source.bard_level,source.native_hit_dice,source.baseline_caster_level,source.caster_level,source.save_dc,source.mass,source.duration_seconds,source.expires,source.hamper.is_some()));
-        }
-        out.push_str("</details>");
-    }
-    for (key, effect) in d
-        .class_play
-        .bard
-        .bard_suggestions
-        .iter()
-        .filter(|(_, s)| !s.completed && s.expires > d.class_play.scene.encounter.seconds)
-    {
-        out.push_str(&format!(
-            "<p>{}: {} (expires at encounter second {})</p>",
-            escape(&effect.target),
-            escape(&effect.instruction),
-            effect.expires
-        ));
-        let suppressed = d
+        for (key, fx) in d
             .class_play
             .bard
-            .bard_suggestion_suppressions
-            .get(key)
-            .is_some_and(|sources| !sources.is_empty());
-        out.push_str(&format!("<p>Magic suppressed: {suppressed}. Suppressed instructions impose no current magical influence; original expiration continues.</p>"));
-        if let Some(sources) = d.class_play.bard.bard_suggestion_suppressions.get(key) {
-            for source in sources {
-                out.push_str(&format!("<p>Suppression source: {}</p>", escape(source)));
-            }
-        }
-        begin(
-            out,
-            id,
-            d.class_play.revision,
-            "bard_suggestion_suppression",
-        );
-        out.push_str(&format!(
-            "<input type=hidden name=suggestion value=\"{}\">",
-            escape(key)
-        ));
-        input(
-            out,
-            "Actual suppression source identity",
-            "suppression_source",
-            "",
-            "text",
-        );
-        checked(
-            out,
-            "Source is present (clear to remove this exact source)",
-            "source_present",
-            true,
-        );
-        out.push_str("<button>Record task suppression</button></form>");
-        begin(out, id, d.class_play.revision, "bard_suggestion_dispel");
-        out.push_str(&format!(
-            "<input type=hidden name=suggestion value=\"{}\">",
-            escape(key)
-        ));
-        input(
-            out,
-            "Actual unused Dispel Magic casting",
-            "dispel_casting",
-            "",
-            "text",
-        );
-        input(
-            out,
-            "Dispel-check d20 (not needed for the original caster)",
-            "dispel_die",
-            "",
-            "number",
-        );
-        checked(
-            out,
-            "Legal single-effect targeted dispel and line of effect confirmed",
-            "dispel_path",
-            false,
-        );
-        out.push_str("<button>Resolve targeted dispel on this Suggestion</button></form>");
-        begin(out, id, d.class_play.revision, "bard_suggestion_complete");
-        out.push_str(&format!("<input type=hidden name=suggestion value=\"{}\"><button>Mark suggested task completed</button></form>",escape(key)));
-        if effect.resistance.as_ref().is_some_and(|resistance| {
-            resistance.lowered_on_delivery && resistance.resisted.is_none()
-        }) {
-            begin(
-                out,
-                id,
-                d.class_play.revision,
-                "bard_suggestion_restored_sr",
-            );
-            out.push_str(&format!(
-                "<input type=hidden name=suggestion value=\"{}\">",
-                escape(key)
-            ));
-            input(
-                out,
-                "Original caster penetration d20 (if needed)",
-                "penetration",
-                "",
-                "number",
-            );
-            checked(
-                out,
-                "Recipient resistance has returned on its actual next turn",
-                "restored",
-                false,
-            );
-            out.push_str("<button>Resolve first restored-SR check</button></form>");
-        }
-    }
-    out.push_str("</details>");
-
-    out.push_str("<details><summary>Fascinate</summary>");
-    begin(out, id, d.class_play.revision, "fascinate_start");
-    input(
-        out,
-        "Perform skill",
-        "perform_skill",
-        "Perform (Sing)",
-        "text",
-    );
-    input(out, "Perform d20", "perform_roll", "", "number");
-    checked(
-        out,
-        "Peaceful scene; targets see, hear and attend to the bard",
-        "peaceful",
-        false,
-    );
-    input(
-        out,
-        "Deafness percentile (only when starting while deaf)",
-        "fascinate_deaf_roll",
-        "",
-        "number",
-    );
-    for target in d
-        .class_play
-        .scene
-        .actors
-        .keys()
-        .filter(|t| t.as_str() != "self")
-    {
-        input(
-            out,
-            &format!("{} Will d20 (blank excludes target)", target),
-            &format!("will_{target}"),
-            "",
-            "number",
-        );
-        input(
-            out,
-            "Caster-level d20 against spell resistance, if required",
-            &format!("fascinate_sr_{target}"),
-            "",
-            "number",
-        );
-    }
-    out.push_str("<button>Start Fascinate</button></form>");
-    if let Some(p) = &d.class_play.bard.fascinate {
-        out.push_str(&format!(
-            "<p>Fascinated: {}</p>",
-            escape(&p.targets.join(", "))
-        ));
-        begin(out, id, d.class_play.revision, "fascinate_maintain");
-        checked(out, "Continue concentrating", "continue", true);
-        checked(out, "An obvious threat has appeared", "threat", false);
-        out.push_str("<button>Maintain or end Fascinate</button></form>");
-        begin(out, id, d.class_play.revision, "fascinate_threat");
-        input(
-            out,
-            "Perform skill",
-            "perform_skill",
-            "Perform (Sing)",
-            "text",
-        );
-        input(out, "New Perform d20", "perform_roll", "", "number");
-        for target in &p.targets {
-            input(
-                out,
-                &format!("{target} Will d20"),
-                &format!("will_{target}"),
-                "",
-                "number",
-            );
-        }
-        out.push_str("<button>Resolve potential threat saves</button></form>");
-    }
-    out.push_str("</details>");
-
-    out.push_str("<details><summary>Countersong</summary><p>Confirm which creatures hear the bard within 30 feet. Continue at each six-second round boundary, for at most ten rounds.</p>");
-    begin(out, id, d.class_play.revision, "countersong_round");
-    input(
-        out,
-        "Perform skill",
-        "perform_skill",
-        "Perform (Sing)",
-        "text",
-    );
-    input(out, "Perform d20", "perform_roll", "", "number");
-    checked(
-        out,
-        "Start a new performance",
-        "start",
-        d.class_play.bard.countersong.is_none(),
-    );
-    input(
-        out,
-        "Deafness percentile (only for a new performance while deaf)",
-        "countersong_deaf_roll",
-        "",
-        "number",
-    );
-    for target in d.class_play.scene.actors.keys() {
-        out.push_str(&format!(
-            "<label><input type=checkbox name=\"listener_{}\">{}</label>",
-            escape(target),
-            escape(target)
-        ));
-    }
-    out.push_str("<button>Perform countersong round</button></form>");
-    if d.class_play.bard.countersong.is_some() {
-        begin(out, id, d.class_play.revision, "countersong_stop");
-        out.push_str("<button>Stop countersong</button></form>");
-        let mut shown = std::collections::BTreeSet::new();
-        for effect in d
-            .class_play
-            .combat
-            .combat_state
-            .effects
-            .values()
-            .filter(|e| e.expires > d.class_play.scene.encounter.seconds)
+            .bard_suggestions
+            .iter()
+            .filter(|(_, s)| !s.completed && s.expires > d.class_play.scene.encounter.seconds)
         {
-            if !shown.insert((&effect.casting, &effect.target)) {
-                continue;
+            let suppressed = d.class_play.bard.bard_suggestion_suppressions.get(key).is_some_and(|s| !s.is_empty());
+            ui.p(format!("{}: {} (expires at encounter second {})", fx.target, fx.instruction, fx.expires));
+            ui.p(format!("Magic suppressed: {suppressed}. Suppressed instructions impose no current magical influence; original expiration continues."));
+            if let Some(sources) = d.class_play.bard.bard_suggestion_suppressions.get(key) {
+                ui.status_items(sources.iter().map(|s| format!("Suppression source: {s}")));
             }
-            begin(out, id, d.class_play.revision, "countersong_retry");
-            out.push_str(&format!("<input type=hidden name=casting value=\"{}\"><input type=hidden name=target value=\"{}\"><button>Retry {} on {}</button></form>",escape(&effect.casting),escape(&effect.target),escape(&effect.name),escape(&effect.target)));
+            ui.form(FormSpec::new("bard_suggestion_suppression", "Record task suppression").hidden("suggestion", key).defs(&[
+                F::Text("Actual suppression source identity", "suppression_source"),
+                F::CheckVal("Source is present (clear to remove this exact source)", "source_present", true),
+            ]));
+            ui.form(FormSpec::new("bard_suggestion_dispel", "Resolve targeted dispel on this Suggestion").hidden("suggestion", key).defs(&[
+                F::Text("Actual unused Dispel Magic casting", "dispel_casting"),
+                F::Num("Dispel-check d20 (not needed for the original caster)", "dispel_die"),
+                F::Check("Legal single-effect targeted dispel and line of effect confirmed", "dispel_path"),
+            ]));
+            ui.action_hidden("bard_suggestion_complete", "Mark suggested task completed", &[("suggestion", key)]);
+            if fx.resistance.as_ref().is_some_and(|r| r.lowered_on_delivery && r.resisted.is_none()) {
+                ui.form(FormSpec::new("bard_suggestion_restored_sr", "Resolve first restored-SR check").hidden("suggestion", key).defs(&[
+                    F::Num("Original caster penetration d20 (if needed)", "penetration"),
+                    F::Check("Recipient resistance has returned on its actual next turn", "restored"),
+                ]));
+            }
         }
-    }
-    out.push_str("</details>");
-
-    out.push_str("<details><summary>Inspire Competence</summary>");
-    begin(out, id, d.class_play.revision, "competence_start");
-    input(out, "Ally ID", "target", "", "text");
-    input(out, "Skill", "skill", "", "text");
-    checked(
-        out,
-        "Mutual sight, hearing and suitable task confirmed",
-        "mutual",
-        false,
-    );
-    input(
-        out,
-        "Deafness percentile (only when the bard is deaf)",
-        "competence_deaf_roll",
-        "",
-        "number",
-    );
-    out.push_str("<button>Start performance</button></form>");
-    if let Some(p) = &d.class_play.bard.competence {
-        out.push_str(&format!(
-            "<p>{}: {}; concentration until {}, maximum {}</p>",
-            escape(&p.target),
-            escape(&p.skill),
-            p.concentration_until,
-            p.maximum_until
-        ));
-        begin(out, id, d.class_play.revision, "competence_maintain");
-        checked(out, "Continue concentrating", "continue", true);
-        checked(out, "Mutual sight and hearing confirmed", "mutual", false);
-        out.push_str("<button>Maintain or stop</button></form>");
-        begin(out, id, d.class_play.revision, "competence_check");
-        input(out, "D20", "roll", "", "number");
-        input(
-            out,
-            "Ally skill bonus excluding native Cursed Blow",
-            "base_bonus",
-            "0",
-            "number",
-        );
-        input(
-            out,
-            "Competence already included",
-            "included",
-            "0",
-            "number",
-        );
-        out.push_str("<button>Calculate inspired skill total</button></form>");
-    }
-    out.push_str("</details>");
-
-    out.push_str("<details><summary>Inspire Courage</summary><p>Starting spends one daily bardic music use. Select allies who can hear the performance. Update listeners when hearing changes; benefits normally linger for five rounds after hearing stops, or one minute with Lingering Song.</p>");
-    begin(out, id, d.class_play.revision, "courage_start");
-    for target in d.class_play.scene.actors.keys() {
-        let name = format!("listener_{target}");
-        out.push_str(&format!(
-            "<label><input type=checkbox name=\"{}\">{}</label>",
-            escape(&name),
-            escape(target)
-        ));
-    }
-    input(
-        out,
-        "Percentile roll if performer is deaf",
-        "deaf_roll",
-        "",
-        "number",
-    );
-    out.push_str("<button>Start Inspire Courage</button></form>");
-    if let Some(p) = &d.class_play.bard.courage {
-        out.push_str(&format!(
-            "<p>Morale bonus +{}; performing: {}</p>",
-            p.bonus, p.performing
-        ));
-        if p.performing {
-            begin(out, id, d.class_play.revision, "courage_stop");
-            out.push_str("<button>Stop performance</button></form>");
-        }
-        for target in d.class_play.scene.actors.keys() {
-            begin(out, id, d.class_play.revision, "courage_listener");
-            out.push_str(&format!(
-                "<input type=hidden name=target value=\"{}\"><p>{}</p>",
-                escape(target),
-                escape(target)
-            ));
-            checked(
-                out,
-                "Currently hears the bard",
-                "hearing",
-                p.listeners.get(target).is_some_and(|e| e.is_none()),
-            );
-            out.push_str("<button>Update hearing</button></form>");
-        }
-    }
-    out.push_str("<p>Record positive morale bonuses already included in each listener's saved defense totals, excluding this Inspire Courage effect.</p>");
-    for target in d.class_play.scene.actors.keys() {
-        begin(out, id, d.class_play.revision, "save_morale_included");
-        out.push_str(&format!(
-            "<input type=hidden name=target value=\"{}\"><p>{}</p>",
-            escape(target),
-            escape(target)
-        ));
-        for kind in ["Fortitude", "Reflex", "Will"] {
-            let amount = d
-                .class_play
-                .bard
-                .save_morale_included
-                .get(target)
-                .and_then(|m| m.get(kind))
-                .copied()
-                .unwrap_or(0);
-            input(out, kind, kind, &amount.to_string(), "number");
-        }
-        out.push_str("<button>Record included morale</button></form>");
-    }
-    out.push_str("</details>");
+    });
 }
+
+fn render_fascinate(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.details("Fascinate", |ui| {
+        ui.form(
+            FormSpec::new("fascinate_start", "Start Fascinate")
+                .defs(&[
+                    F::TextVal("Perform skill", "perform_skill", "Perform (Sing)"),
+                    F::Num("Perform d20", "perform_roll"),
+                    F::Check(
+                        "Peaceful scene; targets see, hear and attend to the bard",
+                        "peaceful",
+                    ),
+                    F::Num(
+                        "Deafness percentile (only when starting while deaf)",
+                        "fascinate_deaf_roll",
+                    ),
+                ])
+                .for_each(
+                    d.class_play
+                        .scene
+                        .actors
+                        .keys()
+                        .filter(|t| t.as_str() != "self"),
+                    |f, t| {
+                        f.number(
+                            format!("{t} Will d20 (blank excludes target)"),
+                            format!("will_{t}"),
+                            "",
+                        )
+                        .number(
+                            "Caster-level d20 against spell resistance, if required",
+                            format!("fascinate_sr_{t}"),
+                            "",
+                        )
+                    },
+                ),
+        );
+        if let Some(p) = &d.class_play.bard.fascinate {
+            ui.p(format!("Fascinated: {}", p.targets.join(", ")));
+            ui.form_defs(
+                "fascinate_maintain",
+                "Maintain or end Fascinate",
+                &[
+                    F::CheckVal("Continue concentrating", "continue", true),
+                    F::Check("An obvious threat has appeared", "threat"),
+                ],
+            );
+            ui.form(
+                FormSpec::new("fascinate_threat", "Resolve potential threat saves")
+                    .defs(&[
+                        F::TextVal("Perform skill", "perform_skill", "Perform (Sing)"),
+                        F::Num("New Perform d20", "perform_roll"),
+                    ])
+                    .for_each(&p.targets, |f, t| {
+                        f.number(format!("{t} Will d20"), format!("will_{t}"), "")
+                    }),
+            );
+        }
+    });
+}
+
+fn render_countersong(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.details_intro(
+        "Countersong",
+        "Confirm which creatures hear the bard within 30 feet. Continue at each six-second round boundary, for at most ten rounds.",
+        |ui| {
+            ui.form(
+                FormSpec::new("countersong_round", "Perform countersong round")
+                    .defs(&[
+                        F::TextVal("Perform skill", "perform_skill", "Perform (Sing)"),
+                        F::Num("Perform d20", "perform_roll"),
+                        F::CheckVal("Start a new performance", "start", d.class_play.bard.countersong.is_none()),
+                        F::Num("Deafness percentile (only for a new performance while deaf)", "countersong_deaf_roll"),
+                    ])
+                    .for_each(d.class_play.scene.actors.keys(), |f, t| f.check(t, format!("listener_{t}"))),
+            );
+            if d.class_play.bard.countersong.is_some() {
+                ui.action("countersong_stop", "Stop countersong");
+                let mut shown = std::collections::BTreeSet::new();
+                for fx in d
+                    .class_play
+                    .combat
+                    .combat_state
+                    .effects
+                    .values()
+                    .filter(|e| e.expires > d.class_play.scene.encounter.seconds)
+                {
+                    if shown.insert((&fx.casting, &fx.target)) {
+                        ui.action_hidden(
+                            "countersong_retry",
+                            &format!("Retry {} on {}", fx.name, fx.target),
+                            &[("casting", &fx.casting), ("target", &fx.target)],
+                        );
+                    }
+                }
+            }
+        },
+    );
+}
+
+fn render_competence(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.details("Inspire Competence", |ui| {
+        ui.form_defs(
+            "competence_start",
+            "Start performance",
+            &[
+                F::Text("Ally ID", "target"),
+                F::Text("Skill", "skill"),
+                F::Check(
+                    "Mutual sight, hearing and suitable task confirmed",
+                    "mutual",
+                ),
+                F::Num(
+                    "Deafness percentile (only when the bard is deaf)",
+                    "competence_deaf_roll",
+                ),
+            ],
+        );
+        if let Some(p) = &d.class_play.bard.competence {
+            ui.p(format!(
+                "{}: {}; concentration until {}, maximum {}",
+                p.target, p.skill, p.concentration_until, p.maximum_until
+            ));
+            ui.form_defs(
+                "competence_maintain",
+                "Maintain or stop",
+                &[
+                    F::CheckVal("Continue concentrating", "continue", true),
+                    F::Check("Mutual sight and hearing confirmed", "mutual"),
+                ],
+            );
+            ui.form_defs(
+                "competence_check",
+                "Calculate inspired skill total",
+                &[
+                    F::Num("D20", "roll"),
+                    F::NumVal(
+                        "Ally skill bonus excluding native Cursed Blow",
+                        "base_bonus",
+                        "0",
+                    ),
+                    F::NumVal("Competence already included", "included", "0"),
+                ],
+            );
+        }
+    });
+}
+
+fn render_courage(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.details_intro(
+        "Inspire Courage",
+        "Starting spends one daily bardic music use. Select allies who can hear the performance. Update listeners when hearing changes; benefits normally linger for five rounds after hearing stops, or one minute with Lingering Song.",
+        |ui| {
+            ui.form(
+                FormSpec::new("courage_start", "Start Inspire Courage")
+                    .for_each(d.class_play.scene.actors.keys(), |f, t| f.check(t, format!("listener_{t}")))
+                    .number("Percentile roll if performer is deaf", "deaf_roll", ""),
+            );
+            if let Some(p) = &d.class_play.bard.courage {
+                ui.p(format!("Morale bonus +{}; performing: {}", p.bonus, p.performing));
+                if p.performing {
+                    ui.action("courage_stop", "Stop performance");
+                }
+                for target in d.class_play.scene.actors.keys() {
+                    ui.form(
+                        FormSpec::new("courage_listener", "Update hearing")
+                            .hidden("target", target)
+                            .note(target)
+                            .checked("Currently hears the bard", "hearing", p.listeners.get(target).is_some_and(|e| e.is_none())),
+                    );
+                }
+            }
+            ui.p("Record positive morale bonuses already included in each listener's saved defense totals, excluding this Inspire Courage effect.");
+            for target in d.class_play.scene.actors.keys() {
+                ui.form(
+                    FormSpec::new("save_morale_included", "Record included morale")
+                        .hidden("target", target)
+                        .note(target)
+                        .for_each(["Fortitude", "Reflex", "Will"], |f, kind| {
+                            let amt = d.class_play.bard.save_morale_included.get(target).and_then(|m| m.get(kind)).copied().unwrap_or(0);
+                            f.number(kind, kind, amt.to_string())
+                        }),
+                );
+            }
+        },
+    );
+}
+
 pub(super) fn execute(
     e: &Engine,
     d: &CharacterDraft,

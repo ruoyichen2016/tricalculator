@@ -311,6 +311,7 @@ mod favored_enemy_forms;
 mod favored_spirits_forms;
 mod feature_forms;
 mod flash;
+mod form_spec;
 mod forms;
 mod hexblade_forms;
 mod hinder_forms;

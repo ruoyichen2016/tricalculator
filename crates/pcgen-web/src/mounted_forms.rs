@@ -1,10 +1,28 @@
 //! Riding relationships and reactive defense against recorded weapon hits.
 use super::{
-    forms::{begin, checked, input, number, value},
-    ui::escape,
+    form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec, SelectOption},
+    forms::{number, value},
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
+
+const MITIGATION_RULINGS: &[(&str, &str)] = &[
+    ("", "Choose an agreed ruling"),
+    (
+        "after_ally_dr",
+        "Apply ally DR, then divide damage; no second DR",
+    ),
+    (
+        "before_recipient_dr",
+        "Divide raw damage, then apply each recipient's DR",
+    ),
+];
+const CONTACT_OPTIONS: &[(&str, &str)] = &[
+    ("natural_weapon", "Natural weapon"),
+    ("nonreach_melee_weapon", "Melee weapon without reach"),
+    ("reach_melee_weapon", "Reach melee weapon (no retaliation)"),
+];
+
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     if d.level_in_class("Spirit Shaman") < 9
         && d.level_in_class("Knight") < 2
@@ -25,374 +43,215 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     {
         return;
     }
-    out.push_str("<details><summary>Incoming weapon hits and defensive reactions</summary><p>Record a confirmed hit before reactions and damage. Riding relationships apply only to Mounted Combat.</p>");
-    if let Some(turn) = d.class_play.combat.tactics.reactive_actions.as_ref() {
-        out.push_str(&format!("<p>Mounted Combat attempt already spent in recorded round {}: {}. A failed Ride check also spends that round's attempt; passing seconds does not refresh it.</p>",turn.turn,d.class_play.combat.mounted_combat_used_turn==Some(turn.turn)));
-    }
-    if d.level_in_class("Knight") >= 6 {
-        out.push_str("<fieldset><legend>Shield Ally</legend><p>Requires native own-turn tracking. Activation spends an actual immediate action and its swift-action cost/debt. New protection ends when the knight's next actual own turn begins; advancing six seconds does not refresh the action or end this turn-bound effect.</p>");
-        begin(out, id, d.class_play.revision, "shield_ally_activate");
-        input(
-            out,
-            "Adjacent allied actor ID",
-            "ally",
-            d.class_play
-                .combat
-                .tactics
-                .shield_ally
-                .as_ref()
-                .map(|protection| protection.ally.as_str())
-                .unwrap_or(""),
-            "text",
-        );
-        checked(
-            out,
-            "This is an actual available immediate-action window",
-            "immediate_available",
-            false,
-        );
-        out.push_str("<label>Table ruling for damage reduction<select name=mitigation required><option value=\"\">Choose an agreed ruling</option><option value=after_ally_dr>Apply ally DR, then divide damage; no second DR</option><option value=before_recipient_dr>Divide raw damage, then apply each recipient's DR</option></select></label><button>Activate Shield Ally</button></form>");
-        if let Some(protection) = &d.class_play.combat.tactics.shield_ally {
-            out.push_str(&format!("<p>Protected ally: {}; ends at actual own turn {:?}; legacy-only expiration fallback: {} seconds; DR ruling: {:?}.</p>",escape(&protection.ally),protection.ends_on_own_turn,protection.expires,protection.mitigation));
-            begin(out, id, d.class_play.revision, "shield_ally_end_turn");
-            out.push_str("<button>End protection at knight's next turn</button></form>");
-        }
-        out.push_str("</fieldset>");
-        if let Some(turn) = d.class_play.combat.tactics.shield_ally_full_turn {
-            out.push_str(&format!("<p>Improved Shield Ally full absorption committed in tracked own-turn cycle {turn}. More half-absorption choices remain possible while protection is active.</p>"));
-        }
-    }
-    begin(out, id, d.class_play.revision, "record_riding_mount");
-    input(
-        out,
-        "Current mount ID (blank to record dismount)",
-        "mount",
-        d.class_play
-            .combat
-            .tactics
-            .riding_mount
-            .as_deref()
-            .unwrap_or(""),
-        "text",
-    );
-    out.push_str("<button>Record riding relationship</button></form>");
-    begin(out, id, d.class_play.revision, "incoming_weapon_hit");
-    for (label, key) in [
-        ("Unique confirmed hit ID", "hit_id"),
-        ("Attacker ID", "attacker"),
-        ("Target ID", "target"),
-    ] {
-        input(out, label, key, "", "text");
-    }
-    input(
-        out,
-        "Opponent's attack check total",
-        "attack_total",
-        "",
-        "number",
-    );
-    checked(out, "Ranged weapon hit (otherwise melee)", "ranged", false);
-    for (key, label) in [
-        ("bludgeoning", "Bludgeoning"),
-        ("piercing", "Piercing"),
-        ("slashing", "Slashing"),
-        ("magic", "Magic"),
-        ("epic", "Epic"),
-        ("silver", "Silver"),
-        ("cold_iron", "Cold iron"),
-        ("adamantine", "Adamantine"),
-        ("good", "Good"),
-        ("evil", "Evil"),
-        ("lawful", "Lawful"),
-        ("chaotic", "Chaotic"),
-    ] {
-        checked(out, label, key, false);
-    }
-    out.push_str("<button>Record confirmed weapon hit before damage</button></form>");
-    for (hit_id, hit) in &d.class_play.combat.tactics.incoming_weapon_hits {
-        if !hit.cancelled
-            && hit.resolved_damage.is_some()
-            && hit
-                .energy_shield
-                .as_ref()
-                .is_some_and(|shield| !shield.resolved)
-        {
-            begin(out, id, d.class_play.revision, "draconic_energy_shield");
-            out.push_str(&format!("<input type=hidden name=hit_id value=\"{}\"><p>Energy Shield contact for hit {}.</p>",escape(hit_id),escape(hit_id)));
-            out.push_str("<label>Confirmed weapon contact<select name=contact><option value=natural_weapon>Natural weapon</option><option value=nonreach_melee_weapon>Melee weapon without reach</option><option value=reach_melee_weapon>Reach melee weapon (no retaliation)</option></select></label><button>Resolve Energy Shield contact once</button></form>");
-        }
-        if hit.resolved_damage.is_some() {
-            continue;
-        }
-        out.push_str(&format!("<fieldset><legend>Hit {}</legend><p>{} hits {} with attack total {}. Cancelled: {}.</p>",escape(hit_id),escape(&hit.attacker),escape(&hit.target),hit.attack_total,hit.cancelled));
-        let miss_pending = !hit.ki_dodge_checked
-            && (hit.ninja_invisibility
-                || hit.ninja_ki_miss_chance > 0
-                || hit.entropic_ward
-                || hit.hexblade_unluck);
-        if !hit.cancelled
-            && !hit.ki_dodge_checked
-            && (hit.ninja_invisibility
-                || hit.ninja_ki_miss_chance > 0
-                || hit.entropic_ward
-                || hit.hexblade_unluck)
-        {
-            begin(out, id, d.class_play.revision, "ninja_ki_dodge_check");
-            out.push_str(&format!(
-                "<input type=hidden name=hit_id value=\"{}\">",
-                escape(hit_id)
-            ));
-            input(
-                out,
-                "Single concealment percentile roll",
-                "percentile",
-                "",
-                "number",
-            );
-            input(
-                out,
-                "Other concealment remaining after attacker senses (0-50%)",
-                "other_concealment",
-                "0",
-                "number",
-            );
-            checked(
-                out,
-                "Attacker has effective True Seeing against this target",
-                "true_seeing",
-                false,
-            );
-            checked(out,"Attacker otherwise defeats this invisibility (effective See Invisibility or precise sense)","bypass_invisible",false);
-            checked(
-                out,
-                "Attacker has Blind-Fight (reroll only on melee concealment miss)",
-                "blind_fight",
-                false,
-            );
-            input(
-                out,
-                "Blind-Fight percentile reroll if first melee roll misses",
-                "reroll",
-                "",
-                "number",
-            );
-            out.push_str("<button>Resolve recorded concealment, warding or unluck</button></form>");
-        }
-        if !hit.cancelled
-            && !miss_pending
-            && hit
-                .spirit_form_defense
-                .as_ref()
-                .is_some_and(|defense| !defense.resolved)
-        {
-            begin(out, id, d.class_play.revision, "spirit_form_weapon_defense");
-            input(out, "Actual incoming hit", "hit_id", hit_id, "text");
-            checked(
-                out,
-                "Actual source weapon has ghost touch",
-                "ghost_touch",
-                false,
-            );
-            input(
-                out,
-                "Separate incorporeal percentile, only when required",
-                "die",
-                "",
-                "number",
-            );
-            input(
-                out,
-                "Weapon/source and ghost-touch presence/absence evidence",
-                "source",
-                "",
-                "text",
-            );
-            out.push_str(
-                "<button>Resolve captured Spirit Form weapon defense once</button></form>",
-            );
-        }
-        if !hit.cancelled
-            && !miss_pending
-            && hit
-                .spirit_form_defense
-                .as_ref()
-                .is_some_and(|defense| defense.resolved && (defense.immune || defense.ignored))
-        {
-            begin(out, id, d.class_play.revision, "spirit_form_weapon_zero");
-            input(
-                out,
-                "Resolved immune/damage-ignored weapon hit",
-                "hit_id",
-                hit_id,
-                "text",
-            );
-            out.push_str(
-                "<button>Close Spirit Form weapon damage at zero</button></form></fieldset>",
-            );
-            continue;
-        }
-        if !hit.cancelled
-            && !miss_pending
-            && hit.target == "self"
-            && hit.source == pcgen_core::tactics::PhysicalWeaponSource::Ranged
-        {
-            begin(out, id, d.class_play.revision, "deflect_arrows");
-            out.push_str(&format!("<input type=hidden name=attack_id value=\"{}\"><input type=hidden name=attacker value=\"{}\"><input type=hidden name=would_hit value=on>",escape(hit_id),escape(&hit.attacker)));
-            for (label, key) in [
-                ("At least one hand holds nothing", "free_hand"),
-                ("Aware of this attack", "aware"),
-                ("Currently flat-footed", "flat_footed"),
-                ("Unusually massive ranged weapon", "massive"),
-                ("Attack generated by a spell effect", "spell_generated"),
-            ] {
-                checked(out, label, key, false);
+    let mut ui = FormCtx::new(out, id, d.class_play.revision);
+    ui.details_intro(
+        "Incoming weapon hits and defensive reactions",
+        "Record a confirmed hit before reactions and damage. Riding relationships apply only to Mounted Combat.",
+        |ui| {
+            if let Some(turn) = d.class_play.combat.tactics.reactive_actions.as_ref() {
+                ui.p(format!(
+                    "Mounted Combat attempt already spent in recorded round {}: {}. A failed Ride check also spends that round's attempt; passing seconds does not refresh it.",
+                    turn.turn,
+                    d.class_play.combat.mounted_combat_used_turn == Some(turn.turn)
+                ));
             }
-            out.push_str("<button>Deflect this pending hit (active feat required)</button></form>");
-        }
-        if !hit.cancelled
-            && !miss_pending
-            && !hit.mounted_combat_attempted
-            && d.class_play.combat.tactics.riding_mount.as_deref() == Some(hit.target.as_str())
-        {
-            begin(out, id, d.class_play.revision, "mounted_combat_reaction");
-            out.push_str(&format!(
-                "<input type=hidden name=hit_id value=\"{}\">",
-                escape(hit_id)
+            if d.level_in_class("Knight") >= 6 {
+                render_shield_ally(ui, d);
+            }
+            ui.form_defs("record_riding_mount", "Record riding relationship", &[F::TextVal(
+                "Current mount ID (blank to record dismount)",
+                "mount",
+                d.class_play.combat.tactics.riding_mount.as_deref().unwrap_or(""),
+            )]);
+            ui.form_defs("incoming_weapon_hit", "Record confirmed weapon hit before damage", &[
+                F::Text("Unique confirmed hit ID", "hit_id"),
+                F::Text("Attacker ID", "attacker"),
+                F::Text("Target ID", "target"),
+                F::Num("Opponent's attack check total", "attack_total"),
+                F::Check("Ranged weapon hit (otherwise melee)", "ranged"),
+                F::Check("Bludgeoning", "bludgeoning"),
+                F::Check("Piercing", "piercing"),
+                F::Check("Slashing", "slashing"),
+                F::Check("Magic", "magic"),
+                F::Check("Epic", "epic"),
+                F::Check("Silver", "silver"),
+                F::Check("Cold iron", "cold_iron"),
+                F::Check("Adamantine", "adamantine"),
+                F::Check("Good", "good"),
+                F::Check("Evil", "evil"),
+                F::Check("Lawful", "lawful"),
+                F::Check("Chaotic", "chaotic"),
+            ]);
+            for (hit_id, hit) in &d.class_play.combat.tactics.incoming_weapon_hits {
+                render_hit(ui, d, hit_id, hit);
+            }
+        },
+    );
+}
+
+fn render_shield_ally(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.fieldset("Shield Ally", |ui| {
+        ui.p("Requires native own-turn tracking. Activation spends an actual immediate action and its swift-action cost/debt. New protection ends when the knight's next actual own turn begins; advancing six seconds does not refresh the action or end this turn-bound effect.");
+        ui.form_defs("shield_ally_activate", "Activate Shield Ally", &[
+            F::TextVal(
+                "Adjacent allied actor ID",
+                "ally",
+                d.class_play.combat.tactics.shield_ally.as_ref().map(|p| p.ally.as_str()).unwrap_or(""),
+            ),
+            F::Check("This is an actual available immediate-action window", "immediate_available"),
+            F::ReqSel("Table ruling for damage reduction", "mitigation", MITIGATION_RULINGS),
+        ]);
+        if let Some(p) = &d.class_play.combat.tactics.shield_ally {
+            ui.p(format!(
+                "Protected ally: {}; ends at actual own turn {:?}; legacy-only expiration fallback: {} seconds; DR ruling: {:?}.",
+                p.ally, p.ends_on_own_turn, p.expires, p.mitigation
             ));
-            input(out, "Ride d20", "ride_die", "", "number");
-            out.push_str("<button>Try Mounted Combat reaction</button></form>");
+            ui.action("shield_ally_end_turn", "End protection at knight's next turn");
+        }
+    });
+    if let Some(turn) = d.class_play.combat.tactics.shield_ally_full_turn {
+        ui.p(format!(
+            "Improved Shield Ally full absorption committed in tracked own-turn cycle {turn}. More half-absorption choices remain possible while protection is active."
+        ));
+    }
+}
+
+fn render_hit(
+    ui: &mut FormCtx,
+    d: &CharacterDraft,
+    hit_id: &str,
+    hit: &pcgen_core::tactics::IncomingWeaponHit,
+) {
+    if !hit.cancelled
+        && hit.resolved_damage.is_some()
+        && hit.energy_shield.as_ref().is_some_and(|s| !s.resolved)
+    {
+        ui.form(
+            FormSpec::new(
+                "draconic_energy_shield",
+                "Resolve Energy Shield contact once",
+            )
+            .hidden("hit_id", hit_id)
+            .note(format!("Energy Shield contact for hit {hit_id}."))
+            .defs(&[F::Sel(
+                "Confirmed weapon contact",
+                "contact",
+                CONTACT_OPTIONS,
+            )]),
+        );
+    }
+    if hit.resolved_damage.is_some() {
+        return;
+    }
+    ui.fieldset(format!("Hit {hit_id}"), |ui| {
+        ui.p(format!("{} hits {} with attack total {}. Cancelled: {}.", hit.attacker, hit.target, hit.attack_total, hit.cancelled));
+        let miss_pending = !hit.ki_dodge_checked
+            && (hit.ninja_invisibility || hit.ninja_ki_miss_chance > 0 || hit.entropic_ward || hit.hexblade_unluck);
+        if !hit.cancelled && miss_pending {
+            ui.form(
+                FormSpec::new("ninja_ki_dodge_check", "Resolve recorded concealment, warding or unluck")
+                    .hidden("hit_id", hit_id)
+                    .defs(&[
+                        F::Num("Single concealment percentile roll", "percentile"),
+                        F::NumVal("Other concealment remaining after attacker senses (0-50%)", "other_concealment", "0"),
+                        F::Check("Attacker has effective True Seeing against this target", "true_seeing"),
+                        F::Check("Attacker otherwise defeats this invisibility (effective See Invisibility or precise sense)", "bypass_invisible"),
+                        F::Check("Attacker has Blind-Fight (reroll only on melee concealment miss)", "blind_fight"),
+                        F::Num("Blind-Fight percentile reroll if first melee roll misses", "reroll"),
+                    ]),
+            );
+        }
+        if !hit.cancelled && !miss_pending && hit.spirit_form_defense.as_ref().is_some_and(|s| !s.resolved) {
+            ui.form_defs("spirit_form_weapon_defense", "Resolve captured Spirit Form weapon defense once", &[
+                F::TextVal("Actual incoming hit", "hit_id", hit_id),
+                F::Check("Actual source weapon has ghost touch", "ghost_touch"),
+                F::Num("Separate incorporeal percentile, only when required", "die"),
+                F::Text("Weapon/source and ghost-touch presence/absence evidence", "source"),
+            ]);
+        }
+        if !hit.cancelled && !miss_pending && hit.spirit_form_defense.as_ref().is_some_and(|s| s.resolved && (s.immune || s.ignored)) {
+            ui.form_defs("spirit_form_weapon_zero", "Close Spirit Form weapon damage at zero", &[
+                F::TextVal("Resolved immune/damage-ignored weapon hit", "hit_id", hit_id),
+            ]);
+            return;
+        }
+        if !hit.cancelled && !miss_pending && hit.target == "self" && hit.source == pcgen_core::tactics::PhysicalWeaponSource::Ranged {
+            ui.form(
+                FormSpec::new("deflect_arrows", "Deflect this pending hit (active feat required)")
+                    .hiddens(&[("attack_id", hit_id), ("attacker", &hit.attacker), ("would_hit", "on")])
+                    .defs(&[
+                        F::Check("At least one hand holds nothing", "free_hand"),
+                        F::Check("Aware of this attack", "aware"),
+                        F::Check("Currently flat-footed", "flat_footed"),
+                        F::Check("Unusually massive ranged weapon", "massive"),
+                        F::Check("Attack generated by a spell effect", "spell_generated"),
+                    ]),
+            );
+        }
+        if !hit.cancelled && !miss_pending && !hit.mounted_combat_attempted && d.class_play.combat.tactics.riding_mount.as_deref() == Some(hit.target.as_str()) {
+            ui.form(
+                FormSpec::new("mounted_combat_reaction", "Try Mounted Combat reaction")
+                    .hidden("hit_id", hit_id)
+                    .number("Ride d20", "ride_die", ""),
+            );
         }
         if !hit.cancelled
             && !miss_pending
             && d.level_in_class("Knight") >= 6
             && hit.shield_ally_absorption.is_none()
-            && d.class_play
-                .combat
-                .tactics
-                .shield_ally
-                .as_ref()
-                .is_some_and(|protection| protection.ally == hit.target)
+            && d.class_play.combat.tactics.shield_ally.as_ref().is_some_and(|p| p.ally == hit.target)
         {
-            begin(out, id, d.class_play.revision, "shield_ally_commit");
-            out.push_str(&format!("<input type=hidden name=hit_id value=\"{}\"><label>Absorption before damage dice<select name=share><option value=half>Half</option>",escape(hit_id)));
-            let full_available = d
-                .class_play
-                .combat
-                .tactics
-                .reactive_actions
-                .as_ref()
-                .is_some_and(|turn| {
-                    d.class_play.combat.tactics.shield_ally_full_turn != Some(turn.turn)
-                })
-                && d.class_play.combat.tactics.shield_ally_next_full
-                    <= d.class_play.scene.encounter.seconds;
-            if d.level_in_class("Knight") >= 14 && full_available {
-                out.push_str("<option value=all>All (once per round)</option>");
+            let full_avail = d.class_play.combat.tactics.reactive_actions.as_ref().is_some_and(|t| d.class_play.combat.tactics.shield_ally_full_turn != Some(t.turn))
+                && d.class_play.combat.tactics.shield_ally_next_full <= d.class_play.scene.encounter.seconds;
+            let mut shares = vec![SelectOption::new("half", "Half")];
+            if d.level_in_class("Knight") >= 14 && full_avail {
+                shares.push(SelectOption::new("all", "All (once per round)"));
             }
-            out.push_str(
-                "</select></label><button>Commit absorption before rolling damage</button></form>",
+            ui.form(
+                FormSpec::new("shield_ally_commit", "Commit absorption before rolling damage")
+                    .hidden("hit_id", hit_id)
+                    .select("Absorption before damage dice", "share", shares),
             );
         }
-        if let Some(absorption) = &hit.shield_ally_absorption {
-            out.push_str(&format!(
-                "<p>Committed absorption: {:?}; DR ruling: {:?}.</p>",
-                absorption.share, absorption.mitigation
-            ));
+        if let Some(a) = &hit.shield_ally_absorption {
+            ui.p(format!("Committed absorption: {:?}; DR ruling: {:?}.", a.share, a.mitigation));
         }
-        begin(
-            out,
-            id,
-            d.class_play.revision,
-            if hit.cancelled {
-                "incoming_weapon_cancelled_close"
-            } else {
-                "incoming_weapon_damage"
-            },
-        );
-        out.push_str(&format!(
-            "<input type=hidden name=hit_id value=\"{}\">",
-            escape(hit_id)
-        ));
         if hit.cancelled {
-            out.push_str("<button>Close cancelled hit without damage</button></form>");
+            ui.action_hidden("incoming_weapon_cancelled_close", "Close cancelled hit without damage", &[("hit_id", hit_id)]);
         } else {
-            for (label, key, default) in [
-                (
-                    "Base weapon damage dice count (exclude precision extras)",
-                    "dice_count",
-                    "1",
-                ),
-                ("Die sides", "die_sides", "6"),
-                (
-                    "Base dice total, including confirmed critical dice",
-                    "dice_total",
-                    "",
-                ),
-                (
-                    "Base flat damage bonus (exclude precision extras)",
-                    "flat_bonus",
-                    "0",
-                ),
-                (
-                    "Target massive-damage Fortitude d20, if needed",
-                    "massive",
-                    "",
-                ),
-            ] {
-                input(out, label, key, default, "number");
-            }
-            if hit.target == "self" && hit.shield_ally_absorption.is_none() {
-                checked(
-                    out,
-                    "Attempt acquired Defensive Roll on this potentially lethal hit",
-                    "defensive_roll",
-                    false,
-                );
-                input(
-                    out,
-                    "Defensive Roll Reflex d20",
-                    "defensive_die",
-                    "",
-                    "number",
-                );
-                checked(out, "Aware of this attack", "defensive_aware", false);
-                checked(
-                    out,
-                    "Denied Dexterity against this attack",
-                    "defensive_denied",
-                    false,
-                );
-            }
-            for (prefix, label) in [
-                ("sneak", "Sneak Attack"),
-                ("sudden", "Sudden Strike"),
-                ("favored", "Favored Enemy"),
-            ] {
-                checked(
-                    out,
-                    &format!("Include separately qualified {label} damage"),
-                    &format!("{prefix}_enabled"),
-                    false,
-                );
-                for (suffix,text,default) in [("count","dice count (Favored Enemy: zero)","0"),("sides","die sides","6"),("total","dice total (never critical-multiplied)","0"),("flat","flat extra damage (Favored Enemy includes confirmed critical contribution)","0")] {
-                    input(out,&format!("{label} {text}"),&format!("{prefix}_{suffix}"),default,"number");
-                }
-            }
-            if hit.shield_ally_absorption.is_some() {
-                input(
-                    out,
-                    "Knight massive-damage Fortitude d20, if needed",
-                    "shield_massive",
-                    "",
-                    "number",
-                );
-            }
-            out.push_str("<button>Apply this hit's physical damage once</button></form>");
+            ui.form(
+                FormSpec::new("incoming_weapon_damage", "Apply this hit's physical damage once")
+                    .hidden("hit_id", hit_id)
+                    .defs(&[
+                        F::NumVal("Base weapon damage dice count (exclude precision extras)", "dice_count", "1"),
+                        F::NumVal("Die sides", "die_sides", "6"),
+                        F::Num("Base dice total, including confirmed critical dice", "dice_total"),
+                        F::NumVal("Base flat damage bonus (exclude precision extras)", "flat_bonus", "0"),
+                        F::Num("Target massive-damage Fortitude d20, if needed", "massive"),
+                    ])
+                    .when(hit.target == "self" && hit.shield_ally_absorption.is_none(), |f| {
+                        f.defs(&[
+                            F::Check("Attempt acquired Defensive Roll on this potentially lethal hit", "defensive_roll"),
+                            F::Num("Defensive Roll Reflex d20", "defensive_die"),
+                            F::Check("Aware of this attack", "defensive_aware"),
+                            F::Check("Denied Dexterity against this attack", "defensive_denied"),
+                        ])
+                    })
+                    .for_each([("sneak", "Sneak Attack"), ("sudden", "Sudden Strike"), ("favored", "Favored Enemy")], |f, (p, label)| {
+                        f.check(format!("Include separately qualified {label} damage"), format!("{p}_enabled"))
+                            .number(format!("{label} dice count (Favored Enemy: zero)"), format!("{p}_count"), "0")
+                            .number(format!("{label} die sides"), format!("{p}_sides"), "6")
+                            .number(format!("{label} dice total (never critical-multiplied)"), format!("{p}_total"), "0")
+                            .number(format!("{label} flat extra damage (Favored Enemy includes confirmed critical contribution)"), format!("{p}_flat"), "0")
+                    })
+                    .when(hit.shield_ally_absorption.is_some(), |f| {
+                        f.number("Knight massive-damage Fortitude d20, if needed", "shield_massive", "")
+                    }),
+            );
         }
-        out.push_str("</fieldset>");
-    }
-    out.push_str("</details>");
+    });
 }
+
 pub(super) fn execute(
     e: &Engine,
     d: &CharacterDraft,

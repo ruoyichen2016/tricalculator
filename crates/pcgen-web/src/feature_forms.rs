@@ -1,595 +1,384 @@
 //! Ordinary forms for executable class abilities; the engine owns all arithmetic.
 use super::{
-    forms::{begin, checked, input, number, value},
-    ui::escape,
+    form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec, StatusList, ABILITIES},
+    forms::{number, value},
 };
 use pcgen_core::{class_play::*, magic::*};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
-use std::{collections::BTreeMap, fmt::Write};
-fn actor_select(out: &mut String, d: &CharacterDraft) {
-    out.push_str("<label>Target<select name=target>");
-    for id in d.class_play.scene.actors.keys() {
-        let _ = write!(out, "<option>{}</option>", escape(id));
-    }
-    out.push_str("</select></label>");
-}
+use std::collections::BTreeMap;
+
+const COMMUNE_DISTRACTIONS: &[(&str, &str)] = &[
+    ("vigorous", "Vigorous motion"),
+    ("violent", "Violent motion"),
+    ("rain", "Wind with rain or sleet"),
+    ("debris", "Wind with hail, dust or debris"),
+    ("grapple", "Grappling or pinned"),
+    ("entangled", "Entangled"),
+    ("spell", "Noninjury distracting spell"),
+];
+const FATE_MANTLE_CLASSES: &[(&str, &str)] = &[
+    ("", "Do not expend"),
+    ("Ardent", "Ardent Fate mantle"),
+    ("Divine Mind", "Divine Mind Fate mantle"),
+];
+const DIRECTIONS: &[(&str, &str)] = &[
+    ("east", "East"),
+    ("west", "West"),
+    ("north", "North"),
+    ("south", "South"),
+];
+const VITALITY_CURES: &[(&str, u32)] = &[
+    ("dazed", 5),
+    ("fatigued", 5),
+    ("sickened", 5),
+    ("exhausted", 10),
+    ("nauseated", 10),
+    ("stunned", 10),
+    ("blinded", 20),
+    ("deafened", 20),
+    ("poisoned", 10),
+    ("diseased", 20),
+];
+
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &Engine) {
-    out.push_str("<section id=\"skills-and-field\"><h2>Skills, movement &amp; field subsystems</h2><p>Resolve skill interactions, movement, tracking, companions and ongoing field effects.</p>");
-    super::social_forms::render(out, id, d);
-    if d.level_in_class("Bard") > 0 {
-        let spent = d
-            .class_play
-            .scene
-            .resources
-            .daily
-            .get("bardic_music")
-            .copied()
-            .unwrap_or(0);
-        let _ = write!(
-            out,
-            "<p>Bardic music daily uses spent: {spent}/{}.</p>",
-            engine.bardic_music_daily_limit(d)
-        );
-    }
-    super::bard_forms::render(out, id, d);
-    super::monk_forms::render(out, id, d, engine);
-    super::druid_forms::render(out, id, d, engine);
-    super::tracking_forms::render(out, id, d, engine);
-    super::ardent_forms::render(out, id, engine, d);
-    super::rogue_forms::render(out, id, d);
-    super::paladin_forms::render(out, id, d, engine);
-    super::favored_enemy_forms::render(out, id, d);
-    out.push_str("</section>");
-    super::necromancy_forms::render(out, id, d, engine);
-    super::combat_forms::render(out, id, d, engine);
-    out.push_str("<section id=\"tactical-actions\"><h2>Tactical actions</h2><p>Melee attacks, positioning, mounted combat and channeling.</p>");
-    super::tactical_forms::render(out, id, d, engine);
-    super::knight_defense_forms::render(out, id, d, engine);
-    super::mounted_forms::render(out, id, d);
-    out.push_str("</section>");
-    out.push_str("<section id=class-abilities><h2>Resolve class abilities</h2><p>Actions update encounter HP and saved resources together. Area abilities include every eligible actor in range; enter all required saves before submitting.</p>");
-    if d.level_in_class("Dragon Shaman") >= 14 {
-        out.push_str("<details><summary>Commune with Dragon Spirit</summary><p>Ten minutes of uninterrupted casting; seven-day recovery. No material, focus or XP cost. Answers depend on the spirit's knowledge and GM adjudication. Pausing, discussing answers or other activity ends questioning.</p>");
-        begin(out, id, d.class_play.revision, "dragon_commune_begin");
-        out.push_str("<button>Begin commune</button></form>");
-        if let Some(session) = &d.class_play.draconic.dragon_commune {
-            let _=write!(out,"<p>Continuous casting maintained through time {}. Continue at each six-second boundary until the ten-minute casting interval is covered.</p>",session.casting_maintained_until);
-            if !session.ended && session.casting_maintained_until < session.ready_at {
-                begin(out, id, d.class_play.revision, "dragon_commune_maintain");
-                out.push_str("<button>Maintain one full-round casting action</button></form>");
+    let mut ui = FormCtx::new(out, id, d.class_play.revision);
+    ui.section(
+        "skills-and-field",
+        "Skills, movement & field subsystems",
+        "Resolve skill interactions, movement, tracking, companions and ongoing field effects.",
+        |ui| {
+            super::social_forms::render(ui.out, ui.id, d);
+            if d.level_in_class("Bard") > 0 {
+                let spent = d
+                    .class_play
+                    .scene
+                    .resources
+                    .daily
+                    .get("bardic_music")
+                    .copied()
+                    .unwrap_or(0);
+                ui.p(format!(
+                    "Bardic music daily uses spent: {spent}/{}.",
+                    engine.bardic_music_daily_limit(d)
+                ));
             }
-            let _ = write!(
-                out,
-                "<p>Ready at {}; expires at {}; {} / {} questions recorded; ended: {}.</p>",
-                session.ready_at,
-                session.expires,
-                session.answers.len(),
-                session.question_limit,
-                session.ended
-            );
+            super::bard_forms::render(ui.out, ui.id, d);
+            super::monk_forms::render(ui.out, ui.id, d, engine);
+            super::druid_forms::render(ui.out, ui.id, d, engine);
+            super::tracking_forms::render(ui.out, ui.id, d, engine);
+            super::ardent_forms::render(ui.out, ui.id, engine, d);
+            super::rogue_forms::render(ui.out, ui.id, d);
+            super::paladin_forms::render(ui.out, ui.id, d, engine);
+            super::favored_enemy_forms::render(ui.out, ui.id, d);
+        },
+    );
+    super::necromancy_forms::render(ui.out, ui.id, d, engine);
+    super::combat_forms::render(ui.out, ui.id, d, engine);
+    ui.section(
+        "tactical-actions",
+        "Tactical actions",
+        "Melee attacks, positioning, mounted combat and channeling.",
+        |ui| {
+            super::tactical_forms::render(ui.out, ui.id, d, engine);
+            super::knight_defense_forms::render(ui.out, ui.id, d, engine);
+            super::mounted_forms::render(ui.out, ui.id, d);
+        },
+    );
+    ui.section(
+        "class-abilities",
+        "Resolve class abilities",
+        "Actions update encounter HP and saved resources together. Area abilities include every eligible actor in range; enter all required saves before submitting.",
+        |ui| {
+            if d.level_in_class("Dragon Shaman") >= 14 {
+                render_dragon_commune(ui, d);
+            }
+            if d.level_in_class("Dragon Shaman") >= 19 {
+                match engine.dragon_shaman_flight(d) {
+                    Ok(flight) => ui.p(format!(
+                        "Draconic Wings: {} feet, good maneuverability. Heavy or overloaded load prevents winged flight: {}. Other flight sources, aerial routes and existing-wing replacement are resolved separately.",
+                        flight.speed_feet, flight.heavy_load_prevents_flight
+                    )),
+                    Err(error) => ui.p(format!("Draconic Wings: {error}")),
+                }
+            }
+            if d.level_in_class("Dragon Shaman") >= 6 {
+                render_dragon_vitality(ui, d);
+            }
+            if d.level_in_class("Bard") > 0 {
+                render_bardic_knowledge(ui, d);
+            }
+            render_combat_facts_and_features(ui, d, engine);
+            let mut status = StatusList::new();
+            for c in &d.class_play.scene.encounter.conditions {
+                status.push_labeled(&c.target, format!("{} ({})", c.name, c.source));
+            }
+            for (target, until) in &d.class_play.scene.encounter.feints {
+                status.push_item(format!("{target}: Surprise Casting until ability clock {until}; remain in melee."));
+            }
+            status.render_paragraphs(ui.out);
+            if let Some(r) = &d.class_play.scene.encounter.rage {
+                ui.p(format!("Raging: {} seconds remain.", r.remaining_seconds));
+                ui.action("end_rage", "End rage");
+            }
+            if d.class_play.scene.encounter.fatigued {
+                ui.p("Fatigued: STR -2, DEX -2; cannot run or charge.");
+            }
+            ui.details("Encounter clock & fatigue reset", |ui| {
+                ui.form_defs("ability_time", "Advance ability time", &[F::NumVal("Elapsed ability time (seconds)", "seconds", "6")]);
+                ui.action("end_ability_encounter", "End encounter & clear encounter fatigue");
+            });
+        },
+    );
+}
+
+fn render_dragon_commune(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.details_intro(
+        "Commune with Dragon Spirit",
+        "Ten minutes of uninterrupted casting; seven-day recovery. No material, focus or XP cost. Answers depend on the spirit's knowledge and GM adjudication. Pausing, discussing answers or other activity ends questioning.",
+        |ui| {
+            ui.action("dragon_commune_begin", "Begin commune");
+            let Some(session) = &d.class_play.draconic.dragon_commune else {
+                return;
+            };
+            ui.p(format!(
+                "Continuous casting maintained through time {}. Continue at each six-second boundary until the ten-minute casting interval is covered.",
+                session.casting_maintained_until
+            ));
+            if !session.ended && session.casting_maintained_until < session.ready_at {
+                ui.action("dragon_commune_maintain", "Maintain one full-round casting action");
+            }
+            ui.p(format!(
+                "Ready at {}; expires at {}; {} / {} questions recorded; ended: {}.",
+                session.ready_at, session.expires, session.answers.len(), session.question_limit, session.ended
+            ));
             if let Some(reason) = &session.end_reason {
-                let _ = write!(out, "<p>Ending reason: {}</p>", escape(reason));
+                ui.p(format!("Ending reason: {reason}"));
             }
             if !session.ended {
-                begin(out, id, d.class_play.revision, "dragon_commune_end");
-                input(
-                    out,
-                    "Interruption, pause, discussion or voluntary ending reason",
-                    "end_reason",
-                    "",
-                    "text",
-                );
-                out.push_str("<button>End commune</button></form>");
+                ui.form_defs("dragon_commune_end", "End commune", &[
+                    F::Text("Interruption, pause, discussion or voluntary ending reason", "end_reason"),
+                ]);
             }
-            for entry in &session.answers {
-                let _ = write!(
-                    out,
-                    "<p>{} — {} (source: {})</p>",
-                    escape(&entry.question),
-                    escape(&entry.answer),
-                    escape(&entry.source)
-                );
-            }
-            for event in &session.distractions {
-                let _ = write!(
-                    out,
-                    "<p>Distraction {}: {} vs DC {}; passed {}.</p>",
-                    escape(&event.source),
-                    event.total,
-                    event.difficulty,
-                    event.passed
-                );
-            }
+            ui.status_items(session.answers.iter().map(|e| format!("{} — {} (source: {})", e.question, e.answer, e.source)));
+            ui.status_items(session.distractions.iter().map(|ev| {
+                format!("Distraction {}: {} vs DC {}; passed {}.", ev.source, ev.total, ev.difficulty, ev.passed)
+            }));
             if !session.ended && d.class_play.scene.encounter.seconds < session.ready_at {
-                begin(out, id, d.class_play.revision, "dragon_commune_distraction");
-                out.push_str("<label>Casting distraction<select name=distraction_kind><option value=vigorous>Vigorous motion</option><option value=violent>Violent motion</option><option value=rain>Wind with rain or sleet</option><option value=debris>Wind with hail, dust or debris</option><option value=grapple>Grappling or pinned</option><option value=entangled>Entangled</option><option value=spell>Noninjury distracting spell</option></select></label><p>Magically caused weather uses the distracting spell's save DC. Record a separate event for each required check.</p>");
-                input(
-                    out,
-                    "Unique distraction event source",
-                    "distraction_source",
-                    "",
-                    "text",
-                );
-                input(
-                    out,
-                    "Distracting spell save DC (spell only)",
-                    "distraction_dc",
-                    "0",
-                    "number",
-                );
-                input(out, "Concentration d20", "distraction_die", "", "number");
-                out.push_str("<button>Resolve distraction</button></form>");
+                ui.form_defs("dragon_commune_distraction", "Resolve distraction", &[
+                    F::Sel("Casting distraction", "distraction_kind", COMMUNE_DISTRACTIONS),
+                    F::Note("Magically caused weather uses the distracting spell's save DC. Record a separate event for each required check."),
+                    F::Text("Unique distraction event source", "distraction_source"),
+                    F::NumVal("Distracting spell save DC (spell only)", "distraction_dc", "0"),
+                    F::Num("Concentration d20", "distraction_die"),
+                ]);
             }
             for (index, injury) in session.injuries.iter().enumerate() {
-                let _ = write!(
-                    out,
-                    "<p>Casting injury {index}: damage {}, continuous {}, result {:?}.</p>",
-                    injury.damage, injury.continuous, injury.passed
-                );
+                ui.p(format!("Casting injury {index}: damage {}, continuous {}, result {:?}.", injury.damage, injury.continuous, injury.passed));
                 if !session.ended && injury.passed.is_none() {
-                    begin(out, id, d.class_play.revision, "dragon_commune_injury");
-                    let _ = write!(out, "<input type=hidden name=injury_index value={index}>");
-                    input(out, "Concentration d20", "injury_die", "", "number");
-                    out.push_str("<button>Resolve casting injury</button></form>");
-                }
-            }
-            begin(out, id, d.class_play.revision, "dragon_commune_answer");
-            input(out, "Yes/no question", "question", "", "text");
-            input(
-                out,
-                "Adjudicated answer (at most five words)",
-                "answer",
-                "",
-                "text",
-            );
-            input(
-                out,
-                "Answer source / GM ruling",
-                "answer_source",
-                "",
-                "text",
-            );
-            checked(
-                out,
-                "Casting and questioning remained uninterrupted",
-                "uninterrupted",
-                false,
-            );
-            out.push_str("<button>Record answer</button></form>");
-        }
-        out.push_str("</details>");
-    }
-    if d.level_in_class("Dragon Shaman") >= 19 {
-        match engine.dragon_shaman_flight(d) {
-            Ok(flight) => {
-                let _=write!(out,"<p>Draconic Wings: {} feet, good maneuverability. Heavy or overloaded load prevents winged flight: {}. Other flight sources, aerial routes and existing-wing replacement are resolved separately.</p>",flight.speed_feet,flight.heavy_load_prevents_flight);
-            }
-            Err(error) => {
-                let _ = write!(out, "<p>Draconic Wings: {}</p>", escape(&error));
-            }
-        }
-    }
-    if d.level_in_class("Dragon Shaman") >= 6 {
-        out.push_str("<details><summary>Touch of Vitality: combined healing and condition removal</summary><p>One standard action spends healing points and cure costs from the same daily pool. Condition and ability damage removal require level 11. Each actual ability damage point restored costs 5 points, or 10 for a living construct. Living constructs receive half the allocated HP healing, rounded down. Permanent drain cannot be restored. Poison removal closes existing exposure stages; disease removal preserves recorded special cure restrictions. Prior damage and drain need separate recovery. Each current negative level removed costs 20 points; permanent experience-level loss cannot be restored. Removal uses stored energy-drain records before timed levels.</p>");
-        begin(out, id, d.class_play.revision, "dragon_vitality");
-        actor_select(out, d);
-        input(
-            out,
-            "Pool points allocated to HP healing",
-            "healing",
-            "0",
-            "number",
-        );
-        if d.level_in_class("Dragon Shaman") >= 11 {
-            input(
-                out,
-                "Current negative levels to remove",
-                "remove_negative_levels",
-                "0",
-                "number",
-            );
-            out.push_str("<p>For explicit source selection, select records below; their count replaces the count field. Select records belonging to the chosen recipient only.</p>");
-            for (index, level) in d
-                .class_play
-                .divine
-                .necromancy
-                .negative_levels
-                .iter()
-                .enumerate()
-            {
-                checked(
-                    out,
-                    &format!(
-                        "Energy drain {index}: {} (save due {})",
-                        level.target, level.due
-                    ),
-                    &format!("vitality_drain_{index}"),
-                    false,
-                );
-            }
-            for (index, level) in d
-                .class_play
-                .divine
-                .necromancy
-                .timed_negative_levels
-                .iter()
-                .enumerate()
-                .filter(|(_, level)| level.expires > d.class_play.scene.encounter.seconds)
-            {
-                checked(
-                    out,
-                    &format!(
-                        "Timed level {index}: {} / {} (expires {})",
-                        level.target, level.source, level.expires
-                    ),
-                    &format!("vitality_timed_{index}"),
-                    false,
-                );
-            }
-            for ability in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
-                input(
-                    out,
-                    &format!("{ability} damage points to restore"),
-                    &format!("restore_{ability}"),
-                    "0",
-                    "number",
-                );
-            }
-            for (condition, cost) in [
-                ("dazed", 5),
-                ("fatigued", 5),
-                ("sickened", 5),
-                ("exhausted", 10),
-                ("nauseated", 10),
-                ("stunned", 10),
-                ("blinded", 20),
-                ("deafened", 20),
-                ("poisoned", 10),
-                ("diseased", 20),
-            ] {
-                checked(
-                    out,
-                    &format!("Remove {condition} ({cost} points)"),
-                    &format!("cure_{condition}"),
-                    false,
-                );
-            }
-            out.push_str("<p>Remove poisoned also ends temporary conditions linked to actual poison exposures, including poison-induced unconsciousness after both saves are resolved. It preserves existing instantaneous damage and independent unconsciousness. This cure grants no protection against future poison exposures.</p>");
-        }
-        out.push_str("<button>Apply Touch of Vitality</button></form></details>");
-    }
-    if d.level_in_class("Bard") > 0 {
-        out.push_str("<details><summary>Bardic knowledge</summary><p>Roll a d20; taking 10 or 20 is unavailable. The GM sets the difficulty and supplies the lore. Success does not identify a magic item's powers.</p>");
-        begin(out, id, d.class_play.revision, "bardic_knowledge");
-        input(
-            out,
-            "Unique actual lore-check event ID",
-            "event",
-            "",
-            "text",
-        );
-        input(out, "Actual lore question", "question", "", "text");
-        input(
-            out,
-            "GM difficulty and applicable insight source",
-            "source",
-            "",
-            "text",
-        );
-        input(out, "D20 roll", "die", "", "number");
-        input(
-            out,
-            "Difficulty (usual values: 10, 20, 25, 30)",
-            "difficulty",
-            "20",
-            "number",
-        );
-        input(
-            out,
-            "Other applicable insight bonus (does not stack with Obscure Lore)",
-            "insight",
-            "0",
-            "number",
-        );
-        out.push_str("<label>Optional Fate granted ability (daily use and actual focus)<select name=fate_mantle_class><option value=\"\">Do not expend</option><option value=Ardent>Ardent Fate mantle</option><option value=\"Divine Mind\">Divine Mind Fate mantle</option></select></label><p>Choose granted Fate before this actual roll and include the choice in the source. Requires the actual current campaign day. This is separate from declaring the Fate aura below.</p>");
-        out.push_str("<p>For a selected Fate aura die, first declare Bardic Knowledge using this exact event ID and the same other insight bonus. Obscure Lore is derived separately; insight bonuses do not stack.</p><button>Resolve actual knowledge check</button></form>");
-        for (event, check) in &d.class_play.bard.bardic_knowledge_events {
-            if check.fate_mantle_increase > 0 {
-                out.push_str(&format!("<p>Event {}: Fate granted-ability increase +{}; final total below includes it.</p>",escape(event),check.fate_mantle_increase));
-            }
-            out.push_str(&format!("<p>{}: {} — total {} vs DC {}, passed {}, competing insight +{}, Fate increase +{}, second {}. {}</p>",escape(event),escape(&check.question),check.total,check.difficulty,check.passed,check.competing_insight,check.fate_increase,check.seconds,escape(&check.source)));
-        }
-        out.push_str("</details>");
-    }
-    for (target, a) in &d.class_play.scene.actors {
-        let _ = write!(
-            out,
-            "<details><summary>{} · combat facts</summary>",
-            escape(target)
-        );
-        begin(out, id, d.class_play.revision, "combat_facts");
-        let _ = write!(
-            out,
-            "<input type=hidden name=target value=\"{}\">",
-            escape(target)
-        );
-        let c = d.class_play.scene.encounter.combat.get(target);
-        checked(
-            out,
-            "Immune to fear / mind-affecting fear",
-            "fear_immune",
-            c.is_some_and(|c| c.fear_immune),
-        );
-        for (label, name, n) in [
-            ("Touch AC", "touch_ac", c.map(|c| i64::from(c.touch_ac))),
-            ("Hit Dice", "hit_dice", c.map(|c| i64::from(c.hit_dice))),
-            (
-                "Intelligence (0 for mindless)",
-                "intelligence",
-                c.map(|c| i64::from(c.intelligence)),
-            ),
-            (
-                "Sense Motive total",
-                "sense_motive",
-                c.map(|c| i64::from(c.sense_motive)),
-            ),
-            (
-                "Base attack bonus",
-                "base_attack_bonus",
-                c.map(|c| i64::from(c.base_attack_bonus)),
-            ),
-        ] {
-            input(
-                out,
-                label,
-                name,
-                &n.map(|n| n.to_string()).unwrap_or_default(),
-                "number",
-            );
-        }
-        let _ = a;
-        out.push_str("<button>Save combat facts</button></form></details>");
-    }
-    match engine.class_feature_values(d) {
-        Ok(features) => {
-            for f in features {
-                let Some(rule) = f.resolution else { continue };
-                if rule == FeatureResolution::QuickCast {
-                    continue;
-                }
-                let _ = write!(
-                    out,
-                    "<details><summary>{} · {}</summary>",
-                    escape(&f.class_id),
-                    escape(&f.name)
-                );
-                if let Some(classification) = &f.classification {
-                    let _ = write!(
-                        out,
-                        "<p>{}. Classification source: {}</p>",
-                        classification.kind.label(),
-                        escape(&classification.source)
+                    ui.form(
+                        FormSpec::new("dragon_commune_injury", "Resolve casting injury")
+                            .hidden("injury_index", index.to_string())
+                            .number("Concentration d20", "injury_die", ""),
                     );
-                } else {
-                    out.push_str("<p>Ability classification has not yet been transcribed; effect similarity does not establish a category.</p>");
                 }
-                begin(out, id, d.class_play.revision, "resolve_feature");
-                let _=write!(out,"<input type=hidden name=class value=\"{}\"><input type=hidden name=feature value=\"{}\">",escape(&f.class_id),escape(&f.name));
-                match rule {
-                    FeatureResolution::KnightChallenge { mode } => {
-                        if mode == pcgen_core::tactics::ChallengeMode::Daunting {
-                            out.push_str("<p>The book leaves this challenge's duration unspecified. Enter your table's ruling.</p>");
-                            input(out, "Duration (rounds)", "duration_rounds", "", "number");
-                            input(out, "Ruling reason", "duration_reason", "", "text");
-                        }
-                        if mode == pcgen_core::tactics::ChallengeMode::Fighting {
-                            actor_select(out, d);
-                        } else {
-                            for (i, target) in d.class_play.scene.actors.keys().enumerate() {
-                                let _ = write!(
-                                    out,
-                                    "<input type=hidden name=target_{i} value=\"{}\">",
-                                    escape(target)
-                                );
-                                input(
-                                    out,
-                                    &format!("{target}: Will d20 (if eligible)"),
-                                    &format!("save_{i}"),
-                                    "",
-                                    "number",
-                                );
-                            }
-                        }
-                    }
-                    FeatureResolution::BreathWeapon => {
-                        out.push_str("<label>Direction<select name=target><option value=east>East</option><option value=west>West</option><option value=north>North</option><option value=south>South</option></select></label>");
-                        input(
-                            out,
-                            "Shared breath damage roll",
-                            "damage_roll",
-                            "",
-                            "number",
-                        );
-                        input(out, "Recharge d4", "opposed_roll", "", "number");
-                        for (i, target) in d.class_play.scene.actors.keys().enumerate() {
-                            let _ = write!(
-                                out,
-                                "<input type=hidden name=target_{i} value=\"{}\">",
-                                escape(target)
-                            );
-                            input(
-                                out,
-                                &format!("{target}: Reflex d20 (if in area)"),
-                                &format!("save_{i}"),
-                                "",
-                                "number",
-                            );
-                            input(
-                                out,
-                                &format!("{target}: massive-damage Fortitude d20 (if needed)"),
-                                &format!("massive_{i}"),
-                                "",
-                                "number",
-                            );
-                        }
-                    }
-                    FeatureResolution::QuickCast => unreachable!(),
-                    FeatureResolution::Vitality {
-                        touch,
-                        radius_feet,
-                        dice_sides,
-                        points,
-                        self_only,
-                        ..
-                    } => {
-                        if radius_feet.is_none() {
-                            if self_only {
-                                out.push_str("<input type=hidden name=target value=self>");
-                            } else {
-                                actor_select(out, d);
-                            }
-                        }
-                        if touch {
-                            super::necromancy_forms::touch_inputs(out, d);
-                            input(
-                                out,
-                                "Melee touch attack d20 (only for damaging touches)",
-                                "roll",
-                                "",
-                                "number",
-                            );
-                        }
-                        if dice_sides.is_some() {
-                            input(
-                                out,
-                                "Damage roll (one total for an area)",
-                                "damage_roll",
-                                "",
-                                "number",
-                            );
-                        }
-                        if points {
-                            input(out, "Points to spend", "amount", "1", "number");
-                        }
-                        if radius_feet.is_some() {
-                            out.push_str("<p>Living targets make the listed save; undead are healed by negative energy.</p>");
-                        }
-                        for (i, target) in d.class_play.scene.actors.keys().enumerate() {
-                            let _ = write!(
-                                out,
-                                "<input type=hidden name=target_{i} value=\"{}\">",
-                                escape(target)
-                            );
-                            input(
-                                out,
-                                &format!("{target}: save d20 (if required)"),
-                                &format!("save_{i}"),
-                                "",
-                                "number",
-                            );
-                            input(
-                                out,
-                                &format!("{target}: massive damage Fortitude d20 (if required)"),
-                                &format!("massive_{i}"),
-                                "",
-                                "number",
-                            );
-                        }
-                    }
-                    FeatureResolution::FearAura { .. } => {
-                        for (i, target) in d.class_play.scene.actors.keys().enumerate() {
-                            let _ = write!(
-                                out,
-                                "<input type=hidden name=target_{i} value=\"{}\">",
-                                escape(target)
-                            );
-                            input(
-                                out,
-                                &format!("{target}: Will save d20"),
-                                &format!("save_{i}"),
-                                "",
-                                "number",
-                            );
-                        }
-                    }
-                    FeatureResolution::SurpriseFeint => {
-                        actor_select(out, d);
-                        input(
-                            out,
-                            "Feint action: standard, move or swift (blank uses fastest granted)",
-                            "feint_action",
-                            "",
-                            "text",
-                        );
-                        input(out, "Your Bluff d20", "roll", "", "number");
-                        input(
-                            out,
-                            "Opponent Sense Motive d20",
-                            "opposed_roll",
-                            "",
-                            "number",
-                        );
-                    }
-                    FeatureResolution::Rage => {
-                        out.push_str("<p>Start during your own action. Actual HP increases with Constitution and is removed when rage ends. One rage per encounter; spellcasting and spell-trigger items are blocked while raging.</p>");
-                        checked(
-                            out,
-                            "It is currently my own action in initiative",
-                            "during_own_action",
-                            false,
-                        );
-                    }
-                }
-                out.push_str("<button>Resolve &amp; apply ability</button></form></details>");
             }
-        }
-        Err(e) => {
-            let _ = write!(out, "<p class=error>{}</p>", escape(&e));
-        }
-    }
-    for c in &d.class_play.scene.encounter.conditions {
-        let _ = write!(
-            out,
-            "<p><strong>{}</strong>: {} ({})</p>",
-            escape(&c.target),
-            escape(&c.name),
-            escape(&c.source)
-        );
-    }
-    for (target, until) in &d.class_play.scene.encounter.feints {
-        let _ = write!(
-            out,
-            "<p>{}: Surprise Casting until ability clock {until}; remain in melee.</p>",
-            escape(target)
-        );
-    }
-    if let Some(r) = &d.class_play.scene.encounter.rage {
-        let _ = write!(
-            out,
-            "<p>Raging: {} seconds remain.</p>",
-            r.remaining_seconds
-        );
-        begin(out, id, d.class_play.revision, "end_rage");
-        out.push_str("<button>End rage</button></form>");
-    }
-    if d.class_play.scene.encounter.fatigued {
-        out.push_str("<p>Fatigued: STR -2, DEX -2; cannot run or charge.</p>");
-    }
-    out.push_str("<details><summary>Encounter clock &amp; fatigue reset</summary>");
-    begin(out, id, d.class_play.revision, "ability_time");
-    input(
-        out,
-        "Elapsed ability time (seconds)",
-        "seconds",
-        "6",
-        "number",
-    );
-    out.push_str("<button>Advance ability time</button></form>");
-    begin(out, id, d.class_play.revision, "end_ability_encounter");
-    out.push_str(
-        "<button>End encounter &amp; clear encounter fatigue</button></form></details></section>",
+            ui.form_defs("dragon_commune_answer", "Record answer", &[
+                F::Text("Yes/no question", "question"),
+                F::Text("Adjudicated answer (at most five words)", "answer"),
+                F::Text("Answer source / GM ruling", "answer_source"),
+                F::Check("Casting and questioning remained uninterrupted", "uninterrupted"),
+            ]);
+        },
     );
 }
+
+fn render_dragon_vitality(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.details_form(
+        "Touch of Vitality: combined healing and condition removal",
+        "One standard action spends healing points and cure costs from the same daily pool. Condition and ability damage removal require level 11. Each actual ability damage point restored costs 5 points, or 10 for a living construct. Living constructs receive half the allocated HP healing, rounded down. Permanent drain cannot be restored. Poison removal closes existing exposure stages; disease removal preserves recorded special cure restrictions. Prior damage and drain need separate recovery. Each current negative level removed costs 20 points; permanent experience-level loss cannot be restored. Removal uses stored energy-drain records before timed levels.",
+        FormSpec::new("dragon_vitality", "Apply Touch of Vitality")
+            .select_values("Target", "target", d.class_play.scene.actors.keys(), None)
+            .number("Pool points allocated to HP healing", "healing", "0")
+            .when(d.level_in_class("Dragon Shaman") >= 11, |f| {
+                f.defs(&[
+                    F::NumVal("Current negative levels to remove", "remove_negative_levels", "0"),
+                    F::Note("For explicit source selection, select records below; their count replaces the count field. Select records belonging to the chosen recipient only."),
+                ])
+                .for_each(d.class_play.divine.necromancy.negative_levels.iter().enumerate(), |f, (i, l)| {
+                    f.check(format!("Energy drain {i}: {} (save due {})", l.target, l.due), format!("vitality_drain_{i}"))
+                })
+                .for_each(
+                    d.class_play
+                        .divine
+                        .necromancy
+                        .timed_negative_levels
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, l)| l.expires > d.class_play.scene.encounter.seconds),
+                    |f, (i, l)| f.check(format!("Timed level {i}: {} / {} (expires {})", l.target, l.source, l.expires), format!("vitality_timed_{i}")),
+                )
+                .for_each(ABILITIES, |f, a| f.number(format!("{a} damage points to restore"), format!("restore_{a}"), "0"))
+                .for_each(VITALITY_CURES, |f, &(c, cost)| f.check(format!("Remove {c} ({cost} points)"), format!("cure_{c}")))
+                .paragraph("Remove poisoned also ends temporary conditions linked to actual poison exposures, including poison-induced unconsciousness after both saves are resolved. It preserves existing instantaneous damage and independent unconsciousness. This cure grants no protection against future poison exposures.")
+            }),
+    );
+}
+
+fn render_bardic_knowledge(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.details_intro(
+        "Bardic knowledge",
+        "Roll a d20; taking 10 or 20 is unavailable. The GM sets the difficulty and supplies the lore. Success does not identify a magic item's powers.",
+        |ui| {
+            ui.form(
+                FormSpec::new("bardic_knowledge", "Resolve actual knowledge check")
+                    .defs(&[
+                        F::Text("Unique actual lore-check event ID", "event"),
+                        F::Text("Actual lore question", "question"),
+                        F::Text("GM difficulty and applicable insight source", "source"),
+                        F::Num("D20 roll", "die"),
+                        F::NumVal("Difficulty (usual values: 10, 20, 25, 30)", "difficulty", "20"),
+                        F::NumVal("Other applicable insight bonus (does not stack with Obscure Lore)", "insight", "0"),
+                        F::Sel("Optional Fate granted ability (daily use and actual focus)", "fate_mantle_class", FATE_MANTLE_CLASSES),
+                        F::Note("Choose granted Fate before this actual roll and include the choice in the source. Requires the actual current campaign day. This is separate from declaring the Fate aura below."),
+                    ])
+                    .footer("For a selected Fate aura die, first declare Bardic Knowledge using this exact event ID and the same other insight bonus. Obscure Lore is derived separately; insight bonuses do not stack."),
+            );
+            let mut events = StatusList::new();
+            for (event, check) in &d.class_play.bard.bardic_knowledge_events {
+                if check.fate_mantle_increase > 0 {
+                    events.push_item(format!("Event {event}: Fate granted-ability increase +{}; final total below includes it.", check.fate_mantle_increase));
+                }
+                events.push_item(format!(
+                    "{event}: {} — total {} vs DC {}, passed {}, competing insight +{}, Fate increase +{}, second {}. {}",
+                    check.question, check.total, check.difficulty, check.passed, check.competing_insight, check.fate_increase, check.seconds, check.source
+                ));
+            }
+            events.render_paragraphs(ui.out);
+        },
+    );
+}
+
+fn render_combat_facts_and_features(ui: &mut FormCtx, d: &CharacterDraft, engine: &Engine) {
+    for target in d.class_play.scene.actors.keys() {
+        let c = d.class_play.scene.encounter.combat.get(target);
+        ui.details_form(
+            format!("{target} · combat facts"),
+            "",
+            FormSpec::new("combat_facts", "Save combat facts")
+                .hidden("target", target)
+                .checked(
+                    "Immune to fear / mind-affecting fear",
+                    "fear_immune",
+                    c.is_some_and(|c| c.fear_immune),
+                )
+                .for_each(
+                    [
+                        ("Touch AC", "touch_ac", c.map(|c| i64::from(c.touch_ac))),
+                        ("Hit Dice", "hit_dice", c.map(|c| i64::from(c.hit_dice))),
+                        (
+                            "Intelligence (0 for mindless)",
+                            "intelligence",
+                            c.map(|c| i64::from(c.intelligence)),
+                        ),
+                        (
+                            "Sense Motive total",
+                            "sense_motive",
+                            c.map(|c| i64::from(c.sense_motive)),
+                        ),
+                        (
+                            "Base attack bonus",
+                            "base_attack_bonus",
+                            c.map(|c| i64::from(c.base_attack_bonus)),
+                        ),
+                    ],
+                    |f, (l, k, n)| f.number(l, k, n.map(|n| n.to_string()).unwrap_or_default()),
+                ),
+        );
+    }
+    let features = match engine.class_feature_values(d) {
+        Ok(features) => features,
+        Err(error) => {
+            ui.err(error);
+            return;
+        }
+    };
+    let actors = d.class_play.scene.actors.keys();
+    for feat in features {
+        let Some(rule) = feat.resolution else {
+            continue;
+        };
+        if rule == FeatureResolution::QuickCast {
+            continue;
+        }
+        let intro = match &feat.classification {
+            Some(c) => format!("{}. Classification source: {}", c.kind.label(), c.source),
+            None => "Ability classification has not yet been transcribed; effect similarity does not establish a category.".into(),
+        };
+        let base = FormSpec::new("resolve_feature", "Resolve & apply ability")
+            .hiddens(&[("class", &feat.class_id), ("feature", &feat.name)]);
+        let form = match rule {
+            FeatureResolution::KnightChallenge { mode } => base
+                .when(mode == pcgen_core::tactics::ChallengeMode::Daunting, |f| {
+                    f.defs(&[
+                        F::Note("The book leaves this challenge's duration unspecified. Enter your table's ruling."),
+                        F::Num("Duration (rounds)", "duration_rounds"),
+                        F::Text("Ruling reason", "duration_reason"),
+                    ])
+                })
+                .when(mode == pcgen_core::tactics::ChallengeMode::Fighting, |f| {
+                    f.select_values("Target", "target", actors.clone(), None)
+                })
+                .when(mode != pcgen_core::tactics::ChallengeMode::Fighting, |f| {
+                    f.for_each(actors.clone().enumerate(), |f, (i, t)| {
+                        f.hidden(format!("target_{i}"), t).number(format!("{t}: Will d20 (if eligible)"), format!("save_{i}"), "")
+                    })
+                }),
+            FeatureResolution::BreathWeapon => base
+                .defs(&[
+                    F::Sel("Direction", "target", DIRECTIONS),
+                    F::Num("Shared breath damage roll", "damage_roll"),
+                    F::Num("Recharge d4", "opposed_roll"),
+                ])
+                .for_each(actors.clone().enumerate(), |f, (i, t)| {
+                    f.hidden(format!("target_{i}"), t)
+                        .number(format!("{t}: Reflex d20 (if in area)"), format!("save_{i}"), "")
+                        .number(format!("{t}: massive-damage Fortitude d20 (if needed)"), format!("massive_{i}"), "")
+                }),
+            FeatureResolution::QuickCast => unreachable!(),
+            FeatureResolution::Vitality { touch, radius_feet, dice_sides, points, self_only, .. } => base
+                .when(radius_feet.is_none() && self_only, |f| f.hidden("target", "self"))
+                .when(radius_feet.is_none() && !self_only, |f| f.select_values("Target", "target", actors.clone(), None))
+                .when(touch, |f| {
+                    f.custom(|buf| super::necromancy_forms::touch_inputs(buf, d))
+                        .number("Melee touch attack d20 (only for damaging touches)", "roll", "")
+                })
+                .when(dice_sides.is_some(), |f| f.number("Damage roll (one total for an area)", "damage_roll", ""))
+                .when(points, |f| f.number("Points to spend", "amount", "1"))
+                .when(radius_feet.is_some(), |f| f.paragraph("Living targets make the listed save; undead are healed by negative energy."))
+                .for_each(actors.clone().enumerate(), |f, (i, t)| {
+                    f.hidden(format!("target_{i}"), t)
+                        .number(format!("{t}: save d20 (if required)"), format!("save_{i}"), "")
+                        .number(format!("{t}: massive damage Fortitude d20 (if required)"), format!("massive_{i}"), "")
+                }),
+            FeatureResolution::FearAura { .. } => base.for_each(actors.clone().enumerate(), |f, (i, t)| {
+                f.hidden(format!("target_{i}"), t).number(format!("{t}: Will save d20"), format!("save_{i}"), "")
+            }),
+            FeatureResolution::SurpriseFeint => base
+                .select_values("Target", "target", actors.clone(), None)
+                .defs(&[
+                    F::Text("Feint action: standard, move or swift (blank uses fastest granted)", "feint_action"),
+                    F::Num("Your Bluff d20", "roll"),
+                    F::Num("Opponent Sense Motive d20", "opposed_roll"),
+                ]),
+            FeatureResolution::Rage => base.defs(&[
+                F::Note("Start during your own action. Actual HP increases with Constitution and is removed when rage ends. One rage per encounter; spellcasting and spell-trigger items are blocked while raging."),
+                F::Check("It is currently my own action in initiative", "during_own_action"),
+            ]),
+        };
+        ui.details_form(format!("{} · {}", feat.class_id, feat.name), &intro, form);
+    }
+}
+
 fn optional<T: std::str::FromStr>(
     f: &BTreeMap<String, String>,
     key: &str,
@@ -599,6 +388,7 @@ fn optional<T: std::str::FromStr>(
         .map(|v| v.parse().map_err(|_| format!("Invalid {key}")))
         .transpose()
 }
+
 pub(super) fn execute(
     e: &Engine,
     d: &CharacterDraft,

@@ -1,655 +1,465 @@
 //! Native Druid form selection and resource transitions.
 use super::{
-    forms::{begin, checked, input, number, value},
-    ui::escape,
+    form_spec::{
+        FieldBuilder, FieldDef as F, FormCtx, FormSpec, StatusList, SubmitSpec, ABILITIES,
+    },
+    forms::{number, value},
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
-fn trick_select(out: &mut String) {
-    out.push_str("<label>Trick<select name=trick>");
-    for (key, label) in pcgen_core::druid::COMPANION_TRICKS {
-        out.push_str(&format!("<option value=\"{key}\">{label}</option>"));
-    }
-    out.push_str("</select></label>");
-}
+
+const DRUID_FALL_REASONS: &[(&str, &str)] = &[
+    ("abandoned_nature", "Abandoned reverence for nature"),
+    ("prohibited_alignment", "Changed to a prohibited alignment"),
+    ("taught_druidic", "Taught Druidic to a nondruid"),
+];
+const ITEM_KINDS: &[(&str, &str)] = &[("", "Choose"), ("armor", "Armor"), ("shield", "Shield")];
+const ITEM_MATERIALS: &[(&str, &str)] = &[
+    ("", "Choose"),
+    ("metal", "Metal"),
+    ("wood", "Wood (including functioning ironwood)"),
+    ("other_nonmetal", "Other nonmetal"),
+];
+const MANEUVERABILITY: &[(&str, &str)] = &[
+    ("", "No flight"),
+    ("clumsy", "Clumsy"),
+    ("poor", "Poor"),
+    ("average", "Average"),
+    ("good", "Good"),
+    ("perfect", "Perfect"),
+];
+const SHAPE_KINDS: &[(&str, &str)] = &[
+    ("animal", "Animal"),
+    ("plant", "Plant creature"),
+    ("air_elemental", "Air elemental"),
+    ("earth_elemental", "Earth elemental"),
+    ("fire_elemental", "Fire elemental"),
+    ("water_elemental", "Water elemental"),
+];
+const SHAPE_SIZES: &[(&str, &str)] = &[
+    ("tiny", "Tiny"),
+    ("small", "Small"),
+    ("medium", "Medium"),
+    ("large", "Large"),
+    ("huge", "Huge"),
+];
+
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine) {
+    let mut ui = FormCtx::new(out, id, d.class_play.revision);
     if e.ascetic_mage_available(d) {
-        out.push_str("<details><summary>Ascetic Mage spell sacrifice</summary>");
-        begin(out, id, d.class_play.revision, "ascetic_mage_empower");
-        input(out, "Daily casting track", "track", "", "text");
-        input(
-            out,
-            "Known/prepared spell to sacrifice",
-            "spell",
+        ui.details_form(
+            "Ascetic Mage spell sacrifice",
             "",
-            "text",
+            FormSpec::new("ascetic_mage_empower", "Sacrifice spell (swift action)").defs(&[
+                F::Text("Daily casting track", "track"),
+                F::Text("Known/prepared spell to sacrifice", "spell"),
+            ]),
         );
-        out.push_str("<button>Sacrifice spell (swift action)</button></form></details>");
     }
     if d.class_play.divine.wild_shape.is_some() {
-        out.push_str("<details><summary>Adjudicated forced Wild Shape return</summary>");
-        begin(out, id, d.class_play.revision, "wild_shape_forced_return");
-        input(out, "Forced-return event/source", "source", "", "text");
-        checked(
-            out,
-            "The natural form has clear space and the return has been adjudicated",
-            "natural_space_clear",
-            false,
+        ui.details_form(
+            "Adjudicated forced Wild Shape return",
+            "",
+            FormSpec::new("wild_shape_forced_return", "Record forced return")
+                .defs(&[
+                    F::Text("Forced-return event/source", "source"),
+                    F::Check("The natural form has clear space and the return has been adjudicated", "natural_space_clear"),
+                ])
+                .footer("Record an externally resolved ending; this does not use the voluntary standard-action return."),
         );
-        out.push_str("<p>Record an externally resolved ending; this does not use the voluntary standard-action return.</p><button>Record forced return</button></form></details>");
     }
     if !d.class_play.companions.companion_shared_spells.is_empty() {
-        out.push_str("<details><summary>Companion and mount shared deliveries</summary>");
-        for (casting, link) in &d.class_play.companions.companion_shared_spells {
-            out.push_str(&format!(
-                "<p>{}: recipient {}; ended {}.</p>",
-                escape(casting),
-                escape(&link.companion),
-                link.ended
-            ));
-            if let Some(reason) = d
-                .class_play
-                .companions
-                .companion_shared_end_reasons
-                .get(casting)
-            {
-                out.push_str(&format!("<p>{}</p>", escape(reason)));
-            }
-            if !link.ended {
-                begin(out, id, d.class_play.revision, "companion_shared_end");
-                out.push_str(&format!(
-                    "<input type=hidden name=casting value=\"{}\">",
-                    escape(casting)
+        ui.details("Companion and mount shared deliveries", |ui| {
+            for (casting, link) in &d.class_play.companions.companion_shared_spells {
+                ui.p(format!(
+                    "{casting}: recipient {}; ended {}.",
+                    link.companion, link.ended
                 ));
-                input(out, "Adjudicated ending event/source", "source", "", "text");
-                out.push_str("<button>Record this recipient delivery ended</button></form>");
-            }
-        }
-        out.push_str("</details>");
-    }
-    if d.level_in_class("Druid") > 0 {
-        out.push_str("<details><summary>Druid standing</summary>");
-        if let Some(fall) = &d.class_play.divine.druid_fall {
-            out.push_str(&format!(
-                "<p>Recorded loss: {:?}; {}</p>",
-                fall.reason,
-                escape(&fall.source_note)
-            ));
-            begin(out, id, d.class_play.revision, "druid_atonement");
-            input(
-                out,
-                "Completed atonement source and resolution",
-                "note",
-                "",
-                "text",
-            );
-            checked(
-                out,
-                "Appropriate atonement has been completed",
-                "completed",
-                false,
-            );
-            out.push_str("<button>Record completed atonement</button></form>");
-        } else {
-            begin(out, id, d.class_play.revision, "druid_fall");
-            out.push_str("<label>Adjudicated cause<select name=reason><option value=abandoned_nature>Abandoned reverence for nature</option><option value=prohibited_alignment>Changed to a prohibited alignment</option><option value=taught_druidic>Taught Druidic to a nondruid</option></select></label>");
-            input(out, "Source and adjudication note", "note", "", "text");
-            out.push_str("<button>Record loss of Druid abilities</button></form>");
-        }
-        out.push_str("</details>");
-        out.push_str("<details><summary>Druid prohibited armor and shield use</summary><p>Record an already resolved equipment event. Material, wooden/ironwood exceptions and actual donning/removal actions are scene facts. Stop recording prohibited use only after all offending armor and shields are removed; a 24-hour power lockout then remains.</p>");
-        out.push_str(&format!("<p>Prohibited use ongoing: {}. Recorded lockout end: {:?}; current encounter second {}.</p>",d.class_play.divine.druid_prohibited_equipment_worn || d.class_play.divine.druid_equipment_uses.values().any(|item|item.prohibited()),d.class_play.divine.druid_equipment_lockout_until,d.class_play.scene.encounter.seconds));
-        begin(out, id, d.class_play.revision, "druid_equipment_violation");
-        checked(
-            out,
-            "Independent aggregate violation is ongoing (does not clear per-item evidence)",
-            "prohibited_worn",
-            d.class_play.divine.druid_prohibited_equipment_worn,
-        );
-        out.push_str("<button>Record aggregate equipment transition</button></form><p>Independent per-item evidence:</p><ul>");
-        for (item, evidence) in &d.class_play.divine.druid_equipment_uses {
-            out.push_str(&format!(
-                "<li>{}: {:?}, {:?}, in use {}, prohibited {}. Source: {}</li>",
-                escape(item),
-                evidence.kind,
-                evidence.material,
-                evidence.in_use,
-                evidence.prohibited(),
-                escape(&evidence.source)
-            ));
-        }
-        out.push_str("</ul>");
-        begin(out, id, d.class_play.revision, "druid_equipment_use");
-        input(
-            out,
-            "Stable item identity (reuse to update/remove from use)",
-            "druid_item",
-            "",
-            "text",
-        );
-        input(
-            out,
-            "Source for actual material and use",
-            "druid_item_source",
-            "",
-            "text",
-        );
-        out.push_str("<label>Kind<select name=druid_item_kind><option value=\"\">Choose</option><option value=armor>Armor</option><option value=shield>Shield</option></select></label><label>Actual material<select name=druid_item_material><option value=\"\">Choose</option><option value=metal>Metal</option><option value=wood>Wood (including functioning ironwood)</option><option value=other_nonmetal>Other nonmetal</option></select></label>");
-        checked(
-            out,
-            "Actually wearing this armor or carrying this shield in use",
-            "druid_item_in_use",
-            false,
-        );
-        out.push_str("<p>Wood classification covers only the Druid material taboo; it does not grant armor/shield proficiency. Expiry of ironwood or another material change requires updated evidence.</p><button>Record item evidence</button></form></details>");
-    }
-    if d.level_in_class("Druid") >= 1 || d.level_in_class("Ranger") >= 4 {
-        out.push_str("<details><summary>Animal companion configuration</summary><p>Record the character's current companion. Replacing a companion during play requires its own ceremony.</p>");
-        if let Some(selection) = &d.animal_companion {
-            out.push_str(&format!(
-                "<p>{} companion record: {}.</p>",
-                if d.class_play.companions.animal_companion_retired {
-                    "Retired"
-                } else {
-                    "Current"
-                },
-                escape(&selection.species)
-            ));
-            out.push_str(&format!(
-                "<p>Chosen bonus tricks: {}.</p>",
-                escape(&format!("{:?}", selection.bonus_tricks))
-            ));
-            if !d.class_play.companions.animal_companion_retired {
-                let base = selection.base_profile.as_ref();
-                out.push_str("<details><summary>Companion base creature and bonus Hit Dice</summary><p>Enter the ordinary creature's statistics before companion adjustments.</p>");
-                begin(
-                    out,
-                    id,
-                    d.class_play.revision,
-                    "animal_companion_base_profile",
-                );
-                input(
-                    out,
-                    "Creature source (book/page or URL)",
-                    "base_source",
-                    base.map(|profile| profile.source.as_str()).unwrap_or(""),
-                    "text",
-                );
-                for (label, key, existing) in [
-                    (
-                        "Base Hit Dice",
-                        "base_hd",
-                        base.map(|profile| profile.hit_dice.to_string()),
-                    ),
-                    (
-                        "Base hit points",
-                        "base_hp",
-                        base.map(|profile| profile.hit_points.to_string()),
-                    ),
-                    (
-                        "Base attack bonus",
-                        "base_bab",
-                        base.map(|profile| profile.base_attack_bonus.to_string()),
-                    ),
-                    (
-                        "Base Fortitude total",
-                        "base_fortitude",
-                        base.map(|profile| profile.fortitude.to_string()),
-                    ),
-                    (
-                        "Base Reflex total",
-                        "base_reflex",
-                        base.map(|profile| profile.reflex.to_string()),
-                    ),
-                    (
-                        "Base Will total",
-                        "base_will",
-                        base.map(|profile| profile.will.to_string()),
-                    ),
-                    (
-                        "Base natural armor",
-                        "base_natural_armor",
-                        base.map(|profile| profile.natural_armor.to_string()),
-                    ),
-                ] {
-                    input(out, label, key, existing.as_deref().unwrap_or(""), "number");
-                }
-                input(
-                    out,
-                    "Base normal AC",
-                    "base_ac",
-                    &base
-                        .and_then(|profile| profile.armor_class)
-                        .map(|value| value.to_string())
-                        .unwrap_or_default(),
-                    "number",
-                );
-                input(
-                    out,
-                    "Base touch AC",
-                    "base_touch_ac",
-                    &base
-                        .and_then(|profile| profile.touch_armor_class)
-                        .map(|value| value.to_string())
-                        .unwrap_or_default(),
-                    "number",
-                );
-                for score in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
-                    let existing = base
-                        .and_then(|profile| profile.scores.get(score))
-                        .map(|value| value.to_string())
-                        .unwrap_or_default();
-                    input(
-                        out,
-                        &format!("Base {score}"),
-                        &format!("base_{score}"),
-                        &existing,
-                        "number",
-                    );
-                }
-                let rolls = base
-                    .map(|profile| {
-                        profile
-                            .bonus_hit_die_rolls
-                            .iter()
-                            .map(|roll| roll.to_string())
-                            .collect::<Vec<_>>()
-                            .join(" ")
-                    })
-                    .unwrap_or_default();
-                input(
-                    out,
-                    "Individual bonus d8 rolls, separated by spaces",
-                    "bonus_d8",
-                    &rolls,
-                    "text",
-                );
-                out.push_str(&format!("<label>Base creature feats, one name per line<textarea name=base_feats>{}</textarea></label>",escape(&base.map(|profile|profile.base_feats.join("\n")).unwrap_or_default())));
-                out.push_str(&format!("<label>Creature class skills, one name per line<textarea name=base_class_skills>{}</textarea></label>",escape(&base.map(|profile|profile.class_skills.join("\n")).unwrap_or_default())));
-                let ranks = base
-                    .map(|profile| {
-                        profile
-                            .base_skill_ranks_half
-                            .iter()
-                            .map(|(name, half)| {
-                                format!("{name}={}.{}", half / 2, if half % 2 == 0 { 0 } else { 5 })
-                            })
-                            .collect::<Vec<_>>()
-                            .join("\n")
-                    })
-                    .unwrap_or_default();
-                out.push_str(&format!("<label>Base skill ranks, one Skill=rank per line (half ranks allowed)<textarea name=base_skill_ranks>{}</textarea></label>",escape(&ranks)));
-                out.push_str("<button>Save base profile and derive growth</button></form>");
-                if let (Some(base), Ok(growth)) = (base, e.animal_companion_growth(d, selection)) {
-                    out.push_str(&format!(
-                        "<p>Acquired ability increases: {}.</p>",
-                        escape(&format!("{:?}", base.ability_increases))
-                    ));
-                    for hd in base.hit_dice + 1..=base.hit_dice + growth.bonus_hit_dice {
-                        if hd % 4 != 0 || base.ability_increases.contains_key(&hd) {
-                            continue;
-                        }
-                        begin(
-                            out,
-                            id,
-                            d.class_play.revision,
-                            "animal_companion_ability_increase",
-                        );
-                        out.push_str(&format!("<input type=hidden name=hit_dice value={hd}><label>Ability increase at total HD {hd}<select name=ability>"));
-                        for key in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
-                            out.push_str(&format!("<option>{key}</option>"));
-                        }
-                        out.push_str("</select></label><button>Record acquired +1 ability increase</button></form>");
-                    }
-                    if let Some(hd) = (base.hit_dice + 1..=base.hit_dice + growth.bonus_hit_dice)
-                        .find(|hd| !base.skill_allocations.contains_key(hd))
-                    {
-                        begin(out, id, d.class_play.revision, "animal_companion_skills");
-                        out.push_str(&format!("<input type=hidden name=hit_dice value={hd}><p>Allocate skill points gained at total HD {hd}.</p><label>Purchases, one Skill=points per line<textarea name=purchases></textarea></label><button>Record skill-point purchases</button></form>"));
-                    }
-                    out.push_str(&format!(
-                        "<p>Acquired feats: {}.</p>",
-                        escape(
-                            &base
-                                .feat_acquisitions
-                                .iter()
-                                .map(|(hd, choice)| format!("HD {hd}: {}", choice.feat_id))
-                                .collect::<Vec<_>>()
-                                .join(", ")
-                        )
-                    ));
-                    if let Some(hd) = (base.hit_dice + 1..=base.hit_dice + growth.bonus_hit_dice)
-                        .filter(|hd| hd % 3 == 0)
-                        .find(|hd| !base.feat_acquisitions.contains_key(hd))
-                    {
-                        begin(out, id, d.class_play.revision, "animal_companion_feat");
-                        out.push_str(&format!("<input type=hidden name=hit_dice value={hd}><p>Select the feat acquired at total HD {hd}.</p>"));
-                        input(out, "Feat name or key", "feat", "", "text");
-                        out.push_str("<button>Record acquired companion feat</button></form>");
-                    }
-                }
-                match e.animal_companion_statistics(d, selection) {
-                    Ok(Some(stats)) => {
-                        out.push_str(&format!("<p>Before unassigned advancement choices: HD {}, HP {}, BAB {}, Fort {}, Ref {}, Will {}, natural armor {}. Additional skill points {} ({} unallocated), feat slots {} ({} unassigned), unassigned ability increases {}.</p>",
-                            stats.total_hit_dice,stats.hit_points,stats.base_attack_bonus,stats.fortitude,stats.reflex,stats.will,stats.natural_armor,stats.additional_skill_points,stats.unallocated_skill_points,stats.additional_feat_slots,stats.unassigned_feat_slots,stats.unassigned_ability_increases));
-                        let ranks = stats
-                            .skill_ranks_half
-                            .iter()
-                            .map(|(name, half)| {
-                                format!("{name} {}.{}", half / 2, if half % 2 == 0 { 0 } else { 5 })
-                            })
-                            .collect::<Vec<_>>()
-                            .join(", ");
-                        out.push_str(&format!("<p>Skill ranks: {}.</p>", escape(&ranks)));
-                    }
-                    Ok(None) => {}
-                    Err(error) => out.push_str(&format!("<p>{}</p>", escape(&error))),
-                }
-                out.push_str("</details>");
-                begin(
-                    out,
-                    id,
-                    d.class_play.revision,
-                    "animal_companion_synchronize",
-                );
-                out.push_str("<p>Replace the bound actor's base statistics with derived companion growth. Existing damage, temporary HP and afflictions are retained.</p><button>Synchronize companion scene statistics</button></form>");
-                begin(out, id, d.class_play.revision, "animal_companion_trick");
-                trick_select(out);
-                checked(
-                    out,
-                    "Companion has scent (required for Track)",
-                    "scent",
-                    false,
-                );
-                out.push_str("<button>Add permanent bonus trick</button></form>");
-                begin(out, id, d.class_play.revision, "animal_companion_handle");
-                trick_select(out);
-                input(out, "Handle Animal d20", "roll", "", "number");
-                for (label, key) in [
-                    ("Push rather than handle", "push"),
-                    ("This trick is known from ordinary training", "trained"),
-                    ("Companion receives the command", "received"),
-                    ("Companion is physically capable of this task", "capable"),
-                    (
-                        "Companion has unrecorded injury or nonlethal damage",
-                        "injured",
-                    ),
-                ] {
-                    checked(out, label, key, false);
-                }
-                out.push_str("<button>Command animal companion</button></form>");
-                if let Some(actor) = selection.actor_id.as_deref() {
-                    begin(
-                        out,
-                        id,
-                        d.class_play.revision,
-                        "animal_companion_enchantment_save",
-                    );
-                    out.push_str(&format!(
-                        "<input type=hidden name=companion_target value=\"{}\">",
-                        escape(actor)
-                    ));
-                    input(out, "Nonspell enchantment Will save DC", "dc", "", "number");
-                    input(out, "Companion save d20", "roll", "", "number");
-                    out.push_str("<button>Resolve companion enchantment save</button></form>");
-                }
-            }
-        }
-        if let Some(ceremony) = &d.class_play.companions.companion_ceremony {
-            out.push_str(&format!(
-                "<p>Prayer for {} began at second {}. Earliest completion: {}.</p>",
-                escape(&ceremony.selection.species),
-                ceremony.started,
-                ceremony.completes_at
-            ));
-            begin(
-                out,
-                id,
-                d.class_play.revision,
-                "animal_companion_ceremony_complete",
-            );
-            checked(
-                out,
-                "Prayer has continued uninterrupted for the entire ceremony",
-                "uninterrupted",
-                false,
-            );
-            out.push_str("<button>Complete companion ceremony</button></form>");
-            begin(
-                out,
-                id,
-                d.class_play.revision,
-                "animal_companion_ceremony_interrupt",
-            );
-            out.push_str("<button>Record interruption of prayer</button></form>");
-        }
-        begin(out, id, d.class_play.revision, "animal_companion_configure");
-        out.push_str("<label>Species<select name=species>");
-        for (name, _, _, _) in pcgen_engine::animal_companion::CORE_ANIMAL_COMPANIONS {
-            out.push_str(&format!(
-                "<option{}>{}</option>",
-                if d.animal_companion
-                    .as_ref()
-                    .is_some_and(|selection| selection.species == *name)
+                if let Some(reason) = d
+                    .class_play
+                    .companions
+                    .companion_shared_end_reasons
+                    .get(casting)
                 {
-                    " selected"
-                } else {
-                    ""
-                },
-                escape(name)
-            ));
-        }
-        out.push_str("</select></label>");
-        input(
-            out,
-            "Creature race key (optional)",
-            "companion_race",
-            d.animal_companion
-                .as_ref()
-                .and_then(|selection| selection.race_id.as_deref())
-                .unwrap_or(""),
-            "text",
-        );
-        input(
-            out,
-            "Companion scene actor ID (optional)",
-            "companion_actor",
-            d.animal_companion
-                .as_ref()
-                .and_then(|selection| selection.actor_id.as_deref())
-                .unwrap_or(""),
-            "text",
-        );
-        checked(
-            out,
-            "Campaign is wholly or partly aquatic",
-            "aquatic_campaign",
-            d.animal_companion
-                .as_ref()
-                .is_some_and(|selection| selection.aquatic_campaign),
-        );
-        out.push_str("<button name=companion_mode value=configure>Save existing companion configuration</button><button name=companion_mode value=ceremony>Release old companion and begin replacement prayer</button></form></details>");
-    }
-    if d.level_in_class("Druid") >= 13 {
-        out.push_str("<details><summary>A Thousand Faces</summary><p>Minor physical alteration of the body in natural form. Possessions and voice do not change. Changing or voluntarily restoring appearance spends a standard action on the tracked actual own turn; automatic expiration spends no action.</p>");
-        if let Some(effect) = &d.class_play.divine.thousand_faces {
-            out.push_str(&format!(
-                "<p>{} — expires at encounter second {}.</p>",
-                escape(&effect.appearance.description),
-                effect.expires
-            ));
-            begin(out, id, d.class_play.revision, "thousand_faces_end");
-            out.push_str("<button>Restore natural appearance</button></form>");
-        }
-        begin(out, id, d.class_play.revision, "thousand_faces_change");
-        input(out, "Body appearance description", "appearance", "", "text");
-        input(
-            out,
-            "Height change in inches (-12 to 12)",
-            "height_change",
-            "0",
-            "number",
-        );
-        checked(
-            out,
-            "The body's general type remains the same",
-            "same_body_type",
-            false,
-        );
-        checked(
-            out,
-            "Using this appearance to create a disguise",
-            "disguise",
-            false,
-        );
-        out.push_str("<button>Change body appearance</button></form></details>");
-    }
-    if d.level_in_class("Druid") < 5 {
-        return;
-    }
-    out.push_str("<details><summary>Wild Shape</summary><p>Assuming a form, changing forms and voluntarily returning to natural form each spend a standard action without provoking. Automatic expiration or death reversion spends no action. A new transformation also spends its own daily-pool use.</p>");
-    if let Some(shape) = &d.class_play.divine.wild_shape {
-        out.push_str(&format!(
-            "<p>Current form: {}. Expires at encounter second {}.</p>",
-            escape(&shape.form.name),
-            shape.expires
-        ));
-        begin(out, id, d.class_play.revision, "wild_shape_end");
-        out.push_str("<button>Return to natural form</button></form>");
-        if !shape.form.natural_attacks.is_empty() {
-            begin(out, id, d.class_play.revision, "wild_shape_attacks");
-            checked(
-                out,
-                "Use a full attack (otherwise exactly one attack)",
-                "full_attack",
-                false,
-            );
-            for (index, attack) in shape.form.natural_attacks.iter().enumerate() {
-                for ordinal in 0..attack.count {
-                    let prefix = format!("attack_{index}_{ordinal}");
-                    out.push_str(&format!(
-                        "<fieldset><legend>{} {}</legend>",
-                        escape(&attack.name),
-                        ordinal + 1
-                    ));
-                    for (label, key) in [
-                        ("Target ID (blank to skip)", "target"),
-                        ("Attack d20", "roll"),
-                        ("Damage dice total", "damage"),
-                        ("Confirmation d20", "confirm"),
-                        ("Full critical dice total", "critical"),
-                        ("Target massive-damage save d20", "massive"),
-                    ] {
-                        input(
-                            out,
-                            label,
-                            &format!("{prefix}_{key}"),
+                    ui.p(reason);
+                }
+                if !link.ended {
+                    ui.form(
+                        FormSpec::new(
+                            "companion_shared_end",
+                            "Record this recipient delivery ended",
+                        )
+                        .hidden("casting", casting)
+                        .text(
+                            "Adjudicated ending event/source",
+                            "source",
                             "",
-                            if key == "target" { "text" } else { "number" },
-                        );
-                    }
-                    out.push_str("</fieldset>");
+                        ),
+                    );
                 }
             }
-            out.push_str("<button>Resolve natural attacks</button></form>");
-        }
+        });
     }
-    begin(out, id, d.class_play.revision, "wild_shape_start");
-    input(out, "Creature form name", "name", "", "text");
-    input(
-        out,
-        "Creature source (book/page or URL)",
-        "source",
-        "",
-        "text",
-    );
-    input(out, "Creature Hit Dice", "hit_dice", "", "number");
-    input(
-        out,
-        "Form natural armor bonus",
-        "natural_armor",
-        "0",
-        "number",
-    );
-    input(out, "Form natural reach in feet", "reach", "5", "number");
-    for (label, key) in [
-        ("Walk speed in feet (0 if immobile)", "walk"),
-        ("Fly speed in feet (optional)", "fly"),
-        ("Swim speed in feet (optional)", "swim"),
-        ("Climb speed in feet (optional)", "climb"),
-        ("Burrow speed in feet (optional)", "burrow"),
-    ] {
-        input(out, label, key, "", "number");
+    let druid = d.level_in_class("Druid");
+    if druid > 0 {
+        render_druid_standing_and_taboo(&mut ui, d);
     }
-    out.push_str("<label>Flight maneuverability<select name=maneuverability><option value=''>No flight</option><option value=clumsy>Clumsy</option><option value=poor>Poor</option><option value=average>Average</option><option value=good>Good</option><option value=perfect>Perfect</option></select></label>");
-    checked(
-        out,
-        "Form can speak intelligibly (animal forms cannot)",
-        "speech",
-        false,
-    );
-    checked(out, "Form has humanlike hands", "hands", false);
-    checked(out, "Form has the aquatic subtype", "aquatic", false);
-    checked(
-        out,
-        "Form can physically use a spell-trigger device",
-        "trigger_items",
-        false,
-    );
-    for (label, key) in [
-        ("Form Strength", "strength"),
-        ("Form Dexterity", "dexterity"),
-        ("Form Constitution", "constitution"),
-    ] {
-        input(out, label, key, "", "number");
+    if druid >= 1 || d.level_in_class("Ranger") >= 4 {
+        render_animal_companion(&mut ui, d, e);
     }
-    out.push_str("<label>Form kind<select name=kind><option value=animal>Animal</option><option value=plant>Plant creature</option><option value=air_elemental>Air elemental</option><option value=earth_elemental>Earth elemental</option><option value=fire_elemental>Fire elemental</option><option value=water_elemental>Water elemental</option></select></label><label>Size<select name=size><option value=tiny>Tiny</option><option value=small>Small</option><option value=medium selected>Medium</option><option value=large>Large</option><option value=huge>Huge</option></select></label>");
-    checked(out, "Familiar with this creature form", "familiar", false);
-    checked(out, "Creature has a template", "templated", false);
-    for index in 0..4 {
-        out.push_str(&format!(
-            "<fieldset><legend>Natural attack profile {}</legend>",
-            index + 1
-        ));
-        input(
-            out,
-            "Attack name (blank if absent)",
-            &format!("natural_{index}_name"),
-            "",
-            "text",
-        );
-        checked(
-            out,
-            "Primary natural weapon",
-            &format!("natural_{index}_primary"),
-            false,
-        );
-        for (label, key, default) in [
-            ("Number of attacks", "count", "1"),
-            ("Damage dice count", "dice", "1"),
-            ("Die sides", "sides", "6"),
-            ("Critical threat range width (1 means 20)", "range", "1"),
-            ("Critical multiplier", "multiplier", "2"),
-        ] {
-            input(
-                out,
-                label,
-                &format!("natural_{index}_{key}"),
-                default,
-                "number",
+    if druid >= 13 {
+        render_thousand_faces(&mut ui, d);
+    }
+    if druid >= 5 {
+        render_wild_shape(&mut ui, d);
+    }
+}
+
+fn render_druid_standing_and_taboo(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.details("Druid standing", |ui| {
+        if let Some(fall) = &d.class_play.divine.druid_fall {
+            ui.p(format!(
+                "Recorded loss: {:?}; {}",
+                fall.reason, fall.source_note
+            ));
+            ui.form_defs(
+                "druid_atonement",
+                "Record completed atonement",
+                &[
+                    F::Text("Completed atonement source and resolution", "note"),
+                    F::Check("Appropriate atonement has been completed", "completed"),
+                ],
+            );
+        } else {
+            ui.form_defs(
+                "druid_fall",
+                "Record loss of Druid abilities",
+                &[
+                    F::Sel("Adjudicated cause", "reason", DRUID_FALL_REASONS),
+                    F::Text("Source and adjudication note", "note"),
+                ],
             );
         }
-        for (label, key) in [
-            ("Bludgeoning", "bludgeoning"),
-            ("Piercing", "piercing"),
-            ("Slashing", "slashing"),
-        ] {
-            checked(out, label, &format!("natural_{index}_{key}"), false);
-        }
-        out.push_str("</fieldset>");
-    }
-    out.push_str("<button>Record Wild Shape use</button></form></details>");
+    });
+    ui.details_intro(
+        "Druid prohibited armor and shield use",
+        "Record an already resolved equipment event. Material, wooden/ironwood exceptions and actual donning/removal actions are scene facts. Stop recording prohibited use only after all offending armor and shields are removed; a 24-hour power lockout then remains.",
+        |ui| {
+            let ongoing = d.class_play.divine.druid_prohibited_equipment_worn
+                || d.class_play.divine.druid_equipment_uses.values().any(|i| i.prohibited());
+            ui.p(format!(
+                "Prohibited use ongoing: {ongoing}. Recorded lockout end: {:?}; current encounter second {}.",
+                d.class_play.divine.druid_equipment_lockout_until, d.class_play.scene.encounter.seconds
+            ));
+            ui.form_defs("druid_equipment_violation", "Record aggregate equipment transition", &[
+                F::CheckVal(
+                    "Independent aggregate violation is ongoing (does not clear per-item evidence)",
+                    "prohibited_worn",
+                    d.class_play.divine.druid_prohibited_equipment_worn,
+                ),
+            ]);
+            ui.p("Independent per-item evidence:");
+            StatusList::from_items(d.class_play.divine.druid_equipment_uses.iter().map(|(item, ev)| {
+                format!("{item}: {:?}, {:?}, in use {}, prohibited {}. Source: {}", ev.kind, ev.material, ev.in_use, ev.prohibited(), ev.source)
+            }))
+            .render_list(ui.out);
+            ui.form(
+                FormSpec::new("druid_equipment_use", "Record item evidence")
+                    .defs(&[
+                        F::Text("Stable item identity (reuse to update/remove from use)", "druid_item"),
+                        F::Text("Source for actual material and use", "druid_item_source"),
+                        F::Sel("Kind", "druid_item_kind", ITEM_KINDS),
+                        F::Sel("Actual material", "druid_item_material", ITEM_MATERIALS),
+                        F::Check("Actually wearing this armor or carrying this shield in use", "druid_item_in_use"),
+                    ])
+                    .footer("Wood classification covers only the Druid material taboo; it does not grant armor/shield proficiency. Expiry of ironwood or another material change requires updated evidence."),
+            );
+        },
+    );
 }
+
+fn render_animal_companion(ui: &mut FormCtx, d: &CharacterDraft, e: &Engine) {
+    ui.details_intro(
+        "Animal companion configuration",
+        "Record the character's current companion. Replacing a companion during play requires its own ceremony.",
+        |ui| {
+            if let Some(sel) = &d.animal_companion {
+                ui.p(format!(
+                    "{} companion record: {}.",
+                    if d.class_play.companions.animal_companion_retired { "Retired" } else { "Current" },
+                    sel.species
+                ));
+                ui.p(format!("Chosen bonus tricks: {:?}.", sel.bonus_tricks));
+                if !d.class_play.companions.animal_companion_retired {
+                    render_companion_growth(ui, d, e, sel);
+                    ui.form(
+                        FormSpec::new("animal_companion_synchronize", "Synchronize companion scene statistics")
+                            .note("Replace the bound actor's base statistics with derived companion growth. Existing damage, temporary HP and afflictions are retained."),
+                    );
+                    ui.form_defs("animal_companion_trick", "Add permanent bonus trick", &[
+                        F::Sel("Trick", "trick", pcgen_core::druid::COMPANION_TRICKS),
+                        F::Check("Companion has scent (required for Track)", "scent"),
+                    ]);
+                    ui.form_defs("animal_companion_handle", "Command animal companion", &[
+                        F::Sel("Trick", "trick", pcgen_core::druid::COMPANION_TRICKS),
+                        F::Num("Handle Animal d20", "roll"),
+                        F::Check("Push rather than handle", "push"),
+                        F::Check("This trick is known from ordinary training", "trained"),
+                        F::Check("Companion receives the command", "received"),
+                        F::Check("Companion is physically capable of this task", "capable"),
+                        F::Check("Companion has unrecorded injury or nonlethal damage", "injured"),
+                    ]);
+                    if let Some(actor) = sel.actor_id.as_deref() {
+                        ui.form(
+                            FormSpec::new("animal_companion_enchantment_save", "Resolve companion enchantment save")
+                                .hidden("companion_target", actor)
+                                .defs(&[F::Num("Nonspell enchantment Will save DC", "dc"), F::Num("Companion save d20", "roll")]),
+                        );
+                    }
+                }
+            }
+            if let Some(c) = &d.class_play.companions.companion_ceremony {
+                ui.p(format!("Prayer for {} began at second {}. Earliest completion: {}.", c.selection.species, c.started, c.completes_at));
+                ui.form_defs("animal_companion_ceremony_complete", "Complete companion ceremony", &[
+                    F::Check("Prayer has continued uninterrupted for the entire ceremony", "uninterrupted"),
+                ]);
+                ui.action("animal_companion_ceremony_interrupt", "Record interruption of prayer");
+            }
+            let species = pcgen_engine::animal_companion::CORE_ANIMAL_COMPANIONS.iter().map(|(n, _, _, _)| *n);
+            let sel = d.animal_companion.as_ref();
+            ui.form(
+                FormSpec::with_submits(
+                    "animal_companion_configure",
+                    vec![
+                        SubmitSpec::named("companion_mode", "configure", "Save existing companion configuration"),
+                        SubmitSpec::named("companion_mode", "ceremony", "Release old companion and begin replacement prayer"),
+                    ],
+                )
+                .select_values("Species", "species", species, sel.map(|s| s.species.as_str()))
+                .defs(&[
+                    F::TextVal("Creature race key (optional)", "companion_race", sel.and_then(|s| s.race_id.as_deref()).unwrap_or("")),
+                    F::TextVal("Companion scene actor ID (optional)", "companion_actor", sel.and_then(|s| s.actor_id.as_deref()).unwrap_or("")),
+                    F::CheckVal("Campaign is wholly or partly aquatic", "aquatic_campaign", sel.is_some_and(|s| s.aquatic_campaign)),
+                ]),
+            );
+        },
+    );
+}
+
+fn render_companion_growth(
+    ui: &mut FormCtx,
+    d: &CharacterDraft,
+    e: &Engine,
+    selection: &pcgen_core::druid::AnimalCompanionSelection,
+) {
+    let base = selection.base_profile.as_ref();
+    let rolls = base
+        .map(|p| {
+            p.bonus_hit_die_rolls
+                .iter()
+                .map(|r| r.to_string())
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .unwrap_or_default();
+    let ranks = base
+        .map(|p| {
+            p.base_skill_ranks_half
+                .iter()
+                .map(|(n, h)| format!("{n}={}.{}", h / 2, if h % 2 == 0 { 0 } else { 5 }))
+                .collect::<Vec<_>>()
+                .join("\n")
+        })
+        .unwrap_or_default();
+    let feats = base.map(|p| p.base_feats.join("\n")).unwrap_or_default();
+    let skills = base.map(|p| p.class_skills.join("\n")).unwrap_or_default();
+    ui.details_intro(
+        "Companion base creature and bonus Hit Dice",
+        "Enter the ordinary creature's statistics before companion adjustments.",
+        |ui| {
+            ui.form(
+                FormSpec::new("animal_companion_base_profile", "Save base profile and derive growth")
+                    .text("Creature source (book/page or URL)", "base_source", base.map(|p| p.source.as_str()).unwrap_or(""))
+                    .for_each(
+                        [
+                            ("Base Hit Dice", "base_hd", base.map(|p| p.hit_dice.to_string())),
+                            ("Base hit points", "base_hp", base.map(|p| p.hit_points.to_string())),
+                            ("Base attack bonus", "base_bab", base.map(|p| p.base_attack_bonus.to_string())),
+                            ("Base Fortitude total", "base_fortitude", base.map(|p| p.fortitude.to_string())),
+                            ("Base Reflex total", "base_reflex", base.map(|p| p.reflex.to_string())),
+                            ("Base Will total", "base_will", base.map(|p| p.will.to_string())),
+                            ("Base natural armor", "base_natural_armor", base.map(|p| p.natural_armor.to_string())),
+                            ("Base normal AC", "base_ac", base.and_then(|p| p.armor_class).map(|v| v.to_string())),
+                            ("Base touch AC", "base_touch_ac", base.and_then(|p| p.touch_armor_class).map(|v| v.to_string())),
+                        ],
+                        |f, (l, k, v)| f.number(l, k, v.unwrap_or_default()),
+                    )
+                    .for_each(ABILITIES, |f, s| {
+                        let v = base.and_then(|p| p.scores.get(s)).map(|v| v.to_string()).unwrap_or_default();
+                        f.number(format!("Base {s}"), format!("base_{s}"), v)
+                    })
+                    .defs(&[
+                        F::TextVal("Individual bonus d8 rolls, separated by spaces", "bonus_d8", &rolls),
+                        F::AreaVal("Base creature feats, one name per line", "base_feats", &feats),
+                        F::AreaVal("Creature class skills, one name per line", "base_class_skills", &skills),
+                        F::AreaVal("Base skill ranks, one Skill=rank per line (half ranks allowed)", "base_skill_ranks", &ranks),
+                    ]),
+            );
+            if let (Some(base), Ok(growth)) = (base, e.animal_companion_growth(d, selection)) {
+                ui.p(format!("Acquired ability increases: {:?}.", base.ability_increases));
+                let range = base.hit_dice + 1..=base.hit_dice + growth.bonus_hit_dice;
+                for hd in range.clone().filter(|hd| hd % 4 == 0 && !base.ability_increases.contains_key(hd)) {
+                    ui.form(
+                        FormSpec::new("animal_companion_ability_increase", "Record acquired +1 ability increase")
+                            .hidden("hit_dice", hd.to_string())
+                            .select_values(format!("Ability increase at total HD {hd}"), "ability", ABILITIES, None),
+                    );
+                }
+                if let Some(hd) = range.clone().find(|hd| !base.skill_allocations.contains_key(hd)) {
+                    ui.form(
+                        FormSpec::new("animal_companion_skills", "Record skill-point purchases")
+                            .hidden("hit_dice", hd.to_string())
+                            .note(format!("Allocate skill points gained at total HD {hd}."))
+                            .defs(&[F::Area("Purchases, one Skill=points per line", "purchases")]),
+                    );
+                }
+                let feat_str = base
+                    .feat_acquisitions
+                    .iter()
+                    .map(|(hd, c)| format!("HD {hd}: {}", c.feat_id))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                ui.p(format!("Acquired feats: {feat_str}."));
+                if let Some(hd) = range.filter(|hd| hd % 3 == 0).find(|hd| !base.feat_acquisitions.contains_key(hd)) {
+                    ui.form(
+                        FormSpec::new("animal_companion_feat", "Record acquired companion feat")
+                            .hidden("hit_dice", hd.to_string())
+                            .note(format!("Select the feat acquired at total HD {hd}."))
+                            .text("Feat name or key", "feat", ""),
+                    );
+                }
+            }
+            match e.animal_companion_statistics(d, selection) {
+                Ok(Some(st)) => {
+                    ui.p(format!(
+                        "Before unassigned advancement choices: HD {}, HP {}, BAB {}, Fort {}, Ref {}, Will {}, natural armor {}. Additional skill points {} ({} unallocated), feat slots {} ({} unassigned), unassigned ability increases {}.",
+                        st.total_hit_dice, st.hit_points, st.base_attack_bonus, st.fortitude, st.reflex, st.will, st.natural_armor, st.additional_skill_points, st.unallocated_skill_points, st.additional_feat_slots, st.unassigned_feat_slots, st.unassigned_ability_increases
+                    ));
+                    let skill_ranks = st
+                        .skill_ranks_half
+                        .iter()
+                        .map(|(n, h)| format!("{n} {}.{}", h / 2, if h % 2 == 0 { 0 } else { 5 }))
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    ui.p(format!("Skill ranks: {skill_ranks}."));
+                }
+                Ok(None) => {}
+                Err(error) => ui.p(&error),
+            }
+        },
+    );
+}
+
+fn render_thousand_faces(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.details_intro(
+        "A Thousand Faces",
+        "Minor physical alteration of the body in natural form. Possessions and voice do not change. Changing or voluntarily restoring appearance spends a standard action on the tracked actual own turn; automatic expiration spends no action.",
+        |ui| {
+            if let Some(fx) = &d.class_play.divine.thousand_faces {
+                ui.p(format!("{} — expires at encounter second {}.", fx.appearance.description, fx.expires));
+                ui.action("thousand_faces_end", "Restore natural appearance");
+            }
+            ui.form_defs("thousand_faces_change", "Change body appearance", &[
+                F::Text("Body appearance description", "appearance"),
+                F::NumVal("Height change in inches (-12 to 12)", "height_change", "0"),
+                F::Check("The body's general type remains the same", "same_body_type"),
+                F::Check("Using this appearance to create a disguise", "disguise"),
+            ]);
+        },
+    );
+}
+
+fn render_wild_shape(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.details_intro(
+        "Wild Shape",
+        "Assuming a form, changing forms and voluntarily returning to natural form each spend a standard action without provoking. Automatic expiration or death reversion spends no action. A new transformation also spends its own daily-pool use.",
+        |ui| {
+            if let Some(shape) = &d.class_play.divine.wild_shape {
+                ui.p(format!("Current form: {}. Expires at encounter second {}.", shape.form.name, shape.expires));
+                ui.action("wild_shape_end", "Return to natural form");
+                if !shape.form.natural_attacks.is_empty() {
+                    let slots: Vec<_> = shape
+                        .form
+                        .natural_attacks
+                        .iter()
+                        .enumerate()
+                        .flat_map(|(i, atk)| (0..atk.count).map(move |ord| (i, ord, atk.name.as_str())))
+                        .collect();
+                    ui.form(
+                        FormSpec::new("wild_shape_attacks", "Resolve natural attacks")
+                            .check("Use a full attack (otherwise exactly one attack)", "full_attack")
+                            .for_each(slots, |f, (i, ord, name)| {
+                                f.fieldset(format!("{name} {}", ord + 1), |g| {
+                                    g.prefixed(&format!("attack_{i}_{ord}_"), &[
+                                        F::Text("Target ID (blank to skip)", "target"),
+                                        F::Num("Attack d20", "roll"),
+                                        F::Num("Damage dice total", "damage"),
+                                        F::Num("Confirmation d20", "confirm"),
+                                        F::Num("Full critical dice total", "critical"),
+                                        F::Num("Target massive-damage save d20", "massive"),
+                                    ])
+                                })
+                            }),
+                    );
+                }
+            }
+            ui.form(
+                FormSpec::new("wild_shape_start", "Record Wild Shape use")
+                    .defs(&[
+                        F::Text("Creature form name", "name"),
+                        F::Text("Creature source (book/page or URL)", "source"),
+                        F::Num("Creature Hit Dice", "hit_dice"),
+                        F::NumVal("Form natural armor bonus", "natural_armor", "0"),
+                        F::NumVal("Form natural reach in feet", "reach", "5"),
+                        F::Num("Walk speed in feet (0 if immobile)", "walk"),
+                        F::Num("Fly speed in feet (optional)", "fly"),
+                        F::Num("Swim speed in feet (optional)", "swim"),
+                        F::Num("Climb speed in feet (optional)", "climb"),
+                        F::Num("Burrow speed in feet (optional)", "burrow"),
+                        F::Sel("Flight maneuverability", "maneuverability", MANEUVERABILITY),
+                        F::Check("Form can speak intelligibly (animal forms cannot)", "speech"),
+                        F::Check("Form has humanlike hands", "hands"),
+                        F::Check("Form has the aquatic subtype", "aquatic"),
+                        F::Check("Form can physically use a spell-trigger device", "trigger_items"),
+                        F::Num("Form Strength", "strength"),
+                        F::Num("Form Dexterity", "dexterity"),
+                        F::Num("Form Constitution", "constitution"),
+                        F::Sel("Form kind", "kind", SHAPE_KINDS),
+                        F::SelAt("Size", "size", SHAPE_SIZES, Some("medium")),
+                        F::Check("Familiar with this creature form", "familiar"),
+                        F::Check("Creature has a template", "templated"),
+                    ])
+                    .for_each(0..4, |f, i| {
+                        f.fieldset(format!("Natural attack profile {}", i + 1), |g| {
+                            g.prefixed(&format!("natural_{i}_"), &[
+                                F::Text("Attack name (blank if absent)", "name"),
+                                F::Check("Primary natural weapon", "primary"),
+                                F::NumVal("Number of attacks", "count", "1"),
+                                F::NumVal("Damage dice count", "dice", "1"),
+                                F::NumVal("Die sides", "sides", "6"),
+                                F::NumVal("Critical threat range width (1 means 20)", "range", "1"),
+                                F::NumVal("Critical multiplier", "multiplier", "2"),
+                                F::Check("Bludgeoning", "bludgeoning"),
+                                F::Check("Piercing", "piercing"),
+                                F::Check("Slashing", "slashing"),
+                            ])
+                        })
+                    }),
+            );
+        },
+    );
+}
+
 pub(super) fn configure_base(
     e: &Engine,
     d: &CharacterDraft,
@@ -748,6 +558,7 @@ pub(super) fn configure_base(
         },
     )
 }
+
 pub(super) fn execute(
     e: &Engine,
     d: &CharacterDraft,

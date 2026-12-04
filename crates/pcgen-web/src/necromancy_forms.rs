@@ -1,47 +1,47 @@
 //! Static, typed forms for persistent necromantic state.
 use super::{
-    forms::{begin, checked, input, number, value},
-    ui::escape,
+    form_spec::{
+        DetailsSpec, FieldBuilder, FieldDef as F, FieldGroup, FieldSpec, FormCtx, FormSpec,
+        SelectOption, ABILITIES,
+    },
+    forms::{number, value},
 };
 use pcgen_core::necromancy::*;
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
-use std::{collections::BTreeMap, fmt::Write};
-fn hidden(out: &mut String, name: &str, v: &str) {
-    let _ = write!(
-        out,
-        "<input type=hidden name=\"{}\" value=\"{}\">",
-        escape(name),
-        escape(v)
-    );
+use std::collections::BTreeMap;
+
+fn disease_roll_fields(rule: &DiseaseRule) -> Vec<FieldSpec> {
+    FieldGroup::new()
+        .number("Fortitude d20", "affliction_save", "")
+        .when(rule.blindness || rule.drain, |g| {
+            g.number(
+                "Secondary Fortitude d20 (blindness or permanent drain)",
+                "secondary_save",
+                "",
+            )
+        })
+        .for_each(rule.damage.keys(), |g, key| {
+            g.number(
+                format!("{key} disease damage roll (only when required)"),
+                format!("damage_{key}"),
+                "",
+            )
+        })
+        .fields
 }
-fn rolls(out: &mut String, rule: &DiseaseRule) {
-    input(out, "Fortitude d20", "affliction_save", "", "number");
-    if rule.blindness || rule.drain {
-        input(
-            out,
-            "Secondary Fortitude d20 (blindness or permanent drain)",
-            "secondary_save",
-            "",
-            "number",
-        );
-    }
-    for key in rule.damage.keys() {
-        input(
-            out,
-            &format!("{key} disease damage roll (only when required)"),
-            &format!("damage_{key}"),
-            "",
-            "number",
-        );
-    }
-}
+
 pub(super) fn touch_inputs(out: &mut String, d: &CharacterDraft) {
     if let Some(armed) = &d.class_play.divine.necromancy.armed_disease {
-        out.push_str("<details open><summary>Armed disease touch rolls</summary>");
-        rolls(out, &armed.rule);
-        out.push_str("</details>");
+        DetailsSpec::new("Armed disease touch rolls")
+            .open(true)
+            .render(out, |out| {
+                for field in disease_roll_fields(&armed.rule) {
+                    field.render(out);
+                }
+            });
     }
 }
+
 pub(super) fn parse_rolls(f: &BTreeMap<String, String>) -> Result<AfflictionRolls, String> {
     fn optional(f: &BTreeMap<String, String>, k: &str) -> Result<Option<u32>, String> {
         f.get(k)
@@ -61,231 +61,193 @@ pub(super) fn parse_rolls(f: &BTreeMap<String, String>) -> Result<AfflictionRoll
     }
     Ok(r)
 }
+
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine) {
-    out.push_str("<section id=necromancy><h2>Afflictions &amp; undead allegiance</h2><p>Persistent state survives encounter end. Advance the ability clock before daily checks. Saves and damage rolls commit together.</p>");
-    if d.class_play.divine.necromancy.lich {
-        out.push_str("<p><strong>Lich transformation applied.</strong> Undead type; no Constitution; d12 Hit Dice; free phylactery. Undead body immunities are included in the character snapshot.</p>");
-    }
+    let mut ui = FormCtx::new(out, id, d.class_play.revision);
+    ui.section(
+        "necromancy",
+        "Afflictions & undead allegiance",
+        "Persistent state survives encounter end. Advance the ability clock before daily checks. Saves and damage rolls commit together.",
+        |ui| {
+            if d.class_play.divine.necromancy.lich {
+                ui.out.push_str("<p><strong>Lich transformation applied.</strong> Undead type; no Constitution; d12 Hit Dice; free phylactery. Undead body immunities are included in the character snapshot.</p>");
+            }
+            render_actor_afflictions(ui, d);
+            render_dread_and_spells(ui, d, e);
+            render_cases_and_turning(ui, d, e);
+        },
+    );
+}
+
+fn render_actor_afflictions(ui: &mut FormCtx, d: &CharacterDraft) {
     for target in d.class_play.scene.actors.keys() {
-        let _ = write!(
-            out,
-            "<details><summary>{}: affliction facts</summary>",
-            escape(target)
-        );
-        begin(
-            out,
-            id,
-            d.class_play.revision,
-            if d.class_play
-                .divine
-                .necromancy
-                .actors
-                .get(target)
-                .is_some_and(|a| a.needs_level_rebuild)
-            {
-                "necro_rebuild"
-            } else {
-                "necro_facts"
-            },
-        );
-        hidden(out, "target", target);
         let a = d.class_play.divine.necromancy.actors.get(target);
-        if a.is_some_and(|a| a.needs_level_rebuild) {
-            out.push_str("<p class=error>Unavailable: permanent level loss requires rebuilt class-dependent facts.</p>");
-        }
-        for key in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
-            let v = a
-                .and_then(|a| a.scores.get(key))
-                .or_else(|| (target == "self").then(|| d.stats.get(key)).flatten())
-                .map(|n| n.to_string())
-                .unwrap_or_default();
-            input(out, &format!("Baseline {key}"), key, &v, "number");
-        }
-        checked(
-            out,
-            "Disease immunity",
-            "immune_disease",
-            a.is_some_and(|a| a.immune_disease),
-        );
-        checked(
-            out,
-            "Energy drain immunity",
-            "immune_drain",
-            a.is_some_and(|a| a.immune_drain),
-        );
-        input(
-            out,
-            "Turn resistance",
-            "turn_resistance",
-            &a.map(|a| a.turn_resistance.to_string())
-                .unwrap_or_else(|| "0".into()),
-            "number",
-        );
-        if a.is_some_and(|a| a.needs_level_rebuild) {
-            for (label, key) in [
-                ("Post-loss Hit Dice", "hit_dice"),
-                ("Touch AC", "touch_ac"),
-                ("Intelligence", "intelligence"),
-                ("Sense Motive", "sense_motive"),
-                ("Base attack bonus", "bab"),
-                ("Fortitude total", "fort"),
-                ("Reflex total", "reflex"),
-                ("Will total", "will"),
-                ("Spell resistance", "sr"),
-            ] {
-                input(out, label, key, "", "number");
+        let rebuild = a.is_some_and(|a| a.needs_level_rebuild);
+        ui.details(format!("{target}: affliction facts"), |ui| {
+            ui.form(
+                FormSpec::new(
+                    if rebuild {
+                        "necro_rebuild"
+                    } else {
+                        "necro_facts"
+                    },
+                    "Save affliction facts",
+                )
+                .hidden("target", target)
+                .when(rebuild, |f| {
+                    f.error_note(
+                        "Unavailable: permanent level loss requires rebuilt class-dependent facts.",
+                    )
+                })
+                .for_each(ABILITIES, |f, key| {
+                    let v = a
+                        .and_then(|a| a.scores.get(key))
+                        .or_else(|| (target == "self").then(|| d.stats.get(key)).flatten())
+                        .map(|n| n.to_string())
+                        .unwrap_or_default();
+                    f.number(format!("Baseline {key}"), key, v)
+                })
+                .defs(&[
+                    F::CheckVal(
+                        "Disease immunity",
+                        "immune_disease",
+                        a.is_some_and(|a| a.immune_disease),
+                    ),
+                    F::CheckVal(
+                        "Energy drain immunity",
+                        "immune_drain",
+                        a.is_some_and(|a| a.immune_drain),
+                    ),
+                ])
+                .number(
+                    "Turn resistance",
+                    "turn_resistance",
+                    a.map(|a| a.turn_resistance.to_string())
+                        .unwrap_or_else(|| "0".into()),
+                )
+                .when(rebuild, |f| {
+                    f.defs(&[
+                        F::Num("Post-loss Hit Dice", "hit_dice"),
+                        F::Num("Touch AC", "touch_ac"),
+                        F::Num("Intelligence", "intelligence"),
+                        F::Num("Sense Motive", "sense_motive"),
+                        F::Num("Base attack bonus", "bab"),
+                        F::Num("Fortitude total", "fort"),
+                        F::Num("Reflex total", "reflex"),
+                        F::Num("Will total", "will"),
+                        F::Num("Spell resistance", "sr"),
+                        F::Check("Fear immunity", "fear_immune"),
+                    ])
+                }),
+            );
+            if let Some(a) = a {
+                ui.status_items(a.damage.iter().map(|(k, n)| {
+                    format!(
+                        "{target}: {n} {k} damage; {} permanent drain",
+                        a.drain.get(k).copied().unwrap_or(0)
+                    )
+                }));
             }
-            checked(out, "Fear immunity", "fear_immune", false);
-        }
-        out.push_str("<button>Save affliction facts</button></form>");
-        if let Some(a) = a {
-            for (key, n) in &a.damage {
-                let _ = write!(
-                    out,
-                    "<p>{}: {n} {key} damage; {} permanent drain</p>",
-                    escape(target),
-                    a.drain.get(key).copied().unwrap_or(0)
-                );
-            }
-        }
-        begin(out, id, d.class_play.revision, "necro_recover");
-        hidden(out, "target", target);
-        checked(out, "Complete bed rest for this day", "bed_rest", false);
-        out.push_str("<button>Apply one day of ability recovery</button></form></details>");
+            ui.form(
+                FormSpec::new("necro_recover", "Apply one day of ability recovery")
+                    .hidden("target", target)
+                    .check("Complete bed rest for this day", "bed_rest"),
+            );
+        });
     }
+}
+
+fn render_dread_and_spells(ui: &mut FormCtx, d: &CharacterDraft, e: &Engine) {
     if let Ok(features) = e.class_feature_values(d) {
-        if features
-            .iter()
-            .any(|f| f.class_id == "Dread Necromancer" && f.name == "Scabrous Touch")
-        {
-            begin(out, id, d.class_play.revision, "necro_arm_disease");
-            out.push_str("<label>Disease<select name=disease>");
-            // Catalog lives in native rules; display the acquired class's seven contagion choices.
-            for rule in e.necromancy_diseases() {
-                let _ = write!(out, "<option>{}</option>", escape(&rule.name));
-            }
-            out.push_str("</select></label><button>Arm Scabrous Touch (swift)</button></form>");
+        let has = |name: &str| {
+            features
+                .iter()
+                .any(|f| f.class_id == "Dread Necromancer" && f.name == name)
+        };
+        if has("Scabrous Touch") {
+            ui.form(
+                FormSpec::new("necro_arm_disease", "Arm Scabrous Touch (swift)").select_values(
+                    "Disease",
+                    "disease",
+                    e.necromancy_diseases().iter().map(|r| r.name.as_str()),
+                    None,
+                ),
+            );
         }
-        if features
-            .iter()
-            .any(|f| f.class_id == "Dread Necromancer" && f.name == "Enervating Touch")
-        {
-            begin(out, id, d.class_play.revision, "necro_arm_drain");
-            out.push_str("<label>Negative levels<select name=count><option>1</option><option>2</option></select></label><button>Arm Enervating Touch (swift)</button></form>");
+        if has("Enervating Touch") {
+            ui.form(
+                FormSpec::new("necro_arm_drain", "Arm Enervating Touch (swift)").select_values(
+                    "Negative levels",
+                    "count",
+                    ["1", "2"],
+                    None,
+                ),
+            );
         }
-        if features
-            .iter()
-            .any(|f| f.class_id == "Dread Necromancer" && f.name == "Lich Transformation")
-            && !d.class_play.divine.necromancy.lich
-        {
-            begin(out, id, d.class_play.revision, "necro_lich");
-            for (i, _) in d.advancement.iter().flat_map(|f| &f.lanes).enumerate() {
-                input(
-                    out,
-                    &format!("Hit Die {}: d12 reroll", i + 1),
-                    &format!("hp_{i}"),
-                    "",
-                    "number",
-                );
-            }
-            out.push_str("<button>Transform into a lich</button></form>");
+        if has("Lich Transformation") && !d.class_play.divine.necromancy.lich {
+            let hd = d.advancement.iter().map(|f| f.lanes.len()).sum::<usize>();
+            ui.form(
+                FormSpec::new("necro_lich", "Transform into a lich").for_each(0..hd, |f, i| {
+                    f.number(
+                        format!("Hit Die {}: d12 reroll", i + 1),
+                        format!("hp_{i}"),
+                        "",
+                    )
+                }),
+            );
         }
     }
     for spell in ["Animate Dead", "Control Undead"] {
+        let animate = spell == "Animate Dead";
         for class in d.class_levels() {
             if !e
                 .spell_catalog(d, &class.class_id)
-                .is_ok_and(|list| list.iter().any(|x| x.spell == spell && x.known))
+                .is_ok_and(|l| l.iter().any(|x| x.spell == spell && x.known))
             {
                 continue;
             }
-            let _ = write!(
-                out,
-                "<details><summary>{}: cast {}</summary>",
-                escape(&class.class_id),
-                spell
+            let subjects = d
+                .class_play
+                .scene
+                .actors
+                .iter()
+                .enumerate()
+                .filter(|(_, (t, a))| {
+                    t.as_str() != "self"
+                        && !(animate && !a.dead)
+                        && !(!animate
+                            && (a.dead || a.body != pcgen_core::class_play::TargetBody::Undead))
+                });
+            ui.details_form(
+                format!("{}: cast {spell}", class.class_id),
+                "",
+                FormSpec::new("necro_spell", "Cast & resolve undead")
+                    .hiddens(&[("class", &class.class_id), ("spell", spell)])
+                    .when(animate, |f| {
+                        f.defs(&[
+                            F::Check("Create zombies (otherwise skeletons)", "zombie"),
+                            F::Check("Remains are mostly intact and have the required bones / true anatomy", "intact_remains"),
+                            F::Check("Corpses are within an active desecrate area", "desecrate"),
+                            F::Check("Desecrate includes an altar dedicated to the caster's patron", "desecrate_altar"),
+                            F::NumVal("Black onyx provided (gp)", "onyx_gp", "0"),
+                        ])
+                        .for_each(d.class_play.divine.necromancy.animated.keys(), |f, t| {
+                            f.check(format!("Release previous subject {t}"), format!("release_{t}"))
+                        })
+                    })
+                    .for_each(subjects, |f, (i, (t, _))| {
+                        f.hidden(format!("subject_{i}"), t)
+                            .check(format!("Target {t}"), format!("selected_{i}"))
+                            .when(animate, |f| {
+                                f.number(format!("{t}: racial HD only (0 for a creature with class HD only)"), format!("racial_{i}"), "")
+                                    .number(format!("{t}: new d12 HP roll total"), format!("hp_total_{i}"), "")
+                            })
+                            .when(!animate, |f| {
+                                f.number(format!("{t}: Will d20"), format!("will_{i}"), "")
+                                    .number(format!("{t}: caster-level d20 against SR (if any)"), format!("sr_{i}"), "")
+                            })
+                    }),
             );
-            begin(out, id, d.class_play.revision, "necro_spell");
-            hidden(out, "class", &class.class_id);
-            hidden(out, "spell", spell);
-            if spell == "Animate Dead" {
-                checked(out, "Create zombies (otherwise skeletons)", "zombie", false);
-                checked(
-                    out,
-                    "Remains are mostly intact and have the required bones / true anatomy",
-                    "intact_remains",
-                    false,
-                );
-                checked(
-                    out,
-                    "Corpses are within an active desecrate area",
-                    "desecrate",
-                    false,
-                );
-                checked(
-                    out,
-                    "Desecrate includes an altar dedicated to the caster's patron",
-                    "desecrate_altar",
-                    false,
-                );
-                input(out, "Black onyx provided (gp)", "onyx_gp", "0", "number");
-                for target in d.class_play.divine.necromancy.animated.keys() {
-                    checked(
-                        out,
-                        &format!("Release previous subject {target}"),
-                        &format!("release_{target}"),
-                        false,
-                    );
-                }
-            }
-            for (i, (target, a)) in d.class_play.scene.actors.iter().enumerate() {
-                if target == "self"
-                    || (spell == "Animate Dead" && !a.dead)
-                    || (spell == "Control Undead"
-                        && (a.dead || a.body != pcgen_core::class_play::TargetBody::Undead))
-                {
-                    continue;
-                }
-                hidden(out, &format!("subject_{i}"), target);
-                checked(
-                    out,
-                    &format!("Target {target}"),
-                    &format!("selected_{i}"),
-                    false,
-                );
-                if spell == "Animate Dead" {
-                    input(
-                        out,
-                        &format!("{target}: racial HD only (0 for a creature with class HD only)"),
-                        &format!("racial_{i}"),
-                        "",
-                        "number",
-                    );
-                    input(
-                        out,
-                        &format!("{target}: new d12 HP roll total"),
-                        &format!("hp_total_{i}"),
-                        "",
-                        "number",
-                    );
-                } else {
-                    input(
-                        out,
-                        &format!("{target}: Will d20"),
-                        &format!("will_{i}"),
-                        "",
-                        "number",
-                    );
-                    input(
-                        out,
-                        &format!("{target}: caster-level d20 against SR (if any)"),
-                        &format!("sr_{i}"),
-                        "",
-                        "number",
-                    );
-                }
-            }
-            out.push_str("<button>Cast &amp; resolve undead</button></form></details>");
         }
     }
     for (target, bond) in d
@@ -296,43 +258,45 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
         .iter()
         .chain(&d.class_play.divine.necromancy.spell_bonds)
     {
-        let _ = write!(
-            out,
-            "<p>{}: {} ({} HD); {}</p>",
-            escape(target),
-            escape(&bond.source),
-            bond.hit_dice,
-            escape(&bond.orders)
+        ui.p(format!(
+            "{target}: {} ({} HD); {}",
+            bond.source, bond.hit_dice, bond.orders
+        ));
+        ui.form(
+            FormSpec::new("necro_order", "Issue order")
+                .hidden("target", target)
+                .text("Spoken order", "order", ""),
         );
-        begin(out, id, d.class_play.revision, "necro_order");
-        hidden(out, "target", target);
-        input(out, "Spoken order", "order", "", "text");
-        out.push_str("<button>Issue order</button></form>");
     }
+}
+
+fn render_cases_and_turning(ui: &mut FormCtx, d: &CharacterDraft, e: &Engine) {
     if let Some(a) = &d.class_play.divine.necromancy.armed_disease {
-        let _ = write!(
-            out,
-            "<p>Armed: {} (initial DC {})</p>",
-            escape(&a.rule.name),
-            a.dc
-        );
+        ui.p(format!("Armed: {} (initial DC {})", a.rule.name, a.dc));
     }
     if let Some(a) = &d.class_play.divine.necromancy.armed_drain {
-        let _ = write!(
-            out,
-            "<p>Armed: {} negative levels (24-hour removal DC {})</p>",
+        ui.p(format!(
+            "Armed: {} negative levels (24-hour removal DC {})",
             a.count, a.dc
-        );
+        ));
     }
     for (i, c) in d.class_play.divine.necromancy.diseases.iter().enumerate() {
-        let _=write!(out,"<article><h3>{}: {}</h3><p>Next check at {} seconds; disease DC {}; consecutive successes {}/2.</p>",escape(&c.target),escape(&c.rule.name),c.due,c.rule.dc,c.successes);
-        begin(out, id, d.class_play.revision, "necro_disease_day");
-        hidden(out, "index", &i.to_string());
-        rolls(out, &c.rule);
-        out.push_str("<button>Resolve next disease day</button></form>");
-        begin(out, id, d.class_play.revision, "necro_cure");
-        hidden(out, "index", &i.to_string());
-        out.push_str("<button>Record external disease cure</button></form></article>");
+        ui.article(format!("{}: {}", c.target, c.rule.name), |ui| {
+            ui.p(format!(
+                "Next check at {} seconds; disease DC {}; consecutive successes {}/2.",
+                c.due, c.rule.dc, c.successes
+            ));
+            ui.form(
+                FormSpec::new("necro_disease_day", "Resolve next disease day")
+                    .hidden("index", i.to_string())
+                    .for_each(disease_roll_fields(&c.rule), FormSpec::field),
+            );
+            ui.action_hidden(
+                "necro_cure",
+                "Record external disease cure",
+                &[("index", &i.to_string())],
+            );
+        });
     }
     for (i, n) in d
         .class_play
@@ -342,161 +306,123 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
         .iter()
         .enumerate()
     {
-        let _=write!(out,"<article><h3>{}: negative level</h3><p>Individual Fortitude DC {}; due at {} seconds.</p>",escape(&n.target),n.dc,n.due);
-        begin(out, id, d.class_play.revision, "necro_negative_day");
-        hidden(out, "index", &i.to_string());
-        input(out, "Fortitude d20", "roll", "", "number");
-        if n.target == "self" {
-            out.push_str("<p>On a failed save, remove the most recent level. Record ranks and any feat acquired at that level; blank ability uses the RAW highest-score fallback.</p><label>Lost ability increase<select name=lost_ability><option value=''>Unknown (highest score)</option>");
-            for k in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
-                let _ = write!(out, "<option>{k}</option>");
-            }
-            out.push_str("</select></label><label>Lost feat<select name=lost_feat><option value=''>None / recorded history</option>");
-            for (_, name) in &d.abilities {
-                let _ = write!(out, "<option>{}</option>", escape(name));
-            }
-            out.push_str("</select></label>");
-            for (j, (name, _)) in d.skills.iter().enumerate() {
-                hidden(out, &format!("skill_{j}"), name);
-                input(
-                    out,
-                    &format!("{name}: ranks gained at lost level"),
-                    &format!("ranks_{j}"),
-                    "0",
-                    "number",
-                );
-            }
-        } else {
-            input(
-                out,
-                "HP gained at victim's most recent level (on failure)",
-                "lost_hp",
-                "",
-                "number",
+        ui.article(format!("{}: negative level", n.target), |ui| {
+            ui.p(format!("Individual Fortitude DC {}; due at {} seconds.", n.dc, n.due));
+            let abilities = std::iter::once(SelectOption::new("", "Unknown (highest score)"))
+                .chain(ABILITIES.into_iter().map(SelectOption::same));
+            let feats = std::iter::once(SelectOption::new("", "None / recorded history"))
+                .chain(d.abilities.iter().map(|(_, name)| SelectOption::same(name)));
+            ui.form(
+                FormSpec::new("necro_negative_day", "Resolve this negative level")
+                    .hidden("index", i.to_string())
+                    .number("Fortitude d20", "roll", "")
+                    .when(n.target == "self", |f| {
+                        f.paragraph("On a failed save, remove the most recent level. Record ranks and any feat acquired at that level; blank ability uses the RAW highest-score fallback.")
+                            .select("Lost ability increase", "lost_ability", abilities)
+                            .select("Lost feat", "lost_feat", feats)
+                            .for_each(d.skills.iter().enumerate(), |f, (j, (name, _))| {
+                                f.hidden(format!("skill_{j}"), name).number(format!("{name}: ranks gained at lost level"), format!("ranks_{j}"), "0")
+                            })
+                    })
+                    .when(n.target != "self", |f| f.number("HP gained at victim's most recent level (on failure)", "lost_hp", "")),
             );
-        }
-        out.push_str("<button>Resolve this negative level</button></form></article>");
+        });
     }
-    begin(out, id, d.class_play.revision, "necro_focus");
-    input(
-        out,
-        "Actual holy/unholy symbol identity",
-        "symbol",
-        "",
-        "text",
+    ui.form_defs(
+        "necro_focus",
+        "Record current divine-symbol presentation",
+        &[
+            F::Text("Actual holy/unholy symbol identity", "symbol"),
+            F::Text("Current presentation/access source", "source"),
+            F::Check(
+                "Symbol is actually presented for this current attempt",
+                "presented",
+            ),
+            F::Check(
+                "Actual physical presentation or loss of access confirmed",
+                "actual_focus",
+            ),
+        ],
     );
-    input(
-        out,
-        "Current presentation/access source",
-        "source",
-        "",
-        "text",
-    );
-    checked(
-        out,
-        "Symbol is actually presented for this current attempt",
-        "presented",
-        false,
-    );
-    checked(
-        out,
-        "Actual physical presentation or loss of access confirmed",
-        "actual_focus",
-        false,
-    );
-    out.push_str("<button>Record current divine-symbol presentation</button></form><p>Record presentation at the current encounter time before undead turning, bolstering or dispel turning. Advance time or record lost access when circumstances change.</p>");
-    if let Some(turning) = e.evaluate(d).turning {
-        let action = match turning.mode {
-            pcgen_engine::TurningMode::Rebuke => Some(("necro_rebuke", "Rebuke undead")),
-            pcgen_engine::TurningMode::Turn => Some(("necro_turn", "Turn undead")),
-            _ => None,
-        };
-        if let Some((op, label)) = action {
-            begin(out, id, d.class_play.revision, op);
-            input(out, "Turning check d20", "roll", "", "number");
-            input(out, "Turning damage d6 #1", "die1", "", "number");
-            input(out, "Turning damage d6 #2", "die2", "", "number");
-            out.push_str("<p>Present your holy or unholy symbol. Eligible undead within 60 feet are processed nearest first. Turned creatures must flee, or cower if escape is impossible.</p>");
-            let _ = write!(out, "<button>{label}</button></form>");
-        }
-    }
-    if e.evaluate(d)
-        .turning
-        .is_some_and(|turning| turning.mode == pcgen_engine::TurningMode::Rebuke)
-    {
-        begin(out, id, d.class_play.revision, "necro_dispel_turning");
-        input(out, "Dispel turning check d20", "roll", "", "number");
-        input(out, "Turning damage d6 #1", "die1", "", "number");
-        input(out, "Turning damage d6 #2", "die2", "", "number");
-        out.push_str("<p>Only recorded ongoing turning with its original check can be dispelled.</p><button>Dispel turning (standard action)</button></form>");
-        begin(out, id, d.class_play.revision, "necro_bolster");
-        input(out, "Bolstering check d20", "roll", "", "number");
-        for (target, actor) in &d.class_play.scene.actors {
-            if actor.body == pcgen_core::class_play::TargetBody::Undead && !actor.dead {
-                checked(
-                    out,
-                    &format!("Bolster {target}"),
-                    &format!("bolster_{target}"),
-                    false,
-                );
-            }
-        }
-        checked(
-            out,
-            "The affected recipient allocation has been adjudicated from the source rules",
-            "recipients_adjudicated",
-            false,
+    ui.p("Record presentation at the current encounter time before undead turning, bolstering or dispel turning. Advance time or record lost access when circumstances change.");
+    let turning = e.evaluate(d).turning;
+    if let Some((op, label)) = turning.as_ref().and_then(|t| match t.mode {
+        pcgen_engine::TurningMode::Rebuke => Some(("necro_rebuke", "Rebuke undead")),
+        pcgen_engine::TurningMode::Turn => Some(("necro_turn", "Turn undead")),
+        _ => None,
+    }) {
+        ui.form(
+            FormSpec::new(op, label)
+                .defs(&[F::Num("Turning check d20", "roll"), F::Num("Turning damage d6 #1", "die1"), F::Num("Turning damage d6 #2", "die2")])
+                .footer("Present your holy or unholy symbol. Eligible undead within 60 feet are processed nearest first. Turned creatures must flee, or cower if escape is impossible."),
         );
-        out.push_str("<button>Bolster undead (standard action)</button></form>");
     }
-    begin(out, id, d.class_play.revision, "necro_external_turning");
-    input(out, "Original turning actor ID", "origin", "", "text");
-    input(out, "Turned undead ID", "target", "", "text");
-    input(
-        out,
-        "Original total turning check",
-        "original_check",
-        "",
-        "number",
+    if turning.is_some_and(|t| t.mode == pcgen_engine::TurningMode::Rebuke) {
+        ui.form(
+            FormSpec::new("necro_dispel_turning", "Dispel turning (standard action)")
+                .defs(&[
+                    F::Num("Dispel turning check d20", "roll"),
+                    F::Num("Turning damage d6 #1", "die1"),
+                    F::Num("Turning damage d6 #2", "die2"),
+                ])
+                .footer("Only recorded ongoing turning with its original check can be dispelled."),
+        );
+        let undead = d
+            .class_play
+            .scene
+            .actors
+            .iter()
+            .filter(|(_, a)| a.body == pcgen_core::class_play::TargetBody::Undead && !a.dead)
+            .map(|(t, _)| t);
+        ui.form(
+            FormSpec::new("necro_bolster", "Bolster undead (standard action)")
+                .number("Bolstering check d20", "roll", "")
+                .for_each(undead, |f, t| {
+                    f.check(format!("Bolster {t}"), format!("bolster_{t}"))
+                })
+                .check(
+                    "The affected recipient allocation has been adjudicated from the source rules",
+                    "recipients_adjudicated",
+                ),
+        );
+    }
+    ui.form_defs(
+        "necro_external_turning",
+        "Record externally resolved turning",
+        &[
+            F::Text("Original turning actor ID", "origin"),
+            F::Text("Turned undead ID", "target"),
+            F::Num("Original total turning check", "original_check"),
+            F::Num("Seconds remaining (1-60)", "remaining"),
+            F::Text("Resolved event source", "source"),
+        ],
     );
-    input(out, "Seconds remaining (1-60)", "remaining", "", "number");
-    input(out, "Resolved event source", "source", "", "text");
-    out.push_str("<button>Record externally resolved turning</button></form>");
     match e.rebuking_command_capacity(d) {
-        Ok((used, capacity)) => {
-            let _=write!(out,"<p>Rebuking command pool: {used}/{capacity} effective HD. Existing commands are retained until explicitly relinquished; no automatic release is selected.</p>");
-            if used > capacity {
-                let _=write!(out,"<p>Command capacity exceeded by {} HD. Resolve actual relinquishment below before acquiring additional commands.</p>",used-capacity);
+        Ok((used, cap)) => {
+            ui.p(format!("Rebuking command pool: {used}/{cap} effective HD. Existing commands are retained until explicitly relinquished; no automatic release is selected."));
+            if used > cap {
+                ui.p(format!("Command capacity exceeded by {} HD. Resolve actual relinquishment below before acquiring additional commands.", used - cap));
             }
         }
-        Err(error) => {
-            let _ = write!(
-                out,
-                "<p>Command capacity unavailable: {}</p>",
-                escape(&error)
-            );
-        }
+        Err(error) => ui.p(format!("Command capacity unavailable: {error}")),
     }
     for (target, hd) in &d.class_play.divine.necromancy.commands {
-        let _ = write!(out, "<p>{}: commanded ({hd} HD)</p>", escape(target));
-        begin(out, id, d.class_play.revision, "necro_release");
-        hidden(out, "target", target);
-        out.push_str("<button>Relinquish command</button></form>");
-        if let Some(order) = d.class_play.divine.necromancy.mental_orders.get(target) {
-            let _ = write!(
-                out,
-                "<p>Last mental order at second {}: {}</p>",
-                order.issued_seconds,
-                escape(&order.instruction)
-            );
+        ui.p(format!("{target}: commanded ({hd} HD)"));
+        ui.action_hidden("necro_release", "Relinquish command", &[("target", target)]);
+        if let Some(o) = d.class_play.divine.necromancy.mental_orders.get(target) {
+            ui.p(format!(
+                "Last mental order at second {}: {}",
+                o.issued_seconds, o.instruction
+            ));
         }
-        begin(out, id, d.class_play.revision, "necro_order");
-        hidden(out, "target", target);
-        input(out, "Mental instruction", "order", "", "text");
-        out.push_str("<button>Issue mental order (standard action)</button></form>");
+        ui.form(
+            FormSpec::new("necro_order", "Issue mental order (standard action)")
+                .hidden("target", target)
+                .text("Mental instruction", "order", ""),
+        );
     }
-    out.push_str("</section>");
 }
+
 pub(super) fn execute(
     e: &Engine,
     d: &CharacterDraft,
@@ -652,6 +578,7 @@ pub(super) fn execute(
         _ => Err("Unknown necromancy action".into()),
     }
 }
+
 pub(super) fn character_change(
     e: &Engine,
     d: &CharacterDraft,

@@ -1,396 +1,291 @@
 //! Native Samurai actions and source-bound encounter facts.
-use super::forms::{begin, checked, input, number, value};
+use super::{
+    form_spec::{FieldBuilder, FieldDef as F, FieldGroup, FormCtx, FormSpec, ALIGNMENTS},
+    forms::{number, value},
+};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
+
+fn daisho_weapon(g: FieldGroup, prefix: &str) -> FieldGroup {
+    g.prefixed(
+        &format!("{prefix}_"),
+        &[
+            F::Text("Native equipment ID", "equipment"),
+            F::NumVal("Enhancement bonus", "enhancement", "0"),
+            F::TextVal(
+                "Material: ordinary, silver, cold_iron, adamantine",
+                "material",
+                "ordinary",
+            ),
+            F::Check("Masterwork weapon", "masterwork"),
+        ],
+    )
+    .for_each(ALIGNMENTS, |g, a| {
+        g.check(format!("Weapon is {a}"), format!("{prefix}_{a}"))
+    })
+}
+
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     let level = d.level_in_class("Samurai");
     if level == 0 {
         return;
     }
-    out.push_str("<details><summary>Complete Warrior: Samurai</summary>");
-    out.push_str("<details><summary>Blade readiness and Iaijutsu Master</summary><p>Initialize actual scene readiness once. This does not create a draw event. Confirm actual daisho identity from its source; a renamed ordinary sword does not qualify. Native drawing tracks this blade, while complete hand occupancy remains a separate fact.</p>");
-    begin(out, id, d.class_play.revision, "samurai_blade_initialize");
-    input(out, "Current equipment weapon ID", "equipment", "", "text");
-    input(
-        out,
-        "Source for actual readiness and daisho identity",
-        "source",
-        "",
-        "text",
-    );
-    checked(
-        out,
-        "Blade already drawn in the initial scene",
-        "drawn",
-        false,
-    );
-    checked(
-        out,
-        "Actual masterwork katana or wakizashi identity confirmed",
-        "daisho_confirmed",
-        false,
-    );
-    out.push_str("<button>Initialize blade readiness</button></form>");
-    for (equipment, blade) in &d.class_play.combat.samurai_blade_readiness {
-        out.push_str(&format!(
-            "<p>{}: {}; daisho identity confirmed {}. Source: {}</p>",
-            super::ui::escape(equipment),
-            if blade.drawn { "drawn" } else { "sheathed" },
-            blade.daisho_confirmed,
-            super::ui::escape(&blade.source)
-        ));
-        begin(
-            out,
-            id,
-            d.class_play.revision,
-            if blade.drawn {
-                "samurai_sheathe"
-            } else {
-                "samurai_draw"
-            },
-        );
-        out.push_str(&format!(
-            "<input type=hidden name=equipment value=\"{}\">",
-            super::ui::escape(equipment)
-        ));
-        if blade.drawn {
-            out.push_str("<button>Sheathe blade: move action</button></form>");
-        } else {
-            input(out, "Unique native draw event", "event", "", "text");
-            input(
-                out,
-                "Actual free-hand and blade source",
-                "source",
-                "",
-                "text",
-            );
-            checked(out, "Actual free hand available", "free_hand", false);
-            if level >= 5 {
-                checked(
-                    out,
-                    "Use Iaijutsu Master free draw for confirmed daisho",
-                    "free_draw",
-                    false,
-                );
-            }
-            out.push_str("<button>Draw blade and spend its action</button></form>");
+    let mut ui = FormCtx::new(out, id, d.class_play.revision);
+    ui.details("Complete Warrior: Samurai", |ui| {
+        render_blades(ui, d, level);
+        render_standing(ui, d);
+        if level >= 2 {
+            render_daisho(ui);
         }
-    }
-    out.push_str("</details>");
-    out.push_str("<p>Charisma-dependent powers require lawful alignment and honorable standing. Historical advancement reconstruction, full feat prerequisite identity and native atonement ritual casting remain incomplete.</p>");
-    if let Some(source) = &d.class_play.combat.samurai_dishonor {
-        out.push_str(&format!(
-            "<p>Unresolved grave dishonor: {}</p>",
-            super::ui::escape(source)
-        ));
-        begin(out, id, d.class_play.revision, "samurai_atonement");
-        input(
-            out,
-            "Source for completed appropriate atonement",
-            "source",
-            "",
-            "text",
-        );
-        checked(
-            out,
-            "Appropriate atonement actually completed",
-            "completed",
-            false,
-        );
-        checked(
-            out,
-            "Feudal lord offered this chance of redemption",
-            "lord_redemption",
-            false,
-        );
-        out.push_str("<button>Record completed Samurai atonement</button></form>");
-    } else {
-        begin(out, id, d.class_play.revision, "samurai_dishonor");
-        input(
-            out,
-            "Actual grave breach of bushido and source",
-            "source",
-            "",
-            "text",
-        );
-        out.push_str("<button>Record grave dishonor</button></form>");
-    }
-    if let Some(source) = &d.class_play.combat.samurai_advancement_lock {
-        out.push_str(&format!("<p>Permanent Samurai multiclass advancement lock: {}. Atonement does not remove this restriction.</p>",super::ui::escape(source)));
-    }
-    begin(
-        out,
-        id,
-        d.class_play.revision,
-        "samurai_prestige_permission",
-    );
-    input(
-        out,
-        "Additional DM-approved prestige class ID",
-        "prestige_class",
-        "",
-        "text",
-    );
-    input(out, "Source for the DM's approval", "source", "", "text");
-    checked(
-        out,
-        "DM explicitly approved this prestige class for Samurai advancement",
-        "dm_approved",
-        false,
-    );
-    out.push_str("<button>Record future prestige-class exception</button></form>");
-    for (class, permission) in &d.class_play.combat.samurai_prestige_permissions {
-        out.push_str(&format!("<p>Approved prestige exception: {} — {}. Existing locks and class prerequisites remain.</p>",super::ui::escape(class),super::ui::escape(&permission.source)));
-    }
-    if level >= 2 {
-        out.push_str("<details><summary>Daisho full attack</summary><p>Use a masterwork katana and wakizashi, already drawn with one in each hand. Only trailing attacks may be omitted. Extra attacks from other effects and separate per-strike precision declarations remain incomplete.</p>");
-        begin(out, id, d.class_play.revision, "samurai_daisho");
-        for (prefix, label) in [
-            ("katana", "Main-hand katana"),
-            ("wakizashi", "Off-hand wakizashi"),
-        ] {
-            out.push_str(&format!("<fieldset><legend>{label}</legend>"));
-            input(
-                out,
-                "Native equipment ID",
-                &format!("{prefix}_equipment"),
-                "",
-                "text",
-            );
-            input(
-                out,
-                "Enhancement bonus",
-                &format!("{prefix}_enhancement"),
-                "0",
-                "number",
-            );
-            input(
-                out,
-                "Material: ordinary, silver, cold_iron, adamantine",
-                &format!("{prefix}_material"),
-                "ordinary",
-                "text",
-            );
-            checked(
-                out,
-                "Masterwork weapon",
-                &format!("{prefix}_masterwork"),
-                false,
-            );
-            for alignment in ["good", "evil", "lawful", "chaotic"] {
-                checked(
-                    out,
-                    &format!("Weapon is {alignment}"),
-                    &format!("{prefix}_{alignment}"),
-                    false,
-                );
-            }
-            out.push_str("</fieldset>");
+        if level >= 3 {
+            render_kiai(ui, d, level);
         }
-        checked(
-            out,
-            "Both blades already drawn and actual hand availability resolved",
-            "draws_and_hands",
-            false,
-        );
-        for index in 0..7 {
-            out.push_str(&format!("<details><summary>Attack {}</summary>", index + 1));
-            input(
-                out,
-                "Target actor ID (blank to omit remaining attacks)",
-                &format!("daisho_{index}_target"),
-                "",
-                "text",
-            );
-            checked(
-                out,
-                "Use off-hand wakizashi",
-                &format!("daisho_{index}_off"),
-                false,
-            );
-            for (suffix, label) in [
-                ("roll", "Attack d20"),
-                ("damage", "Weapon dice total"),
-                ("confirm", "Critical confirmation d20, if needed"),
-                (
-                    "critical",
-                    "Full multiplied weapon dice total, if confirmed",
-                ),
-                ("massive", "Target massive-damage Fortitude d20, if needed"),
-            ] {
-                input(
-                    out,
-                    label,
-                    &format!("daisho_{index}_{suffix}"),
-                    "",
-                    "number",
-                );
-            }
-            out.push_str("</details>");
+        if level >= 6 {
+            render_staredown(ui, d, level);
         }
-        out.push_str("<button>Resolve daisho full attack</button></form></details>");
-    }
-    if level >= 3 {
-        out.push_str("<p>Kiai Smite spends a daily use when shouting, at most once per round under Complete Warrior errata. Its next-attack benefit supports native melee, touch, ray and shuriken delivery; other physical ranged weapons remain incomplete.</p>");
-        let capacity = if level >= 17 {
-            4
-        } else if level >= 12 {
-            3
-        } else if level >= 7 {
-            2
-        } else {
-            1
-        };
-        let used = d
-            .class_play
-            .scene
-            .resources
-            .daily
-            .get("samurai_kiai_smite")
-            .copied()
-            .unwrap_or(0);
-        let turn = d.class_play.combat.tactics.reactive_actions.as_ref();
-        let round_used =
-            turn.is_some_and(|turn| d.class_play.combat.samurai_kiai_turn == Some(turn.turn));
-        let available = turn.is_some_and(|turn| turn.own_turn_open)
-            && !round_used
-            && used < capacity
-            && d.class_play.combat.samurai_kiai_bonus.is_none();
-        out.push_str(&format!("<p>Kiai uses spent today: {used}/{capacity}; already used in the current recorded round: {round_used}. An open actual own turn is required. Consuming the pending attack benefit does not refresh the round limit.</p>"));
-        if let Some(bonus) = d.class_play.combat.samurai_kiai_bonus {
-            out.push_str(&format!("<p>Pending Kiai next attack: +{bonus} attack and HP damage; a miss consumes it.</p>"));
+        if level >= 20 {
+            render_frightful_presence(ui, d);
         }
-        begin(out, id, d.class_play.revision, "samurai_kiai");
-        out.push_str(if available {
-            "<button>Shout Kiai Smite as a free action</button></form>"
-        } else {
-            "<button disabled>Shout Kiai Smite as a free action</button></form>"
-        });
-    }
-    if level >= 6 {
-        begin(out, id, d.class_play.revision, "samurai_staredown");
-        input(out, "Shared Intimidate d20", "intimidate_die", "", "number");
-        if level >= 10 {
-            checked(
-                out,
-                "Mass Staredown: include all opponents within 30 feet",
-                "mass",
-                false,
+    });
+}
+
+fn render_blades(ui: &mut FormCtx, d: &CharacterDraft, level: u32) {
+    ui.details_intro(
+        "Blade readiness and Iaijutsu Master",
+        "Initialize actual scene readiness once. This does not create a draw event. Confirm actual daisho identity from its source; a renamed ordinary sword does not qualify. Native drawing tracks this blade, while complete hand occupancy remains a separate fact.",
+        |ui| {
+            ui.form_defs(
+                "samurai_blade_initialize",
+                "Initialize blade readiness",
+                &[
+                    F::Text("Current equipment weapon ID", "equipment"),
+                    F::Text("Source for actual readiness and daisho identity", "source"),
+                    F::Check("Blade already drawn in the initial scene", "drawn"),
+                    F::Check("Actual masterwork katana or wakizashi identity confirmed", "daisho_confirmed"),
+                ],
             );
-        }
-        if level >= 14 {
-            checked(
-                out,
-                "Use Improved Staredown as a move action",
-                "use_move",
-                false,
-            );
-        }
-        out.push_str("<p>Ordinary use requires one threatened opponent who can see the Samurai. Record HD, Wisdom and actual size through scene controls. Enter fear-specific modifiers only, excluding ordinary Will base bonuses. Different recorded fear sources use native cumulative escalation; identical sources do not add stages.</p>");
-        for (index, (target, _)) in d
-            .class_play
-            .scene
-            .actors
-            .iter()
-            .filter(|(target, actor)| target.as_str() != "self" && !actor.allied && !actor.dead)
-            .enumerate()
-        {
-            let key = |suffix: &str| format!("samurai_{index}_{suffix}");
-            out.push_str(&format!(
-                "<fieldset><legend>{}</legend><input type=hidden name=\"{}\" value=\"{}\">",
-                super::ui::escape(target),
-                key("target"),
-                super::ui::escape(target)
-            ));
-            checked(out, "Include opponent", &key("include"), false);
-            checked(out, "Can currently see the Samurai", &key("sees"), false);
-            checked(
-                out,
-                "Actually threatened in melee",
-                &key("threatened"),
-                false,
-            );
-            input(out, "Opposed level-check d20", &key("die"), "10", "number");
-            input(
-                out,
-                "Fear-specific save modifiers",
-                &key("fear"),
-                "0",
-                "number",
-            );
-            input(
-                out,
-                "Source for visibility, threat and fear modifiers",
-                &key("source"),
-                "",
-                "text",
-            );
-            out.push_str("</fieldset>");
-        }
-        out.push_str("<button>Resolve Staredown and spend its action</button></form>");
-    }
-    if level >= 20 {
-        out.push_str("<p>Frightful Presence: record an actual completed blade draw, then resolve its frozen recipients consecutively. This control does not draw equipment or grant an action.</p>");
-        begin(out, id, d.class_play.revision, "samurai_blade_draw");
-        input(out, "Unique completed draw event", "event", "", "text");
-        input(
-            out,
-            "Native equipment ID of drawn blade",
-            "equipment",
-            "",
-            "text",
-        );
-        input(
-            out,
-            "Source for blade identity, hands and completed draw action",
-            "source",
-            "",
-            "text",
-        );
-        checked(
-            out,
-            "Actual blade draw and its action cost already resolved",
-            "draw_completed",
-            false,
-        );
-        out.push_str("<button>Record completed blade draw</button></form>");
-        for (event, draw) in d
-            .class_play
-            .combat
-            .samurai_blade_draws
-            .iter()
-            .filter(|(_, draw)| {
-                draw.seconds == d.class_play.scene.encounter.seconds
-                    && draw.next_resolution_revision == Some(d.class_play.revision)
-            })
-        {
-            for (target, hd) in &draw.recipients {
-                if d.class_play
-                    .scene
-                    .frightful_presence_events
-                    .get(event)
-                    .is_some_and(|effect| effect.recipients.contains(target))
-                {
-                    continue;
-                }
-                begin(out, id, d.class_play.revision, "samurai_presence");
-                out.push_str(&format!("<p>{}: frozen {} HD, DC {}.</p><input type=hidden name=event value=\"{}\"><input type=hidden name=target value=\"{}\">",super::ui::escape(target),hd,draw.dc,super::ui::escape(event),super::ui::escape(target)));
-                input(out, "Will d20 (blank if immune)", "save_die", "", "number");
-                for index in 0..4 {
-                    input(
-                        out,
-                        &format!("Duration d6 {}", index + 1),
-                        &format!("duration_{index}"),
-                        "1",
-                        "number",
+            for (equipment, blade) in &d.class_play.combat.samurai_blade_readiness {
+                ui.p(format!(
+                    "{equipment}: {}; daisho identity confirmed {}. Source: {}",
+                    if blade.drawn { "drawn" } else { "sheathed" },
+                    blade.daisho_confirmed,
+                    blade.source
+                ));
+                if blade.drawn {
+                    ui.action_hidden("samurai_sheathe", "Sheathe blade: move action", &[("equipment", equipment)]);
+                } else {
+                    ui.form(
+                        FormSpec::new("samurai_draw", "Draw blade and spend its action")
+                            .hidden("equipment", equipment)
+                            .defs(&[
+                                F::Text("Unique native draw event", "event"),
+                                F::Text("Actual free-hand and blade source", "source"),
+                                F::Check("Actual free hand available", "free_hand"),
+                            ])
+                            .when(level >= 5, |f| {
+                                f.check("Use Iaijutsu Master free draw for confirmed daisho", "free_draw")
+                            }),
                     );
                 }
-                out.push_str("<button>Resolve this recipient</button></form>");
             }
+        },
+    );
+}
+
+fn render_standing(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.p("Charisma-dependent powers require lawful alignment and honorable standing. Historical advancement reconstruction, full feat prerequisite identity and native atonement ritual casting remain incomplete.");
+    if let Some(source) = &d.class_play.combat.samurai_dishonor {
+        ui.p(format!("Unresolved grave dishonor: {source}"));
+        ui.form_defs(
+            "samurai_atonement",
+            "Record completed Samurai atonement",
+            &[
+                F::Text("Source for completed appropriate atonement", "source"),
+                F::Check("Appropriate atonement actually completed", "completed"),
+                F::Check(
+                    "Feudal lord offered this chance of redemption",
+                    "lord_redemption",
+                ),
+            ],
+        );
+    } else {
+        ui.form_defs(
+            "samurai_dishonor",
+            "Record grave dishonor",
+            &[F::Text(
+                "Actual grave breach of bushido and source",
+                "source",
+            )],
+        );
+    }
+    if let Some(source) = &d.class_play.combat.samurai_advancement_lock {
+        ui.p(format!(
+            "Permanent Samurai multiclass advancement lock: {source}. Atonement does not remove this restriction."
+        ));
+    }
+    ui.form_defs(
+        "samurai_prestige_permission",
+        "Record future prestige-class exception",
+        &[
+            F::Text("Additional DM-approved prestige class ID", "prestige_class"),
+            F::Text("Source for the DM's approval", "source"),
+            F::Check(
+                "DM explicitly approved this prestige class for Samurai advancement",
+                "dm_approved",
+            ),
+        ],
+    );
+    ui.status_items(d.class_play.combat.samurai_prestige_permissions.iter().map(|(c, p)| {
+        format!("Approved prestige exception: {c} — {}. Existing locks and class prerequisites remain.", p.source)
+    }));
+}
+
+fn render_daisho(ui: &mut FormCtx) {
+    ui.details_form(
+        "Daisho full attack",
+        "Use a masterwork katana and wakizashi, already drawn with one in each hand. Only trailing attacks may be omitted. Extra attacks from other effects and separate per-strike precision declarations remain incomplete.",
+        FormSpec::new("samurai_daisho", "Resolve daisho full attack")
+            .fieldset("Main-hand katana", |g| daisho_weapon(g, "katana"))
+            .fieldset("Off-hand wakizashi", |g| daisho_weapon(g, "wakizashi"))
+            .check("Both blades already drawn and actual hand availability resolved", "draws_and_hands")
+            .for_each(0..7, |f, i| {
+                f.details(format!("Attack {}", i + 1), |g| {
+                    g.prefixed(
+                        &format!("daisho_{i}_"),
+                        &[
+                            F::Text("Target actor ID (blank to omit remaining attacks)", "target"),
+                            F::Check("Use off-hand wakizashi", "off"),
+                            F::Num("Attack d20", "roll"),
+                            F::Num("Weapon dice total", "damage"),
+                            F::Num("Critical confirmation d20, if needed", "confirm"),
+                            F::Num("Full multiplied weapon dice total, if confirmed", "critical"),
+                            F::Num("Target massive-damage Fortitude d20, if needed", "massive"),
+                        ],
+                    )
+                })
+            }),
+    );
+}
+
+fn render_kiai(ui: &mut FormCtx, d: &CharacterDraft, level: u32) {
+    ui.p("Kiai Smite spends a daily use when shouting, at most once per round under Complete Warrior errata. Its next-attack benefit supports native melee, touch, ray and shuriken delivery; other physical ranged weapons remain incomplete.");
+    let capacity = [17, 12, 7].iter().filter(|&&t| level >= t).count() as u32 + 1;
+    let used = d
+        .class_play
+        .scene
+        .resources
+        .daily
+        .get("samurai_kiai_smite")
+        .copied()
+        .unwrap_or(0);
+    let turn = d.class_play.combat.tactics.reactive_actions.as_ref();
+    let round_used = turn.is_some_and(|t| d.class_play.combat.samurai_kiai_turn == Some(t.turn));
+    let available = turn.is_some_and(|t| t.own_turn_open)
+        && !round_used
+        && used < capacity
+        && d.class_play.combat.samurai_kiai_bonus.is_none();
+    ui.p(format!(
+        "Kiai uses spent today: {used}/{capacity}; already used in the current recorded round: {round_used}. An open actual own turn is required. Consuming the pending attack benefit does not refresh the round limit."
+    ));
+    if let Some(bonus) = d.class_play.combat.samurai_kiai_bonus {
+        ui.p(format!(
+            "Pending Kiai next attack: +{bonus} attack and HP damage; a miss consumes it."
+        ));
+    }
+    ui.form(
+        FormSpec::new("samurai_kiai", "Shout Kiai Smite as a free action")
+            .submit_disabled(!available),
+    );
+}
+
+fn render_staredown(ui: &mut FormCtx, d: &CharacterDraft, level: u32) {
+    let opponents = d
+        .class_play
+        .scene
+        .actors
+        .iter()
+        .filter(|(t, a)| t.as_str() != "self" && !a.allied && !a.dead)
+        .enumerate();
+    ui.form(
+        FormSpec::new("samurai_staredown", "Resolve Staredown and spend its action")
+            .number("Shared Intimidate d20", "intimidate_die", "")
+            .when(level >= 10, |f| f.check("Mass Staredown: include all opponents within 30 feet", "mass"))
+            .when(level >= 14, |f| f.check("Use Improved Staredown as a move action", "use_move"))
+            .paragraph("Ordinary use requires one threatened opponent who can see the Samurai. Record HD, Wisdom and actual size through scene controls. Enter fear-specific modifiers only, excluding ordinary Will base bonuses. Different recorded fear sources use native cumulative escalation; identical sources do not add stages.")
+            .for_each(opponents, |f, (i, (target, _))| {
+                f.fieldset(target, |g| {
+                    g.prefixed(
+                        &format!("samurai_{i}_"),
+                        &[
+                            F::Hidden("target", target),
+                            F::Check("Include opponent", "include"),
+                            F::Check("Can currently see the Samurai", "sees"),
+                            F::Check("Actually threatened in melee", "threatened"),
+                            F::NumVal("Opposed level-check d20", "die", "10"),
+                            F::NumVal("Fear-specific save modifiers", "fear", "0"),
+                            F::Text("Source for visibility, threat and fear modifiers", "source"),
+                        ],
+                    )
+                })
+            }),
+    );
+}
+
+fn render_frightful_presence(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.p("Frightful Presence: record an actual completed blade draw, then resolve its frozen recipients consecutively. This control does not draw equipment or grant an action.");
+    ui.form_defs(
+        "samurai_blade_draw",
+        "Record completed blade draw",
+        &[
+            F::Text("Unique completed draw event", "event"),
+            F::Text("Native equipment ID of drawn blade", "equipment"),
+            F::Text(
+                "Source for blade identity, hands and completed draw action",
+                "source",
+            ),
+            F::Check(
+                "Actual blade draw and its action cost already resolved",
+                "draw_completed",
+            ),
+        ],
+    );
+    let rev = ui.rev;
+    for (event, draw) in d
+        .class_play
+        .combat
+        .samurai_blade_draws
+        .iter()
+        .filter(|(_, draw)| {
+            draw.seconds == d.class_play.scene.encounter.seconds
+                && draw.next_resolution_revision == Some(rev)
+        })
+    {
+        for (target, hd) in &draw.recipients {
+            if d.class_play
+                .scene
+                .frightful_presence_events
+                .get(event)
+                .is_some_and(|e| e.recipients.contains(target))
+            {
+                continue;
+            }
+            ui.form(
+                FormSpec::new("samurai_presence", "Resolve this recipient")
+                    .hiddens(&[("event", event), ("target", target)])
+                    .note(format!("{target}: frozen {hd} HD, DC {}.", draw.dc))
+                    .number("Will d20 (blank if immune)", "save_die", "")
+                    .for_each(0..4, |f, i| {
+                        f.number(
+                            format!("Duration d6 {}", i + 1),
+                            format!("duration_{i}"),
+                            "1",
+                        )
+                    }),
+            );
         }
     }
-    out.push_str("</details>");
 }
+
 pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,

@@ -1,407 +1,276 @@
 use super::{
-    forms::{begin, check, checked, input, number, value},
-    ui::escape,
+    form_spec::{
+        FieldBuilder, FieldDef as F, FormCtx, FormSpec, SelectOption, StatusList,
+        VISIBILITY_OPTIONS,
+    },
+    forms::{number, value},
 };
 use pcgen_core::{class_play::*, magic::Energy};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
-use std::{collections::BTreeMap, fmt::Write};
-fn actors(out: &mut String, d: &CharacterDraft) {
-    out.push_str("<label>Target<select name=\"target\">");
-    for id in d.class_play.scene.actors.keys() {
-        let _ = write!(out, "<option>{}</option>", escape(id));
-    }
-    out.push_str("</select></label>");
-}
+use std::collections::BTreeMap;
+
+const ENV_SITUATIONS: &[(&str, &str)] = &[
+    ("swimming_nonlethal", "Swim to resist nonlethal damage"),
+    ("continue_running", "Continue running"),
+    (
+        "forced_march_nonlethal",
+        "Forced march: avoid nonlethal damage",
+    ),
+    ("hold_breath", "Hold breath"),
+    (
+        "starvation_or_thirst_nonlethal",
+        "Starvation or thirst: avoid nonlethal damage",
+    ),
+    (
+        "heat_or_cold_nonlethal",
+        "Heat or cold: avoid nonlethal damage",
+    ),
+    ("suffocation_damage", "Resist suffocation damage"),
+];
+const ENDURANCE_OPTIONS: &[(&str, &str)] = &[
+    ("not_present", "No Endurance feat"),
+    (
+        "already_included",
+        "Bonus already included in recorded save",
+    ),
+    ("add_feat_bonus", "Add Endurance feat bonus"),
+];
+const EVASION_OPTIONS: &[(&str, &str)] = &[
+    ("none", "None"),
+    ("evasion", "Evasion"),
+    ("improved", "Improved evasion"),
+];
+
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
-    out.push_str("<section id=\"defenses\"><h2>Damage & defenses</h2><p>Resolve targets of recorded spells, then review their HP. Enter target defenses and protections before resolving damage. Advance ongoing effects individually.</p>");
-    if d.class_play.scene.actors.is_empty() {
-        out.push_str("<p class=\"empty-state\">Add a scene actor to set up defenses and HP.</p>");
-    }
-    for target in d.class_play.scene.actors.keys() {
-        actor_defenses(out, id, d, target);
-    }
-    for (target, hp) in &d.class_play.scene.health {
-        let _ = write!(
-            out,
-            "<p><strong>{}</strong>: HP {} / {}; temporary {}; {}</p>",
-            escape(target),
-            hp.current,
-            hp.maximum,
-            hp.temporary,
-            if d.class_play
-                .scene
-                .actors
-                .get(target)
-                .is_some_and(|a| a.dead)
-            {
-                "dead / destroyed"
-            } else if hp.current < 0 {
-                if hp.stable {
-                    "stable"
-                } else {
-                    "dying"
-                }
-            } else if hp.current == 0 {
-                "disabled"
-            } else {
-                "alive"
+    let mut ui = FormCtx::new(out, id, d.class_play.revision);
+    ui.section(
+        "defenses",
+        "Damage & defenses",
+        "Resolve targets of recorded spells, then review their HP. Enter target defenses and protections before resolving damage. Advance ongoing effects individually.",
+        |ui| {
+            if d.class_play.scene.actors.is_empty() {
+                ui.empty("Add a scene actor to set up defenses and HP.");
             }
-        );
-    }
-    if d.class_play.scene.actors.contains_key("self") {
-        out.push_str("<details><summary>Environmental endurance check</summary><p>Resolve a listed environmental check using current character bonuses. The hazard determines the difficulty and consequences; this form does not apply damage or advance time.</p>");
-        begin(out, id, d.class_play.revision, "environmental_check");
-        out.push_str("<label>Situation<select name=situation>");
-        for (key, label) in [
-            ("swimming_nonlethal", "Swim to resist nonlethal damage"),
-            ("continue_running", "Continue running"),
-            (
-                "forced_march_nonlethal",
-                "Forced march: avoid nonlethal damage",
-            ),
-            ("hold_breath", "Hold breath"),
-            (
-                "starvation_or_thirst_nonlethal",
-                "Starvation or thirst: avoid nonlethal damage",
-            ),
-            (
-                "heat_or_cold_nonlethal",
-                "Heat or cold: avoid nonlethal damage",
-            ),
-            ("suffocation_damage", "Resist suffocation damage"),
-        ] {
-            let _ = write!(out, "<option value={key}>{label}</option>");
-        }
-        out.push_str("</select></label>");
-        input(out, "D20 roll", "die", "", "number");
-        input(
-            out,
-            "Ambient temperature F (optional, ordinary heat/cold only)",
-            "ambient_temperature_f",
-            "",
-            "number",
-        );
-        checked(
-            out,
-            "Actual underwater breath-holding exposure (Hold breath only)",
-            "submerged_breath",
-            false,
-        );
-        out.push_str("<label>Temperature or underwater exposure recipient<select name=exposure_target><option value=self>Self</option>");
-        for target in d
-            .class_play
+            for target in d.class_play.scene.actors.keys() {
+                actor_defenses(ui, d, target);
+            }
+            let mut health = StatusList::new();
+            for (target, hp) in &d.class_play.scene.health {
+                let status = if d.class_play.scene.actors.get(target).is_some_and(|a| a.dead) {
+                    "dead / destroyed"
+                } else if hp.current < 0 {
+                    if hp.stable { "stable" } else { "dying" }
+                } else if hp.current == 0 {
+                    "disabled"
+                } else {
+                    "alive"
+                };
+                health.push_labeled(
+                    target,
+                    format!("HP {} / {}; temporary {}; {status}", hp.current, hp.maximum, hp.temporary),
+                );
+            }
+            health.render_paragraphs(ui.out);
+            if d.class_play.scene.actors.contains_key("self") {
+                render_self_environment(ui, d);
+            }
+            ui.details_form(
+                "Resolve a dying creature’s turn",
+                "",
+                FormSpec::new("dying_turn", "Resolve dying turn")
+                    .select_values("Target", "target", d.class_play.scene.actors.keys(), None)
+                    .number("Dying turn: stabilization d100 (1-10 succeeds)", "percentile", ""),
+            );
+            for (key, c) in &d.class_play.scene.concentration_checks {
+                ui.p(&c.fact);
+                if c.success.is_none()
+                    && d.class_play
+                        .arcane
+                        .spells
+                        .get(&c.spell)
+                        .is_some_and(|s| s.ended.is_none() && s.controller == SpellController::Incantatrix)
+                {
+                    ui.form(
+                        FormSpec::new("damage_concentration", "Resolve concentration")
+                            .hidden("check", key)
+                            .number("Concentration d20", "roll", ""),
+                    );
+                }
+            }
+            for (key, c) in d.class_play.scene.cast_effects.iter().rev() {
+                render_cast_effect(ui, d, key, c);
+            }
+        },
+    );
+}
+
+fn render_self_environment(ui: &mut FormCtx, d: &CharacterDraft) {
+    let exposure_targets = std::iter::once(SelectOption::new("self", "Self")).chain(
+        d.class_play
             .scene
             .actors
             .keys()
-            .filter(|target| target.as_str() != "self")
-        {
-            let escaped = escape(target);
-            out.push_str(&format!("<option value=\"{escaped}\">{escaped}</option>"));
-        }
-        out.push_str("</select></label><label>Other recipient's Endurance (if unprotected)<select name=external_endurance><option value=not_present>No Endurance feat</option><option value=already_included>Bonus already included in recorded save</option><option value=add_feat_bonus>Add Endurance feat bonus</option></select></label>");
-        input(
-            out,
-            "Actual exposure/check source and external Endurance evidence, when relevant",
-            "exposure_source",
-            "",
-            "text",
-        );
-        input(out, "Difficulty", "difficulty", "", "number");
-        out.push_str("<button>Resolve environmental check</button></form></details>");
-        out.push_str("<details><summary>Sleep in current armor</summary><p>After completing sleep in the currently equipped armor, apply its fatigue consequence. Rest recovery and elapsed time are separate.</p>");
-        begin(out, id, d.class_play.revision, "sleep_armor");
-        out.push_str("<button>Apply armor sleep consequence</button></form></details>");
-        out.push_str("<details><summary>Recover from armor-sleep fatigue</summary><p>Record a completed continuous period of complete rest. This only treats fatigue or exhaustion caused by sleeping in armor; other recovery and elapsed time are separate.</p>");
-        begin(out, id, d.class_play.revision, "rest_armor_fatigue");
-        input(
-            out,
-            "Complete rest (seconds)",
-            "rest_seconds",
-            "28800",
-            "number",
-        );
-        out.push_str("<button>Apply completed rest</button></form></details>");
-        out.push_str("<details><summary>Accidental fall onto hard ground</summary><p>For your character only. Enter the actual fall distance and individual d6 results after Slow Fall. Deliberate jumps, water, soft surfaces and Jump/Tumble checks need separate adjudication.</p>");
-        begin(out, id, d.class_play.revision, "hard_ground_fall");
-        input(out, "Distance fallen (feet)", "fall_feet", "", "number");
-        check(
-            out,
-            "A wall is within arm’s reach throughout the descent",
-            "fall_wall",
-        );
-        input(
-            out,
-            "Individual damage d6 rolls, separated by spaces (empty if no dice)",
-            "fall_dice",
-            "",
-            "text",
-        );
-        input(
-            out,
-            "Massive damage Fortitude d20 (only if damage is at least 50)",
-            "fall_massive",
-            "",
-            "number",
-        );
-        out.push_str("<button>Resolve fall</button></form></details>");
-    }
-    out.push_str("<details><summary>Resolve a dying creature’s turn</summary>");
-    begin(out, id, d.class_play.revision, "dying_turn");
-    actors(out, d);
-    input(
-        out,
-        "Dying turn: stabilization d100 (1-10 succeeds)",
-        "percentile",
-        "",
-        "number",
+            .filter(|t| t.as_str() != "self")
+            .map(SelectOption::same),
     );
-    out.push_str("<button>Resolve dying turn</button></form></details>");
-    for (key, c) in &d.class_play.scene.concentration_checks {
-        let _ = write!(out, "<p>{}</p>", escape(&c.fact));
-        if c.success.is_none()
-            && d.class_play
-                .arcane
-                .spells
-                .get(&c.spell)
-                .is_some_and(|s| s.ended.is_none() && s.controller == SpellController::Incantatrix)
-        {
-            begin(out, id, d.class_play.revision, "damage_concentration");
-            let _ = write!(
-                out,
-                "<input type=hidden name=check value=\"{}\">",
-                escape(key)
-            );
-            input(out, "Concentration d20", "roll", "", "number");
-            out.push_str("<button>Resolve concentration</button></form>");
-        }
-    }
-    for (key, c) in d.class_play.scene.cast_effects.iter().rev() {
-        let _ = write!(
-            out,
-            "<details><summary>{} · {} · CL {} / DC {}</summary>",
-            escape(key),
-            escape(&c.spell),
-            c.caster_level,
-            c.save_dc
-        );
-        let _ = write!(
-            out,
-            "<p>Round {} / {} · {}</p>",
+    ui.details_form(
+        "Environmental endurance check",
+        "Resolve a listed environmental check using current character bonuses. The hazard determines the difficulty and consequences; this form does not apply damage or advance time.",
+        FormSpec::new("environmental_check", "Resolve environmental check")
+            .defs(&[
+                F::Sel("Situation", "situation", ENV_SITUATIONS),
+                F::Num("D20 roll", "die"),
+                F::Num("Ambient temperature F (optional, ordinary heat/cold only)", "ambient_temperature_f"),
+                F::Check("Actual underwater breath-holding exposure (Hold breath only)", "submerged_breath"),
+            ])
+            .select("Temperature or underwater exposure recipient", "exposure_target", exposure_targets)
+            .defs(&[
+                F::Sel("Other recipient's Endurance (if unprotected)", "external_endurance", ENDURANCE_OPTIONS),
+                F::Text("Actual exposure/check source and external Endurance evidence, when relevant", "exposure_source"),
+                F::Num("Difficulty", "difficulty"),
+            ]),
+    );
+    ui.details_form(
+        "Sleep in current armor",
+        "After completing sleep in the currently equipped armor, apply its fatigue consequence. Rest recovery and elapsed time are separate.",
+        FormSpec::new("sleep_armor", "Apply armor sleep consequence"),
+    );
+    ui.details_form(
+        "Recover from armor-sleep fatigue",
+        "Record a completed continuous period of complete rest. This only treats fatigue or exhaustion caused by sleeping in armor; other recovery and elapsed time are separate.",
+        FormSpec::new("rest_armor_fatigue", "Apply completed rest")
+            .number("Complete rest (seconds)", "rest_seconds", "28800"),
+    );
+    ui.details_form(
+        "Accidental fall onto hard ground",
+        "For your character only. Enter the actual fall distance and individual d6 results after Slow Fall. Deliberate jumps, water, soft surfaces and Jump/Tumble checks need separate adjudication.",
+        FormSpec::new("hard_ground_fall", "Resolve fall").defs(&[
+            F::Num("Distance fallen (feet)", "fall_feet"),
+            F::Check("A wall is within arm’s reach throughout the descent", "fall_wall"),
+            F::Text("Individual damage d6 rolls, separated by spaces (empty if no dice)", "fall_dice"),
+            F::Num("Massive damage Fortitude d20 (only if damage is at least 50)", "fall_massive"),
+        ]),
+    );
+}
+
+fn render_cast_effect(ui: &mut FormCtx, d: &CharacterDraft, key: &str, c: &CastEffect) {
+    ui.details(format!("{key} · {} · CL {} / DC {}", c.spell, c.caster_level, c.save_dc), |ui| {
+        ui.p(format!(
+            "Round {} / {} · {}",
             (c.round + 1).min(c.rounds),
             c.rounds,
             if c.ended { "ended" } else { "active" }
-        );
+        ));
         if c.rounds > 1 && !c.ended {
             if c.recurring_damage {
-                out.push_str("<p>Recurring damage can advance only after six actual encounter seconds from the current round's first resolution. An attached recurring ray uses the original target and requires no new attack for later damage; initial-hit critical damage and attack-only riders are not repeated. Current energy immunity/resistance is applied to each tick; zero damage alone does not neutralize the effect.</p>");
+                ui.p("Recurring damage can advance only after six actual encounter seconds from the current round's first resolution. An attached recurring ray uses the original target and requires no new attack for later damage; initial-hit critical damage and attack-only riders are not repeated. Current energy immunity/resistance is applied to each tick; zero damage alone does not neutralize the effect.");
                 let prefix = format!("{}:", c.round);
                 let due = d
                     .class_play
                     .scene
                     .spell_defense_times
                     .get(key)
-                    .and_then(|times| {
-                        times
-                            .iter()
-                            .filter(|(event, _)| event.starts_with(&prefix))
-                            .map(|(_, seconds)| *seconds)
-                            .min()
-                    })
-                    .and_then(|seconds| seconds.checked_add(6));
+                    .and_then(|t| t.iter().filter(|(e, _)| e.starts_with(&prefix)).map(|(_, s)| *s).min())
+                    .and_then(|s| s.checked_add(6));
                 if let Some(due) = due {
-                    let _=write!(out,"<p>Next damage round due at encounter second {due}; current second {}.</p>",d.class_play.scene.encounter.seconds);
+                    ui.p(format!("Next damage round due at encounter second {due}; current second {}.", d.class_play.scene.encounter.seconds));
                 } else {
-                    out.push_str("<p>The current damage round needs a timestamped resolution before advancement.</p>");
+                    ui.p("The current damage round needs a timestamped resolution before advancement.");
                 }
             }
-            begin(out, id, d.class_play.revision, "advance_effect");
-            let _ = write!(
-                out,
-                "<input type=hidden name=casting value=\"{}\">",
-                escape(key)
+            ui.form(
+                FormSpec::new("advance_effect", "Advance one effect round / end")
+                    .hidden("casting", key)
+                    .check("End now (neutralized or removed)", "end"),
             );
-            check(out, "End now (neutralized or removed)", "end");
-            out.push_str("<button>Advance one effect round / end</button></form>");
         }
+        let mut resolved = StatusList::new();
         for (target, r) in &c.resolved {
-            let _ = write!(
-                out,
-                "<p><strong>{}</strong>: {}</p>",
-                escape(target),
-                escape(&r.facts.join(" · "))
-            );
+            resolved.push_labeled(target, r.facts.join(" · "));
         }
+        resolved.render_paragraphs(ui.out);
         if c.spell.eq_ignore_ascii_case("Magic Missile") && !c.ended {
-            if let Some(allocation) = d
-                .class_play
-                .combat
-                .tactics
-                .magic_missile_allocations
-                .get(key)
-            {
-                for target in allocation
-                    .targets
-                    .iter()
-                    .collect::<std::collections::BTreeSet<_>>()
-                {
-                    let bounds = allocation
-                        .targets
-                        .iter()
-                        .zip(&c.damage_packets)
-                        .filter(|(id, _)| *id == target)
-                        .try_fold((0i64, 0i64), |(low, high), (_, packet)| {
-                            Some((low.checked_add(packet.0)?, high.checked_add(packet.1)?))
-                        });
-                    let _=write!(out,"<p>Allocated missiles to {}: combined damage {}; Shield blocks: {}. Resolve this target once.</p>",escape(target),bounds.map(|(low,high)|format!("{low}–{high}")).unwrap_or_else(||"unavailable".into()),allocation.shielded_targets.contains(target));
+            if let Some(allocation) = d.class_play.combat.tactics.magic_missile_allocations.get(key) {
+                for target in allocation.targets.iter().collect::<std::collections::BTreeSet<_>>() {
+                    let bounds = allocation.targets.iter().zip(&c.damage_packets).filter(|(id, _)| *id == target).try_fold(
+                        (0i64, 0i64),
+                        |(lo, hi), (_, p)| Some((lo.checked_add(p.0)?, hi.checked_add(p.1)?)),
+                    );
+                    ui.p(format!(
+                        "Allocated missiles to {target}: combined damage {}; Shield blocks: {}. Resolve this target once.",
+                        bounds.map(|(lo, hi)| format!("{lo}–{hi}")).unwrap_or_else(|| "unavailable".into()),
+                        allocation.shielded_targets.contains(target)
+                    ));
                 }
             } else {
-                let _=write!(out,"<p>Allocate all {} missiles in Tactical actions before resolving defenses or rolling damage. The first missile receives any Warmage Edge bonus.</p>",c.damage_packets.len());
+                ui.p(format!(
+                    "Allocate all {} missiles in Tactical actions before resolving defenses or rolling damage. The first missile receives any Warmage Edge bonus.",
+                    c.damage_packets.len()
+                ));
             }
         }
         if c.requires_touch {
-            out.push_str("<p>Delivery is controlled by the held charge in Tactical actions. History cannot deliver another touch.</p>");
+            ui.p("Delivery is controlled by the held charge in Tactical actions. History cannot deliver another touch.");
         } else if !c.ended {
-            if let Some(rule) = &c.defense {
-                let _ = write!(
-                    out,
-                    "<p>{:?} / {:?}; SR {}; penetration bonus {:+}; damage range {}</p>",
-                    rule.save,
-                    rule.on_save,
-                    if rule.spell_resistance {
-                        "applies"
-                    } else {
-                        "does not apply"
-                    },
-                    c.penetration_bonus,
-                    c.damage_bounds
-                        .map(|(a, b)| format!("{a}–{b}"))
-                        .unwrap_or("unavailable".into())
-                );
-                begin(out, id, d.class_play.revision, "resolve_defenses");
-                let _ = write!(
-                    out,
-                    "<input type=\"hidden\" name=\"casting\" value=\"{}\">",
-                    escape(key)
-                );
-                if c.recurring_damage && c.round > 0 && c.bound_target.is_some() {
-                    let target = c.bound_target.as_deref().unwrap_or("");
-                    let _=write!(out,"<input type=hidden name=target value=\"{}\"><p>Attached damage recipient: {}. The original caster spends no new action or spell slot for this tick.</p>",escape(target),escape(target));
-                } else {
-                    actors(out, d);
-                }
-                input(
-                    out,
-                    "Caster SR check d20 (when needed)",
-                    "sr_roll",
-                    "",
-                    "number",
-                );
-                input(
-                    out,
-                    "Target saving throw d20 (when needed)",
-                    "save_roll",
-                    "",
-                    "number",
-                );
-                input(
-                    out,
-                    "Damage roll before defenses (required unless prevented)",
-                    "damage",
-                    "",
-                    "number",
-                );
-                input(
-                    out,
-                    "Massive damage Fortitude d20 (50+ damage, DC 15)",
-                    "massive",
-                    "",
-                    "number",
-                );
-                input(
-                    out,
-                    "Effect die (d4 or d6, when needed)",
-                    "effect",
-                    "",
-                    "number",
-                );
-                input(
-                    out,
-                    "Dimension Hop destination X",
-                    "destination_x",
-                    "",
-                    "number",
-                );
-                input(
-                    out,
-                    "Dimension Hop destination Y",
-                    "destination_y",
-                    "",
-                    "number",
-                );
-                out.push_str("<label>Destination visibility<select name=destination_path><option value=unknown>Unrecorded</option><option value=clear>Visible clear path</option><option value=transparent>Visible through transparent barrier</option></select></label>");
-                for effect in d.class_play.combat.combat_state.effects.values() {
-                    input(
-                        out,
-                        &format!(
-                            "Dispel {} on {} (CL {}) d20",
-                            effect.name, effect.target, effect.caster_level
-                        ),
-                        &format!("dispel_{}", effect.casting),
-                        "",
-                        "number",
-                    );
-                }
-                super::forms::invocation_dispel_inputs(out, d, "dispel_");
-                check(out, "Effect comes from a trap", "trap");
-                check(out, "Target voluntarily waives saving throw", "waive");
-                if d.level_in_class("Spellthief") >= 7
-                    && !d
-                        .spellthief_substitutions
-                        .contains(&pcgen_core::spelltheft::SpellthiefSubstitution::Spelleater)
-                {
-                    check(out, "Attempt Absorb Spell if this save succeeds", "absorb");
-                    check(
-                        out,
-                        "Source is a targeted spell, not an area or effect spell",
-                        "absorb_targeted",
-                    );
-                    check(
-                        out,
-                        "Original source is arcane (otherwise divine)",
-                        "absorb_arcane",
-                    );
-                    input(
-                        out,
-                        "Actual source spell level",
-                        "absorb_level",
-                        "",
-                        "number",
-                    );
-                    input(
-                        out,
-                        "Absorb Spell class-level-check d20",
-                        "absorb_die",
-                        "",
-                        "number",
-                    );
-                    out.push_str("<label>Stored spell IDs to lose for capacity, one per line<textarea name=absorb_discard></textarea></label>");
-                }
-                check(
-                    out,
-                    "External target lowered SR using its standard action; self requires the native lowering record",
-                    "lowered",
-                );
-                out.push_str("<button>Resolve this event and apply HP</button></form>");
-            } else {
-                out.push_str(
-                    "<p>Unavailable: this spell needs a structured saving throw / SR rule.</p>",
-                );
-            }
+            let Some(rule) = &c.defense else {
+                ui.p("Unavailable: this spell needs a structured saving throw / SR rule.");
+                return;
+            };
+            ui.p(format!(
+                "{:?} / {:?}; SR {}; penetration bonus {:+}; damage range {}",
+                rule.save,
+                rule.on_save,
+                if rule.spell_resistance { "applies" } else { "does not apply" },
+                c.penetration_bonus,
+                c.damage_bounds.map(|(a, b)| format!("{a}–{b}")).unwrap_or_else(|| "unavailable".into())
+            ));
+            let bound = c.recurring_damage && c.round > 0 && c.bound_target.is_some();
+            let can_absorb = d.level_in_class("Spellthief") >= 7
+                && !d.spellthief_substitutions.contains(&pcgen_core::spelltheft::SpellthiefSubstitution::Spelleater);
+            ui.form(
+                FormSpec::new("resolve_defenses", "Resolve this event and apply HP")
+                    .hidden("casting", key)
+                    .when(bound, |f| {
+                        let t = c.bound_target.as_deref().unwrap_or("");
+                        f.hidden("target", t).paragraph(format!(
+                            "Attached damage recipient: {t}. The original caster spends no new action or spell slot for this tick."
+                        ))
+                    })
+                    .when(!bound, |f| f.select_values("Target", "target", d.class_play.scene.actors.keys(), None))
+                    .defs(&[
+                        F::Num("Caster SR check d20 (when needed)", "sr_roll"),
+                        F::Num("Target saving throw d20 (when needed)", "save_roll"),
+                        F::Num("Damage roll before defenses (required unless prevented)", "damage"),
+                        F::Num("Massive damage Fortitude d20 (50+ damage, DC 15)", "massive"),
+                        F::Num("Effect die (d4 or d6, when needed)", "effect"),
+                        F::Num("Dimension Hop destination X", "destination_x"),
+                        F::Num("Dimension Hop destination Y", "destination_y"),
+                        F::Sel("Destination visibility", "destination_path", VISIBILITY_OPTIONS),
+                    ])
+                    .for_each(d.class_play.combat.combat_state.effects.values(), |f, fx| {
+                        f.number(format!("Dispel {} on {} (CL {}) d20", fx.name, fx.target, fx.caster_level), format!("dispel_{}", fx.casting), "")
+                    })
+                    .custom(|buf| super::forms::invocation_dispel_inputs(buf, d, "dispel_"))
+                    .defs(&[
+                        F::Check("Effect comes from a trap", "trap"),
+                        F::Check("Target voluntarily waives saving throw", "waive"),
+                    ])
+                    .when(can_absorb, |f| {
+                        f.defs(&[
+                            F::Check("Attempt Absorb Spell if this save succeeds", "absorb"),
+                            F::Check("Source is a targeted spell, not an area or effect spell", "absorb_targeted"),
+                            F::Check("Original source is arcane (otherwise divine)", "absorb_arcane"),
+                            F::Num("Actual source spell level", "absorb_level"),
+                            F::Num("Absorb Spell class-level-check d20", "absorb_die"),
+                            F::Area("Stored spell IDs to lose for capacity, one per line", "absorb_discard"),
+                        ])
+                    })
+                    .check("External target lowered SR using its standard action; self requires the native lowering record", "lowered"),
+            );
         }
-        out.push_str("</details>");
-    }
-    out.push_str("</section>");
+    });
 }
+
 pub(super) fn execute(
     e: &Engine,
     d: &CharacterDraft,
@@ -641,125 +510,59 @@ fn energies() -> [(&'static str, Energy); 5] {
     ]
 }
 
-fn actor_defenses(out: &mut String, id: &str, d: &CharacterDraft, target: &str) {
-    let _ = write!(
-        out,
-        r#"<details><summary>{} · HP &amp; defenses</summary>"#,
-        escape(target)
-    );
-    let def = d.class_play.scene.defenses.get(target);
-    begin(out, id, d.class_play.revision, "save_defenses");
-    let _ = write!(
-        out,
-        r#"<input type="hidden" name="target" value="{}"><h3>Saving throws &amp; spell resistance</h3>"#,
-        escape(target)
-    );
-    for (label, key, v) in [
-        (
-            "Fortitude total",
-            "fortitude",
-            def.map(|d| i64::from(d.fortitude)),
-        ),
-        ("Reflex total", "reflex", def.map(|d| i64::from(d.reflex))),
-        ("Will total", "will", def.map(|d| i64::from(d.will))),
-        (
-            "Spell resistance (0 = none)",
-            "sr",
-            def.map(|d| i64::from(d.spell_resistance)),
-        ),
-    ] {
-        input(
-            out,
-            label,
-            key,
-            &v.map(|n| n.to_string()).unwrap_or_default(),
-            "number",
+fn actor_defenses(ui: &mut FormCtx, d: &CharacterDraft, target: &str) {
+    ui.details(format!("{target} · HP & defenses"), |ui| {
+        let def = d.class_play.scene.defenses.get(target);
+        ui.form(
+            FormSpec::new("save_defenses", "Save target defenses")
+                .hidden("target", target)
+                .heading("Saving throws & spell resistance")
+                .for_each(
+                    [
+                        ("Fortitude total", "fortitude", def.map(|d| i64::from(d.fortitude))),
+                        ("Reflex total", "reflex", def.map(|d| i64::from(d.reflex))),
+                        ("Will total", "will", def.map(|d| i64::from(d.will))),
+                        ("Spell resistance (0 = none)", "sr", def.map(|d| i64::from(d.spell_resistance))),
+                    ],
+                    |f, (l, k, v)| f.number(l, k, v.map(|n| n.to_string()).unwrap_or_default()),
+                ),
         );
-    }
-    out.push_str("<button>Save target defenses</button></form>");
-    begin(out, id, d.class_play.revision, "save_health");
-    let _ = write!(
-        out,
-        r#"<input type="hidden" name="target" value="{}"><h3>HP &amp; protections</h3><p>Saved values are filled in below. For energy resistance, use the highest applicable value. A blank HP field means it has not been recorded.</p>"#,
-        escape(target)
-    );
-    let hp = d.class_play.scene.health.get(target);
-    for (label, key, v) in [
-        ("Maximum HP", "maximum", hp.map(|h| h.maximum)),
-        ("Current HP", "current", hp.map(|h| h.current)),
-        ("Temporary HP", "temporary", hp.map(|h| h.temporary)),
-    ] {
-        input(
-            out,
-            label,
-            key,
-            &v.map(|n| n.to_string()).unwrap_or_default(),
-            "number",
+        let hp = d.class_play.scene.health.get(target);
+        let p = d.class_play.scene.protections.get(target);
+        let evade = match p.map(|p| p.evasion).unwrap_or(Evasion::None) {
+            Evasion::None => "none",
+            Evasion::Evasion => "evasion",
+            Evasion::Improved => "improved",
+        };
+        ui.form(
+            FormSpec::new("save_health", "Record encounter HP and protections")
+                .hidden("target", target)
+                .heading("HP & protections")
+                .note("Saved values are filled in below. For energy resistance, use the highest applicable value. A blank HP field means it has not been recorded.")
+                .for_each(
+                    [
+                        ("Maximum HP", "maximum", hp.map(|h| h.maximum)),
+                        ("Current HP", "current", hp.map(|h| h.current)),
+                        ("Temporary HP", "temporary", hp.map(|h| h.temporary)),
+                    ],
+                    |f, (l, k, v)| f.number(l, k, v.map(|n| n.to_string()).unwrap_or_default()),
+                )
+                .checked("Stable at negative HP", "stable", hp.is_some_and(|h| h.stable))
+                .for_each(energies(), |f, (key, energy)| {
+                    let n = p.and_then(|p| p.resistance.get(&energy)).copied().unwrap_or(0);
+                    f.number(format!("{key} resistance (0 = none)"), key, n.to_string()).checked(
+                        format!("Immune to {key}"),
+                        format!("immune_{key}"),
+                        p.is_some_and(|p| p.immunity.contains(&energy)),
+                    )
+                })
+                .defs(&[
+                    F::SelAt("Evasion", "evade", EVASION_OPTIONS, Some(evade)),
+                    F::CheckVal("Worn armor blocks this evasion ability", "armor_blocks", p.is_some_and(|p| p.armor_blocks_evasion)),
+                    F::CheckVal("Helpless", "helpless", p.is_some_and(|p| p.helpless)),
+                    F::CheckVal("Bound or squeezing", "bound", p.is_some_and(|p| p.bound_or_squeezing)),
+                    F::CheckVal("Spell immunity (SR-based)", "spell_immunity", p.is_some_and(|p| p.spell_immunity)),
+                ]),
         );
-    }
-    checked(
-        out,
-        "Stable at negative HP",
-        "stable",
-        hp.is_some_and(|h| h.stable),
-    );
-    let p = d.class_play.scene.protections.get(target);
-    for (key, energy) in energies() {
-        let n = p
-            .and_then(|p| p.resistance.get(&energy))
-            .copied()
-            .unwrap_or(0);
-        input(
-            out,
-            &format!("{key} resistance (0 = none)"),
-            key,
-            &n.to_string(),
-            "number",
-        );
-        checked(
-            out,
-            &format!("Immune to {key}"),
-            &format!("immune_{key}"),
-            p.is_some_and(|p| p.immunity.contains(&energy)),
-        );
-    }
-    out.push_str(r#"<label>Evasion<select name="evade">"#);
-    for (key, label, e) in [
-        ("none", "None", Evasion::None),
-        ("evasion", "Evasion", Evasion::Evasion),
-        ("improved", "Improved evasion", Evasion::Improved),
-    ] {
-        let _ = write!(
-            out,
-            r#"<option value="{}" {}>{}</option>"#,
-            key,
-            if p.map(|p| p.evasion).unwrap_or(Evasion::None) == e {
-                "selected"
-            } else {
-                ""
-            },
-            label
-        );
-    }
-    out.push_str("</select></label>");
-    checked(
-        out,
-        "Worn armor blocks this evasion ability",
-        "armor_blocks",
-        p.is_some_and(|p| p.armor_blocks_evasion),
-    );
-    checked(out, "Helpless", "helpless", p.is_some_and(|p| p.helpless));
-    checked(
-        out,
-        "Bound or squeezing",
-        "bound",
-        p.is_some_and(|p| p.bound_or_squeezing),
-    );
-    checked(
-        out,
-        "Spell immunity (SR-based)",
-        "spell_immunity",
-        p.is_some_and(|p| p.spell_immunity),
-    );
-    out.push_str("<button>Record encounter HP and protections</button></form></details>");
+    });
 }

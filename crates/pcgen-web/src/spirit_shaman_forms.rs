@@ -1,11 +1,15 @@
 //! Native Spirit Shaman daily meditation and retrieved-variant controls.
-use super::forms::{begin, checked, input, number, value};
+use super::{
+    form_spec::{FieldBuilder, FieldDef as F, FieldGroup, FieldSpec, FormCtx, FormSpec},
+    forms::{number, value},
+};
 use pcgen_core::{
     magic::SpellRule,
     spirit_shaman::{SpiritRetrievalChoice, SpiritSlotExpenditure},
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
+
 const FEATS: &[(&str, SpellRule)] = &[
     ("persistent", SpellRule::Persistent),
     ("extend", SpellRule::Extend),
@@ -17,6 +21,19 @@ const FEATS: &[(&str, SpellRule)] = &[
     ("quicken", SpellRule::Quicken),
     ("widen", SpellRule::Widen),
 ];
+const SPIRIT_CATEGORIES: &[(&str, &str)] = &[
+    ("", "Use creature type/subtype only"),
+    ("astral", "Astral form or astral body"),
+    ("folk", "Spirit folk"),
+    ("telthor", "Telthor"),
+    ("spell", "Spell-created spirit creature"),
+];
+const AFFLICTION_ORIGINS: &[(&str, &str)] = &[
+    ("ordinary", "Ordinary"),
+    ("magical", "Magical"),
+    ("supernatural", "Supernatural"),
+];
+
 pub(super) fn retrieval_choices(
     f: &BTreeMap<String, String>,
 ) -> Result<Vec<SpiritRetrievalChoice>, String> {
@@ -56,537 +73,300 @@ pub(super) fn retrieval_choices(
     }
     Ok(result)
 }
+
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
-    if d.level_in_class("Spirit Shaman") == 0 {
+    let level = d.level_in_class("Spirit Shaman");
+    if level == 0 {
         return;
     }
-    if d.level_in_class("Spirit Shaman") >= 9 || !d.class_play.spirit.spirit_forms.is_empty() {
-        out.push_str("<details><summary>Spirit Form — partial native execution</summary><p>Standard-action supernatural transformation, one minute; 1/day at level 9, 2/day at 15, 3/day at 20. Base body/type evidence is preserved. Native AC removes ordinary material armor/shields and positive natural armor, retains force Shield, and grants current Charisma deflection (minimum +1, highest typed bonus only). Refresh spirit-ward component records after AC changes. Ghost-touch equipment, optional touch riders, unsupported nonweapon sources, interior cover/perception and automatic materialization remain unfinished. Horizontal solid movement uses a sourced route, exterior adjacency and force-barrier checks.</p>");
-        if d.class_play.spirit.spirit_forms.last().is_some_and(|form| {
-            form.inside_solid
-                && (form.ended.is_some()
-                    || form.suppressed
-                    || form.expires <= d.class_play.scene.encounter.seconds)
-        }) {
-            begin(out, id, d.class_play.revision, "spirit_form_materialize");
-            out.push_str("<p>Resolve actual source-specific materialization before further actions. No automatic ejection, distance or damage is inferred from ethereal abilities.</p>");
-            input(out, "Actual resolved open destination x", "x", "", "number");
-            input(out, "Actual resolved open destination y", "y", "", "number");
-            input(
-                out,
-                "Placement and all resolved consequence evidence",
-                "source",
-                "",
-                "text",
-            );
-            checked(
-                out,
-                "Actual open-space placement and all consequences have been resolved",
-                "resolved",
-                false,
-            );
-            out.push_str(
-                "<button>Record resolved materialization (no action refresh)</button></form>",
-            );
-        }
-        if let Some(form) = d.class_play.spirit.spirit_forms.last().filter(|form| {
-            form.ended.is_none() && form.expires > d.class_play.scene.encounter.seconds
-        }) {
-            out.push_str(&format!(
-                "<p>Started {}; expires {}; suppressed {}.</p>",
-                form.started, form.expires, form.suppressed
-            ));
-            begin(out, id, d.class_play.revision, "spirit_form_suppression");
-            input(
-                out,
-                "Actual suppression/restoration source",
-                "source",
-                "",
-                "text",
-            );
-            checked(
-                out,
-                "Spirit Form is now suppressed (uncheck only when actual suppression ends)",
-                "suppressed",
-                form.suppressed,
-            );
-            checked(
-                out,
-                "Actual source event has been resolved",
-                "actual_event",
-                false,
-            );
-            out.push_str("<button>Record actual Spirit Form suppression state</button></form>");
-            out.push_str("<details><summary>Form suppression history</summary>");
-            for event in &form.suppression_history {
-                out.push_str(&format!(
-                    "<p>Second {}: suppressed {}; source {}.</p>",
-                    event.seconds,
-                    event.suppressed,
-                    super::ui::escape(&event.source)
-                ));
-            }
-            out.push_str("</details>");
-
-            if !form.released_grapples.is_empty() {
-                out.push_str("<details><summary>Grapples/pins released by Spirit Form</summary>");
-                for condition in &form.released_grapples {
-                    out.push_str(&format!("<p>{}; original source {}. This condition is not restored when the form ends.</p>",super::ui::escape(&condition.name),super::ui::escape(&condition.source)));
-                }
-                out.push_str("</details>");
-            }
-            out.push_str(&format!("<p>Inside solid terrain: {}. Interior attack/perception and cover rules remain incomplete; emerge before using the native special touch.</p>",form.inside_solid));
-            begin(out, id, d.class_play.revision, "spirit_form_move");
-            for (label, key) in [
-                ("Destination x", "x"),
-                ("Destination y", "y"),
-                ("Actual five-foot-grid path length, feet", "path_feet"),
-                (
-                    "Largest fully crossed solid object's space, feet (0 if none)",
-                    "object_space",
-                ),
-            ] {
-                input(
-                    out,
-                    label,
-                    key,
-                    if key == "object_space" { "0" } else { "" },
-                    "number",
-                );
-            }
-            checked(out, "Destination is inside a solid object", "inside", false);
-            checked(
-                out,
-                "The entire route remains adjacent to each object's exterior",
-                "adjacent",
-                false,
-            );
-            checked(
-                out,
-                "No force effect blocks any part of the actual path",
-                "force_clear",
-                false,
-            );
-            checked(
-                out,
-                "Actual movement opportunities and interruptions resolved",
-                "opportunities",
-                false,
-            );
-            input(
-                out,
-                "Actual route/object-size/barrier evidence",
-                "source",
-                "",
-                "text",
-            );
-            out.push_str("<button>Move in Spirit Form (one move action)</button></form>");
-            begin(out, id, d.class_play.revision, "spirit_form_touch");
-            for (label, key, kind) in [
-                ("Registered corporeal creature target", "target", "text"),
-                ("Melee touch attack d20", "attack_die", "number"),
-                (
-                    "Critical confirmation d20 if threatened",
-                    "confirmation",
-                    "number",
-                ),
-                (
-                    "Actual damage d6 results (one, or two on confirmed critical)",
-                    "damage_dice",
-                    "text",
-                ),
-                ("Actual concealment percent (0–50)", "concealment", "number"),
-                (
-                    "Concealment percentile if required",
-                    "concealment_die",
-                    "number",
-                ),
-                (
-                    "Blind-Fight concealment reroll if required",
-                    "concealment_retry",
-                    "number",
-                ),
-                ("Target/visibility evidence", "source", "text"),
-            ] {
-                input(
-                    out,
-                    label,
-                    key,
-                    if key == "concealment" { "0" } else { "" },
-                    kind,
-                );
-            }
-            out.push_str("<button>Spirit Form melee touch (standard action)</button></form>");
-            begin(out, id, d.class_play.revision, "spirit_form_spell_check");
-            out.push_str("<p>Freeze one independent corporeal-source spell/SLA HP-damage percentile for the current source round/contact. Force, negative energy, incorporeal source, weakening and non-HP effects need no roll. Save/SR/attack delivery still resolves separately.</p>");
-            input(
-                out,
-                "Actual native source casting ID",
-                "casting",
-                "",
-                "text",
-            );
-            input(
-                out,
-                "Separate Spirit Form damage-ignore percentile",
-                "die",
-                "",
-                "number",
-            );
-            out.push_str(
-                "<button>Record source-bound spell damage percentile once</button></form>",
-            );
-            begin(out, id, d.class_play.revision, "spirit_form_end");
-            input(out, "Actual form-ending source", "source", "", "text");
-            checked(
-                out,
-                "Form actually ends; materialization consequences resolved separately",
-                "actual_end",
-                false,
-            );
-            out.push_str("<button>Record actual Spirit Form ending</button></form>");
-        } else {
-            begin(out, id, d.class_play.revision, "spirit_form_activate");
-            input(out, "Actual activation evidence", "source", "", "text");
-            checked(
-                out,
-                "Supernatural activation is suppressed",
-                "suppressed",
-                false,
-            );
-            out.push_str("<button>Activate partial Spirit Form (standard action and daily use)</button></form>");
-        }
-        out.push_str("</details>");
+    let mut ui = FormCtx::new(out, id, d.class_play.revision);
+    if level >= 9 || !d.class_play.spirit.spirit_forms.is_empty() {
+        render_spirit_form(&mut ui, d);
     }
-    if d.level_in_class("Spirit Shaman") >= 11 {
-        out.push_str("<details><summary>Poison and disease origin evidence</summary><p>Recall Spirit cures ordinary poison and disease, preserving magical/supernatural afflictions. Unknown legacy origins require actual source evidence. Classifying an origin does not cure the case or reverse its existing damage. Completed poison stages may still have temporary effects, so their source records remain available for classification.</p>");
-        for (index, case) in d.class_play.divine.necromancy.diseases.iter().enumerate() {
-            out.push_str(&format!(
-                "<p>Disease {} on {}: {}; current origin {:?}.</p>",
-                index,
-                super::ui::escape(&case.target),
-                super::ui::escape(&case.rule.name),
-                case.origin
-            ));
-            origin_form(out, id, d.class_play.revision, false, index);
-        }
-        for (index, exposure) in d
-            .class_play
-            .combat
-            .tactics
-            .poison_exposures
-            .iter()
-            .enumerate()
-        {
-            out.push_str(&format!(
-                "<p>Poison exposure {} on {}: {}; current origin {:?}.</p>",
-                index,
-                super::ui::escape(&exposure.target),
-                super::ui::escape(&exposure.poison.name),
-                exposure.origin
-            ));
-            origin_form(out, id, d.class_play.revision, true, index);
-        }
-        out.push_str("</details>");
-        out.push_str("<details><summary>Recall Spirit</summary><p>Use within one actual round of death, once weekly, by touch. A successful activation restores -1 HP, stable and unconscious, without level/Constitution/spell loss. Ordinary poison/disease is cured after source classification; magical/supernatural afflictions remain. Damaged zero ability scores recover only to one, preserving drain. Nonwaived SR uses its own caster-level check. Special creature recovery remains incomplete.</p>");
-        begin(out, id, d.class_play.revision, "spirit_external_death");
-        input(out, "Deceased registered actor", "target", "", "text");
-        input(
-            out,
-            "Actual death encounter second",
-            "death_seconds",
-            "",
-            "number",
-        );
-        input(out, "Death-time and cause evidence", "source", "", "text");
-        checked(out, "This is the actual death event", "actual_death", false);
-        out.push_str("<button>Record external death without revival</button></form>");
-        begin(out, id, d.class_play.revision, "spirit_recall");
-        input(out, "Deceased registered target", "target", "", "text");
-        checked(
-            out,
-            "Soul is actually free and willing to return",
-            "soul_willing",
-            false,
-        );
-        checked(out,"Intact body and death cause meet Raise Dead eligibility; no old age, death effect or former undead","eligible",false);
-        checked(
-            out,
-            "Harmless spell resistance is actually waived",
-            "sr_waived",
-            false,
-        );
-        input(
-            out,
-            "Caster-level SR d20 (if resistance is not waived)",
-            "sr_die",
-            "",
-            "number",
-        );
-        checked(
-            out,
-            "Ordinary spell-like activation threats and interruptions are resolved",
-            "threats_resolved",
-            false,
-        );
-        checked(out, "Spell-like ability is suppressed", "suppressed", false);
-        input(
-            out,
-            "Defensive Concentration d20, if used",
-            "defensive_die",
-            "",
-            "number",
-        );
-        recall_injury_inputs(out, d);
-        input(
-            out,
-            "Soul, body, death-cause and activation evidence",
-            "source",
-            "",
-            "text",
-        );
-        out.push_str("<button>Activate Recall Spirit (standard action and weekly use)</button></form></details>");
+    if level >= 11 {
+        render_recall_spirit(&mut ui, d);
     }
-    if d.level_in_class("Spirit Shaman") >= 13 {
-        out.push_str("<details><summary>Spirit Shaman Exorcism</summary><p>A full-round class-level check against 10 + possessor Hit Dice + possessor Charisma modifier. Success bars that same possessor from the same host for 24 hours. Source-specific emergence, body return, placement and lingering source effects remain separate.</p>");
-        begin(out, id, d.class_play.revision, "spirit_exorcism");
-        input(out, "Unique exorcism attempt", "event", "", "text");
-        input(out, "Registered possessed host", "host", "", "text");
-        input(out, "Class-level check d20", "die", "", "number");
-        input(out, "Access and attempt evidence", "source", "", "text");
-        checked(
-            out,
-            "Source-specific access to the host is resolved",
-            "access",
-            false,
+    if level >= 13 {
+        ui.details_form(
+            "Spirit Shaman Exorcism",
+            "A full-round class-level check against 10 + possessor Hit Dice + possessor Charisma modifier. Success bars that same possessor from the same host for 24 hours. Source-specific emergence, body return, placement and lingering source effects remain separate.",
+            FormSpec::new("spirit_exorcism", "Resolve full-round exorcism").defs(&[
+                F::Text("Unique exorcism attempt", "event"),
+                F::Text("Registered possessed host", "host"),
+                F::Num("Class-level check d20", "die"),
+                F::Text("Access and attempt evidence", "source"),
+                F::Check("Source-specific access to the host is resolved", "access"),
+                F::Check("Supernatural ability is suppressed", "suppressed"),
+            ]),
         );
-        checked(
-            out,
-            "Supernatural ability is suppressed",
-            "suppressed",
-            false,
-        );
-        out.push_str("<button>Resolve full-round exorcism</button></form></details>");
     }
-    if d.level_in_class("Spirit Shaman") >= 6 {
-        out.push_str("<details><summary>Ghost Warrior: held weapon</summary><p>Select the actual melee weapon first. This records current holding evidence; it does not draw or enchant an item permanently. Refresh after disarming, releasing or changing the selected weapon.</p>");
-        begin(
-            out,
-            id,
-            d.class_play.revision,
-            "spirit_ghost_warrior_weapon",
+    if level >= 6 {
+        ui.details_form(
+            "Ghost Warrior: held weapon",
+            "Select the actual melee weapon first. This records current holding evidence; it does not draw or enchant an item permanently. Refresh after disarming, releasing or changing the selected weapon.",
+            FormSpec::new("spirit_ghost_warrior_weapon", "Record conditional ghost touch").defs(&[
+                F::Check("Selected melee weapon is actually held", "held"),
+                F::Check("Supernatural effect is suppressed", "suppressed"),
+                F::Text("Current holding/suppression evidence", "source"),
+            ]),
         );
-        checked(out, "Selected melee weapon is actually held", "held", false);
-        checked(
-            out,
-            "Supernatural effect is suppressed",
-            "suppressed",
-            false,
+        ui.details_form(
+            "Ghost Warrior: incoming incorporeal touch",
+            "Resolve contact against normal AC, including the armor/shield/natural-armor contributions normally ignored by touch attacks. Supply current complete totals after conditions, senses and other defenses. With an active Blessing of the Spirits, normal AC must match the native defense query including its typed deflection adjustment. This records contact only; source damage, energy drain, spell effects and exceptional defenses remain separate.",
+            FormSpec::new("spirit_ghost_warrior_touch", "Resolve contact against normal AC once").defs(&[
+                F::Text("Unique incoming attack event", "event"),
+                F::Text("Registered incorporeal attacker", "attacker"),
+                F::Num("Attack d20", "die"),
+                F::Num("Current complete attack bonus", "attack_bonus"),
+                F::Num("Current complete normal AC", "normal_ac"),
+                F::Text("Attack, defense and contact evidence", "source"),
+                F::Check("Ordinary contact circumstances and external attack expenditure are resolved", "ordinary_contact"),
+                F::Check("Supernatural ability is suppressed", "suppressed"),
+            ]),
         );
-        input(
-            out,
-            "Current holding/suppression evidence",
-            "source",
-            "",
-            "text",
-        );
-        out.push_str("<button>Record conditional ghost touch</button></form></details>");
-        out.push_str("<details><summary>Ghost Warrior: incoming incorporeal touch</summary><p>Resolve contact against normal AC, including the armor/shield/natural-armor contributions normally ignored by touch attacks. Supply current complete totals after conditions, senses and other defenses. With an active Blessing of the Spirits, normal AC must match the native defense query including its typed deflection adjustment. This records contact only; source damage, energy drain, spell effects and exceptional defenses remain separate.</p>");
-        begin(out, id, d.class_play.revision, "spirit_ghost_warrior_touch");
-        for (label, key, kind) in [
-            ("Unique incoming attack event", "event", "text"),
-            ("Registered incorporeal attacker", "attacker", "text"),
-            ("Attack d20", "die", "number"),
-            ("Current complete attack bonus", "attack_bonus", "number"),
-            ("Current complete normal AC", "normal_ac", "number"),
-            ("Attack, defense and contact evidence", "source", "text"),
-        ] {
-            input(out, label, key, "", kind);
-        }
-        checked(
-            out,
-            "Ordinary contact circumstances and external attack expenditure are resolved",
-            "ordinary_contact",
-            false,
-        );
-        checked(
-            out,
-            "Supernatural ability is suppressed",
-            "suppressed",
-            false,
-        );
-        out.push_str("<button>Resolve contact against normal AC once</button></form></details>");
     }
-    for (key, retry) in d
+    for (key, r) in d
         .class_play
         .spirit
         .follow_guide_retries
         .iter()
-        .filter(|(_, retry)| !retry.resolved)
+        .filter(|(_, r)| !r.resolved)
     {
-        out.push_str("<details><summary>Follow the Guide: delayed enchantment save</summary>");
-        out.push_str(&format!("<p>Source {}; due at second {}; original DC {}. One retry from this ability, without replaying the spell or spending an action. Resolve the actual due event; source-specific Lucky/Guardian Spirit interactions remain incomplete.</p>",super::ui::escape(&retry.casting),retry.due_seconds,retry.dc));
-        begin(out, id, d.class_play.revision, "spirit_follow_guide");
-        input(out, "Pending retry identity", "retry", key, "text");
-        input(out, "Saving throw d20", "die", "", "number");
-        checked(
-            out,
-            "Supernatural ability is suppressed",
-            "suppressed",
-            false,
+        ui.details_form(
+            "Follow the Guide: delayed enchantment save",
+            &format!(
+                "Source {}; due at second {}; original DC {}. One retry from this ability, without replaying the spell or spending an action. Resolve the actual due event; source-specific Lucky/Guardian Spirit interactions remain incomplete.",
+                r.casting, r.due_seconds, r.dc
+            ),
+            FormSpec::new("spirit_follow_guide", "Resolve Follow the Guide once").defs(&[
+                F::TextVal("Pending retry identity", "retry", key),
+                F::Num("Saving throw d20", "die"),
+                F::Check("Supernatural ability is suppressed", "suppressed"),
+            ]),
         );
-        out.push_str("<button>Resolve Follow the Guide once</button></form></details>");
     }
-    out.push_str("<details><summary>Spirit Shaman daily spells</summary><p>Meditate quietly for one actual hour at the chosen daily time. Advance time separately, complete meditation, commit the entire retrieved selection, then apply recovery at the same completion time. Actions, casting, damage and recorded incapacity interrupt unfinished meditation. Other class resources are preserved.</p>");
-    let record = d.class_play.spirit.spirit_meditation.as_ref();
-    let session = record.and_then(|record| record.sessions.last());
-    if let Some(session) = session {
-        out.push_str(&format!("<p>Meditation started at {}; completed: {:?}; interrupted: {}; retrieval committed: {}; recovery applied: {}.</p>",session.started,session.completed,session.interrupted.is_some(),session.retrieval_committed,session.recovery_applied));
-    }
-    if session.is_some_and(|session| session.completed.is_none() && session.interrupted.is_none()) {
-        begin(out, id, d.class_play.revision, "spirit_meditation_complete");
-        checked(
-            out,
-            "One uninterrupted hour of quiet meditation actually completed",
-            "uninterrupted",
-            false,
-        );
-        input(out, "Completion evidence", "source", "", "text");
-        out.push_str(
-            "<button>Complete timed meditation without restoring slots yet</button></form>",
-        );
-        begin(
-            out,
-            id,
-            d.class_play.revision,
-            "spirit_meditation_interrupt",
-        );
-        input(out, "Interruption evidence", "source", "", "text");
-        out.push_str("<button>Record interruption</button></form>");
-    } else {
-        begin(out, id, d.class_play.revision, "spirit_meditation_begin");
-        let scheduled = record
-            .map(|record| record.scheduled_second)
-            .unwrap_or((d.class_play.scene.encounter.seconds % 86400) as u32);
-        input(
-            out,
-            "Chosen daily time, seconds after encounter-clock midnight",
-            "scheduled_second",
-            &scheduled.to_string(),
-            "number",
-        );
-        checked(
-            out,
-            "This is the first opportunity after missing the chosen time",
-            "earliest",
-            false,
-        );
-        input(
-            out,
-            "Quiet meditation and timing evidence",
-            "source",
-            "",
-            "text",
-        );
-        out.push_str("<button>Begin one-hour meditation</button></form>");
-    }
-    if session.is_some_and(|session| session.completed.is_some() && !session.retrieval_committed) {
-        begin(out, id, d.class_play.revision, "spirit_retrieval_commit");
-        out.push_str("<p>One row per retrieved variant; unused rows stay blank. A base spell and its modified version use separate retrieval capacity. One retrieved identity permits repeated casts using daily slots. Commit once; no later edits to this daily selection. Only held, supported feats are accepted.</p>");
-        for index in 0..30 {
-            out.push_str(&format!(
-                "<details><summary>Retrieved variant {}</summary>",
-                index + 1
-            ));
-            let key = |suffix: &str| format!("retrieve_{index}_{suffix}");
-            input(out, "Spell name", &key("spell"), "", "text");
-            input(
-                out,
-                "Heighten effective level, if used",
-                &key("heighten"),
-                "",
-                "number",
-            );
-            for (name, _) in FEATS {
-                checked(out, name, &key(name), false);
-            }
-            out.push_str("</details>");
-        }
-        out.push_str("<button>Commit whole daily retrieval</button></form>");
-    }
-    if session.is_some_and(|session| session.retrieval_committed && !session.recovery_applied) {
-        begin(out, id, d.class_play.revision, "spirit_recovery");
-        checked(out,"Pre-tracking history for the preceding eight hours is complete, including no casts if empty","history_complete",false);
-        out.push_str("<label>Actual casts before native tracking began: one event per line, encounter second, paid slot level, slots spent<textarea name=\"prior_casts\" rows=\"5\"></textarea></label><p>Do not repeat native events or history supplied at an earlier recovery. Active timed negative-level recovery is not supported yet.</p>");
-        input(
-            out,
-            "Recovery and complete-history evidence",
-            "source",
-            "",
-            "text",
-        );
-        out.push_str("<button>Recover Spirit Shaman slots once</button></form>");
-    }
-    out.push_str("<p>Wisdom controls spell access and bonus slots; Charisma controls save DC. Cast only an exact retrieved variant. Timed negative-level recovery, dynamic metamagic payments and exceptional source rules remain incomplete.</p></details>");
-    if d.level_in_class("Spirit Shaman") >= 2 {
-        out.push_str("<details><summary>Chastise Spirits</summary><p>One standard action and daily use. All eligible registered spirits within 30 feet, on the same plane and with line of effect are affected, including allies. Will halves damage. At level 16, exchange three damage dice per round of weakening; a successful save prevents weakening. Timed SR and supported DR loss are implemented; full incorporeal interaction/movement changes remain incomplete.</p>");
-        begin(out, id, d.class_play.revision, "spirit_chastise");
-        input(
-            out,
-            "Individual damage d6 results, separated by commas",
-            "damage_dice",
-            "",
-            "text",
-        );
-        input(
-            out,
-            "Weakening rounds (level 16+, forgo three damage dice per round)",
-            "weaken_rounds",
-            "0",
-            "number",
-        );
-        checked(
-            out,
-            "Supernatural ability is suppressed",
-            "suppressed",
-            false,
-        );
-        for (index, (target, actor)) in d.class_play.scene.actors.iter().enumerate() {
-            if actor.dead || actor.body == pcgen_core::class_play::TargetBody::Object {
-                continue;
-            }
-            out.push_str(&format!(
-                "<details><summary>Spirit candidate: {}</summary>",
-                super::ui::escape(target)
-            ));
-            let key = |suffix: &str| format!("spirit_{index}_{suffix}");
-            input(
-                out,
-                "Will d20 (required only for an affected spirit)",
-                &key("will"),
-                "",
-                "number",
-            );
-            input(
-                out,
-                "Massive-damage Fortitude d20, if required",
-                &key("massive"),
-                "",
-                "number",
-            );
-            out.push_str(&format!("<label>Additional spirit category<select name=\"{}\"><option value=\"\">Use creature type/subtype only</option><option value=\"astral\">Astral form or astral body</option><option value=\"folk\">Spirit folk</option><option value=\"telthor\">Telthor</option><option value=\"spell\">Spell-created spirit creature</option></select></label>",key("category")));
-            input(
-                out,
-                "Evidence for the additional category",
-                &key("source"),
-                "",
-                "text",
-            );
-            out.push_str("</details>");
-        }
-        out.push_str("<button>Resolve area pulse and spend one use</button></form></details>");
+    render_daily_spells(&mut ui, d);
+    if level >= 2 {
+        render_chastise(&mut ui, d);
     }
 }
+
+fn render_spirit_form(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.details_intro(
+        "Spirit Form — partial native execution",
+        "Standard-action supernatural transformation, one minute; 1/day at level 9, 2/day at 15, 3/day at 20. Base body/type evidence is preserved. Native AC removes ordinary material armor/shields and positive natural armor, retains force Shield, and grants current Charisma deflection (minimum +1, highest typed bonus only). Refresh spirit-ward component records after AC changes. Ghost-touch equipment, optional touch riders, unsupported nonweapon sources, interior cover/perception and automatic materialization remain unfinished. Horizontal solid movement uses a sourced route, exterior adjacency and force-barrier checks.",
+        |ui| {
+            if d.class_play.spirit.spirit_forms.last().is_some_and(|form| {
+                form.inside_solid && (form.ended.is_some() || form.suppressed || form.expires <= d.class_play.scene.encounter.seconds)
+            }) {
+                ui.form(
+                    FormSpec::new("spirit_form_materialize", "Record resolved materialization (no action refresh)")
+                        .note("Resolve actual source-specific materialization before further actions. No automatic ejection, distance or damage is inferred from ethereal abilities.")
+                        .defs(&[
+                            F::Num("Actual resolved open destination x", "x"),
+                            F::Num("Actual resolved open destination y", "y"),
+                            F::Text("Placement and all resolved consequence evidence", "source"),
+                            F::Check("Actual open-space placement and all consequences have been resolved", "resolved"),
+                        ]),
+                );
+            }
+            let Some(form) = d.class_play.spirit.spirit_forms.last().filter(|f| {
+                f.ended.is_none() && f.expires > d.class_play.scene.encounter.seconds
+            }) else {
+                ui.form_defs("spirit_form_activate", "Activate partial Spirit Form (standard action and daily use)", &[
+                    F::Text("Actual activation evidence", "source"),
+                    F::Check("Supernatural activation is suppressed", "suppressed"),
+                ]);
+                return;
+            };
+            ui.p(format!("Started {}; expires {}; suppressed {}.", form.started, form.expires, form.suppressed));
+            ui.form_defs("spirit_form_suppression", "Record actual Spirit Form suppression state", &[
+                F::Text("Actual suppression/restoration source", "source"),
+                F::CheckVal("Spirit Form is now suppressed (uncheck only when actual suppression ends)", "suppressed", form.suppressed),
+                F::Check("Actual source event has been resolved", "actual_event"),
+            ]);
+            ui.details("Form suppression history", |ui| {
+                ui.status_items(form.suppression_history.iter().map(|ev| {
+                    format!("Second {}: suppressed {}; source {}.", ev.seconds, ev.suppressed, ev.source)
+                }));
+            });
+            if !form.released_grapples.is_empty() {
+                ui.details("Grapples/pins released by Spirit Form", |ui| {
+                    ui.status_items(form.released_grapples.iter().map(|c| {
+                        format!("{}; original source {}. This condition is not restored when the form ends.", c.name, c.source)
+                    }));
+                });
+            }
+            ui.p(format!("Inside solid terrain: {}. Interior attack/perception and cover rules remain incomplete; emerge before using the native special touch.", form.inside_solid));
+            ui.form_defs("spirit_form_move", "Move in Spirit Form (one move action)", &[
+                F::Num("Destination x", "x"),
+                F::Num("Destination y", "y"),
+                F::Num("Actual five-foot-grid path length, feet", "path_feet"),
+                F::NumVal("Largest fully crossed solid object's space, feet (0 if none)", "object_space", "0"),
+                F::Check("Destination is inside a solid object", "inside"),
+                F::Check("The entire route remains adjacent to each object's exterior", "adjacent"),
+                F::Check("No force effect blocks any part of the actual path", "force_clear"),
+                F::Check("Actual movement opportunities and interruptions resolved", "opportunities"),
+                F::Text("Actual route/object-size/barrier evidence", "source"),
+            ]);
+            ui.form_defs("spirit_form_touch", "Spirit Form melee touch (standard action)", &[
+                F::Text("Registered corporeal creature target", "target"),
+                F::Num("Melee touch attack d20", "attack_die"),
+                F::Num("Critical confirmation d20 if threatened", "confirmation"),
+                F::Text("Actual damage d6 results (one, or two on confirmed critical)", "damage_dice"),
+                F::NumVal("Actual concealment percent (0–50)", "concealment", "0"),
+                F::Num("Concealment percentile if required", "concealment_die"),
+                F::Num("Blind-Fight concealment reroll if required", "concealment_retry"),
+                F::Text("Target/visibility evidence", "source"),
+            ]);
+            ui.form(
+                FormSpec::new("spirit_form_spell_check", "Record source-bound spell damage percentile once")
+                    .note("Freeze one independent corporeal-source spell/SLA HP-damage percentile for the current source round/contact. Force, negative energy, incorporeal source, weakening and non-HP effects need no roll. Save/SR/attack delivery still resolves separately.")
+                    .defs(&[
+                        F::Text("Actual native source casting ID", "casting"),
+                        F::Num("Separate Spirit Form damage-ignore percentile", "die"),
+                    ]),
+            );
+            ui.form_defs("spirit_form_end", "Record actual Spirit Form ending", &[
+                F::Text("Actual form-ending source", "source"),
+                F::Check("Form actually ends; materialization consequences resolved separately", "actual_end"),
+            ]);
+        },
+    );
+}
+
+fn render_recall_spirit(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.details_intro(
+        "Poison and disease origin evidence",
+        "Recall Spirit cures ordinary poison and disease, preserving magical/supernatural afflictions. Unknown legacy origins require actual source evidence. Classifying an origin does not cure the case or reverse its existing damage. Completed poison stages may still have temporary effects, so their source records remain available for classification.",
+        |ui| {
+            for (index, c) in d.class_play.divine.necromancy.diseases.iter().enumerate() {
+                ui.p(format!("Disease {index} on {}: {}; current origin {:?}.", c.target, c.rule.name, c.origin));
+                origin_form(ui, false, index);
+            }
+            for (index, ex) in d.class_play.combat.tactics.poison_exposures.iter().enumerate() {
+                ui.p(format!("Poison exposure {index} on {}: {}; current origin {:?}.", ex.target, ex.poison.name, ex.origin));
+                origin_form(ui, true, index);
+            }
+        },
+    );
+    ui.details_intro(
+        "Recall Spirit",
+        "Use within one actual round of death, once weekly, by touch. A successful activation restores -1 HP, stable and unconscious, without level/Constitution/spell loss. Ordinary poison/disease is cured after source classification; magical/supernatural afflictions remain. Damaged zero ability scores recover only to one, preserving drain. Nonwaived SR uses its own caster-level check. Special creature recovery remains incomplete.",
+        |ui| {
+            ui.form_defs("spirit_external_death", "Record external death without revival", &[
+                F::Text("Deceased registered actor", "target"),
+                F::Num("Actual death encounter second", "death_seconds"),
+                F::Text("Death-time and cause evidence", "source"),
+                F::Check("This is the actual death event", "actual_death"),
+            ]);
+            ui.form(
+                FormSpec::new("spirit_recall", "Activate Recall Spirit (standard action and weekly use)")
+                    .defs(&[
+                        F::Text("Deceased registered target", "target"),
+                        F::Check("Soul is actually free and willing to return", "soul_willing"),
+                        F::Check("Intact body and death cause meet Raise Dead eligibility; no old age, death effect or former undead", "eligible"),
+                        F::Check("Harmless spell resistance is actually waived", "sr_waived"),
+                        F::Num("Caster-level SR d20 (if resistance is not waived)", "sr_die"),
+                        F::Check("Ordinary spell-like activation threats and interruptions are resolved", "threats_resolved"),
+                        F::Check("Spell-like ability is suppressed", "suppressed"),
+                        F::Num("Defensive Concentration d20, if used", "defensive_die"),
+                    ])
+                    .for_each(recall_injury_fields(d), FormSpec::field)
+                    .text("Soul, body, death-cause and activation evidence", "source", ""),
+            );
+        },
+    );
+}
+
+fn render_daily_spells(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.details_wrap(
+        "Spirit Shaman daily spells",
+        "Meditate quietly for one actual hour at the chosen daily time. Advance time separately, complete meditation, commit the entire retrieved selection, then apply recovery at the same completion time. Actions, casting, damage and recorded incapacity interrupt unfinished meditation. Other class resources are preserved.",
+        "Wisdom controls spell access and bonus slots; Charisma controls save DC. Cast only an exact retrieved variant. Timed negative-level recovery, dynamic metamagic payments and exceptional source rules remain incomplete.",
+        |ui| {
+            let record = d.class_play.spirit.spirit_meditation.as_ref();
+            let session = record.and_then(|r| r.sessions.last());
+            if let Some(s) = session {
+                ui.p(format!(
+                    "Meditation started at {}; completed: {:?}; interrupted: {}; retrieval committed: {}; recovery applied: {}.",
+                    s.started, s.completed, s.interrupted.is_some(), s.retrieval_committed, s.recovery_applied
+                ));
+            }
+            if session.is_some_and(|s| s.completed.is_none() && s.interrupted.is_none()) {
+                ui.form_defs("spirit_meditation_complete", "Complete timed meditation without restoring slots yet", &[
+                    F::Check("One uninterrupted hour of quiet meditation actually completed", "uninterrupted"),
+                    F::Text("Completion evidence", "source"),
+                ]);
+                ui.form_defs("spirit_meditation_interrupt", "Record interruption", &[F::Text("Interruption evidence", "source")]);
+            } else {
+                let sched = record
+                    .map(|r| r.scheduled_second)
+                    .unwrap_or((d.class_play.scene.encounter.seconds % 86400) as u32);
+                ui.form(
+                    FormSpec::new("spirit_meditation_begin", "Begin one-hour meditation")
+                        .number("Chosen daily time, seconds after encounter-clock midnight", "scheduled_second", sched.to_string())
+                        .defs(&[
+                            F::Check("This is the first opportunity after missing the chosen time", "earliest"),
+                            F::Text("Quiet meditation and timing evidence", "source"),
+                        ]),
+                );
+            }
+            if session.is_some_and(|s| s.completed.is_some() && !s.retrieval_committed) {
+                ui.form(
+                    FormSpec::new("spirit_retrieval_commit", "Commit whole daily retrieval")
+                        .note("One row per retrieved variant; unused rows stay blank. A base spell and its modified version use separate retrieval capacity. One retrieved identity permits repeated casts using daily slots. Commit once; no later edits to this daily selection. Only held, supported feats are accepted.")
+                        .for_each(0..30, |f, i| {
+                            let prefix = format!("retrieve_{i}_");
+                            f.details(format!("Retrieved variant {}", i + 1), |g| {
+                                g.prefixed(&prefix, &[F::Text("Spell name", "spell"), F::Num("Heighten effective level, if used", "heighten")])
+                                    .for_each(FEATS, |g, (name, _)| g.check(*name, format!("{prefix}{name}")))
+                            })
+                        }),
+                );
+            }
+            if session.is_some_and(|s| s.retrieval_committed && !s.recovery_applied) {
+                ui.form_defs("spirit_recovery", "Recover Spirit Shaman slots once", &[
+                    F::Check("Pre-tracking history for the preceding eight hours is complete, including no casts if empty", "history_complete"),
+                    F::AreaRows("Actual casts before native tracking began: one event per line, encounter second, paid slot level, slots spent", "prior_casts", 5),
+                    F::Note("Do not repeat native events or history supplied at an earlier recovery. Active timed negative-level recovery is not supported yet."),
+                    F::Text("Recovery and complete-history evidence", "source"),
+                ]);
+            }
+        },
+    );
+}
+
+fn render_chastise(ui: &mut FormCtx, d: &CharacterDraft) {
+    let candidates = d
+        .class_play
+        .scene
+        .actors
+        .iter()
+        .enumerate()
+        .filter(|(_, (_, a))| !a.dead && a.body != pcgen_core::class_play::TargetBody::Object);
+    ui.details_form(
+        "Chastise Spirits",
+        "One standard action and daily use. All eligible registered spirits within 30 feet, on the same plane and with line of effect are affected, including allies. Will halves damage. At level 16, exchange three damage dice per round of weakening; a successful save prevents weakening. Timed SR and supported DR loss are implemented; full incorporeal interaction/movement changes remain incomplete.",
+        FormSpec::new("spirit_chastise", "Resolve area pulse and spend one use")
+            .defs(&[
+                F::Text("Individual damage d6 results, separated by commas", "damage_dice"),
+                F::NumVal("Weakening rounds (level 16+, forgo three damage dice per round)", "weaken_rounds", "0"),
+                F::Check("Supernatural ability is suppressed", "suppressed"),
+            ])
+            .for_each(candidates, |f, (i, (target, _))| {
+                f.details(format!("Spirit candidate: {target}"), |g| {
+                    g.prefixed(&format!("spirit_{i}_"), &[
+                        F::Num("Will d20 (required only for an affected spirit)", "will"),
+                        F::Num("Massive-damage Fortitude d20, if required", "massive"),
+                        F::Sel("Additional spirit category", "category", SPIRIT_CATEGORIES),
+                        F::Text("Evidence for the additional category", "source"),
+                    ])
+                })
+            }),
+    );
+}
+
 pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
@@ -877,61 +657,63 @@ pub(super) fn execute(
         _ => Err("Unknown Spirit Shaman operation".into()),
     }
 }
-fn origin_form(out: &mut String, id: &str, revision: u64, poison: bool, index: usize) {
-    begin(out, id, revision, "spirit_affliction_origin");
-    if poison {
-        out.push_str("<input type=\"hidden\" name=\"poison\" value=\"1\">");
-    }
-    out.push_str(&format!(
-        "<input type=\"hidden\" name=\"index\" value=\"{index}\">"
-    ));
-    out.push_str("<label>Actual origin<select name=\"origin\"><option value=\"ordinary\">Ordinary</option><option value=\"magical\">Magical</option><option value=\"supernatural\">Supernatural</option></select></label>");
-    input(out, "Origin source evidence", "source", "", "text");
-    out.push_str("<button>Record this affliction origin</button></form>");
+
+fn origin_form(ui: &mut FormCtx, poison: bool, index: usize) {
+    ui.form(
+        FormSpec::new("spirit_affliction_origin", "Record this affliction origin")
+            .when(poison, |f| f.hidden("poison", "1"))
+            .hidden("index", index.to_string())
+            .defs(&[
+                F::Sel("Actual origin", "origin", AFFLICTION_ORIGINS),
+                F::Text("Origin source evidence", "source"),
+            ]),
+    );
 }
 
-fn recall_injury_inputs(out: &mut String, d: &CharacterDraft) {
-    let mut ordinal = 0;
-    for (index, event) in d.class_play.combat.native_damage_events.iter().enumerate() {
-        if event.target != "self"
-            || event.seconds != d.class_play.scene.encounter.seconds
-            || event.damage <= 0
-        {
+fn recall_injury_fields(d: &CharacterDraft) -> Vec<FieldSpec> {
+    let mut group = FieldGroup::new();
+    let mut ordinal = 0usize;
+    let seconds = d.class_play.scene.encounter.seconds;
+    for (index, ev) in d.class_play.combat.native_damage_events.iter().enumerate() {
+        if ev.target != "self" || ev.seconds != seconds || ev.damage <= 0 {
             continue;
         }
-        out.push_str(&format!("<label><input type=checkbox name=\"recall_use_{ordinal}\" value=\"damage:{index}\">Native damage {index} actually interrupted this activation: {} damage, continuous {}; source {}</label>",event.damage,event.continuous,super::ui::escape(&event.source)));
-        input(
-            out,
-            "This injury's Concentration d20",
-            &format!("recall_die_{ordinal}"),
-            "",
-            "number",
-        );
+        group = group
+            .check_value(
+                format!("Native damage {index} actually interrupted this activation: {} damage, continuous {}; source {}", ev.damage, ev.continuous, ev.source),
+                format!("recall_use_{ordinal}"),
+                format!("damage:{index}"),
+                false,
+            )
+            .number("This injury's Concentration d20", format!("recall_die_{ordinal}"), "");
         ordinal += 1;
     }
-    for (id, hit) in &d.class_play.combat.tactics.incoming_weapon_hits {
+    for (hit_id, hit) in &d.class_play.combat.tactics.incoming_weapon_hits {
         if hit.target != "self"
             || hit.cancelled
-            || hit.resolved_at != Some(d.class_play.scene.encounter.seconds)
+            || hit.resolved_at != Some(seconds)
             || !hit.resolved_damage.is_some_and(|damage| damage > 0)
             || d.class_play
                 .combat
                 .native_damage_events
                 .iter()
-                .any(|event| {
-                    event.target == "self" && event.source_hit.as_deref() == Some(id.as_str())
-                })
+                .any(|ev| ev.target == "self" && ev.source_hit.as_deref() == Some(hit_id.as_str()))
         {
             continue;
         }
-        out.push_str(&format!("<label><input type=checkbox name=\"recall_use_{ordinal}\" value=\"{}\">Legacy hit {} actually interrupted this activation</label>",super::ui::escape(id),super::ui::escape(id)));
-        input(
-            out,
-            "This injury's Concentration d20",
-            &format!("recall_die_{ordinal}"),
-            "",
-            "number",
-        );
+        group = group
+            .check_value(
+                format!("Legacy hit {hit_id} actually interrupted this activation"),
+                format!("recall_use_{ordinal}"),
+                hit_id,
+                false,
+            )
+            .number(
+                "This injury's Concentration d20",
+                format!("recall_die_{ordinal}"),
+                "",
+            );
         ordinal += 1;
     }
+    group.fields
 }
