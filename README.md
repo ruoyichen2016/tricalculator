@@ -31,7 +31,7 @@ PCGen-Rust 是围绕统一 Rule IR、`CharacterDraft` / `CharacterSnapshot`
 
 | crate | 作用 |
 |---|---|
-| `pcgen-core` | ID、精确有理数、Rule IR、确定性结构化 `rules/v2` 指纹、Advancement、Gestalt、图算法、`EntityCategory`/`ChoiceKind` |
+| `pcgen-core` | ID、精确有理数、Rule IR、确定性结构化 `rules/v2` 指纹、Advancement、Gestalt、图算法、`EntityCategory`/`ChoiceKind`、模块化 `class_play/`（10 个领域子结构体 + 顶层 `revision`，`#[serde(flatten)]` 扁平 JSON 兼容与零缓冲 `MapAccess` 反序列化保留 `deny_unknown_fields` 及整数键映射） |
 | `pcgen-formula` | 公式解析与求值 |
 | `pcgen-ir` | 源规则编译：RawRecord、PatchOperation、模块化 `rulepack/`（含按谓词家族拆分的 `rulepack/predicate/`）与公式方言转换 |
 | `pcgen-import` | RAW TOML 书籍/Profile 与 PCGen `.pcc`/`.lst`/`.pcg` 编译（模块化 `books/` 编译器与共享 `SupersessionIndex` 覆盖索引），版本化 `.gladpack` 快照缓存（`GLADPK02`） |
