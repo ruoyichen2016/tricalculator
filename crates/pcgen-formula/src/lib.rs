@@ -964,7 +964,10 @@ fn eval_binary(op: BinaryOp, left: Value, right: Value) -> Result<Value, Formula
         GreaterEqual => Ok(Value::Bool(compare(&left, &right)? >= 0)),
         Equal => Ok(Value::Bool(compare(&left, &right)? == 0)),
         NotEqual => Ok(Value::Bool(compare(&left, &right)? != 0)),
-        And | Or => unreachable!("short-circuit operators are handled by the caller"),
+        And | Or => Err(FormulaError::new(
+            "short-circuit operators are handled by the caller",
+            0,
+        )),
     }
 }
 
