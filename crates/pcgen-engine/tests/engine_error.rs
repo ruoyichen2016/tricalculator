@@ -1,15 +1,22 @@
 use pcgen_core::build::DecisionStatus;
-use pcgen_core::class_play::{TriggerItem, TriggerKind, TriggerPower};
-use pcgen_core::domain::SpellDefinition;
-use pcgen_core::magic::{SpellProfile, SpellRange};
-use pcgen_core::{RationalError, SpellPowerType};
+use pcgen_core::class_play::{
+    AirMode, AirRequest, AirTarget, ControlEvent, ControlledSpell, DomainLevelRuling,
+    SpellController, TapestryState, TriggerItem, TriggerKind, TriggerPower,
+};
+use pcgen_core::domain::{ClassDefinition, SpellDefinition};
+use pcgen_core::magic::{
+    ArmorContext, ArmorWeight, CastRequest, ShieldWeight, SpellCastingTime, SpellProfile,
+    SpellRange, SpellRule,
+};
+use pcgen_core::{AdvancementFrame, CastingType, DraftSpell, RationalError, SpellPowerType};
 use pcgen_engine::cases::{joker_case, shadow_pounce_case, warforged_umbral_case};
 use pcgen_engine::item_casting::item_templates;
 use pcgen_engine::minmax_cases::{MinMaxBuildCase, MinMaxCaseExpectations};
 use pcgen_engine::spell_features::{deity_favor, spellguard_range};
 use pcgen_engine::spell_saves::SpellSaveAdjustments;
 use pcgen_engine::targeting::range_feet;
-use pcgen_engine::{evaluate_class_formula, Engine, EngineError, EngineResult};
+use pcgen_engine::{evaluate_class_formula, CharacterDraft, Engine, EngineError, EngineResult};
+use pcgen_test_support::official_engine;
 use std::collections::BTreeMap;
 
 fn empty_engine() -> Engine {
@@ -323,4 +330,633 @@ fn spell_features_return_typed_rule_failure_invalid_input_and_needs_ruling() {
         .expect_err("equal temp HP with mismatched durations requires ruling");
     assert!(matches!(ambiguous, EngineError::NeedsRuling(_)));
     assert_eq!(ambiguous.decision_status(), DecisionStatus::NeedsRuling);
+}
+
+fn default_stats(cha: i32, int: i32, wis: i32) -> BTreeMap<String, i32> {
+    BTreeMap::from([
+        ("STR".into(), 10),
+        ("DEX".into(), 12),
+        ("CON".into(), 12),
+        ("INT".into(), int),
+        ("WIS".into(), wis),
+        ("CHA".into(), cha),
+    ])
+}
+
+fn synthetic_caster_engine(
+    casting_time: Option<SpellCastingTime>,
+    xp_cost: Option<u32>,
+    somatic: Option<bool>,
+) -> (Engine, CharacterDraft) {
+    let mut pack = official_engine().pack().clone();
+
+    let mut broken = ClassDefinition::new("BrokenCaster", "BrokenCaster");
+    broken.hit_die = "d4".into();
+    broken.spellcasting_ability = Some("CHA".into());
+    broken.spell_power = SpellPowerType::Arcane;
+    broken.casting_type = CastingType::Spontaneous;
+    broken.spell_slots.insert(1, vec![]);
+    pack.classes.insert("BrokenCaster".into(), broken);
+
+    let mut bolt = SpellDefinition::new("synthetic_probe_bolt", "Synthetic Probe Bolt");
+    bolt.class_levels.insert("Sorcerer".into(), 1);
+    bolt.profile = SpellProfile {
+        range: SpellRange::Close,
+        casting_time,
+        xp_cost,
+        material_cost_gp: Some(0),
+        somatic,
+        verbal: Some(true),
+        ..Default::default()
+    };
+    pack.spells.insert("synthetic_probe_bolt".into(), bolt);
+
+    let mut draft = CharacterDraft {
+        race_id: "Human".into(),
+        alignment: "NG".into(),
+        stats: default_stats(16, 12, 10),
+        ..Default::default()
+    };
+    draft
+        .advancement
+        .push(AdvancementFrame::single(1, "Sorcerer", 1, 4, 0));
+    draft.spells.push(DraftSpell {
+        name: "Synthetic Probe Bolt".into(),
+        level: 1,
+        class_id: Some("Sorcerer".into()),
+        times_memorized: 0,
+        book: None,
+    });
+    (Engine::new(pack), draft)
+}
+
+#[test]
+fn magic_catalog_preview_and_entry_return_typed_engine_errors() {
+    let (synth, mut draft) =
+        synthetic_caster_engine(Some(SpellCastingTime::Standard), Some(0), None);
+
+    // spell_catalog_checked: unknown class -> InvalidInput.
+    let unknown_class = synth
+        .spell_catalog_checked(&draft, "NoSuchClass")
+        .expect_err("unknown casting class must fail");
+    assert!(matches!(unknown_class, EngineError::InvalidInput(_)));
+    assert_eq!(unknown_class.decision_status(), DecisionStatus::Failed);
+
+    // spell_catalog_checked: unacquired track -> RuleFailure.
+    let unacquired = synth
+        .spell_catalog_checked(&draft, "BrokenCaster")
+        .expect_err("unacquired track must fail");
+    assert!(matches!(unacquired, EngineError::RuleFailure(_)));
+    assert_eq!(unacquired.decision_status(), DecisionStatus::Failed);
+
+    // spell_catalog_checked: empty spell-slot row -> RuleData.
+    let mut broken_draft = CharacterDraft {
+        stats: default_stats(16, 12, 10),
+        ..Default::default()
+    };
+    broken_draft
+        .advancement
+        .push(AdvancementFrame::single(1, "BrokenCaster", 1, 4, 0));
+    let empty_table = synth
+        .spell_catalog_checked(&broken_draft, "BrokenCaster")
+        .expect_err("empty spell-slot progression must fail as RuleData");
+    assert!(matches!(empty_table, EngineError::RuleData(_)));
+    assert_eq!(empty_table.decision_status(), DecisionStatus::Failed);
+
+    // cast_preview: invalid armor failure percent (> 100) -> InvalidInput.
+    let bad_armor_req = CastRequest {
+        class_id: "Sorcerer".into(),
+        spell: "Synthetic Probe Bolt".into(),
+        armor: Some(ArmorContext {
+            armor: ArmorWeight::Light,
+            armor_failure: 120,
+            shield: ShieldWeight::None,
+            shield_failure: 0,
+        }),
+        ..Default::default()
+    };
+    let bad_armor = synth
+        .cast_preview(&draft, &bad_armor_req)
+        .expect_err("armor failure > 100 must fail");
+    assert!(
+        matches!(bad_armor, EngineError::InvalidInput(_)),
+        "expected InvalidInput, got {bad_armor:?}"
+    );
+    assert_eq!(bad_armor.decision_status(), DecisionStatus::Failed);
+
+    // cast_preview: missing somatic component profile with explicit armor -> MissingEvidence.
+    let missing_somatic_req = CastRequest {
+        class_id: "Sorcerer".into(),
+        spell: "Synthetic Probe Bolt".into(),
+        armor: Some(ArmorContext {
+            armor: ArmorWeight::Light,
+            armor_failure: 10,
+            shield: ShieldWeight::None,
+            shield_failure: 0,
+        }),
+        ..Default::default()
+    };
+    let missing_somatic = synth
+        .cast_preview(&draft, &missing_somatic_req)
+        .expect_err("unknown somatic component data must fail as MissingEvidence");
+    assert!(matches!(missing_somatic, EngineError::MissingEvidence(_)));
+    assert_eq!(
+        missing_somatic.decision_status(),
+        DecisionStatus::MissingEvidence
+    );
+
+    // cast_preview: Earth Spell + Versatile Spellcaster without virtual-slot ruling -> NeedsRuling.
+    let official = official_engine();
+    let mut earth_caster = CharacterDraft {
+        race_id: "Human".into(),
+        alignment: "NG".into(),
+        stats: BTreeMap::from([
+            ("STR".into(), 10),
+            ("DEX".into(), 12),
+            ("CON".into(), 14),
+            ("INT".into(), 12),
+            ("WIS".into(), 14),
+            ("CHA".into(), 18),
+        ]),
+        ..Default::default()
+    };
+    for lvl in 1..=6 {
+        earth_caster
+            .advancement
+            .push(AdvancementFrame::single(lvl, "Sorcerer", lvl, 4, 0));
+    }
+    earth_caster.spells.push(DraftSpell {
+        name: "Shield".into(),
+        level: 1,
+        class_id: Some("Sorcerer".into()),
+        times_memorized: 0,
+        book: None,
+    });
+    for feat in [
+        "Heighten Spell",
+        "Earth Sense",
+        "Earth Spell",
+        "Versatile Spellcaster",
+    ] {
+        earth_caster.abilities.push(("FEAT".into(), feat.into()));
+    }
+    let earth_req = CastRequest {
+        class_id: "Sorcerer".into(),
+        spell: "Shield".into(),
+        heighten_to: Some(2),
+        earth: true,
+        versatile: true,
+        on_stone_or_unworked_earth: true,
+        earth_uses_virtual_slot: false,
+        ..Default::default()
+    };
+    let ruling_err = official
+        .cast_preview(&earth_caster, &earth_req)
+        .expect_err("Earth + Versatile without explicit virtual-slot ruling must require ruling");
+    assert!(
+        matches!(ruling_err, EngineError::NeedsRuling(_)),
+        "expected NeedsRuling, got {ruling_err:?}"
+    );
+    assert_eq!(ruling_err.decision_status(), DecisionStatus::NeedsRuling);
+
+    // cast_preview: duplicate metamagic feat -> InvalidInput.
+    let mut still_caster = earth_caster.clone();
+    still_caster.abilities = vec![("FEAT".into(), "Still Spell".into())];
+    let dup_meta = official
+        .cast_preview(
+            &still_caster,
+            &CastRequest {
+                class_id: "Sorcerer".into(),
+                spell: "Shield".into(),
+                metamagic: vec![SpellRule::Still, SpellRule::Still],
+                ..Default::default()
+            },
+        )
+        .expect_err("duplicate metamagic feat must fail");
+    assert!(matches!(dup_meta, EngineError::InvalidInput(_)));
+    assert_eq!(dup_meta.decision_status(), DecisionStatus::Failed);
+
+    // class_entry: already possessing target class -> InvalidInput.
+    let already_taken = official
+        .class_entry(&earth_caster, "Sorcerer", None)
+        .expect_err("entry check for already-acquired class must fail");
+    assert!(matches!(already_taken, EngineError::InvalidInput(_)));
+    assert_eq!(already_taken.decision_status(), DecisionStatus::Failed);
+
+    // class_entry: class with no native entry model -> NotImplemented.
+    let no_model = official
+        .class_entry(&earth_caster, "DefinitelyNotANativePrestigeClass", None)
+        .expect_err("unknown entry model must fail as NotImplemented");
+    assert!(matches!(no_model, EngineError::NotImplemented(_)));
+    assert_eq!(no_model.decision_status(), DecisionStatus::NotImplemented);
+
+    // cast_preview: casting while raging -> RuleFailure.
+    draft.class_play.scene.encounter.rage = Some(pcgen_core::class_play::RageState {
+        remaining_seconds: 30,
+        ability_bonus: 4,
+        will_bonus: 2,
+        hp_bonus: 2,
+        tireless: false,
+    });
+    let raging_err = synth
+        .cast_preview(
+            &draft,
+            &CastRequest {
+                class_id: "Sorcerer".into(),
+                spell: "Synthetic Probe Bolt".into(),
+                ..Default::default()
+            },
+        )
+        .expect_err("raging caster cannot cast spells");
+    assert!(matches!(raging_err, EngineError::RuleFailure(_)));
+    assert_eq!(raging_err.decision_status(), DecisionStatus::Failed);
+}
+
+#[test]
+fn execution_plan_cast_execute_cast_and_prepare_spell_return_typed_engine_errors() {
+    let engine = official_engine();
+    let mut sorcerer = CharacterDraft {
+        stats: default_stats(18, 14, 12),
+        ..Default::default()
+    };
+    for lvl in 1..=4 {
+        sorcerer
+            .advancement
+            .push(AdvancementFrame::single(lvl, "Sorcerer", lvl, 4, 0));
+    }
+    sorcerer.spells.push(DraftSpell {
+        name: "Shield".into(),
+        level: 1,
+        class_id: Some("Sorcerer".into()),
+        times_memorized: 0,
+        book: None,
+    });
+    let cast = CastRequest {
+        class_id: "Sorcerer".into(),
+        spell: "Shield".into(),
+        ..Default::default()
+    };
+
+    // Valid plan_cast + execute_cast succeed with EngineResult.
+    let plan = engine
+        .plan_cast(&sorcerer, &cast)
+        .expect("valid cast plan should succeed");
+    assert_eq!(plan.revision, 0);
+    let committed = engine
+        .execute_cast(&sorcerer, &cast, 0)
+        .expect("matching revision should commit");
+    assert!(committed.success);
+
+    // Stale revision on execute_cast -> RuleFailure.
+    let stale = engine
+        .execute_cast(&sorcerer, &cast, 99)
+        .expect_err("stale revision must fail");
+    assert!(matches!(stale, EngineError::RuleFailure(_)));
+    assert_eq!(stale.decision_status(), DecisionStatus::Failed);
+
+    // Unknown class on plan_cast -> InvalidInput.
+    let bad_plan = engine
+        .plan_cast(
+            &sorcerer,
+            &CastRequest {
+                class_id: "BogusClass".into(),
+                spell: "Shield".into(),
+                ..Default::default()
+            },
+        )
+        .expect_err("unknown class in plan_cast must fail");
+    assert!(matches!(bad_plan, EngineError::InvalidInput(_)));
+    assert_eq!(bad_plan.decision_status(), DecisionStatus::Failed);
+
+    // prepare_spell: unknown track -> InvalidInput.
+    let bad_track = engine
+        .prepare_spell(&sorcerer, "NoSuchTrack", "Shield", 1)
+        .expect_err("unknown preparation track must fail");
+    assert!(matches!(bad_track, EngineError::InvalidInput(_)));
+    assert_eq!(bad_track.decision_status(), DecisionStatus::Failed);
+
+    // prepare_spell: spontaneous track -> RuleFailure.
+    let spontaneous = engine
+        .prepare_spell(&sorcerer, "Sorcerer", "Shield", 1)
+        .expect_err("spontaneous track cannot prepare spells");
+    assert!(matches!(spontaneous, EngineError::RuleFailure(_)));
+    assert_eq!(spontaneous.decision_status(), DecisionStatus::Failed);
+
+    // prepare_spell: revision u64::MAX -> ArithmeticOverflow.
+    let mut wizard = CharacterDraft {
+        stats: default_stats(10, 18, 12),
+        ..Default::default()
+    };
+    wizard
+        .advancement
+        .push(AdvancementFrame::single(1, "Wizard", 1, 4, 0));
+    wizard.spells.push(DraftSpell {
+        name: "Shield".into(),
+        level: 1,
+        class_id: Some("Wizard".into()),
+        times_memorized: 0,
+        book: None,
+    });
+    wizard.class_play.revision = u64::MAX;
+    let rev_overflow = engine
+        .prepare_spell(&wizard, "Wizard", "Shield", 1)
+        .expect_err("u64::MAX revision must overflow");
+    assert!(matches!(rev_overflow, EngineError::ArithmeticOverflow(_)));
+    assert_eq!(rev_overflow.decision_status(), DecisionStatus::Failed);
+}
+
+#[test]
+fn class_play_air_and_spell_control_return_typed_engine_errors() {
+    let engine = official_engine();
+    let mut draft = CharacterDraft {
+        id: "caster".into(),
+        name: "Caster".into(),
+        race_id: "Human".into(),
+        alignment: "NG".into(),
+        stats: default_stats(16, 12, 12),
+        ..Default::default()
+    };
+    for lvl in 1..=6 {
+        draft
+            .advancement
+            .push(AdvancementFrame::single(lvl, "Warmage", lvl, 4, 0));
+    }
+
+    // air_pool_checked without Air domain -> RuleFailure.
+    let no_air = engine
+        .air_pool_checked(&draft)
+        .expect_err("character without Air domain must fail");
+    assert!(matches!(no_air, EngineError::RuleFailure(_)));
+    assert_eq!(no_air.decision_status(), DecisionStatus::Failed);
+
+    // Non-Cleric with Rainbow Servant 4 (Air domain granted independently, no Cleric levels)
+    // -> air_attempt_checked returns NeedsRuling.
+    for lvl in 1..=4 {
+        let mut frame = AdvancementFrame::single(6 + lvl, "Rainbow Servant", lvl, 3, 0);
+        frame.lanes[0].advances.push("Warmage".into());
+        draft.advancement.push(frame);
+    }
+    let pool = engine
+        .air_pool_checked(&draft)
+        .expect("Air pool daily count is known without effective level");
+    assert_eq!(pool.effective_level, None);
+
+    let air_req = AirRequest {
+        mode: AirMode::TurnEarth,
+        roll: 12,
+        damage_die_1: 3,
+        damage_die_2: 4,
+        targets: vec![],
+        original_turning_check: None,
+    };
+    let needs_ruling = engine
+        .air_attempt_checked(&draft, &air_req)
+        .expect_err("non-Cleric Air attempt without effective-level ruling must require ruling");
+    assert!(matches!(needs_ruling, EngineError::NeedsRuling(_)));
+    assert_eq!(needs_ruling.decision_status(), DecisionStatus::NeedsRuling);
+
+    // Invalid Air ruling (empty reason) -> InvalidInput.
+    draft.domain_level_rulings.insert(
+        "Air".into(),
+        DomainLevelRuling {
+            level: 5,
+            reason: "   ".into(),
+        },
+    );
+    let bad_ruling = engine
+        .air_pool_checked(&draft)
+        .expect_err("blank Air ruling reason must fail");
+    assert!(matches!(bad_ruling, EngineError::InvalidInput(_)));
+
+    // Valid Air ruling: DispelTurning without original_turning_check -> MissingEvidence.
+    draft.domain_level_rulings.insert(
+        "Air".into(),
+        DomainLevelRuling {
+            level: 5,
+            reason: "DM ruling: character level".into(),
+        },
+    );
+    let missing_orig = engine
+        .air_attempt_checked(
+            &draft,
+            &AirRequest {
+                mode: AirMode::DispelTurning,
+                roll: 10,
+                damage_die_1: 2,
+                damage_die_2: 3,
+                targets: vec![],
+                original_turning_check: None,
+            },
+        )
+        .expect_err("DispelTurning without original check must fail as MissingEvidence");
+    assert!(matches!(missing_orig, EngineError::MissingEvidence(_)));
+    assert_eq!(
+        missing_orig.decision_status(),
+        DecisionStatus::MissingEvidence
+    );
+
+    // Target HD overflow -> ArithmeticOverflow.
+    let hd_overflow = engine
+        .air_attempt_checked(
+            &draft,
+            &AirRequest {
+                mode: AirMode::TurnEarth,
+                roll: 10,
+                damage_die_1: 2,
+                damage_die_2: 3,
+                targets: vec![AirTarget {
+                    id: "elem".into(),
+                    hit_dice: u32::MAX,
+                    turning_resistance: 1,
+                    distance_feet: 20,
+                    total_cover: false,
+                    air: false,
+                    earth: true,
+                }],
+                original_turning_check: None,
+            },
+        )
+        .expect_err("u32::MAX HD + 1 turning resistance must overflow");
+    assert!(matches!(hd_overflow, EngineError::ArithmeticOverflow(_)));
+
+    // air_manage_checked: unknown op -> InvalidInput, uncommanded release -> RuleFailure.
+    let bad_op = engine
+        .air_manage_checked(&draft, "bogus", "", 0)
+        .expect_err("unknown air management operation must fail");
+    assert!(matches!(bad_op, EngineError::InvalidInput(_)));
+    let bad_release = engine
+        .air_manage_checked(&draft, "release", "elem", 0)
+        .expect_err("releasing uncommanded target must fail");
+    assert!(matches!(bad_release, EngineError::RuleFailure(_)));
+
+    // register_spell_effect_checked & spell_control_checked.
+    let spell = ControlledSpell {
+        spell: "Silent Image".into(),
+        original_caster: "rival".into(),
+        original_caster_level: 7,
+        spell_level: 1,
+        original_divine: false,
+        concentration: true,
+        controllable: true,
+        dismissible: true,
+        remaining_rounds: Some(5),
+        concentration_tail_rounds: 0,
+        tail_remaining: None,
+        variables: BTreeMap::new(),
+        controller: SpellController::Original,
+        control_mode: None,
+        awaiting_reassertion: false,
+        ended: None,
+    };
+    let empty_id = engine
+        .register_spell_effect_checked(&draft, "  ", spell.clone())
+        .expect_err("blank effect id must fail");
+    assert!(matches!(empty_id, EngineError::InvalidInput(_)));
+
+    let mut self_spell = spell.clone();
+    self_spell.original_caster = "Caster".into();
+    let self_cast = engine
+        .register_spell_effect_checked(&draft, "eff1", self_spell)
+        .expect_err("registering own spell for control must fail");
+    assert!(matches!(self_cast, EngineError::RuleFailure(_)));
+
+    draft.class_play = engine
+        .register_spell_effect_checked(&draft, "eff1", spell)
+        .expect("valid effect registration should succeed")
+        .state;
+
+    let unknown_eff = engine
+        .spell_control_checked(&draft, "missing", &ControlEvent::Maintain)
+        .expect_err("unknown effect id must fail");
+    assert!(matches!(unknown_eff, EngineError::InvalidInput(_)));
+
+    let zero_rounds = engine
+        .spell_control_checked(&draft, "eff1", &ControlEvent::AdvanceTime { rounds: 0 })
+        .expect_err("advancing 0 rounds must fail");
+    assert!(matches!(zero_rounds, EngineError::InvalidInput(_)));
+
+    let not_seized = engine
+        .spell_control_checked(&draft, "eff1", &ControlEvent::Maintain)
+        .expect_err("maintaining unseized spell must fail");
+    assert!(matches!(not_seized, EngineError::RuleFailure(_)));
+}
+
+#[test]
+fn class_resources_and_cast_and_record_return_typed_engine_errors() {
+    let empty = empty_engine();
+    let mut draft = CharacterDraft {
+        stats: default_stats(16, 12, 12),
+        ..Default::default()
+    };
+
+    // Roll queuing bounds & precondition errors.
+    let bad_deaf = empty
+        .queue_cast_deafness_roll_checked(&draft, 0)
+        .expect_err("0 is not a valid percentile");
+    assert!(matches!(bad_deaf, EngineError::InvalidInput(_)));
+
+    let bad_asf = empty
+        .queue_cast_arcane_failure_roll_checked(&draft, 101)
+        .expect_err("101 is not a valid percentile");
+    assert!(matches!(bad_asf, EngineError::InvalidInput(_)));
+
+    let bad_grapple_die = empty
+        .queue_grappled_casting_check(&draft, 21, true)
+        .expect_err("21 is not a valid d20");
+    assert!(matches!(bad_grapple_die, EngineError::InvalidInput(_)));
+
+    let not_grappled = empty
+        .queue_grappled_casting_check(&draft, 10, true)
+        .expect_err("queuing grapple casting while not grappled must fail");
+    assert!(matches!(not_grappled, EngineError::RuleFailure(_)));
+
+    // Calendar refresh & time advancement validation.
+    let bad_period = empty
+        .refresh_class_resources_checked(&draft, "century")
+        .expect_err("unknown refresh period must fail");
+    assert!(matches!(bad_period, EngineError::InvalidInput(_)));
+
+    let zero_time = empty
+        .advance_class_time_checked(&draft, 0)
+        .expect_err("zero seconds must fail");
+    assert!(matches!(zero_time, EngineError::InvalidInput(_)));
+
+    // Drain recovery choices bounds validation.
+    let blank_choice = empty
+        .queue_drain_recovery_choices_checked(&draft, vec!["   ".into()])
+        .expect_err("blank recovery choice must fail");
+    assert!(matches!(blank_choice, EngineError::InvalidInput(_)));
+
+    // Weaving storage/release typed errors.
+    let cast_req = CastRequest {
+        class_id: "Sorcerer".into(),
+        spell: "Synthetic Probe Bolt".into(),
+        ..Default::default()
+    };
+    let no_tapestry = empty
+        .store_weaving_checked(&draft, &cast_req)
+        .expect_err("storing weaving without tapestry must fail");
+    assert!(matches!(no_tapestry, EngineError::RuleFailure(_)));
+
+    draft.class_play.scene.resources.tapestry = Some(TapestryState {
+        casting_track: "Sorcerer".into(),
+        members: vec!["ally".into()],
+        remaining_seconds: 3600,
+        stored: vec![],
+    });
+    let no_targets = empty
+        .store_weaving_checked(&draft, &cast_req)
+        .expect_err("storing weaving without planned recipients must fail as MissingEvidence");
+    assert!(matches!(no_targets, EngineError::MissingEvidence(_)));
+    assert_eq!(
+        no_targets.decision_status(),
+        DecisionStatus::MissingEvidence
+    );
+
+    let empty_release = empty
+        .release_weaving_checked(&draft, &[])
+        .expect_err("releasing empty tapestry storage must fail");
+    assert!(matches!(empty_release, EngineError::InvalidInput(_)));
+
+    // Trigger item registration / use errors.
+    let unknown_item = empty
+        .use_trigger_item_checked(&draft, "missing-wand", "fire", vec![])
+        .expect_err("unknown trigger item must fail");
+    assert!(matches!(unknown_item, EngineError::InvalidInput(_)));
+
+    // cast_and_record: missing XP cost -> MissingEvidence.
+    let (no_xp_engine, no_xp_draft) =
+        synthetic_caster_engine(Some(SpellCastingTime::Standard), None, Some(false));
+    let missing_xp = no_xp_engine
+        .cast_and_record(&no_xp_draft, &cast_req)
+        .expect_err("unknown spell XP cost must fail as MissingEvidence");
+    assert!(matches!(missing_xp, EngineError::MissingEvidence(_)));
+    assert_eq!(
+        missing_xp.decision_status(),
+        DecisionStatus::MissingEvidence
+    );
+
+    // cast_and_record: unknown casting time (no action cost) -> NotImplemented.
+    let (no_time_engine, no_time_draft) = synthetic_caster_engine(None, Some(0), Some(false));
+    let unmodeled_time = no_time_engine
+        .cast_and_record(&no_time_draft, &cast_req)
+        .expect_err("spell without verified action cost must fail as NotImplemented");
+    assert!(
+        matches!(unmodeled_time, EngineError::NotImplemented(_)),
+        "expected NotImplemented, got {unmodeled_time:?}"
+    );
+    assert_eq!(
+        unmodeled_time.decision_status(),
+        DecisionStatus::NotImplemented
+    );
+
+    // cast_and_record: revision u64::MAX -> ArithmeticOverflow.
+    let (ok_engine, mut overflow_draft) =
+        synthetic_caster_engine(Some(SpellCastingTime::Standard), Some(0), Some(false));
+    overflow_draft.class_play.revision = u64::MAX;
+    let rev_overflow = ok_engine
+        .cast_and_record(&overflow_draft, &cast_req)
+        .expect_err("u64::MAX revision on cast_and_record must overflow");
+    assert!(matches!(rev_overflow, EngineError::ArithmeticOverflow(_)));
+    assert_eq!(rev_overflow.decision_status(), DecisionStatus::Failed);
 }
