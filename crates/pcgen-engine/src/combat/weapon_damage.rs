@@ -1,0 +1,498 @@
+//! Phase 4 (critical hit confirmation, Strength damage, weapon DR-bypass
+//! traits, favored enemy) and Phase 6 (Planar Attack, final physical damage
+//! assembly, DR mitigation, poison hit, mantle energy packets, and HP
+//! application).
+
+use super::conditions::{condition, immune};
+use super::reductions::physical_after_dr;
+use super::weapon_attack::{PreparedWeaponAttack, WeaponDeliveryContext};
+use super::weapon_precision::PrecisionOutcome;
+use super::weapon_roll::{AttackCommitOutcome, AttackModifiers, HitResolution};
+use crate::{CharacterDraft, Engine, EngineError, EngineResult};
+use pcgen_core::{class_play::*, combat::*, tactics::LuckyAttackPhase};
+use std::collections::{BTreeMap, BTreeSet};
+
+pub(super) struct CriticalOutcome {
+    pub critical: bool,
+    pub multiplier: i64,
+    pub rolled: i64,
+}
+
+pub(super) struct WeaponTraitsOutcome {
+    pub traits: BTreeSet<WeaponTrait>,
+    pub silver_penalty: i64,
+    pub favored_enemy: i32,
+}
+
+fn parse_crit_multiplier(eq: &pcgen_core::EquipmentDefinition) -> EngineResult<i64> {
+    eq.crit_mult
+        .as_deref()
+        .ok_or_else(|| EngineError::rule_data("Critical multiplier unavailable"))?
+        .trim_start_matches('x')
+        .parse::<i64>()
+        .map_err(|_| EngineError::rule_data("Invalid critical multiplier"))
+}
+
+fn checked_add_energy_damage(base: i64, extra: i64) -> EngineResult<i64> {
+    base.checked_add(extra)
+        .ok_or_else(|| EngineError::overflow("Combined weapon and mantle energy damage overflow"))
+}
+
+fn compute_str_damage(
+    ctx: &WeaponDeliveryContext<'_>,
+    prepared: &PreparedWeaponAttack,
+) -> Result<i32, String> {
+    let strength = (*prepared.snap.stats.get("STR").ok_or("STR unavailable")? - 10).div_euclid(2);
+    let str_damage = if let Some((primary, sole_weapon)) = ctx.natural {
+        if strength <= 0 {
+            strength
+        } else if !primary {
+            strength / 2
+        } else if sole_weapon {
+            strength * 3 / 2
+        } else {
+            strength
+        }
+    } else if ctx.manufactured_off_hand && strength > 0 {
+        strength / 2
+    } else if ctx.setup.two_handed
+        && !prepared.unarmed
+        && !ctx.flurry_attack
+        && strength > 0
+        && !ctx
+            .eq
+            .wield
+            .as_deref()
+            .is_some_and(|w| w.eq_ignore_ascii_case("Light"))
+    {
+        strength * 3 / 2
+    } else {
+        strength
+    };
+    Ok(str_damage)
+}
+
+fn resolve_lurk_planar_damage(
+    lurk_planar: Option<LurkPlanarAttack>,
+    state: &ClassPlay,
+    target: &str,
+    facts: &mut Vec<String>,
+) -> Result<i64, String> {
+    let Some(augment) = lurk_planar else {
+        return Ok(0);
+    };
+    let roll = augment.roll.as_ref().ok_or(
+        "Record Planar Attack target alignment and actual dice before resolving a qualifying hit",
+    )?;
+    if roll.target != target
+        || roll.seconds != state.scene.encounter.seconds
+        || roll.source.trim().is_empty()
+        || !matches!(roll.alignment.as_str(), "good" | "evil" | "neutral")
+    {
+        return Err(
+            "Planar Attack target/alignment evidence is stale or belongs to another target".into(),
+        );
+    }
+    if state
+        .scene
+        .actor_evil
+        .get(target)
+        .is_some_and(|evil| *evil != (roll.alignment == "evil"))
+    {
+        return Err("Reconcile changed Planar Attack target alignment".into());
+    }
+    let count = if augment.alignment == roll.alignment {
+        2 + augment.power_points
+    } else {
+        0
+    };
+    if roll.dice.len() != count as usize || roll.dice.iter().any(|die| !(1..=6).contains(die)) {
+        return Err("Planar Attack requires its actual source-allocated d6 results".into());
+    }
+    let amount = roll.dice.iter().map(|die| i64::from(*die)).sum::<i64>();
+    facts.push(format!(
+        "Planar Attack: selected {} creatures, actual target {}; {count}d6 totals {amount}. Extra dice do not multiply on a critical; physical DR still applies. Source: {}",
+        augment.alignment, roll.alignment, roll.source
+    ));
+    Ok(amount)
+}
+
+impl Engine {
+    pub(super) fn resolve_critical_hit(
+        &self,
+        d: &CharacterDraft,
+        ctx: &WeaponDeliveryContext<'_>,
+        prepared: &PreparedWeaponAttack,
+        modifiers: &AttackModifiers,
+        hit: &HitResolution,
+        commit: &mut AttackCommitOutcome,
+    ) -> Result<CriticalOutcome, String> {
+        let target = &ctx.strike.target;
+        let threat = 21
+            - ctx
+                .eq
+                .crit_range
+                .ok_or("Weapon critical range unavailable")?;
+        let mult = parse_crit_multiplier(ctx.eq)?;
+        let critical = if commit.attack_roll as i32 >= threat
+            && !immune(&commit.state, target, BodyImmunity::CriticalHits)
+            && (!hit.target_incorporeal || hit.ghost_strike)
+        {
+            let die = ctx
+                .strike
+                .confirmation_roll
+                .filter(|n| (1..=20).contains(n))
+                .ok_or("Weapon threat requires confirmation d20")?;
+            let fate_confirmation = if ctx.ranged.is_none() {
+                self.consume_divine_mind_fate(
+                    d,
+                    &mut commit.state,
+                    "self",
+                    pcgen_core::magic::FateAuraRoll::MeleeConfirmation,
+                    target,
+                    die,
+                    &format!("melee-confirmation:{}:{target}", d.class_play.revision),
+                    None,
+                    &mut commit.facts,
+                )?
+            } else {
+                0
+            };
+            let confirmation_bonus = commit.bonus - commit.fate_attack - prepared.granted_fate
+                + fate_confirmation
+                + crate::divine_mind::critical_confirmation_bonus(d, "self", &mut commit.facts);
+            let die = crate::swashbuckler::lucky_attack_roll(
+                d,
+                &mut commit.state,
+                commit.lucky.as_ref(),
+                target,
+                LuckyAttackPhase::Confirmation,
+                die,
+                confirmation_bonus,
+                modifiers.ac,
+                &mut commit.facts,
+            )?;
+            die == 20
+                || die != 1
+                    && i64::from(die) + i64::from(confirmation_bonus) >= i64::from(modifiers.ac)
+        } else {
+            false
+        };
+        let n = prepared.dice_count;
+        let sides = prepared.dice_sides;
+        let rolled = if critical {
+            ctx.strike
+                .critical_dice_roll
+                .filter(|r| (n * mult..=n * sides * mult).contains(r))
+                .ok_or("Confirmed critical requires the full multiplied weapon dice total")?
+        } else {
+            ctx.strike.weapon_dice_roll
+        };
+        let multiplier = if critical { mult } else { 1 };
+        Ok(CriticalOutcome {
+            critical,
+            multiplier,
+            rolled,
+        })
+    }
+
+    pub(super) fn build_weapon_traits_and_favored_enemy(
+        &self,
+        d: &CharacterDraft,
+        ctx: &WeaponDeliveryContext<'_>,
+        prepared: &PreparedWeaponAttack,
+        commit: &mut AttackCommitOutcome,
+    ) -> Result<WeaponTraitsOutcome, String> {
+        let mut traits = BTreeSet::new();
+        if let Some(augment) = commit.lurk.aligned.take() {
+            let alignment = match augment.alignment.as_str() {
+                "good" => WeaponTrait::Good,
+                "evil" => WeaponTrait::Evil,
+                _ => return Err("Invalid imported Lurk Aligned Attack choice".into()),
+            };
+            traits.insert(alignment);
+            commit.facts.push(format!(
+                "Lurk Aligned Attack: {alignment:?} for this attack's damage reduction only; activation alignment {}, source {}.",
+                augment.owner_alignment, augment.source
+            ));
+        }
+        for (tag, kind) in [
+            ("Bludgeoning", WeaponTrait::Bludgeoning),
+            ("Piercing", WeaponTrait::Piercing),
+            ("Slashing", WeaponTrait::Slashing),
+        ] {
+            if ctx.eq.type_tags.iter().any(|t| t.eq_ignore_ascii_case(tag)) {
+                traits.insert(kind);
+            }
+        }
+        if traits.is_empty() {
+            return Err("RAW physical weapon damage types unavailable".into());
+        }
+        let aura_traits = crate::divine_mind::weapon_aura_traits(d, "self");
+        if !aura_traits.is_empty() {
+            commit.facts.push(format!(
+                "Divine Mind weapon aura: DR bypass traits {aura_traits:?}; no item enhancement, attack bonus or extra damage granted."
+            ));
+            traits.extend(aura_traits);
+        }
+        if ctx.setup.enhancement >= 1 {
+            traits.insert(WeaponTrait::Magic);
+        }
+        if ctx.setup.enhancement >= 6 {
+            traits.insert(WeaponTrait::Epic);
+        }
+        if prepared.unarmed {
+            if prepared.monk_dice.is_some() {
+                commit.facts.push(format!(
+                    "Monk unarmed damage: {}d{}, full Strength modifier",
+                    prepared.dice_count, prepared.dice_sides
+                ));
+            }
+            let ki = self.monk_ki_strike_traits(d);
+            if !ki.is_empty() {
+                traits.extend(ki);
+                commit.facts.push(
+                    "Ki Strike applies to this unarmed attack's damage-reduction bypass.".into(),
+                );
+            }
+        }
+        traits.extend(ctx.setup.alignments.iter().copied());
+        match ctx.setup.material {
+            WeaponMaterial::Silver => {
+                traits.insert(WeaponTrait::Silver);
+            }
+            WeaponMaterial::ColdIron => {
+                traits.insert(WeaponTrait::ColdIron);
+            }
+            WeaponMaterial::Adamantine => {
+                traits.insert(WeaponTrait::Adamantine);
+            }
+            _ => {}
+        }
+        let silver_penalty = i64::from(
+            ctx.setup.material == WeaponMaterial::Silver
+                && (traits.contains(&WeaponTrait::Slashing)
+                    || traits.contains(&WeaponTrait::Piercing)),
+        );
+        let favored_enemy = self.favored_enemy_weapon_damage_bonus(
+            d,
+            &pcgen_core::favored_enemy::EnemyIdentity {
+                creature_type: prepared.target_creature_type.clone(),
+                subtypes: d
+                    .class_play
+                    .scene
+                    .actor_subtypes
+                    .get(&ctx.strike.target)
+                    .cloned()
+                    .unwrap_or_default(),
+            },
+        )?;
+        if favored_enemy != 0 {
+            commit
+                .facts
+                .push(format!("Favored enemy weapon damage +{favored_enemy}"));
+        }
+        Ok(WeaponTraitsOutcome {
+            traits,
+            silver_penalty,
+            favored_enemy,
+        })
+    }
+
+    fn apply_mantle_energy_packets(
+        &self,
+        d: &CharacterDraft,
+        ctx: &WeaponDeliveryContext<'_>,
+        prepared: &PreparedWeaponAttack,
+        mut amount: i64,
+        facts: &mut Vec<String>,
+    ) -> Result<i64, String> {
+        let mut energy_packets = BTreeMap::new();
+        if ctx.natural.is_none() && !prepared.unarmed {
+            if let Some((energy, extra)) = crate::divine_mind::weapon_energy(d, "self")? {
+                energy_packets.insert(energy, extra);
+            }
+        }
+        if crate::divine_mind::focused_mantle_element(d)
+            == Some(pcgen_core::magic::MantleElement::Fire)
+        {
+            *energy_packets
+                .entry(pcgen_core::magic::Energy::Fire)
+                .or_insert(0) += 1;
+        }
+        for (energy, extra) in energy_packets {
+            if prepared.nonlethal_weapon {
+                return Err("Lethal mantle energy on a nonlethal weapon strike still requires mixed-damage event integration".into());
+            }
+            let protections = self.encounter_protections(d, &ctx.strike.target)?;
+            let extra = crate::encounter_health::energy_after_resistance(
+                &protections,
+                energy,
+                extra,
+                facts,
+            );
+            facts.push(format!(
+                "Native mantle {energy:?} packet after resistance {extra}, added after physical DR without critical multiplication; same-type mantle contributions aggregated before resistance"
+            ));
+            amount = checked_add_energy_damage(amount, extra)?;
+        }
+        Ok(amount)
+    }
+
+    pub(super) fn resolve_and_apply_weapon_damage(
+        &self,
+        d: &CharacterDraft,
+        ctx: &WeaponDeliveryContext<'_>,
+        prepared: &PreparedWeaponAttack,
+        modifiers: &AttackModifiers,
+        crit: &CriticalOutcome,
+        traits_outcome: &WeaponTraitsOutcome,
+        precision: &PrecisionOutcome,
+        commit: &mut AttackCommitOutcome,
+    ) -> Result<i64, String> {
+        let target = &ctx.strike.target;
+        let str_damage = compute_str_damage(ctx, prepared)?;
+        let insightful = crate::swashbuckler::insightful_strike(
+            d,
+            &prepared.snap,
+            ctx.eq,
+            ctx.natural.is_some(),
+            target,
+        )?;
+        let draconic_power = if ctx.ranged.is_none() {
+            i64::from(crate::dragon_aura::bonus(
+                self.pack(),
+                d,
+                "self",
+                pcgen_core::dragon_aura::DraconicAura::Power,
+            ))
+        } else {
+            0
+        };
+        if insightful > 0 {
+            commit.facts.push(format!(
+                "Insightful Strike: +{insightful} Intelligence damage with this finesse-eligible weapon, in addition to Strength; ordinary flat-damage critical multiplication applies"
+            ));
+        }
+        let pain_bonus = crate::divine_mind::wounded_weapon_bonus(d, "self", target)?;
+        if pain_bonus > 0 {
+            commit.facts.push("Pain and Suffering aura: +1 weapon damage against a foe already below maximum HP before this hit; ordinary flat critical multiplication applies.".into());
+        }
+        let planar_damage = resolve_lurk_planar_damage(
+            commit.lurk.planar.take(),
+            &commit.state,
+            target,
+            &mut commit.facts,
+        )?;
+        let weapon_spec = if ctx.natural.is_none() {
+            self.favored_soul_weapon_specialization_bonus(
+                d,
+                ctx.eq,
+                prepared.snap.base_attack_bonus,
+            )
+        } else {
+            0
+        };
+        let flat_damage = i64::from(str_damage)
+            + i64::from(modifiers.power_damage)
+            + i64::from(ctx.setup.enhancement)
+            + i64::from(modifiers.target_damage)
+            + i64::from(modifiers.point_blank)
+            + i64::from(traits_outcome.favored_enemy)
+            + i64::from(modifiers.smite.damage)
+            + i64::from(modifiers.ascetic_bonus)
+            + i64::from(weapon_spec)
+            + i64::from(commit.lurk.solid_damage)
+            + i64::from(pain_bonus)
+            + draconic_power
+            + i64::from(insightful)
+            + i64::from(modifiers.kiai_bonus)
+            - i64::from(crate::hexblade::curse_penalty(&d.class_play, "self"))
+            + i64::from(crate::paladin::mount_death_penalty(d))
+            - traits_outcome.silver_penalty;
+        let sickened_penalty = if condition(&commit.state, "self", "sickened") {
+            2 * crit.multiplier
+        } else {
+            0
+        };
+        let damage = (crit.rolled + flat_damage * crit.multiplier - sickened_penalty)
+            .saturating_add(precision.skirmish)
+            .saturating_add(precision.sudden_strike)
+            .saturating_add(precision.sneak_attack)
+            .saturating_add(planar_damage)
+            .max(1);
+        let mut rules = self.encounter_physical_reductions(d, target)?;
+        let elements = crate::mantle_elements_aura::capture(d, "self", target)?;
+        crate::mantle_elements_aura::apply(
+            elements.as_ref(),
+            target,
+            &mut rules,
+            &mut commit.facts,
+        )?;
+        let after_dr = physical_after_dr(&rules, &traits_outcome.traits, damage, &mut commit.facts);
+        let amount = if prepared.nonlethal_weapon
+            && immune(&commit.state, target, BodyImmunity::NonlethalDamage)
+        {
+            commit.facts.push("Target nonlethal immunity prevents the physical damage event and damage-dependent riders; the weapon hit itself remains a hit.".into());
+            0
+        } else {
+            after_dr
+        };
+        if ctx.natural.is_none() {
+            self.resolve_poisoned_hit(
+                &mut commit.state,
+                &ctx.setup.equipment,
+                target,
+                amount,
+                &mut commit.facts,
+            );
+        }
+        let amount =
+            self.apply_mantle_energy_packets(d, ctx, prepared, amount, &mut commit.facts)?;
+        if amount > 0 {
+            if ctx.ranged.is_none() {
+                commit
+                    .state
+                    .combat
+                    .tactics
+                    .wounded_in_melee
+                    .insert(target.clone());
+            }
+            if prepared.nonlethal_weapon {
+                crate::encounter_health::apply_nonlethal_damage(
+                    &mut commit.state,
+                    target,
+                    u32::try_from(amount).map_err(|_| "Nonlethal weapon damage overflow")?,
+                    &ctx.setup.equipment,
+                    &mut commit.facts,
+                )?;
+            } else {
+                let fort =
+                    self.effective_save_bonus(d, target, pcgen_core::magic::SaveKind::Fortitude)?;
+                crate::encounter_health::apply_damage(
+                    self,
+                    d,
+                    &mut commit.state,
+                    target,
+                    amount,
+                    ctx.strike.spell.massive_roll,
+                    fort,
+                    &mut commit.facts,
+                )?;
+            }
+        }
+        Ok(amount)
+    }
+}
+
+#[cfg(test)]
+mod weapon_damage_tests {
+    use super::*;
+
+    #[test]
+    fn energy_damage_overflow_maps_to_arithmetic_overflow_error() {
+        let err =
+            checked_add_energy_damage(i64::MAX, 1).expect_err("i64::MAX + 1 must report overflow");
+        assert!(matches!(err, EngineError::ArithmeticOverflow(_)));
+    }
+}
