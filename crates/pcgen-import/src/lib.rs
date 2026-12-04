@@ -15,6 +15,7 @@
 //! already depend on `pcgen-import` (such as the CLI) can keep using a single
 //! import path.
 
+pub mod error;
 pub mod loader;
 pub mod pcc;
 pub mod pcg;

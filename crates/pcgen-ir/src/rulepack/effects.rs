@@ -57,10 +57,9 @@ fn equipped_condition(qualifier: &str) -> Option<Predicate> {
                 min_count: 1,
             });
         }
-        any_groups.push(if all.len() == 1 {
-            all.pop().expect("one predicate")
-        } else {
-            Predicate::All(all)
+        any_groups.push(match <[Predicate; 1]>::try_from(all) {
+            Ok([only]) => only,
+            Err(all) => Predicate::All(all),
         });
     }
     match any_groups.len() {

@@ -2,6 +2,7 @@
 
 use super::entity_schema::{TomlClassKind, TomlRace, TomlSpell};
 use super::manifest_schema::{BookManifestFile, CatalogBookEntry};
+use crate::error::ImportError;
 use pcgen_core::{RacePlayability, RewriteStage};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -28,16 +29,16 @@ fn contains_name_placeholder(value: &str) -> bool {
     value.to_ascii_lowercase().contains("[name]")
 }
 
-fn check_clean_text(context: &str, value: &str) -> Result<(), String> {
+fn check_clean_text(context: &str, value: &str) -> Result<(), ImportError> {
     if contains_lst_header_or_dummy(value) {
-        return Err(format!(
+        return Err(ImportError::validation(format!(
             "{context}: raw PCGen .lst header/dummy artifact detected in '{value}'"
-        ));
+        )));
     }
     if contains_name_placeholder(value) {
-        return Err(format!(
+        return Err(ImportError::validation(format!(
             "{context}: unexpanded [NAME] placeholder detected in '{value}'"
-        ));
+        )));
     }
     Ok(())
 }
@@ -170,18 +171,18 @@ pub(super) fn resolve_playability(
     id: &str,
     playability: Option<RacePlayability>,
     playable: Option<bool>,
-) -> Result<RacePlayability, String> {
+) -> Result<RacePlayability, ImportError> {
     if let (Some(explicit), Some(playable)) = (playability, playable) {
         match (explicit, playable) {
             (RacePlayability::Playable, false) => {
-                return Err(format!(
+                return Err(ImportError::validation(format!(
                     "{kind} '{id}': playability = 'playable' conflicts with playable = false"
-                ));
+                )));
             }
             (RacePlayability::NonPlayable, true) => {
-                return Err(format!(
+                return Err(ImportError::validation(format!(
                     "{kind} '{id}': playability = 'non_playable' conflicts with playable = true"
-                ));
+                )));
             }
             _ => {}
         }
@@ -193,7 +194,7 @@ pub(super) fn resolve_playability(
     }))
 }
 
-pub(super) fn resolve_race_playability(race: &TomlRace) -> Result<RacePlayability, String> {
+pub(super) fn resolve_race_playability(race: &TomlRace) -> Result<RacePlayability, ImportError> {
     resolve_playability("race", &race.id, race.playability, race.playable)
 }
 
@@ -208,37 +209,41 @@ fn has_non_playable_la_marker(name: &str, summary: &str) -> bool {
         || combined.contains("nonplayable")
 }
 
-#[allow(clippy::too_many_arguments)]
-fn validate_playability_and_la(
-    book_id: &str,
-    kind: &str,
-    id: &str,
-    name: &str,
-    summary: &str,
+struct PlayabilityCheck<'a> {
+    book_id: &'a str,
+    kind: &'a str,
+    id: &'a str,
+    name: &'a str,
+    summary: &'a str,
     playability: Option<RacePlayability>,
     playable: Option<bool>,
     level_adjustment: Option<i32>,
-) -> Result<(), String> {
-    let resolved = resolve_playability(kind, id, playability, playable)?;
-    if resolved == RacePlayability::NonPlayable && level_adjustment.is_some() {
-        return Err(format!(
-            "book '{book_id}' {kind} '{id}': NonPlayable {kind} must not set level_adjustment (omit for LA: —)"
-        ));
+}
+
+fn validate_playability_and_la(check: PlayabilityCheck<'_>) -> Result<(), ImportError> {
+    let resolved = resolve_playability(check.kind, check.id, check.playability, check.playable)?;
+    if resolved == RacePlayability::NonPlayable && check.level_adjustment.is_some() {
+        return Err(ImportError::validation(format!(
+            "book '{}' {} '{}': NonPlayable {} must not set level_adjustment (omit for LA: —)",
+            check.book_id, check.kind, check.id, check.kind
+        )));
     }
-    if let Some(la) = level_adjustment {
+    if let Some(la) = check.level_adjustment {
         if la < 0 {
-            return Err(format!(
-                "book '{book_id}' {kind} '{id}': negative level_adjustment ({la}) is invalid"
-            ));
+            return Err(ImportError::validation(format!(
+                "book '{}' {} '{}': negative level_adjustment ({la}) is invalid",
+                check.book_id, check.kind, check.id
+            )));
         }
     }
     if resolved == RacePlayability::Playable
-        && level_adjustment.unwrap_or(0) == 0
-        && has_non_playable_la_marker(name, summary)
+        && check.level_adjustment.unwrap_or(0) == 0
+        && has_non_playable_la_marker(check.name, check.summary)
     {
-        return Err(format!(
-            "book '{book_id}' {kind} '{id}': LA: — / NonPlayable marker cannot be paired with Playable LA 0"
-        ));
+        return Err(ImportError::validation(format!(
+            "book '{}' {} '{}': LA: — / NonPlayable marker cannot be paired with Playable LA 0",
+            check.book_id, check.kind, check.id
+        )));
     }
     Ok(())
 }
@@ -249,11 +254,11 @@ fn check_entity_clean(
     id: &str,
     name: &str,
     summary: &str,
-) -> Result<(), String> {
+) -> Result<(), ImportError> {
     if has_version_suffix(id) {
-        return Err(format!(
+        return Err(ImportError::validation(format!(
             "book '{book_id}' {kind} '{id}': version suffix (v1/v2) is forbidden in id"
-        ));
+        )));
     }
     check_clean_text(&format!("book '{book_id}' {kind} '{id}' id"), id)?;
     check_clean_text(&format!("book '{book_id}' {kind} '{id}' name"), name)?;
@@ -264,28 +269,28 @@ fn check_entity_clean(
 fn validate_book_header_and_paths(
     book: &BookManifestFile,
     file_paths: &[PathBuf],
-) -> Result<(), String> {
+) -> Result<(), ImportError> {
     if has_version_suffix(&book.format) || book.format.contains("/1") || book.format.contains("/2")
     {
-        return Err(format!(
+        return Err(ImportError::validation(format!(
             "book '{}': versioned format '{}' is forbidden (must be versionless)",
             book.id, book.format
-        ));
+        )));
     }
     if has_version_suffix(&book.id) {
-        return Err(format!(
+        return Err(ImportError::validation(format!(
             "book '{}': version suffix (v1/v2) is forbidden in book id",
             book.id
-        ));
+        )));
     }
     for path in file_paths {
         if let Some(name) = path.file_name().and_then(|s| s.to_str()) {
             if has_version_suffix(name) {
-                return Err(format!(
+                return Err(ImportError::validation(format!(
                     "book '{}': version suffix (v1/v2) is forbidden in file '{}'",
                     book.id,
                     path.display()
-                ));
+                )));
             }
             if name == "book.toml" {
                 if let Some(dir_name) = path
@@ -294,10 +299,10 @@ fn validate_book_header_and_paths(
                     .and_then(|s| s.to_str())
                 {
                     if has_version_suffix(dir_name) {
-                        return Err(format!(
+                        return Err(ImportError::validation(format!(
                             "book '{}': version suffix (v1/v2) is forbidden in directory '{}'",
                             book.id, dir_name
-                        ));
+                        )));
                     }
                 }
             }
@@ -308,41 +313,41 @@ fn validate_book_header_and_paths(
     Ok(())
 }
 
-fn validate_book_races(book: &BookManifestFile) -> Result<(), String> {
+fn validate_book_races(book: &BookManifestFile) -> Result<(), ImportError> {
     for r in &book.races {
         check_entity_clean(&book.id, "race", &r.id, &r.name, &r.summary)?;
-        validate_playability_and_la(
-            &book.id,
-            "race",
-            &r.id,
-            &r.name,
-            &r.summary,
-            r.playability,
-            r.playable,
-            r.level_adjustment,
-        )?;
+        validate_playability_and_la(PlayabilityCheck {
+            book_id: &book.id,
+            kind: "race",
+            id: &r.id,
+            name: &r.name,
+            summary: &r.summary,
+            playability: r.playability,
+            playable: r.playable,
+            level_adjustment: r.level_adjustment,
+        })?;
         let rhd = r.racial_hd.unwrap_or(0);
         if rhd > 0 {
             match r.racial_hit_die {
                 Some(4 | 6 | 8 | 10 | 12) => {}
                 other => {
-                    return Err(format!(
+                    return Err(ImportError::validation(format!(
                         "book '{}' race '{}': racial_hd = {rhd} requires valid racial_hit_die (4/6/8/10/12), found {:?}",
                         book.id, r.id, other
-                    ));
+                    )));
                 }
             }
         } else if r.racial_hit_die.is_some() {
-            return Err(format!(
+            return Err(ImportError::validation(format!(
                 "book '{}' race '{}': racial_hit_die set without positive racial_hd",
                 book.id, r.id
-            ));
+            )));
         }
     }
     Ok(())
 }
 
-fn validate_book_classes(book: &BookManifestFile) -> Result<(), String> {
+fn validate_book_classes(book: &BookManifestFile) -> Result<(), ImportError> {
     for c in &book.classes {
         check_entity_clean(&book.id, "class", &c.id, &c.name, &c.description)?;
         if matches!(
@@ -350,16 +355,16 @@ fn validate_book_classes(book: &BookManifestFile) -> Result<(), String> {
             TomlClassKind::Base | TomlClassKind::Npc | TomlClassKind::Prestige
         ) && (is_monster_hd_pseudo_class(&c.id) || is_monster_hd_pseudo_class(&c.name))
         {
-            return Err(format!(
+            return Err(ImportError::validation(format!(
                 "book '{}' class '{}': monster HD pseudo-class is forbidden in base/npc/prestige classes",
                 book.id, c.id
-            ));
+            )));
         }
         if is_hidden_spell_carrier(&c.id) || is_hidden_spell_carrier(&c.name) {
-            return Err(format!(
+            return Err(ImportError::validation(format!(
                 "book '{}' class '{}': hidden spell-list carrier is forbidden in [[classes]]",
                 book.id, c.id
-            ));
+            )));
         }
     }
     Ok(())
@@ -371,6 +376,13 @@ pub fn validate_book_integrity(
     book: &BookManifestFile,
     file_paths: &[PathBuf],
 ) -> Result<(), String> {
+    validate_book_integrity_typed(book, file_paths).map_err(|e| e.to_string())
+}
+
+pub(super) fn validate_book_integrity_typed(
+    book: &BookManifestFile,
+    file_paths: &[PathBuf],
+) -> Result<(), ImportError> {
     validate_book_header_and_paths(book, file_paths)?;
 
     for s in &book.skills {
@@ -383,7 +395,10 @@ pub fn validate_book_integrity(
     for sp in &book.spells {
         check_entity_clean(&book.id, "spell", &sp.id, &sp.name, &sp.summary)?;
         if let Some(reason) = is_non_vancian_subsystem_spell(sp) {
-            return Err(format!("book '{}' spell '{}': {reason}", book.id, sp.id));
+            return Err(ImportError::validation(format!(
+                "book '{}' spell '{}': {reason}",
+                book.id, sp.id
+            )));
         }
     }
     for p in &book.powers {
@@ -413,16 +428,16 @@ pub fn validate_book_integrity(
     }
     for t in &book.templates {
         check_entity_clean(&book.id, "template", &t.id, &t.name, &t.summary)?;
-        validate_playability_and_la(
-            &book.id,
-            "template",
-            &t.id,
-            &t.name,
-            &t.summary,
-            t.playability,
-            t.playable,
-            t.level_adjustment,
-        )?;
+        validate_playability_and_la(PlayabilityCheck {
+            book_id: &book.id,
+            kind: "template",
+            id: &t.id,
+            name: &t.name,
+            summary: &t.summary,
+            playability: t.playability,
+            playable: t.playable,
+            level_adjustment: t.level_adjustment,
+        })?;
     }
     for d in &book.domains {
         check_entity_clean(&book.id, "domain", &d.id, &d.name, "")?;
@@ -482,20 +497,20 @@ fn check_book_supersedes_targets<'a>(
     kind_label: &str,
     entries: impl Iterator<Item = (&'a str, &'a [String])>,
     catalog_by_id: &BTreeMap<&str, &CatalogBookEntry>,
-) -> Result<(), String> {
+) -> Result<(), ImportError> {
     for (entry_id, list) in entries {
         for target in list {
             let parts: Vec<&str> = target.split(':').collect();
             if parts.len() != 3 || parts.iter().any(|p| p.trim().is_empty()) {
-                return Err(format!(
+                return Err(ImportError::validation(format!(
                     "book '{book_id}' {kind_label} '{entry_id}': malformed supersedes target '{target}' (expected '<book>:<kind>:<id>')"
-                ));
+                )));
             }
             if !catalog_by_id.contains_key(parts[0]) {
-                return Err(format!(
+                return Err(ImportError::missing(format!(
                     "book '{book_id}' {kind_label} '{entry_id}': supersedes target '{target}' references unknown catalog book '{}'",
                     parts[0]
-                ));
+                )));
             }
         }
     }
@@ -507,6 +522,13 @@ pub fn validate_catalog_parity(
     catalog: &[CatalogBookEntry],
     books: &[(PathBuf, BookManifestFile)],
 ) -> Result<(), String> {
+    validate_catalog_parity_typed(catalog, books).map_err(|e| e.to_string())
+}
+
+pub(super) fn validate_catalog_parity_typed(
+    catalog: &[CatalogBookEntry],
+    books: &[(PathBuf, BookManifestFile)],
+) -> Result<(), ImportError> {
     let catalog_by_id: BTreeMap<&str, &CatalogBookEntry> =
         catalog.iter().map(|c| (c.id.as_str(), c)).collect();
     let mut seen_books: BTreeMap<&str, &BookManifestFile> = BTreeMap::new();
@@ -519,54 +541,54 @@ pub fn validate_catalog_parity(
                 .and_then(|s| s.to_str())
             {
                 if dir_name != book.id {
-                    return Err(format!(
+                    return Err(ImportError::validation(format!(
                         "{}: book.id '{}' does not match parent directory '{}'",
                         path.display(),
                         book.id,
                         dir_name
-                    ));
+                    )));
                 }
             }
         }
         let cat = catalog_by_id.get(book.id.as_str()).ok_or_else(|| {
-            format!(
+            ImportError::missing(format!(
                 "{}: book '{}' is missing from source catalog",
                 path.display(),
                 book.id
-            )
+            ))
         })?;
         if book.tier != cat.tier {
-            return Err(format!(
+            return Err(ImportError::validation(format!(
                 "book '{}': tier {:?} mismatches catalog tier {:?}",
                 book.id, book.tier, cat.tier
-            ));
+            )));
         }
         if book.edition != cat.edition {
-            return Err(format!(
+            return Err(ImportError::validation(format!(
                 "book '{}': edition '{}' mismatches catalog edition '{}'",
                 book.id, book.edition, cat.edition
-            ));
+            )));
         }
         if book.publisher != cat.publisher {
-            return Err(format!(
+            return Err(ImportError::validation(format!(
                 "book '{}': publisher '{}' mismatches catalog publisher '{}'",
                 book.id, book.publisher, cat.publisher
-            ));
+            )));
         }
         if let Some(book_stage) = book.stage {
             if book_stage != cat.stage {
-                return Err(format!(
+                return Err(ImportError::validation(format!(
                     "book '{}': stage {:?} mismatches catalog stage {:?}",
                     book.id, book_stage, cat.stage
-                ));
+                )));
             }
         }
         let authored = count_book_authored_entities(book);
         if authored > 0 && cat.stage == RewriteStage::Indexed {
-            return Err(format!(
+            return Err(ImportError::validation(format!(
                 "book '{}': has {authored} authored entities but catalog stage is still 'indexed'",
                 book.id
-            ));
+            )));
         }
 
         check_book_supersedes_targets(
@@ -643,16 +665,16 @@ pub fn validate_catalog_parity(
             RewriteStage::Rewritten | RewriteStage::InProgress
         ) {
             let book = seen_books.get(cat.id.as_str()).ok_or_else(|| {
-                format!(
+                ImportError::missing(format!(
                     "catalog entry '{}' has stage {:?} but no data/books/{}/book.toml exists",
                     cat.id, cat.stage, cat.id
-                )
+                ))
             })?;
             if count_book_authored_entities(book) == 0 {
-                return Err(format!(
+                return Err(ImportError::validation(format!(
                     "catalog entry '{}' has stage {:?} but zero authored entities",
                     cat.id, cat.stage
-                ));
+                )));
             }
         }
     }

@@ -14,6 +14,7 @@ use super::lower_world::{
 use super::manifest_schema::{BookManifestFile, ConversionTableFile};
 use super::migrate::MigrationTables;
 use super::supersede::{book_sort_rank, edition_badge, format_citation, SupersessionIndex};
+use crate::error::ImportError;
 use pcgen_core::*;
 use std::collections::BTreeMap;
 
@@ -160,7 +161,7 @@ fn compile_book_into_pack<'a>(
     ctx: &CompileContext<'_>,
     book: &'a BookManifestFile,
     pending_spell_extensions: &mut Vec<(String, String, &'a TomlSpellListExtension)>,
-) -> Result<usize, String> {
+) -> Result<usize, ImportError> {
     let badge = edition_badge(&book.edition);
     let mut entity_count = 0usize;
 
@@ -202,14 +203,14 @@ fn update_book_summary(
     summaries: &mut Vec<BookSummary>,
     book: &BookManifestFile,
     entity_count: usize,
-) -> Result<(), String> {
+) -> Result<(), ImportError> {
     if let Some(existing) = summaries.iter_mut().find(|s| s.id == book.id) {
         if let Some(book_stage) = book.stage {
             if book_stage != existing.stage {
-                return Err(format!(
+                return Err(ImportError::validation(format!(
                     "book '{}': stage {:?} mismatches catalog stage {:?}",
                     book.id, book_stage, existing.stage
-                ));
+                )));
             }
         }
         existing.authored_entities = entity_count;
@@ -340,7 +341,7 @@ pub(super) fn compile_books_into_pack(
     conv: &ConversionTableFile,
     mut books: Vec<BookManifestFile>,
     mut summaries: Vec<BookSummary>,
-) -> Result<(), String> {
+) -> Result<(), ImportError> {
     books.sort_by(|a, b| {
         book_sort_rank(a.tier, legacy_policy)
             .cmp(&book_sort_rank(b.tier, legacy_policy))
@@ -359,7 +360,7 @@ pub(super) fn compile_books_into_pack(
 
     for book in &books {
         let entity_count = compile_book_into_pack(pack, &ctx, book, &mut pending_spell_extensions)?;
-        let serialized_book = toml::to_string(book).map_err(|e| e.to_string())?;
+        let serialized_book = toml::to_string(book)?;
         fingerprint_parts.push(serialized_book);
         update_book_summary(&mut summaries, book, entity_count)?;
     }

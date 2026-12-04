@@ -7,6 +7,7 @@ use super::supersede::{
     format_citation, record_provenance, SupersessionOutcome, SupersessionRequest,
 };
 use super::validate::resolve_race_playability;
+use crate::error::ImportError;
 use crate::native::FeatChoice;
 use pcgen_core::*;
 use std::collections::BTreeMap;
@@ -71,7 +72,7 @@ pub(super) fn lower_races(
     ctx: &CompileContext<'_>,
     book: &BookManifestFile,
     badge: &str,
-) -> Result<usize, String> {
+) -> Result<usize, ImportError> {
     let mut count = 0usize;
     for race in &book.races {
         let playability = resolve_race_playability(race)?;

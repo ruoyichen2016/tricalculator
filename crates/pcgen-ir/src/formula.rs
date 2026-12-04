@@ -139,7 +139,9 @@ pub fn normalize_pcgen_formula(expression: &str, owner: Option<&str>) -> String 
         }
 
         // Anything else passes through one character at a time.
-        let character = rest.chars().next().expect("non-empty");
+        let Some(character) = rest.chars().next() else {
+            break;
+        };
         out.push(character);
         index += character.len_utf8();
     }

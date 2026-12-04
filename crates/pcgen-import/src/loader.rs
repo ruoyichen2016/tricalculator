@@ -4,7 +4,8 @@
 //! Typed lowering (`BONUS`, `PRE*`, `ABILITY`, ...) is layered on top of the
 //! resulting records without re-reading PCGen syntax in the runtime.
 
-use crate::pcc::{PccError, PccGraph};
+pub use crate::error::ImportError;
+use crate::pcc::PccGraph;
 use crate::tokenizer::tokenize_lst;
 use pcgen_ir::patched::apply_record_patches;
 use pcgen_ir::rulepack::{lower_records, CompiledRulePack, ImportReport};
@@ -16,18 +17,6 @@ use std::path::Path;
 pub struct LoadedPcc {
     pub graph: PccGraph,
     pub records: Vec<RawRecord>,
-}
-
-#[derive(Debug, thiserror::Error)]
-pub enum ImportError {
-    #[error(transparent)]
-    Pcc(#[from] PccError),
-    #[error("I/O error reading `{path}`: {source}")]
-    Io {
-        path: std::path::PathBuf,
-        #[source]
-        source: std::io::Error,
-    },
 }
 
 /// Load a `.pcc` graph and tokenize every referenced `.lst` file.

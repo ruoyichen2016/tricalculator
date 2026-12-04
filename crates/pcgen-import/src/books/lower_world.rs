@@ -3,22 +3,26 @@
 use super::compile::CompileContext;
 use super::manifest_schema::BookManifestFile;
 use super::supersede::{format_citation, record_provenance, SupersessionRequest};
+use crate::error::ImportError;
 use pcgen_core::*;
 use std::collections::BTreeMap;
 
 pub(super) fn lower_domains(
     pack: &mut CompiledRulePack,
     book: &BookManifestFile,
-) -> Result<usize, String> {
+) -> Result<usize, ImportError> {
     let mut count = 0usize;
     for dom in &book.domains {
         let citation = format_citation(book, dom.page);
         let mut def = DomainDefinition::new(&dom.id, &dom.name);
         def.granted_power = Some(dom.granted_power.clone());
         for (lvl_str, spell_name) in &dom.spells {
-            let lvl = lvl_str
-                .parse::<u32>()
-                .map_err(|_| format!("{}: invalid domain spell level '{lvl_str}'", dom.id))?;
+            let lvl = lvl_str.parse::<u32>().map_err(|_| {
+                ImportError::validation(format!(
+                    "{}: invalid domain spell level '{lvl_str}'",
+                    dom.id
+                ))
+            })?;
             def.domain_spells.push(DomainSpell {
                 level: lvl,
                 name: spell_name.clone(),

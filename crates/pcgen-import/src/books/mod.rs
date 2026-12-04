@@ -33,10 +33,12 @@ pub use entity_schema::{
     TomlSpell, TomlSpellListExtension, TomlTemplate, TomlUtterance, TomlVariantGrant,
     TomlVariantPatch, TomlVestige,
 };
-pub(crate) use loader::compile_toml_source_with_loader;
 pub use loader::{
     collect_toml_paths, compile_toml_source, discover_book_manifests,
     read_book_manifest_with_modules,
+};
+pub(crate) use loader::{
+    collect_toml_paths_typed, compile_toml_source_typed, compile_toml_source_with_loader,
 };
 pub use manifest_schema::{
     BookManifestFile, BookModuleFile, CampaignProfileFile, CatalogBookEntry, ConversionTableFile,

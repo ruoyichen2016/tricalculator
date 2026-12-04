@@ -343,15 +343,18 @@ pub(super) fn parse_move(body: &str) -> Option<Predicate> {
             feet: feet.max(1),
         });
     }
-    match specs.len() {
-        0 => None,
-        1 if min_count == 1 => {
-            let spec = specs.into_iter().next().expect("one spec");
-            Some(Predicate::MovementAtLeast {
+    if specs.is_empty() {
+        return None;
+    }
+    if min_count == 1 {
+        match <[pcgen_core::MovementSpec; 1]>::try_from(specs) {
+            Ok([spec]) => Some(Predicate::MovementAtLeast {
                 mode: spec.mode,
                 feet: spec.feet,
-            })
+            }),
+            Err(specs) => Some(Predicate::MovementCount { min_count, specs }),
         }
-        _ => Some(Predicate::MovementCount { min_count, specs }),
+    } else {
+        Some(Predicate::MovementCount { min_count, specs })
     }
 }

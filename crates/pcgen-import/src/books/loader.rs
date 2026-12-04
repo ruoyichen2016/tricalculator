@@ -5,7 +5,8 @@ use super::manifest_schema::{
     BookManifestFile, BookModuleFile, CampaignProfileFile, CatalogBookEntry, ConversionTableFile,
     FormatProbe, SourceCatalogFile,
 };
-use super::validate::{validate_book_integrity, validate_catalog_parity};
+use super::validate::{validate_book_integrity_typed, validate_catalog_parity_typed};
+use crate::error::ImportError;
 use pcgen_core::{stable_fingerprint, BookSummary, CompiledRulePack, LegacyPolicy, SourceTier};
 use std::collections::BTreeSet;
 use std::fs;
@@ -42,48 +43,54 @@ fn merge_module_into_book(book: &mut BookManifestFile, module: BookModuleFile) {
     book.companion_mods.extend(module.companion_mods);
 }
 
-pub fn read_book_manifest_with_modules(
+pub(super) fn read_book_manifest_with_modules_typed(
     book_toml: &Path,
-) -> Result<(BookManifestFile, Vec<PathBuf>), String> {
-    let raw = fs::read_to_string(book_toml).map_err(|e| format!("{}: {e}", book_toml.display()))?;
+) -> Result<(BookManifestFile, Vec<PathBuf>), ImportError> {
+    let raw = fs::read_to_string(book_toml).map_err(|e| ImportError::io(book_toml, e))?;
     let mut book: BookManifestFile =
-        toml::from_str(&raw).map_err(|e| format!("{}: {e}", book_toml.display()))?;
+        toml::from_str(&raw).map_err(|e| ImportError::toml(book_toml, e))?;
     if book.format != "gladius.book" {
-        return Err(format!(
-            "{}: expected format = \"gladius.book\", found {}",
-            book_toml.display(),
-            book.format
+        return Err(ImportError::unsupported_format(
+            book_toml,
+            format!("expected format = \"gladius.book\", found {}", book.format),
         ));
     }
     let mut deps = vec![book_toml.to_path_buf()];
     for inc in book.includes.clone() {
         let mod_path = resolve_rel(book_toml, &inc);
-        let mod_raw =
-            fs::read_to_string(&mod_path).map_err(|e| format!("{}: {e}", mod_path.display()))?;
+        let mod_raw = fs::read_to_string(&mod_path).map_err(|e| ImportError::io(&mod_path, e))?;
         let module: BookModuleFile =
-            toml::from_str(&mod_raw).map_err(|e| format!("{}: {e}", mod_path.display()))?;
+            toml::from_str(&mod_raw).map_err(|e| ImportError::toml(&mod_path, e))?;
         if module.format != "gladius.module" {
-            return Err(format!(
-                "{}: expected format = \"gladius.module\", found {}",
-                mod_path.display(),
-                module.format
+            return Err(ImportError::unsupported_format(
+                &mod_path,
+                format!(
+                    "expected format = \"gladius.module\", found {}",
+                    module.format
+                ),
             ));
         }
         deps.push(mod_path);
         merge_module_into_book(&mut book, module);
     }
-    validate_book_integrity(&book, &deps)?;
+    validate_book_integrity_typed(&book, &deps)?;
     Ok((book, deps))
 }
 
-pub fn discover_book_manifests(books_dir: &Path) -> Result<Vec<PathBuf>, String> {
+pub fn read_book_manifest_with_modules(
+    book_toml: &Path,
+) -> Result<(BookManifestFile, Vec<PathBuf>), String> {
+    read_book_manifest_with_modules_typed(book_toml).map_err(|e| e.to_string())
+}
+
+pub(super) fn discover_book_manifests_typed(books_dir: &Path) -> Result<Vec<PathBuf>, ImportError> {
     if !books_dir.exists() {
         return Ok(Vec::new());
     }
     let mut out = Vec::new();
-    let entries = fs::read_dir(books_dir).map_err(|e| format!("{}: {e}", books_dir.display()))?;
+    let entries = fs::read_dir(books_dir).map_err(|e| ImportError::io(books_dir, e))?;
     for entry in entries {
-        let entry = entry.map_err(|e| e.to_string())?;
+        let entry = entry.map_err(|e| ImportError::io(books_dir, e))?;
         let candidate = entry.path().join("book.toml");
         if candidate.is_file() {
             out.push(candidate);
@@ -91,6 +98,10 @@ pub fn discover_book_manifests(books_dir: &Path) -> Result<Vec<PathBuf>, String>
     }
     out.sort();
     Ok(out)
+}
+
+pub fn discover_book_manifests(books_dir: &Path) -> Result<Vec<PathBuf>, String> {
+    discover_book_manifests_typed(books_dir).map_err(|e| e.to_string())
 }
 
 fn book_is_selected(
@@ -127,7 +138,7 @@ fn collect_profile_paths(
     entry_toml: &Path,
     profile: &CampaignProfileFile,
     paths: &mut BTreeSet<PathBuf>,
-) -> Result<(), String> {
+) -> Result<(), ImportError> {
     if let Some(cat_rel) = &profile.catalog {
         paths.insert(resolve_rel(entry_toml, cat_rel));
     }
@@ -140,11 +151,11 @@ fn collect_profile_paths(
             .extension()
             .is_some_and(|e| e.eq_ignore_ascii_case("json"))
         {
-            for p in crate::native::database_paths(&base_path)? {
+            for p in crate::native::database_paths_typed(&base_path)? {
                 paths.insert(p);
             }
         } else if base_path.exists() {
-            let graph = crate::PccGraph::load(&base_path).map_err(|e| e.to_string())?;
+            let graph = crate::PccGraph::load(&base_path)?;
             paths.insert(base_path);
             for file in graph.files {
                 paths.insert(file.path);
@@ -167,38 +178,36 @@ fn collect_profile_paths(
             }
         }
     }
-    for book_toml in discover_book_manifests(&books_dir)? {
-        let (_, deps) = read_book_manifest_with_modules(&book_toml)?;
+    for book_toml in discover_book_manifests_typed(&books_dir)? {
+        let (_, deps) = read_book_manifest_with_modules_typed(&book_toml)?;
         paths.extend(deps);
     }
     Ok(())
 }
 
-/// Collects every transitive file participating in a `.toml` profile or book manifest
-/// so `.gladpack` snapshots invalidate accurately whenever any book or module changes.
-pub fn collect_toml_paths(entry_toml: &Path) -> Result<Vec<PathBuf>, String> {
-    let text =
-        fs::read_to_string(entry_toml).map_err(|e| format!("{}: {e}", entry_toml.display()))?;
-    let probe: FormatProbe =
-        toml::from_str(&text).map_err(|e| format!("{}: {e}", entry_toml.display()))?;
+pub(crate) fn collect_toml_paths_typed(entry_toml: &Path) -> Result<Vec<PathBuf>, ImportError> {
+    let text = fs::read_to_string(entry_toml).map_err(|e| ImportError::io(entry_toml, e))?;
+    let probe: FormatProbe = toml::from_str(&text).map_err(|e| ImportError::toml(entry_toml, e))?;
 
     let mut paths = BTreeSet::new();
     paths.insert(entry_toml.to_path_buf());
 
     match probe.format.as_str() {
         "gladius.book" => {
-            let (_, deps) = read_book_manifest_with_modules(entry_toml)?;
+            let (_, deps) = read_book_manifest_with_modules_typed(entry_toml)?;
             paths.extend(deps);
         }
         "gladius.profile" => {
             let profile: CampaignProfileFile =
-                toml::from_str(&text).map_err(|e| format!("{}: {e}", entry_toml.display()))?;
+                toml::from_str(&text).map_err(|e| ImportError::toml(entry_toml, e))?;
             collect_profile_paths(entry_toml, &profile, &mut paths)?;
         }
         other => {
-            return Err(format!(
-                "{}: unsupported TOML rule format '{other}' (expected 'gladius.profile' or 'gladius.book')",
-                entry_toml.display()
+            return Err(ImportError::unsupported_format(
+                entry_toml,
+                format!(
+                    "unsupported TOML rule format '{other}' (expected 'gladius.profile' or 'gladius.book')"
+                ),
             ));
         }
     }
@@ -206,22 +215,27 @@ pub fn collect_toml_paths(entry_toml: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(paths.into_iter().collect())
 }
 
+/// Collects every transitive file participating in a `.toml` profile or book manifest
+/// so `.gladpack` snapshots invalidate accurately whenever any book or module changes.
+pub fn collect_toml_paths(entry_toml: &Path) -> Result<Vec<PathBuf>, String> {
+    collect_toml_paths_typed(entry_toml).map_err(|e| e.to_string())
+}
+
 fn load_conversion_table(
     entry_toml: &Path,
     conv_rel: Option<&str>,
-) -> Result<ConversionTableFile, String> {
+) -> Result<ConversionTableFile, ImportError> {
     let Some(conv_rel) = conv_rel else {
         return Ok(ConversionTableFile::default());
     };
     let conv_path = resolve_rel(entry_toml, conv_rel);
-    let conv_raw =
-        fs::read_to_string(&conv_path).map_err(|e| format!("{}: {e}", conv_path.display()))?;
+    let conv_raw = fs::read_to_string(&conv_path).map_err(|e| ImportError::io(&conv_path, e))?;
     let parsed: ConversionTableFile =
-        toml::from_str(&conv_raw).map_err(|e| format!("{}: {e}", conv_path.display()))?;
+        toml::from_str(&conv_raw).map_err(|e| ImportError::toml(&conv_path, e))?;
     if parsed.format != "gladius.conversion" {
-        return Err(format!(
-            "{}: expected format = \"gladius.conversion\"",
-            conv_path.display()
+        return Err(ImportError::unsupported_format(
+            &conv_path,
+            "expected format = \"gladius.conversion\"",
         ));
     }
     Ok(parsed)
@@ -230,26 +244,28 @@ fn load_conversion_table(
 fn load_source_catalog(
     entry_toml: &Path,
     cat_rel: Option<&str>,
-) -> Result<Vec<CatalogBookEntry>, String> {
+) -> Result<Vec<CatalogBookEntry>, ImportError> {
     let Some(cat_rel) = cat_rel else {
         return Ok(Vec::new());
     };
     let cat_path = resolve_rel(entry_toml, cat_rel);
-    let cat_raw =
-        fs::read_to_string(&cat_path).map_err(|e| format!("{}: {e}", cat_path.display()))?;
+    let cat_raw = fs::read_to_string(&cat_path).map_err(|e| ImportError::io(&cat_path, e))?;
     let parsed: SourceCatalogFile =
-        toml::from_str(&cat_raw).map_err(|e| format!("{}: {e}", cat_path.display()))?;
+        toml::from_str(&cat_raw).map_err(|e| ImportError::toml(&cat_path, e))?;
     if parsed.format != "gladius.catalog" {
-        return Err(format!(
-            "{}: expected format = \"gladius.catalog\"",
-            cat_path.display()
+        return Err(ImportError::unsupported_format(
+            &cat_path,
+            "expected format = \"gladius.catalog\"",
         ));
     }
     Ok(parsed.books)
 }
 
-fn compile_single_book_source(entry_toml: &Path, text: &str) -> Result<CompiledRulePack, String> {
-    let (book, _) = read_book_manifest_with_modules(entry_toml)?;
+fn compile_single_book_source(
+    entry_toml: &Path,
+    text: &str,
+) -> Result<CompiledRulePack, ImportError> {
+    let (book, _) = read_book_manifest_with_modules_typed(entry_toml)?;
     let mut pack = empty_d20_pack(
         &book.title,
         LegacyPolicy::SupersedeToVariant,
@@ -274,10 +290,10 @@ fn compile_single_book_source(entry_toml: &Path, text: &str) -> Result<CompiledR
 fn compile_campaign_profile_source(
     entry_toml: &Path,
     text: &str,
-    mut load_base: impl FnMut(&Path) -> Result<CompiledRulePack, String>,
-) -> Result<CompiledRulePack, String> {
+    mut load_base: impl FnMut(&Path) -> Result<CompiledRulePack, ImportError>,
+) -> Result<CompiledRulePack, ImportError> {
     let profile: CampaignProfileFile =
-        toml::from_str(text).map_err(|e| format!("{}: {e}", entry_toml.display()))?;
+        toml::from_str(text).map_err(|e| ImportError::toml(entry_toml, e))?;
     let active_tiers = if profile.include_tiers.is_empty() {
         vec![
             SourceTier::WotcCore,
@@ -307,12 +323,12 @@ fn compile_campaign_profile_source(
 
     let books_dir = resolve_rel(entry_toml, &profile.books_dir);
     let mut discovered = Vec::new();
-    for book_toml in discover_book_manifests(&books_dir)? {
-        let (book, _) = read_book_manifest_with_modules(&book_toml)?;
+    for book_toml in discover_book_manifests_typed(&books_dir)? {
+        let (book, _) = read_book_manifest_with_modules_typed(&book_toml)?;
         discovered.push((book_toml, book));
     }
     if !catalog_entries.is_empty() {
-        validate_catalog_parity(&catalog_entries, &discovered)?;
+        validate_catalog_parity_typed(&catalog_entries, &discovered)?;
     }
     let active_books: Vec<BookManifestFile> = discovered
         .into_iter()
@@ -355,37 +371,37 @@ fn compile_campaign_profile_source(
     Ok(pack)
 }
 
-/// Compiles a `.toml` campaign profile or single book manifest into a [`CompiledRulePack`].
-pub fn compile_toml_source(path: &Path) -> Result<CompiledRulePack, String> {
+pub(crate) fn compile_toml_source_typed(path: &Path) -> Result<CompiledRulePack, ImportError> {
     compile_toml_source_with_loader(path, |base| {
         if base
             .extension()
             .is_some_and(|e| e.eq_ignore_ascii_case("json"))
         {
-            crate::native::compile_database(base)
+            crate::native::compile_database_typed(base)
         } else {
-            crate::compile_pcc(base)
-                .map(|(pack, _)| pack)
-                .map_err(|e| e.to_string())
+            crate::compile_pcc(base).map(|(pack, _)| pack)
         }
     })
 }
 
+/// Compiles a `.toml` campaign profile or single book manifest into a [`CompiledRulePack`].
+pub fn compile_toml_source(path: &Path) -> Result<CompiledRulePack, String> {
+    compile_toml_source_typed(path).map_err(|e| e.to_string())
+}
+
 pub(crate) fn compile_toml_source_with_loader(
     entry_toml: &Path,
-    load_base: impl FnMut(&Path) -> Result<CompiledRulePack, String>,
-) -> Result<CompiledRulePack, String> {
-    let text =
-        fs::read_to_string(entry_toml).map_err(|e| format!("{}: {e}", entry_toml.display()))?;
-    let probe: FormatProbe =
-        toml::from_str(&text).map_err(|e| format!("{}: {e}", entry_toml.display()))?;
+    load_base: impl FnMut(&Path) -> Result<CompiledRulePack, ImportError>,
+) -> Result<CompiledRulePack, ImportError> {
+    let text = fs::read_to_string(entry_toml).map_err(|e| ImportError::io(entry_toml, e))?;
+    let probe: FormatProbe = toml::from_str(&text).map_err(|e| ImportError::toml(entry_toml, e))?;
 
     match probe.format.as_str() {
         "gladius.book" => compile_single_book_source(entry_toml, &text),
         "gladius.profile" => compile_campaign_profile_source(entry_toml, &text, load_base),
-        other => Err(format!(
-            "{}: unsupported TOML format '{other}'",
-            entry_toml.display()
+        other => Err(ImportError::unsupported_format(
+            entry_toml,
+            format!("unsupported TOML format '{other}'"),
         )),
     }
 }

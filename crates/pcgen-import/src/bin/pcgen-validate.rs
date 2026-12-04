@@ -34,6 +34,32 @@ Usage:
   pcgen-validate -h | --help                       Print this message
 ";
 
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+enum ArgError {
+    #[error("{0}")]
+    Invalid(String),
+}
+
+#[derive(Debug, thiserror::Error)]
+enum ValidateError {
+    #[error("{path}: {source}")]
+    Io {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error("{path}: {source}")]
+    Toml {
+        path: PathBuf,
+        #[source]
+        source: toml::de::Error,
+    },
+    #[error("{0}")]
+    Import(String),
+    #[error("{0}")]
+    InvalidTarget(String),
+}
+
 #[derive(Debug, PartialEq, Eq)]
 enum CliAction {
     Help,
@@ -49,7 +75,7 @@ enum CliAction {
     PrecompileDir(PathBuf),
 }
 
-fn parse_args<I>(args: I) -> Result<CliAction, String>
+fn parse_args<I>(args: I) -> Result<CliAction, ArgError>
 where
     I: IntoIterator<Item = String>,
 {
@@ -70,20 +96,24 @@ where
         match arg.as_str() {
             "-h" | "--help" => return Ok(CliAction::Help),
             "--precompile" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| "--precompile requires a target path".to_string())?;
+                let value = iter.next().ok_or_else(|| {
+                    ArgError::Invalid("--precompile requires a target path".to_string())
+                })?;
                 if precompile_entry.is_some() {
-                    return Err("--precompile may only be specified once".to_string());
+                    return Err(ArgError::Invalid(
+                        "--precompile may only be specified once".to_string(),
+                    ));
                 }
                 precompile_entry = Some(PathBuf::from(value));
             }
             "--out" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| "--out requires an output .gladpack path".to_string())?;
+                let value = iter.next().ok_or_else(|| {
+                    ArgError::Invalid("--out requires an output .gladpack path".to_string())
+                })?;
                 if out_path.is_some() {
-                    return Err("--out may only be specified once".to_string());
+                    return Err(ArgError::Invalid(
+                        "--out may only be specified once".to_string(),
+                    ));
                 }
                 out_path = Some(PathBuf::from(value));
             }
@@ -91,25 +121,29 @@ where
                 precompile_all = true;
             }
             "--precompile-dir" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| "--precompile-dir requires a directory path".to_string())?;
+                let value = iter.next().ok_or_else(|| {
+                    ArgError::Invalid("--precompile-dir requires a directory path".to_string())
+                })?;
                 if precompile_dir.is_some() {
-                    return Err("--precompile-dir may only be specified once".to_string());
+                    return Err(ArgError::Invalid(
+                        "--precompile-dir may only be specified once".to_string(),
+                    ));
                 }
                 precompile_dir = Some(PathBuf::from(value));
             }
             "--out-dir" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| "--out-dir requires a directory path".to_string())?;
+                let value = iter.next().ok_or_else(|| {
+                    ArgError::Invalid("--out-dir requires a directory path".to_string())
+                })?;
                 if out_dir.is_some() {
-                    return Err("--out-dir may only be specified once".to_string());
+                    return Err(ArgError::Invalid(
+                        "--out-dir may only be specified once".to_string(),
+                    ));
                 }
                 out_dir = Some(PathBuf::from(value));
             }
             other if other.starts_with('-') => {
-                return Err(format!("unknown option: {other}"));
+                return Err(ArgError::Invalid(format!("unknown option: {other}")));
             }
             other => targets.push(PathBuf::from(other)),
         }
@@ -119,18 +153,18 @@ where
         + usize::from(precompile_all)
         + usize::from(precompile_dir.is_some());
     if mode_count > 1 {
-        return Err(
+        return Err(ArgError::Invalid(
             "--precompile, --precompile-all, and --precompile-dir are mutually exclusive"
                 .to_string(),
-        );
+        ));
     }
 
     if let Some(entry) = precompile_entry {
         if !targets.is_empty() || out_dir.is_some() {
-            return Err(
+            return Err(ArgError::Invalid(
                 "--precompile only accepts an optional --out <path.gladpack> (no extra positional arguments or --out-dir)"
                     .to_string(),
-            );
+            ));
         }
         return Ok(CliAction::PrecompileOne {
             entry,
@@ -140,37 +174,42 @@ where
 
     if precompile_all {
         if !targets.is_empty() || out_path.is_some() {
-            return Err(
+            return Err(ArgError::Invalid(
                 "--precompile-all does not accept positional targets or --out (use --out-dir <dir> instead)"
                     .to_string(),
-            );
+            ));
         }
         return Ok(CliAction::PrecompileAll { out_dir });
     }
 
     if let Some(dir) = precompile_dir {
         if !targets.is_empty() || out_path.is_some() || out_dir.is_some() {
-            return Err(
+            return Err(ArgError::Invalid(
                 "--precompile-dir does not accept positional targets, --out, or --out-dir"
                     .to_string(),
-            );
+            ));
         }
         return Ok(CliAction::PrecompileDir(dir));
     }
 
     if out_path.is_some() || out_dir.is_some() {
-        return Err("--out / --out-dir require a precompile flag".to_string());
+        return Err(ArgError::Invalid(
+            "--out / --out-dir require a precompile flag".to_string(),
+        ));
     }
 
     Ok(CliAction::ValidateTargets(targets))
 }
 
-fn discover_profile_tomls(profiles_dir: &Path) -> Result<Vec<PathBuf>, String> {
+fn discover_profile_tomls(profiles_dir: &Path) -> Result<Vec<PathBuf>, ValidateError> {
     if !profiles_dir.is_dir() {
         return Ok(Vec::new());
     }
     let mut profiles: Vec<PathBuf> = fs::read_dir(profiles_dir)
-        .map_err(|e| format!("{}: {e}", profiles_dir.display()))?
+        .map_err(|source| ValidateError::Io {
+            path: profiles_dir.to_path_buf(),
+            source,
+        })?
         .filter_map(|e| e.ok().map(|e| e.path()))
         .filter(|p| {
             p.is_file()
@@ -182,17 +221,17 @@ fn discover_profile_tomls(profiles_dir: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(profiles)
 }
 
-fn precompile_one(entry: &Path, explicit_out: Option<&Path>) -> Result<(), String> {
+fn precompile_one(entry: &Path, explicit_out: Option<&Path>) -> Result<(), ValidateError> {
     let out_path = match explicit_out {
         Some(path) => path.to_path_buf(),
         None => sibling_portable_snapshot_path(entry).ok_or_else(|| {
-            format!(
+            ValidateError::InvalidTarget(format!(
                 "{}: cannot derive sibling .gladpack output path (pass --out explicitly)",
                 entry.display()
-            )
+            ))
         })?,
     };
-    let loaded = precompile_portable_snapshot(entry, &out_path)?;
+    let loaded = precompile_portable_snapshot(entry, &out_path).map_err(ValidateError::Import)?;
     let bytes = fs::metadata(&out_path).map(|m| m.len()).unwrap_or(0);
     let p = &loaded.pack;
     println!(
@@ -209,20 +248,26 @@ fn precompile_one(entry: &Path, explicit_out: Option<&Path>) -> Result<(), Strin
     Ok(())
 }
 
-fn precompile_profiles_in_dir(profiles_dir: &Path, out_dir: Option<&Path>) -> Result<(), String> {
+fn precompile_profiles_in_dir(
+    profiles_dir: &Path,
+    out_dir: Option<&Path>,
+) -> Result<(), ValidateError> {
     let profiles = discover_profile_tomls(profiles_dir)?;
     if profiles.is_empty() {
-        return Err(format!(
+        return Err(ValidateError::InvalidTarget(format!(
             "no *.toml profile files found in {}",
             profiles_dir.display()
-        ));
+        )));
     }
     for prof in profiles {
         let explicit_out = match out_dir {
             Some(dir) => {
-                let stem = prof
-                    .file_stem()
-                    .ok_or_else(|| format!("{}: profile has no filename stem", prof.display()))?;
+                let stem = prof.file_stem().ok_or_else(|| {
+                    ValidateError::InvalidTarget(format!(
+                        "{}: profile has no filename stem",
+                        prof.display()
+                    ))
+                })?;
                 let mut file_name = stem.to_os_string();
                 file_name.push(".gladpack");
                 Some(dir.join(file_name))
@@ -234,7 +279,7 @@ fn precompile_profiles_in_dir(profiles_dir: &Path, out_dir: Option<&Path>) -> Re
     Ok(())
 }
 
-fn precompile_staging_dir(dir: &Path) -> Result<(), String> {
+fn precompile_staging_dir(dir: &Path) -> Result<(), ValidateError> {
     let direct = discover_profile_tomls(dir)?;
     if !direct.is_empty() {
         return precompile_profiles_in_dir(dir, None);
@@ -244,19 +289,22 @@ fn precompile_staging_dir(dir: &Path) -> Result<(), String> {
     if !nested_profiles.is_empty() {
         return precompile_profiles_in_dir(&nested, None);
     }
-    Err(format!(
+    Err(ValidateError::InvalidTarget(format!(
         "no *.toml profiles found in {} or {}",
         dir.display(),
         nested.display()
-    ))
+    )))
 }
 
-fn validate_single_target(path: &Path) -> Result<(), String> {
+fn validate_single_target(path: &Path) -> Result<(), ValidateError> {
     if path.is_dir() {
         let book_toml = path.join("book.toml");
         if book_toml.is_file() {
-            let (book, deps) = read_book_manifest_with_modules(&book_toml)?;
-            let pack = load_or_compile_rule_source(&book_toml, None)?.pack;
+            let (book, deps) =
+                read_book_manifest_with_modules(&book_toml).map_err(ValidateError::Import)?;
+            let pack = load_or_compile_rule_source(&book_toml, None)
+                .map_err(ValidateError::Import)?
+                .pack;
             println!(
                 "OK  book {:24} ({} files, {} classes, {} feats, {} spells, {} races, {} items)",
                 book.id,
@@ -270,7 +318,7 @@ fn validate_single_target(path: &Path) -> Result<(), String> {
             return Ok(());
         }
     }
-    let loaded = load_or_compile_rule_source(path, None)?;
+    let loaded = load_or_compile_rule_source(path, None).map_err(ValidateError::Import)?;
     let p = &loaded.pack;
     println!(
         "OK  {:36} (books={}, classes={}, feats={}, spells={}, maneuvers={}, races={}, items={}, variants={})",
@@ -287,18 +335,24 @@ fn validate_single_target(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn validate_workspace_data(root: &Path) -> Result<(), String> {
+fn validate_workspace_data(root: &Path) -> Result<(), ValidateError> {
     let catalog_path = root.join("data/catalog/bahamut_sources.toml");
-    let catalog_raw = fs::read_to_string(&catalog_path)
-        .map_err(|e| format!("{}: {e}", catalog_path.display()))?;
+    let catalog_raw = fs::read_to_string(&catalog_path).map_err(|source| ValidateError::Io {
+        path: catalog_path.clone(),
+        source,
+    })?;
     let catalog: SourceCatalogFile =
-        toml::from_str(&catalog_raw).map_err(|e| format!("{}: {e}", catalog_path.display()))?;
+        toml::from_str(&catalog_raw).map_err(|source| ValidateError::Toml {
+            path: catalog_path.clone(),
+            source,
+        })?;
 
     let books_dir = root.join("data/books");
-    let manifests = discover_book_manifests(&books_dir)?;
+    let manifests = discover_book_manifests(&books_dir).map_err(ValidateError::Import)?;
     let mut loaded_books = Vec::with_capacity(manifests.len());
     for manifest_path in &manifests {
-        let (book, deps) = read_book_manifest_with_modules(manifest_path)?;
+        let (book, deps) =
+            read_book_manifest_with_modules(manifest_path).map_err(ValidateError::Import)?;
         println!(
             "OK  book {:24} [stage={:?}, tier={:?}, modules={}]",
             book.id,
@@ -309,7 +363,7 @@ fn validate_workspace_data(root: &Path) -> Result<(), String> {
         loaded_books.push((manifest_path.clone(), book));
     }
 
-    validate_catalog_parity(&catalog.books, &loaded_books)?;
+    validate_catalog_parity(&catalog.books, &loaded_books).map_err(ValidateError::Import)?;
     println!(
         "OK  catalog parity verified ({} catalog entries, {} authored book directories)",
         catalog.books.len(),

@@ -141,11 +141,15 @@ pub struct PortableDepStamp {
 impl PortableDepStamp {
     /// Captures a portable content-addressed stamp for `target` relative to `anchor_dir`.
     pub fn capture(anchor_dir: &Path, target: &Path) -> Result<Self, String> {
+        Self::capture_typed(anchor_dir, target).map_err(|e| e.to_string())
+    }
+
+    fn capture_typed(anchor_dir: &Path, target: &Path) -> Result<Self, ImportError> {
         let rel_path = relative_posix_path(anchor_dir, target)?;
         Self::capture_with_rel(rel_path, target)
     }
 
-    fn capture_with_rel(rel_path: String, target: &Path) -> Result<Self, String> {
+    fn capture_with_rel(rel_path: String, target: &Path) -> Result<Self, ImportError> {
         let meta = match fs::metadata(target) {
             Ok(meta) => meta,
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
@@ -157,11 +161,11 @@ impl PortableDepStamp {
                     content_hash: 0,
                 });
             }
-            Err(err) => return Err(format!("{}: {err}", target.display())),
+            Err(err) => return Err(ImportError::io(target, err)),
         };
         if meta.is_dir() {
             let content_hash =
-                directory_listing_hash(target).map_err(|e| format!("{}: {e}", target.display()))?;
+                directory_listing_hash(target).map_err(|e| ImportError::io(target, e))?;
             return Ok(Self {
                 rel_path,
                 exists: true,
@@ -170,8 +174,7 @@ impl PortableDepStamp {
                 content_hash,
             });
         }
-        let (length, content_hash) =
-            fnv1a_file(target).map_err(|e| format!("{}: {e}", target.display()))?;
+        let (length, content_hash) = fnv1a_file(target).map_err(|e| ImportError::io(target, e))?;
         Ok(Self {
             rel_path,
             exists: true,
@@ -300,7 +303,7 @@ fn canonicalize_best_effort(path: &Path) -> PathBuf {
     lexical
 }
 
-fn relative_posix_path(anchor_dir: &Path, target: &Path) -> Result<String, String> {
+fn relative_posix_path(anchor_dir: &Path, target: &Path) -> Result<String, ImportError> {
     let norm_anchor = canonicalize_best_effort(anchor_dir);
     let norm_target = canonicalize_best_effort(target);
 
@@ -314,11 +317,11 @@ fn relative_posix_path(anchor_dir: &Path, target: &Path) -> Result<String, Strin
         .count();
 
     if common_len == 0 {
-        return Err(format!(
+        return Err(ImportError::invalid_path(format!(
             "cannot express {} relative to {}",
             target.display(),
             anchor_dir.display()
-        ));
+        )));
     }
 
     let mut segments: Vec<String> = Vec::new();
@@ -326,11 +329,11 @@ fn relative_posix_path(anchor_dir: &Path, target: &Path) -> Result<String, Strin
         match comp {
             Component::Normal(_) => segments.push("..".to_string()),
             _ => {
-                return Err(format!(
+                return Err(ImportError::invalid_path(format!(
                     "cannot express {} relative to {}",
                     target.display(),
                     anchor_dir.display()
-                ));
+                )));
             }
         }
     }
@@ -338,10 +341,10 @@ fn relative_posix_path(anchor_dir: &Path, target: &Path) -> Result<String, Strin
         match comp {
             Component::Normal(os) => {
                 let s = os.to_str().ok_or_else(|| {
-                    format!(
+                    ImportError::invalid_path(format!(
                         "non-UTF-8 path component in portable dependency {}",
                         target.display()
-                    )
+                    ))
                 })?;
                 if s.is_empty()
                     || s.contains('/')
@@ -349,18 +352,18 @@ fn relative_posix_path(anchor_dir: &Path, target: &Path) -> Result<String, Strin
                     || s.contains('\0')
                     || s.as_bytes().get(1) == Some(&b':')
                 {
-                    return Err(format!(
+                    return Err(ImportError::invalid_path(format!(
                         "invalid portable path component in {}",
                         target.display()
-                    ));
+                    )));
                 }
                 segments.push(s.to_string());
             }
             _ => {
-                return Err(format!(
+                return Err(ImportError::invalid_path(format!(
                     "unexpected path component in portable dependency {}",
                     target.display()
-                ));
+                )));
             }
         }
     }
@@ -539,10 +542,11 @@ fn write_snapshot_bytes_atomic(
     magic: &[u8; 8],
     header_bytes: &[u8],
     compressed: &[u8],
-) -> Result<(), String> {
-    let header_len = u32::try_from(header_bytes.len()).map_err(|_| "header too large")?;
+) -> Result<(), ImportError> {
+    let header_len = u32::try_from(header_bytes.len())
+        .map_err(|_| ImportError::SnapshotEncode("header too large".to_string()))?;
     let parent = parent_dir_for_write(final_path);
-    fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    fs::create_dir_all(parent).map_err(|e| ImportError::io(parent, e))?;
 
     let seq = TEMP_SEQ.fetch_add(1, Ordering::Relaxed);
     let pid = std::process::id();
@@ -568,7 +572,7 @@ fn write_snapshot_bytes_atomic(
 
     if let Err(err) = write_res {
         let _ = fs::remove_file(&tmp_path);
-        return Err(format!("{}: {err}", final_path.display()));
+        return Err(ImportError::io(final_path, err));
     }
     Ok(())
 }
@@ -580,9 +584,10 @@ fn write_snapshot_atomic(
     dependencies: &[DepStamp],
     pack: &CompiledRulePack,
     report: &ImportReport,
-) -> Result<(), String> {
+) -> Result<(), ImportError> {
     let payload_ref = SnapshotPayloadRef { pack, report };
-    let raw = rmp_serde::to_vec_named(&payload_ref).map_err(|e| e.to_string())?;
+    let raw = rmp_serde::to_vec_named(&payload_ref)
+        .map_err(|e| ImportError::SnapshotEncode(e.to_string()))?;
     let compressed = lz4_flex::compress_prepend_size(&raw);
     let payload_checksum = fnv1a_64(&compressed);
 
@@ -594,7 +599,8 @@ fn write_snapshot_atomic(
         dependencies: dependencies.to_vec(),
         payload_checksum,
     };
-    let header_bytes = postcard::to_stdvec(&header).map_err(|e| e.to_string())?;
+    let header_bytes =
+        postcard::to_stdvec(&header).map_err(|e| ImportError::SnapshotEncode(e.to_string()))?;
     let final_path = snapshot_file_path(cache_dir, canonical_entry);
     write_snapshot_bytes_atomic(&final_path, SNAPSHOT_MAGIC, &header_bytes, &compressed)
 }
@@ -642,7 +648,10 @@ fn hydrate_portable_sources(pack: &mut CompiledRulePack, anchor_dir: &Path) {
     }
 }
 
-fn sanitize_portable_sources(pack: &mut CompiledRulePack, anchor_dir: &Path) -> Result<(), String> {
+fn sanitize_portable_sources(
+    pack: &mut CompiledRulePack,
+    anchor_dir: &Path,
+) -> Result<(), ImportError> {
     for src in &mut pack.header.sources {
         let p = Path::new(src.as_str());
         if p.is_absolute() {
@@ -710,7 +719,7 @@ fn try_read_sibling_portable_snapshot(
 fn collect_portable_and_local_stamps(
     anchor_dir: &Path,
     raw_paths: Vec<PathBuf>,
-) -> Result<(Vec<PortableDepStamp>, Vec<DepStamp>), String> {
+) -> Result<(Vec<PortableDepStamp>, Vec<DepStamp>), ImportError> {
     let mut by_rel: BTreeMap<String, (PortableDepStamp, DepStamp)> = BTreeMap::new();
     for path in raw_paths {
         let rel = relative_posix_path(anchor_dir, &path)?;
@@ -718,7 +727,7 @@ fn collect_portable_and_local_stamps(
             continue;
         }
         let portable = PortableDepStamp::capture_with_rel(rel.clone(), &path)?;
-        let local = DepStamp::capture(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let local = DepStamp::capture(&path).map_err(|e| ImportError::io(&path, e))?;
         by_rel.insert(rel, (portable, local));
     }
     let mut portable_deps = Vec::with_capacity(by_rel.len());
@@ -740,11 +749,11 @@ fn collect_pcc_graph_paths(canonical_pcc: &Path) -> Result<Vec<PathBuf>, ImportE
     Ok(paths.into_iter().collect())
 }
 
-fn collect_native_paths(canonical_json: &Path) -> Result<Vec<PathBuf>, String> {
-    let db = crate::native::read_database(canonical_json)?;
+fn collect_native_paths(canonical_json: &Path) -> Result<Vec<PathBuf>, ImportError> {
+    let db = crate::native::read_database_typed(canonical_json)?;
     let base = crate::native::base_path(canonical_json, &db);
-    let graph = PccGraph::load(&base).map_err(|e| e.to_string())?;
-    let mut paths: BTreeSet<PathBuf> = crate::native::database_paths(canonical_json)?
+    let graph = PccGraph::load(&base)?;
+    let mut paths: BTreeSet<PathBuf> = crate::native::database_paths_typed(canonical_json)?
         .into_iter()
         .collect();
     for file in graph.files {
@@ -767,11 +776,11 @@ fn collect_pcc_dependencies(canonical_pcc: &Path) -> Result<Vec<DepStamp>, Impor
         .collect()
 }
 
-fn collect_native_dependencies(canonical_json: &Path) -> Result<Vec<DepStamp>, String> {
+fn collect_native_dependencies(canonical_json: &Path) -> Result<Vec<DepStamp>, ImportError> {
     let paths = collect_native_paths(canonical_json)?;
     paths
         .into_iter()
-        .map(|p| DepStamp::capture(&p).map_err(|e| format!("{}: {e}", p.display())))
+        .map(|p| DepStamp::capture(&p).map_err(|source| ImportError::Io { path: p, source }))
         .collect()
 }
 
@@ -830,11 +839,11 @@ pub fn compile_pcc_cached(
     Ok((loaded.pack, loaded.report))
 }
 
-fn collect_toml_dependencies(canonical_toml: &Path) -> Result<Vec<DepStamp>, String> {
-    let paths = crate::books::collect_toml_paths(canonical_toml)?;
+fn collect_toml_dependencies(canonical_toml: &Path) -> Result<Vec<DepStamp>, ImportError> {
+    let paths = crate::books::collect_toml_paths_typed(canonical_toml)?;
     paths
         .into_iter()
-        .map(|p| DepStamp::capture(&p).map_err(|e| format!("{}: {e}", p.display())))
+        .map(|p| DepStamp::capture(&p).map_err(|source| ImportError::Io { path: p, source }))
         .collect()
 }
 
@@ -845,17 +854,29 @@ fn collect_toml_dependencies(canonical_toml: &Path) -> Result<Vec<DepStamp>, Str
 /// release archives to ship precompiled sibling `.gladpack` snapshots that hit cleanly after
 /// extraction on any machine or OS while invalidating immediately on any source edit.
 pub fn precompile_portable_snapshot(entry: &Path, out_path: &Path) -> Result<CachedLoad, String> {
-    let canonical = fs::canonicalize(entry).map_err(|e| format!("{}: {e}", entry.display()))?;
+    precompile_portable_snapshot_typed(entry, out_path).map_err(|e| e.to_string())
+}
+
+fn precompile_portable_snapshot_typed(
+    entry: &Path,
+    out_path: &Path,
+) -> Result<CachedLoad, ImportError> {
+    let canonical = fs::canonicalize(entry).map_err(|e| ImportError::io(entry, e))?;
     let anchor_dir = canonical.parent().ok_or_else(|| {
-        format!(
+        ImportError::invalid_path(format!(
             "{}: entry path has no parent directory",
             canonical.display()
-        )
+        ))
     })?;
     let entry_file_name = canonical
         .file_name()
         .and_then(|n| n.to_str())
-        .ok_or_else(|| format!("{}: entry filename is not valid UTF-8", canonical.display()))?
+        .ok_or_else(|| {
+            ImportError::invalid_path(format!(
+                "{}: entry filename is not valid UTF-8",
+                canonical.display()
+            ))
+        })?
         .to_string();
 
     let ext = canonical
@@ -865,9 +886,9 @@ pub fn precompile_portable_snapshot(entry: &Path, out_path: &Path) -> Result<Cac
         .unwrap_or_default();
 
     let (source_kind, portable_deps, local_deps, mut pack, report) = if ext == "toml" {
-        let raw_paths = crate::books::collect_toml_paths(&canonical)?;
+        let raw_paths = crate::books::collect_toml_paths_typed(&canonical)?;
         let (portable_deps, local_deps) = collect_portable_and_local_stamps(anchor_dir, raw_paths)?;
-        let pack = crate::books::compile_toml_source(&canonical)?;
+        let pack = crate::books::compile_toml_source_typed(&canonical)?;
         (
             2u8,
             portable_deps,
@@ -878,7 +899,7 @@ pub fn precompile_portable_snapshot(entry: &Path, out_path: &Path) -> Result<Cac
     } else if ext == "json" {
         let raw_paths = collect_native_paths(&canonical)?;
         let (portable_deps, local_deps) = collect_portable_and_local_stamps(anchor_dir, raw_paths)?;
-        let pack = crate::native::compile_database(&canonical)?;
+        let pack = crate::native::compile_database_typed(&canonical)?;
         (
             1u8,
             portable_deps,
@@ -887,9 +908,9 @@ pub fn precompile_portable_snapshot(entry: &Path, out_path: &Path) -> Result<Cac
             ImportReport::default(),
         )
     } else {
-        let raw_paths = collect_pcc_graph_paths(&canonical).map_err(|e| e.to_string())?;
+        let raw_paths = collect_pcc_graph_paths(&canonical)?;
         let (portable_deps, local_deps) = collect_portable_and_local_stamps(anchor_dir, raw_paths)?;
-        let (pack, report) = compile_pcc(&canonical).map_err(|e| e.to_string())?;
+        let (pack, report) = compile_pcc(&canonical)?;
         (0u8, portable_deps, local_deps, pack, report)
     };
 
@@ -900,7 +921,8 @@ pub fn precompile_portable_snapshot(entry: &Path, out_path: &Path) -> Result<Cac
         pack: &pack,
         report: &report,
     };
-    let raw_payload = rmp_serde::to_vec_named(&payload_ref).map_err(|e| e.to_string())?;
+    let raw_payload = rmp_serde::to_vec_named(&payload_ref)
+        .map_err(|e| ImportError::SnapshotEncode(e.to_string()))?;
     pack.header.sources = original_sources;
 
     let compressed = lz4_flex::compress_prepend_size(&raw_payload);
@@ -914,7 +936,8 @@ pub fn precompile_portable_snapshot(entry: &Path, out_path: &Path) -> Result<Cac
         dependencies: portable_deps,
         payload_checksum,
     };
-    let header_bytes = postcard::to_stdvec(&header).map_err(|e| e.to_string())?;
+    let header_bytes =
+        postcard::to_stdvec(&header).map_err(|e| ImportError::SnapshotEncode(e.to_string()))?;
     write_snapshot_bytes_atomic(
         out_path,
         PORTABLE_SNAPSHOT_MAGIC,
@@ -937,7 +960,14 @@ pub fn load_or_compile_rule_source(
     path: &Path,
     cache_dir: Option<&Path>,
 ) -> Result<CachedLoad, String> {
-    let canonical = fs::canonicalize(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    load_or_compile_rule_source_typed(path, cache_dir).map_err(|e| e.to_string())
+}
+
+fn load_or_compile_rule_source_typed(
+    path: &Path,
+    cache_dir: Option<&Path>,
+) -> Result<CachedLoad, ImportError> {
+    let canonical = fs::canonicalize(path).map_err(|e| ImportError::io(path, e))?;
     let ext = canonical
         .extension()
         .and_then(|e| e.to_str())
@@ -965,7 +995,7 @@ pub fn load_or_compile_rule_source(
         }
         let dependencies = collect_toml_dependencies(&canonical)?;
         let pack = crate::books::compile_toml_source_with_loader(&canonical, |base| {
-            load_or_compile_rule_source(base, cache_dir).map(|loaded| loaded.pack)
+            load_or_compile_rule_source_typed(base, cache_dir).map(|loaded| loaded.pack)
         })?;
         let report = ImportReport::default();
         if let Some(dir) = cache_dir {
@@ -980,7 +1010,7 @@ pub fn load_or_compile_rule_source(
     }
 
     if ext != "json" {
-        return compile_pcc_with_cache_dir(&canonical, cache_dir).map_err(|e| e.to_string());
+        return compile_pcc_with_cache_dir(&canonical, cache_dir);
     }
 
     if let Some(dir) = cache_dir {
@@ -1004,9 +1034,7 @@ pub fn load_or_compile_rule_source(
 
     let dependencies = collect_native_dependencies(&canonical)?;
     let pack = crate::native::compile_database_with_base_loader(&canonical, |base| {
-        compile_pcc_with_cache_dir(base, cache_dir)
-            .map(|loaded| loaded.pack)
-            .map_err(|e| e.to_string())
+        compile_pcc_with_cache_dir(base, cache_dir).map(|loaded| loaded.pack)
     })?;
     let report = ImportReport::default();
     if let Some(dir) = cache_dir {

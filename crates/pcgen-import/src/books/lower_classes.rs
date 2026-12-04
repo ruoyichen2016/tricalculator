@@ -4,6 +4,7 @@ use super::compile::CompileContext;
 use super::entity_schema::TomlClass;
 use super::manifest_schema::BookManifestFile;
 use super::supersede::{format_citation, record_provenance, SupersessionRequest};
+use crate::error::ImportError;
 use crate::native::power_name;
 use pcgen_core::build::FeatureCoverage;
 use pcgen_core::magic::{ClassMagic, FeatureLevel};
@@ -129,21 +130,24 @@ fn apply_class_casting_and_features(
     magic
 }
 
-#[allow(clippy::too_many_arguments)]
+struct ClassFeatPoolContext<'a> {
+    effective_id: &'a str,
+    effective_name: &'a str,
+    citation: &'a str,
+    badge: &'a str,
+    is_superseded: bool,
+}
+
 fn apply_class_feat_pools(
     pack: &mut CompiledRulePack,
     class: &mut ClassDefinition,
     entity: &mut CompiledEntity,
     cls: &TomlClass,
-    effective_id: &str,
-    effective_name: &str,
-    citation: &str,
-    badge: &str,
-    is_superseded: bool,
+    pool_ctx: ClassFeatPoolContext<'_>,
 ) {
     for pool in &cls.feat_pools {
-        let pool_id = if is_superseded {
-            format!("{}_{}", pool.id, badge.replace('.', ""))
+        let pool_id = if pool_ctx.is_superseded {
+            format!("{}_{}", pool.id, pool_ctx.badge.replace('.', ""))
         } else {
             pool.id.clone()
         };
@@ -158,7 +162,7 @@ fn apply_class_feat_pools(
             allowed_feats: pool.allowed_feats.clone(),
         });
         let variable = format!("NativePool_{pool_id}");
-        let class_variable = formula_vocab::class_level_variable(effective_id);
+        let class_variable = formula_vocab::class_level_variable(pool_ctx.effective_id);
         let expression = pool
             .levels
             .iter()
@@ -194,7 +198,10 @@ fn apply_class_feat_pools(
                 name: variable,
                 expression,
             },
-            source: Provenance::new(citation, format!("{effective_name} feat pool")),
+            source: Provenance::new(
+                pool_ctx.citation,
+                format!("{} feat pool", pool_ctx.effective_name),
+            ),
         });
     }
 }
@@ -206,29 +213,29 @@ fn apply_class_bonus_feat_tracks(
     effective_id: &str,
     badge: &str,
     is_superseded: bool,
-) -> Result<(), String> {
+) -> Result<(), ImportError> {
     for track in &cls.bonus_feat_tracks {
         if track.id.trim().is_empty() {
-            return Err(format!(
+            return Err(ImportError::validation(format!(
                 "{book_id}: bonus_feat_tracks entry on class `{effective_id}` has an empty id"
-            ));
+            )));
         }
         if track
             .levels
             .iter()
             .any(|level| *level == 0 || *level > cls.max_level)
         {
-            return Err(format!(
+            return Err(ImportError::validation(format!(
                 "{book_id}: bonus_feat_tracks `{}` on class `{effective_id}` has level outside 1..={}",
                 track.id, cls.max_level
-            ));
+            )));
         }
         let unique: BTreeSet<u32> = track.levels.iter().copied().collect();
         if unique.len() != track.levels.len() {
-            return Err(format!(
+            return Err(ImportError::validation(format!(
                 "{book_id}: bonus_feat_tracks `{}` on class `{effective_id}` contains duplicate levels",
                 track.id
-            ));
+            )));
         }
         let track_id = if is_superseded {
             format!("{}_{}", track.id, badge.replace('.', ""))
@@ -240,9 +247,9 @@ fn apply_class_bonus_feat_tracks(
             .iter()
             .any(|existing| existing.id.eq_ignore_ascii_case(&track_id))
         {
-            return Err(format!(
+            return Err(ImportError::duplicate(format!(
                 "{book_id}: duplicate bonus_feat_tracks id `{track_id}` on class `{effective_id}`"
-            ));
+            )));
         }
         class.bonus_feat_tracks.push(BonusFeatTrack {
             id: track_id,
@@ -288,9 +295,12 @@ fn lower_single_class(
     book: &BookManifestFile,
     badge: &str,
     cls: &TomlClass,
-) -> Result<bool, String> {
+) -> Result<bool, ImportError> {
     if cls.hit_die == 0 || cls.max_level == 0 {
-        return Err(format!("{}: invalid class hit_die or max_level", cls.id));
+        return Err(ImportError::validation(format!(
+            "{}: invalid class hit_die or max_level",
+            cls.id
+        )));
     }
     let citation = format_citation(book, cls.page);
     let already_present = pack.classes.contains_key(&cls.id);
@@ -396,11 +406,13 @@ fn lower_single_class(
         &mut class,
         &mut entity,
         cls,
-        &resolved.effective_id,
-        &resolved.effective_name,
-        &citation,
-        badge,
-        is_superseded,
+        ClassFeatPoolContext {
+            effective_id: &resolved.effective_id,
+            effective_name: &resolved.effective_name,
+            citation: &citation,
+            badge,
+            is_superseded,
+        },
     );
     apply_class_bonus_feat_tracks(
         &mut class,
@@ -433,7 +445,7 @@ pub(super) fn lower_classes(
     ctx: &CompileContext<'_>,
     book: &BookManifestFile,
     badge: &str,
-) -> Result<usize, String> {
+) -> Result<usize, ImportError> {
     let mut count = 0usize;
     for cls in &book.classes {
         if lower_single_class(pack, ctx, book, badge, cls)? {
