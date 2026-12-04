@@ -59,8 +59,49 @@ jobs:
       - name: Validate RAW TOML books and profiles
         run: cargo run -q -p pcgen-import --bin pcgen-validate
 
+      - name: Portable .gladpack precompile round-trip
+        run: |
+          set -euo pipefail
+          TMP_STAGE="$(mktemp -d)"
+          trap 'rm -rf "$TMP_STAGE"' EXIT
+          mkdir -p "$TMP_STAGE/src/data/profiles"
+          cp -r data/books data/catalog data/conversions "$TMP_STAGE/src/data/"
+          cp data/profiles/wotc_official.toml "$TMP_STAGE/src/data/profiles/"
+          ./target/debug/pcgen-validate --precompile "$TMP_STAGE/src/data/profiles/wotc_official.toml"
+          python3 -c 'import pathlib, sys; p = pathlib.Path(sys.argv[1]); assert p.is_file() and p.read_bytes()[:8] == b"GLADPK03"' "$TMP_STAGE/src/data/profiles/wotc_official.gladpack"
+          mv "$TMP_STAGE/src" "$TMP_STAGE/relocated"
+          PCGEN_PACK_CACHE_DIR=off ./target/debug/pcgen-validate "$TMP_STAGE/relocated/data/profiles/wotc_official.toml"
+
+      - name: Performance & binary-size baseline smoke
+        run: python3 scripts/bench_baseline.py --smoke
+
       - name: Package tooling dry-run
         run: python3 scripts/test_package.py
+
+  windows-check:
+    name: windows-check (path / lock / .gladpack compatibility)
+    if: github.event_name != 'schedule'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain
+        shell: bash
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Test core, import, engine-core, builder, output, and CLI
+        shell: bash
+        run: cargo test -p pcgen-core -p pcgen-formula -p pcgen-ir -p pcgen-import -p pcgen-engine-core -p pcgen-builder -p pcgen-output -p pcgen-cli
+
+      - name: Validate RAW TOML books and profiles
+        shell: bash
+        run: cargo run -q -p pcgen-import --bin pcgen-validate
+
+      - name: Package tooling dry-run
+        shell: bash
+        run: python scripts/test_package.py
 
   full-data:
     name: full-data (PCGen snapshot at ../raw/pcgen-master)
