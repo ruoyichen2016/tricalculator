@@ -1,8 +1,10 @@
 # Class Implementation Audit & Development Standard
 
+> **Storage note (2026-12)**: Legacy `data/rules/*.rules.json` files were retired in commit `a202aa1` after full parity migration into modular RAW TOML books under `data/books/` and profiles under `data/profiles/*.toml`. The historical wave inventory tables below preserve the original module names for traceability; new class additions must target `data/books/` and pass `cargo run -q -p pcgen-import --bin pcgen-validate`.
+
 ## 1. Definition of Done (DoD) for Classes
 
-Every base class or prestige class added to the native rules database (`data/rules/*.json`) must satisfy the following **bounded 4-layer closure** without entering unbounded edge-case recursion:
+Every base class or prestige class added to the native rules database (`data/books/` + `data/profiles/*.toml`) must satisfy the following **bounded 4-layer closure** without entering unbounded edge-case recursion:
 
 1. **Layer 1 — Progression Chassis & Data (`data: recorded`)**:
    - Complete level table (`1..=max_level`), Hit Die, BAB progression (`full`, `three_quarter`, `half`), saving throw progressions (`good` / `poor`), skill points per level, class skills, and alignment/entry requirements.

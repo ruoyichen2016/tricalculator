@@ -32,14 +32,15 @@ PCGen-Rust 是围绕统一 Rule IR、`CharacterDraft` / `CharacterSnapshot`
 | crate | 作用 |
 |---|---|
 | `pcgen-core` | ID、精确有理数、Rule IR、确定性结构化 `rules/v2` 指纹、Advancement、Gestalt、图算法、`EntityCategory`/`ChoiceKind`、模块化 `class_play/`（10 个领域子结构体 + 顶层 `revision`，`#[serde(flatten)]` 扁平 JSON 兼容与零缓冲 `MapAccess` 反序列化保留 `deny_unknown_fields` 及整数键映射） |
-| `pcgen-formula` | 公式解析与求值 |
+| `pcgen-formula` | 公式解析与求值（含纯 `std` 的 `tests/formula_eval.rs` 集成/边界/随机代数恒等与 fuzz 套件，共 24 项测试） |
 | `pcgen-ir` | 源规则编译：RawRecord、PatchOperation、模块化 `rulepack/`（含按谓词家族拆分的 `rulepack/predicate/`）与公式方言转换 |
-| `pcgen-import` | RAW TOML 书籍/Profile 与 PCGen `.pcc`/`.lst`/`.pcg` 编译（模块化 `books/` 编译器与共享 `SupersessionIndex` 覆盖索引），版本化 `.gladpack` 快照缓存（`GLADPK02`） |
-| `pcgen-engine` | `CharacterDraft → Engine(Arc<CompiledRulePack>) → CharacterSnapshot`（模块化 `engine/` 分阶段求值管道、`EngineError`/`EngineResult` 穷尽映射 `DecisionStatus`、数据驱动奖励专长表与 `OnceLock` 资产缓存） |
+| `pcgen-import` | RAW TOML 书籍/Profile 与 PCGen `.pcc`/`.lst`/`.pcg` 编译（模块化 `books/` 编译器与共享 `SupersessionIndex` 覆盖索引；集成测试合并为 `import_suite` + `toml_books` 两个二进制），版本化 `.gladpack` 快照缓存（`GLADPK02`） |
+| `pcgen-engine` | `CharacterDraft → Engine(Arc<CompiledRulePack>) → CharacterSnapshot`（按 `engine/`、`combat/`、`magic/`、`effects/`、`warlock_blast/`、`spell_defenses/`、`build/` 模块化且核心函数均 `<= 200 LOC`；`EngineError`/`EngineResult` 主线接入 `magic/`、`execution`、`class_play`、`class_resources` 并穷尽映射 `DecisionStatus`；`build/` 审计逐级技能点预算、累计专长位、已知法术配额与重训依赖；数据驱动奖励专长表与 `OnceLock` 资产缓存） |
 | `pcgen-builder` | 原生存档 envelope、角色仓库、建卡/升级应用服务（`create_draft_with_engine` 零整包克隆） |
 | `pcgen-output` | Snapshot text/json 渲染 |
 | `pcgen-cli` | `pcgen` 命令行（按 `args`/`rules`/`helpers`/`commands/` 分模块；求值与建卡默认使用仓内 RAW TOML `data/profiles/wotc_official.toml`，`--demo` 仅显式启用） |
-| `pcgen-web` | 本地 HTTP API + 简单 Web 页面（axum；遭遇表单按 `class_resource_forms/` 与 `tracking_forms/` 分域模块化，采用强类型 `serde` 操作分发 `ClassResourceOp`/`TrackingOp`） |
+| `pcgen-transpile` | 构建期转译器：将旧版 PCGen 规则包归一化为磁盘中间格式并验证等价性 |
+| `pcgen-web` | 本地 HTTP API + 简单 Web 页面（axum；按 `security`、`api/{dto,characters,options,curated}`、`class_play/`、`class_resource_forms/` 与 `tracking_forms/` 模块化，不直接依赖 `pcgen-ir`，遭遇表单全面采用强类型 `serde` 操作分发 `ClassPlayOp`/`ClassResourceOp`/`TrackingOp`） |
 | `pcgen-test-support` | 内部 dev-only 测试辅助 crate（`publish = false`）：按 `default`/`import`/`engine` feature 分层提供 `RawRecord` 构造、`PCGEN_TESTDATA_DIR`/`PCGEN_REQUIRE_DATA` 定位与 `OnceLock` 规则包/引擎单例 |
 
 ## 构建与测试
@@ -127,7 +128,7 @@ HTML 角色卡。角色卡区域提供打印友好的单页布局（`@media prin
 原生角色面板支持导入 / 打开 / 删除，以及升级：选择职业、
 可填 HP、并用模板搜索选择器追加生物模板，升级后立即回写存档并刷新快照。
 
-完整开发检查（fmt → 架构护栏 → clippy → 全部测试 → 打包 smoke）：
+完整开发检查（fmt → 架构护栏 → clippy → RAW TOML 校验 → 全部测试 → 打包 smoke）：
 
 ```bash
 bash scripts/check.sh
@@ -141,11 +142,13 @@ CI 分为 `no-data`（push / PR）与 `full-data`（手动触发 / 每周，稀�
 ## M9 打包发布
 
 ```bash
+# 默认打出自包含 RAW TOML 发布包（零外部数据依赖）
+python3 scripts/package_release.py --zip
+# 如需额外附带旧版 PCGen RSRD/SRD 数据包：
 python3 scripts/package_release.py --packs rsrd35,srd30 --zip
 ```
 
-产物：`dist/pcgen-rust-web/`，内含 `run-web.sh` / `run-web.bat`、
-`data/packs/rsrd35`、`data/packs/srd30` 与 `characters/`。
+产物：`dist/pcgen-rust-web/`，内含 `run-web.sh` / `run-web.bat`、`LICENSE` / `NOTICE.md`、自包含 RAW TOML（`data/books/`、`data/profiles/`、`data/catalog/`、`data/conversions/`）与 `characters/`（可选附带 `data/packs/rsrd35`、`data/packs/srd30`）。
 
 ## M9 建卡命令（进行中）
 

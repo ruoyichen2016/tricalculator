@@ -17,9 +17,10 @@
 | 本地完整检查 | `bash scripts/check.sh` | 有数据时完整，无数据时与 no-data 相同 | 发布或大改前 |
 
 `scripts/check.sh` 依次运行：`cargo fmt --check` → `check_architecture.sh` →
-`cargo clippy --workspace --all-targets -- -D warnings` → `cargo test --workspace`
+`cargo clippy --workspace --all-targets -- -D warnings` →
+`cargo run -q -p pcgen-import --bin pcgen-validate` → `cargo test --workspace`
 → `scripts/test_package.py`。clippy 的豁免清单只在根 `Cargo.toml` 的
-`[workspace.lints.clippy]` 中维护，CI 与脚本不再各写一份。
+`[workspace.lints.clippy]` 中维护（仅保留 `too_many_arguments` 与 `large_enum_variant` 两项结构性豁免），CI 与脚本不再各写一份。
 
 ### 1.1 测试基础设施与集成套件组织
 
@@ -28,15 +29,17 @@
   - `import` feature（增加 `pcgen-import`）：`official_profile_path` / `bahamut_profile_path` / `canonical_35e_profile_path`、`compile_official_pack` / `compile_bahamut_pack` 以及进程内 `OnceLock` 缓存的 `official_pack` / `bahamut_pack` / `rsrd_pack`；
   - `engine` feature（增加 `import` + `pcgen-engine`）：进程内 `OnceLock<Engine>` 单例 `official_engine` / `bahamut_engine` / `rsrd_engine`、`engine_from_records*` 与 `multiclass_draft`。
 - **合并与分域集成测试二进制**（减少测试链接开销，完整保留所有用例）：
+  - `pcgen-formula`：5 个单元测试外新增纯 `std` 集成套件 `crates/pcgen-formula/tests/formula_eval.rs`（`--test formula_eval`，19 项测试，合计 24 项），覆盖全部运算符优先级/结合性、9 个内建函数、短路求值、解析器与 `i32` 边界、除零/溢出/嵌套深度与长度上限、确定性随机代数恒等式、随机表达式树 oracle 与 token/UTF-8 fuzzing；
+  - `pcgen-import`：13 个独立集成测试二进制合并为 2 个目标——12 个 `.pcc`/`.lst`/`.pcg` 模块归入 `crates/pcgen-import/tests/import_suite/`（`--test import_suite`，25 项测试，共享 `pcgen_test_support::rsrd_pack()` `OnceLock`），RAW TOML 规则书与 Profile 套件保持独立 `crates/pcgen-import/tests/toml_books.rs`（`--test toml_books`，5 项测试），30/30 集成测试完整保留；
   - `pcgen-ir`：11 个降低/补丁/谓词测试模块合并为 `crates/pcgen-ir/tests/ir_lowering/`（`--test ir_lowering`）；
   - `pcgen-engine`：29 个合成/规则级测试模块合并为 `crates/pcgen-engine/tests/engine_rules/`（`--test engine_rules`），25 个 `PRE*` 谓词模块归于 `crates/pcgen-engine/tests/predicates.rs`（`--test predicates`），`crates/pcgen-engine/tests/class_registry/` 按 8 个领域子模块 + `main.rs` 组织（`--test class_registry`，共享 `pcgen_test_support::official_engine()`）；
-  - 主要独立回归目标保持原名不变：`bonus_feat_tables`、`build_history`、`engine_error`、`martial_case`、`incarnum_case`、`joker_case`、`minmax_verification`、`engine_pack_immutability`、`m0_subsystems`、`native_database`。
+  - 主要独立回归目标保持原名不变：`bonus_feat_tables`、`build_history`（6 项测试，覆盖逐级技能点预算、累计专长位配额、自发施法已知法术配额与重训反事实依赖审计）、`engine_error`（11 项测试，覆盖 `magic/`、`execution`、`class_play`、`class_resources` 的 `EngineError`/`DecisionStatus` 主线映射）、`martial_case`、`incarnum_case`、`joker_case`、`minmax_verification`、`engine_pack_immutability`、`m0_subsystems`、`native_database`。
 
 ## 2. 数据依赖用例如何标记
 
 项目默认规则集为仓内自包含的模块化 RAW TOML 规则库（`data/books/` +
 `data/profiles/wotc_official.toml`，快照缓存魔数 `GLADPK02`），原 `data/rules/*.rules.json` 已退役。
-`pcgen-core` 的确定性指纹套件（`fingerprint_stability`，验证零 `{:?}` 结构化编码与 `BonusFeatTrack` 敏感性）与 `ClassPlay` 扁平 JSON 线协议回归套件（`class_play_serde`，验证 344 键扁平兼容、整数键 `BTreeMap<u32, _>` 往返、`{}` 默认值及严格 `deny_unknown_fields`）、`pcgen-cli` 的规则源与校验套件（`cli_validation`）、`pcgen-web` 全量测试（含 `async_and_curated_security`）、78 个 MinMax 构筑及其结构化断言（`data/cases/minmax-builds.json` + `data/cases/minmax-expectations.json`，由 `minmax_verification` 覆盖）、三大极端案例（`data/cases/`）、`bonus_feat_tables`、`engine_error`、`engine_pack_immutability` 与 `class_registry`
+`pcgen-core` 的确定性指纹套件（`fingerprint_stability`，验证零 `{:?}` 结构化编码与 `BonusFeatTrack` 敏感性）与 `ClassPlay` 扁平 JSON 线协议回归套件（`class_play_serde`，验证 344 键扁平兼容、整数键 `BTreeMap<u32, _>` 往返、`{}` 默认值及严格 `deny_unknown_fields`）、`pcgen-formula` 全量公式套件（`formula_eval`）、`pcgen-import` 的 RAW TOML 套件（`toml_books`）与 `import_suite` 合成/PCG 用例、`pcgen-cli` 的规则源与校验套件（`cli_validation`）、`pcgen-web` 全量测试（含 `class_play::tests` 58 分支 `ClassPlayOp` 强类型分发单元测试与 `async_and_curated_security`）、78 个 MinMax 构筑及其结构化断言（`data/cases/minmax-builds.json` + `data/cases/minmax-expectations.json`，由 `minmax_verification` 覆盖）、三大极端案例（`data/cases/`）、`bonus_feat_tables`、`build_history`、`engine_error`、`engine_pack_immutability` 与 `class_registry`
 均不再依赖 `../raw/pcgen-master`。
 
 仅少量面向旧版 PCGen `.pcc`/`.lst` 数据包的兼容/等价测试仍依赖外部
@@ -61,7 +64,7 @@
 `.github/workflows/ci.yml`：
 
 - **no-data**：架构护栏、fmt、clippy、`cargo test --workspace`、CLI smoke、
-  mini import smoke、`test_package.py`（无数据时只检查许可证与启动脚本）。
+  mini import smoke、`pcgen-validate`（校验全部 RAW TOML 书籍、catalog parity 与 profile）、`test_package.py`（无外部 PCGen 数据时仍执行自包含 RAW TOML 发布 dry-run、许可证与启动脚本检查）。
 - **full-data**：把本仓库检出到 `<ws>/pcgen-rust`，把 `PCGen/pcgen`
   （默认 `master`，可在手动触发时指定 ref）稀疏检出 `data` 与 `system` 到
   `<ws>/raw/pcgen-master`，然后在 `PCGEN_REQUIRE_DATA=1` 下运行全部测试与
@@ -94,6 +97,8 @@ cargo 调用，本地默认 `--offline`，在 `CI` 环境变量存在时联网�
 
 ```bash
 cargo test -p pcgen-core --test fingerprint_stability --test class_play_serde
+cargo test -p pcgen-formula --test formula_eval
+cargo test -p pcgen-import --test import_suite --test toml_books
 cargo test -p pcgen-ir --test ir_lowering
 cargo test -p pcgen-engine --test bonus_feat_tables --test build_history \
   --test engine_error --test martial_case --test incarnum_case --test joker_case \

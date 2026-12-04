@@ -10,7 +10,7 @@
 - 玩家角色 1–20 级。
 - 属性、种族、职业、专长、技能、豁免、BAB、AC、HP、装备、法术、灵能。
 - Gestalt、双进阶职业、archetype/substitution、faith/divine lanes。
-- PCGen `.pcc/.lst/.pcg` 导入与导出。
+- 仓内自包含的模块化 RAW TOML 规则库（`data/books/` + `data/profiles/*.toml`），以及 PCGen `.pcc/.lst/.pcg` 导入与导出。
 - CLI + Snapshot JSON + 文本/Markdown/HTML 输出。
 
 ## 明确包含
@@ -39,4 +39,4 @@
 - 在运行时解析 `.lst`。
 - 把派生值写回存档。
 - 为了“兼容”而恢复多套并行规则模型。
-- XP 表 / point buy 角色构建（G3，P4-DEC-2 结论：dropped）。
+- XP 表升级计算（G3，P4-DEC-2 结论：dropped；注：3.5e 购点建卡已在 `pcgen-builder::point_buy` 与 `pcgen-cli create --point-buy` 中按个人建卡器需求实装）。
