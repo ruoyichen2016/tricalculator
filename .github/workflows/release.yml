@@ -1,0 +1,176 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version label (defaults to tag name without leading 'v', or Cargo.toml version)"
+        required: false
+        default: ""
+      packs:
+        description: "Optional comma-separated legacy PCGen pack ids (e.g. rsrd35,srd30)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  # Pinned toolchain matching .github/workflows/ci.yml.
+  RUSTUP_TOOLCHAIN: "1.98.0"
+  CARGO_TERM_COLOR: always
+
+jobs:
+  package:
+    name: release (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux-x86_64
+            exe_ext: ""
+          - os: windows-latest
+            platform: windows-x86_64
+            exe_ext: ".exe"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain
+        shell: bash
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: release-dist
+
+      - name: Resolve release version
+        shell: bash
+        env:
+          VERSION_INPUT: ${{ github.event.inputs.version }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          RESOLVED_VERSION=""
+          if [[ -n "$VERSION_INPUT" ]]; then
+            RESOLVED_VERSION="$VERSION_INPUT"
+          elif [[ "$REF_TYPE" == "tag" ]]; then
+            RESOLVED_VERSION="${REF_NAME#v}"
+          fi
+          echo "RELEASE_VERSION=$RESOLVED_VERSION" >> "$GITHUB_ENV"
+
+      - name: Build pcgen-web and pcgen-validate (dist profile)
+        shell: bash
+        run: cargo build --profile dist -p pcgen-web --bin pcgen-web -p pcgen-import --bin pcgen-validate
+
+      - name: Validate RAW TOML books and profiles
+        shell: bash
+        run: ./target/dist/pcgen-validate${{ matrix.exe_ext }}
+
+      - name: Package self-contained release bundle (RAW TOML + portable .gladpack)
+        shell: bash
+        env:
+          PACKS_INPUT: ${{ github.event.inputs.packs }}
+        run: |
+          set -euo pipefail
+          PYTHON="python3"
+          if ! "$PYTHON" -c "import sys" >/dev/null 2>&1; then
+            PYTHON="python"
+          fi
+          ARGS=(
+            scripts/package_release.py
+            --profile dist
+            --platform-tag "${{ matrix.platform }}"
+            --zip
+          )
+          if [[ -n "${RELEASE_VERSION:-}" ]]; then
+            ARGS+=(--version "$RELEASE_VERSION")
+          fi
+          if [[ -n "${PACKS_INPUT:-}" ]]; then
+            ARGS+=(--packs "$PACKS_INPUT")
+          fi
+          "$PYTHON" "${ARGS[@]}"
+
+      - name: Smoke-test packaged bundle
+        shell: bash
+        env:
+          EXE_EXT: ${{ matrix.exe_ext }}
+        run: |
+          set -euo pipefail
+          PYTHON="python3"
+          if ! "$PYTHON" -c "import sys" >/dev/null 2>&1; then
+            PYTHON="python"
+          fi
+
+          # Verify staged binary, release.json, SHA256SUMS, zip extraction, and relocated .gladpack validation.
+          "$PYTHON" - <<'PY'
+          import hashlib
+          import json
+          import os
+          import stat
+          import subprocess
+          import tempfile
+          import zipfile
+          from pathlib import Path
+
+          exe_ext = os.environ.get("EXE_EXT", "")
+          out = Path("dist/pcgen-rust-web")
+          validate_bin = Path(f"target/dist/pcgen-validate{exe_ext}").resolve()
+
+          # 1. Verify staged pcgen-web binary executes cleanly.
+          subprocess.run([str(out / f"pcgen-web{exe_ext}"), "--help"], check=True)
+
+          # 2. Verify release.json manifest and precompiled GLADPK03 snapshots.
+          manifest = json.loads((out / "release.json").read_text(encoding="utf-8"))
+          gladpacks = manifest.get("precompiled_gladpacks", [])
+          assert gladpacks, "release.json missing precompiled_gladpacks"
+          assert "data/profiles/wotc_official.gladpack" in gladpacks, gladpacks
+          for rel in gladpacks:
+              snap = out / rel
+              assert snap.is_file() and snap.stat().st_size > 0, f"missing/empty {snap}"
+              assert snap.read_bytes()[:8] == b"GLADPK03", f"unexpected magic in {snap}"
+
+          # 3. Verify zip archive and SHA256SUMS.
+          sums = Path("dist/SHA256SUMS").read_text(encoding="utf-8").strip().splitlines()
+          assert len(sums) == 1, sums
+          expected_hash, archive_name = sums[0].split()
+          archive = Path("dist") / archive_name
+          assert archive.is_file(), f"missing archive {archive}"
+          actual_hash = hashlib.sha256(archive.read_bytes()).hexdigest()
+          assert actual_hash == expected_hash, f"checksum mismatch: {actual_hash} != {expected_hash}"
+
+          # 4. Extract zip into a fresh relocated temp directory and smoke-test both binaries & profiles.
+          with tempfile.TemporaryDirectory(prefix="gladius-release-smoke-") as tmp:
+              extracted = Path(tmp)
+              with zipfile.ZipFile(archive) as zf:
+                  zf.extractall(extracted)
+              extracted_web = extracted / f"pcgen-web{exe_ext}"
+              assert extracted_web.is_file(), f"missing {extracted_web} in zip"
+              if not exe_ext:
+                  extracted_web.chmod(extracted_web.stat().st_mode | stat.S_IXUSR)
+              subprocess.run([str(extracted_web), "--help"], check=True)
+              env = os.environ.copy()
+              env["PCGEN_PACK_CACHE_DIR"] = "off"
+              subprocess.run(
+                  [str(validate_bin), str(extracted / "data" / "profiles" / "wotc_official.toml")],
+                  env=env,
+                  check=True,
+              )
+
+          print(f"verified {archive.name} ({archive.stat().st_size} bytes, {len(gladpacks)} gladpacks)")
+          PY
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: pcgen-rust-web-${{ matrix.platform }}
+          path: |
+            dist/pcgen-rust-web-*-${{ matrix.platform }}.zip
+            dist/SHA256SUMS
+          if-no-files-found: error
