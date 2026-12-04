@@ -117,7 +117,9 @@ fn render(
     if let Some(obj) = json.as_object() {
         for (key, value) in obj {
             if !values.contains_key(key) {
-                values.insert(key.clone(), serde_json::to_string_pretty(value).unwrap());
+                if let Ok(pretty) = serde_json::to_string_pretty(value) {
+                    values.insert(key.clone(), pretty);
+                }
             }
         }
     }

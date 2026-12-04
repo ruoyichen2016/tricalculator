@@ -418,7 +418,7 @@ pub(crate) fn apply_healing(
 ) -> Result<(), String> {
     // Observe the old consciousness state before healing can remove its cause.
     crate::dragon_aura::refresh(state);
-    crate::necromancy::require_actor(&state, target)?;
+    crate::necromancy::require_actor(state, target)?;
     let loyal = crate::loyal_death::active(state, target);
     let actor = state.scene.actors.get_mut(target).ok_or("Unknown target")?;
     if actor.dead {
@@ -526,7 +526,7 @@ fn apply_damage_internal(
             return Err("Synchronize ordinary familiar HP after the master's maximum changes before resolving damage".into());
         }
     }
-    crate::necromancy::require_actor(&state, target)?;
+    crate::necromancy::require_actor(state, target)?;
     let actor = state.scene.actors.get_mut(target).ok_or("Unknown target")?;
     if matches!(actor.body, TargetBody::LivingConstruct | TargetBody::Object) {
         return Err("HP rules for living constructs and objects are not yet structured".into());
@@ -794,7 +794,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         crate::dragon_aura::refresh(&mut state);
-        let a = state.scene.actors.get_mut(target).unwrap();
+        let a = state.scene.actors.get_mut(target).ok_or("Unknown target")?;
         if !loyal {
             a.dead = hp.current <= if a.body == TargetBody::Living { -10 } else { 0 };
             if hp.current < 0 || a.dead {
@@ -853,7 +853,7 @@ impl Engine {
             facts.push("Stabilized; no HP lost this round".into());
         } else {
             hp.current -= 1;
-            let actor = state.scene.actors.get_mut(target).unwrap();
+            let actor = state.scene.actors.get_mut(target).ok_or("Unknown target")?;
             actor.dead = hp.current <= -10;
             facts.push(format!(
                 "Stabilization failed: HP {}; {}",

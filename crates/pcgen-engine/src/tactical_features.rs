@@ -510,7 +510,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let mut s = d.class_play.clone();
         if !s.scene.actors.contains_key(attacker) || !s.scene.actors.contains_key(target) {
-            return Err("Register both actors")?;
+            Err("Register both actors")?;
         }
         crate::combat::note_confusion_attack(d, &mut s, attacker, target);
         let mut facts = vec![format!("Attack event: {attacker} -> {target}")];
@@ -785,7 +785,10 @@ impl Engine {
             }
         }
         if full {
-            facts.push(format!("Full attack: {}/{} iterative attacks used; sequence {}; distinct spell targets {}; charge expires at {} seconds",channel.attacks_used,channel.attack_limit,if channel.attacks_closed{"closed"}else{"open"},channel.targets.len(),channel.expires.unwrap()));
+            let expires = channel
+                .expires
+                .ok_or("Full-attack channel expiry unavailable")?;
+            facts.push(format!("Full attack: {}/{} iterative attacks used; sequence {}; distinct spell targets {}; charge expires at {} seconds",channel.attacks_used,channel.attack_limit,if channel.attacks_closed{"closed"}else{"open"},channel.targets.len(),expires));
         }
         if !full && !channel.targets.is_empty() {
             current.class_play.combat.tactics.channel = Some(channel);

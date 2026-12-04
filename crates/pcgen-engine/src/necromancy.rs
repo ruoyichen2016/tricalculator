@@ -252,8 +252,17 @@ fn damage(
         )?;
     for (key, n) in &amounts {
         let drain = u32::from(rule.drain && secondary_failed && *n > 0);
-        let a = s.divine.necromancy.actors.get_mut(target).unwrap();
-        *a.damage.get_mut(key).unwrap() -= drain;
+        let a = s
+            .divine
+            .necromancy
+            .actors
+            .get_mut(target)
+            .ok_or("Ability scores unavailable")?;
+        let dmg = a
+            .damage
+            .get_mut(key)
+            .ok_or("Recorded ability damage unavailable")?;
+        *dmg = dmg.saturating_sub(drain);
         *a.drain.entry(key.clone()).or_default() += drain;
         facts.push(format!(
             "{target}: {key} damage {}, permanent drain {drain}",
@@ -290,7 +299,7 @@ fn damage(
             .necromancy
             .actors
             .get_mut(target)
-            .unwrap()
+            .ok_or("Ability scores unavailable")?
             .constitution_hp_loss += hp.maximum - next;
         hp.current += next - hp.maximum;
         hp.maximum = next;
@@ -494,7 +503,7 @@ pub(crate) fn touch_riders(
                 )?;
             }
             if negative_levels(s, target) >= hd as i32 {
-                let a = s.scene.actors.get_mut(target).unwrap();
+                let a = s.scene.actors.get_mut(target).ok_or("Unknown target")?;
                 a.dead = true;
                 a.unconscious = true;
             }
@@ -1183,7 +1192,7 @@ impl Engine {
         source: &str,
     ) -> Result<PlayResult, String> {
         if origin == target || !d.class_play.scene.actors.contains_key(origin) {
-            return Err("Register a distinct original turning actor")?;
+            Err("Register a distinct original turning actor")?;
         }
         let recipient = d
             .class_play
@@ -1631,7 +1640,7 @@ impl Engine {
                     }
                     let change =
                         i64::from(after_snapshot.hit_points - (before_snapshot.hit_points + 5));
-                    let hp = s.scene.health.get_mut("self").unwrap();
+                    let hp = s.scene.health.get_mut("self").ok_or("Record self HP")?;
                     hp.maximum += change;
                     hp.current += change;
                     if let Some(a) = s.divine.necromancy.actors.get_mut("self") {
@@ -1645,7 +1654,11 @@ impl Engine {
                 let loss = external_hp_loss
                     .filter(|n| *n > 0 && *n <= 1000)
                     .ok_or("Supply the HP gained at the victim's most recent level")?;
-                let hp = s.scene.health.get_mut(&n.target).unwrap();
+                let hp = s
+                    .scene
+                    .health
+                    .get_mut(&n.target)
+                    .ok_or("Record target HP")?;
                 hp.maximum -= i64::from(loss);
                 hp.current -= i64::from(loss);
                 let c = s
@@ -1664,7 +1677,11 @@ impl Engine {
                 a.permanent_levels_lost += 1;
                 a.needs_level_rebuild = true;
                 if c.hit_dice == 0 {
-                    s.scene.actors.get_mut(&n.target).unwrap().dead = true;
+                    s.scene
+                        .actors
+                        .get_mut(&n.target)
+                        .ok_or("Unknown target")?
+                        .dead = true;
                 }
                 facts.push("External actor lost a level: update its class-dependent saves, BAB and abilities from its own advancement history before further actions".into());
             }
@@ -1708,7 +1725,12 @@ impl Engine {
         let was_comatose = ["INT", "WIS", "CHA"]
             .iter()
             .any(|key| score(&d.class_play, target, key) == Ok(0));
-        let a = s.divine.necromancy.actors.get_mut(target).unwrap();
+        let a = s
+            .divine
+            .necromancy
+            .actors
+            .get_mut(target)
+            .ok_or("Record ability scores")?;
         a.last_recovery += DAY;
         for n in a.damage.values_mut() {
             *n = n.saturating_sub(if bed_rest { 2 } else { 1 });
@@ -1723,7 +1745,12 @@ impl Engine {
             .hit_dice as i64;
         let delta =
             i64::from((after_con - 10).div_euclid(2) - (before_con - 10).div_euclid(2)) * hd;
-        let a = s.divine.necromancy.actors.get_mut(target).unwrap();
+        let a = s
+            .divine
+            .necromancy
+            .actors
+            .get_mut(target)
+            .ok_or("Record ability scores")?;
         let delta = delta.min(a.constitution_hp_loss);
         a.constitution_hp_loss -= delta;
         let hp = s.scene.health.get_mut(target).ok_or("Record HP")?;
@@ -1861,7 +1888,12 @@ impl Engine {
         hp.maximum = maximum;
         hp.current = maximum - damage;
         if hp.current <= 0 {
-            let actor = next.class_play.scene.actors.get_mut("self").unwrap();
+            let actor = next
+                .class_play
+                .scene
+                .actors
+                .get_mut("self")
+                .ok_or("Unknown self actor")?;
             actor.dead = true;
             actor.unconscious = true;
         }
@@ -1963,7 +1995,7 @@ impl Engine {
                 return Err(format!("Provide {cost} gp of black onyx"));
             }
             for id in &r.release {
-                if s.divine.necromancy.animated.get(id).is_none() {
+                if !s.divine.necromancy.animated.contains_key(id) {
                     return Err("Only previous Animate Dead subjects may be released here".into());
                 }
                 s.divine.necromancy.animated.remove(id);
@@ -2014,8 +2046,8 @@ impl Engine {
                     *a.scores.get_mut("DEX").ok_or("DEX unavailable")? += 2;
                 }
                 if mastery.is_some() {
-                    *a.scores.get_mut("STR").unwrap() += 4;
-                    *a.scores.get_mut("DEX").unwrap() += 4;
+                    *a.scores.get_mut("STR").ok_or("STR unavailable")? += 4;
+                    *a.scores.get_mut("DEX").ok_or("DEX unavailable")? += 4;
                 }
                 a.damage.clear();
                 a.drain.clear();
@@ -2043,7 +2075,7 @@ impl Engine {
                         stable: true,
                     },
                 );
-                let actor = s.scene.actors.get_mut(&id).unwrap();
+                let actor = s.scene.actors.get_mut(&id).ok_or("Unknown corpse actor")?;
                 actor.dead = false;
                 actor.unconscious = false;
                 actor.body = TargetBody::Undead;
@@ -2069,7 +2101,7 @@ impl Engine {
                 c.intelligence = 0;
                 c.base_attack_bonus = (hd / 2) as i32;
                 c.fear_immune = true;
-                let dex = (*a.scores.get("DEX").unwrap() - 10).div_euclid(2);
+                let dex = (*a.scores.get("DEX").ok_or("DEX unavailable")? - 10).div_euclid(2);
                 c.touch_ac = 10 + dex;
                 s.scene.defenses.insert(
                     id.clone(),

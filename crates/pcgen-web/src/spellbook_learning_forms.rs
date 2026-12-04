@@ -139,12 +139,11 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
                 false,
             );
             out.push_str("<button>Resolve deciphering</button></form>");
-        } else if writing
+        } else if let Some(study) = writing
             .studies
             .last()
-            .is_some_and(|study| study.result.is_none() && study.abandoned.is_none())
+            .filter(|study| study.result.is_none() && study.abandoned.is_none())
         {
-            let study = writing.studies.last().unwrap();
             out.push_str(&format!(
                 "<p>Study began at {}; ready at {}; current encounter second {}.</p>",
                 study.started, study.ready, d.class_play.scene.encounter.seconds

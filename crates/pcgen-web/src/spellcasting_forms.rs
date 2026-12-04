@@ -381,15 +381,17 @@ fn render(
                         )
                         && !available.contains(&rule)
                     {
-                        available.push(rule);
-                        super::forms::check(
-                            &mut out,
-                            &entity.name,
-                            &format!(
-                                "meta:{}",
-                                serde_json::to_value(rule).unwrap().as_str().unwrap()
-                            ),
-                        );
+                        if let Some(meta_name) = serde_json::to_value(rule)
+                            .ok()
+                            .and_then(|v| v.as_str().map(str::to_owned))
+                        {
+                            available.push(rule);
+                            super::forms::check(
+                                &mut out,
+                                &entity.name,
+                                &format!("meta:{meta_name}"),
+                            );
+                        }
                     }
                 }
             }

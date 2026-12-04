@@ -160,7 +160,7 @@ impl<'a> MigrationTables<'a> {
             })
         } else if kept.is_empty() {
             if extra.len() == 1 && min_count <= 1 {
-                Some(extra.into_iter().next().unwrap())
+                extra.into_iter().next()
             } else if min_count <= 1 {
                 Some(Predicate::Any(extra))
             } else {
@@ -236,7 +236,7 @@ impl<'a> MigrationTables<'a> {
             Some(Predicate::SkillTotal { specs: kept, total })
         } else if kept.is_empty() {
             if extra.len() == 1 {
-                Some(extra.into_iter().next().unwrap())
+                extra.into_iter().next()
             } else {
                 Some(Predicate::Any(extra))
             }
@@ -262,7 +262,7 @@ impl<'a> MigrationTables<'a> {
             })
         } else if kept.is_empty() {
             if extra.len() == 1 && min_count <= 1 {
-                Some(extra.into_iter().next().unwrap())
+                extra.into_iter().next()
             } else if min_count <= 1 {
                 Some(Predicate::Any(extra))
             } else {

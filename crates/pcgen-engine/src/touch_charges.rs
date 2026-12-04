@@ -35,7 +35,11 @@ impl Engine {
             .ok()
             .filter(|n| *n > 0)
             .ok_or("Touch count unavailable")?;
-        s.scene.cast_effects.get_mut(key).unwrap().requires_touch = true;
+        s.scene
+            .cast_effects
+            .get_mut(key)
+            .ok_or("Casting unavailable")?
+            .requires_touch = true;
         s.combat.tactics.channel = Some(ChannelState {
             casting: key.into(),
             mode: ChargeMode::Touch,

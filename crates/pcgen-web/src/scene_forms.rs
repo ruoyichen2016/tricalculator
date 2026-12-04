@@ -83,12 +83,16 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         );
         begin(out, id, d.class_play.revision, "scene_actor");
         input(out, "Actor ID", "actor", key, "text");
-        let enum_text = |v: serde_json::Value| v.as_str().unwrap_or("").to_owned();
+        let enum_text = |v: Result<serde_json::Value, _>| {
+            v.ok()
+                .and_then(|v| v.as_str().map(str::to_owned))
+                .unwrap_or_default()
+        };
         select(
             out,
             "Body",
             "body",
-            &enum_text(serde_json::to_value(a.body).unwrap()),
+            &enum_text(serde_json::to_value(a.body)),
             &[
                 "living",
                 "living_construct",
@@ -137,7 +141,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             out,
             "Path from caster",
             "path",
-            &enum_text(serde_json::to_value(a.path).unwrap()),
+            &enum_text(serde_json::to_value(a.path)),
             &["clear", "obscured", "solid", "transparent_solid"],
         );
         for (label, name, checked) in [
