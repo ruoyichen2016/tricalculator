@@ -129,7 +129,7 @@ fn recall_ability_recovery(
         }
         let (mut low, mut high) = (0, damage);
         while low < high {
-            let middle = low + (high - low + 1) / 2;
+            let middle = low + (high - low).div_ceil(2);
             probe
                 .divine
                 .necromancy

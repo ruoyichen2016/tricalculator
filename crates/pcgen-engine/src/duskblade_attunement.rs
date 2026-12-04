@@ -335,7 +335,7 @@ impl Engine {
                 .get(session)
                 .is_none_or(|cast| cast.ended)
         {
-            return Err("Actual reading must fit the original active Read Magic interval at one page per minute; advance actual time before completion")?;
+            Err("Actual reading must fit the original active Read Magic interval at one page per minute; advance actual time before completion")?;
         }
         if d.class_play
             .arcane
@@ -643,9 +643,7 @@ impl Engine {
                         ) > 10
             })
         {
-            return Err(
-                "Retain each original light index within the declared ten-foot-radius cluster",
-            )?;
+            Err("Retain each original light index within the declared ten-foot-radius cluster")?;
         }
         if lights.points.iter().all(|point| point.ended.is_some()) {
             return Err("No surviving lights can be redirected".into());
@@ -712,7 +710,7 @@ impl Engine {
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
         if !mental_sla_dismissal_confirmed || source.trim().is_empty() || source.len() > 1000 {
-            return Err("Record the actual original caster's mental SLA dismissal and source")?;
+            Err("Record the actual original caster's mental SLA dismissal and source")?;
         }
         let mut state = d.class_play.clone();
         refresh_lights(&mut state);
@@ -773,7 +771,7 @@ impl Engine {
             || crate::monk_actions::step_distance(actor.x, actor.y, position[0], position[1])
                 > u64::from(25 + 5 * (level / 2))
         {
-            return Err("Ghost Sound needs an origin within close range and volume no greater than four humans per CL, maximum twenty")?;
+            Err("Ghost Sound needs an origin within close range and volume no greater than four humans per CL, maximum twenty")?;
         }
         if passed {
             let casting =
@@ -1211,14 +1209,12 @@ impl Engine {
             + if distracted { 5 } else { 0 };
         let passed = total >= dc;
         let mut state = d.class_play.clone();
-        if retry {
-            if listener == "self" {
-                crate::monk_actions::require_action_available(d)?;
-                crate::reactive_actions::spend_move_action(&mut state)?;
-            }
-            // External action availability and expenditure belong to the
-            // source-confirmed observer context, never self's turn ledger.
+        if retry && listener == "self" {
+            crate::monk_actions::require_action_available(d)?;
+            crate::reactive_actions::spend_move_action(&mut state)?;
         }
+        // External action availability and expenditure belong to the
+        // source-confirmed observer context, never self's turn ledger.
         state.arcane.ghost_sound_listen_checks.insert(
             event.into(),
             pcgen_core::class_play::GhostSoundListenCheck {

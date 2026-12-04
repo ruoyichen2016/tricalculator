@@ -70,7 +70,7 @@ impl Engine {
             || !d.class_play.scene.actors.contains_key(target)
             || !d.class_play.scene.health.contains_key(target)
         {
-            return Err("Record a registered recipient's bounded nonlethal total, eligible subset and source")?;
+            Err("Record a registered recipient's bounded nonlethal total, eligible subset and source")?;
         }
         if magical_eligible < eligible || magical_eligible > amount {
             return Err("Magically healable nonlethal wounds must include the fast-healable subset and cannot exceed total wounds; unusual inverse restrictions need source-specific handling".into());

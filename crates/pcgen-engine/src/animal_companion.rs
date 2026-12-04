@@ -387,7 +387,7 @@ impl Engine {
                 return Err("Historical HD is outside current acquired growth".into());
             }
             growth.bonus_hit_dice = hd - base.hit_dice;
-            growth.strength_dexterity_bonus = (growth.bonus_hit_dice + 1) / 2;
+            growth.strength_dexterity_bonus = growth.bonus_hit_dice.div_ceil(2);
             growth.natural_armor_bonus = growth.strength_dexterity_bonus * 2;
         }
         let total_hit_dice = base.hit_dice + growth.bonus_hit_dice;

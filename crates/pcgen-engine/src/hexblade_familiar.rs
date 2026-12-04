@@ -198,7 +198,7 @@ impl Engine {
                 (binding.intelligence_base,binding.natural_armor_adjustment)
             },
         };
-        let adjustment = ((level + 1) / 2) as i32;
+        let adjustment = level.div_ceil(2) as i32;
         let intelligence = 5 + adjustment;
         let new_intelligence = old_intelligence
             .checked_sub(included_intelligence)

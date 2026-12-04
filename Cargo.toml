@@ -63,13 +63,6 @@ repository = "https://github.com/pcgen/PCGen"
 [workspace.lints.clippy]
 too_many_arguments = "allow"
 large_enum_variant = "allow"
-manual_div_ceil = "allow"
-needless_return_with_question_mark = "allow"
-needless_borrow = "allow"
-unnecessary_get_then_check = "allow"
-useless_vec = "allow"
-collapsible_if = "allow"
-field_reassign_with_default = "allow"
 
 [workspace.dependencies]
 anyhow = "1"

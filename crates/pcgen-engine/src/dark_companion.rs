@@ -156,9 +156,7 @@ impl Engine {
             || !crate::hexblade::active(d)
             || d.level_in_class("Hexblade") < 4
         {
-            return Err(
-                "Record completed uninterrupted creation and a bounded actual adjacent square",
-            )?;
+            Err("Record completed uninterrupted creation and a bounded actual adjacent square")?;
         }
         let origin = d
             .class_play
@@ -560,7 +558,7 @@ impl Engine {
         end.x = position[0];
         end.y = position[1];
         if crate::targeting::distance(&start, &end) > path_feet {
-            return Err("Actual route length cannot be shorter than displacement")?;
+            Err("Actual route length cannot be shorter than displacement")?;
         }
         let earlier = companion
             .movements
@@ -568,7 +566,7 @@ impl Engine {
             .filter(|m| m.turn == turn)
             .collect::<Vec<_>>();
         if earlier.iter().any(|m| m.mode != mode) {
-            return Err("Mixed movement modes need a separate conversion budget; do not reset the allowance by changing modes")?;
+            Err("Mixed movement modes need a separate conversion budget; do not reset the allowance by changing modes")?;
         }
         let spent = earlier
             .iter()
@@ -584,7 +582,7 @@ impl Engine {
             .checked_add(path_feet)
             .is_none_or(|total| total > allowance)
         {
-            return Err("This ordinary companion movement exceeds its current captured speed allowance; additional moves require their own budget resolver")?;
+            Err("This ordinary companion movement exceeds its current captured speed allowance; additional moves require their own budget resolver")?;
         }
         let mut state = d.class_play.clone();
         let now = state.scene.encounter.seconds;

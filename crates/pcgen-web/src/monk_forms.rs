@@ -463,8 +463,10 @@ pub(super) fn execute(
                     .filter(|s| !s.trim().is_empty())
                     .map(|s| s.parse::<i64>().map_err(|_| "Invalid critical dice total"))
                     .transpose()?;
-                let mut defense = pcgen_core::class_play::DefenseRequest::default();
-                defense.massive_roll = optional("massive")?;
+                let defense = pcgen_core::class_play::DefenseRequest {
+                    massive_roll: optional("massive")?,
+                    ..pcgen_core::class_play::DefenseRequest::default()
+                };
                 let attack = pcgen_core::tactics::MeleeStrike {
                     target: target.into(),
                     roll: optional("roll")?.ok_or("Attack d20 required")?,

@@ -117,7 +117,7 @@ impl Engine {
         let basis = if let Some(ruling) = d.domain_level_rulings.get("Magic") {
             if ruling.level > 10000 || ruling.reason.trim().is_empty() || ruling.reason.len() > 1000
             {
-                return Err("Magic-domain effective Cleric level needs a bounded actual table ruling and level from 0 to 10000")?;
+                Err("Magic-domain effective Cleric level needs a bounded actual table ruling and level from 0 to 10000")?;
             }
             ruling.level
         } else if cleric > 0 {
@@ -159,7 +159,7 @@ impl Engine {
             || caster_level > 10000
             || d.class_play.arcane.magic_domain_scrolls.contains_key(id)
         {
-            return Err("Register one unique actual unmodified arcane Wizard scroll with bounded source and caster level")?;
+            Err("Register one unique actual unmodified arcane Wizard scroll with bounded source and caster level")?;
         }
         let writing = d
             .class_play
@@ -179,7 +179,7 @@ impl Engine {
             .values()
             .any(|scroll| same_scroll_document(&scroll.document, &writing.document))
         {
-            return Err("This physical inscription already has a scroll identity; aliases cannot create another use")?;
+            Err("This physical inscription already has a scroll identity; aliases cannot create another use")?;
         }
         let spell = self
             .pack()
@@ -202,7 +202,7 @@ impl Engine {
             .map(|(_, level)| level)
             .ok_or("This workflow records an arcane Wizard-list scroll only")?;
         if level > 9 || caster_level < (2 * level).saturating_sub(1).max(1) {
-            return Err("Scroll caster level is below the ordinary Wizard minimum; exceptional creation needs separate evidence")?;
+            Err("Scroll caster level is below the ordinary Wizard minimum; exceptional creation needs separate evidence")?;
         }
         let mut state = d.class_play.clone();
         state.arcane.magic_domain_scrolls.insert(
@@ -235,10 +235,10 @@ impl Engine {
             .magic_domain_device_wizard_level_checked(d)?
             .ok_or("No acquired Magic-domain Wizard device role")?;
         if !physical_scroll_readable(&d.class_play, &scroll.document) {
-            return Err("This exact scroll writing has not been deciphered; registration or another writing's knowledge is insufficient")?;
+            Err("This exact scroll writing has not been deciphered; registration or another writing's knowledge is insufficient")?;
         }
         if crate::combat::blinded(&d.class_play, "self") {
-            return Err("Scroll reading requires sight; resolve blindness before activation")?;
+            Err("Scroll reading requires sight; resolve blindness before activation")?;
         }
         let spell = self
             .pack()
@@ -249,16 +249,14 @@ impl Engine {
         if !spell.class_levels.iter().any(|(class, level)| {
             class.eq_ignore_ascii_case("Wizard") && *level == scroll.spell_level
         }) {
-            return Err(
-                "Scroll Wizard-list level changed; reconcile its recorded physical identity",
-            )?;
+            Err("Scroll Wizard-list level changed; reconcile its recorded physical identity")?;
         }
         if crate::magic::native_prohibited_schools(self.pack(), d)?
             .iter()
             .chain(crate::wizard_specialization::choices(d)?.1.iter())
             .any(|school| school.eq_ignore_ascii_case(&spell.school))
         {
-            return Err("A native prohibited school blocks this scroll role")?;
+            Err("A native prohibited school blocks this scroll role")?;
         }
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {

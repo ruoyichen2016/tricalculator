@@ -197,7 +197,7 @@ fn prepclevel_excludes_monster_hd() {
 
     let draft = CharacterDraft {
         race_id: "Test Race".to_string(),
-        advancement: pcgen_import::advancement_from_class_levels(&vec![
+        advancement: pcgen_import::advancement_from_class_levels(&[
             DraftClassLevel {
                 class_id: "Giant".to_string(),
                 level: 3,
@@ -257,7 +257,7 @@ fn pretotalab_pack(class_name: &str, class_tags: &[(&str, &str)]) -> pcgen_ir::C
 fn pretotalab_draft(class_name: &str, level: u32) -> CharacterDraft {
     CharacterDraft {
         race_id: "Test Race".to_string(),
-        advancement: pcgen_import::advancement_from_class_levels(&vec![DraftClassLevel {
+        advancement: pcgen_import::advancement_from_class_levels(&[DraftClassLevel {
             class_id: class_name.to_string(),
             level,
             hit_points_gained: 0,
@@ -340,7 +340,7 @@ fn class_without_explicit_baseab_has_zero_bab() {
     let (pack, _) = lower_records(Some("3e".to_string()), vec!["no-bab".to_string()], &records);
     let draft = CharacterDraft {
         race_id: "Test Race".to_string(),
-        advancement: pcgen_import::advancement_from_class_levels(&vec![DraftClassLevel {
+        advancement: pcgen_import::advancement_from_class_levels(&[DraftClassLevel {
             class_id: "No Bab".to_string(),
             level: 5,
             hit_points_gained: 0,
@@ -380,7 +380,7 @@ fn normalized_class_entity_activates_level_bonuses_once() {
     let draft = CharacterDraft {
         race_id: "Test Race".to_string(),
         stats: std::collections::BTreeMap::from([("DEX".to_string(), 10)]),
-        advancement: pcgen_import::advancement_from_class_levels(&vec![DraftClassLevel {
+        advancement: pcgen_import::advancement_from_class_levels(&[DraftClassLevel {
             class_id: "Charlie Class".to_string(),
             level: 1,
             hit_points_gained: 10,
@@ -421,7 +421,7 @@ fn typed_progression_prevents_raw_baseab_and_save_double_counting() {
     );
     let draft = CharacterDraft {
         race_id: "Test Race".to_string(),
-        advancement: pcgen_import::advancement_from_class_levels(&vec![DraftClassLevel {
+        advancement: pcgen_import::advancement_from_class_levels(&[DraftClassLevel {
             class_id: "Fighter".to_string(),
             level: 4,
             hit_points_gained: 0,
@@ -833,7 +833,7 @@ fn precheckbase_gates_grants_by_class_base_save() {
 
     let draft = CharacterDraft {
         race_id: "Test Race".to_string(),
-        advancement: pcgen_import::advancement_from_class_levels(&vec![DraftClassLevel {
+        advancement: pcgen_import::advancement_from_class_levels(&[DraftClassLevel {
             class_id: "Cleric".to_string(),
             level: 3,
             hit_points_gained: 0,

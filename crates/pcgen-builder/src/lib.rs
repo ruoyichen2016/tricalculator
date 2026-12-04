@@ -1020,7 +1020,7 @@ mod tests {
             id: id.to_string(),
             name: name.to_string(),
             race_id: "Human".to_string(),
-            advancement: pcgen_import::advancement_from_class_levels(&vec![DraftClassLevel {
+            advancement: pcgen_import::advancement_from_class_levels(&[DraftClassLevel {
                 class_id: "Fighter".to_string(),
                 level,
                 hit_points_gained: 0,

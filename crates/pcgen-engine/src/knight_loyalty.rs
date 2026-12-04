@@ -162,7 +162,7 @@ impl Engine {
             .len()
             > 1
         {
-            return Err("A fear ability record may bind only one source casting")?;
+            Err("A fear ability record may bind only one source casting")?;
         }
         if effect.encounter_sources.len() > 1
             || !effect.encounter_sources.is_empty() && !effect.conditions.is_empty()
@@ -256,7 +256,7 @@ impl Engine {
                         .any(|key| existing.conditions.contains_key(key))
             })
         {
-            return Err("A native fear condition is already bound to an active rally record")?;
+            Err("A native fear condition is already bound to an active rally record")?;
         }
         for (key, casting) in &effect.conditions {
             let condition = d
@@ -349,7 +349,7 @@ impl Engine {
                     })
             })
         {
-            return Err("No bound fear condition remains active; do not spend a challenge retrying an ended effect")?;
+            Err("No bound fear condition remains active; do not spend a challenge retrying an ended effect")?;
         }
         if d.level_in_class("Knight") < 8
             || !crate::knight_defense::lawful(d)
@@ -379,7 +379,7 @@ impl Engine {
             || !ally.allied
             || effect.target == "self"
         {
-            return Err("Require a capable knight and another living ally")?;
+            Err("Require a capable knight and another living ally")?;
         }
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {

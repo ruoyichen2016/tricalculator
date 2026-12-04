@@ -65,7 +65,7 @@ fn gated(check: &str, wis: i32, con: i32) -> bool {
     let draft = CharacterDraft {
         race_id: "Test Race".to_string(),
         stats,
-        advancement: pcgen_import::advancement_from_class_levels(&vec![DraftClassLevel {
+        advancement: pcgen_import::advancement_from_class_levels(&[DraftClassLevel {
             class_id: "Cleric".to_string(),
             level: 3,
             hit_points_gained: 0,

@@ -64,7 +64,7 @@ fn hitdie_skillmult_and_levelsperfeat_reach_snapshot() {
     );
     let snapshot = Engine::new(pack).evaluate(&CharacterDraft {
         race_id: "Human".to_string(),
-        advancement: pcgen_import::advancement_from_class_levels(&vec![DraftClassLevel {
+        advancement: pcgen_import::advancement_from_class_levels(&[DraftClassLevel {
             class_id: "Fighter".to_string(),
             level: 2,
             hit_points_gained: 0,
@@ -103,7 +103,7 @@ fn template_addlevel_changes_effective_total_level() {
     );
     let snapshot = Engine::new(pack).evaluate(&CharacterDraft {
         race_id: "Human".to_string(),
-        advancement: pcgen_import::advancement_from_class_levels(&vec![DraftClassLevel {
+        advancement: pcgen_import::advancement_from_class_levels(&[DraftClassLevel {
             class_id: "Fighter".to_string(),
             level: 1,
             hit_points_gained: 0,

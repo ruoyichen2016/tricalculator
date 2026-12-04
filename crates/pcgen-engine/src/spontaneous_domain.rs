@@ -30,10 +30,10 @@ impl Engine {
             && sudden_timing
                 .is_none_or(|(_, source)| source.trim().is_empty() || source.len() > 1000)
         {
-            return Err("Sudden metamagic on domain conversion requires an explicit sourced casting-time ruling")?;
+            Err("Sudden metamagic on domain conversion requires an explicit sourced casting-time ruling")?;
         }
         if r.sudden.is_empty() && sudden_timing.is_some() {
-            return Err("No Sudden application needs a casting-time ruling")?;
+            Err("No Sudden application needs a casting-time ruling")?;
         }
         if source.trim().is_empty()
             || source.len() > 1000
@@ -114,7 +114,7 @@ impl Engine {
         actual: bool,
     ) -> Result<crate::class_play::PlayResult, String> {
         if !actual || source.trim().is_empty() || source.len() > 1000 {
-            return Err("Supply the actual cumulative ordinary/domain spending and its source")?;
+            Err("Supply the actual cumulative ordinary/domain spending and its source")?;
         }
         let definition = self
             .pack()
@@ -152,7 +152,7 @@ impl Engine {
             || total > aggregate
             || total <= previous
         {
-            return Err("Classify additional actual spent copies monotonically within current origins and aggregate expenditure; no refund or reclassification of prior evidence")?;
+            Err("Classify additional actual spent copies monotonically within current origins and aggregate expenditure; no refund or reclassification of prior evidence")?;
         }
         let newly_classified_domain = domain - record.domain_spent;
         if newly_classified_domain > 0 {
@@ -198,9 +198,7 @@ impl Engine {
             || source.trim().is_empty()
             || source.len() > 1000
         {
-            return Err(
-                "Use a sourced ordinary Cleric preparation with no alternate delivery or storage",
-            )?;
+            Err("Use a sourced ordinary Cleric preparation with no alternate delivery or storage")?;
         }
         let spell = self
             .pack()
@@ -242,7 +240,7 @@ impl Engine {
                 .checked_add(unknown)
                 .is_none_or(|used| used >= capacity)
         {
-            return Err("Require an unchanged and provably unspent preparation of the chosen slot origin; classify unknown spending first")?;
+            Err("Require an unchanged and provably unspent preparation of the chosen slot origin; classify unknown spending first")?;
         }
         if domain
             && !self.alternative_domain_preparation_allowed(d, &spell.name, record.level)
@@ -262,7 +260,7 @@ impl Engine {
                     })
                 })
         {
-            return Err("The selected domain copy must match a current domain's explicit same-level spell entry; alternative cure/inflict copies require the recorded original conversion polarity")?;
+            Err("The selected domain copy must match a current domain's explicit same-level spell entry; alternative cure/inflict copies require the recorded original conversion polarity")?;
         }
         self.cast_and_record_preparation_origin(d, r, domain, source.trim())
     }
@@ -281,9 +279,7 @@ impl Engine {
             || source.trim().is_empty()
             || source.len() > 1000
         {
-            return Err(
-                "Supply the actual original Cleric cure/inflict conversion choice and source",
-            )?;
+            Err("Supply the actual original Cleric cure/inflict conversion choice and source")?;
         }
         let (_, morality) = cleric_alignment_axes(&d.alignment)?;
         if morality == 0 {
@@ -295,14 +291,14 @@ impl Engine {
                 if let Some(alignment) = deity.alignment.as_deref() {
                     let (_, deity_morality) = cleric_alignment_axes(alignment)?;
                     if deity_morality != 0 && (deity_morality > 0) != cure {
-                        return Err("The neutral Cleric's recorded deity determines cure/inflict polarity; the source cannot contradict its known alignment")?;
+                        Err("The neutral Cleric's recorded deity determines cure/inflict polarity; the source cannot contradict its known alignment")?;
                     }
                 }
             }
         }
         let mut state = d.class_play.clone();
         if state.divine.cleric_polarity.is_some() {
-            return Err("The permanent Cleric polarity is already recorded; ordinary selection cannot overwrite it")?;
+            Err("The permanent Cleric polarity is already recorded; ordinary selection cannot overwrite it")?;
         }
         if state
             .divine
@@ -310,10 +306,10 @@ impl Engine {
             .as_ref()
             .is_some_and(|choice| choice.original_cure.is_some())
         {
-            return Err("The original ACF polarity is already recorded; reconcile historical identity through a sourced correction rather than selecting again")?;
+            Err("The original ACF polarity is already recorded; reconcile historical identity through a sourced correction rather than selecting again")?;
         }
         if crate::snapshot::alignment_morality(&d.alignment).is_some_and(|good| good != cure) {
-            return Err("Current good Clerics use cure and evil Clerics use inflict; a historical alignment/polarity change requires its own source-specific lifecycle")?;
+            Err("Current good Clerics use cure and evil Clerics use inflict; a historical alignment/polarity change requires its own source-specific lifecycle")?;
         }
         state.divine.cleric_polarity = Some(pcgen_core::class_play::ClericPolarity {
             cure,
@@ -384,7 +380,7 @@ impl Engine {
         actual: bool,
     ) -> Result<CharacterDraft, String> {
         if !actual || source.trim().is_empty() || source.len() > 1000 {
-            return Err("Confirm actual prayer/preparation conditions and domain-slot source")?;
+            Err("Confirm actual prayer/preparation conditions and domain-slot source")?;
         }
         let current = d.materialized()?;
         crate::cleric_faith::require(&current)?;
@@ -412,7 +408,7 @@ impl Engine {
                 .iter()
                 .any(|(key, n)| key.starts_with("cleric|") && *n > 0)
         {
-            return Err("Prepare a domain slot only before any current-cycle Cleric expenditure, following actual recovery")?;
+            Err("Prepare a domain slot only before any current-cycle Cleric expenditure, following actual recovery")?;
         }
         let spell = self
             .pack()
@@ -463,7 +459,7 @@ impl Engine {
                 .values()
                 .any(|record| record.level == level && record.domain > 0)
         {
-            return Err("The additional domain preparation at this nonzero level must be unassigned; replacement requires a new preparation cycle")?;
+            Err("The additional domain preparation at this nonzero level must be unassigned; replacement requires a new preparation cycle")?;
         }
         let class = self
             .pack()
@@ -485,7 +481,7 @@ impl Engine {
             .and_then(|row| row.get(level as usize))
             .is_none_or(|base| *base == 0)
         {
-            return Err("The Cleric has not acquired this domain spell level")?;
+            Err("The Cleric has not acquired this domain spell level")?;
         }
         let snapshot = self.evaluate(&current);
         if !snapshot.is_available() {
@@ -500,7 +496,7 @@ impl Engine {
             .get(ability)
             .is_none_or(|score| *score < 10 + level as i32)
         {
-            return Err("Casting ability is too low for this domain preparation")?;
+            Err("Casting ability is too low for this domain preparation")?;
         }
         let key = format!("cleric|{}", spell.name.to_ascii_lowercase());
         let copies = current.prepared_copies("Cleric", &spell.name)?;
@@ -518,10 +514,10 @@ impl Engine {
                     || record.level != level
             })
         {
-            return Err("Bind existing copies as same-level ordinary preparations before adding the domain copy; different-level versions need separate identities")?;
+            Err("Bind existing copies as same-level ordinary preparations before adding the domain copy; different-level versions need separate identities")?;
         }
         if copies == 0 && previous.is_some() {
-            return Err("Current preparation provenance is stale")?;
+            Err("Current preparation provenance is stale")?;
         }
         let total = copies.checked_add(1).ok_or("Preparation count overflow")?;
         let mut updated = d.clone();
@@ -759,7 +755,7 @@ impl Engine {
                 "alignment_change" | "deity_change" | "dramatic_event"
             )
         {
-            return Err("Record an actual qualifying domain-access loss, its cause and source")?;
+            Err("Record an actual qualifying domain-access loss, its cause and source")?;
         }
         let previous = d
             .class_play
@@ -771,7 +767,7 @@ impl Engine {
             .iter()
             .any(|domain| domain.eq_ignore_ascii_case(&previous.domain))
         {
-            return Err("The original domain is still selected; this exception requires actual loss of access, not a preference to change domains")?;
+            Err("The original domain is still selected; this exception requires actual loss of access, not a preference to change domains")?;
         }
         let replacement = d
             .domains
@@ -785,22 +781,20 @@ impl Engine {
                 .keys()
                 .any(|id| id.eq_ignore_ascii_case(replacement))
         {
-            return Err("Choose a distinct available native replacement domain")?;
+            Err("Choose a distinct available native replacement domain")?;
         }
         if let Some(context) = &previous.context {
             if reason == "alignment_change"
                 && cleric_alignment_axes(&context.alignment)?
                     == cleric_alignment_axes(&d.alignment)?
             {
-                return Err(
-                    "The recorded alignment has not changed; use the actual qualifying cause",
-                )?;
+                Err("The recorded alignment has not changed; use the actual qualifying cause")?;
             }
             if reason == "deity_change"
                 && context.deity.as_deref().map(str::to_ascii_lowercase)
                     == d.deity.as_deref().map(str::to_ascii_lowercase)
             {
-                return Err("The recorded deity has not changed; use the actual qualifying cause")?;
+                Err("The recorded deity has not changed; use the actual qualifying cause")?;
             }
         }
         let mut state = d.class_play.clone();
@@ -948,7 +942,7 @@ impl Engine {
             || preparation.domain_spent > preparation.domain
             || preparation.level < spell_level
         {
-            return Err("Require unchanged preparations and a provably unspent ordinary copy of the same or higher level; aggregate prior expenditure is conservatively charged against ordinary copies")?;
+            Err("Require unchanged preparations and a provably unspent ordinary copy of the same or higher level; aggregate prior expenditure is conservatively charged against ordinary copies")?;
         }
         Ok(preparation.clone())
     }

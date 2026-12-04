@@ -821,7 +821,7 @@ fn core_rogue_sneak_attack_progression_and_eligibility() {
         assert!(result
             .attacks
             .iter()
-            .all(|a| a.sneak_dice == (level + 1) / 2));
+            .all(|a| a.sneak_dice == level.div_ceil(2)));
     }
     let d = character("Rogue", 19);
     for (denied, flank, immune, conceal, expected) in [

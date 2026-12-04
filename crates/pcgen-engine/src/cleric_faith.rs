@@ -28,7 +28,7 @@ impl Engine {
             || source.len() > 1000
             || active(d) == restored
         {
-            return Err("Record one actual gross Cleric-code violation or completed atonement, changing the current faith state")?;
+            Err("Record one actual gross Cleric-code violation or completed atonement, changing the current faith state")?;
         }
         if restored
             && d.class_play
@@ -40,7 +40,7 @@ impl Engine {
                         != d.deity.as_deref().map(str::to_ascii_lowercase)
                 })
         {
-            return Err("Cross-deity restoration needs a separate faith-change lifecycle; this operation restores the recorded faith")?;
+            Err("Cross-deity restoration needs a separate faith-change lifecycle; this operation restores the recorded faith")?;
         }
         let mut state = d.class_play.clone();
         state
@@ -66,10 +66,10 @@ impl Engine {
         if before.class_play.divine.cleric_faith_events
             != after.class_play.divine.cleric_faith_events
         {
-            return Err("Use the sourced Cleric faith-loss/atonement operation; ordinary editing cannot change its event history")?;
+            Err("Use the sourced Cleric faith-loss/atonement operation; ordinary editing cannot change its event history")?;
         }
         if !active(before) && after.level_in_class("Cleric") > before.level_in_class("Cleric") {
-            return Err("An ex-Cleric cannot gain further Cleric levels of the fallen faith before actual atonement; another-faith entry requires its own lifecycle")?;
+            Err("An ex-Cleric cannot gain further Cleric levels of the fallen faith before actual atonement; another-faith entry requires its own lifecycle")?;
         }
         Ok(())
     }

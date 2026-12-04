@@ -548,7 +548,7 @@ fn single_class_raw_necromancy_control_pools_creation_and_lich_rerolls() {
         .necromancy
         .commands
         .contains_key("undead"));
-    let (d, _) = e.transform_dread_lich(&d, &vec![7; 20]).unwrap();
+    let (d, _) = e.transform_dread_lich(&d, &[7; 20]).unwrap();
     let snap = e.evaluate(&d);
     assert!(snap.is_available(), "{:?}", snap.diagnostics);
     assert!(!snap.stats.contains_key("CON"));

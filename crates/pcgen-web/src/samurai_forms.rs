@@ -464,8 +464,10 @@ pub(super) fn execute(
                     .filter(|value| !value.trim().is_empty())
                     .map(|value| value.parse().map_err(|_| "Invalid critical dice total"))
                     .transpose()?;
-                let mut defense = pcgen_core::class_play::DefenseRequest::default();
-                defense.massive_roll = optional("massive")?;
+                let defense = pcgen_core::class_play::DefenseRequest {
+                    massive_roll: optional("massive")?,
+                    ..pcgen_core::class_play::DefenseRequest::default()
+                };
                 strikes.push(pcgen_core::samurai::DaishoStrike {
                     off_hand: f.contains_key(&key("off")),
                     strike: pcgen_core::tactics::MeleeStrike {

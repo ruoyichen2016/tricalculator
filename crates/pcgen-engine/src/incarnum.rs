@@ -369,8 +369,11 @@ fn attack_routine(
     let twf = has("Two-Weapon Fighting") || p.gloves;
     let improved = has("Improved Two-Weapon Fighting") || (p.gloves && has("Two-Weapon Fighting"));
     let greater = has("Greater Two-Weapon Fighting");
-    let sneak = (ls.get("Rogue").copied().unwrap_or(0) + 1) / 2
-        + (ls.get("Sneak Attack Fighter").copied().unwrap_or(0) + 1) / 2
+    let sneak = ls.get("Rogue").copied().unwrap_or(0).div_ceil(2)
+        + ls.get("Sneak Attack Fighter")
+            .copied()
+            .unwrap_or(0)
+            .div_ceil(2)
         + (ls.get("Umbral Disciple").copied().unwrap_or(0) + 1) / 3;
     let precision =
         sneak > 0 && (p.denied_dex || p.flanking) && !p.precision_immune && !p.target_concealment;

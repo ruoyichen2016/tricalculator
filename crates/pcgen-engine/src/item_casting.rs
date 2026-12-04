@@ -121,9 +121,7 @@ impl Engine {
                 .chain(crate::wizard_specialization::choices(d)?.1.iter())
                 .any(|school| school.eq_ignore_ascii_case(&spell.school))
             {
-                return Err(
-                    "A native prohibited school blocks this Magic-domain device activation",
-                )?;
+                Err("A native prohibited school blocks this Magic-domain device activation")?;
             }
         } else {
             let catalog = self.spell_catalog(d, &item.casting_track)?;

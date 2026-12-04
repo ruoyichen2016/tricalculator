@@ -71,8 +71,8 @@ fn cleric_turning_level_is_cleric_level() {
         eprintln!("skipping: RSRD data not available");
         return;
     };
-    assert_eq!(turning_level(&engine, &[("Cleric", 3)]), Some(3));
-    assert_eq!(turning_level(&engine, &[("Cleric", 1)]), Some(1));
+    assert_eq!(turning_level(engine, &[("Cleric", 3)]), Some(3));
+    assert_eq!(turning_level(engine, &[("Cleric", 1)]), Some(1));
 }
 
 /// SRD, Paladin: "Beginning at 4th level, paladins can turn undead as if they
@@ -84,8 +84,8 @@ fn paladin_turns_as_a_cleric_three_levels_lower() {
         return;
     };
     // 4 - 3 = 1, 8 - 3 = 5.
-    assert_eq!(turning_level(&engine, &[("Paladin", 4)]), Some(1));
-    assert_eq!(turning_level(&engine, &[("Paladin", 8)]), Some(5));
+    assert_eq!(turning_level(engine, &[("Paladin", 4)]), Some(1));
+    assert_eq!(turning_level(engine, &[("Paladin", 8)]), Some(5));
 }
 
 /// SRD, Paladin: the ability arrives at 4th level, so a 3rd-level paladin has
@@ -96,7 +96,7 @@ fn paladin_below_fourth_level_has_no_turning() {
         eprintln!("skipping: RSRD data not available");
         return;
     };
-    assert_eq!(turning_level(&engine, &[("Paladin", 3)]), None);
+    assert_eq!(turning_level(engine, &[("Paladin", 3)]), None);
 }
 
 /// SRD, Multiclass: "her effective turning level is her cleric level plus her
@@ -111,12 +111,12 @@ fn multiclass_turning_level_sums_cleric_and_paladin() {
         return;
     };
     assert_eq!(
-        turning_level(&engine, &[("Cleric", 3), ("Paladin", 6)]),
+        turning_level(engine, &[("Cleric", 3), ("Paladin", 6)]),
         Some(6),
         "cleric 3 + (paladin 6 - 3) = 6"
     );
     assert_eq!(
-        turning_level(&engine, &[("Cleric", 1), ("Paladin", 4)]),
+        turning_level(engine, &[("Cleric", 1), ("Paladin", 4)]),
         Some(2),
         "cleric 1 + (paladin 4 - 3) = 2"
     );

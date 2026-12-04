@@ -228,7 +228,7 @@ impl Engine {
         // CPsi's repertoire is learned individually. A Psion catalog entry is
         // eligibility evidence, not an automatic acquisition and never
         // authorization to convert an arcane spell.
-        let maximum_power_level = ((level + 1) / 2).min(9);
+        let maximum_power_level = level.div_ceil(2).min(9);
         draft
             .spells
             .iter()

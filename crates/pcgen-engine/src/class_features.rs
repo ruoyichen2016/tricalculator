@@ -3050,7 +3050,7 @@ impl Engine {
             .ok_or("Choose a native spell with current Cleric preparations")?;
         let copies = d.prepared_copies("Cleric", &definition.name)?;
         if copies == 0 || ordinary.checked_add(domain) != Some(copies) || copies > 10000 {
-            return Err("Ordinary and domain copies must exactly partition the current positive prepared count")?;
+            Err("Ordinary and domain copies must exactly partition the current positive prepared count")?;
         }
         let key = format!("cleric|{}", definition.name.to_ascii_lowercase());
         if d.class_play
@@ -3062,14 +3062,14 @@ impl Engine {
             .unwrap_or(0)
             > 0
         {
-            return Err("Record slot provenance before spending any copy; aggregate expenditure does not identify which slot was consumed")?;
+            Err("Record slot provenance before spending any copy; aggregate expenditure does not identify which slot was consumed")?;
         }
         if d.class_play
             .divine
             .cleric_preparation_kinds
             .contains_key(&key)
         {
-            return Err("Current preparation provenance already recorded; do not overwrite its actual slot origins")?;
+            Err("Current preparation provenance already recorded; do not overwrite its actual slot origins")?;
         }
         let level = definition
             .class_levels
@@ -3078,7 +3078,7 @@ impl Engine {
             .map(|(_, level)| *level)
             .ok_or("Domain-only preparations need their own native domain-list level identity")?;
         if domain > 1 {
-            return Err("This ordinary-list preparation record supports at most one domain copy of a spell; reconcile exceptional domain capacity separately")?;
+            Err("This ordinary-list preparation record supports at most one domain copy of a spell; reconcile exceptional domain capacity separately")?;
         }
         let existing = d
             .class_play
@@ -3090,7 +3090,7 @@ impl Engine {
             .ok_or("Domain preparation count overflow")?;
         if domain > 0 && (level == 0 || existing.checked_add(domain).is_none_or(|count| count > 1))
         {
-            return Err("The standard Cleric has one additional domain preparation per nonzero spell level across all spells, not one per domain or spell")?;
+            Err("The standard Cleric has one additional domain preparation per nonzero spell level across all spells, not one per domain or spell")?;
         }
 
         let mut state = d.class_play.clone();

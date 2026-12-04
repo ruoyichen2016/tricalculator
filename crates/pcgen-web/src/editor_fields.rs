@@ -600,7 +600,7 @@ pub(super) fn apply(
                 .map_err(|_| "Invalid Magic-domain effective level")?;
             let reason = get(f, "magic_reason")?;
             if level > 10000 || reason.trim().is_empty() || reason.len() > 1000 {
-                return Err("Magic-domain ruling requires an actual bounded source and level from 0 to 10000")?;
+                Err("Magic-domain ruling requires an actual bounded source and level from 0 to 10000")?;
             }
             d.domain_level_rulings.insert(
                 "Magic".into(),

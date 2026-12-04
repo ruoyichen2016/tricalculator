@@ -2092,9 +2092,7 @@ impl Engine {
             .filter(|resistance| resistance.lowered_on_delivery && resistance.resisted.is_none())
             .ok_or("This Suggestion has no pending first resistance check")?;
         if !resistance_restored || crate::spell_resistance::lowered(d, &effect.target, false)? {
-            return Err(
-                "Confirm that this recipient's resistance returned on its actual next turn",
-            )?;
+            Err("Confirm that this recipient's resistance returned on its actual next turn")?;
         }
         let sr = self
             .encounter_spell_defenses(d, &effect.target)?

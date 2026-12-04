@@ -1285,8 +1285,10 @@ fn duplicate_fields_are_rejected() {
 
 #[test]
 fn skipped_fields_are_never_serialized_and_reset_on_round_trip() {
-    let mut play = ClassPlay::default();
-    play.revision = 9;
+    let mut play = ClassPlay {
+        revision: 9,
+        ..ClassPlay::default()
+    };
     play.martial_stealth.scout_battle_save_adjustment = 3;
     play.martial_stealth.scout_battle_competence = Some(2);
 

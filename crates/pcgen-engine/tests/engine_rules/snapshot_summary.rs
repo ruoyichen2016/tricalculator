@@ -24,7 +24,7 @@ fn mini_fighter_snapshot_matches_expected_core_values() {
             ("WIS".to_string(), 10),
             ("CHA".to_string(), 10),
         ]),
-        advancement: pcgen_import::advancement_from_class_levels(&vec![DraftClassLevel {
+        advancement: pcgen_import::advancement_from_class_levels(&[DraftClassLevel {
             class_id: "Fighter".to_string(),
             level: 2,
             hit_points_gained: 16,

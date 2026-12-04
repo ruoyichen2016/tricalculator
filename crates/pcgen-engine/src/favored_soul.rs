@@ -367,7 +367,7 @@ impl Engine {
                 .get(target)
                 .ok_or("Register the selected ally")?;
             if actor.dead || target != "self" && !actor.allied {
-                return Err("Choose a surviving actual ally, including self if affected")?;
+                Err("Choose a surviving actual ally, including self if affected")?;
             }
             let affected = cast.resolved.iter().any(|(event, outcome)| {
                 let target_matches = event.split_once(':').is_some_and(|(_, id)| id == target);
@@ -870,9 +870,7 @@ impl Engine {
             return Err("This acquired deity weapon feat is already recorded".into());
         }
         if d.level_in_class("Favored Soul") > at && !historical_confirmed {
-            return Err(
-                "Confirm that this deity and favored weapon match the actual earlier acquisition",
-            )?;
+            Err("Confirm that this deity and favored weapon match the actual earlier acquisition")?;
         }
         let weapon = favored_weapon(self.pack(), d)?.ok_or("Acquire Favored Soul first")?;
         let feat = self

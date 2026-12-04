@@ -411,15 +411,17 @@ fn rainbow_native_progression_uses_one_casting_track() {
 fn full_class_level_boundaries() {
     use pcgen_core::magic::{CastRequest, ClassActionRequest, SpellRule};
     let engine = wotc_engine();
-    let mut warmage = CharacterDraft::default();
-    warmage.stats = BTreeMap::from([
-        ("STR".into(), 10),
-        ("DEX".into(), 10),
-        ("CON".into(), 14),
-        ("INT".into(), 14),
-        ("WIS".into(), 14),
-        ("CHA".into(), 20),
-    ]);
+    let mut warmage = CharacterDraft {
+        stats: BTreeMap::from([
+            ("STR".into(), 10),
+            ("DEX".into(), 10),
+            ("CON".into(), 14),
+            ("INT".into(), 14),
+            ("WIS".into(), 14),
+            ("CHA".into(), 20),
+        ]),
+        ..CharacterDraft::default()
+    };
     for level in 1..=20 {
         warmage
             .advancement
@@ -517,15 +519,17 @@ fn class_awards_air_resources_and_spell_control_transitions() {
     use pcgen_core::class_play::*;
     let engine = wotc_engine();
     let base = |warmage: u32, class: &str, levels: u32| {
-        let mut d = CharacterDraft::default();
-        d.stats = BTreeMap::from([
-            ("STR".into(), 10),
-            ("DEX".into(), 10),
-            ("CON".into(), 14),
-            ("INT".into(), 14),
-            ("WIS".into(), 14),
-            ("CHA".into(), 20),
-        ]);
+        let mut d = CharacterDraft {
+            stats: BTreeMap::from([
+                ("STR".into(), 10),
+                ("DEX".into(), 10),
+                ("CON".into(), 14),
+                ("INT".into(), 14),
+                ("WIS".into(), 14),
+                ("CHA".into(), 20),
+            ]),
+            ..CharacterDraft::default()
+        };
         for l in 1..=warmage {
             d.advancement
                 .push(AdvancementFrame::single(l, "Warmage", l, 3, 0));
@@ -759,15 +763,17 @@ fn single_class_resource_lifecycles_and_high_level_spell_list() {
     use pcgen_core::magic::*;
     let engine = wotc_engine();
     let base = |class: &str, levels: u32| {
-        let mut d = CharacterDraft::default();
-        d.stats = BTreeMap::from([
-            ("STR".into(), 10),
-            ("DEX".into(), 10),
-            ("CON".into(), 14),
-            ("INT".into(), 18),
-            ("WIS".into(), 14),
-            ("CHA".into(), 20),
-        ]);
+        let mut d = CharacterDraft {
+            stats: BTreeMap::from([
+                ("STR".into(), 10),
+                ("DEX".into(), 10),
+                ("CON".into(), 14),
+                ("INT".into(), 18),
+                ("WIS".into(), 14),
+                ("CHA".into(), 20),
+            ]),
+            ..CharacterDraft::default()
+        };
         for l in 1..=levels {
             d.advancement
                 .push(AdvancementFrame::single(l, class, l, 3, 0));
@@ -1065,15 +1071,17 @@ fn named_tapestry_geometry_and_spell_trigger_rules() {
     use pcgen_core::{class_play::*, magic::*};
     use pcgen_engine::targeting::distance;
     let engine = wotc_engine();
-    let mut d = CharacterDraft::default();
-    d.stats = BTreeMap::from([
-        ("STR".into(), 10),
-        ("DEX".into(), 10),
-        ("CON".into(), 14),
-        ("INT".into(), 18),
-        ("WIS".into(), 14),
-        ("CHA".into(), 20),
-    ]);
+    let mut d = CharacterDraft {
+        stats: BTreeMap::from([
+            ("STR".into(), 10),
+            ("DEX".into(), 10),
+            ("CON".into(), 14),
+            ("INT".into(), 18),
+            ("WIS".into(), 14),
+            ("CHA".into(), 20),
+        ]),
+        ..CharacterDraft::default()
+    };
     for l in 1..=10 {
         d.advancement
             .push(AdvancementFrame::single(l, "Warmage", l, 3, 0));
@@ -1356,15 +1364,17 @@ fn named_tapestry_geometry_and_spell_trigger_rules() {
 fn shared_staff_metamagic_and_initial_defenses() {
     use pcgen_core::{class_play::*, magic::*};
     let engine = wotc_engine();
-    let mut d = CharacterDraft::default();
-    d.stats = BTreeMap::from([
-        ("STR".into(), 10),
-        ("DEX".into(), 10),
-        ("CON".into(), 14),
-        ("INT".into(), 18),
-        ("WIS".into(), 14),
-        ("CHA".into(), 20),
-    ]);
+    let mut d = CharacterDraft {
+        stats: BTreeMap::from([
+            ("STR".into(), 10),
+            ("DEX".into(), 10),
+            ("CON".into(), 14),
+            ("INT".into(), 18),
+            ("WIS".into(), 14),
+            ("CHA".into(), 20),
+        ]),
+        ..CharacterDraft::default()
+    };
     for l in 1..=6 {
         d.advancement
             .push(AdvancementFrame::single(l, "Warmage", l, 3, 0));
@@ -1598,15 +1608,17 @@ fn shared_staff_metamagic_and_initial_defenses() {
 fn ongoing_energy_defenses_and_hp() {
     use pcgen_core::{class_play::*, magic::*};
     let engine = wotc_engine();
-    let mut d = CharacterDraft::default();
-    d.stats = BTreeMap::from([
-        ("STR".into(), 10),
-        ("DEX".into(), 10),
-        ("CON".into(), 14),
-        ("INT".into(), 18),
-        ("WIS".into(), 10),
-        ("CHA".into(), 18),
-    ]);
+    let mut d = CharacterDraft {
+        stats: BTreeMap::from([
+            ("STR".into(), 10),
+            ("DEX".into(), 10),
+            ("CON".into(), 14),
+            ("INT".into(), 18),
+            ("WIS".into(), 10),
+            ("CHA".into(), 18),
+        ]),
+        ..CharacterDraft::default()
+    };
     for l in 1..=6 {
         d.advancement
             .push(AdvancementFrame::single(l, "Warmage", l, 3, 0));

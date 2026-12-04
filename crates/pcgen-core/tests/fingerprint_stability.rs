@@ -935,97 +935,110 @@ fn sensitivity_entity_metadata_and_class_magic() {
         (
             "class_magic.save_dc_ability",
             Box::new(|m| {
-                let mut cm = ClassMagic::default();
-                cm.save_dc_ability = Some("CHA".to_string());
-                m.class_magic = Some(cm);
+                m.class_magic = Some(ClassMagic {
+                    save_dc_ability: Some("CHA".to_string()),
+                    ..ClassMagic::default()
+                });
             }),
         ),
         (
             "class_magic.prepared_entire_list",
             Box::new(|m| {
-                let mut cm = ClassMagic::default();
-                cm.prepared_entire_list = true;
-                m.class_magic = Some(cm);
+                m.class_magic = Some(ClassMagic {
+                    prepared_entire_list: true,
+                    ..ClassMagic::default()
+                });
             }),
         ),
         (
             "class_magic.knows_entire_list",
             Box::new(|m| {
-                let mut cm = ClassMagic::default();
-                cm.knows_entire_list = true;
-                m.class_magic = Some(cm);
+                m.class_magic = Some(ClassMagic {
+                    knows_entire_list: true,
+                    ..ClassMagic::default()
+                });
             }),
         ),
         (
             "class_magic.turning_turn",
             Box::new(|m| {
-                let mut cm = ClassMagic::default();
-                cm.turning_mode = Some(TurningModeRule::Turn);
-                m.class_magic = Some(cm);
+                m.class_magic = Some(ClassMagic {
+                    turning_mode: Some(TurningModeRule::Turn),
+                    ..ClassMagic::default()
+                });
             }),
         ),
         (
             "class_magic.turning_rebuke",
             Box::new(|m| {
-                let mut cm = ClassMagic::default();
-                cm.turning_mode = Some(TurningModeRule::Rebuke);
-                m.class_magic = Some(cm);
+                m.class_magic = Some(ClassMagic {
+                    turning_mode: Some(TurningModeRule::Rebuke),
+                    ..ClassMagic::default()
+                });
             }),
         ),
         (
             "class_magic.psionic",
             Box::new(|m| {
-                let mut cm = ClassMagic::default();
-                cm.psionic = Some(PsionicClass {
-                    ability: "WIS".to_string(),
-                    repertoire_mode: PsionicRepertoireMode::Mantle,
-                    ..PsionicClass::default()
+                m.class_magic = Some(ClassMagic {
+                    psionic: Some(PsionicClass {
+                        ability: "WIS".to_string(),
+                        repertoire_mode: PsionicRepertoireMode::Mantle,
+                        ..PsionicClass::default()
+                    }),
+                    ..ClassMagic::default()
                 });
-                m.class_magic = Some(cm);
             }),
         ),
         (
             "class_magic.invocations",
             Box::new(|m| {
-                let mut cm = ClassMagic::default();
-                cm.invocations = Some(InvocationClass {
-                    max_grade_by_level: BTreeMap::from([("16".to_string(), InvocationGrade::Dark)]),
-                    ..InvocationClass::default()
+                m.class_magic = Some(ClassMagic {
+                    invocations: Some(InvocationClass {
+                        max_grade_by_level: BTreeMap::from([(
+                            "16".to_string(),
+                            InvocationGrade::Dark,
+                        )]),
+                        ..InvocationClass::default()
+                    }),
+                    ..ClassMagic::default()
                 });
-                m.class_magic = Some(cm);
             }),
         ),
         (
             "class_magic.pact_binding",
             Box::new(|m| {
-                let mut cm = ClassMagic::default();
-                cm.pact_binding = Some(PactBindingClass {
-                    max_vestige_level_by_level: BTreeMap::from([("1".to_string(), 1)]),
-                    ..PactBindingClass::default()
+                m.class_magic = Some(ClassMagic {
+                    pact_binding: Some(PactBindingClass {
+                        max_vestige_level_by_level: BTreeMap::from([("1".to_string(), 1)]),
+                        ..PactBindingClass::default()
+                    }),
+                    ..ClassMagic::default()
                 });
-                m.class_magic = Some(cm);
             }),
         ),
         (
             "class_magic.shadow_magic",
             Box::new(|m| {
-                let mut cm = ClassMagic::default();
-                cm.shadow_magic = Some(ShadowMagicClass {
-                    ability: "CHA".to_string(),
-                    ..ShadowMagicClass::default()
+                m.class_magic = Some(ClassMagic {
+                    shadow_magic: Some(ShadowMagicClass {
+                        ability: "CHA".to_string(),
+                        ..ShadowMagicClass::default()
+                    }),
+                    ..ClassMagic::default()
                 });
-                m.class_magic = Some(cm);
             }),
         ),
         (
             "class_magic.truenaming",
             Box::new(|m| {
-                let mut cm = ClassMagic::default();
-                cm.truenaming = Some(TruenamingClass {
-                    law_of_resistance: true,
-                    ..TruenamingClass::default()
+                m.class_magic = Some(ClassMagic {
+                    truenaming: Some(TruenamingClass {
+                        law_of_resistance: true,
+                        ..TruenamingClass::default()
+                    }),
+                    ..ClassMagic::default()
                 });
-                m.class_magic = Some(cm);
             }),
         ),
     ];

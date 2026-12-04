@@ -276,7 +276,7 @@ impl Engine {
             .class_magic(&class.id)
             .map_or(0, |magic| magic.first_spell_level);
         if level < minimum || level > 9 {
-            return Err("Unsupported daily spell level")?;
+            Err("Unsupported daily spell level")?;
         }
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {

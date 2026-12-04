@@ -133,7 +133,7 @@ impl Engine {
                     return Err("Base class grants cannot be assigned to another class".into());
                 }
                 let il = self.initiator_level(d, &a.track, a.character_level)?;
-                if m.level > (il + 1) / 2 {
+                if m.level > il.div_ceil(2) {
                     return Err(format!(
                         "Maneuver level {} needs IL {}; current IL {il}",
                         m.level,

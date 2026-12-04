@@ -824,7 +824,7 @@ fn execute_cast_record(
             || f.contains_key("familiar_touch_contact")
             || f.contains_key("invisibility_attack"))
     {
-        return Err("Prepared-origin casting requires its own delivery path; do not combine it with conversion, sharing or alternate delivery")?;
+        Err("Prepared-origin casting requires its own delivery path; do not combine it with conversion, sharing or alternate delivery")?;
     }
     if let Some(mode) = f.get("illumination_mode").filter(|value| !value.is_empty()) {
         if [

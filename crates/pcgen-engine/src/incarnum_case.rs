@@ -124,8 +124,11 @@ impl Engine {
                 .filter_map(|(n, l)| self.pack().progressions.get(n).map(|p| p.bab(*l)))
                 .sum();
             let allocation = self.incarnum_snapshot(&d, &IncarnumLoadout::default());
-            let sneak = (ls.get("Rogue").copied().unwrap_or(0) + 1) / 2
-                + (ls.get("Sneak Attack Fighter").copied().unwrap_or(0) + 1) / 2
+            let sneak = ls.get("Rogue").copied().unwrap_or(0).div_ceil(2)
+                + ls.get("Sneak Attack Fighter")
+                    .copied()
+                    .unwrap_or(0)
+                    .div_ceil(2)
                 + (ls.get("Umbral Disciple").copied().unwrap_or(0) + 1) / 3;
             // Attack arithmetic at the milestone does not require initiating any maneuver.
             let mut attacks_d = d.clone();

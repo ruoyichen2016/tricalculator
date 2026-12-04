@@ -64,7 +64,7 @@ fn psion_power_points_manifester_level_and_dc() {
         stats: [("INT".to_string(), 18), ("WIS".to_string(), 16)]
             .into_iter()
             .collect(),
-        advancement: pcgen_import::advancement_from_class_levels(&vec![DraftClassLevel {
+        advancement: pcgen_import::advancement_from_class_levels(&[DraftClassLevel {
             class_id: "Psion".to_string(),
             level: 5,
             hit_points_gained: 0,
@@ -104,7 +104,7 @@ fn psychic_warrior_power_points_use_wisdom() {
         stats: [("INT".to_string(), 10), ("WIS".to_string(), 16)]
             .into_iter()
             .collect(),
-        advancement: pcgen_import::advancement_from_class_levels(&vec![DraftClassLevel {
+        advancement: pcgen_import::advancement_from_class_levels(&[DraftClassLevel {
             class_id: "Psychic Warrior".to_string(),
             level: 6,
             hit_points_gained: 0,
@@ -129,7 +129,7 @@ fn wilder_is_the_third_psionic_class_golden() {
     let draft = CharacterDraft {
         race_id: "Human".to_string(),
         stats: [("CHA".to_string(), 18)].into_iter().collect(),
-        advancement: pcgen_import::advancement_from_class_levels(&vec![DraftClassLevel {
+        advancement: pcgen_import::advancement_from_class_levels(&[DraftClassLevel {
             class_id: "Wilder".to_string(),
             level: 5,
             hit_points_gained: 0,
@@ -159,7 +159,7 @@ fn psionic_prestige_class_advances_base_manifester_level() {
     let draft = CharacterDraft {
         race_id: "Human".to_string(),
         stats: [("INT".to_string(), 18)].into_iter().collect(),
-        advancement: pcgen_import::advancement_from_class_levels(&vec![
+        advancement: pcgen_import::advancement_from_class_levels(&[
             DraftClassLevel {
                 class_id: "Psion".to_string(),
                 level: 5,

@@ -55,7 +55,7 @@ fn both_paths() -> Option<(CompiledRulePack, CompiledRulePack, usize)> {
 
 fn draft(class: &str, level: u32) -> CharacterDraft {
     CharacterDraft {
-        advancement: pcgen_import::advancement_from_class_levels(&vec![DraftClassLevel {
+        advancement: pcgen_import::advancement_from_class_levels(&[DraftClassLevel {
             class_id: class.to_string(),
             level,
             hit_points_gained: 0,

@@ -38,7 +38,7 @@ fn draft(level: u32) -> CharacterDraft {
         race_id: "Human".to_string(),
         campaign: "3e".to_string(),
         stats: BTreeMap::from([("INT".to_string(), 18)]),
-        advancement: pcgen_import::advancement_from_class_levels(&vec![DraftClassLevel {
+        advancement: pcgen_import::advancement_from_class_levels(&[DraftClassLevel {
             class_id: "Wizard".to_string(),
             level,
             hit_points_gained: 0,
