@@ -31,17 +31,18 @@ PCGen-Rust 是围绕统一 Rule IR、`CharacterDraft` / `CharacterSnapshot`
 
 | crate | 作用 |
 |---|---|
-| `pcgen-core` | ID、精确有理数、Rule IR、确定性结构化 `rules/v2` 指纹、Advancement、Gestalt、图算法、`EntityCategory`/`ChoiceKind`、模块化 `class_play/`（10 个领域子结构体 + 顶层 `revision`，`#[serde(flatten)]` 扁平 JSON 兼容与零缓冲 `MapAccess` 反序列化保留 `deny_unknown_fields` 及整数键映射） |
+| `pcgen-core` | ID、精确有理数、Rule IR、确定性结构化 `rules/v2` 指纹、Advancement、Gestalt、图算法、`EntityCategory`/`ChoiceKind`、模块化 `class_play/`（11 个 `Arc` 透明 Copy-on-Write `PlaySection<T>` 领域子结构体，含 `NonVancianPlay` 与顶层 `revision`，`OnceLock` 零分配 `Default`、`ptr_eq` 快速相等、`#[serde(flatten)]` 353 键扁平 JSON 兼容与零缓冲 `MapAccess` 反序列化，保留 344 历史键、`deny_unknown_fields` 及整数键映射） |
 | `pcgen-formula` | 公式解析与求值（含纯 `std` 的 `tests/formula_eval.rs` 集成/边界/随机代数恒等与 fuzz 套件，共 24 项测试） |
 | `pcgen-ir` | 源规则编译：RawRecord、PatchOperation、模块化 `rulepack/`（含按谓词家族拆分的 `rulepack/predicate/`）与公式方言转换 |
-| `pcgen-import` | RAW TOML 书籍/Profile 与 PCGen `.pcc`/`.lst`/`.pcg` 编译（模块化 `books/` 编译器与共享 `SupersessionIndex` 覆盖索引；集成测试合并为 `import_suite` + `toml_books` 两个二进制），版本化 `.gladpack` 快照缓存（`GLADPK02`） |
-| `pcgen-engine` | `CharacterDraft → Engine(Arc<CompiledRulePack>) → CharacterSnapshot`（按 `engine/`、`combat/`、`magic/`、`effects/`、`warlock_blast/`、`spell_defenses/`、`build/` 模块化且核心函数均 `<= 200 LOC`；`EngineError`/`EngineResult` 主线接入 `magic/`、`execution`、`class_play`、`class_resources` 并穷尽映射 `DecisionStatus`；`build/` 审计逐级技能点预算、累计专长位、已知法术配额与重训依赖；数据驱动奖励专长表与 `OnceLock` 资产缓存） |
-| `pcgen-builder` | 原生存档 envelope、角色仓库、建卡/升级应用服务（`create_draft_with_engine` 零整包克隆） |
-| `pcgen-output` | Snapshot text/json 渲染 |
-| `pcgen-cli` | `pcgen` 命令行（按 `args`/`rules`/`helpers`/`commands/` 分模块；求值与建卡默认使用仓内 RAW TOML `data/profiles/wotc_official.toml`，`--demo` 仅显式启用） |
-| `pcgen-transpile` | 构建期转译器：将旧版 PCGen 规则包归一化为磁盘中间格式并验证等价性 |
-| `pcgen-web` | 本地 HTTP API + 简单 Web 页面（axum；按 `security`、`api/{dto,characters,options,curated}`、`class_play/`、`class_resource_forms/` 与 `tracking_forms/` 模块化，不直接依赖 `pcgen-ir`，遭遇表单全面采用强类型 `serde` 操作分发 `ClassPlayOp`/`ClassResourceOp`/`TrackingOp`） |
-| `pcgen-test-support` | 内部 dev-only 测试辅助 crate（`publish = false`）：按 `default`/`import`/`engine` feature 分层提供 `RawRecord` 构造、`PCGEN_TESTDATA_DIR`/`PCGEN_REQUIRE_DATA` 定位与 `OnceLock` 规则包/引擎单例 |
+| `pcgen-import` | RAW TOML 书籍/Profile 与 PCGen `.pcc`/`.lst`/`.pcg` 编译（模块化 `books/` 编译器与共享 `SupersessionIndex` 覆盖索引；集成测试合并为 `import_suite` + `toml_books` 两个二进制），双格式 `.gladpack` 快照缓存（本地 `GLADPK02` + 可移植捆绑 `GLADPK03`，含相对 POSIX 依赖路径与 FNV-1a 内容哈希、同目录自动加载及 `pcgen-validate --precompile*`） |
+| `pcgen-engine-core` | 纯核心求值与构建审计引擎（~23k LOC：`effects/`、`build/`、`engine/`、`snapshot`、`progression`、`bab`、`bonuses`、`pools`、`variables`、`bonus_feats`、`native_overrides`、只读 `magic/`、`non_vancian/evaluate.rs` 与 8 域 `play_queries/`），与遭遇动作解耦，供 `pcgen-builder`/`pcgen-cli`/`pcgen-output` 独立依赖 |
+| `pcgen-engine` | 完整运行时与遭遇动作引擎（~100.5k LOC：基于 `Engine(CoreEngine)` `Deref` 门面透传核心能力并保留 100% 公共路径；含 `combat/`、`magic/{entry,preview*}`、`non_vancian/actions.rs` 五大非 Vancian 子系统遭遇动作、`warlock_blast/`、`spell_defenses/`、`execution`、`class_resources` 与案例验证；`EngineError`/`EngineResult` 穷尽映射 `DecisionStatus`） |
+| `pcgen-builder` | 原生存档 envelope、角色仓库、建卡/升级应用服务（仅依赖 `pcgen-engine-core`，`create_draft_with_engine` 零整包克隆） |
+| `pcgen-output` | Snapshot text/Markdown/CSV/JSON/HTML 渲染（仅依赖 `pcgen-engine-core`，支持五大非 Vancian 子系统分节渲染且为 `None` 时自动省略） |
+| `pcgen-cli` | `pcgen` 命令行（仅依赖 `pcgen-engine-core`，按 `args`/`rules`/`helpers`/`commands/` 分模块；求值与建卡默认使用仓内 RAW TOML `data/profiles/wotc_official.toml`，`--demo` 仅显式启用） |
+| `pcgen-transpile` | 构建期转译器：将旧版 PCGen 规则包归一化为磁盘中间格式并验证等价性（测试仅依赖 `pcgen-engine-core`） |
+| `pcgen-web` | 本地 HTTP API + 零 JS 服务端 HTML 页面（axum；含声明式表单框架 `form_spec.rs` 及 13 个已迁移遭遇表单 + `non_vancian_forms.rs`、`/` 非 Vancian 概览卡片，按 `security`、`api/{dto,characters,options,curated}`、`class_play/`、`class_resource_forms/` 与 `tracking_forms/` 模块化，不直接依赖 `pcgen-ir`，全面采用强类型 `serde` 操作分发 `ClassPlayOp`/`NonVancianOp`/`ClassResourceOp`/`TrackingOp`） |
+| `pcgen-test-support` | 内部 dev-only 测试辅助 crate（`publish = false`）：按 `default`/`import`/`engine-core`/`engine` feature 分层提供 `RawRecord` 构造、`PCGEN_TESTDATA_DIR`/`PCGEN_REQUIRE_DATA` 定位与 `OnceLock` 规则包/核心引擎/完整引擎单例 |
 
 ## 构建与测试
 
@@ -142,13 +143,16 @@ CI 分为 `no-data`（push / PR）与 `full-data`（手动触发 / 每周，稀�
 ## M9 打包发布
 
 ```bash
-# 默认打出自包含 RAW TOML 发布包（零外部数据依赖）
-python3 scripts/package_release.py --zip
+# 默认以 [profile.dist]（ThinLTO + opt-level="s" + codegen-units=1）打出自包含 RAW TOML 发布包，
+# 并通过 pcgen-validate --precompile-dir 预编译可移植 GLADPK03 .gladpack 快照（零外部数据依赖）
+python3 scripts/package_release.py --profile dist --zip
 # 如需额外附带旧版 PCGen RSRD/SRD 数据包：
-python3 scripts/package_release.py --packs rsrd35,srd30 --zip
+python3 scripts/package_release.py --profile dist --packs rsrd35,srd30 --zip
+# 仅刷新本地滚动二进制（支持 --dist / GLADIUS_PROFILE=dist）：
+bash scripts/build-web.sh --dist
 ```
 
-产物：`dist/pcgen-rust-web/`，内含 `run-web.sh` / `run-web.bat`、`LICENSE` / `NOTICE.md`、自包含 RAW TOML（`data/books/`、`data/profiles/`、`data/catalog/`、`data/conversions/`）与 `characters/`（可选附带 `data/packs/rsrd35`、`data/packs/srd30`）。
+产物：`dist/pcgen-rust-web/`，内含 `run-web.sh` / `run-web.bat`、`LICENSE` / `NOTICE.md`、自包含 RAW TOML（`data/books/`、`data/profiles/` 及同目录预编译 `*.gladpack`、`data/catalog/`、`data/conversions/`）与 `characters/`（可选附带 `data/packs/rsrd35`、`data/packs/srd30`）。Linux 与 Windows 双平台发布构建由 `.github/workflows/release.yml` 自动化产出平台标签 zip 与 `SHA256SUMS`。
 
 ## M9 建卡命令（进行中）
 
