@@ -1,33 +1,34 @@
 //! Case adapters contain inputs and claims; qualification and execution use shared engines.
-use crate::Engine;
+use crate::{Engine, EngineError, EngineResult};
 use serde::Serialize;
 use std::sync::OnceLock;
 
-pub fn joker_case() -> Result<&'static crate::joker::JokerCase, String> {
-    static CASE: OnceLock<Result<crate::joker::JokerCase, String>> = OnceLock::new();
+pub fn joker_case() -> EngineResult<&'static crate::joker::JokerCase> {
+    static CASE: OnceLock<EngineResult<crate::joker::JokerCase>> = OnceLock::new();
     CASE.get_or_init(|| {
         serde_json::from_str(include_str!("../../../data/cases/joker.json"))
-            .map_err(|e| e.to_string())
+            .map_err(|e| EngineError::rule_data(format!("embedded joker case JSON: {e}")))
     })
     .as_ref()
     .map_err(Clone::clone)
 }
 
-pub fn shadow_pounce_case() -> Result<&'static crate::martial_case::MartialCase, String> {
-    static CASE: OnceLock<Result<crate::martial_case::MartialCase, String>> = OnceLock::new();
+pub fn shadow_pounce_case() -> EngineResult<&'static crate::martial_case::MartialCase> {
+    static CASE: OnceLock<EngineResult<crate::martial_case::MartialCase>> = OnceLock::new();
     CASE.get_or_init(|| {
         serde_json::from_str(include_str!("../../../data/cases/shadow-pounce.json"))
-            .map_err(|e| e.to_string())
+            .map_err(|e| EngineError::rule_data(format!("embedded shadow-pounce case JSON: {e}")))
     })
     .as_ref()
     .map_err(Clone::clone)
 }
 
-pub fn warforged_umbral_case() -> Result<&'static crate::incarnum_case::IncarnumCase, String> {
-    static CASE: OnceLock<Result<crate::incarnum_case::IncarnumCase, String>> = OnceLock::new();
+pub fn warforged_umbral_case() -> EngineResult<&'static crate::incarnum_case::IncarnumCase> {
+    static CASE: OnceLock<EngineResult<crate::incarnum_case::IncarnumCase>> = OnceLock::new();
     CASE.get_or_init(|| {
-        serde_json::from_str(include_str!("../../../data/cases/warforged-umbral.json"))
-            .map_err(|e| e.to_string())
+        serde_json::from_str(include_str!("../../../data/cases/warforged-umbral.json")).map_err(
+            |e| EngineError::rule_data(format!("embedded warforged-umbral case JSON: {e}")),
+        )
     })
     .as_ref()
     .map_err(Clone::clone)
@@ -43,7 +44,7 @@ pub struct CaseSummary {
     pub probe_path: String,
 }
 impl Engine {
-    pub fn case_summary(&self, id: &str) -> Result<CaseSummary, String> {
+    pub fn case_summary(&self, id: &str) -> EngineResult<CaseSummary> {
         let (title, acquisition, claims, assumptions, probe_path) = match id {
             "joker" => {
                 let c = joker_case()?;
@@ -58,14 +59,16 @@ impl Engine {
             "warforged-umbral" => {
                 let c = warforged_umbral_case()?;
                 let r = self.audit_incarnum_case(c);
-                let last = r.milestones.last().ok_or("Missing milestones")?;
+                let last = r.milestones.last().ok_or_else(|| {
+                    EngineError::missing_evidence("warforged-umbral audit produced no milestones")
+                })?;
                 (c.name.clone(),r.acquisition,vec![("BAB 16".into(),format!("Actual standard multiclass BAB: {}",last.bab)),("16 essentia".into(),format!("Separate repair probe: {} essentia. Repeated Bonus Essentia does not grant a second benefit.",last.essentia))],r.assumptions,"/incarnum")
             }
             other if crate::minmax_cases::MinMaxBuildCase::all_cached()?.contains_key(other) => {
                 let r = self.audit_minmax_case(other)?;
                 (r.title, r.acquisition, r.claims, r.assumptions, "/build")
             }
-            _ => return Err("Unknown case".into()),
+            _ => return Err(EngineError::invalid_input(format!("Unknown case `{id}`"))),
         };
         Ok(CaseSummary {
             id: id.into(),

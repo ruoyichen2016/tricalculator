@@ -1,5 +1,5 @@
 //! MinMax Forum / CharOp 20-level canonical builds and bounded RAW audits.
-use crate::{CharacterDraft, DraftSpell, Engine};
+use crate::{CharacterDraft, DraftSpell, Engine, EngineError, EngineResult};
 use pcgen_core::AdvancementFrame;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -73,26 +73,28 @@ pub struct MinMaxBuildCase {
 }
 
 impl MinMaxBuildCase {
-    pub fn all_cached() -> Result<&'static BTreeMap<String, Self>, String> {
-        static CASES: OnceLock<Result<BTreeMap<String, MinMaxBuildCase>, String>> = OnceLock::new();
+    pub fn all_cached() -> EngineResult<&'static BTreeMap<String, Self>> {
+        static CASES: OnceLock<EngineResult<BTreeMap<String, MinMaxBuildCase>>> = OnceLock::new();
         CASES
             .get_or_init(|| {
                 serde_json::from_str(include_str!("../../../data/cases/minmax-builds.json"))
-                    .map_err(|e| e.to_string())
+                    .map_err(|e| {
+                        EngineError::rule_data(format!("embedded minmax-builds JSON: {e}"))
+                    })
             })
             .as_ref()
             .map_err(Clone::clone)
     }
 
-    pub fn load_all() -> Result<BTreeMap<String, Self>, String> {
+    pub fn load_all() -> EngineResult<BTreeMap<String, Self>> {
         Self::all_cached().cloned()
     }
 
-    pub fn load(id: &str) -> Result<Self, String> {
+    pub fn load(id: &str) -> EngineResult<Self> {
         Self::all_cached()?
             .get(id)
             .cloned()
-            .ok_or_else(|| format!("Unknown MinMax case `{id}`"))
+            .ok_or_else(|| EngineError::invalid_input(format!("Unknown MinMax case `{id}`")))
     }
 
     pub fn character(&self, through: u32) -> CharacterDraft {
@@ -501,27 +503,28 @@ pub struct MinMaxCaseExpectations {
 }
 
 impl MinMaxCaseExpectations {
-    pub fn all_cached() -> Result<&'static BTreeMap<String, Self>, String> {
-        static EXPECTATIONS: OnceLock<Result<BTreeMap<String, MinMaxCaseExpectations>, String>> =
+    pub fn all_cached() -> EngineResult<&'static BTreeMap<String, Self>> {
+        static EXPECTATIONS: OnceLock<EngineResult<BTreeMap<String, MinMaxCaseExpectations>>> =
             OnceLock::new();
         EXPECTATIONS
             .get_or_init(|| {
                 serde_json::from_str(include_str!("../../../data/cases/minmax-expectations.json"))
-                    .map_err(|e| e.to_string())
+                    .map_err(|e| {
+                        EngineError::rule_data(format!("embedded minmax-expectations JSON: {e}"))
+                    })
             })
             .as_ref()
             .map_err(Clone::clone)
     }
 
-    pub fn load_all() -> Result<BTreeMap<String, Self>, String> {
+    pub fn load_all() -> EngineResult<BTreeMap<String, Self>> {
         Self::all_cached().cloned()
     }
 
-    pub fn load(id: &str) -> Result<Self, String> {
-        Self::all_cached()?
-            .get(id)
-            .cloned()
-            .ok_or_else(|| format!("Unknown MinMax case expectations `{id}`"))
+    pub fn load(id: &str) -> EngineResult<Self> {
+        Self::all_cached()?.get(id).cloned().ok_or_else(|| {
+            EngineError::invalid_input(format!("Unknown MinMax case expectations `{id}`"))
+        })
     }
 }
 
@@ -1043,7 +1046,7 @@ impl Engine {
         ((claim_spec.label.clone(), text), results)
     }
 
-    pub fn audit_minmax_case(&self, id: &str) -> Result<MinMaxCaseReport, String> {
+    pub fn audit_minmax_case(&self, id: &str) -> EngineResult<MinMaxCaseReport> {
         let case = MinMaxBuildCase::load(id)?;
         let expectations = MinMaxCaseExpectations::load(id)?;
         Ok(self.audit_minmax_case_with(&case, &expectations))

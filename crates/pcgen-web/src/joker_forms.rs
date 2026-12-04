@@ -94,7 +94,7 @@ fn render(state: &AppState, id: &str, f: &BTreeMap<String, String>) -> String {
                     b.temporary_hp, b.duration_rounds, b.recipients
                 );
             }
-            Err(err) => ui::notice(&mut out, &err, true),
+            Err(err) => ui::notice(&mut out, &err.to_string(), true),
         }
         Ok(())
     })();

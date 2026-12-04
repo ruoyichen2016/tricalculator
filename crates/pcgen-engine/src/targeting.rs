@@ -1,5 +1,5 @@
 //! Named recipients and current scene facts; no caller-supplied legality flags.
-use crate::{CharacterDraft, Engine};
+use crate::{CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::{class_play::*, magic::*};
 use std::collections::BTreeSet;
 #[derive(Debug)]
@@ -109,8 +109,8 @@ pub fn range_feet(
     cl: i32,
     multiplier: u32,
     fixed: Option<u32>,
-) -> Result<Option<u32>, String> {
-    let cl = u64::try_from(cl).map_err(|_| "Negative caster level")?;
+) -> EngineResult<Option<u32>> {
+    let cl = u64::try_from(cl).map_err(|_| EngineError::invalid_input("Negative caster level"))?;
     let base = match range {
         SpellRange::Close => Some(25 + 5 * (cl / 2)),
         SpellRange::Medium => Some(100 + 10 * cl),
@@ -121,7 +121,7 @@ pub fn range_feet(
     base.map(|n| {
         n.checked_mul(u64::from(multiplier))
             .and_then(|n| u32::try_from(n).ok())
-            .ok_or("Range overflow".into())
+            .ok_or_else(|| EngineError::overflow("spell range"))
     })
     .transpose()
 }

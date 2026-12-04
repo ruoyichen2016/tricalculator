@@ -1,5 +1,8 @@
 //! Deterministic runtime engine and character snapshot model.
 
+pub mod error;
+pub use error::{EngineError, EngineResult};
+
 mod ability_damage;
 mod ambush;
 mod ambush_hinder;
@@ -123,7 +126,7 @@ pub mod item_casting;
 mod encounter_health;
 pub mod feature_resolution;
 pub mod spell_defenses;
-mod spell_saves;
+pub mod spell_saves;
 
 pub mod necromancy;
 

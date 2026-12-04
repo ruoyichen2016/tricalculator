@@ -1,5 +1,5 @@
 //! Spell-trigger activation is not ordinary spellcasting and cannot enter a tapestry.
-use crate::{CharacterDraft, Engine};
+use crate::{CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::{class_play::*, magic::*};
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -18,16 +18,18 @@ pub struct ItemCastResolution {
     pub facts: Vec<String>,
 }
 impl Engine {
-    pub fn validate_trigger_item(&self, item: &TriggerItem) -> Result<(), String> {
+    pub fn validate_trigger_item(&self, item: &TriggerItem) -> EngineResult<()> {
         if item.powers.is_empty()
             || item.powers.len() > 20
             || (item.kind == TriggerKind::Wand && item.powers.len() != 1)
         {
-            return Err("Wands require one power; staffs require 1–20 powers".into());
+            return Err(EngineError::invalid_input(
+                "Wands require one power; staffs require 1–20 powers",
+            ));
         }
         for (id, power) in &item.powers {
             if id.trim().is_empty() {
-                return Err("Power ID is required".into());
+                return Err(EngineError::invalid_input("Power ID is required"));
             }
             let spell = self
                 .pack()
@@ -37,13 +39,13 @@ impl Engine {
                     s.name.eq_ignore_ascii_case(&power.spell)
                         || s.id.eq_ignore_ascii_case(&power.spell)
                 })
-                .ok_or("Unknown item spell")?;
+                .ok_or_else(|| EngineError::invalid_input("Unknown item spell"))?;
             let level = *spell
                 .class_levels
                 .iter()
                 .find(|(k, _)| k.eq_ignore_ascii_case(&power.spell_list))
                 .map(|(_, v)| v)
-                .ok_or("Creation spell list unavailable")?;
+                .ok_or_else(|| EngineError::invalid_input("Creation spell list unavailable"))?;
             if level > 9
                 || item.caster_level == 0
                 || item.caster_level > 10000
@@ -53,14 +55,14 @@ impl Engine {
                 || item.kind == TriggerKind::Wand && (level > 4 || power.base_charges != 1)
                 || item.kind == TriggerKind::Staff && item.caster_level < 8
             {
-                return Err("Invalid item: wands hold spells up to level 4 and use one base charge; staffs require CL 8+; charges must be 0–50".into());
+                return Err(EngineError::invalid_input("Invalid item: wands hold spells up to level 4 and use one base charge; staffs require CL 8+; charges must be 0–50"));
             }
             let effective_level = power.heightened_level.unwrap_or(level);
             if effective_level < level
                 || effective_level > 9
                 || (item.kind == TriggerKind::Wand && effective_level > 4)
             {
-                return Err("Invalid stored Heighten level".into());
+                return Err(EngineError::invalid_input("Invalid stored Heighten level"));
             }
         }
         Ok(())
@@ -318,14 +320,14 @@ pub(crate) fn dc_bonus(
     .unwrap_or(0)
 }
 
-pub fn item_templates() -> Result<&'static BTreeMap<String, TriggerItem>, String> {
-    static TEMPLATES: OnceLock<Result<BTreeMap<String, TriggerItem>, String>> = OnceLock::new();
+pub fn item_templates() -> EngineResult<&'static BTreeMap<String, TriggerItem>> {
+    static TEMPLATES: OnceLock<EngineResult<BTreeMap<String, TriggerItem>>> = OnceLock::new();
     TEMPLATES
         .get_or_init(|| {
             serde_json::from_str(include_str!(
                 "../../../data/books/dmg/spell_trigger_items.json"
             ))
-            .map_err(|e| e.to_string())
+            .map_err(|e| EngineError::rule_data(format!("embedded spell_trigger_items JSON: {e}")))
         })
         .as_ref()
         .map_err(Clone::clone)

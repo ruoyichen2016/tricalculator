@@ -1,22 +1,29 @@
 //! Own-character learned powers with explicit class ownership and real effects.
-use crate::{class_play::PlayResult, CharacterDraft, Engine};
+use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::{class_play::ClassPlay, native_powers::*};
 use std::sync::OnceLock;
 const VIGOR_POOL: &str = "native-power:vigor:self";
 const EFFECT_PREFIX: &str = "native-power:";
 
-fn definitions() -> Result<&'static NativePowerDatabase, String> {
-    static DEFINITIONS: OnceLock<Result<NativePowerDatabase, String>> = OnceLock::new();
+fn parse_definitions(json: &str) -> EngineResult<NativePowerDatabase> {
+    let data: NativePowerDatabase = serde_json::from_str(json).map_err(|error| {
+        EngineError::rule_data(format!("Native power mechanics unavailable: {error}"))
+    })?;
+    if data.format != "gladius.powers/1" {
+        return Err(EngineError::rule_data(
+            "Unsupported native power mechanics format",
+        ));
+    }
+    Ok(data)
+}
+
+fn definitions() -> EngineResult<&'static NativePowerDatabase> {
+    static DEFINITIONS: OnceLock<EngineResult<NativePowerDatabase>> = OnceLock::new();
     DEFINITIONS
         .get_or_init(|| {
-            let data: NativePowerDatabase = serde_json::from_str(include_str!(
+            parse_definitions(include_str!(
                 "../../../data/powers/divine-mind-foundation.json"
             ))
-            .map_err(|error| format!("Native power mechanics unavailable: {error}"))?;
-            if data.format != "gladius.powers/1" {
-                return Err("Unsupported native power mechanics format".into());
-            }
-            Ok(data)
         })
         .as_ref()
         .map_err(Clone::clone)
@@ -279,12 +286,12 @@ impl Engine {
         ));
         crate::feature_resolution::finish(state,true,vec![format!("Native power {effect_id} dismissed with one actual standard action and its ordinary source-defined display; no opportunity attack, additional PP, focus expenditure or refund. Independent effects remain. Source: {source}")])
     }
-    pub fn native_power_definitions(&self) -> Result<&'static [NativePowerDefinition], String> {
+    pub fn native_power_definitions(&self) -> EngineResult<&'static [NativePowerDefinition]> {
         Ok(definitions()?.powers.as_slice())
     }
     pub fn native_divine_mind_power_definitions(
         &self,
-    ) -> Result<&'static [NativePowerDefinition], String> {
+    ) -> EngineResult<&'static [NativePowerDefinition]> {
         self.native_power_definitions()
     }
 
@@ -1045,5 +1052,23 @@ mod tests {
         assert!(slice_a
             .iter()
             .any(|p| p.power == NativePower::OffensivePrecognition));
+    }
+
+    #[test]
+    fn parse_definitions_rejects_malformed_json_and_unknown_format_as_rule_data() {
+        let malformed =
+            parse_definitions("{not valid json").expect_err("malformed JSON must return RuleData");
+        assert!(matches!(malformed, EngineError::RuleData(_)));
+        assert_eq!(
+            malformed.decision_status(),
+            pcgen_core::build::DecisionStatus::Failed
+        );
+
+        let wrong_format = parse_definitions(r#"{"format":"gladius.powers/99","powers":[]}"#)
+            .expect_err("unsupported format must return RuleData");
+        assert!(matches!(wrong_format, EngineError::RuleData(_)));
+        assert!(wrong_format
+            .to_string()
+            .contains("Unsupported native power mechanics format"));
     }
 }

@@ -13,13 +13,13 @@
 //! * the unconditional part is always [`Engine::effective_save_bonus`]
 //!   (`feature_resolution::save_bonus` plus temporary contexts);
 //! * the conditional part is [`SpellSaveAdjustments::over_save_bonus`].
-use crate::{CharacterDraft, Engine};
+use crate::{CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::class_play::{CastEffect, EffectOrigin};
 use pcgen_core::magic::SaveKind;
 
 /// Source-dependent save adjustments against one spell effect.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) struct SpellSaveAdjustments {
+pub struct SpellSaveAdjustments {
     /// Divine Mind Life/Mental psychic aura (death / mind-affecting).
     pub psychic_aura: i32,
     /// Still Mind / Indomitable Will against enchantments.
@@ -63,12 +63,20 @@ impl SpellSaveAdjustments {
 
     /// Adjustment to add on top of `effective_save_bonus`, which already
     /// contains familiar resistance and the unconditional morale component.
-    pub fn over_save_bonus(&self) -> Result<i32, String> {
-        self.class_bonus()
-            .checked_add(self.natures_lure)
+    pub fn over_save_bonus(&self) -> EngineResult<i32> {
+        let resistance_excess = self
+            .resistance()
+            .checked_sub(self.familiar_resistance)
+            .ok_or_else(|| EngineError::overflow("conditional spell save resistance excess"))?;
+        self.psychic_aura
+            .checked_add(self.class_spell)
+            .and_then(|n| n.checked_add(self.spellgrace))
+            .and_then(|n| n.checked_add(self.arcane_resistance))
+            .and_then(|n| n.checked_add(self.elemental_mastery))
+            .and_then(|n| n.checked_add(self.natures_lure))
             .and_then(|n| n.checked_add(self.morale()))
-            .and_then(|n| n.checked_add(self.resistance() - self.familiar_resistance))
-            .ok_or_else(|| "Conditional spell save bonus overflow".to_string())
+            .and_then(|n| n.checked_add(resistance_excess))
+            .ok_or_else(|| EngineError::overflow("conditional spell save bonus"))
     }
 }
 
@@ -162,5 +170,32 @@ mod tests {
         assert_eq!(adj.morale(), 3);
         assert_eq!(adj.resistance(), 2);
         assert_eq!(adj.over_save_bonus().unwrap(), 6 + 4 + 3 + 2);
+    }
+
+    #[test]
+    fn over_save_bonus_overflow_returns_structured_error() {
+        let stacked_class_overflow = SpellSaveAdjustments {
+            psychic_aura: i32::MAX,
+            class_spell: 1,
+            ..Default::default()
+        };
+        let err = stacked_class_overflow
+            .over_save_bonus()
+            .expect_err("class bonus overflow must fail cleanly");
+        assert!(matches!(err, EngineError::ArithmeticOverflow(_)));
+        assert_eq!(
+            err.decision_status(),
+            pcgen_core::build::DecisionStatus::Failed
+        );
+
+        let natures_lure_overflow = SpellSaveAdjustments {
+            class_spell: i32::MAX,
+            natures_lure: 1,
+            ..Default::default()
+        };
+        let err = natures_lure_overflow
+            .over_save_bonus()
+            .expect_err("natures_lure addition overflow must fail cleanly");
+        assert!(matches!(err, EngineError::ArithmeticOverflow(_)));
     }
 }
