@@ -97,7 +97,7 @@ fn rainbow_native_progression_uses_one_casting_track() {
     exhausted.turning_spent = 1;
     assert!(engine.cast_preview(&draft, &exhausted).is_err());
     seed_scene(&mut draft, 4);
-    draft.class_play.resources.tapestry = Some(pcgen_core::class_play::TapestryState {
+    draft.class_play.scene.resources.tapestry = Some(pcgen_core::class_play::TapestryState {
         casting_track: "Warmage".into(),
         members: (1..=4).map(|n| format!("ally{n}")).collect(),
         remaining_seconds: 86400,
@@ -589,7 +589,7 @@ fn class_awards_air_resources_and_spell_control_transitions() {
         original_turning_check: None,
     };
     assert!(engine.air_attempt(&air, &req).is_err());
-    assert_eq!(air.class_play.air_spent, 0);
+    assert_eq!(air.class_play.divine.air_spent, 0);
     air.domain_level_rulings.insert(
         "Air".into(),
         DomainLevelRuling {
@@ -598,22 +598,22 @@ fn class_awards_air_resources_and_spell_control_transitions() {
         },
     );
     air.class_play = engine.air_attempt(&air, &req).unwrap().state;
-    assert_eq!(air.class_play.air_spent, 1);
-    assert_eq!(air.class_play.air_commands.len(), 2);
+    assert_eq!(air.class_play.divine.air_spent, 1);
+    assert_eq!(air.class_play.divine.air_commands.len(), 2);
     let third = AirRequest {
         targets: vec![target("c", 2)],
         ..req.clone()
     };
     air.class_play = engine.air_attempt(&air, &third).unwrap().state;
-    assert!(!air.class_play.air_commands.contains_key("c"));
-    assert_eq!(air.class_play.air_spent, 2);
+    assert!(!air.class_play.divine.air_commands.contains_key("c"));
+    assert_eq!(air.class_play.divine.air_spent, 2);
     air.class_play = engine.air_manage(&air, "release", "a", 0).unwrap().state;
     air.class_play = engine.air_attempt(&air, &third).unwrap().state;
-    assert!(air.class_play.air_commands.contains_key("c"));
+    assert!(air.class_play.divine.air_commands.contains_key("c"));
     air.class_play = engine.air_manage(&air, "new_day", "", 0).unwrap().state;
-    assert_eq!(air.class_play.air_spent, 0);
-    assert_eq!(air.class_play.air_commands.len(), 2);
-    air.class_play.air_spent = 8;
+    assert_eq!(air.class_play.divine.air_spent, 0);
+    assert_eq!(air.class_play.divine.air_commands.len(), 2);
+    air.class_play.divine.air_spent = 8;
     assert!(engine.air_attempt(&air, &req).is_err());
 
     let mut inc = base(6, "Incantatrix", 8);
@@ -649,7 +649,7 @@ fn class_awards_air_resources_and_spell_control_transitions() {
     };
     inc.class_play = engine.spell_control(&inc, "image", &seize).unwrap().state;
     assert_eq!(
-        inc.class_play.spells["image"].controller,
+        inc.class_play.arcane.spells["image"].controller,
         SpellController::Incantatrix
     );
     inc.class_play = engine
@@ -668,10 +668,13 @@ fn class_awards_air_resources_and_spell_control_transitions() {
         .unwrap()
         .state;
     assert_eq!(
-        inc.class_play.spells["image"].controller,
+        inc.class_play.arcane.spells["image"].controller,
         SpellController::Original
     );
-    assert_eq!(inc.class_play.spells["image"].remaining_rounds, Some(8));
+    assert_eq!(
+        inc.class_play.arcane.spells["image"].remaining_rounds,
+        Some(8)
+    );
     inc.class_play = engine.spell_control(&inc, "image", &seize).unwrap().state;
     inc.class_play = engine
         .spell_control(&inc, "image", &ControlEvent::Lapse)
@@ -682,14 +685,14 @@ fn class_awards_air_resources_and_spell_control_transitions() {
         .unwrap()
         .state;
     assert_eq!(
-        inc.class_play.spells["image"].controller,
+        inc.class_play.arcane.spells["image"].controller,
         SpellController::None
     );
     inc.class_play = engine
         .spell_control(&inc, "image", &ControlEvent::AdvanceTime { rounds: 3 })
         .unwrap()
         .state;
-    assert!(inc.class_play.spells["image"].ended.is_some());
+    assert!(inc.class_play.arcane.spells["image"].ended.is_some());
     assert!(engine.spell_control(&inc, "image", &seize).is_err());
     let summon = ControlledSpell {
         spell: "Summon Monster IV".into(),
@@ -724,10 +727,10 @@ fn class_awards_air_resources_and_spell_control_transitions() {
     assert!(!failed.success);
     inc.class_play = failed.state;
     assert_eq!(
-        inc.class_play.spells["summon"].controller,
+        inc.class_play.arcane.spells["summon"].controller,
         SpellController::Original
     );
-    assert!(inc.class_play.spells["summon"].ended.is_none());
+    assert!(inc.class_play.arcane.spells["summon"].ended.is_none());
     inc.class_play = engine.spell_control(&inc, "summon", &snatch).unwrap().state;
     inc.class_play = engine
         .spell_control(
@@ -742,10 +745,13 @@ fn class_awards_air_resources_and_spell_control_transitions() {
         .unwrap()
         .state;
     assert_eq!(
-        inc.class_play.spells["summon"].ended.as_deref(),
+        inc.class_play.arcane.spells["summon"].ended.as_deref(),
         Some("Dismissed")
     );
-    assert_eq!(inc.class_play.spells["summon"].variables["save_dc"], "19");
+    assert_eq!(
+        inc.class_play.arcane.spells["summon"].variables["save_dc"],
+        "19"
+    );
 }
 
 #[test]
@@ -807,7 +813,10 @@ fn single_class_resource_lifecycles_and_high_level_spell_list() {
         ..Default::default()
     };
     casting.class_play = engine.cast_and_record(&casting, &sudden).unwrap().state;
-    assert_eq!(casting.class_play.resources.slots_spent["warmage"][&3], 1);
+    assert_eq!(
+        casting.class_play.scene.resources.slots_spent["warmage"][&3],
+        1
+    );
     assert!(engine.cast_and_record(&casting, &sudden).is_err());
     casting.class_play = engine
         .refresh_class_resources(&casting, "spells")
@@ -851,7 +860,7 @@ fn single_class_resource_lifecycles_and_high_level_spell_list() {
         .unwrap()
         .state;
     assert_eq!(
-        trigger.class_play.resources.trigger_items["wand"].charges,
+        trigger.class_play.scene.resources.trigger_items["wand"].charges,
         47
     );
     trigger.class_play = engine
@@ -859,7 +868,7 @@ fn single_class_resource_lifecycles_and_high_level_spell_list() {
         .unwrap()
         .state;
     assert_eq!(
-        trigger.class_play.resources.trigger_items["wand"].charges,
+        trigger.class_play.scene.resources.trigger_items["wand"].charges,
         47
     );
     let mut sacred = prestige("Sacred Exorcist", 10);
@@ -907,11 +916,11 @@ fn single_class_resource_lifecycles_and_high_level_spell_list() {
         .unwrap()
         .state;
     assert_eq!(
-        sacred.class_play.resources.exorcised["victim"]["ghost"],
+        sacred.class_play.scene.resources.exorcised["victim"]["ghost"],
         86400
     );
     sacred.class_play = engine.advance_class_time(&sacred, 86400).unwrap().state;
-    assert!(sacred.class_play.resources.exorcised.is_empty());
+    assert!(sacred.class_play.scene.resources.exorcised.is_empty());
     let mut rainbow = prestige("Rainbow Servant", 4);
     let wings = ClassActionRequest::GrowWings {
         spent_seconds: 0,
@@ -947,9 +956,10 @@ fn single_class_resource_lifecycles_and_high_level_spell_list() {
     let r = engine.use_metamagic_feature(&inc, &meta).unwrap();
     assert!(!r.success);
     inc.class_play = r.state;
-    assert_eq!(inc.class_play.resources.daily["Metamagic Effect"], 1);
+    assert_eq!(inc.class_play.scene.resources.daily["Metamagic Effect"], 1);
     assert!(!inc
         .class_play
+        .scene
         .resources
         .daily
         .contains_key("Cooperative Metamagic"));
@@ -985,10 +995,14 @@ fn single_class_resource_lifecycles_and_high_level_spell_list() {
         ..Default::default()
     };
     weaver.class_play = engine.store_weaving(&weaver, &cast).unwrap().state;
-    assert_eq!(weaver.class_play.resources.slots_spent["warmage"][&5], 1);
+    assert_eq!(
+        weaver.class_play.scene.resources.slots_spent["warmage"][&5],
+        1
+    );
     assert_eq!(
         weaver
             .class_play
+            .scene
             .resources
             .tapestry
             .as_ref()
@@ -1002,9 +1016,13 @@ fn single_class_resource_lifecycles_and_high_level_spell_list() {
     assert!(engine.release_weaving(&weaver, &[changed]).is_err());
     let release = targets;
     weaver.class_play = engine.release_weaving(&weaver, &[release]).unwrap().state;
-    assert_eq!(weaver.class_play.resources.slots_spent["warmage"][&5], 1);
+    assert_eq!(
+        weaver.class_play.scene.resources.slots_spent["warmage"][&5],
+        1
+    );
     assert!(weaver
         .class_play
+        .scene
         .resources
         .tapestry
         .as_ref()
@@ -1013,13 +1031,13 @@ fn single_class_resource_lifecycles_and_high_level_spell_list() {
         .is_empty());
     assert!(engine.release_weaving(&weaver, &[]).is_err());
     weaver.class_play = engine.advance_class_time(&weaver, 86400).unwrap().state;
-    assert!(weaver.class_play.resources.tapestry.is_none());
+    assert!(weaver.class_play.scene.resources.tapestry.is_none());
 }
 
 fn seed_scene(d: &mut CharacterDraft, allies: u32) {
     use pcgen_core::class_play::*;
     for n in 0..=allies {
-        d.class_play.actors.insert(
+        d.class_play.scene.actors.insert(
             if n == 0 {
                 "self".into()
             } else {
@@ -1061,7 +1079,7 @@ fn named_tapestry_geometry_and_spell_trigger_rules() {
             .push(AdvancementFrame::single(l, "Warmage", l, 3, 0));
     }
     seed_scene(&mut d, 3);
-    let a = d.class_play.actors["self"].clone();
+    let a = d.class_play.scene.actors["self"].clone();
     let mut b = a.clone();
     b.x = 1;
     b.y = 1;
@@ -1072,13 +1090,18 @@ fn named_tapestry_geometry_and_spell_trigger_rules() {
     assert!(engine
         .weave_members(&d, &["ally1".into(), "ally1".into()])
         .is_err());
-    d.class_play.actors.get_mut("ally1").unwrap().path = TargetPath::TransparentSolid;
+    d.class_play.scene.actors.get_mut("ally1").unwrap().path = TargetPath::TransparentSolid;
     assert!(engine.weave_members(&d, &["ally1".into()]).is_ok());
-    d.class_play.actors.get_mut("ally2").unwrap().willing = false;
+    d.class_play.scene.actors.get_mut("ally2").unwrap().willing = false;
     assert!(engine.weave_members(&d, &["ally2".into()]).is_err());
-    d.class_play.actors.get_mut("ally2").unwrap().unconscious = true;
+    d.class_play
+        .scene
+        .actors
+        .get_mut("ally2")
+        .unwrap()
+        .unconscious = true;
     assert!(engine.weave_members(&d, &["ally2".into()]).is_ok());
-    d.class_play.resources.tapestry = Some(TapestryState {
+    d.class_play.scene.resources.tapestry = Some(TapestryState {
         casting_track: "Warmage".into(),
         members: vec!["ally1".into(), "ally2".into(), "ally3".into()],
         remaining_seconds: 86400,
@@ -1117,8 +1140,8 @@ fn named_tapestry_geometry_and_spell_trigger_rules() {
             .len(),
         3
     );
-    d.class_play.actors.get_mut("ally1").unwrap().path = TargetPath::Clear;
-    d.class_play.actors.get_mut("ally1").unwrap().body = TargetBody::Object;
+    d.class_play.scene.actors.get_mut("ally1").unwrap().path = TargetPath::Clear;
+    d.class_play.scene.actors.get_mut("ally1").unwrap().body = TargetBody::Object;
     let r = engine
         .tapestry_targets(
             &d,
@@ -1131,8 +1154,8 @@ fn named_tapestry_geometry_and_spell_trigger_rules() {
         .unwrap();
     assert!(r.rejected.iter().any(|s| s.contains("objects")));
     assert!(r.eligible.contains(&"ally2".into()));
-    d.class_play.actors.get_mut("ally1").unwrap().body = TargetBody::Living;
-    d.class_play.actors.get_mut("ally2").unwrap().x = 11;
+    d.class_play.scene.actors.get_mut("ally1").unwrap().body = TargetBody::Living;
+    d.class_play.scene.actors.get_mut("ally2").unwrap().x = 11;
     let r = engine
         .tapestry_targets(
             &d,
@@ -1144,7 +1167,7 @@ fn named_tapestry_geometry_and_spell_trigger_rules() {
         )
         .unwrap();
     assert!(r.rejected.iter().any(|s| s.contains("outside spell range")));
-    d.class_play.actors.get_mut("ally2").unwrap().x = 10;
+    d.class_play.scene.actors.get_mut("ally2").unwrap().x = 10;
     assert_eq!(
         engine
             .tapestry_targets(
@@ -1173,7 +1196,7 @@ fn named_tapestry_geometry_and_spell_trigger_rules() {
         )
         .unwrap_err()
         .contains("separation"));
-    d.class_play.actors.get_mut("ally2").unwrap().x = 2;
+    d.class_play.scene.actors.get_mut("ally2").unwrap().x = 2;
     assert!(engine
         .tapestry_targets(
             &d,
@@ -1186,6 +1209,7 @@ fn named_tapestry_geometry_and_spell_trigger_rules() {
         .is_err());
     // Stored spells consume no second slot; current geometry excludes recipients on release.
     d.class_play
+        .scene
         .resources
         .tapestry
         .as_mut()
@@ -1208,10 +1232,17 @@ fn named_tapestry_geometry_and_spell_trigger_rules() {
             material_cost_gp: 0,
             xp_cost: 0,
         });
-    d.class_play.actors.get_mut("ally1").unwrap().path = TargetPath::Solid;
+    d.class_play.scene.actors.get_mut("ally1").unwrap().path = TargetPath::Solid;
     let released = engine.release_weaving(&d, &[mass]).unwrap();
     assert!(released.facts.iter().any(|s| s.contains("Excluded ally1")));
-    assert!(released.state.resources.tapestry.unwrap().stored.is_empty());
+    assert!(released
+        .state
+        .scene
+        .resources
+        .tapestry
+        .unwrap()
+        .stored
+        .is_empty());
     let wand = TriggerItem {
         powers: BTreeMap::from([(
             "fire".into(),
@@ -1302,16 +1333,23 @@ fn named_tapestry_geometry_and_spell_trigger_rules() {
         .use_trigger_item(&d, "wand", "fire", vec![])
         .unwrap()
         .state;
-    assert_eq!(d.class_play.resources.trigger_items["wand"].charges, 9);
-    assert!(d.class_play.resources.slots_spent.is_empty());
+    assert_eq!(
+        d.class_play.scene.resources.trigger_items["wand"].charges,
+        9
+    );
+    assert!(d.class_play.scene.resources.slots_spent.is_empty());
     d.class_play
+        .scene
         .resources
         .trigger_items
         .get_mut("wand")
         .unwrap()
         .charges = 0;
     assert!(engine.use_trigger_item(&d, "wand", "fire", vec![]).is_err());
-    assert_eq!(d.class_play.resources.trigger_items["wand"].charges, 0);
+    assert_eq!(
+        d.class_play.scene.resources.trigger_items["wand"].charges,
+        0
+    );
 }
 
 #[test]
@@ -1406,19 +1444,35 @@ fn shared_staff_metamagic_and_initial_defenses() {
         .use_trigger_item(&d, "fire", "Fireball", both)
         .unwrap()
         .state;
-    assert_eq!(d.class_play.resources.trigger_items["fire"].charges, 46);
-    let cast = d.class_play.cast_effects.keys().next().unwrap().clone();
+    assert_eq!(
+        d.class_play.scene.resources.trigger_items["fire"].charges,
+        46
+    );
+    let cast = d
+        .class_play
+        .scene
+        .cast_effects
+        .keys()
+        .next()
+        .unwrap()
+        .clone();
     d.class_play = engine
         .use_trigger_item(&d, "fire", "Burning Hands", vec![])
         .unwrap()
         .state;
-    assert_eq!(d.class_play.resources.trigger_items["fire"].charges, 45);
+    assert_eq!(
+        d.class_play.scene.resources.trigger_items["fire"].charges,
+        45
+    );
     d.class_play = engine
         .use_trigger_item(&d, "fire", "Wall of Fire", vec![])
         .unwrap()
         .state;
-    assert_eq!(d.class_play.resources.trigger_items["fire"].charges, 43);
-    assert!(d.class_play.resources.slots_spent.is_empty());
+    assert_eq!(
+        d.class_play.scene.resources.trigger_items["fire"].charges,
+        43
+    );
+    assert!(d.class_play.scene.resources.slots_spent.is_empty());
     let mut heightened = staff.clone();
     heightened
         .powers
@@ -1441,6 +1495,7 @@ fn shared_staff_metamagic_and_initial_defenses() {
         )
         .is_err());
     d.class_play
+        .scene
         .resources
         .trigger_items
         .get_mut("fire")
@@ -1494,7 +1549,7 @@ fn shared_staff_metamagic_and_initial_defenses() {
     };
     // SR 1 + CL 16 + penetration 4 succeeds at equality; save natural 1 fails despite +100.
     d.class_play = engine.resolve_spell_defenses(&d, &cast, &r).unwrap().state;
-    let o = &d.class_play.cast_effects[&cast].resolved["0:ally1"];
+    let o = &d.class_play.scene.cast_effects[&cast].resolved["0:ally1"];
     assert!(!o.resisted);
     assert_eq!((o.saved, o.damage), (Some(false), Some(71)));
     assert!(engine.resolve_spell_defenses(&d, &cast, &r).is_err());
@@ -1515,10 +1570,11 @@ fn shared_staff_metamagic_and_initial_defenses() {
     };
     d.class_play = engine.resolve_spell_defenses(&d, &cast, &r).unwrap().state;
     assert_eq!(
-        d.class_play.cast_effects[&cast].resolved["0:ally2"].damage,
+        d.class_play.scene.cast_effects[&cast].resolved["0:ally2"].damage,
         Some(35)
     );
     d.class_play
+        .scene
         .defenses
         .get_mut("ally3")
         .unwrap()
@@ -1531,9 +1587,9 @@ fn shared_staff_metamagic_and_initial_defenses() {
         ..r
     };
     d.class_play = engine.resolve_spell_defenses(&d, &cast, &r).unwrap().state;
-    assert!(d.class_play.cast_effects[&cast].resolved["0:ally3"].resisted);
+    assert!(d.class_play.scene.cast_effects[&cast].resolved["0:ally3"].resisted);
     assert_eq!(
-        d.class_play.cast_effects[&cast].resolved["0:ally3"].damage,
+        d.class_play.scene.cast_effects[&cast].resolved["0:ally3"].damage,
         Some(0)
     );
 }
@@ -1612,8 +1668,15 @@ fn ongoing_energy_defenses_and_hp() {
         .use_trigger_item(&d, "acid", "acid", vec![])
         .unwrap()
         .state;
-    let cast = d.class_play.cast_effects.keys().next().unwrap().clone();
-    assert_eq!(d.class_play.cast_effects[&cast].rounds, 3);
+    let cast = d
+        .class_play
+        .scene
+        .cast_effects
+        .keys()
+        .next()
+        .unwrap()
+        .clone();
+    assert_eq!(d.class_play.scene.cast_effects[&cast].rounds, 3);
     let mut r = DefenseRequest {
         target: "ally1".into(),
         sr_roll: None,
@@ -1625,7 +1688,7 @@ fn ongoing_energy_defenses_and_hp() {
         ..Default::default()
     };
     d.class_play = engine.resolve_spell_defenses(&d, &cast, &r).unwrap().state;
-    assert_eq!(d.class_play.health["ally1"].current, 1); // 8 - resistance 2 - temporary 3
+    assert_eq!(d.class_play.scene.health["ally1"].current, 1); // 8 - resistance 2 - temporary 3
     assert!(engine.resolve_spell_defenses(&d, &cast, &r).is_err());
     d.class_play = engine
         .advance_damage_effect(&d, &cast, false)
@@ -1640,16 +1703,16 @@ fn ongoing_energy_defenses_and_hp() {
     assert_eq!(before, d.class_play);
     r.damage_roll = Some(8);
     d.class_play = engine.resolve_spell_defenses(&d, &cast, &r).unwrap().state;
-    assert_eq!(d.class_play.health["ally1"].current, -5);
-    assert!(d.class_play.actors["ally1"].unconscious);
+    assert_eq!(d.class_play.scene.health["ally1"].current, -5);
+    assert!(d.class_play.scene.actors["ally1"].unconscious);
     d.class_play = engine.dying_turn(&d, "ally1", 10).unwrap().state;
-    assert!(d.class_play.health["ally1"].stable);
+    assert!(d.class_play.scene.health["ally1"].stable);
     d.class_play = engine
         .advance_damage_effect(&d, &cast, false)
         .unwrap()
         .state;
     d.class_play = engine.resolve_spell_defenses(&d, &cast, &r).unwrap().state;
-    assert!(d.class_play.actors["ally1"].dead);
+    assert!(d.class_play.scene.actors["ally1"].dead);
     d.class_play = engine
         .advance_damage_effect(&d, &cast, false)
         .unwrap()
@@ -1669,6 +1732,7 @@ fn ongoing_energy_defenses_and_hp() {
         .state;
     let fire = d
         .class_play
+        .scene
         .cast_effects
         .iter()
         .find(|(_, c)| c.spell == "Fireball")
@@ -1686,14 +1750,20 @@ fn ongoing_energy_defenses_and_hp() {
         ..Default::default()
     };
     d.class_play
+        .scene
         .protections
         .get_mut("ally2")
         .unwrap()
         .spell_immunity = false;
-    d.class_play.protections.get_mut("ally2").unwrap().evasion = Evasion::Evasion;
+    d.class_play
+        .scene
+        .protections
+        .get_mut("ally2")
+        .unwrap()
+        .evasion = Evasion::Evasion;
     d.class_play = engine.resolve_spell_defenses(&d, &fire, &r).unwrap().state;
-    assert_eq!(d.class_play.health["ally2"].current, 4); // evasion needs no damage roll
-    let p = d.class_play.protections.get_mut("ally3").unwrap();
+    assert_eq!(d.class_play.scene.health["ally2"].current, 4); // evasion needs no damage roll
+    let p = d.class_play.scene.protections.get_mut("ally3").unwrap();
     p.spell_immunity = false;
     p.evasion = Evasion::Improved;
     p.resistance.insert(Energy::Fire, 3);
@@ -1701,8 +1771,8 @@ fn ongoing_energy_defenses_and_hp() {
     r.save_roll = Some(1);
     r.damage_roll = Some(20);
     d.class_play = engine.resolve_spell_defenses(&d, &fire, &r).unwrap().state;
-    assert_eq!(d.class_play.health["ally3"].current, 0); // 20 / 2 - resistance 3 - temporary 3
-                                                         // The control acquisition itself is covered separately; this isolates damage -> pending check -> lapse.
+    assert_eq!(d.class_play.scene.health["ally3"].current, 0); // 20 / 2 - resistance 3 - temporary 3
+                                                               // The control acquisition itself is covered separately; this isolates damage -> pending check -> lapse.
     let mut focused = d.clone();
     focused.class_play = engine
         .save_encounter_health(
@@ -1731,7 +1801,7 @@ fn ongoing_energy_defenses_and_hp() {
         )
         .unwrap()
         .state;
-    focused.class_play.spells.insert(
+    focused.class_play.arcane.spells.insert(
         "held".into(),
         ControlledSpell {
             spell: "Wall of Fire".into(),
@@ -1758,6 +1828,7 @@ fn ongoing_energy_defenses_and_hp() {
         .state;
     let next = focused
         .class_play
+        .scene
         .cast_effects
         .iter()
         .find(|(_, c)| c.spell == "Melf's Acid Arrow" && !c.ended)
@@ -1773,12 +1844,13 @@ fn ongoing_energy_defenses_and_hp() {
         .state;
     let check = focused
         .class_play
+        .scene
         .concentration_checks
         .keys()
         .next()
         .unwrap()
         .clone();
-    assert_eq!(focused.class_play.concentration_checks[&check].dc, 18);
+    assert_eq!(focused.class_play.scene.concentration_checks[&check].dc, 18);
     assert!(engine
         .spell_control(&focused, "held", &ControlEvent::Maintain)
         .is_err());
@@ -1786,9 +1858,9 @@ fn ongoing_energy_defenses_and_hp() {
         .resolve_damage_concentration(&focused, &check, 1)
         .unwrap()
         .state;
-    assert!(focused.class_play.spells["held"].awaiting_reassertion);
+    assert!(focused.class_play.arcane.spells["held"].awaiting_reassertion);
     assert_eq!(
-        focused.class_play.spells["held"].controller,
+        focused.class_play.arcane.spells["held"].controller,
         SpellController::None
     );
     assert!(engine

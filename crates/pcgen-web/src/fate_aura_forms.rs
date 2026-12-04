@@ -5,11 +5,11 @@ use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
 
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
-    if d.level_in_class("Divine Mind") == 0 && d.class_play.fate_aura_uses.is_empty() {
+    if d.level_in_class("Divine Mind") == 0 && d.class_play.psionics.fate_aura_uses.is_empty() {
         return;
     }
     out.push_str("<details><summary>Fate psychic aura: one selected d20 per creature per day</summary><p>Complete Psionic p.12. The active aura supplies +2 insight, increasing at Divine Mind levels 5, 10 and 15 to a maximum +5. Each recipient chooses one supported actual d20 per campaign day. Resting or reactivating the aura does not renew that creature's use. A stronger competing insight bonus can reduce the applied increase to zero while the chosen use is still spent.</p>");
-    if let Some(day) = d.class_play.fate_aura_days.last() {
+    if let Some(day) = d.class_play.psionics.fate_aura_days.last() {
         out.push_str(&format!(
             "<p>Current campaign day: {}, recorded at second {}. {}</p>",
             escape(&day.id),
@@ -46,7 +46,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         "text",
     );
     out.push_str("<p>The declaration applies to the next matching actual roll at this scene time. Attack and confirmation are separate d20s. Saves bind to the current casting event and registered defenses. Other d20 consumers and selected-die combinations with rerolls need further integration.</p><button>Declare Fate for this roll</button></form>");
-    for (recipient, pending) in &d.class_play.fate_aura_pending {
+    for (recipient, pending) in &d.class_play.psionics.fate_aura_pending {
         out.push_str(&format!(
             "<p>Pending {}: {:?} involving {}, day {}, second {}. {}</p>",
             escape(recipient),
@@ -70,7 +70,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         );
         out.push_str("<button>Cancel unused Fate choice</button></form>");
     }
-    for used in &d.class_play.fate_aura_uses {
+    for used in &d.class_play.psionics.fate_aura_uses {
         out.push_str(&format!("<p>{}: {} used {:?} on d20 {}, insight +{}, competing +{}, applied +{}, event {} at second {}. {}</p>",escape(&used.day),escape(&used.recipient),used.roll,used.die,used.bonus,used.included_insight,used.applied,escape(&used.event),used.seconds,escape(&used.source)));
     }
     out.push_str("</details>");

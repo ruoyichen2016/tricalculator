@@ -15,7 +15,7 @@ impl Engine {
         let selection = d
             .animal_companion
             .as_ref()
-            .filter(|_| !d.class_play.animal_companion_retired)
+            .filter(|_| !d.class_play.companions.animal_companion_retired)
             .ok_or("No active companion")?;
         let base = selection
             .base_profile

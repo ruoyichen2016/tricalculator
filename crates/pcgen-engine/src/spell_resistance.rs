@@ -25,7 +25,12 @@ pub(crate) fn penetration_power(
     });
     if source != "self"
         || cast.source_class.is_none()
-        || !d.class_play.tactics.wounded_in_melee.contains(target)
+        || !d
+            .class_play
+            .combat
+            .tactics
+            .wounded_in_melee
+            .contains(target)
     {
         return Ok(0);
     }
@@ -54,10 +59,12 @@ pub(crate) fn lowered(
     }
     let active = d
         .class_play
+        .combat
         .tactics
         .lowered_spell_resistance_turn
         .is_some_and(|turn| {
             d.class_play
+                .combat
                 .tactics
                 .reactive_actions
                 .as_ref()
@@ -74,29 +81,34 @@ pub(crate) fn lowered(
 
 pub(crate) fn prune_restored_queue(state: &mut pcgen_core::class_play::ClassPlay) {
     let valid = state
+        .combat
         .tactics
         .pending_restored_sr
         .iter()
         .filter(|(casting, target)| {
             state
+                .combat
                 .tactics
                 .lowered_sr_exposures
                 .contains(&(casting.clone(), target.clone()))
                 && state
+                    .scene
                     .cast_effects
                     .get(casting)
                     .is_some_and(|cast| !cast.sr_results.contains_key(target))
-                && state.combat_state.effects.values().any(|effect| {
+                && state.combat.combat_state.effects.values().any(|effect| {
                     effect.casting == *casting
                         && effect.target == *target
-                        && effect.expires > state.encounter.seconds
+                        && effect.expires > state.scene.encounter.seconds
                 })
                 && !(target == "self"
                     && state
+                        .combat
                         .tactics
                         .lowered_spell_resistance_turn
                         .is_some_and(|turn| {
                             state
+                                .combat
                                 .tactics
                                 .reactive_actions
                                 .as_ref()
@@ -105,7 +117,7 @@ pub(crate) fn prune_restored_queue(state: &mut pcgen_core::class_play::ClassPlay
         })
         .cloned()
         .collect();
-    state.tactics.pending_restored_sr = valid;
+    state.combat.tactics.pending_restored_sr = valid;
 }
 
 impl Engine {
@@ -117,6 +129,7 @@ impl Engine {
     ) -> Result<(), String> {
         prune_restored_queue(state);
         if !state
+            .combat
             .tactics
             .lowered_sr_exposures
             .iter()
@@ -126,7 +139,7 @@ impl Engine {
         }
         let mut context = d.clone();
         context.class_play = state.clone();
-        if lowered(&context, "self", false)? || !state.defenses.contains_key("self") {
+        if lowered(&context, "self", false)? || !state.scene.defenses.contains_key("self") {
             return Ok(());
         }
         if self
@@ -137,11 +150,11 @@ impl Engine {
         {
             return Ok(());
         }
-        for (casting, target) in &state.tactics.lowered_sr_exposures {
+        for (casting, target) in &state.combat.tactics.lowered_sr_exposures {
             if target != "self" {
                 continue;
             }
-            let Some(cast) = state.cast_effects.get(casting) else {
+            let Some(cast) = state.scene.cast_effects.get(casting) else {
                 continue;
             };
             let source = cast.caster_actor.as_deref().unwrap_or(match &cast.origin {
@@ -163,12 +176,13 @@ impl Engine {
                     spell.name.eq_ignore_ascii_case(&cast.spell)
                         && spell.profile.instantaneous == Some(false)
                 })
-                || !state.combat_state.effects.values().any(|effect| {
+                || !state.combat.combat_state.effects.values().any(|effect| {
                     effect.casting == *casting
                         && effect.target == *target
-                        && effect.expires > state.encounter.seconds
+                        && effect.expires > state.scene.encounter.seconds
                 })
                 || state
+                    .combat
                     .tactics
                     .stolen_spell_effects
                     .values()
@@ -177,6 +191,7 @@ impl Engine {
                 continue;
             }
             if state
+                .combat
                 .tactics
                 .pending_restored_sr
                 .insert((casting.clone(), target.clone()))
@@ -196,7 +211,13 @@ impl Engine {
         external_resistance_up: bool,
     ) -> Result<PlayResult, String> {
         let key = (casting.to_string(), target.to_string());
-        if !d.class_play.tactics.lowered_sr_exposures.contains(&key) {
+        if !d
+            .class_play
+            .combat
+            .tactics
+            .lowered_sr_exposures
+            .contains(&key)
+        {
             return Err("No native first exposure while resistance was lowered is recorded for this casting and target".into());
         }
         if target == "self" {
@@ -211,6 +232,7 @@ impl Engine {
         }
         let mut cast = d
             .class_play
+            .scene
             .cast_effects
             .get(casting)
             .ok_or("Unknown ongoing casting")?
@@ -241,17 +263,25 @@ impl Engine {
         if definition.profile.instantaneous != Some(false) {
             return Err("Late SR checks require an explicitly noninstantaneous spell; lasting results of instantaneous spells are excluded".into());
         }
-        if !d.class_play.combat_state.effects.values().any(|effect| {
-            effect.casting == casting
-                && effect.target == target
-                && effect.expires > d.class_play.encounter.seconds
-        }) {
+        if !d
+            .class_play
+            .combat
+            .combat_state
+            .effects
+            .values()
+            .any(|effect| {
+                effect.casting == casting
+                    && effect.target == target
+                    && effect.expires > d.class_play.scene.encounter.seconds
+            })
+        {
             return Err(
                 "This target has no remaining native ongoing condition from that casting".into(),
             );
         }
         if target == "self"
             && d.class_play
+                .combat
                 .tactics
                 .stolen_spell_effects
                 .values()
@@ -293,6 +323,7 @@ impl Engine {
             );
         }
         let event = state
+            .scene
             .cast_effects
             .get_mut(casting)
             .ok_or("Casting disappeared")?;
@@ -311,8 +342,8 @@ impl Engine {
                 facts: facts.clone(),
             },
         );
-        state.tactics.lowered_sr_exposures.remove(&key);
-        state.tactics.pending_restored_sr.remove(&key);
+        state.combat.tactics.lowered_sr_exposures.remove(&key);
+        state.combat.tactics.pending_restored_sr.remove(&key);
         crate::feature_resolution::finish(state, resisted, facts)
     }
     pub fn lower_own_spell_resistance(
@@ -334,12 +365,18 @@ impl Engine {
         crate::combat::require_confusion_spell_allowed(d)?;
         let turn = d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
             .filter(|turn| turn.own_turn_open)
             .ok_or("Open the actual own turn before lowering spell resistance")?;
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if !standard_available
             || actor.dead
             || actor.unconscious
@@ -347,6 +384,7 @@ impl Engine {
                 .iter()
                 .any(|name| crate::combat::condition(&d.class_play, "self", name))
             || d.class_play
+                .combat
                 .tactics
                 .running_defense
                 .is_some_and(|(id, _)| id == turn.turn)
@@ -355,6 +393,7 @@ impl Engine {
             return Err("Lowering spell resistance requires a capable actor and an available standard action".into());
         }
         if d.class_play
+            .combat
             .tactics
             .own_move_actions
             .is_some_and(|(id, count)| id == turn.turn && count >= 2)
@@ -376,7 +415,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_standard_action(&mut state)?;
-        state.tactics.lowered_spell_resistance_turn = Some(turn.turn);
+        state.combat.tactics.lowered_spell_resistance_turn = Some(turn.turn);
         Ok(state)
     }
 }

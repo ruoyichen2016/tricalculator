@@ -3,8 +3,9 @@ use crate::{class_play::PlayResult, CharacterDraft, Engine};
 use pcgen_core::{class_play::ClassPlay, tactics::NativeChargeRequest};
 
 pub(crate) fn active(state: &ClassPlay) -> bool {
-    state.tactics.native_charge_turn.is_some_and(|turn| {
+    state.combat.tactics.native_charge_turn.is_some_and(|turn| {
         state
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -21,17 +22,20 @@ pub(crate) fn require_attack_action(d: &CharacterDraft) -> Result<(), String> {
 /// by a native charge. Call at activation, not delayed effect resolution.
 pub(crate) fn require_ordinary_action(d: &CharacterDraft) -> Result<(), String> {
     if d.class_play
+        .combat
         .tactics
         .reactive_actions
         .as_ref()
         .is_some_and(|turn| {
-            turn.own_turn_open && d.class_play.tactics.own_standard_action_turn == Some(turn.turn)
+            turn.own_turn_open
+                && d.class_play.combat.tactics.own_standard_action_turn == Some(turn.turn)
         })
     {
         return Err("This turn's recorded standard action is already spent".into());
     }
     if active(&d.class_play)
         && d.class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -43,12 +47,14 @@ pub(crate) fn require_ordinary_action(d: &CharacterDraft) -> Result<(), String> 
 }
 pub(crate) fn attack_bonus(d: &CharacterDraft, target: &str) -> i32 {
     if d.class_play
+        .combat
         .tactics
         .pending_charge_attack
         .as_ref()
         .is_some_and(|(opponent, turn)| {
             opponent == target
                 && d.class_play
+                    .combat
                     .tactics
                     .reactive_actions
                     .as_ref()
@@ -73,6 +79,7 @@ impl Engine {
         crate::combat::require_confused_weapon_target(d, &r.strike.target)?;
         let turn = d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -91,22 +98,25 @@ impl Engine {
         }
         if active(&d.class_play)
             || d.class_play
+                .combat
                 .tactics
                 .own_move_actions
                 .is_some_and(|(id, count)| id == turn.turn && count > 0)
-            || d.class_play.tactics.own_standard_action_turn == Some(turn.turn)
-            || d.class_play.tactics.lowered_spell_resistance_turn == Some(turn.turn)
+            || d.class_play.combat.tactics.own_standard_action_turn == Some(turn.turn)
+            || d.class_play.combat.tactics.lowered_spell_resistance_turn == Some(turn.turn)
             || d.class_play
+                .combat
                 .tactics
                 .running_defense
                 .is_some_and(|(id, _)| id == turn.turn)
         {
             return Err("A recorded move, full-round run, charge or SR-lowering standard action prevents this full-round charge".into());
         }
-        if d.class_play.tactics.riding_mount.is_some() {
+        if d.class_play.combat.tactics.riding_mount.is_some() {
             return Err("Mounted charges require their separate mount/lance action path".into());
         }
         if d.class_play
+            .combat
             .land_movement
             .as_ref()
             .is_some_and(|context| context.load == pcgen_core::movement::LoadCategory::Overloaded)
@@ -119,9 +129,15 @@ impl Engine {
         if (r.difficult_terrain || r.allies_blocking) && d.level_in_class("Swashbuckler") < 7 {
             return Err("This obstructed charge requires Swashbuckler 7 Acrobatic Charge".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let target = d
             .class_play
+            .scene
             .actors
             .get(&r.strike.target)
             .ok_or("Register the charge target")?;
@@ -199,15 +215,16 @@ impl Engine {
         );
         let actor = working
             .class_play
+            .scene
             .actors
             .get_mut("self")
             .ok_or("Register self")?;
         actor.x = r.x;
         actor.y = r.y;
-        working.class_play.tactics.native_charge_turn = Some(turn.turn);
+        working.class_play.combat.tactics.native_charge_turn = Some(turn.turn);
         crate::five_foot_step::note_movement(&mut working.class_play);
-        working.class_play.tactics.own_move_actions = Some((turn.turn, 2));
-        working.class_play.tactics.pending_charge_attack =
+        working.class_play.combat.tactics.own_move_actions = Some((turn.turn, 2));
+        working.class_play.combat.tactics.pending_charge_attack =
             Some((r.strike.target.clone(), turn.turn));
         crate::feature_resolution::refresh_aura_conditions(&mut working.class_play);
         let (state, hit, mut facts) = self.weapon_hit(&working, &r.strike, 0)?;

@@ -16,8 +16,9 @@ fn require_actual_held_object(
     ) {
         return Ok(());
     }
-    if let Some(profile) = state.lacerate_hands.get(&object.holder) {
+    if let Some(profile) = state.martial_stealth.lacerate_hands.get(&object.holder) {
         let actor = state
+            .scene
             .actors
             .get(&object.holder)
             .ok_or("Register the actual object's holder")?;
@@ -38,31 +39,33 @@ fn require_actual_held_object(
     Ok(())
 }
 pub(crate) fn note_attack_roll(state: &mut pcgen_core::class_play::ClassPlay) {
-    if let Some(turn) = &state.tactics.reactive_actions {
-        state.native_attack_roll_turn = Some(turn.turn);
+    if let Some(turn) = &state.combat.tactics.reactive_actions {
+        state.combat.native_attack_roll_turn = Some(turn.turn);
     }
-    state.lurk_solid_strike = None;
-    state.lurk_mental_assault = None;
-    state.lurk_ghost_touch = None;
-    state.lurk_ignore_concealment = None;
-    state.lurk_deceptive_strike = None;
-    state.lurk_planar_attack = None;
-    state.lurk_stygian = None;
-    state.lurk_power_drain = None;
-    state.lurk_unfocusing = None;
-    state.lurk_stunning = None;
-    state.lurk_synaptic = None;
-    state.lurk_aligned_attack = None;
-    state.lurk_sneak_undead = None;
-    state.lurk_sneak_constructs = None;
-    state.lurk_extra_sneak = None;
+    state.psionics.lurk_solid_strike = None;
+    state.psionics.lurk_mental_assault = None;
+    state.psionics.lurk_ghost_touch = None;
+    state.psionics.lurk_ignore_concealment = None;
+    state.psionics.lurk_deceptive_strike = None;
+    state.psionics.lurk_planar_attack = None;
+    state.psionics.lurk_stygian = None;
+    state.psionics.lurk_power_drain = None;
+    state.psionics.lurk_unfocusing = None;
+    state.psionics.lurk_stunning = None;
+    state.psionics.lurk_synaptic = None;
+    state.psionics.lurk_aligned_attack = None;
+    state.psionics.lurk_sneak_undead = None;
+    state.psionics.lurk_sneak_constructs = None;
+    state.psionics.lurk_extra_sneak = None;
 }
 pub(crate) fn power_attack_penalty(d: &CharacterDraft) -> i32 {
     d.class_play
+        .combat
         .power_attack_round
         .as_ref()
         .filter(|choice| {
             d.class_play
+                .combat
                 .tactics
                 .reactive_actions
                 .as_ref()
@@ -219,6 +222,7 @@ impl Engine {
         crate::monk_actions::require_action_available(d)?;
         let turn = d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -237,8 +241,9 @@ impl Engine {
             || !before_attacks
             || !source(evidence)
             || penalty > snapshot.base_attack_bonus.max(0) as u32
-            || d.class_play.native_attack_roll_turn == Some(turn.turn)
+            || d.class_play.combat.native_attack_roll_turn == Some(turn.turn)
             || d.class_play
+                .combat
                 .power_attack_round
                 .as_ref()
                 .is_some_and(|choice| choice.own_turn == turn.turn)
@@ -246,7 +251,7 @@ impl Engine {
             return Err("Acquire Power Attack and record one sourced choice before this turn's first attack, bounded by actual BAB; the choice cannot be revised this round".into());
         }
         let mut state = d.class_play.clone();
-        state.power_attack_round = Some(pcgen_core::class_play::PowerAttackRound {
+        state.combat.power_attack_round = Some(pcgen_core::class_play::PowerAttackRound {
             own_turn: turn.turn,
             penalty,
             source: evidence.trim().into(),
@@ -286,7 +291,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         if id.trim().is_empty()
             || id.len() > 200
-            || d.class_play.sunder_objects.contains_key(id)
+            || d.class_play.combat.sunder_objects.contains_key(id)
             || object.name.trim().is_empty()
             || object.name.len() > 200
             || !source(&object.source)
@@ -294,7 +299,7 @@ impl Engine {
             || object.maximum_hp == 0
             || object.maximum_hp > 1_000_000
             || object.current_hp > object.maximum_hp
-            || !d.class_play.actors.contains_key(&object.holder)
+            || !d.class_play.scene.actors.contains_key(&object.holder)
         {
             return Err("Register one new physical object identity, its actual holder, bounded normal hardness/current and maximum HP, and source evidence".into());
         }
@@ -328,7 +333,7 @@ impl Engine {
             }
         }
         let mut state = d.class_play.clone();
-        state.sunder_objects.insert(id.into(), object);
+        state.combat.sunder_objects.insert(id.into(), object);
         crate::feature_resolution::finish(state,true,vec![format!("Registered object {id}. Its sourced normal hardness and HP include actual material, size and enhancement effects. Registration grants no attack and cannot replace an existing object's damage ledger.")])
     }
     pub fn update_sunder_defending_weapon(
@@ -340,6 +345,7 @@ impl Engine {
         self.validate_sunder_defending_weapon(&weapon)?;
         let object = d
             .class_play
+            .combat
             .sunder_objects
             .get(id)
             .ok_or("Register the sunder object first")?;
@@ -360,6 +366,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .combat
             .sunder_objects
             .get_mut(id)
             .ok_or("Object unavailable")?
@@ -399,7 +406,7 @@ impl Engine {
                 return Err("Destruction focus expenditure requires the acquired active mantle, actual native focus, and a sourced pre-roll declaration of timing that also spends focus on a miss".into());
             }
             crate::spellthief::require_supernatural_use(d, "self")?;
-            d.class_play.psionic_focus.clone()
+            d.class_play.psionics.psionic_focus.clone()
         } else {
             None
         };
@@ -411,18 +418,18 @@ impl Engine {
             .as_ref()
             .is_some_and(|declaration| declaration.timing == SunderFocusTiming::BeforeAttack)
         {
-            attack_context.class_play.psionic_focus = None;
+            attack_context.class_play.psionics.psionic_focus = None;
         }
         let mut damage_context = attack_context.clone();
         if spent_focus.is_some() {
-            damage_context.class_play.psionic_focus = None;
+            damage_context.class_play.psionics.psionic_focus = None;
         }
         let d = &attack_context;
         let damage_d = &damage_context;
         if !r.actual_context
             || r.event.trim().is_empty()
             || r.event.len() > 200
-            || d.class_play.sunder_results.contains_key(&r.event)
+            || d.class_play.combat.sunder_results.contains_key(&r.event)
             || !source(&r.source)
             || !(1..=20).contains(&r.die)
             || r.tie_rerolls.len() > 100
@@ -437,6 +444,7 @@ impl Engine {
         crate::combat::require_attention(d)?;
         if !d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -446,6 +454,7 @@ impl Engine {
         }
         let object = d
             .class_play
+            .combat
             .sunder_objects
             .get(&r.object)
             .ok_or("Register the actual object and its holder before sundering")?;
@@ -461,12 +470,14 @@ impl Engine {
         }
         let attacker = d
             .class_play
+            .scene
             .actors
             .get("self")
             .filter(|actor| !actor.dead && !actor.unconscious)
             .ok_or("Register capable self")?;
         let holder = d
             .class_play
+            .scene
             .actors
             .get(&object.holder)
             .filter(|actor| !actor.dead)
@@ -488,6 +499,7 @@ impl Engine {
         let setup = self.validated_melee_weapon_setup(
             d,
             d.class_play
+                .combat
                 .combat_state
                 .weapon
                 .clone()
@@ -530,6 +542,7 @@ impl Engine {
         }
         let nonlethal = d
             .class_play
+            .combat
             .tactics
             .weapon_nonlethal_modes
             .get(&setup.equipment)
@@ -544,47 +557,63 @@ impl Engine {
         if nonlethal {
             return Err("Objects are immune to nonlethal damage; select a lethal weapon mode before this sunder".into());
         }
-        if d.class_play.pending_smite_target.is_some()
-            || d.class_play.tactics.rogue_sneak_attack.is_some()
-            || d.class_play.tactics.sudden_strike.is_some()
-            || d.class_play.tactics.skirmish_strike.is_some()
-            || d.class_play.burning_link_attack.is_some()
-            || d.class_play.lacerate_attack.is_some()
-            || d.class_play.eldritch_erosion_attack.is_some()
-            || d.class_play.hinder_attack.is_some()
-            || d.class_play.dazzling_strike_attack.is_some()
-            || d.class_play.ring_the_ear_attack.is_some()
-            || d.class_play.painful_strike_attack.is_some()
-            || d.class_play.weaken_heart_attack.is_some()
-            || d.class_play.hamper_magic_attack.is_some()
-            || d.class_play.tactics.steal_spell_attack.is_some()
-            || d.class_play.tactics.steal_sla_attack.is_some()
-            || d.class_play.tactics.steal_effect_attack.is_some()
-            || d.class_play.tactics.steal_sr_attack.is_some()
-            || d.class_play.tactics.steal_energy_attack.is_some()
-            || d.class_play.tactics.next_lucky_attack.is_some()
-            || d.class_play.tactics.next_melee_flank.is_some()
-            || d.class_play.tactics.next_blind_melee.is_some()
-            || d.class_play.tactics.channel.is_some()
-            || d.class_play.tactics.ninja_ghost_strike.is_some()
-            || d.class_play.tactics.next_poison_attack_reflex.is_some()
+        if d.class_play.divine.pending_smite_target.is_some()
+            || d.class_play.combat.tactics.rogue_sneak_attack.is_some()
+            || d.class_play.combat.tactics.sudden_strike.is_some()
+            || d.class_play.combat.tactics.skirmish_strike.is_some()
+            || d.class_play.martial_stealth.burning_link_attack.is_some()
+            || d.class_play.martial_stealth.lacerate_attack.is_some()
             || d.class_play
+                .martial_stealth
+                .eldritch_erosion_attack
+                .is_some()
+            || d.class_play.martial_stealth.hinder_attack.is_some()
+            || d.class_play
+                .martial_stealth
+                .dazzling_strike_attack
+                .is_some()
+            || d.class_play.martial_stealth.ring_the_ear_attack.is_some()
+            || d.class_play.martial_stealth.painful_strike_attack.is_some()
+            || d.class_play.martial_stealth.weaken_heart_attack.is_some()
+            || d.class_play.martial_stealth.hamper_magic_attack.is_some()
+            || d.class_play.combat.tactics.steal_spell_attack.is_some()
+            || d.class_play.combat.tactics.steal_sla_attack.is_some()
+            || d.class_play.combat.tactics.steal_effect_attack.is_some()
+            || d.class_play.combat.tactics.steal_sr_attack.is_some()
+            || d.class_play.combat.tactics.steal_energy_attack.is_some()
+            || d.class_play.combat.tactics.next_lucky_attack.is_some()
+            || d.class_play.combat.tactics.next_melee_flank.is_some()
+            || d.class_play.combat.tactics.next_blind_melee.is_some()
+            || d.class_play.combat.tactics.channel.is_some()
+            || d.class_play.combat.tactics.ninja_ghost_strike.is_some()
+            || d.class_play
+                .combat
+                .tactics
+                .next_poison_attack_reflex
+                .is_some()
+            || d.class_play
+                .combat
                 .tactics
                 .weapon_poisons
                 .contains_key(&setup.equipment)
-            || d.class_play.fate_aura_pending.values().any(|declaration| {
-                declaration.recipient == "self"
-                    && matches!(
-                        declaration.roll,
-                        pcgen_core::magic::FateAuraRoll::MeleeAttack
-                            | pcgen_core::magic::FateAuraRoll::MeleeConfirmation
-                    )
-            })
             || d.class_play
+                .psionics
+                .fate_aura_pending
+                .values()
+                .any(|declaration| {
+                    declaration.recipient == "self"
+                        && matches!(
+                            declaration.roll,
+                            pcgen_core::magic::FateAuraRoll::MeleeAttack
+                                | pcgen_core::magic::FateAuraRoll::MeleeConfirmation
+                        )
+                })
+            || d.class_play
+                .combat
                 .tactics
                 .flurry
                 .as_ref()
-                .is_some_and(|round| round.expires > d.class_play.encounter.seconds)
+                .is_some_and(|round| round.expires > d.class_play.scene.encounter.seconds)
         {
             return Err("Resolve or cancel queued creature-target precision/ambush/theft/smite, Lucky/Fate, flank/concealment, poison, Ghost Strike or channel declarations and active flurry before a separate native sunder; they cannot silently survive another actual weapon attack".into());
         }
@@ -704,6 +733,7 @@ impl Engine {
                     .ok_or("Supply the actual opposing weapon d20")?;
                 let size = *d
                     .class_play
+                    .combat
                     .tactics
                     .actor_size_categories
                     .get(&object.holder)
@@ -846,6 +876,7 @@ impl Engine {
         let solid = if crate::rogue_strike::solid_strike_active(&damage_d.class_play) {
             damage_d
                 .class_play
+                .psionics
                 .lurk_solid_strike
                 .as_ref()
                 .map_or(0, |augment| augment.damage)
@@ -907,6 +938,7 @@ impl Engine {
         crate::reactive_actions::spend_standard_action(&mut state)?;
         crate::divine_mind::consume_force_attack(&mut state, "self");
         if let Some(sequence) = state
+            .combat
             .tactics
             .weapon_finesse_sequences
             .get_mut(&weapon.id)
@@ -914,18 +946,23 @@ impl Engine {
         {
             sequence.remove(0);
             if sequence.is_empty() {
-                state.tactics.weapon_finesse_sequences.remove(&weapon.id);
+                state
+                    .combat
+                    .tactics
+                    .weapon_finesse_sequences
+                    .remove(&weapon.id);
             }
         } else {
-            state.tactics.next_weapon_finesse.remove(&weapon.id);
+            state.combat.tactics.next_weapon_finesse.remove(&weapon.id);
         }
-        state.samurai_kiai_bonus = None;
+        state.combat.samurai_kiai_bonus = None;
         state
+            .combat
             .sunder_objects
             .get_mut(&r.object)
             .ok_or("Object unavailable")?
             .current_hp = remaining_hp;
-        state.sunder_results.insert(
+        state.combat.sunder_results.insert(
             r.event.clone(),
             SunderOutcome {
                 monk_unarmed,
@@ -933,7 +970,7 @@ impl Engine {
                 damage_profile: Some((number, sides)),
                 destruction_mantle_sources,
                 request: r.clone(),
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 weapon: setup,
                 object_before: object.clone(),
                 attack_modifier,
@@ -950,7 +987,7 @@ impl Engine {
                 effective_hardness,
                 adamantine_bypassed,
                 destruction_aura: if destruction {
-                    damage_d.class_play.divine_mind_auras.clone()
+                    damage_d.class_play.psionics.divine_mind_auras.clone()
                 } else {
                     None
                 },

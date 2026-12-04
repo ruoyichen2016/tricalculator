@@ -16,11 +16,11 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         || d.divine_mind_mantles
             .values()
             .any(|record| record.mantle.eq_ignore_ascii_case("Fate"));
-    if !acquired && d.class_play.fate_mantle_uses.is_empty() {
+    if !acquired && d.class_play.psionics.fate_mantle_uses.is_empty() {
         return;
     }
     out.push_str("<details><summary>Fate granted ability: daily class-level d20 bonus</summary><p>This is separate from the Fate psychic aura. Spend actual focus on one supported self physical check per campaign day. Add the explicitly selected granting class's actual level; source classes do not stack.</p>");
-    if let Some(day) = d.class_play.fate_aura_days.last() {
+    if let Some(day) = d.class_play.psionics.fate_aura_days.last() {
         out.push_str(&format!(
             "<p>Current campaign day: {}.</p>",
             escape(&day.id)
@@ -80,7 +80,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     );
     checked(out,"The check is actually attempted; Fate was chosen before rolling and task/action circumstances are resolved","actual_context",false);
     out.push_str("<button>Spend daily Fate and focus on the actual mental check</button></form><p>Native skill training, sensory restrictions and modifiers still apply. Task-specific eligibility, retries and social or other consequences require their own source context; this form grants no free task action or automatic outcome.</p>");
-    for check in &d.class_play.fate_mental_checks {
+    for check in &d.class_play.psionics.fate_mental_checks {
         out.push_str(&format!(
             "<p>{}: {} ({}) with Fate +{}, final total {} vs DC {}, passed {}. {}</p>",
             escape(&check.event),
@@ -93,7 +93,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             escape(&check.source)
         ));
     }
-    for record in &d.class_play.fate_mantle_uses {
+    for record in &d.class_play.psionics.fate_mantle_uses {
         out.push_str(&format!(
             "<p>Day {}, event {}, d20 {}, +{} from {} at second {}. Mantle: {}. Check: {}</p>",
             escape(&record.day),
@@ -107,7 +107,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         ));
     }
     out.push_str("<h4>Next actual Concentration check</h4>");
-    if let Some(declaration) = &d.class_play.fate_mantle_concentration {
+    if let Some(declaration) = &d.class_play.psionics.fate_mantle_concentration {
         out.push_str(&format!(
             "<p>Pending {} Concentration choice at second {}. {}</p>",
             escape(&declaration.class_id),
@@ -135,7 +135,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         out.push_str("<button>Declare Fate for next supported Concentration check</button></form>");
     }
     out.push_str("<p>The next connected actual Concentration check consumes the choice at this scene time. Clear Repose first. No focus, die or daily use is spent by declaring.</p><h4>Melee attack choice</h4>");
-    if let Some(declaration) = &d.class_play.fate_mantle_melee {
+    if let Some(declaration) = &d.class_play.psionics.fate_mantle_melee {
         out.push_str(&format!(
             "<p>Pending {} against {}, scene second {}. {}</p>",
             escape(&declaration.class_id),
@@ -197,6 +197,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     out.push_str("<button>Resolve Knowledge question</button></form><p>Fate does not grant ranks or training. After focus expenditure, an untrained Knowledge check remains limited to DC 10. The same question cannot be retried.</p>");
     for result in d
         .class_play
+        .psionics
         .divine_mind_knowledge_checks
         .values()
         .filter(|result| result.fate_mantle_bonus > 0)

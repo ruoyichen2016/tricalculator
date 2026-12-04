@@ -13,6 +13,7 @@ pub(crate) fn require_turning_action(d: &CharacterDraft) -> Result<(), String> {
     if crate::mantle_confusion::confused(d, "self")
         && !d
             .class_play
+            .combat
             .tactics
             .confusion_turn
             .is_some_and(|(_, behavior)| {
@@ -21,7 +22,7 @@ pub(crate) fn require_turning_action(d: &CharacterDraft) -> Result<(), String> {
     {
         return Err("This untargeted turning operation requires Act Normally while confused; weapon attacks, fleeing, retaliation and nearest-target behavior need their dedicated resolution".into());
     }
-    if let Some(actor) = d.class_play.actors.get("self") {
+    if let Some(actor) = d.class_play.scene.actors.get("self") {
         if actor.dead
             || actor.unconscious
             || ["paralyzed", "dazed", "fascinated", "panicked"]
@@ -39,17 +40,19 @@ pub(crate) fn require_turning_action(d: &CharacterDraft) -> Result<(), String> {
 
 pub(crate) fn bolstered_hd(state: &ClassPlay, target: &str, actual: u32) -> u32 {
     state
+        .divine
         .necromancy
         .bolsters
         .iter()
-        .filter(|effect| effect.target == target && effect.expires > state.encounter.seconds)
+        .filter(|effect| effect.target == target && effect.expires > state.scene.encounter.seconds)
         .map(|effect| effect.effective_hd)
         .fold(actual, u32::max)
 }
 
 const DAY: u64 = 86_400;
 pub(crate) fn require_actor(s: &ClassPlay, target: &str) -> Result<(), String> {
-    if s.combat_state
+    if s.combat
+        .combat_state
         .exposures
         .values()
         .any(|e| e.target == target && e.saved.is_none())
@@ -58,7 +61,8 @@ pub(crate) fn require_actor(s: &ClassPlay, target: &str) -> Result<(), String> {
             "{target}: stench save pending; resolve it before using affected values"
         ));
     }
-    if s.necromancy
+    if s.divine
+        .necromancy
         .actors
         .get(target)
         .is_some_and(|a| a.needs_level_rebuild)
@@ -78,15 +82,17 @@ fn finish(mut state: ClassPlay, facts: Vec<String>) -> Result<PlayResult, String
     })
 }
 pub fn negative_levels(s: &ClassPlay, target: &str) -> i32 {
-    s.necromancy
+    s.divine
+        .necromancy
         .negative_levels
         .iter()
         .filter(|x| x.target == target)
         .count() as i32
-        + s.necromancy
+        + s.divine
+            .necromancy
             .timed_negative_levels
             .iter()
-            .filter(|level| level.target == target && level.expires > s.encounter.seconds)
+            .filter(|level| level.target == target && level.expires > s.scene.encounter.seconds)
             .count() as i32
 }
 pub(crate) fn score(s: &ClassPlay, target: &str, key: &str) -> Result<i32, String> {
@@ -106,6 +112,7 @@ fn score_with_context(
     draft: Option<&CharacterDraft>,
 ) -> Result<i32, String> {
     let a = s
+        .divine
         .necromancy
         .actors
         .get(target)
@@ -129,6 +136,7 @@ fn score_with_context(
 }
 pub(crate) fn ability_delta(s: &ClassPlay, target: &str, key: &str) -> Result<i32, String> {
     let Some(base) = s
+        .divine
         .necromancy
         .actors
         .get(target)
@@ -222,7 +230,8 @@ fn damage(
     }
     let secondary = rule.blindness && amounts.values().any(|n| *n >= 2) || rule.drain;
     for (key, n) in &amounts {
-        *s.necromancy
+        *s.divine
+            .necromancy
             .actors
             .get_mut(target)
             .ok_or("Ability scores unavailable")?
@@ -243,7 +252,7 @@ fn damage(
         )?;
     for (key, n) in &amounts {
         let drain = u32::from(rule.drain && secondary_failed && *n > 0);
-        let a = s.necromancy.actors.get_mut(target).unwrap();
+        let a = s.divine.necromancy.actors.get_mut(target).unwrap();
         *a.damage.get_mut(key).unwrap() -= drain;
         *a.drain.entry(key.clone()).or_default() += drain;
         facts.push(format!(
@@ -252,7 +261,7 @@ fn damage(
         ));
     }
     if rule.blindness && secondary_failed {
-        s.encounter.conditions.push(EncounterCondition {
+        s.scene.encounter.conditions.push(EncounterCondition {
             source: rule.name.clone(),
             target: target.into(),
             name: "blinded".into(),
@@ -263,6 +272,7 @@ fn damage(
     let new_con = score(s, target, "CON")?;
     if new_con != old_con {
         let hd = s
+            .scene
             .encounter
             .combat
             .get(target)
@@ -270,9 +280,14 @@ fn damage(
             .hit_dice as i64;
         let delta = i64::from((new_con - 10).div_euclid(2) - (old_con - 10).div_euclid(2)) * hd;
         let negative_hp = i64::from(negative_levels(s, target)) * 5;
-        let hp = s.health.get_mut(target).ok_or("Record target HP first")?;
+        let hp = s
+            .scene
+            .health
+            .get_mut(target)
+            .ok_or("Record target HP first")?;
         let next = (hp.maximum + negative_hp + delta).max(hd) - negative_hp;
-        s.necromancy
+        s.divine
+            .necromancy
             .actors
             .get_mut(target)
             .unwrap()
@@ -286,14 +301,14 @@ fn damage(
     }
     for key in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
         if score(s, target, key)? == 0 {
-            let actor = s.actors.get_mut(target).ok_or("Unknown actor")?;
+            let actor = s.scene.actors.get_mut(target).ok_or("Unknown actor")?;
             if key == "CON" {
                 actor.dead = true;
                 actor.unconscious = true;
             } else if ["INT", "WIS", "CHA"].contains(&key) {
                 actor.unconscious = true;
             }
-            s.encounter.conditions.push(EncounterCondition {
+            s.scene.encounter.conditions.push(EncounterCondition {
                 source: "Ability Score Loss".into(),
                 target: target.into(),
                 name: "helpless".into(),
@@ -319,7 +334,7 @@ pub(crate) fn touch_riders(
     r: &AfflictionRolls,
     facts: &mut Vec<String>,
 ) -> Result<(), String> {
-    let actor = s.actors.get(target).ok_or("Unknown target")?;
+    let actor = s.scene.actors.get(target).ok_or("Unknown target")?;
     let living = actor.body == TargetBody::Living;
     let immune_disease = engine.class_affliction_immunity(
         draft,
@@ -328,17 +343,19 @@ pub(crate) fn touch_riders(
         DiseaseOrigin::Supernatural,
     )? || actor.dead
         || !living
-        || s.necromancy
+        || s.divine
+            .necromancy
             .actors
             .get(target)
             .is_some_and(|a| a.immune_disease);
     let immune_drain = actor.dead
         || !living
-        || s.necromancy
+        || s.divine
+            .necromancy
             .actors
             .get(target)
             .is_some_and(|a| a.immune_drain);
-    if let Some(armed) = s.necromancy.armed_disease.take() {
+    if let Some(armed) = s.divine.necromancy.armed_disease.take() {
         if immune_disease {
             facts.push(format!("{target}: disease immune; armed touch discharged"));
         } else if !fort(
@@ -351,7 +368,8 @@ pub(crate) fn touch_riders(
             conditional_save(engine, draft, target, true)?,
             facts,
         )? {
-            if s.necromancy
+            if s.divine
+                .necromancy
                 .diseases
                 .iter()
                 .any(|c| c.target == target && c.rule.name == armed.rule.name)
@@ -368,19 +386,19 @@ pub(crate) fn touch_riders(
                     conditional_save(engine, draft, target, true)?,
                     facts,
                 )?;
-                s.necromancy.diseases.push(DiseaseCase {
+                s.divine.necromancy.diseases.push(DiseaseCase {
                     remove_disease_minimum: None,
                     origin: AfflictionOrigin::Supernatural,
                     origin_source: "Native supernatural disease touch rider".into(),
                     target: target.into(),
                     rule: armed.rule,
-                    due: s.encounter.seconds + DAY,
+                    due: s.scene.encounter.seconds + DAY,
                     successes: 0,
                 });
             }
         }
     }
-    if let Some(armed) = s.necromancy.armed_drain.take() {
+    if let Some(armed) = s.divine.necromancy.armed_drain.take() {
         if immune_drain {
             facts.push(format!(
                 "{target}: energy drain immune; armed touch discharged"
@@ -392,6 +410,7 @@ pub(crate) fn touch_riders(
                 .find(|f| f.class_id == "Dread Necromancer" && f.name == "Enervating Touch")
                 .ok_or("Enervating Touch no longer acquired")?;
             let spent = s
+                .scene
                 .resources
                 .daily
                 .entry("Dread Necromancer: Enervating Touch".into())
@@ -401,16 +420,17 @@ pub(crate) fn touch_riders(
                 .filter(|n| *n <= feature.daily_uses.unwrap_or(0))
                 .ok_or("Enervating Touch daily negative-level budget exhausted")?;
             let hd = s
+                .scene
                 .encounter
                 .combat
                 .get(target)
                 .ok_or("Record HD first")?
                 .hit_dice;
-            let hp = s.health.get_mut(target).ok_or("Record HP first")?;
+            let hp = s.scene.health.get_mut(target).ok_or("Record HP first")?;
             hp.current -= 5 * i64::from(armed.count);
             hp.maximum -= 5 * i64::from(armed.count);
             for _ in 0..armed.count {
-                let loss_start = s.psionic_level_losses.len();
+                let loss_start = s.psionics.psionic_level_losses.len();
                 crate::psionic_drain::apply_one(
                     engine,
                     draft,
@@ -420,7 +440,7 @@ pub(crate) fn touch_riders(
                     u64::MAX,
                     facts,
                 )?;
-                let psionic_loss_index = if s.psionic_level_losses.len() > loss_start {
+                let psionic_loss_index = if s.psionics.psionic_level_losses.len() > loss_start {
                     Some(loss_start)
                 } else {
                     None
@@ -436,6 +456,7 @@ pub(crate) fn touch_riders(
                             let (track, level) = key.rsplit_once('|')?;
                             let level = level.parse::<u32>().ok()?;
                             let spent = s
+                                .scene
                                 .resources
                                 .slots_spent
                                 .get(&track.to_ascii_lowercase())
@@ -449,31 +470,31 @@ pub(crate) fn touch_riders(
                 } else {
                     None
                 };
-                s.necromancy.negative_levels.push(NegativeLevel {
+                s.divine.necromancy.negative_levels.push(NegativeLevel {
                     psionic_loss_index,
                     target: target.into(),
                     dc: armed.dc,
-                    due: s.encounter.seconds + DAY,
+                    due: s.scene.encounter.seconds + DAY,
                     lost_slot,
                 });
             }
-            if let Some(choices) = s.psionic_drain_choices.remove(target) {
+            if let Some(choices) = s.psionics.psionic_drain_choices.remove(target) {
                 if !choices.resources.is_empty() {
                     return Err("Unused power-loss choices remain after Enervating Touch".into());
                 }
             }
-            if s.health.contains_key("self") {
+            if s.scene.health.contains_key("self") {
                 crate::combat::apply_temporary(
                     s,
                     "self",
                     "Enervating Touch",
                     5 * i64::from(armed.count),
-                    s.encounter.seconds + 3600,
+                    s.scene.encounter.seconds + 3600,
                     facts,
                 )?;
             }
             if negative_levels(s, target) >= hd as i32 {
-                let a = s.actors.get_mut(target).unwrap();
+                let a = s.scene.actors.get_mut(target).unwrap();
                 a.dead = true;
                 a.unconscious = true;
             }
@@ -515,7 +536,10 @@ impl Engine {
             BodyImmunity::Poison => {
                 crate::druid_actions::druid_abilities_available(d) && has("druid_~_venom_immunity")
                     || has("monk_~_diamond_body")
-                        && d.class_play.monk_diamond_body_suppressions.is_empty()
+                        && d.class_play
+                            .martial_stealth
+                            .monk_diamond_body_suppressions
+                            .is_empty()
                         && !crate::spellthief::supernatural_use_blocked(&d.class_play, "self")
             }
             _ => false,
@@ -533,10 +557,11 @@ impl Engine {
         target: &str,
         mut actor: AfflictedActor,
     ) -> Result<PlayResult, String> {
-        if !d.class_play.actors.contains_key(target)
+        if !d.class_play.scene.actors.contains_key(target)
             || ["STR", "DEX", "CON", "INT", "WIS", "CHA"].iter().any(|k| {
                 let undead = d
                     .class_play
+                    .scene
                     .actors
                     .get(target)
                     .is_some_and(|a| a.body == TargetBody::Undead);
@@ -552,7 +577,7 @@ impl Engine {
             return Err("Register actor and all six ability scores (1-100)".into());
         }
         let mut s = d.class_play.clone();
-        if let Some(old) = s.necromancy.actors.get(target) {
+        if let Some(old) = s.divine.necromancy.actors.get(target) {
             actor.damage = old.damage.clone();
             actor.drain = old.drain.clone();
             actor.last_recovery = old.last_recovery;
@@ -560,12 +585,12 @@ impl Engine {
             actor.permanent_levels_lost = old.permanent_levels_lost;
             actor.needs_level_rebuild = old.needs_level_rebuild;
         } else {
-            actor.last_recovery = s.encounter.seconds;
+            actor.last_recovery = s.scene.encounter.seconds;
         }
         if target == "self" && actor.scores != d.stats {
             return Err("Self baseline scores must match the character editor".into());
         }
-        s.necromancy.actors.insert(target.into(), actor);
+        s.divine.necromancy.actors.insert(target.into(), actor);
         finish(s, vec![format!("{target}: saved affliction facts")])
     }
     pub fn arm_necromantic_touch(
@@ -585,11 +610,12 @@ impl Engine {
             .find(|f| f.class_id == "Dread Necromancer" && f.name == name)
             .ok_or("Class feature not acquired")?;
         let mut s = d.class_play.clone();
-        let origin = s.actors.get("self").ok_or("Register self first")?;
+        let origin = s.scene.actors.get("self").ok_or("Register self first")?;
         if origin.dead || origin.unconscious {
             return Err("User cannot act".into());
         }
         let spent = s
+            .scene
             .resources
             .daily
             .entry(format!("{}: {}", f.class_id, f.name))
@@ -604,7 +630,7 @@ impl Engine {
             return Err("Insufficient daily uses or invalid negative-level count (1-2)".into());
         }
         if let Some(name) = disease {
-            if s.necromancy.armed_disease.is_some() {
+            if s.divine.necromancy.armed_disease.is_some() {
                 return Err("A disease touch is already armed".into());
             }
             let rule = self
@@ -612,7 +638,7 @@ impl Engine {
                 .and_then(|m| m.diseases.iter().find(|x| x.name == name))
                 .ok_or("Unknown disease")?
                 .clone();
-            s.necromancy.armed_disease = Some(ArmedDisease {
+            s.divine.necromancy.armed_disease = Some(ArmedDisease {
                 rule,
                 dc: *f
                     .values
@@ -620,10 +646,10 @@ impl Engine {
                     .ok_or("Initial DC unavailable")?,
             });
         } else {
-            if s.necromancy.armed_drain.is_some() {
+            if s.divine.necromancy.armed_drain.is_some() {
                 return Err("An enervating touch is already armed".into());
             }
-            s.necromancy.armed_drain = Some(ArmedDrain {
+            s.divine.necromancy.armed_drain = Some(ArmedDrain {
                 count,
                 dc: *f
                     .values
@@ -650,6 +676,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let case = d
             .class_play
+            .divine
             .necromancy
             .diseases
             .get(index)
@@ -658,10 +685,11 @@ impl Engine {
             || !immediate_confirmed
             || !(1..=20).contains(&reroll)
             || case.target != "self"
-            || d.class_play.encounter.seconds < case.due
-            || d.class_play.guardian_spirit_save.is_some()
-            || d.class_play.tactics.next_lucky_save.is_some()
+            || d.class_play.scene.encounter.seconds < case.due
+            || d.class_play.arcane.guardian_spirit_save.is_some()
+            || d.class_play.combat.tactics.next_lucky_save.is_some()
             || d.class_play
+                .scene
                 .resources
                 .daily
                 .get("guardian_spirit_save")
@@ -669,6 +697,7 @@ impl Engine {
                 .unwrap_or(0)
                 >= 1
             || d.class_play
+                .scene
                 .actors
                 .get("self")
                 .is_none_or(|actor| actor.dead)
@@ -676,14 +705,14 @@ impl Engine {
             return Err("Guardian Spirit requires a due disease save on self, its feat, an available daily save reroll and immediate-use confirmation".into());
         }
         let mut state = d.class_play.clone();
-        state.guardian_spirit_save = Some(pcgen_core::magic::GuardianSpiritSave {
+        state.arcane.guardian_spirit_save = Some(pcgen_core::magic::GuardianSpiritSave {
             kind: pcgen_core::magic::GuardianSpiritSaveKind::Disease,
             casting: format!(
                 "disease:{index}:{}:{}:{}",
                 case.rule.name, case.due, case.successes
             ),
             round: 0,
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             reroll,
         });
         finish(state,vec![format!("Guardian Spirit replacement {reroll} queued for due daily disease save {index}; the ordinary disease resolution owns damage and recovery")])
@@ -697,6 +726,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let case = d
             .class_play
+            .divine
             .necromancy
             .diseases
             .get(index)
@@ -710,6 +740,7 @@ impl Engine {
             self.queue_guardian_spirit_disease_save(d, index, reroll, immediate_confirmed)?;
         result
             .state
+            .arcane
             .guardian_spirit_save
             .as_mut()
             .ok_or("Guardian disease queue unavailable")?
@@ -725,12 +756,13 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let mut s = d.class_play.clone();
         let c = s
+            .divine
             .necromancy
             .diseases
             .get(index)
             .ok_or("Unknown disease case")?
             .clone();
-        if s.encounter.seconds < c.due {
+        if s.scene.encounter.seconds < c.due {
             return Err("Next disease save is not due yet".into());
         }
         let mut facts = Vec::new();
@@ -811,11 +843,11 @@ impl Engine {
                 &mut facts,
             )?;
         }
-        let current = &mut s.necromancy.diseases[index];
+        let current = &mut s.divine.necromancy.diseases[index];
         current.successes = if yes { current.successes + 1 } else { 0 };
         current.due += DAY;
         if current.successes >= 2 {
-            s.necromancy.diseases.remove(index);
+            s.divine.necromancy.diseases.remove(index);
             facts.push(
                 "Two consecutive successes: disease cured; existing ability damage remains".into(),
             );
@@ -824,10 +856,10 @@ impl Engine {
     }
     pub fn cure_disease(&self, d: &CharacterDraft, index: usize) -> Result<PlayResult, String> {
         let mut s = d.class_play.clone();
-        if index >= s.necromancy.diseases.len() {
+        if index >= s.divine.necromancy.diseases.len() {
             return Err("Unknown disease case".into());
         }
-        s.necromancy.diseases.remove(index);
+        s.divine.necromancy.diseases.remove(index);
         finish(
             s,
             vec!["External disease cure recorded; ability damage and drain remain".into()],
@@ -878,19 +910,20 @@ impl Engine {
             return Err("Turning mode does not match the selected action".into());
         }
         let mut s = d.class_play.clone();
-        if s.resources.turning_spent >= t.times_per_day.max(0) as u32 {
+        if s.scene.resources.turning_spent >= t.times_per_day.max(0) as u32 {
             return Err("No rebuking attempts remaining".into());
         }
         crate::reactive_actions::spend_standard_action(&mut s)?;
-        let origin = s.actors.get("self").ok_or("Register self")?;
+        let origin = s.scene.actors.get("self").ok_or("Register self")?;
         let all_targets: Vec<_> = s
+            .scene
             .actors
             .iter()
             .filter(|(id, a)| {
                 id.as_str() != "self"
                     && a.body == TargetBody::Undead
                     && !a.dead
-                    && (!rebuke || !s.necromancy.commands.contains_key(*id))
+                    && (!rebuke || !s.divine.necromancy.commands.contains_key(*id))
             })
             .map(|(id, _)| id.clone())
             .collect();
@@ -916,7 +949,7 @@ impl Engine {
                 return Err("Duplicate rebuking target".into());
             }
             require_actor(&s, id)?;
-            let a = s.actors.get(id).ok_or("Unknown target")?;
+            let a = s.scene.actors.get(id).ok_or("Unknown target")?;
             if a.body != TargetBody::Undead || a.dead {
                 return Err("Select active undead only".into());
             }
@@ -927,12 +960,14 @@ impl Engine {
                 continue;
             }
             let hd = s
+                .scene
                 .encounter
                 .combat
                 .get(id)
                 .ok_or("Record undead HD")?
                 .hit_dice;
             let resistance = s
+                .divine
                 .necromancy
                 .actors
                 .get(id)
@@ -958,24 +993,28 @@ impl Engine {
             budget -= effective;
             if !rebuke {
                 if t.level >= 2 * effective {
-                    s.actors.get_mut(&id).ok_or("Unknown undead")?.dead = true;
-                    if let Some(hp) = s.health.get_mut(&id) {
+                    s.scene.actors.get_mut(&id).ok_or("Unknown undead")?.dead = true;
+                    if let Some(hp) = s.scene.health.get_mut(&id) {
                         hp.current = 0;
                     }
                     facts.push(format!("{id}: destroyed by turning"));
                 } else {
-                    s.encounter
+                    s.scene
+                        .encounter
                         .conditions
                         .retain(|c| !(c.target == id && c.source == "Turn Undead"));
-                    s.encounter.conditions.push(EncounterCondition {
+                    s.scene.encounter.conditions.push(EncounterCondition {
                         source: "Turn Undead".into(),
                         target: id.clone(),
                         name: "turned".into(),
                         remaining_seconds: Some(60),
                         aura_radius_feet: None,
                     });
-                    s.necromancy.turning_checks.insert(id.clone(), result);
-                    s.necromancy.turning_sources.insert(
+                    s.divine
+                        .necromancy
+                        .turning_checks
+                        .insert(id.clone(), result);
+                    s.divine.necromancy.turning_sources.insert(
                         id.clone(),
                         UndeadTurningSource {
                             origin: "self".into(),
@@ -987,12 +1026,17 @@ impl Engine {
                 }
                 continue;
             }
-            let used = s.necromancy.commands.values().try_fold(0u32, |sum, hd| {
-                sum.checked_add(*hd)
-                    .ok_or("Commanded-undead HD total overflow")
-            })?;
+            let used = s
+                .divine
+                .necromancy
+                .commands
+                .values()
+                .try_fold(0u32, |sum, hd| {
+                    sum.checked_add(*hd)
+                        .ok_or("Commanded-undead HD total overflow")
+                })?;
             let after = used
-                .checked_sub(s.necromancy.commands.get(&id).copied().unwrap_or(0))
+                .checked_sub(s.divine.necromancy.commands.get(&id).copied().unwrap_or(0))
                 .and_then(|remaining| remaining.checked_add(effective))
                 .ok_or("Commanded-undead allocation overflow")?;
             if t.level
@@ -1001,15 +1045,16 @@ impl Engine {
                     .ok_or("Commanding threshold overflow")?
                 && after <= t.level
             {
-                s.necromancy.commands.insert(id.clone(), effective);
+                s.divine.necromancy.commands.insert(id.clone(), effective);
                 facts.push(format!(
                     "{id}: commanded indefinitely (separate rebuking pool)"
                 ));
             } else {
-                s.encounter
+                s.scene
+                    .encounter
                     .conditions
                     .retain(|c| !(c.target == id && c.source == "Rebuke Undead"));
-                s.encounter.conditions.push(EncounterCondition {
+                s.scene.encounter.conditions.push(EncounterCondition {
                     source: "Rebuke Undead".into(),
                     target: id.clone(),
                     name: "cowering".into(),
@@ -1021,7 +1066,7 @@ impl Engine {
                 ));
             }
         }
-        s.resources.turning_spent += 1;
+        s.scene.resources.turning_spent += 1;
         finish(s, facts)
     }
     pub fn bolster_undead(
@@ -1044,7 +1089,7 @@ impl Engine {
         if turning.mode != crate::TurningMode::Rebuke {
             return Err("Bolstering requires undead rebuking".into());
         }
-        if d.class_play.resources.turning_spent >= turning.times_per_day.max(0) as u32 {
+        if d.class_play.scene.resources.turning_spent >= turning.times_per_day.max(0) as u32 {
             return Err("No rebuking uses remain".into());
         }
         let charisma =
@@ -1063,7 +1108,12 @@ impl Engine {
         };
         let effective = u32::try_from((i64::from(turning.level) + offset).max(0))
             .map_err(|_| "Bolstering HD overflow")?;
-        let origin = d.class_play.actors.get("self").ok_or("Register self")?;
+        let origin = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let mut unique = std::collections::BTreeSet::new();
         for target in targets {
             if !unique.insert(target) {
@@ -1071,6 +1121,7 @@ impl Engine {
             }
             let actor = d
                 .class_play
+                .scene
                 .actors
                 .get(target)
                 .ok_or("Register bolstering recipient")?;
@@ -1082,32 +1133,35 @@ impl Engine {
             {
                 return Err("Bolstering requires active undead within 60 feet, line of effect and the same plane; an undead origin may include itself".into());
             }
-            if !d.class_play.encounter.combat.contains_key(target) {
+            if !d.class_play.scene.encounter.combat.contains_key(target) {
                 return Err("Record recipient actual HD".into());
             }
         }
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_standard_action(&mut state)?;
-        state.resources.turning_spent += 1;
+        state.scene.resources.turning_spent += 1;
         let expires = state
+            .scene
             .encounter
             .seconds
             .checked_add(60)
             .ok_or("Bolstering expiry overflow")?;
         state
+            .divine
             .necromancy
             .bolsters
-            .retain(|effect| effect.expires > state.encounter.seconds);
+            .retain(|effect| effect.expires > state.scene.encounter.seconds);
         let mut facts=vec![format!("Bolstering check {check} (ability-check/negative-level penalty -{check_penalty}): table result {effective} effective HD, until second {expires}; standard action and one rebuking use spent. Recipient allocation was explicitly adjudicated.")];
         for target in targets {
             let actual = state
+                .scene
                 .encounter
                 .combat
                 .get(target)
                 .ok_or("Recipient HD unavailable")?
                 .hit_dice;
             if effective > actual {
-                state.necromancy.bolsters.push(UndeadBolster {
+                state.divine.necromancy.bolsters.push(UndeadBolster {
                     origin: "self".into(),
                     target: target.clone(),
                     effective_hd: effective,
@@ -1128,11 +1182,12 @@ impl Engine {
         remaining: u32,
         source: &str,
     ) -> Result<PlayResult, String> {
-        if origin == target || !d.class_play.actors.contains_key(origin) {
+        if origin == target || !d.class_play.scene.actors.contains_key(origin) {
             return Err("Register a distinct original turning actor")?;
         }
         let recipient = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Register the turned undead")?;
@@ -1145,14 +1200,21 @@ impl Engine {
         {
             return Err("Record a living undead recipient, original check, remaining duration 1-60 seconds and event source".into());
         }
-        let active = d.class_play.encounter.conditions.iter().any(|effect| {
-            effect.target == target
-                && effect.source == "Turn Undead"
-                && effect.name == "turned"
-                && effect.remaining_seconds.is_none_or(|seconds| seconds > 0)
-        });
+        let active = d
+            .class_play
+            .scene
+            .encounter
+            .conditions
+            .iter()
+            .any(|effect| {
+                effect.target == target
+                    && effect.source == "Turn Undead"
+                    && effect.name == "turned"
+                    && effect.remaining_seconds.is_none_or(|seconds| seconds > 0)
+            });
         if active
             && d.class_play
+                .divine
                 .necromancy
                 .turning_sources
                 .get(target)
@@ -1161,18 +1223,18 @@ impl Engine {
             return Err("Another origin's turning is active; resolve overlapping source effects explicitly before replacing provenance".into());
         }
         let mut state = d.class_play.clone();
-        state.encounter.conditions.retain(|effect| {
+        state.scene.encounter.conditions.retain(|effect| {
             !(effect.target == target && effect.source == "Turn Undead" && effect.name == "turned")
         });
-        state.encounter.conditions.push(EncounterCondition {
+        state.scene.encounter.conditions.push(EncounterCondition {
             source: "Turn Undead".into(),
             target: target.into(),
             name: "turned".into(),
             remaining_seconds: Some(remaining),
             aura_radius_feet: None,
         });
-        state.necromancy.turning_checks.remove(target);
-        state.necromancy.turning_sources.insert(
+        state.divine.necromancy.turning_checks.remove(target);
+        state.divine.necromancy.turning_sources.insert(
             target.into(),
             UndeadTurningSource {
                 origin: origin.into(),
@@ -1201,10 +1263,15 @@ impl Engine {
         if turning.mode != crate::TurningMode::Rebuke {
             return Err("Dispelling turning requires undead rebuking".into());
         }
-        if d.class_play.resources.turning_spent >= turning.times_per_day.max(0) as u32 {
+        if d.class_play.scene.resources.turning_spent >= turning.times_per_day.max(0) as u32 {
             return Err("No rebuking uses remain".into());
         }
-        let origin = d.class_play.actors.get("self").ok_or("Register self")?;
+        let origin = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let charisma =
             (*snapshot.stats.get("CHA").ok_or("Charisma unavailable")? - 10).div_euclid(2);
         let synergy = self.undead_turning_rank_synergy(d)?;
@@ -1213,15 +1280,21 @@ impl Engine {
         let total = check as i32 + charisma + synergy - check_penalty;
         let mut budget = (dice[0] as i32 + dice[1] as i32 + turning.damage_bonus).max(0) as u32;
         let mut candidates = Vec::new();
-        for (id, actor) in &d.class_play.actors {
-            let active = d.class_play.encounter.conditions.iter().any(|effect| {
-                effect.target == *id
-                    && effect.source == "Turn Undead"
-                    && effect.name == "turned"
-                    && effect
-                        .remaining_seconds
-                        .is_none_or(|remaining| remaining > 0)
-            });
+        for (id, actor) in &d.class_play.scene.actors {
+            let active = d
+                .class_play
+                .scene
+                .encounter
+                .conditions
+                .iter()
+                .any(|effect| {
+                    effect.target == *id
+                        && effect.source == "Turn Undead"
+                        && effect.name == "turned"
+                        && effect
+                            .remaining_seconds
+                            .is_none_or(|remaining| remaining > 0)
+                });
             if actor.dead
                 || actor.body != TargetBody::Undead
                 || !active
@@ -1231,11 +1304,12 @@ impl Engine {
             {
                 continue;
             }
-            let original=d.class_play.necromancy.turning_sources.get(id).map(|record|record.check)
-                .or_else(||d.class_play.necromancy.turning_checks.get(id).copied())
+            let original=d.class_play.divine.necromancy.turning_sources.get(id).map(|record|record.check)
+                .or_else(||d.class_play.divine.necromancy.turning_checks.get(id).copied())
                 .ok_or("An active turning effect lacks its original check; establish source provenance before dispelling it")?;
             let hd = d
                 .class_play
+                .scene
                 .encounter
                 .combat
                 .get(id)
@@ -1243,6 +1317,7 @@ impl Engine {
                 .hit_dice;
             let resistance = d
                 .class_play
+                .divine
                 .necromancy
                 .actors
                 .get(id)
@@ -1260,18 +1335,18 @@ impl Engine {
         candidates.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_standard_action(&mut state)?;
-        state.resources.turning_spent += 1;
+        state.scene.resources.turning_spent += 1;
         let mut facts=vec![format!("Dispel turning: standard action and one rebuking use spent; check {total}, HD budget {budget}, religion synergy {synergy}, ability-check/negative-level penalty -{check_penalty}.")];
         for (_, id, hd, original) in candidates {
             if total < original || hd > budget {
                 continue;
             }
             budget -= hd;
-            state.encounter.conditions.retain(|effect| {
+            state.scene.encounter.conditions.retain(|effect| {
                 !(effect.target == id && effect.source == "Turn Undead" && effect.name == "turned")
             });
-            state.necromancy.turning_checks.remove(&id);
-            state.necromancy.turning_sources.remove(&id);
+            state.divine.necromancy.turning_checks.remove(&id);
+            state.divine.necromancy.turning_sources.remove(&id);
             facts.push(format!("{id}: turning ended, check {total} meets original {original}; {hd} effective HD spent. No rebuke or command is applied."));
         }
         finish(state, facts)
@@ -1282,11 +1357,12 @@ impl Engine {
         target: &str,
     ) -> Result<PlayResult, String> {
         let mut s = d.class_play.clone();
-        s.necromancy
+        s.divine
+            .necromancy
             .commands
             .remove(target)
             .ok_or("Target is not commanded")?;
-        s.necromancy.mental_orders.remove(target);
+        s.divine.necromancy.mental_orders.remove(target);
         finish(s, vec![format!("{target}: command relinquished")])
     }
 }
@@ -1301,6 +1377,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let level = d
             .class_play
+            .divine
             .necromancy
             .negative_levels
             .get(index)
@@ -1309,10 +1386,11 @@ impl Engine {
             || !immediate_confirmed
             || !(1..=20).contains(&reroll)
             || level.target != "self"
-            || d.class_play.encounter.seconds < level.due
-            || d.class_play.guardian_spirit_save.is_some()
-            || d.class_play.tactics.next_lucky_save.is_some()
+            || d.class_play.scene.encounter.seconds < level.due
+            || d.class_play.arcane.guardian_spirit_save.is_some()
+            || d.class_play.combat.tactics.next_lucky_save.is_some()
             || d.class_play
+                .scene
                 .resources
                 .daily
                 .get("guardian_spirit_save")
@@ -1320,6 +1398,7 @@ impl Engine {
                 .unwrap_or(0)
                 >= 1
             || d.class_play
+                .scene
                 .actors
                 .get("self")
                 .is_none_or(|actor| actor.dead)
@@ -1327,11 +1406,11 @@ impl Engine {
             return Err("Guardian Spirit requires a due negative-level removal save on self, its feat, immediate-use confirmation and one remaining daily save reroll".into());
         }
         let mut state = d.class_play.clone();
-        state.guardian_spirit_save = Some(pcgen_core::magic::GuardianSpiritSave {
+        state.arcane.guardian_spirit_save = Some(pcgen_core::magic::GuardianSpiritSave {
             kind: pcgen_core::magic::GuardianSpiritSaveKind::NegativeLevel,
             casting: format!("negative-level:{index}:{}:{}", level.due, level.dc),
             round: 0,
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             reroll,
         });
         finish(state,vec![format!("Guardian Spirit replacement {reroll} queued for negative level {index}'s due removal save; ordinary removal/level-loss resolution remains required")])
@@ -1350,12 +1429,13 @@ impl Engine {
         let mut s = d.class_play.clone();
         crate::dragon_aura::refresh(&mut s);
         let n = s
+            .divine
             .necromancy
             .negative_levels
             .get(index)
             .ok_or("Unknown negative level")?
             .clone();
-        if s.encounter.seconds < n.due {
+        if s.scene.encounter.seconds < n.due {
             return Err("The 24-hour save is not due yet".into());
         }
         let mut facts = vec![];
@@ -1382,9 +1462,10 @@ impl Engine {
             conditional_save(self, d, &n.target, false)?,
             &mut facts,
         )?;
-        s.necromancy.negative_levels.remove(index);
+        s.divine.necromancy.negative_levels.remove(index);
         if let Some(loss_index) = n.psionic_loss_index {
             let loss = s
+                .psionics
                 .psionic_level_losses
                 .get_mut(loss_index)
                 .ok_or("Original negative-level power-loss record unavailable")?;
@@ -1394,7 +1475,7 @@ impl Engine {
             loss.ended=Some(if success {"Original negative level removed by successful 24-hour save"} else {"Original negative level converted to permanent level loss; eligibility requires the resulting actual progression"}.into());
             facts.push("Original psionic access block ended with its bound negative level; lost PP are not returned".into());
         }
-        let hp = s.health.get_mut(&n.target).ok_or("HP unavailable")?;
+        let hp = s.scene.health.get_mut(&n.target).ok_or("HP unavailable")?;
         hp.maximum += 5;
         hp.current += 5;
         if !success {
@@ -1404,7 +1485,7 @@ impl Engine {
                 }
                 let frame = next.advancement.pop().ok_or("No level to lose")?;
                 if next.advancement.is_empty() {
-                    s.actors.get_mut("self").ok_or("Register self")?.dead = true;
+                    s.scene.actors.get_mut("self").ok_or("Register self")?.dead = true;
                 } else {
                     let lane = frame.lanes.first().ok_or("Missing advancement lane")?;
                     let progression =
@@ -1528,7 +1609,7 @@ impl Engine {
                             after_snapshot.diagnostics.join("; ")
                         ));
                     }
-                    if let Some(defense) = s.defenses.get_mut("self") {
+                    if let Some(defense) = s.scene.defenses.get_mut("self") {
                         for (key, total) in [
                             ("Fortitude", &mut defense.fortitude),
                             ("Reflex", &mut defense.reflex),
@@ -1550,13 +1631,13 @@ impl Engine {
                     }
                     let change =
                         i64::from(after_snapshot.hit_points - (before_snapshot.hit_points + 5));
-                    let hp = s.health.get_mut("self").unwrap();
+                    let hp = s.scene.health.get_mut("self").unwrap();
                     hp.maximum += change;
                     hp.current += change;
-                    if let Some(a) = s.necromancy.actors.get_mut("self") {
+                    if let Some(a) = s.divine.necromancy.actors.get_mut("self") {
                         a.scores = next.stats.clone();
                     }
-                    if let Some(c) = s.encounter.combat.get_mut("self") {
+                    if let Some(c) = s.scene.encounter.combat.get_mut("self") {
                         c.hit_dice = c.hit_dice.saturating_sub(1);
                     }
                 }
@@ -1564,16 +1645,18 @@ impl Engine {
                 let loss = external_hp_loss
                     .filter(|n| *n > 0 && *n <= 1000)
                     .ok_or("Supply the HP gained at the victim's most recent level")?;
-                let hp = s.health.get_mut(&n.target).unwrap();
+                let hp = s.scene.health.get_mut(&n.target).unwrap();
                 hp.maximum -= i64::from(loss);
                 hp.current -= i64::from(loss);
                 let c = s
+                    .scene
                     .encounter
                     .combat
                     .get_mut(&n.target)
                     .ok_or("Record victim HD")?;
                 c.hit_dice = c.hit_dice.saturating_sub(1);
                 let a = s
+                    .divine
                     .necromancy
                     .actors
                     .get_mut(&n.target)
@@ -1581,7 +1664,7 @@ impl Engine {
                 a.permanent_levels_lost += 1;
                 a.needs_level_rebuild = true;
                 if c.hit_dice == 0 {
-                    s.actors.get_mut(&n.target).unwrap().dead = true;
+                    s.scene.actors.get_mut(&n.target).unwrap().dead = true;
                 }
                 facts.push("External actor lost a level: update its class-dependent saves, BAB and abilities from its own advancement history before further actions".into());
             }
@@ -1613,41 +1696,49 @@ impl Engine {
         let mut s = d.class_play.clone();
         crate::dragon_aura::refresh(&mut s);
         let a = s
+            .divine
             .necromancy
             .actors
             .get_mut(target)
             .ok_or("Record ability scores")?;
-        if s.encounter.seconds < a.last_recovery + DAY {
+        if s.scene.encounter.seconds < a.last_recovery + DAY {
             return Err("A full recovery day has not elapsed".into());
         }
         let before_con = score(&d.class_play, target, "CON")?;
         let was_comatose = ["INT", "WIS", "CHA"]
             .iter()
             .any(|key| score(&d.class_play, target, key) == Ok(0));
-        let a = s.necromancy.actors.get_mut(target).unwrap();
+        let a = s.divine.necromancy.actors.get_mut(target).unwrap();
         a.last_recovery += DAY;
         for n in a.damage.values_mut() {
             *n = n.saturating_sub(if bed_rest { 2 } else { 1 });
         }
         let after_con = score(&s, target, "CON")?;
-        let hd = s.encounter.combat.get(target).ok_or("Record HD")?.hit_dice as i64;
+        let hd = s
+            .scene
+            .encounter
+            .combat
+            .get(target)
+            .ok_or("Record HD")?
+            .hit_dice as i64;
         let delta =
             i64::from((after_con - 10).div_euclid(2) - (before_con - 10).div_euclid(2)) * hd;
-        let a = s.necromancy.actors.get_mut(target).unwrap();
+        let a = s.divine.necromancy.actors.get_mut(target).unwrap();
         let delta = delta.min(a.constitution_hp_loss);
         a.constitution_hp_loss -= delta;
-        let hp = s.health.get_mut(target).ok_or("Record HP")?;
+        let hp = s.scene.health.get_mut(target).ok_or("Record HP")?;
         hp.maximum += delta;
         hp.current += delta;
         let recovered = ["STR", "DEX", "CON", "INT", "WIS", "CHA"]
             .iter()
             .all(|key| score(&s, target, key).is_ok_and(|n| n > 0));
         if recovered {
-            s.encounter
+            s.scene
+                .encounter
                 .conditions
                 .retain(|c| !(c.target == target && c.source == "Ability Score Loss"));
-            if was_comatose && s.health.get(target).is_some_and(|h| h.current >= 0) {
-                if let Some(a) = s.actors.get_mut(target) {
+            if was_comatose && s.scene.health.get(target).is_some_and(|h| h.current >= 0) {
+                if let Some(a) = s.scene.actors.get_mut(target) {
                     if !a.dead {
                         a.unconscious = false;
                     }
@@ -1664,7 +1755,7 @@ impl Engine {
         d: &CharacterDraft,
         rolls: &[u32],
     ) -> Result<(CharacterDraft, Vec<String>), String> {
-        if d.class_play.necromancy.lich {
+        if d.class_play.divine.necromancy.lich {
             return Err("Already transformed".into());
         }
         if !d
@@ -1690,7 +1781,7 @@ impl Engine {
         if rolls.len() != total || rolls.iter().any(|n| !(1..=12).contains(n)) {
             return Err("Supply one d12 HP reroll for every existing Hit Die".into());
         }
-        if d.class_play.actors.get("self").is_none_or(|a| a.dead) {
+        if d.class_play.scene.actors.get("self").is_none_or(|a| a.dead) {
             return Err("Register a living humanoid before transformation".into());
         }
         let mut next = d.clone();
@@ -1702,28 +1793,32 @@ impl Engine {
         {
             l.hit_points_gained = Some(*n as i32);
         }
-        next.class_play.necromancy.lich = true;
+        next.class_play.divine.necromancy.lich = true;
         next.stats.remove("CON");
         let actor = next
             .class_play
+            .scene
             .actors
             .get_mut("self")
             .ok_or("Register self")?;
         actor.body = TargetBody::Undead;
         actor.creature_type = "Undead".into();
-        if let Some(a) = next.class_play.necromancy.actors.get_mut("self") {
+        if let Some(a) = next.class_play.divine.necromancy.actors.get_mut("self") {
             a.immune_disease = true;
             a.immune_drain = true;
         }
         next.class_play
+            .divine
             .necromancy
             .diseases
             .retain(|c| c.target != "self");
         next.class_play
+            .divine
             .necromancy
             .negative_levels
             .retain(|c| c.target != "self");
         next.class_play
+            .divine
             .necromancy
             .timed_negative_levels
             .retain(|level| level.target != "self");
@@ -1734,7 +1829,7 @@ impl Engine {
                 snapshot.diagnostics.join("; ")
             ));
         }
-        next.class_play.defenses.insert(
+        next.class_play.scene.defenses.insert(
             "self".into(),
             SpellDefenses {
                 fortitude: *snapshot
@@ -1748,6 +1843,7 @@ impl Engine {
                 will: *snapshot.saves.get("Will").ok_or("Lich Will unavailable")?,
                 spell_resistance: next
                     .class_play
+                    .scene
                     .defenses
                     .get("self")
                     .map(|d| d.spell_resistance)
@@ -1757,6 +1853,7 @@ impl Engine {
         let maximum = i64::from(snapshot.hit_points);
         let hp = next
             .class_play
+            .scene
             .health
             .get_mut("self")
             .ok_or("Record self HP")?;
@@ -1764,7 +1861,7 @@ impl Engine {
         hp.maximum = maximum;
         hp.current = maximum - damage;
         if hp.current <= 0 {
-            let actor = next.class_play.actors.get_mut("self").unwrap();
+            let actor = next.class_play.scene.actors.get_mut("self").unwrap();
             actor.dead = true;
             actor.unconscious = true;
         }
@@ -1792,7 +1889,7 @@ impl Engine {
         let result = self.cast_and_record(d, &r.cast)?;
         let mut s = result.state;
         let mut facts = result.facts;
-        let origin = s.actors.get("self").ok_or("Register self")?.clone();
+        let origin = s.scene.actors.get("self").ok_or("Register self")?.clone();
         let mastery = self
             .class_feature_values(d)?
             .into_iter()
@@ -1806,7 +1903,7 @@ impl Engine {
                 return Err("Duplicate target".into());
             }
             require_actor(&s, id)?;
-            let a = s.actors.get(id).ok_or("Unknown target")?;
+            let a = s.scene.actors.get(id).ok_or("Unknown target")?;
             if !matches!(a.path, TargetPath::Clear | TargetPath::Obscured) {
                 return Err("Target line of effect blocked".into());
             }
@@ -1840,7 +1937,7 @@ impl Engine {
                     return Err("Target outside Close range".into());
                 }
                 for other in &r.targets {
-                    let b = s.actors.get(other).ok_or("Unknown target")?;
+                    let b = s.scene.actors.get(other).ok_or("Unknown target")?;
                     if crate::targeting::distance(a, b) > 30 {
                         return Err(
                             "Control Undead targets must be within 30 feet of each other".into(),
@@ -1848,6 +1945,7 @@ impl Engine {
                     }
                 }
                 total += s
+                    .scene
                     .encounter
                     .combat
                     .get(id)
@@ -1865,10 +1963,10 @@ impl Engine {
                 return Err(format!("Provide {cost} gp of black onyx"));
             }
             for id in &r.release {
-                if s.necromancy.animated.get(id).is_none() {
+                if s.divine.necromancy.animated.get(id).is_none() {
                     return Err("Only previous Animate Dead subjects may be released here".into());
                 }
-                s.necromancy.animated.remove(id);
+                s.divine.necromancy.animated.remove(id);
             }
             let cap = match &mastery {
                 Some(m) => u32::try_from(
@@ -1879,7 +1977,13 @@ impl Engine {
                 .map_err(|_| "Negative control cap")?,
                 None => 4 * cl,
             };
-            let old: u32 = s.necromancy.animated.values().map(|b| b.hit_dice).sum();
+            let old: u32 = s
+                .divine
+                .necromancy
+                .animated
+                .values()
+                .map(|b| b.hit_dice)
+                .sum();
             if old + total > cap {
                 return Err(format!(
                     "Select previous subjects to release: control {}/{cap} HD",
@@ -1893,6 +1997,7 @@ impl Engine {
                     .filter(|n| **n >= hd && **n <= 12 * hd)
                     .ok_or("Supply a valid d12 HP total for each new undead")?;
                 let a = s
+                    .divine
                     .necromancy
                     .actors
                     .get_mut(&id)
@@ -1929,7 +2034,7 @@ impl Engine {
                             0
                         },
                 );
-                s.health.insert(
+                s.scene.health.insert(
                     id.clone(),
                     HitPoints {
                         maximum,
@@ -1938,12 +2043,12 @@ impl Engine {
                         stable: true,
                     },
                 );
-                let actor = s.actors.get_mut(&id).unwrap();
+                let actor = s.scene.actors.get_mut(&id).unwrap();
                 actor.dead = false;
                 actor.unconscious = false;
                 actor.body = TargetBody::Undead;
                 actor.creature_type = "Undead".into();
-                s.combat_state.reductions.insert(
+                s.combat.combat_state.reductions.insert(
                     id.clone(),
                     vec![pcgen_core::combat::PhysicalReduction {
                         amount: 5,
@@ -1955,6 +2060,7 @@ impl Engine {
                     }],
                 );
                 let c = s
+                    .scene
                     .encounter
                     .combat
                     .get_mut(&id)
@@ -1965,7 +2071,7 @@ impl Engine {
                 c.fear_immune = true;
                 let dex = (*a.scores.get("DEX").unwrap() - 10).div_euclid(2);
                 c.touch_ac = 10 + dex;
-                s.defenses.insert(
+                s.scene.defenses.insert(
                     id.clone(),
                     SpellDefenses {
                         fortitude: (hd / 3) as i32,
@@ -1974,7 +2080,7 @@ impl Engine {
                         spell_resistance: 0,
                     },
                 );
-                s.necromancy.animated.insert(
+                s.divine.necromancy.animated.insert(
                     id.clone(),
                     UndeadBond {
                         source: "Animate Dead".into(),
@@ -1993,7 +2099,8 @@ impl Engine {
                     }
                 ));
             }
-            s.necromancy.onyx_spent_gp = s
+            s.divine.necromancy.onyx_spent_gp = s
+                .divine
                 .necromancy
                 .onyx_spent_gp
                 .checked_add(cost)
@@ -2012,7 +2119,11 @@ impl Engine {
                 ));
             }
             for id in &r.targets {
-                let defense = s.defenses.get(id).ok_or("Record undead saves and SR")?;
+                let defense = s
+                    .scene
+                    .defenses
+                    .get(id)
+                    .ok_or("Record undead saves and SR")?;
                 if defense.spell_resistance > 0 && !preview.bypass_sr {
                     let roll = r
                         .penetration
@@ -2046,13 +2157,13 @@ impl Engine {
                     facts.push(format!("{id}: Will save succeeded"));
                     continue;
                 }
-                let hd = s.encounter.combat[id].hit_dice;
-                s.necromancy.spell_bonds.insert(
+                let hd = s.scene.encounter.combat[id].hit_dice;
+                s.divine.necromancy.spell_bonds.insert(
                     id.clone(),
                     UndeadBond {
                         source: "Control Undead".into(),
                         hit_dice: hd,
-                        expires: Some(s.encounter.seconds + 60 * u64::from(cl)),
+                        expires: Some(s.scene.encounter.seconds + 60 * u64::from(cl)),
                         orders: String::new(),
                     },
                 );
@@ -2081,14 +2192,15 @@ impl Engine {
             return Err("Enter a short order".into());
         }
         let mut s = d.class_play.clone();
-        let origin = s.actors.get("self").ok_or("Register self")?;
+        let origin = s.scene.actors.get("self").ok_or("Register self")?;
         if origin.dead || origin.unconscious {
             return Err("Cannot issue orders while unable to act".into());
         }
-        if s.necromancy.commands.contains_key(target) {
+        if s.divine.necromancy.commands.contains_key(target) {
             if crate::mantle_confusion::confused(d, "self")
                 && !d
                     .class_play
+                    .combat
                     .tactics
                     .confusion_turn
                     .is_some_and(|(_, behavior)| {
@@ -2100,6 +2212,7 @@ impl Engine {
                 );
             }
             let recipient = s
+                .scene
                 .actors
                 .get(target)
                 .ok_or("Register the commanded undead")?;
@@ -2107,11 +2220,11 @@ impl Engine {
                 return Err("The commanded recipient must be an active undead creature".into());
             }
             crate::reactive_actions::spend_standard_action(&mut s)?;
-            s.necromancy.mental_orders.insert(
+            s.divine.necromancy.mental_orders.insert(
                 target.into(),
                 UndeadMentalOrder {
                     instruction: order.trim().into(),
-                    issued_seconds: s.encounter.seconds,
+                    issued_seconds: s.scene.encounter.seconds,
                 },
             );
             return finish(
@@ -2121,15 +2234,15 @@ impl Engine {
                 )],
             );
         }
-        let bond = if s.necromancy.spell_bonds.contains_key(target) {
-            s.necromancy.spell_bonds.get_mut(target)
+        let bond = if s.divine.necromancy.spell_bonds.contains_key(target) {
+            s.divine.necromancy.spell_bonds.get_mut(target)
         } else {
-            s.necromancy.animated.get_mut(target)
+            s.divine.necromancy.animated.get_mut(target)
         }
         .ok_or("No active control over this undead")?;
         if bond
             .expires
-            .is_some_and(|until| until <= s.encounter.seconds)
+            .is_some_and(|until| until <= s.scene.encounter.seconds)
         {
             return Err("Control expired".into());
         }
@@ -2150,7 +2263,7 @@ impl Engine {
             return Err("Self level loss is derived directly from advancement".into());
         }
         let mut s = d.class_play.clone();
-        let old = s.encounter.combat.get(target).ok_or("Record HD")?;
+        let old = s.scene.encounter.combat.get(target).ok_or("Record HD")?;
         if old.hit_dice != combat.hit_dice {
             return Err("Rebuilt HD must match the post-loss Hit Dice".into());
         }
@@ -2161,6 +2274,7 @@ impl Engine {
             return Err("All six post-loss baseline abilities are required".into());
         }
         let a = s
+            .divine
             .necromancy
             .actors
             .get_mut(target)
@@ -2170,8 +2284,8 @@ impl Engine {
         }
         a.scores = scores;
         a.needs_level_rebuild = false;
-        s.encounter.combat.insert(target.into(), combat);
-        s.defenses.insert(target.into(), defense);
+        s.scene.encounter.combat.insert(target.into(), combat);
+        s.scene.defenses.insert(target.into(), defense);
         finish(s,vec![format!("{target}: post-loss ability scores, BAB, saves and combat facts rebuilt; actor available")])
     }
 }
@@ -2190,20 +2304,23 @@ pub(crate) fn apply_timed_negative_levels(
         return Err("Require bounded positive temporary negative levels and duration".into());
     }
     let hd = state
+        .scene
         .encounter
         .combat
         .get(target)
         .ok_or("Record target Hit Dice before temporary energy drain")?
         .hit_dice;
     let expires = state
+        .scene
         .encounter
         .seconds
         .checked_add(seconds)
         .ok_or("Temporary negative-level duration overflow")?;
-    if !state.health.contains_key(target) {
+    if !state.scene.health.contains_key(target) {
         return Err("Initialize target HP before temporary energy drain".into());
     }
     let mut prepared_choices = state
+        .combat
         .tactics
         .drain_prepared_choices
         .remove(target)
@@ -2212,7 +2329,7 @@ pub(crate) fn apply_timed_negative_levels(
     for _ in 0..count {
         crate::psionic_drain::apply_one(engine, d, state, target, source, expires, facts)?;
         if target != "self" {
-            if let Some(ledger) = state.tactics.spelltheft_casters.get_mut(target) {
+            if let Some(ledger) = state.combat.tactics.spelltheft_casters.get_mut(target) {
                 use pcgen_core::spelltheft::SpellResources;
                 let lost = match &mut ledger.resources {
                     SpellResources::Prepared { spells } => {
@@ -2250,13 +2367,13 @@ pub(crate) fn apply_timed_negative_levels(
                 };
                 if let Some((level, prepared_copy)) = lost {
                     facts.push(format!("{target}: energy drain consumes highest available level {level} spell resource, prepared copy {prepared_copy:?}"));
-                    state.necromancy.spell_loss_events.push(
+                    state.divine.necromancy.spell_loss_events.push(
                         pcgen_core::necromancy::EnergyDrainSpellLoss {
                             source: source.into(),
                             target: target.into(),
                             level,
                             prepared_copy,
-                            seconds: state.encounter.seconds,
+                            seconds: state.scene.encounter.seconds,
                         },
                     );
                 }
@@ -2275,6 +2392,7 @@ pub(crate) fn apply_timed_negative_levels(
                     continue;
                 };
                 let spent = state
+                    .scene
                     .resources
                     .slots_spent
                     .get(&track.to_ascii_lowercase())
@@ -2296,6 +2414,7 @@ pub(crate) fn apply_timed_negative_levels(
                             continue;
                         };
                         let used = state
+                            .scene
                             .resources
                             .prepared_spent
                             .get(&key.to_ascii_lowercase())
@@ -2339,6 +2458,7 @@ pub(crate) fn apply_timed_negative_levels(
                     .rsplit_once('|')
                     .ok_or("Invalid lost spell slot identity")?;
                 *state
+                    .scene
                     .resources
                     .slots_spent
                     .entry(track.to_ascii_lowercase())
@@ -2347,18 +2467,19 @@ pub(crate) fn apply_timed_negative_levels(
                     .or_default() += 1;
                 if let Some(key) = &prepared {
                     *state
+                        .scene
                         .resources
                         .prepared_spent
                         .entry(key.clone())
                         .or_default() += 1;
                 }
-                state.necromancy.spell_loss_events.push(
+                state.divine.necromancy.spell_loss_events.push(
                     pcgen_core::necromancy::EnergyDrainSpellLoss {
                         source: source.into(),
                         target: target.into(),
                         level,
                         prepared_copy: prepared,
-                        seconds: state.encounter.seconds,
+                        seconds: state.scene.encounter.seconds,
                     },
                 );
                 Some(slot)
@@ -2368,16 +2489,15 @@ pub(crate) fn apply_timed_negative_levels(
         } else {
             None
         };
-        state
-            .necromancy
-            .timed_negative_levels
-            .push(pcgen_core::necromancy::TimedNegativeLevel {
+        state.divine.necromancy.timed_negative_levels.push(
+            pcgen_core::necromancy::TimedNegativeLevel {
                 slot_loss_after_refresh: false,
                 source: source.into(),
                 target: target.into(),
                 expires,
                 lost_slot,
-            });
+            },
+        );
     }
     if prepared_choices.next().is_some() {
         return Err(
@@ -2385,12 +2505,13 @@ pub(crate) fn apply_timed_negative_levels(
                 .into(),
         );
     }
-    if let Some(choices) = state.psionic_drain_choices.remove(target) {
+    if let Some(choices) = state.psionics.psionic_drain_choices.remove(target) {
         if !choices.resources.is_empty() {
             return Err("Unused psionic loss choices remain; submit only this drain event's required losses".into());
         }
     }
     let hp = state
+        .scene
         .health
         .get_mut(target)
         .ok_or("Target HP unavailable")?;
@@ -2404,18 +2525,21 @@ pub(crate) fn apply_timed_negative_levels(
         .ok_or("Energy-drain maximum HP overflow")?;
     let current_hp = hp.current;
     let actor = state
+        .scene
         .actors
         .get_mut(target)
         .ok_or("Register drain target")?;
     if actor.living() && current_hp < 0 {
         if !actor.unconscious {
             state
+                .divine
                 .necromancy
                 .timed_level_unconscious
                 .insert(target.into());
         }
         actor.unconscious = true;
         state
+            .scene
             .health
             .get_mut(target)
             .ok_or("Target HP unavailable")?
@@ -2429,6 +2553,7 @@ pub(crate) fn apply_timed_negative_levels(
     }
     if negative_levels(state, target) >= hd as i32 {
         let actor = state
+            .scene
             .actors
             .get_mut(target)
             .ok_or("Register drain target")?;
@@ -2441,7 +2566,12 @@ pub(crate) fn apply_timed_negative_levels(
 }
 pub(crate) fn recover_timed_level_unconscious(state: &mut ClassPlay, target: &str) {
     crate::dragon_aura::refresh(state);
-    if !state.necromancy.timed_level_unconscious.contains(target) {
+    if !state
+        .divine
+        .necromancy
+        .timed_level_unconscious
+        .contains(target)
+    {
         return;
     }
     if ["unconscious", "sleeping", "asleep"]
@@ -2450,28 +2580,46 @@ pub(crate) fn recover_timed_level_unconscious(state: &mut ClassPlay, target: &st
     {
         return;
     }
-    if state.health.get(target).is_some_and(|hp| hp.current >= 0) {
-        if let Some(actor) = state.actors.get_mut(target).filter(|actor| !actor.dead) {
+    if state
+        .scene
+        .health
+        .get(target)
+        .is_some_and(|hp| hp.current >= 0)
+    {
+        if let Some(actor) = state
+            .scene
+            .actors
+            .get_mut(target)
+            .filter(|actor| !actor.dead)
+        {
             actor.unconscious = false;
-            if let Some(hp) = state.health.get_mut(target) {
+            if let Some(hp) = state.scene.health.get_mut(target) {
                 hp.stable = true;
             }
-            state.necromancy.timed_level_unconscious.remove(target);
+            state
+                .divine
+                .necromancy
+                .timed_level_unconscious
+                .remove(target);
         }
     }
 }
 pub(crate) fn expire_timed_negative_levels(state: &mut ClassPlay, facts: &mut Vec<String>) {
     let mut restored = BTreeMap::<String, i64>::new();
-    state.necromancy.timed_negative_levels.retain(|level| {
-        if level.expires <= state.encounter.seconds {
-            *restored.entry(level.target.clone()).or_default() += 5;
-            false
-        } else {
-            true
-        }
-    });
+    state
+        .divine
+        .necromancy
+        .timed_negative_levels
+        .retain(|level| {
+            if level.expires <= state.scene.encounter.seconds {
+                *restored.entry(level.target.clone()).or_default() += 5;
+                false
+            } else {
+                true
+            }
+        });
     for (target, amount) in restored {
-        if let Some(hp) = state.health.get_mut(&target) {
+        if let Some(hp) = state.scene.health.get_mut(&target) {
             hp.current += amount;
             hp.maximum += amount;
         }
@@ -2488,6 +2636,7 @@ pub(crate) fn restore_negative_levels(
 ) -> Result<usize, String> {
     crate::dragon_aura::refresh(state);
     let actor = state
+        .scene
         .actors
         .get(target)
         .ok_or("Register restoration target")?;
@@ -2495,12 +2644,14 @@ pub(crate) fn restore_negative_levels(
         return Err("Restoration cannot resurrect a dead target".into());
     }
     let pending = state
+        .divine
         .necromancy
         .negative_levels
         .iter()
         .filter(|level| level.target == target)
         .count();
     let timed = state
+        .divine
         .necromancy
         .timed_negative_levels
         .iter()
@@ -2517,6 +2668,7 @@ pub(crate) fn restore_negative_levels(
         .checked_mul(5)
         .ok_or("Restoration HP overflow")?;
     let hp = state
+        .scene
         .health
         .get_mut(target)
         .ok_or("Initialize restoration target HP")?;
@@ -2529,14 +2681,16 @@ pub(crate) fn restore_negative_levels(
         .checked_add(restored)
         .ok_or("Restoration HP overflow")?;
     state
+        .divine
         .necromancy
         .negative_levels
         .retain(|level| level.target != target);
     state
+        .divine
         .necromancy
         .timed_negative_levels
         .retain(|level| level.target != target);
-    for loss in &mut state.psionic_level_losses {
+    for loss in &mut state.psionics.psionic_level_losses {
         if loss.target == target && loss.ended.is_none() {
             loss.ended = Some("Negative levels removed by Restoration".into());
         }
@@ -2587,6 +2741,7 @@ impl Engine {
             }
             let mut state = d.class_play.clone();
             state
+                .combat
                 .tactics
                 .drain_prepared_choices
                 .insert(target.into(), choices);
@@ -2594,6 +2749,7 @@ impl Engine {
         }
         let ledger = d
             .class_play
+            .combat
             .tactics
             .spelltheft_casters
             .get(target)
@@ -2616,6 +2772,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .combat
             .tactics
             .drain_prepared_choices
             .insert(target.into(), choices);
@@ -2649,6 +2806,7 @@ impl Engine {
     pub fn rebuking_command_capacity(&self, d: &CharacterDraft) -> Result<(u32, u32), String> {
         let used = d
             .class_play
+            .divine
             .necromancy
             .commands
             .values()
@@ -2669,15 +2827,20 @@ impl Engine {
 }
 
 fn require_undead_turning_focus(d: &CharacterDraft) -> Result<(), String> {
-    if d.class_play.turning_focus_events.is_empty() {
+    if d.class_play.divine.turning_focus_events.is_empty() {
         return Ok(());
     }
-    let event = d.class_play.turning_focus_events.last().filter(|event| {
-        event.presented
-            && event.seconds == d.class_play.encounter.seconds
-            && !event.symbol.trim().is_empty()
-            && !event.source.trim().is_empty()
-    });
+    let event = d
+        .class_play
+        .divine
+        .turning_focus_events
+        .last()
+        .filter(|event| {
+            event.presented
+                && event.seconds == d.class_play.scene.encounter.seconds
+                && !event.symbol.trim().is_empty()
+                && !event.source.trim().is_empty()
+        });
     if event.is_none() {
         return Err("Present an actual holy or unholy symbol for this current undead-turning attempt; record its current physical presentation and source first".into());
     }
@@ -2704,10 +2867,10 @@ impl Engine {
             require_turning_action(d)?;
         }
         let mut state = d.class_play.clone();
-        state.turning_focus_events.push(TurningFocusEvent {
+        state.divine.turning_focus_events.push(TurningFocusEvent {
             symbol: symbol.trim().into(),
             presented,
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             source: source.trim().into(),
         });
         finish(state,vec![format!("Divine symbol {symbol}: presented {presented} at current second. This records actual physical access and presentation as part of the upcoming action; no separate action, item ownership, turning use or effect granted. Source: {source}")])
@@ -2717,7 +2880,9 @@ impl Engine {
         before: &CharacterDraft,
         after: &CharacterDraft,
     ) -> Result<(), String> {
-        if before.class_play.turning_focus_events != after.class_play.turning_focus_events {
+        if before.class_play.divine.turning_focus_events
+            != after.class_play.divine.turning_focus_events
+        {
             return Err(
                 "Use actual divine-symbol presentation events rather than rewriting their history"
                     .into(),

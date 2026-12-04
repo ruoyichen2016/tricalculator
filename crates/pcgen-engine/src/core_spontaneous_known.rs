@@ -93,6 +93,7 @@ impl Engine {
             };
             if !milestone
                 || d.class_play
+                    .arcane
                     .core_spontaneous_acquisitions
                     .iter()
                     .any(|entry| {
@@ -113,6 +114,7 @@ impl Engine {
                 .ok_or("Replace an actually known spell on this same class track")?;
             let old = &d.spells[index];
             if d.class_play
+                .arcane
                 .core_spontaneous_acquisitions
                 .iter()
                 .any(|entry| {
@@ -138,14 +140,14 @@ impl Engine {
             times_memorized: 0,
             book: None,
         });
-        result.class_play.core_spontaneous_acquisitions.push(
+        result.class_play.arcane.core_spontaneous_acquisitions.push(
             pcgen_core::class_play::CoreSpontaneousAcquisition {
                 class_id: class.into(),
                 class_level: level,
                 spell: candidate.spell.clone(),
                 spell_level: candidate.level,
                 replaced,
-                seconds: d.class_play.encounter.seconds,
+                seconds: d.class_play.scene.encounter.seconds,
                 source: source.trim().into(),
                 charisma: Some(charisma),
                 known_limit: Some(u32::try_from(limit).map_err(|_| "Known quota overflow")?),
@@ -153,10 +155,11 @@ impl Engine {
             },
         );
         let character_level = result.total_level();
-        let index = u32::try_from(result.class_play.core_spontaneous_acquisitions.len() - 1)
+        let index = u32::try_from(result.class_play.arcane.core_spontaneous_acquisitions.len() - 1)
             .map_err(|_| "Acquisition index overflow")?;
         let record = result
             .class_play
+            .arcane
             .core_spontaneous_acquisitions
             .last()
             .ok_or("Acquisition disappeared")?
@@ -189,8 +192,8 @@ impl Engine {
         before: &CharacterDraft,
         after: &CharacterDraft,
     ) -> Result<(), String> {
-        if before.class_play.core_spontaneous_acquisitions
-            != after.class_play.core_spontaneous_acquisitions
+        if before.class_play.arcane.core_spontaneous_acquisitions
+            != after.class_play.arcane.core_spontaneous_acquisitions
         {
             return Err("Use actual core spontaneous spell acquisition; ordinary editing cannot reopen spent exchanges or rewrite their source history".into());
         }

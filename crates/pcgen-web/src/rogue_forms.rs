@@ -42,7 +42,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     );
     out.push_str("<label>Actual Heal d20 by patient ID (JSON; required only for care)<textarea name=recovery_care_rolls>{}</textarea></label><p>Successful DC 15 care doubles complete-bed-rest recovery. Each patient has its own check; failed care retains ordinary recovery. The healer cannot be a patient. This path advances one day for the whole group.</p>");
     out.push_str("<button>Complete one recovery day</button></form>");
-    for day in &d.class_play.ability_recovery_days {
+    for day in &d.class_play.scene.ability_recovery_days {
         out.push_str(&format!(
             "<p>{}: seconds {}–{}, complete bed rest {}, restored {:?}, care {:?}.</p>",
             escape(&day.target),
@@ -54,9 +54,11 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         ));
     }
     out.push_str("</details>");
-    if !d.class_play.traps.is_empty() || !d.class_play.trap_weapon_attacks.is_empty() {
+    if !d.class_play.martial_stealth.traps.is_empty()
+        || !d.class_play.martial_stealth.trap_weapon_attacks.is_empty()
+    {
         out.push_str("<details><summary>Mechanical trap weapon attack</summary><p>Record the actual enabled mechanical trap and its registered scene-object launcher. Supply current AC after all other situational effects, excluding Trap Sense. This resolves the attack; use its event ID for native incoming-weapon damage if it hits.</p>");
-        for (event, attack) in &d.class_play.trap_weapon_attacks {
+        for (event, attack) in &d.class_play.martial_stealth.trap_weapon_attacks {
             out.push_str(&format!(
                 "<p>{}: trap {}, attack {} vs AC {} (Trap Sense dodge +{}), hit {}; second {}.</p>",
                 escape(event),
@@ -193,6 +195,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
 
     for (key, r) in d
         .class_play
+        .martial_stealth
         .slippery_mind
         .iter()
         .filter(|(_, r)| !r.resolved)
@@ -241,7 +244,7 @@ fn render_traps(out: &mut String, id: &str, d: &CharacterDraft) {
     checked(out, "Magical", "magical", false);
     checked(out, "Can be disarmed", "disarmable", true);
     out.push_str("<button>Register trap</button></form>");
-    for (key, t) in &d.class_play.traps {
+    for (key, t) in &d.class_play.martial_stealth.traps {
         begin(out, id, d.class_play.revision, "trap_skill");
         out.push_str(&format!("<p>{}: discovered {}; disabled {}; bypass {}; triggered {}</p><input type=hidden name=trap value=\"{}\">",escape(key),t.discovered,t.disabled,t.party_can_bypass,t.triggered,escape(key)));
         out.push_str("<select name=trap_action><option>search</option><option>disable</option><option>bypass</option></select>");

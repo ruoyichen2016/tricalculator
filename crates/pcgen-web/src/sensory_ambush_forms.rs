@@ -26,7 +26,10 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     if ["Rogue", "Spellthief", "Ninja", "Scout"]
         .iter()
         .all(|class| d.level_in_class(class) == 0)
-        && d.class_play.sensory_ambush_effects.is_empty()
+        && d.class_play
+            .martial_stealth
+            .sensory_ambush_effects
+            .is_empty()
     {
         return;
     }
@@ -56,7 +59,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     checked(out,"Self's current position has sourced ambient bright light if native light does not establish it","ambient_bright_self",false);
     checked(out,"The target's current position has sourced ambient bright light if native light does not establish it","ambient_bright_target",false);
     out.push_str("<p>Both actual positions must be brightly illuminated. Light and Daylight use their live source positions and bright radii. Darkvision and low-light vision do not make the area bright. Refresh the declaration after time, positions or light sources change. Unresolved magical-darkness overlap is not overridden by ambient evidence.</p><button>Declare Dazzling Strike</button></form>");
-    if let Some(pending) = &d.class_play.dazzling_strike_attack {
+    if let Some(pending) = &d.class_play.martial_stealth.dazzling_strike_attack {
         out.push_str(&format!("<p>Dazzling Strike pending against {}, paying {} {:?} dice; {} rounds on a qualified hit. {}</p>",escape(&pending.target),pending.dice_forgone,pending.precision,pending.dice_forgone,escape(&pending.source)));
         begin(out, id, d.class_play.revision, "dazzling_strike_clear");
         out.push_str("<button>Clear unused Dazzling Strike</button></form>");
@@ -85,7 +88,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         "text",
     );
     out.push_str("<p>Requires Improved Unarmed Strike and an actual unarmed strike setup. Sacrifice one die; Fortitude DC is 10 + half the selected actual class level + Strength modifier. The magazine does not settle which class to use for a multiclass character. The die is paid on either save result; failure prevents hearing for one minute.</p><button>Declare Ring the Ear</button></form>");
-    if let Some(pending) = &d.class_play.ring_the_ear_attack {
+    if let Some(pending) = &d.class_play.martial_stealth.ring_the_ear_attack {
         out.push_str(&format!(
             "<p>Ring the Ear pending against {}, paying one {:?} die; DC class {}. {}</p>",
             escape(&pending.target),
@@ -96,9 +99,9 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         begin(out, id, d.class_play.revision, "ring_the_ear_clear");
         out.push_str("<button>Clear unused Ring the Ear</button></form>");
     }
-    for effect in &d.class_play.sensory_ambush_effects {
-        let active = effect.started <= d.class_play.encounter.seconds
-            && effect.expires > d.class_play.encounter.seconds
+    for effect in &d.class_play.martial_stealth.sensory_ambush_effects {
+        let active = effect.started <= d.class_play.scene.encounter.seconds
+            && effect.expires > d.class_play.scene.encounter.seconds
             && effect.ended.is_none()
             && effect.save.as_ref().is_none_or(|save| !save.passed);
         out.push_str(&format!(

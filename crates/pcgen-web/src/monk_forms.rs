@@ -32,6 +32,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
             out.push_str(&format!(
                 "<option value={key}{}>{label}</option>",
                 if d.class_play
+                    .combat
                     .land_movement
                     .as_ref()
                     .is_some_and(|context| context.load == load)
@@ -177,10 +178,11 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
     }
     if d.level_in_class("Monk") >= 19 {
         out.push_str("<details><summary>Scene planes</summary>");
-        for target in d.class_play.actors.keys() {
+        for target in d.class_play.scene.actors.keys() {
             begin(out, id, d.class_play.revision, "actor_plane");
             let plane = d
                 .class_play
+                .scene
                 .actor_planes
                 .get(target)
                 .copied()
@@ -193,6 +195,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
         out.push_str("</details>");
         let spent = d
             .class_play
+            .scene
             .resources
             .daily
             .get("monk_empty_body_rounds")
@@ -200,7 +203,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
             .unwrap_or(0);
         let remaining = d.level_in_class("Monk").saturating_sub(spent);
         out.push_str(&format!("<details><summary>Empty Body</summary><p>{remaining} unreserved rounds remain today.</p>"));
-        if let Some(effect) = &d.class_play.empty_body {
+        if let Some(effect) = &d.class_play.martial_stealth.empty_body {
             out.push_str(&format!(
                 "<p>Current use began at {} and expires at encounter second {}.</p>",
                 effect.started, effect.expires
@@ -254,8 +257,9 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
     }
     if let Some(until) = d
         .class_play
+        .martial_stealth
         .dimension_door_actions_until
-        .filter(|until| *until > d.class_play.encounter.seconds)
+        .filter(|until| *until > d.class_play.scene.encounter.seconds)
     {
         out.push_str(&format!("<p>Dimension Door action restriction lasts until encounter second {until} in the current six-second turn model.</p>"));
     }
@@ -309,6 +313,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
         checked(out, "No suitable space within 1,000 feet", "no_far", false);
         for target in d
             .class_play
+            .scene
             .actors
             .keys()
             .filter(|id| id.as_str() != "self")
@@ -351,7 +356,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
         return;
     }
     out.push_str("<details><summary>Quivering Palm</summary>");
-    if let Some(target) = &d.class_play.pending_quivering_palm {
+    if let Some(target) = &d.class_play.martial_stealth.pending_quivering_palm {
         out.push_str(&format!("<p>Declared victim: {}. Resolve the announced attack, then record its result here. This form does not apply attack damage.</p>",escape(target)));
         begin(out, id, d.class_play.revision, "palm_blow");
         checked(
@@ -367,8 +372,8 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
         input(out, "Victim ID", "target", "", "text");
         out.push_str("<button>Declare before attack and spend weekly use</button></form>");
     }
-    for (target, until) in &d.class_play.quivering_palms {
-        if *until <= d.class_play.encounter.seconds {
+    for (target, until) in &d.class_play.martial_stealth.quivering_palms {
+        if *until <= d.class_play.scene.encounter.seconds {
             continue;
         }
         out.push_str(&format!(
@@ -396,7 +401,7 @@ pub(super) fn execute(
         "monk_load" => {
             let load = serde_json::from_value(serde_json::Value::String(value(f, "load")?.into()))
                 .map_err(|_| "Invalid load category")?;
-            let mut context = d.class_play.land_movement.clone().unwrap_or(
+            let mut context = d.class_play.combat.land_movement.clone().unwrap_or(
                 pcgen_core::movement::LandMovementContext {
                     load,
                     standard_reduced_speed: None,
@@ -476,6 +481,7 @@ pub(super) fn execute(
                     .unwrap_or("");
                 let weapon = if equipment.is_empty() {
                     d.class_play
+                        .combat
                         .combat_state
                         .weapon
                         .clone()
@@ -569,6 +575,7 @@ pub(super) fn execute(
             let mut passengers = BTreeMap::new();
             for target in d
                 .class_play
+                .scene
                 .actors
                 .keys()
                 .filter(|id| id.as_str() != "self")

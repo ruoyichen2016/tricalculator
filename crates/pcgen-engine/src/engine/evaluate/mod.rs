@@ -444,7 +444,9 @@ impl Engine {
                 selected.then(|| (entity.id.as_string(), pending.clone()))
             })
             .collect();
-        if draft.level_in_class("Swashbuckler") >= 2 && draft.class_play.land_movement.is_none() {
+        if draft.level_in_class("Swashbuckler") >= 2
+            && draft.class_play.combat.land_movement.is_none()
+        {
             rule_gaps.insert(
                 "Swashbuckler equipment eligibility".into(),
                 "Record current armor/load movement facts before native Grace and other equipment-dependent Swashbuckler features apply".into(),
@@ -550,7 +552,7 @@ fn compute_initiative(
 
 fn collect_active_states(draft: &CharacterDraft) -> Vec<String> {
     let mut states = draft.active_states.clone();
-    if draft.class_play.encounter.rage.is_some() {
+    if draft.class_play.scene.encounter.rage.is_some() {
         states.push("Raging".into());
     }
     if crate::divine_mind::fatigue_severity(draft, "self") == 2 {

@@ -1,7 +1,7 @@
 //! Complete Psionic pp.9–12: native Divine Mind patron qualification.
 use crate::{CharacterDraft, Engine};
 pub(crate) fn active(d: &CharacterDraft) -> bool {
-    d.level_in_class("Divine Mind") > 0 && d.class_play.divine_mind_fall.is_none()
+    d.level_in_class("Divine Mind") > 0 && d.class_play.psionics.divine_mind_fall.is_none()
 }
 pub(crate) fn mental_power_pp_modifier(d: &CharacterDraft) -> i32 {
     i32::from(mantle_granted(d, "Mental Power"))
@@ -20,6 +20,7 @@ pub(crate) fn focused_mantle_element(
 ) -> Option<pcgen_core::magic::MantleElement> {
     if elements_mantle_acquired(d) && crate::psionic_focus::focused(&d.class_play) {
         d.class_play
+            .psionics
             .psionic_focus
             .as_ref()
             .and_then(|focus| focus.element)
@@ -41,11 +42,12 @@ pub(crate) fn add_energy_mantle_resistance(
     }
     for effect in d
         .class_play
+        .psionics
         .energy_mantle_resistance
         .iter()
         .filter(|effect| {
-            effect.started <= d.class_play.encounter.seconds
-                && effect.expires > d.class_play.encounter.seconds
+            effect.started <= d.class_play.scene.encounter.seconds
+                && effect.expires > d.class_play.scene.encounter.seconds
                 && effect.acquisition.as_ref().map_or_else(
                     || active(d),
                     |source| {
@@ -84,19 +86,25 @@ pub(crate) fn freedom_mantle_focus_bonus(d: &CharacterDraft) -> Result<i32, Stri
 }
 pub(crate) fn force_attack_available(d: &CharacterDraft, actor: &str) -> bool {
     active(d)
-        && d.class_play.divine_mind_aura_suppression.is_none()
+        && d.class_play.psionics.divine_mind_aura_suppression.is_none()
         && d.class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
             .is_some_and(|ledger| {
-                d.class_play.divine_mind_force_grants.iter().any(|grant| {
-                    grant.turn == ledger.turn && grant.recipients.get(actor) == Some(&None)
-                })
+                d.class_play
+                    .psionics
+                    .divine_mind_force_grants
+                    .iter()
+                    .any(|grant| {
+                        grant.turn == ledger.turn && grant.recipients.get(actor) == Some(&None)
+                    })
             })
 }
 pub(crate) fn consume_force_attack(state: &mut pcgen_core::class_play::ClassPlay, actor: &str) {
     let Some(turn) = state
+        .combat
         .tactics
         .reactive_actions
         .as_ref()
@@ -104,11 +112,11 @@ pub(crate) fn consume_force_attack(state: &mut pcgen_core::class_play::ClassPlay
     else {
         return;
     };
-    for grant in &mut state.divine_mind_force_grants {
+    for grant in &mut state.psionics.divine_mind_force_grants {
         if grant.turn == turn {
             if let Some(used) = grant.recipients.get_mut(actor) {
                 if used.is_none() {
-                    *used = Some(state.encounter.seconds);
+                    *used = Some(state.scene.encounter.seconds);
                 }
             }
         }
@@ -249,8 +257,9 @@ pub(crate) fn interrupt_aura_meditation(
     state: &mut pcgen_core::class_play::ClassPlay,
     source: &str,
 ) {
-    let now = state.encounter.seconds;
+    let now = state.scene.encounter.seconds;
     if let Some(session) = state
+        .psionics
         .divine_mind_aura_meditations
         .last_mut()
         .filter(|session| session.completed.is_none() && session.interrupted.is_none())
@@ -260,6 +269,7 @@ pub(crate) fn interrupt_aura_meditation(
 }
 pub(crate) fn refresh_aura_meditation(state: &mut pcgen_core::class_play::ClassPlay) {
     if state
+        .psionics
         .divine_mind_aura_meditations
         .last()
         .is_none_or(|session| session.completed.is_some() || session.interrupted.is_some())
@@ -267,10 +277,11 @@ pub(crate) fn refresh_aura_meditation(state: &mut pcgen_core::class_play::ClassP
         return;
     }
     if state
+        .scene
         .actors
         .get("self")
         .is_none_or(|actor| actor.dead || actor.unconscious)
-        || state.encounter.rage.is_some()
+        || state.scene.encounter.rage.is_some()
         || [
             "unconscious",
             "sleeping",
@@ -384,9 +395,10 @@ pub(crate) fn basic_aura_bonus(
     let level = d.level_in_class("Divine Mind");
     if !active(d)
         || !aura_known(d, aura)
-        || d.class_play.divine_mind_aura_suppression.is_some()
+        || d.class_play.psionics.divine_mind_aura_suppression.is_some()
         || !d
             .class_play
+            .psionics
             .divine_mind_auras
             .as_ref()
             .is_some_and(|state| state.active.contains(&aura))
@@ -401,6 +413,7 @@ pub(crate) fn basic_aura_bonus(
         1
     };
     if d.class_play
+        .psionics
         .divine_mind_auras
         .as_ref()
         .is_some_and(|state| {
@@ -421,10 +434,10 @@ pub(crate) fn basic_aura_bonus(
     if compatible(&d.alignment, &patron.deity_alignment) != Ok(true) {
         return 0;
     }
-    let Some(origin) = d.class_play.actors.get("self") else {
+    let Some(origin) = d.class_play.scene.actors.get("self") else {
         return 0;
     };
-    let Some(recipient) = d.class_play.actors.get(target) else {
+    let Some(recipient) = d.class_play.scene.actors.get(target) else {
         return 0;
     };
     let radius = (5 + 5 * ((level.min(20) - 1) / 2)).min(50);
@@ -519,7 +532,7 @@ pub(crate) fn wounded_weapon_bonus(
     {
         return Ok(0);
     }
-    let hp = d.class_play.health.get(target).ok_or(
+    let hp = d.class_play.scene.health.get(target).ok_or(
         "Record the target's actual current/maximum HP to determine wounded-foe aura eligibility",
     )?;
     Ok(i32::from(hp.current < hp.maximum))
@@ -532,7 +545,7 @@ pub(crate) fn weapon_energy(
     if value == 0 {
         return Ok(None);
     }
-    let energy=d.class_play.divine_mind_auras.as_ref().and_then(|state|state.energy)
+    let energy=d.class_play.psionics.divine_mind_auras.as_ref().and_then(|state|state.energy)
         .filter(|energy|matches!(energy,pcgen_core::magic::Energy::Cold|pcgen_core::magic::Energy::Electricity|pcgen_core::magic::Energy::Fire))
         .ok_or("Select this Energy aura activation's cold, electricity or fire type before resolving weapon damage")?;
     Ok(Some((energy, i64::from(value))))
@@ -540,13 +553,14 @@ pub(crate) fn weapon_energy(
 pub(crate) fn justice_attack_bonus(d: &CharacterDraft, attacker: &str, target: &str) -> i32 {
     if !d
         .class_play
+        .scene
         .actors
         .get(target)
         .is_some_and(|actor| !actor.allied && !actor.dead)
-        || !d.class_play.justice_attacks.iter().any(|event| {
+        || !d.class_play.psionics.justice_attacks.iter().any(|event| {
             event.attacker == target
                 && event.target_was_ally
-                && event.seconds <= d.class_play.encounter.seconds
+                && event.seconds <= d.class_play.scene.encounter.seconds
         })
     {
         return 0;
@@ -602,7 +616,7 @@ pub(crate) fn alignment_save_delta(
     let alignment = if source_actor == "self" {
         d.alignment.as_str()
     } else {
-        let record=d.class_play.divine_mind_source_alignments.get(source_actor).ok_or("Law/Chaos aura saves require the actual source creature's sourced alignment, not the spell descriptor")?;
+        let record=d.class_play.psionics.divine_mind_source_alignments.get(source_actor).ok_or("Law/Chaos aura saves require the actual source creature's sourced alignment, not the spell descriptor")?;
         if record.source.trim().is_empty() {
             return Err("Source alignment lacks evidence".into());
         }
@@ -613,9 +627,10 @@ pub(crate) fn alignment_save_delta(
     if amount == 0 {
         return Ok(0);
     }
-    let baseline=d.class_play.divine_mind_resistance_baselines.get(target).ok_or("Record the recipient's included resistance save components excluding the conditional Law/Chaos aura")?;
+    let baseline=d.class_play.psionics.divine_mind_resistance_baselines.get(target).ok_or("Record the recipient's included resistance save components excluding the conditional Law/Chaos aura")?;
     let saves = d
         .class_play
+        .scene
         .defenses
         .get(target)
         .ok_or("Register recipient saving throws")?;
@@ -761,7 +776,12 @@ pub(crate) fn basic_aura_self_bonuses(
 pub(crate) fn time_reflex_delta(d: &CharacterDraft, target: &str) -> Result<i32, String> {
     let current =
         i32::from(basic_aura_bonus(d, target, pcgen_core::magic::DivineMindAura::Time) > 0);
-    if let Some(baseline) = d.class_play.divine_mind_time_save_baselines.get(target) {
+    if let Some(baseline) = d
+        .class_play
+        .psionics
+        .divine_mind_time_save_baselines
+        .get(target)
+    {
         if !(0..=1).contains(&baseline.included) || baseline.source.trim().is_empty() {
             return Err("Registered Time-aura save provenance is invalid; record the actual complete total again".into());
         }
@@ -828,6 +848,7 @@ impl Engine {
         };
         if !d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -851,6 +872,7 @@ impl Engine {
         let amount = if class_level >= 10 { 10 } else { 5 };
         let expires = d
             .class_play
+            .scene
             .encounter
             .seconds
             .checked_add(
@@ -862,8 +884,9 @@ impl Engine {
             .ok_or("Duration overflow")?;
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_standard_action(&mut state)?;
-        state.psionic_focus = None;
+        state.psionics.psionic_focus = None;
         state
+            .psionics
             .energy_mantle_resistance
             .push(pcgen_core::magic::EnergyMantleResistance {
                 acquisition: Some(pcgen_core::magic::EnergyMantleSource {
@@ -874,7 +897,7 @@ impl Engine {
                 }),
                 energy,
                 amount,
-                started: state.encounter.seconds,
+                started: state.scene.encounter.seconds,
                 expires,
                 source: source.trim().into(),
             });
@@ -1270,6 +1293,7 @@ impl Engine {
         }
         let turn = d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -1278,6 +1302,7 @@ impl Engine {
             .turn;
         let recipients = d
             .class_play
+            .scene
             .actors
             .keys()
             .filter(|actor| {
@@ -1287,12 +1312,13 @@ impl Engine {
             .collect();
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_move_action(&mut state)?;
-        state.psionic_focus = None;
+        state.psionics.psionic_focus = None;
         state
+            .psionics
             .divine_mind_force_grants
             .push(pcgen_core::magic::DivineMindForceGrant {
                 turn,
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 source: source.trim().into(),
                 recipients,
             });
@@ -1318,6 +1344,7 @@ impl Engine {
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Register the healing recipient")?;
@@ -1339,10 +1366,11 @@ impl Engine {
         }
         let activation = d
             .class_play
+            .psionics
             .divine_mind_auras
             .as_ref()
             .ok_or("No aura activation")?;
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         if started < activation.seconds || started > now {
             return Err("The continuous healing interval must begin within the current aura activation and not in the future".into());
         }
@@ -1361,12 +1389,17 @@ impl Engine {
             return Err("No full healing interval has elapsed".into());
         }
         let through = started + points * interval;
-        if d.class_play.divine_mind_aura_healing.iter().any(|record| {
-            record.target == target
-                && record.aura == aura
-                && started < record.through
-                && record.started < through
-        }) {
+        if d.class_play
+            .psionics
+            .divine_mind_aura_healing
+            .iter()
+            .any(|record| {
+                record.target == target
+                    && record.aura == aura
+                    && started < record.through
+                    && record.started < through
+            })
+        {
             return Err(
                 "This recipient's aura-healing interval overlaps a previously settled interval"
                     .into(),
@@ -1382,6 +1415,7 @@ impl Engine {
             &mut facts,
         )?;
         state
+            .psionics
             .divine_mind_aura_healing
             .push(pcgen_core::magic::DivineMindAuraHealing {
                 target: target.into(),
@@ -1417,19 +1451,22 @@ impl Engine {
         }
         let aura = d
             .class_play
+            .psionics
             .divine_mind_auras
             .as_ref()
             .ok_or("No aura activation")?;
-        if aura.seconds != d.class_play.encounter.seconds || aura.energy.is_some() {
+        if aura.seconds != d.class_play.scene.encounter.seconds || aura.energy.is_some() {
             return Err("Choose energy once at this aura's activation second; changing energy requires a new legal aura activation".into());
         }
         let mut state = d.class_play.clone();
         state
+            .psionics
             .divine_mind_auras
             .as_mut()
             .ok_or("Aura disappeared")?
             .energy = Some(energy);
         state
+            .psionics
             .divine_mind_auras
             .as_mut()
             .ok_or("Aura disappeared")?
@@ -1449,17 +1486,17 @@ impl Engine {
             || source.trim().is_empty()
             || source.len() > 4000
             || actor == "self"
-            || !d.class_play.actors.contains_key(actor)
+            || !d.class_play.scene.actors.contains_key(actor)
         {
             return Err("Record an actual registered source creature's alignment and evidence; self uses the character alignment".into());
         }
         let mut state = d.class_play.clone();
-        state.divine_mind_source_alignments.insert(
+        state.psionics.divine_mind_source_alignments.insert(
             actor.into(),
             pcgen_core::magic::DivineMindSourceAlignment {
                 alignment: alignment.trim().into(),
                 source: source.trim().into(),
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
             },
         );
         crate::feature_resolution::finish(state,true,vec![format!("Actual source creature {actor} alignment {alignment} recorded for conditional saves. No alignment or spell descriptor changed. Source: {source}")])
@@ -1481,11 +1518,12 @@ impl Engine {
         }
         let saves = d
             .class_play
+            .scene
             .defenses
             .get(target)
             .ok_or("Register recipient complete saves first")?;
         let mut state = d.class_play.clone();
-        state.divine_mind_resistance_baselines.insert(
+        state.psionics.divine_mind_resistance_baselines.insert(
             target.into(),
             pcgen_core::magic::DivineMindResistanceBaseline {
                 included,
@@ -1539,12 +1577,12 @@ impl Engine {
             || !(0..=500).contains(&included)
             || source.trim().is_empty()
             || source.len() > 4000
-            || !d.class_play.defenses.contains_key("self")
+            || !d.class_play.scene.defenses.contains_key("self")
         {
             return Err("Record the single same-named Divine Grace contribution already included in all three registered self save totals, with actual source evidence".into());
         }
         let mut state = d.class_play.clone();
-        state.divine_mind_grace_baseline = Some((included, source.trim().into()));
+        state.psionics.divine_mind_grace_baseline = Some((included, source.trim().into()));
         crate::feature_resolution::finish(state,true,vec![format!("Complete registered self saves include Divine Grace +{included} once across its class grants. Current eligibility replaces that amount; update this provenance whenever the entered save totals change. Source: {source}")])
     }
     pub fn record_divine_mind_fall(
@@ -1557,13 +1595,13 @@ impl Engine {
             || !actual_gross_violation
             || source.trim().is_empty()
             || source.len() > 4000
-            || d.class_play.divine_mind_fall.is_some()
+            || d.class_play.psionics.divine_mind_fall.is_some()
         {
             return Err("Record an actual gross violation of the Divine Mind deity's ethics and bounded source evidence".into());
         }
         let mut state = d.class_play.clone();
-        state.divine_mind_fall = Some(pcgen_core::magic::DivineMindFall {
-            seconds: state.encounter.seconds,
+        state.psionics.divine_mind_fall = Some(pcgen_core::magic::DivineMindFall {
+            seconds: state.scene.encounter.seconds,
             source: source.trim().into(),
         });
         interrupt_aura_meditation(&mut state, "Gross violation removed Divine Mind abilities");
@@ -1593,14 +1631,16 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         let fall = state
+            .psionics
             .divine_mind_fall
             .take()
             .ok_or("No recorded Divine Mind violation awaits atonement")?;
         state
+            .psionics
             .divine_mind_atonements
             .push(pcgen_core::magic::DivineMindAtonement {
                 fall,
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 source: source.trim().into(),
             });
         crate::feature_resolution::finish(state,true,vec!["Appropriate Divine Mind atonement recorded; eligibility restored. This does not cast Atonement, refund spent resources or complete an interrupted meditation.".into()])
@@ -1618,17 +1658,17 @@ impl Engine {
             || !(0..=1).contains(&included)
             || source.trim().is_empty()
             || source.len() > 4000
-            || !d.class_play.actors.contains_key(target)
-            || !d.class_play.defenses.contains_key(target)
+            || !d.class_play.scene.actors.contains_key(target)
+            || !d.class_play.scene.defenses.contains_key(target)
         {
             return Err("Record an actual registered recipient/save total, its included Time-aura Reflex contribution (0 or 1) and source".into());
         }
         let mut state = d.class_play.clone();
-        state.divine_mind_time_save_baselines.insert(
+        state.psionics.divine_mind_time_save_baselines.insert(
             target.into(),
             pcgen_core::magic::DivineMindTimeSaveBaseline {
                 included,
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 source: source.trim().into(),
             },
         );
@@ -1664,23 +1704,33 @@ impl Engine {
             ]
             .iter()
             .any(|value| *value > 100)
-            || d.class_play.divine_mind_ally_attacks.contains_key(&r.event)
             || d.class_play
+                .psionics
+                .divine_mind_ally_attacks
+                .contains_key(&r.event)
+            || d.class_play
+                .combat
                 .tactics
                 .incoming_weapon_hits
                 .contains_key(&r.event)
-            || d.class_play.tactics.deflected_attacks.contains(&r.event)
+            || d.class_play
+                .combat
+                .tactics
+                .deflected_attacks
+                .contains(&r.event)
             || r.attacker == r.target
         {
             return Err("Record one unique actual weapon attack with bounded complete totals, actual morale provenance, confirmed critical multiplier and source evidence".into());
         }
         let attacker = d
             .class_play
+            .scene
             .actors
             .get(&r.attacker)
             .ok_or("Register the actual attacker")?;
         let target = d
             .class_play
+            .scene
             .actors
             .get(&r.target)
             .ok_or("Register the actual defender")?;
@@ -1752,7 +1802,7 @@ impl Engine {
         } else {
             crate::combat::note_confusion_attack(d, &mut state, &r.attacker, &r.target);
         }
-        state.divine_mind_ally_attacks.insert(
+        state.psionics.divine_mind_ally_attacks.insert(
             r.event.clone(),
             pcgen_core::magic::DivineMindAllyWeaponOutcome {
                 energy,
@@ -1761,7 +1811,7 @@ impl Engine {
                 event: r.event.clone(),
                 attacker: r.attacker.clone(),
                 target: r.target.clone(),
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 die: r.die,
                 attack_total,
                 armor_class: ac,
@@ -1787,6 +1837,7 @@ impl Engine {
             || r.event.trim().is_empty()
             || r.event.len() > 200
             || d.class_play
+                .psionics
                 .divine_mind_perception_checks
                 .contains_key(&r.event)
             || r.source.trim().is_empty()
@@ -1804,6 +1855,7 @@ impl Engine {
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get(&r.actor)
             .ok_or("Register the actual checking ally")?;
@@ -1836,14 +1888,14 @@ impl Engine {
             r.dc.map(|dc| total >= dc)
         };
         let mut state = d.class_play.clone();
-        state.divine_mind_perception_checks.insert(
+        state.psionics.divine_mind_perception_checks.insert(
             r.event.clone(),
             pcgen_core::magic::DivineMindPerceptionOutcome {
                 time_bonus,
                 included_time_bonus: r.included_time_bonus,
                 actor: r.actor.clone(),
                 kind: r.kind,
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 die: r.die,
                 supplied_modifier: r.modifier,
                 included_morale: r.included_morale,
@@ -1894,6 +1946,7 @@ impl Engine {
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get(&r.actor)
             .ok_or("Register the actual checking creature")?;
@@ -1925,7 +1978,11 @@ impl Engine {
             r.question.trim().to_ascii_lowercase(),
         ))
         .map_err(|error| error.to_string())?;
-        if d.class_play.divine_mind_knowledge_checks.contains_key(&key) {
+        if d.class_play
+            .psionics
+            .divine_mind_knowledge_checks
+            .contains_key(&key)
+        {
             return Err("This creature already checked this lore question in this field; thinking again does not permit a retry".into());
         }
         let ranks = if r.actor == "self" {
@@ -1980,7 +2037,7 @@ impl Engine {
             }
             crate::monk_actions::require_action_available(d)?;
             crate::spellthief::require_supernatural_use(d, "self")?;
-            check_context.class_play.psionic_focus = None;
+            check_context.class_play.psionics.psionic_focus = None;
             5
         } else {
             0
@@ -2011,7 +2068,7 @@ impl Engine {
             .ok_or("Knowledge check bonus overflow")?;
         let passed = total >= i64::from(r.dc);
         let mut state = check_context.class_play;
-        state.divine_mind_knowledge_checks.insert(
+        state.psionics.divine_mind_knowledge_checks.insert(
             key,
             pcgen_core::magic::DivineMindKnowledgeOutcome {
                 mantle_sources,
@@ -2020,7 +2077,7 @@ impl Engine {
                 question: r.question.trim().into(),
                 actor: r.actor.clone(),
                 skill: skill.name.clone(),
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 ranks,
                 die: r.die,
                 dc: r.dc,
@@ -2075,9 +2132,15 @@ impl Engine {
         {
             return Err("Require an actual native Deception aura, two opposed d20s and sourced feint circumstances".into());
         }
-        let origin = d.class_play.actors.get("self").ok_or("Register self")?;
+        let origin = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let victim = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Register feint target")?;
@@ -2097,6 +2160,7 @@ impl Engine {
         }
         let combat = d
             .class_play
+            .scene
             .encounter
             .combat
             .get(target)
@@ -2148,7 +2212,7 @@ impl Engine {
             }
             crate::spellthief::require_supernatural_use(d, "self")?;
             crate::reactive_actions::spend_move_action(&mut state)?;
-            state.psionic_focus = None;
+            state.psionics.psionic_focus = None;
         } else {
             match action {
                 "swift" => crate::reactive_actions::spend_swift(&mut state)?,
@@ -2186,7 +2250,10 @@ impl Engine {
         if !r.actual_context
             || r.event.trim().is_empty()
             || r.event.len() > 200
-            || d.class_play.physical_power_checks.contains_key(&r.event)
+            || d.class_play
+                .psionics
+                .physical_power_checks
+                .contains_key(&r.event)
             || r.source.trim().is_empty()
             || r.source.len() > 4000
             || !(1..=20).contains(&r.die)
@@ -2208,11 +2275,13 @@ impl Engine {
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get(&r.actor)
             .ok_or("Register the checking creature")?;
         let opponent = d
             .class_play
+            .scene
             .actors
             .get(&r.opponent)
             .ok_or("Register the opponent")?;
@@ -2231,17 +2300,24 @@ impl Engine {
             crate::monk_actions::require_action_available(d)?;
             crate::monk_actions::require_same_plane(&d.class_play, &r.actor, &r.opponent)?;
             if crate::spirit_form::incorporeal(&d.class_play, "self")
-                || !d.class_play.encounter.conditions.iter().any(|condition| {
-                    condition.target == r.actor
-                        && condition.source == r.opponent
-                        && condition.name == "pinned"
-                        && condition.remaining_seconds != Some(0)
-                })
+                || !d
+                    .class_play
+                    .scene
+                    .encounter
+                    .conditions
+                    .iter()
+                    .any(|condition| {
+                        condition.target == r.actor
+                            && condition.source == r.opponent
+                            && condition.name == "pinned"
+                            && condition.remaining_seconds != Some(0)
+                    })
             {
                 return Err("Require an actual active pin whose condition source is the registered opposing creature ID on the same plane".into());
             }
             if !d
                 .class_play
+                .combat
                 .tactics
                 .reactive_actions
                 .as_ref()
@@ -2326,7 +2402,7 @@ impl Engine {
             crate::reactive_actions::spend_standard_action(&mut state)?;
             if passed {
                 // Breaking a pin does not escape the grapple or release other pins.
-                for condition in &mut state.encounter.conditions {
+                for condition in &mut state.scene.encounter.conditions {
                     if condition.target == r.actor
                         && condition.source == r.opponent
                         && condition.name == "pinned"
@@ -2340,9 +2416,9 @@ impl Engine {
             }
         }
         if r.spend_freedom_focus {
-            state.psionic_focus = None;
+            state.psionics.psionic_focus = None;
         }
-        state.physical_power_checks.insert(
+        state.psionics.physical_power_checks.insert(
             r.event.clone(),
             pcgen_core::magic::PhysicalPowerCheckOutcome {
                 freedom_source,
@@ -2350,7 +2426,7 @@ impl Engine {
                 freedom_mantle,
                 freedom,
                 request: r.clone(),
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 aura,
                 total,
                 opposed,
@@ -2374,6 +2450,7 @@ impl Engine {
         }
         let recipient = d
             .class_play
+            .scene
             .actors
             .get(actor)
             .ok_or("Register the actual mindlink participant")?;
@@ -2398,7 +2475,10 @@ impl Engine {
         if !actual_exchange
             || event.trim().is_empty()
             || event.len() > 200
-            || d.class_play.aura_mindlink_exchanges.contains_key(event)
+            || d.class_play
+                .psionics
+                .aura_mindlink_exchanges
+                .contains_key(event)
             || sender == recipient
             || message.trim().is_empty()
             || message.len() > 4000
@@ -2414,6 +2494,7 @@ impl Engine {
         }
         for actor in [sender, recipient] {
             if d.class_play
+                .scene
                 .actors
                 .get(actor)
                 .is_none_or(|actor| actor.dead || actor.unconscious)
@@ -2428,13 +2509,13 @@ impl Engine {
             crate::time_mantle::require_no_due_damage(&d.class_play)?;
         }
         let mut state = d.class_play.clone();
-        state.aura_mindlink_exchanges.insert(
+        state.psionics.aura_mindlink_exchanges.insert(
             event.into(),
             pcgen_core::magic::AuraMindlinkExchange {
                 sender: sender.into(),
                 recipient: recipient.into(),
                 message: message.trim().into(),
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 source: source.trim().into(),
             },
         );
@@ -2454,23 +2535,29 @@ impl Engine {
             || event.len() > 200
             || source.trim().is_empty()
             || source.len() > 4000
-            || d.class_play.death_aura_observations.contains_key(event)
+            || d.class_play
+                .psionics
+                .death_aura_observations
+                .contains_key(event)
             || basic_aura_bonus(d, observer, pcgen_core::magic::DivineMindAura::Death) == 0
         {
             return Err("Record a unique actual Death-aura observation by a current eligible self/allied observer".into());
         }
         let reader = d
             .class_play
+            .scene
             .actors
             .get(observer)
             .ok_or("Register the observer")?;
         let victim = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Register the actually known observed creature")?;
         let origin = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register the aura emitter")?;
@@ -2501,7 +2588,7 @@ impl Engine {
                 TargetBody::Undead => "Undead",
                 TargetBody::Construct => "Neither alive nor dead",
                 TargetBody::Living => {
-                    let hp = d.class_play.health.get(target).ok_or(
+                    let hp = d.class_play.scene.health.get(target).ok_or(
                         "Record actual current and maximum HP for the living observed creature",
                     )?;
                     if hp.current <= 3 {
@@ -2518,12 +2605,12 @@ impl Engine {
             }
         };
         let mut state = d.class_play.clone();
-        state.death_aura_observations.insert(
+        state.psionics.death_aura_observations.insert(
             event.into(),
             pcgen_core::magic::DeathAuraObservation {
                 observer: observer.into(),
                 target: target.into(),
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 condition: condition.into(),
                 source: source.trim().into(),
             },
@@ -2541,16 +2628,25 @@ impl Engine {
         if !actual_creature
             || event.trim().is_empty()
             || event.len() > 200
-            || d.class_play.planar_aura_locations.contains_key(event)
+            || d.class_play
+                .psionics
+                .planar_aura_locations
+                .contains_key(event)
             || source.trim().is_empty()
             || source.len() > 4000
             || basic_aura_bonus(d, "self", pcgen_core::magic::DivineMindAura::ThePlanes) == 0
         {
             return Err("Record one actual planar-aura scan with an active eligible The Planes aura and source evidence".into());
         }
-        let origin = d.class_play.actors.get("self").ok_or("Register emitter")?;
+        let origin = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register emitter")?;
         let target_actor = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Register the actual scanned creature")?;
@@ -2558,7 +2654,7 @@ impl Engine {
             return Err("A conscious observer and actual creature are required".into());
         }
         if !target_actor.creature_type.eq_ignore_ascii_case("outsider") {
-            let subtypes = d.class_play.actor_subtypes.get(target).ok_or(
+            let subtypes = d.class_play.scene.actor_subtypes.get(target).ok_or(
                 "Record actual subtypes to establish extraplanar eligibility for a nonoutsider",
             )?;
             if !subtypes
@@ -2582,11 +2678,11 @@ impl Engine {
             return Err("The actual planar creature must be inside the same-plane aura area with line of effect".into());
         }
         let mut state = d.class_play.clone();
-        state.planar_aura_locations.insert(
+        state.psionics.planar_aura_locations.insert(
             event.into(),
             pcgen_core::magic::PlanarAuraLocation {
                 target: target.into(),
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 x: target_actor.x,
                 y: target_actor.y,
                 source: source.trim().into(),
@@ -2653,6 +2749,7 @@ impl Engine {
         if let Some(energy) = energy {
             let aura = result
                 .state
+                .psionics
                 .divine_mind_auras
                 .as_mut()
                 .ok_or("Aura activation did not create a state")?;
@@ -2663,6 +2760,7 @@ impl Engine {
         if let Some(element) = element {
             let aura = result
                 .state
+                .psionics
                 .divine_mind_auras
                 .as_mut()
                 .ok_or("Aura activation did not create a state")?;
@@ -2703,6 +2801,7 @@ impl Engine {
                 != auras.len()
             || !self.divine_mind_patron_diagnostics(d).is_empty()
             || d.class_play
+                .psionics
                 .divine_mind_aura_meditations
                 .last()
                 .is_some_and(|session| session.completed.is_none() && session.interrupted.is_none())
@@ -2710,22 +2809,23 @@ impl Engine {
             return Err("Begin one actual sourced aura meditation with legal distinct choices and no ongoing aura meditation".into());
         }
         let mut state = d.class_play.clone();
-        let started = state.encounter.seconds;
+        let started = state.scene.encounter.seconds;
         let ready = started
             .checked_add(3600)
             .ok_or("Aura meditation time overflow")?;
-        state
-            .divine_mind_aura_meditations
-            .push(pcgen_core::magic::DivineMindAuraMeditation {
+        state.psionics.divine_mind_aura_meditations.push(
+            pcgen_core::magic::DivineMindAuraMeditation {
                 auras: auras.to_vec(),
                 started,
                 ready,
                 source: source.trim().into(),
                 completed: None,
                 interrupted: None,
-            });
+            },
+        );
         refresh_aura_meditation(&mut state);
         if state
+            .psionics
             .divine_mind_aura_meditations
             .last()
             .is_some_and(|session| session.interrupted.is_some())
@@ -2743,6 +2843,7 @@ impl Engine {
             || source.len() > 4000
             || !d
                 .class_play
+                .psionics
                 .divine_mind_aura_meditations
                 .last()
                 .is_some_and(|session| session.completed.is_none() && session.interrupted.is_none())
@@ -2813,8 +2914,8 @@ impl Engine {
         let mut actual_start = None;
         match method {
             "meditation"=>{
-                let now=state.encounter.seconds;
-                let session=state.divine_mind_aura_meditations.last_mut().filter(|session|session.completed.is_none() && session.interrupted.is_none()).ok_or("Begin a native aura meditation first; interrupted/completed hours cannot be reused")?;
+                let now=state.scene.encounter.seconds;
+                let session=state.psionics.divine_mind_aura_meditations.last_mut().filter(|session|session.completed.is_none() && session.interrupted.is_none()).ok_or("Begin a native aura meditation first; interrupted/completed hours cannot be reused")?;
                 if now<session.ready || session.ready!=session.started.checked_add(3600).ok_or("Aura meditation time overflow")?
                     || meditation_started.is_some_and(|start|start!=session.started) || session.auras.iter().collect::<std::collections::BTreeSet<_>>()!=distinct {
                     return Err("Complete the same actual uninterrupted native meditation hour and its originally selected auras".into());
@@ -2826,13 +2927,13 @@ impl Engine {
             "swift" if level>=18=>crate::reactive_actions::spend_swift(&mut state)?,
             _=>return Err("Aura changes require an actual meditation hour, or standard/move/swift action at Divine Mind 8/14/18".into()),
         }
-        state.divine_mind_auras = Some(pcgen_core::magic::DivineMindAuraState {
+        state.psionics.divine_mind_auras = Some(pcgen_core::magic::DivineMindAuraState {
             element: None,
             element_source: None,
             energy: None,
             energy_source: None,
             active: auras.to_vec(),
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             source: source.trim().into(),
             meditation_started: actual_start,
         });
@@ -2848,8 +2949,8 @@ impl Engine {
             return Err("Record actual aura suppression/restoration and its source".into());
         }
         let mut state = d.class_play.clone();
-        state.divine_mind_aura_suppression = if suppressed {
-            Some((state.encounter.seconds, source.trim().into()))
+        state.psionics.divine_mind_aura_suppression = if suppressed {
+            Some((state.scene.encounter.seconds, source.trim().into()))
         } else {
             None
         };
@@ -2989,26 +3090,31 @@ impl Engine {
         before: &CharacterDraft,
         after: &CharacterDraft,
     ) -> Result<(), String> {
-        if before.class_play.divine_mind_sense_acquisition
-            != after.class_play.divine_mind_sense_acquisition
+        if before.class_play.psionics.divine_mind_sense_acquisition
+            != after.class_play.psionics.divine_mind_sense_acquisition
         {
             return Err("Use the sourced Light and Darkness acquisition operation instead of rewriting its original mantle evidence".into());
         }
-        if before.class_play.divine_mind_sense != after.class_play.divine_mind_sense {
+        if before.class_play.psionics.divine_mind_sense
+            != after.class_play.psionics.divine_mind_sense
+        {
             return Err("Use the sourced Light and Darkness acquisition operation rather than rewriting its sense choice through ordinary editing".into());
         }
-        if before.class_play.physical_power_boosts != after.class_play.physical_power_boosts {
+        if before.class_play.psionics.physical_power_boosts
+            != after.class_play.psionics.physical_power_boosts
+        {
             return Err("Use Physical Power activation and actual duration transitions rather than rewriting timed benefits through ordinary editing".into());
         }
         if before.divine_mind_powers != after.divine_mind_powers {
             return Err("Use sourced Divine Mind power acquisition rather than rewriting known powers through ordinary editing".into());
         }
-        if before.class_play.divine_mind_fall != after.class_play.divine_mind_fall
-            || before.class_play.divine_mind_atonements != after.class_play.divine_mind_atonements
+        if before.class_play.psionics.divine_mind_fall != after.class_play.psionics.divine_mind_fall
+            || before.class_play.psionics.divine_mind_atonements
+                != after.class_play.psionics.divine_mind_atonements
         {
             return Err("Use the sourced Divine Mind violation/atonement operations rather than rewriting standing through ordinary editing".into());
         }
-        if before.class_play.divine_mind_fall.is_some()
+        if before.class_play.psionics.divine_mind_fall.is_some()
             && after.level_in_class("Divine Mind") > before.level_in_class("Divine Mind")
         {
             return Err(

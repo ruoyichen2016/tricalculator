@@ -25,7 +25,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         false,
     );
     out.push_str("<button>Declare defensive casting for this spell</button></form>");
-    if let Some(declaration) = &d.class_play.ordinary_defensive_casting {
+    if let Some(declaration) = &d.class_play.arcane.ordinary_defensive_casting {
         out.push_str(&format!(
             "<p>Pending: {} / {}, second {}. {}</p>",
             escape(&declaration.class_id),
@@ -36,7 +36,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         begin(out, id, d.class_play.revision, "ordinary_defensive_clear");
         out.push_str("<button>Clear unused declaration</button></form>");
     }
-    for outcome in &d.class_play.ordinary_defensive_outcomes {
+    for outcome in &d.class_play.arcane.ordinary_defensive_outcomes {
         out.push_str(&format!(
             "<p>{} / {}: {} vs DC {}, passed {}, second {}. {}</p>",
             escape(&outcome.declaration.class_id),
@@ -74,7 +74,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         false,
     );
     out.push_str("<button>Bind actual injury to this ordinary casting</button></form>");
-    for injury in &d.class_play.ordinary_casting_injuries {
+    for injury in &d.class_play.arcane.ordinary_casting_injuries {
         out.push_str(&format!(
             "<p>Pending injury: {} / {}, event {}, second {}. {}</p>",
             escape(&injury.class_id),
@@ -84,11 +84,11 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             escape(&injury.source)
         ));
     }
-    if !d.class_play.ordinary_casting_injuries.is_empty() {
+    if !d.class_play.arcane.ordinary_casting_injuries.is_empty() {
         begin(out, id, d.class_play.revision, "ordinary_injury_clear");
         out.push_str("<button>Clear unsubmitted injury inputs</button></form>");
     }
-    for outcome in &d.class_play.ordinary_injury_outcomes {
+    for outcome in &d.class_play.arcane.ordinary_injury_outcomes {
         out.push_str(&format!("<p>{} / {}, injury {}: damage {}, continuous {}, Concentration {} vs DC {}, passed {}. {}</p>",escape(&outcome.injury.class_id),escape(&outcome.injury.spell),escape(&outcome.identity),outcome.damage,outcome.continuous,outcome.total,outcome.dc,outcome.passed,escape(&outcome.injury.source)));
     }
     out.push_str("<p>Only current resolved damage to self is eligible. Injury checks do not gain Combat Casting. Damage and weapon aliases cannot duplicate a check; clearing inputs never removes actual damage. The original spell transaction spends its resources even when Concentration fails.</p>");
@@ -124,7 +124,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         false,
     );
     out.push_str("<button>Bind actual distraction to ordinary casting</button></form>");
-    for input in &d.class_play.ordinary_distractions {
+    for input in &d.class_play.arcane.ordinary_distractions {
         out.push_str(&format!(
             "<p>Pending {} / {}: {} {:?}, second {}. {}</p>",
             escape(&input.class_id),
@@ -135,11 +135,11 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             escape(&input.source)
         ));
     }
-    if !d.class_play.ordinary_distractions.is_empty() {
+    if !d.class_play.arcane.ordinary_distractions.is_empty() {
         begin(out, id, d.class_play.revision, "ordinary_distraction_clear");
         out.push_str("<button>Clear unsubmitted distraction inputs</button></form>");
     }
-    for outcome in &d.class_play.ordinary_distraction_outcomes {
+    for outcome in &d.class_play.arcane.ordinary_distraction_outcomes {
         out.push_str(&format!(
             "<p>{}: {:?}, Concentration {} vs DC {}, passed {}. {}</p>",
             escape(&outcome.input.event),
@@ -195,7 +195,7 @@ pub(super) fn execute(
                     ))
                     .map_err(|_| "Invalid ordinary casting distraction")?,
                     die: number(f, "die")?,
-                    seconds: d.class_play.encounter.seconds,
+                    seconds: d.class_play.scene.encounter.seconds,
                     source: value(f, "source")?.into(),
                     source_spell,
                 },

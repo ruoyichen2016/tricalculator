@@ -7,16 +7,19 @@ use pcgen_core::{
 pub(crate) fn detection_is_guided(state: &ClassPlay, kind: &str) -> bool {
     match kind {
         "detect_magic" => state
+            .combat
             .tactics
             .spellthief_detect_magic
             .as_ref()
             .is_some_and(|session| session.guide_source.is_some()),
         "detect_evil" => state
+            .combat
             .tactics
             .paladin_evil_detection
             .as_ref()
             .is_some_and(|session| session.guide_source.is_some()),
         "detect_spirits" => state
+            .spirit
             .spirit_detection
             .as_ref()
             .is_some_and(|session| session.guide_source.is_some()),
@@ -27,10 +30,12 @@ pub(crate) fn guide_busy(state: &ClassPlay) -> bool {
     detection_is_guided(state, "detect_magic")
         || detection_is_guided(state, "detect_evil")
         || state
+            .spirit
             .spirit_detection
             .as_ref()
             .is_some_and(|session| session.guide_source.is_some())
         || state
+            .companions
             .augment_familiar_sessions
             .iter()
             .any(|(casting, session)| {
@@ -47,13 +52,15 @@ pub(crate) fn require_guide_assignment(d: &CharacterDraft, suppressed: bool) -> 
         || suppressed
         || guide_magic_suppressed(&d.class_play)
         || guide_busy(&d.class_play)
-        || d.class_play.encounter.rage.is_some()
+        || d.class_play.scene.encounter.rage.is_some()
         || d.class_play
+            .scene
             .actors
             .get("self")
             .is_none_or(|actor| actor.dead || actor.unconscious)
         || crate::bard::fascinated(d, "self")
         || d.class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -65,6 +72,7 @@ pub(crate) fn require_guide_assignment(d: &CharacterDraft, suppressed: bool) -> 
 }
 pub(crate) fn guide_magic_suppressed(state: &ClassPlay) -> bool {
     state
+        .spirit
         .guide_magic_suppressions
         .iter()
         .any(|record| record.ended.is_none())
@@ -72,9 +80,10 @@ pub(crate) fn guide_magic_suppressed(state: &ClassPlay) -> bool {
 pub(crate) fn refresh_guide_suppression(state: &mut ClassPlay) {
     if guide_magic_suppressed(state) {
         if detection_is_guided(state, "detect_magic") {
-            if let Some(session) = state.tactics.spellthief_detect_magic.take() {
-                if session.expires > state.encounter.seconds {
+            if let Some(session) = state.combat.tactics.spellthief_detect_magic.take() {
+                if session.expires > state.scene.encounter.seconds {
                     if let Some(record) = state
+                        .spirit
                         .guide_magic_suppressions
                         .iter_mut()
                         .rev()
@@ -86,9 +95,10 @@ pub(crate) fn refresh_guide_suppression(state: &mut ClassPlay) {
             }
         }
         if detection_is_guided(state, "detect_evil") {
-            if let Some(session) = state.tactics.paladin_evil_detection.take() {
-                if session.expires > state.encounter.seconds {
+            if let Some(session) = state.combat.tactics.paladin_evil_detection.take() {
+                if session.expires > state.scene.encounter.seconds {
                     if let Some(record) = state
+                        .spirit
                         .guide_magic_suppressions
                         .iter_mut()
                         .rev()
@@ -103,6 +113,7 @@ pub(crate) fn refresh_guide_suppression(state: &mut ClassPlay) {
     if guide_magic_suppressed(state) {
         let interrupted = crate::augment_familiar::end_guide_concentration(state);
         if let Some(record) = state
+            .spirit
             .guide_magic_suppressions
             .iter_mut()
             .rev()
@@ -113,13 +124,15 @@ pub(crate) fn refresh_guide_suppression(state: &mut ClassPlay) {
     }
     if guide_magic_suppressed(state)
         && state
+            .spirit
             .spirit_detection
             .as_ref()
             .is_some_and(|session| session.guide_source.is_some())
     {
-        if let Some(session) = state.spirit_detection.take() {
-            if session.expires > state.encounter.seconds {
+        if let Some(session) = state.spirit.spirit_detection.take() {
+            if session.expires > state.scene.encounter.seconds {
                 if let Some(record) = state
+                    .spirit
                     .guide_magic_suppressions
                     .iter_mut()
                     .rev()
@@ -154,8 +167,9 @@ fn capable(d: &CharacterDraft, suppressed: bool) -> Result<(), String> {
     crate::combat::require_attention(d)?;
     if d.level_in_class("Spirit Shaman") < 3
         || suppressed
-        || d.class_play.encounter.rage.is_some()
+        || d.class_play.scene.encounter.rage.is_some()
         || d.class_play
+            .scene
             .actors
             .get("self")
             .is_none_or(|actor| actor.dead || actor.unconscious)
@@ -166,9 +180,9 @@ fn capable(d: &CharacterDraft, suppressed: bool) -> Result<(), String> {
     Ok(())
 }
 fn spend_maintenance(state: &mut ClassPlay) -> Result<(), String> {
-    let session = state.spirit_detection.take();
+    let session = state.spirit.spirit_detection.take();
     let result = crate::reactive_actions::spend_standard_action(state);
-    state.spirit_detection = session;
+    state.spirit.spirit_detection = session;
     result
 }
 impl Engine {
@@ -196,8 +210,9 @@ impl Engine {
         if guide_magic_suppressed(&d.class_play)
             || source.trim().is_empty()
             || source.len() > 1000
-            || d.class_play.encounter.rage.is_some()
+            || d.class_play.scene.encounter.rage.is_some()
             || d.class_play
+                .scene
                 .actors
                 .get("self")
                 .is_none_or(|actor| actor.dead || actor.unconscious)
@@ -205,11 +220,12 @@ impl Engine {
         {
             return Err("Require an actual uninterrupted guide concentration, capable shaman and current handover source; no retroactive rescue after suppression".into());
         }
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         let (guided, expires, level) = match kind {
             "detect_magic" => {
                 let session = d
                     .class_play
+                    .combat
                     .tactics
                     .spellthief_detect_magic
                     .as_ref()
@@ -219,6 +235,7 @@ impl Engine {
             "detect_evil" => {
                 let session = d
                     .class_play
+                    .combat
                     .tactics
                     .paladin_evil_detection
                     .as_ref()
@@ -264,6 +281,7 @@ impl Engine {
             "detect_magic" => {
                 if passed {
                     let session = state
+                        .combat
                         .tactics
                         .spellthief_detect_magic
                         .as_mut()
@@ -272,12 +290,13 @@ impl Engine {
                     session.concentration_until = deadline;
                     session.next_study = session.next_study.max(deadline);
                 } else {
-                    state.tactics.spellthief_detect_magic = None;
+                    state.combat.tactics.spellthief_detect_magic = None;
                 }
             }
             _ => {
                 if passed {
                     let session = state
+                        .combat
                         .tactics
                         .paladin_evil_detection
                         .as_mut()
@@ -286,7 +305,7 @@ impl Engine {
                     session.concentration_until = deadline;
                     session.next_study = session.next_study.max(deadline);
                 } else {
-                    state.tactics.paladin_evil_detection = None;
+                    state.combat.tactics.paladin_evil_detection = None;
                 }
             }
         }
@@ -304,11 +323,12 @@ impl Engine {
         if source.trim().is_empty() || source.len() > 1000 {
             return Err("Supply actual Guide Magic assignment evidence".into());
         }
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         let (expires, until, pending) = match kind {
             "detect_magic" => {
                 let session = d
                     .class_play
+                    .combat
                     .tactics
                     .spellthief_detect_magic
                     .as_ref()
@@ -325,6 +345,7 @@ impl Engine {
             "detect_evil" => {
                 let session = d
                     .class_play
+                    .combat
                     .tactics
                     .paladin_evil_detection
                     .as_ref()
@@ -351,6 +372,7 @@ impl Engine {
         match kind {
             "detect_magic" => {
                 state
+                    .combat
                     .tactics
                     .spellthief_detect_magic
                     .as_mut()
@@ -359,6 +381,7 @@ impl Engine {
             }
             _ => {
                 state
+                    .combat
                     .tactics
                     .paladin_evil_detection
                     .as_mut()
@@ -384,20 +407,20 @@ impl Engine {
         {
             return Err("Confirm the actual supernatural suppression source/event identity and bounded evidence; the guide is not a separately targetable creature".into());
         }
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         let mut state = d.class_play.clone();
         if suppressed {
             if d.level_in_class("Spirit Shaman") < 10
                 || state
+                    .spirit
                     .guide_magic_suppressions
                     .iter()
                     .any(|record| record.event == event.trim())
             {
                 return Err("Require Spirit Shaman 10 and a new actual suppression-instance identity; an old ended source cannot be reopened".into());
             }
-            state
-                .guide_magic_suppressions
-                .push(pcgen_core::spirit_shaman::GuideMagicSuppression {
+            state.spirit.guide_magic_suppressions.push(
+                pcgen_core::spirit_shaman::GuideMagicSuppression {
                     interrupted_magic: Vec::new(),
                     interrupted_evil: Vec::new(),
                     interrupted_augments: Vec::new(),
@@ -406,10 +429,12 @@ impl Engine {
                     source: source.trim().into(),
                     ended: None,
                     interrupted_detections: Vec::new(),
-                });
+                },
+            );
             refresh_guide_suppression(&mut state);
         } else {
             let record = state
+                .spirit
                 .guide_magic_suppressions
                 .iter_mut()
                 .find(|record| record.event == event.trim() && record.ended.is_none())
@@ -420,6 +445,7 @@ impl Engine {
             record.ended = Some((now, source.trim().into()));
         }
         let remaining = state
+            .spirit
             .guide_magic_suppressions
             .iter()
             .filter(|record| record.ended.is_none())
@@ -470,9 +496,10 @@ impl Engine {
             source,
             casting_resolved,
         )?;
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         let session = d
             .class_play
+            .spirit
             .spirit_detection
             .as_ref()
             .ok_or("No ongoing Detect Spirits to dispel")?;
@@ -484,7 +511,7 @@ impl Engine {
         let dc = 11 + i64::from(session.caster_level);
         let dispelled = total >= dc;
         let mut state = d.class_play.clone();
-        state.spirit_detection_dispels.insert(
+        state.spirit.spirit_detection_dispels.insert(
             event.trim().into(),
             pcgen_core::spirit_shaman::SpiritDetectionDispel {
                 greater,
@@ -500,7 +527,7 @@ impl Engine {
             },
         );
         if dispelled {
-            state.spirit_detection = None;
+            state.spirit.spirit_detection = None;
         }
         crate::feature_resolution::finish(state,dispelled,vec![format!("Targeted dispel vs Detect Spirits: d20 {die}, source CL {caster_level}, Greater {greater}, capped total {total}, DC {dc}; dispelled {dispelled}. Natural 1/20 have no automatic result. Success ends this SLA and releases its guide assignment; failure leaves duration, stage and ownership unchanged. Guide Magic itself is supernatural and is not dispelled. External casting resources are not replayed; area/creature-target dispel ordering and exceptional modifiers need their own paths.")])
     }
@@ -522,8 +549,9 @@ impl Engine {
             );
         }
         let mut state = d.class_play.clone();
-        let now = state.encounter.seconds;
+        let now = state.scene.encounter.seconds;
         let session = state
+            .spirit
             .spirit_detection
             .as_mut()
             .ok_or("Begin an actual Detect Spirits session before assigning the guide")?;
@@ -566,9 +594,10 @@ impl Engine {
         if source.trim().is_empty() || source.len() > 1000 {
             return Err("Supply actual concentration handover evidence".into());
         }
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         let session = d
             .class_play
+            .spirit
             .spirit_detection
             .as_ref()
             .ok_or("No actual Detect Spirits session to resume")?;
@@ -603,6 +632,7 @@ impl Engine {
         spend_maintenance(&mut state)?;
         if passed {
             let session = state
+                .spirit
                 .spirit_detection
                 .as_mut()
                 .ok_or("Detection disappeared during handover")?;
@@ -610,7 +640,7 @@ impl Engine {
             session.concentration_until = deadline;
             session.next_study = session.next_study.max(deadline);
         } else {
-            state.spirit_detection = None;
+            state.spirit.spirit_detection = None;
         }
         facts.push(format!("Detect Spirits concentration returned to shaman: maintained {passed}; grapple Concentration {total:?} vs DC 21 if applicable. Standard action spent, no Combat Casting maintenance bonus, new aura report, duration extension or progress reset. Original source evidence: {}",source.trim()));
         crate::feature_resolution::finish(state, passed, facts)
@@ -631,11 +661,14 @@ impl Engine {
         if !destroyed_spirit_confirmed
             || id.trim().is_empty()
             || id.len() > 200
-            || d.class_play.actors.contains_key(id.trim())
-            || d.class_play.spirit_residual_auras.contains_key(id.trim())
+            || d.class_play.scene.actors.contains_key(id.trim())
+            || d.class_play
+                .spirit
+                .spirit_residual_auras
+                .contains_key(id.trim())
             || !(1..=4).contains(&original_power)
             || !(1..=6).contains(&die)
-            || ended_at > d.class_play.encounter.seconds
+            || ended_at > d.class_play.scene.encounter.seconds
             || x.unsigned_abs() > 10000
             || y.unsigned_abs() > 10000
             || source.trim().is_empty()
@@ -653,7 +686,7 @@ impl Engine {
             .checked_add(u64::from(die) * unit)
             .ok_or("Spirit residual expiry overflow")?;
         let mut state = d.class_play.clone();
-        state.spirit_residual_auras.insert(
+        state.spirit.spirit_residual_auras.insert(
             id.trim().into(),
             pcgen_core::spirit_shaman::SpiritResidualAura {
                 x,
@@ -676,7 +709,12 @@ impl Engine {
         if observations.len() > 1000 {
             return Err("Supply at most 1000 sourced spirit observations".into());
         }
-        let origin = d.class_play.actors.get("self").ok_or("Register observer")?;
+        let origin = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register observer")?;
         let mut seen = std::collections::BTreeSet::new();
         let mut result = Vec::new();
         for observation in observations {
@@ -697,7 +735,12 @@ impl Engine {
             {
                 continue;
             }
-            if let Some(residual) = d.class_play.spirit_residual_auras.get(&observation.target) {
+            if let Some(residual) = d
+                .class_play
+                .spirit
+                .spirit_residual_auras
+                .get(&observation.target)
+            {
                 if observation.additional.is_some() {
                     return Err("A dim residual is not an active creature category; omit additional spirit evidence".into());
                 }
@@ -705,7 +748,7 @@ impl Engine {
                 location.x = residual.x;
                 location.y = residual.y;
                 location.space = 1;
-                if residual.expires > d.class_play.encounter.seconds
+                if residual.expires > d.class_play.scene.encounter.seconds
                     && residual.plane == crate::monk_actions::actor_plane(&d.class_play, "self")
                     && crate::targeting::distance(origin, &location) <= 60
                 {
@@ -715,6 +758,7 @@ impl Engine {
             }
             let actor = d
                 .class_play
+                .scene
                 .actors
                 .get(&observation.target)
                 .ok_or("Register the observed actor")?;
@@ -743,6 +787,7 @@ impl Engine {
             }
             let hd = d
                 .class_play
+                .scene
                 .encounter
                 .combat
                 .get(&observation.target)
@@ -789,7 +834,10 @@ impl Engine {
         crate::combat::require_confusion_nonattack_action(d)?;
         capable(d, suppressed)?;
         crate::combat::require_confusion_spell_allowed(d)?;
-        if area.trim().is_empty() || area.len() > 1000 || d.class_play.spirit_detection.is_some() {
+        if area.trim().is_empty()
+            || area.len() > 1000
+            || d.class_play.spirit.spirit_detection.is_some()
+        {
             return Err(
                 "Use a bounded cone-area identity and end an existing Detect Spirits session first"
                     .into(),
@@ -823,9 +871,9 @@ impl Engine {
         crate::reactive_actions::spend_standard_action(&mut state)?;
         passed &= self.resolve_grappled_casting_check(d, &mut state, 1, &mut facts)?;
         if passed {
-            let now = state.encounter.seconds;
+            let now = state.scene.encounter.seconds;
             let next = now.checked_add(6).ok_or("Detection deadline overflow")?;
-            state.spirit_detection = Some(SpiritDetection {
+            state.spirit.spirit_detection = Some(SpiritDetection {
                 guide_source: None,
                 area: area.trim().into(),
                 caster_level,
@@ -865,10 +913,11 @@ impl Engine {
         capable(d, suppressed)?;
         let session = d
             .class_play
+            .spirit
             .spirit_detection
             .as_ref()
             .ok_or("Activate Detect Spirits first")?;
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         if session.guide_source.is_none() {
             crate::native_charge::require_ordinary_action(d)?;
             crate::combat::require_confusion_nonattack_action(d)?;
@@ -909,7 +958,7 @@ impl Engine {
             )?
         {
             spend_maintenance(&mut state)?;
-            state.spirit_detection = None;
+            state.spirit.spirit_detection = None;
             check_facts.push("Environmental distraction ended Detect Spirits; maintenance action spent without new aura information.".into());
             return crate::feature_resolution::finish(state, false, check_facts);
         }
@@ -930,7 +979,7 @@ impl Engine {
             spend_maintenance(&mut state)?;
         }
         if grapple.is_some_and(|total| total < 21) {
-            state.spirit_detection = None;
+            state.spirit.spirit_detection = None;
             check_facts.push(format!("Grappled Detect Spirits maintenance: Concentration {} vs DC 21, failed. Standard action spent; detection ended with no new aura report.",grapple.unwrap_or(0)));
             return crate::feature_resolution::finish(state, false, check_facts);
         }
@@ -972,8 +1021,8 @@ impl Engine {
                     *tier == 4 && u64::from(*hd) >= 2 * u64::from(d.total_level())
                 })
             {
-                state.spirit_detection = None;
-                state.encounter.conditions.push(EncounterCondition {
+                state.spirit.spirit_detection = None;
+                state.scene.encounter.conditions.push(EncounterCondition {
                     source: "Detect Spirits overwhelming aura".into(),
                     target: "self".into(),
                     name: "stunned".into(),
@@ -1000,6 +1049,7 @@ impl Engine {
             }
         }
         let session = state
+            .spirit
             .spirit_detection
             .as_mut()
             .ok_or("Detection disappeared")?;
@@ -1017,11 +1067,12 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let session = d
             .class_play
+            .spirit
             .spirit_detection
             .as_ref()
             .ok_or("No ongoing Detect Spirits")?;
-        if session.expires <= d.class_play.encounter.seconds
-            || session.concentration_until < d.class_play.encounter.seconds
+        if session.expires <= d.class_play.scene.encounter.seconds
+            || session.concentration_until < d.class_play.scene.encounter.seconds
         {
             return Err("Detection concentration expired before injury resolution".into());
         }
@@ -1052,6 +1103,7 @@ impl Engine {
         let passed = total >= dc;
         if passed {
             let injury = state
+                .spirit
                 .spirit_detection
                 .as_mut()
                 .and_then(|session| session.injuries.get_mut(index))
@@ -1059,14 +1111,14 @@ impl Engine {
             injury.die = Some(die);
             injury.passed = Some(true);
         } else {
-            state.spirit_detection = None;
+            state.spirit.spirit_detection = None;
         }
         facts.push(format!("Detect Spirits injury: Concentration {total} vs DC {dc}, maintained {passed}; spell level one included, existing damage not replayed."));
         crate::feature_resolution::finish(state, passed, facts)
     }
     pub fn end_detect_spirits(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
-        state.spirit_detection = None;
+        state.spirit.spirit_detection = None;
         crate::feature_resolution::finish(
             state,
             true,

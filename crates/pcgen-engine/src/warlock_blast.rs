@@ -21,6 +21,7 @@ impl Engine {
         crate::combat::require_confused_spell_target(d, &r.defense.target)?;
         let cast = d
             .class_play
+            .scene
             .cast_effects
             .get(&r.casting)
             .ok_or("Unknown blast activation")?;
@@ -28,8 +29,12 @@ impl Engine {
             || cast.spell != "Eldritch Blast"
             || !cast.native_ranged_attack_required
             || cast.source_class.as_deref() != Some("Warlock")
-            || d.class_play.tactics.pending_eldritch_blasts.get(&r.casting)
-                != Some(&d.class_play.encounter.seconds)
+            || d.class_play
+                .combat
+                .tactics
+                .pending_eldritch_blasts
+                .get(&r.casting)
+                != Some(&d.class_play.scene.encounter.seconds)
         {
             return Err("Deliver an unresolved native blast in its activation second; a blast cannot be stored for a later round".into());
         }
@@ -37,9 +42,15 @@ impl Engine {
         {
             return Err("Supply an attack d20 and concealment components 0-50".into());
         }
-        let observer = d.class_play.actors.get("self").ok_or("Register self")?;
+        let observer = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let target = d
             .class_play
+            .scene
             .actors
             .get(&r.defense.target)
             .ok_or("Register blast target")?;
@@ -102,6 +113,7 @@ impl Engine {
             - crate::combat::attack_condition_penalty(&d.class_play, "self");
         let ac = d
             .class_play
+            .scene
             .encounter
             .combat
             .get(&r.defense.target)
@@ -118,7 +130,7 @@ impl Engine {
         let mut current = d.clone();
         let mut facts = Vec::new();
         crate::samurai::consume_kiai(&mut current.class_play, kiai_bonus, &mut facts);
-        let lucky = current.class_play.tactics.next_lucky_attack.take();
+        let lucky = current.class_play.combat.tactics.next_lucky_attack.take();
         let attack_die = crate::swashbuckler::lucky_attack_roll(
             d,
             &mut current.class_play,
@@ -203,6 +215,7 @@ impl Engine {
         }
         current
             .class_play
+            .combat
             .tactics
             .pending_eldritch_blasts
             .remove(&r.casting);
@@ -211,6 +224,7 @@ impl Engine {
         if !hit || concealed || incorporeal_ignored {
             let event = current
                 .class_play
+                .scene
                 .cast_effects
                 .get_mut(&r.casting)
                 .ok_or("Blast event unavailable")?;
@@ -234,6 +248,7 @@ impl Engine {
         }
         current
             .class_play
+            .scene
             .cast_effects
             .get_mut(&r.casting)
             .ok_or("Blast event unavailable")?
@@ -254,12 +269,14 @@ impl Engine {
         {
             let size = d
                 .class_play
+                .combat
                 .tactics
                 .actor_size_categories
                 .get(&r.defense.target)
                 .ok_or("Record the struck target's actual size for Repelling Blast")?;
             let outcome = result
                 .state
+                .scene
                 .cast_effects
                 .get(&r.casting)
                 .and_then(|event| event.resolved.get(&format!("0:{}", r.defense.target)))
@@ -269,6 +286,7 @@ impl Engine {
                 && !matches!(outcome.effect.as_str(), "immune" | "negated" | "absorbed")
                 && result
                     .state
+                    .scene
                     .actors
                     .get(&r.defense.target)
                     .is_some_and(|actor| !actor.dead)
@@ -305,6 +323,7 @@ impl Engine {
                     }
                     let victim = result
                         .state
+                        .scene
                         .actors
                         .get(&r.defense.target)
                         .ok_or("Repelling target unavailable")?;
@@ -341,19 +360,25 @@ impl Engine {
                     }
                     let victim = result
                         .state
+                        .scene
                         .actors
                         .get_mut(&r.defense.target)
                         .ok_or("Repelling target unavailable")?;
                     victim.x = impact.destination_x;
                     victim.y = impact.destination_y;
                     if !crate::combat::condition(&result.state, &r.defense.target, "prone") {
-                        result.state.encounter.conditions.push(EncounterCondition {
-                            source: r.casting.clone(),
-                            target: r.defense.target.clone(),
-                            name: "prone".into(),
-                            remaining_seconds: None,
-                            aura_radius_feet: None,
-                        });
+                        result
+                            .state
+                            .scene
+                            .encounter
+                            .conditions
+                            .push(EncounterCondition {
+                                source: r.casting.clone(),
+                                target: r.defense.target.clone(),
+                                name: "prone".into(),
+                                remaining_seconds: None,
+                                aura_radius_feet: None,
+                            });
                     }
                     let damage = impact
                         .collision_dice
@@ -381,6 +406,7 @@ impl Engine {
                 }
                 if let Some(outcome) = result
                     .state
+                    .scene
                     .cast_effects
                     .get_mut(&r.casting)
                     .and_then(|event| event.resolved.get_mut(&format!("0:{}", r.defense.target)))
@@ -394,6 +420,7 @@ impl Engine {
         {
             let outcome = result
                 .state
+                .scene
                 .cast_effects
                 .get(&r.casting)
                 .and_then(|event| event.resolved.get(&format!("0:{}", r.defense.target)))
@@ -402,6 +429,7 @@ impl Engine {
                 && !matches!(outcome.effect.as_str(), "immune" | "negated" | "absorbed")
                 && result
                     .state
+                    .scene
                     .actors
                     .get(&r.defense.target)
                     .is_some_and(|actor| !actor.dead)
@@ -440,6 +468,7 @@ impl Engine {
                 }
                 if let Some(outcome) = result
                     .state
+                    .scene
                     .cast_effects
                     .get_mut(&r.casting)
                     .and_then(|event| event.resolved.get_mut(&format!("0:{}", r.defense.target)))
@@ -456,6 +485,7 @@ impl Engine {
         {
             let outcome = result
                 .state
+                .scene
                 .cast_effects
                 .get(&r.casting)
                 .and_then(|event| event.resolved.get(&format!("0:{}", r.defense.target)))
@@ -463,18 +493,19 @@ impl Engine {
             if !matches!(outcome.effect.as_str(), "negated" | "absorbed")
                 && result
                     .state
+                    .scene
                     .actors
                     .get(&r.defense.target)
                     .is_some_and(|actor| !actor.dead)
             {
-                let now = result.state.encounter.seconds;
+                let now = result.state.scene.encounter.seconds;
                 let rounds = cast.caster_level.max(0) as u64 / 5;
                 if rounds > 0 {
                     let expires = now
                         .checked_add(rounds * 6)
                         .ok_or("Vitriolic duration overflow")?;
                     let next_tick = now.checked_add(6).ok_or("Vitriolic tick overflow")?;
-                    result.state.tactics.vitriolic_acid.insert(
+                    result.state.combat.tactics.vitriolic_acid.insert(
                         r.casting.clone(),
                         pcgen_core::warlock::VitriolicAcid {
                             target: r.defense.target.clone(),
@@ -491,6 +522,7 @@ impl Engine {
         {
             let outcome = result
                 .state
+                .scene
                 .cast_effects
                 .get(&r.casting)
                 .and_then(|event| event.resolved.get(&format!("0:{}", r.defense.target)))
@@ -499,6 +531,7 @@ impl Engine {
                 && !matches!(outcome.effect.as_str(), "immune" | "negated" | "absorbed")
                 && result
                     .state
+                    .scene
                     .actors
                     .get(&r.defense.target)
                     .is_some_and(|actor| !actor.dead)
@@ -526,11 +559,12 @@ impl Engine {
                 if !saved {
                     let expires = result
                         .state
+                        .scene
                         .encounter
                         .seconds
                         .checked_add(60)
                         .ok_or("Noxious duration overflow")?;
-                    result.state.combat_state.effects.insert(
+                    result.state.combat.combat_state.effects.insert(
                         format!("{}:noxious:{}", r.casting, r.defense.target),
                         pcgen_core::combat::ActiveSpell {
                             casting: r.casting.clone(),
@@ -544,6 +578,7 @@ impl Engine {
                 }
                 if let Some(outcome) = result
                     .state
+                    .scene
                     .cast_effects
                     .get_mut(&r.casting)
                     .and_then(|event| event.resolved.get_mut(&format!("0:{}", r.defense.target)))
@@ -558,6 +593,7 @@ impl Engine {
         {
             let outcome = result
                 .state
+                .scene
                 .cast_effects
                 .get(&r.casting)
                 .and_then(|event| event.resolved.get(&format!("0:{}", r.defense.target)))
@@ -568,6 +604,7 @@ impl Engine {
                 && !matches!(outcome.effect.as_str(), "immune" | "negated" | "absorbed")
                 && result
                     .state
+                    .scene
                     .actors
                     .get(&r.defense.target)
                     .is_some_and(|actor| !actor.dead)
@@ -591,11 +628,12 @@ impl Engine {
                 if !saved {
                     let expires = result
                         .state
+                        .scene
                         .encounter
                         .seconds
                         .checked_add(6)
                         .ok_or("Bewitching duration overflow")?;
-                    result.state.combat_state.effects.insert(
+                    result.state.combat.combat_state.effects.insert(
                         format!("{}:bewitching:{}", r.casting, r.defense.target),
                         pcgen_core::combat::ActiveSpell {
                             casting: r.casting.clone(),
@@ -609,6 +647,7 @@ impl Engine {
                 }
                 if let Some(outcome) = result
                     .state
+                    .scene
                     .cast_effects
                     .get_mut(&r.casting)
                     .and_then(|event| event.resolved.get_mut(&format!("0:{}", r.defense.target)))
@@ -625,6 +664,7 @@ impl Engine {
         {
             let outcome = result
                 .state
+                .scene
                 .cast_effects
                 .get(&r.casting)
                 .and_then(|event| event.resolved.get(&format!("0:{}", r.defense.target)))
@@ -633,6 +673,7 @@ impl Engine {
                 && !matches!(outcome.effect.as_str(), "negated" | "absorbed")
                 && result
                     .state
+                    .scene
                     .actors
                     .get(&r.defense.target)
                     .is_some_and(|actor| !actor.dead)
@@ -649,13 +690,13 @@ impl Engine {
                 )?;
                 if !saved {
                     let rounds = (cast.caster_level.max(0) as u64) / 5;
-                    let now = result.state.encounter.seconds;
+                    let now = result.state.scene.encounter.seconds;
                     if rounds > 0 {
                         let expires = now
                             .checked_add(rounds * 6)
                             .ok_or("Brimstone duration overflow")?;
                         let next_tick = now.checked_add(6).ok_or("Brimstone tick overflow")?;
-                        result.state.tactics.brimstone_burns.insert(
+                        result.state.combat.tactics.brimstone_burns.insert(
                             r.casting.clone(),
                             pcgen_core::warlock::BrimstoneBurn {
                                 target: r.defense.target.clone(),
@@ -667,6 +708,7 @@ impl Engine {
                 }
                 if let Some(outcome) = result
                     .state
+                    .scene
                     .cast_effects
                     .get_mut(&r.casting)
                     .and_then(|event| event.resolved.get_mut(&format!("0:{}", r.defense.target)))
@@ -681,6 +723,7 @@ impl Engine {
         {
             let outcome = result
                 .state
+                .scene
                 .cast_effects
                 .get(&r.casting)
                 .and_then(|event| event.resolved.get(&format!("0:{}", r.defense.target)))
@@ -689,6 +732,7 @@ impl Engine {
                 && !matches!(outcome.effect.as_str(), "immune" | "negated" | "absorbed")
                 && result
                     .state
+                    .scene
                     .actors
                     .get(&r.defense.target)
                     .is_some_and(|actor| actor.living() && !actor.dead)
@@ -711,11 +755,12 @@ impl Engine {
                 if !saved {
                     let expires = result
                         .state
+                        .scene
                         .encounter
                         .seconds
                         .checked_add(6)
                         .ok_or("Beshadowed duration overflow")?;
-                    result.state.combat_state.effects.insert(
+                    result.state.combat.combat_state.effects.insert(
                         format!("{}:beshadowed:{}", r.casting, r.defense.target),
                         pcgen_core::combat::ActiveSpell {
                             casting: r.casting.clone(),
@@ -729,6 +774,7 @@ impl Engine {
                 }
                 if let Some(outcome) = result
                     .state
+                    .scene
                     .cast_effects
                     .get_mut(&r.casting)
                     .and_then(|event| event.resolved.get_mut(&format!("0:{}", r.defense.target)))
@@ -745,6 +791,7 @@ impl Engine {
         {
             let outcome = result
                 .state
+                .scene
                 .cast_effects
                 .get(&r.casting)
                 .and_then(|event| event.resolved.get(&format!("0:{}", r.defense.target)))
@@ -753,6 +800,7 @@ impl Engine {
                 && !matches!(outcome.effect.as_str(), "negated" | "absorbed")
                 && result
                     .state
+                    .scene
                     .actors
                     .get(&r.defense.target)
                     .is_some_and(|actor| !actor.dead)
@@ -775,11 +823,12 @@ impl Engine {
                 if !saved {
                     let expires = result
                         .state
+                        .scene
                         .encounter
                         .seconds
                         .checked_add(600)
                         .ok_or("Hellrime duration overflow")?;
-                    result.state.combat_state.effects.insert(
+                    result.state.combat.combat_state.effects.insert(
                         format!("{}:hellrime:{}", r.casting, r.defense.target),
                         pcgen_core::combat::ActiveSpell {
                             casting: r.casting.clone(),
@@ -793,6 +842,7 @@ impl Engine {
                 }
                 if let Some(outcome) = result
                     .state
+                    .scene
                     .cast_effects
                     .get_mut(&r.casting)
                     .and_then(|event| event.resolved.get_mut(&format!("0:{}", r.defense.target)))
@@ -809,6 +859,7 @@ impl Engine {
         {
             let outcome = result
                 .state
+                .scene
                 .cast_effects
                 .get(&r.casting)
                 .and_then(|event| event.resolved.get(&format!("0:{}", r.defense.target)))
@@ -820,6 +871,7 @@ impl Engine {
             ) || crate::paladin::fear_immune(d, &r.defense.target)
                 || result
                     .state
+                    .scene
                     .encounter
                     .combat
                     .get(&r.defense.target)
@@ -833,6 +885,7 @@ impl Engine {
                 && !already_afraid
                 && result
                     .state
+                    .scene
                     .actors
                     .get(&r.defense.target)
                     .is_some_and(|actor| !actor.dead)
@@ -850,11 +903,12 @@ impl Engine {
                 if !saved {
                     let expires = result
                         .state
+                        .scene
                         .encounter
                         .seconds
                         .checked_add(60)
                         .ok_or("Frightful duration overflow")?;
-                    result.state.combat_state.effects.insert(
+                    result.state.combat.combat_state.effects.insert(
                         format!("{}:frightful:{}", r.casting, r.defense.target),
                         pcgen_core::combat::ActiveSpell {
                             casting: r.casting.clone(),
@@ -868,6 +922,7 @@ impl Engine {
                 }
                 if let Some(outcome) = result
                     .state
+                    .scene
                     .cast_effects
                     .get_mut(&r.casting)
                     .and_then(|event| event.resolved.get_mut(&format!("0:{}", r.defense.target)))
@@ -884,6 +939,7 @@ impl Engine {
         {
             let outcome = result
                 .state
+                .scene
                 .cast_effects
                 .get(&r.casting)
                 .and_then(|event| event.resolved.get(&format!("0:{}", r.defense.target)))
@@ -893,6 +949,7 @@ impl Engine {
                 && target.living()
                 && result
                     .state
+                    .scene
                     .actors
                     .get(&r.defense.target)
                     .is_some_and(|actor| !actor.dead)
@@ -916,6 +973,7 @@ impl Engine {
                 )?;
                 if let Some(outcome) = result
                     .state
+                    .scene
                     .cast_effects
                     .get_mut(&r.casting)
                     .and_then(|event| event.resolved.get_mut(&format!("0:{}", r.defense.target)))
@@ -925,11 +983,12 @@ impl Engine {
                 if !saved {
                     let expires = result
                         .state
+                        .scene
                         .encounter
                         .seconds
                         .checked_add(60)
                         .ok_or("Sickening duration overflow")?;
-                    result.state.combat_state.effects.insert(
+                    result.state.combat.combat_state.effects.insert(
                         format!("{}:sickening:{}", r.casting, r.defense.target),
                         pcgen_core::combat::ActiveSpell {
                             casting: r.casting.clone(),
@@ -948,6 +1007,7 @@ impl Engine {
         }
         result
             .state
+            .scene
             .cast_effects
             .get_mut(&r.casting)
             .ok_or("Blast event unavailable")?
@@ -969,7 +1029,12 @@ impl Engine {
         crate::native_charge::require_ordinary_action(d)?;
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if !standard_available
             || !gesture_available
             || actor.dead
@@ -984,6 +1049,7 @@ impl Engine {
         }
         let event = d
             .class_play
+            .scene
             .cast_effects
             .get(casting)
             .ok_or("Unknown invocation source")?;
@@ -998,9 +1064,10 @@ impl Engine {
             .as_ref()
             .filter(|blast| blast.essence.is_some())
             .ok_or("No native essence source")?;
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         let mut targets = d
             .class_play
+            .combat
             .combat_state
             .effects
             .values()
@@ -1009,6 +1076,7 @@ impl Engine {
             .collect::<std::collections::BTreeSet<_>>();
         if let Some(burn) = d
             .class_play
+            .combat
             .tactics
             .brimstone_burns
             .get(casting)
@@ -1018,6 +1086,7 @@ impl Engine {
         }
         if let Some(acid) = d
             .class_play
+            .combat
             .tactics
             .vitriolic_acid
             .get(casting)
@@ -1031,6 +1100,7 @@ impl Engine {
         for target in &targets {
             let victim = d
                 .class_play
+                .scene
                 .actors
                 .get(target)
                 .ok_or("Register the ongoing effect's target")?;
@@ -1043,13 +1113,14 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .combat
             .combat_state
             .effects
             .retain(|_, effect| effect.casting != casting);
         crate::reactive_actions::spend_standard_action(&mut state)?;
-        state.tactics.brimstone_burns.remove(casting);
-        state.tactics.suppressed_brimstone.remove(casting);
-        state.tactics.vitriolic_acid.remove(casting);
+        state.combat.tactics.brimstone_burns.remove(casting);
+        state.combat.tactics.suppressed_brimstone.remove(casting);
+        state.combat.tactics.vitriolic_acid.remove(casting);
         crate::feature_resolution::finish(state,true,vec![format!("Invocation source {casting} dismissed with a standard action and gesture; its ongoing native conditions, burning and Vitriolic acid end without reversing damage or affecting other sources. Prior forced displacement, prone status and energy-drain consequences are not undone by this operation")])
     }
     pub fn resolve_brimstone_burning(
@@ -1062,9 +1133,10 @@ impl Engine {
         if dice.iter().any(|die| !(1..=6).contains(die)) {
             return Err("Supply two burning d6 results".into());
         }
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         if !d
             .class_play
+            .combat
             .tactics
             .brimstone_burns
             .values()
@@ -1073,6 +1145,7 @@ impl Engine {
             return Err("No due active Brimstone burn for this target".into());
         }
         if d.class_play
+            .combat
             .tactics
             .brimstone_last_damage
             .get(target)
@@ -1085,6 +1158,7 @@ impl Engine {
         let mut facts=vec!["Resolve one shared 2d6 Brimstone burning packet; overlapping sources do not add damage".into()];
         let active = d
             .class_play
+            .combat
             .tactics
             .brimstone_burns
             .iter()
@@ -1092,7 +1166,12 @@ impl Engine {
                 burn.target == target
                     && burn.next_tick <= now
                     && burn.expires >= now
-                    && !d.class_play.tactics.suppressed_brimstone.contains(key)
+                    && !d
+                        .class_play
+                        .combat
+                        .tactics
+                        .suppressed_brimstone
+                        .contains(key)
             });
         let damage = if active {
             crate::encounter_health::energy_after_resistance(
@@ -1107,10 +1186,12 @@ impl Engine {
         };
         let mut state = d.class_play.clone();
         state
+            .combat
             .tactics
             .brimstone_last_damage
             .insert(target.into(), now);
         for burn in state
+            .combat
             .tactics
             .brimstone_burns
             .values_mut()
@@ -1119,16 +1200,19 @@ impl Engine {
             burn.next_tick = now.checked_add(6).ok_or("Burn tick overflow")?;
         }
         state
+            .combat
             .tactics
             .brimstone_burns
             .retain(|_, burn| burn.expires > now);
         let retained = state
+            .combat
             .tactics
             .brimstone_burns
             .keys()
             .cloned()
             .collect::<std::collections::BTreeSet<_>>();
         state
+            .combat
             .tactics
             .suppressed_brimstone
             .retain(|key| retained.contains(key));
@@ -1155,18 +1239,23 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let burn = d
             .class_play
+            .combat
             .tactics
             .brimstone_burns
             .get(casting)
             .ok_or("Unknown Brimstone burning source")?;
-        if burn.expires < d.class_play.encounter.seconds {
+        if burn.expires < d.class_play.scene.encounter.seconds {
             return Err("This Brimstone source has expired".into());
         }
         let mut state = d.class_play.clone();
         if suppressed {
-            state.tactics.suppressed_brimstone.insert(casting.into());
+            state
+                .combat
+                .tactics
+                .suppressed_brimstone
+                .insert(casting.into());
         } else {
-            state.tactics.suppressed_brimstone.remove(casting);
+            state.combat.tactics.suppressed_brimstone.remove(casting);
         }
         crate::feature_resolution::finish(state,true,vec![format!("Brimstone burning source {casting}: suppression {suppressed}; expiration unchanged")])
     }
@@ -1191,6 +1280,7 @@ impl Engine {
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Register the acting burning target")?;
@@ -1213,10 +1303,11 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         if !state
+            .combat
             .tactics
             .brimstone_burns
             .values()
-            .any(|burn| burn.target == target && burn.expires >= state.encounter.seconds)
+            .any(|burn| burn.target == target && burn.expires >= state.scene.encounter.seconds)
         {
             return Err("The acting target has no unexpired Brimstone flames".into());
         }
@@ -1224,16 +1315,19 @@ impl Engine {
             crate::reactive_actions::spend_full_round_action(&mut state)?;
         }
         state
+            .combat
             .tactics
             .brimstone_burns
             .retain(|_, burn| burn.target != target);
         let retained = state
+            .combat
             .tactics
             .brimstone_burns
             .keys()
             .cloned()
             .collect::<std::collections::BTreeSet<_>>();
         state
+            .combat
             .tactics
             .suppressed_brimstone
             .retain(|key| retained.contains(key));
@@ -1255,6 +1349,7 @@ impl Engine {
         }
         let ledger = d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -1262,6 +1357,7 @@ impl Engine {
             .ok_or("Open the actual own turn")?;
         let (turn, behavior) = d
             .class_play
+            .combat
             .tactics
             .confusion_turn
             .filter(|(turn, _)| *turn == ledger.turn)
@@ -1274,7 +1370,8 @@ impl Engine {
             return Err("Only an impossible forced confusion behavior changes to babbling".into());
         }
         let mut state = d.class_play.clone();
-        state.tactics.confusion_turn = Some((turn, pcgen_core::combat::ConfusionBehavior::Babble));
+        state.combat.tactics.confusion_turn =
+            Some((turn, pcgen_core::combat::ConfusionBehavior::Babble));
         crate::feature_resolution::finish(state,true,vec!["The required confusion action cannot be carried out: actor babbles instead for this turn; the behavior die cannot be rerolled".into()])
     }
     pub fn record_confusion_turn(
@@ -1284,6 +1381,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let ledger = d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -1291,6 +1389,7 @@ impl Engine {
             .ok_or("Open the actual own turn before determining confusion behavior")?;
         if crate::combat::confusion_behavior_current(d)
             && d.class_play
+                .combat
                 .tactics
                 .confusion_turn
                 .is_some_and(|(turn, _)| turn == ledger.turn)
@@ -1307,6 +1406,7 @@ impl Engine {
             );
         }
         let targets = state
+            .combat
             .tactics
             .confusion_retaliation_pending
             .iter()
@@ -1318,10 +1418,10 @@ impl Engine {
         } else {
             pcgen_core::combat::ConfusionBehavior::AttackAttackers
         };
-        state.tactics.confusion_retaliation_targets = targets;
-        state.tactics.confusion_retaliation_pending.clear();
-        state.tactics.confusion_turn_sources = active;
-        state.tactics.confusion_turn = Some((ledger.turn, behavior));
+        state.combat.tactics.confusion_retaliation_targets = targets;
+        state.combat.tactics.confusion_retaliation_pending.clear();
+        state.combat.tactics.confusion_turn_sources = active;
+        state.combat.tactics.confusion_turn = Some((ledger.turn, behavior));
         crate::feature_resolution::finish(state,true,vec![format!("Own-turn confusion behavior {behavior:?} recorded once for turn {}; if the indicated action is impossible, babble. Retaliation and nearest-target execution remain separate.",ledger.turn)])
     }
     pub fn confusion_behavior(
@@ -1331,7 +1431,7 @@ impl Engine {
         percentile: u32,
     ) -> Result<pcgen_core::combat::ConfusionBehavior, String> {
         use pcgen_core::combat::ConfusionBehavior;
-        if !d.class_play.actors.contains_key(target)
+        if !d.class_play.scene.actors.contains_key(target)
             || !crate::mantle_confusion::confused(d, target)
         {
             return Err("A registered currently confused actor is required".into());
@@ -1360,11 +1460,12 @@ impl Engine {
         }
         let acid = d
             .class_play
+            .combat
             .tactics
             .vitriolic_acid
             .get(casting)
             .ok_or("Unknown Vitriolic acid source")?;
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         if now < acid.next_tick || now > acid.expires {
             return Err("Resolve a due unexpired Vitriolic acid tick".into());
         }
@@ -1380,9 +1481,10 @@ impl Engine {
         );
         let mut state = d.class_play.clone();
         if now == acid.expires {
-            state.tactics.vitriolic_acid.remove(casting);
+            state.combat.tactics.vitriolic_acid.remove(casting);
         } else {
             state
+                .combat
                 .tactics
                 .vitriolic_acid
                 .get_mut(casting)
@@ -1413,7 +1515,7 @@ impl Engine {
         target: &str,
         size: pcgen_core::tactics::CreatureSize,
     ) -> Result<PlayResult, String> {
-        if !d.class_play.actors.contains_key(target) {
+        if !d.class_play.scene.actors.contains_key(target) {
             return Err("Register the actor before its actual size category".into());
         }
         if target == "self" {
@@ -1421,6 +1523,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .combat
             .tactics
             .actor_size_categories
             .insert(target.into(), size);
@@ -1445,6 +1548,7 @@ impl Engine {
         }
         let event = d
             .class_play
+            .scene
             .cast_effects
             .get(casting)
             .ok_or("Register the incoming spell effect first")?;
@@ -1452,16 +1556,23 @@ impl Engine {
             return Err("Require an unresolved incoming ranged spell effect".into());
         }
         let caster = event.caster_actor.as_deref().unwrap_or("self");
-        if caster == "self" || !d.class_play.actors.contains_key(caster) {
+        if caster == "self" || !d.class_play.scene.actors.contains_key(caster) {
             return Err("An incoming spell event must identify another registered caster".into());
         }
         let key = format!("{}:self", event.round);
         let check = format!("{casting}:{key}");
-        if d.class_play.tactics.external_ranged_spell_wards.get(&check) != Some(&true) {
+        if d.class_play
+            .combat
+            .tactics
+            .external_ranged_spell_wards
+            .get(&check)
+            != Some(&true)
+        {
             return Err("The incoming ranged delivery did not freeze an active Entropic Warding or Aura of Unluck source".into());
         }
         if event.resolved.contains_key(&key)
             || d.class_play
+                .combat
                 .tactics
                 .entropic_ranged_spell_checks
                 .contains_key(&check)
@@ -1474,12 +1585,14 @@ impl Engine {
         let missed = percentile <= 20;
         let mut state = d.class_play.clone();
         state
+            .combat
             .tactics
             .entropic_ranged_spell_checks
             .insert(check, missed);
         let mut facts=vec![format!("Incoming ranged spell {casting}: recorded nonvisual 20% ward/unluck percentile {percentile}, missed {missed}; this is not visual concealment and True Seeing does not bypass it")];
         if missed {
             state
+                .scene
                 .cast_effects
                 .get_mut(casting)
                 .ok_or("Spell event unavailable")?

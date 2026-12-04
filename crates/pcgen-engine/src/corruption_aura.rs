@@ -62,18 +62,29 @@ impl Engine {
         {
             return Err("Supply an actual enemy's casting attempt, original resource identity, Concentration d20/modifier and source for the current aura circumstances".into());
         }
-        if d.class_play.corruption_aura_check.is_some() {
+        if d.class_play.psionics.corruption_aura_check.is_some() {
             return Err(
                 "Resolve or clear the pending Corruption and Madness check input first".into(),
             );
         }
-        if d.class_play.corruption_aura_outcomes.contains_key(attempt)
+        if d.class_play
+            .psionics
+            .corruption_aura_outcomes
+            .contains_key(attempt)
             || d.class_play
+                .combat
                 .tactics
                 .spelltheft_external_casts
                 .contains_key(attempt)
-            || d.class_play.tactics.source_sla_attempts.contains(attempt)
-            || d.class_play.paid_power_attempts.contains_key(attempt)
+            || d.class_play
+                .combat
+                .tactics
+                .source_sla_attempts
+                .contains(attempt)
+            || d.class_play
+                .psionics
+                .paid_power_attempts
+                .contains_key(attempt)
         {
             return Err("Use a new actual attempt identity; a resolved check or committed attempt cannot be rerolled".into());
         }
@@ -81,6 +92,7 @@ impl Engine {
         let available = match kind {
             CorruptionCastingKind::Spell => d
                 .class_play
+                .combat
                 .tactics
                 .spelltheft_casters
                 .get(actor)
@@ -95,11 +107,12 @@ impl Engine {
                     } => known.get(resource).is_some_and(|spell| {
                         slots.get(&spell.level).copied().unwrap_or(0) > 0
                             && blocked_until.get(resource).copied().unwrap_or(0)
-                                <= d.class_play.encounter.seconds
+                                <= d.class_play.scene.encounter.seconds
                     }),
                 }),
             CorruptionCastingKind::SpellLike => d
                 .class_play
+                .combat
                 .tactics
                 .spell_like_sources
                 .get(actor)
@@ -109,6 +122,7 @@ impl Engine {
                 }),
             CorruptionCastingKind::Power => d
                 .class_play
+                .psionics
                 .power_manifester_resources
                 .get(actor)
                 .is_some_and(|ledger| {
@@ -122,14 +136,14 @@ impl Engine {
             return Err("Register a currently available original spell, spell-like or PP-backed known-power resource; psi-like resource execution remains separate".into());
         }
         let mut state = d.class_play.clone();
-        state.corruption_aura_check = Some(CorruptionAuraCheck {
+        state.psionics.corruption_aura_check = Some(CorruptionAuraCheck {
             attempt: attempt.into(),
             actor: actor.into(),
             resource: resource.into(),
             kind,
             die,
             modifier,
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             source: source.trim().into(),
         });
         crate::feature_resolution::finish(state,true,vec![format!("Corruption and Madness input queued for {actor}, {kind:?}, resource {resource}, actual attempt {attempt}. Current DC {dc}; final DC and coverage are derived again when that attempt commits. No spell resource, action or successful-check credit is created. The external Concentration modifier and enemy classification require source evidence: {source}.")])
@@ -137,7 +151,7 @@ impl Engine {
 
     pub fn clear_corruption_aura_check(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
-        state.corruption_aura_check = None;
+        state.psionics.corruption_aura_check = None;
         crate::feature_resolution::finish(state,true,vec!["Unused Corruption and Madness check input cleared; no actual casting attempt or check outcome is reversed.".into()])
     }
 
@@ -155,25 +169,31 @@ impl Engine {
         context.class_play = state.clone();
         let Some(dc) = self.corruption_aura_dc(&context, actor)? else {
             if state
+                .psionics
                 .corruption_aura_check
                 .as_ref()
                 .is_some_and(|check| check.attempt == attempt)
             {
-                state.corruption_aura_check = None;
+                state.psionics.corruption_aura_check = None;
                 facts.push("The actor is no longer inside the applicable hostile aura at this actual attempt; its unused queued input was discarded without granting a stored check.".into());
             }
             return Ok(true);
         };
-        if state.corruption_aura_outcomes.contains_key(attempt) {
+        if state
+            .psionics
+            .corruption_aura_outcomes
+            .contains_key(attempt)
+        {
             return Err(
                 "This Corruption and Madness attempt already has its one check outcome".into(),
             );
         }
-        let check=state.corruption_aura_check.as_ref().filter(|check|check.actor==actor && check.attempt==attempt && check.resource==resource && check.kind==kind && check.seconds==state.encounter.seconds)
+        let check=state.psionics.corruption_aura_check.as_ref().filter(|check|check.actor==actor && check.attempt==attempt && check.resource==resource && check.kind==kind && check.seconds==state.scene.encounter.seconds)
             .ok_or("Queue the current Corruption and Madness Concentration check for this exact actor, attempt and resource before committing the casting")?.clone();
         let total = i64::from(check.die) + i64::from(check.modifier);
         let passed = total >= dc;
         let aura = state
+            .psionics
             .divine_mind_auras
             .as_ref()
             .ok_or("Current aura activation unavailable")?;
@@ -186,8 +206,9 @@ impl Engine {
             aura_source: aura.source.clone(),
         };
         facts.push(format!("Corruption and Madness: {} Concentration {} + {} = {total} vs DC {dc}, passed {passed}. This is a skill check, with no automatic natural-1 failure or natural-20 success. The committed attempt spends its original resource even on failure; independent casting restrictions still apply. Source: {}.",actor,outcome.check.die,outcome.check.modifier,outcome.check.source));
-        state.corruption_aura_check = None;
+        state.psionics.corruption_aura_check = None;
         state
+            .psionics
             .corruption_aura_outcomes
             .insert(attempt.into(), outcome);
         Ok(passed)
@@ -204,6 +225,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let original = d
             .class_play
+            .psionics
             .corruption_sla_attempts
             .get(attempt)
             .ok_or("Record the original source SLA attempt first")?
@@ -211,8 +233,13 @@ impl Engine {
         if !other_activation_succeeded
             || !original.aura_passed
             || original.casting.is_some()
-            || original.seconds != d.class_play.encounter.seconds
-            || !d.class_play.tactics.source_sla_attempts.contains(attempt)
+            || original.seconds != d.class_play.scene.encounter.seconds
+            || !d
+                .class_play
+                .combat
+                .tactics
+                .source_sla_attempts
+                .contains(attempt)
         {
             return Err("Materialize only a successful, already paid, not-yet-materialized source SLA in its actual attempt second; a failed aura check cannot be overridden".into());
         }
@@ -251,6 +278,7 @@ impl Engine {
             &[],
         )?;
         let event = state
+            .scene
             .cast_effects
             .get_mut(&casting)
             .ok_or("New source SLA effect unavailable")?;
@@ -267,8 +295,12 @@ impl Engine {
         if event.spell.eq_ignore_ascii_case("Shield") {
             event.bound_target = Some(original.actor.clone());
         }
-        state.casting_planes.insert(casting.clone(), original.plane);
         state
+            .scene
+            .casting_planes
+            .insert(casting.clone(), original.plane);
+        state
+            .psionics
             .corruption_sla_attempts
             .get_mut(attempt)
             .ok_or("Original SLA attempt unavailable")?

@@ -60,13 +60,13 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     if d.level_in_class("Spirit Shaman") == 0 {
         return;
     }
-    if d.level_in_class("Spirit Shaman") >= 9 || !d.class_play.spirit_forms.is_empty() {
+    if d.level_in_class("Spirit Shaman") >= 9 || !d.class_play.spirit.spirit_forms.is_empty() {
         out.push_str("<details><summary>Spirit Form — partial native execution</summary><p>Standard-action supernatural transformation, one minute; 1/day at level 9, 2/day at 15, 3/day at 20. Base body/type evidence is preserved. Native AC removes ordinary material armor/shields and positive natural armor, retains force Shield, and grants current Charisma deflection (minimum +1, highest typed bonus only). Refresh spirit-ward component records after AC changes. Ghost-touch equipment, optional touch riders, unsupported nonweapon sources, interior cover/perception and automatic materialization remain unfinished. Horizontal solid movement uses a sourced route, exterior adjacency and force-barrier checks.</p>");
-        if d.class_play.spirit_forms.last().is_some_and(|form| {
+        if d.class_play.spirit.spirit_forms.last().is_some_and(|form| {
             form.inside_solid
                 && (form.ended.is_some()
                     || form.suppressed
-                    || form.expires <= d.class_play.encounter.seconds)
+                    || form.expires <= d.class_play.scene.encounter.seconds)
         }) {
             begin(out, id, d.class_play.revision, "spirit_form_materialize");
             out.push_str("<p>Resolve actual source-specific materialization before further actions. No automatic ejection, distance or damage is inferred from ethereal abilities.</p>");
@@ -89,11 +89,9 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
                 "<button>Record resolved materialization (no action refresh)</button></form>",
             );
         }
-        if let Some(form) =
-            d.class_play.spirit_forms.last().filter(|form| {
-                form.ended.is_none() && form.expires > d.class_play.encounter.seconds
-            })
-        {
+        if let Some(form) = d.class_play.spirit.spirit_forms.last().filter(|form| {
+            form.ended.is_none() && form.expires > d.class_play.scene.encounter.seconds
+        }) {
             out.push_str(&format!(
                 "<p>Started {}; expires {}; suppressed {}.</p>",
                 form.started, form.expires, form.suppressed
@@ -262,7 +260,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     }
     if d.level_in_class("Spirit Shaman") >= 11 {
         out.push_str("<details><summary>Poison and disease origin evidence</summary><p>Recall Spirit cures ordinary poison and disease, preserving magical/supernatural afflictions. Unknown legacy origins require actual source evidence. Classifying an origin does not cure the case or reverse its existing damage. Completed poison stages may still have temporary effects, so their source records remain available for classification.</p>");
-        for (index, case) in d.class_play.necromancy.diseases.iter().enumerate() {
+        for (index, case) in d.class_play.divine.necromancy.diseases.iter().enumerate() {
             out.push_str(&format!(
                 "<p>Disease {} on {}: {}; current origin {:?}.</p>",
                 index,
@@ -272,7 +270,14 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             ));
             origin_form(out, id, d.class_play.revision, false, index);
         }
-        for (index, exposure) in d.class_play.tactics.poison_exposures.iter().enumerate() {
+        for (index, exposure) in d
+            .class_play
+            .combat
+            .tactics
+            .poison_exposures
+            .iter()
+            .enumerate()
+        {
             out.push_str(&format!(
                 "<p>Poison exposure {} on {}: {}; current origin {:?}.</p>",
                 index,
@@ -414,6 +419,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     }
     for (key, retry) in d
         .class_play
+        .spirit
         .follow_guide_retries
         .iter()
         .filter(|(_, retry)| !retry.resolved)
@@ -432,7 +438,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         out.push_str("<button>Resolve Follow the Guide once</button></form></details>");
     }
     out.push_str("<details><summary>Spirit Shaman daily spells</summary><p>Meditate quietly for one actual hour at the chosen daily time. Advance time separately, complete meditation, commit the entire retrieved selection, then apply recovery at the same completion time. Actions, casting, damage and recorded incapacity interrupt unfinished meditation. Other class resources are preserved.</p>");
-    let record = d.class_play.spirit_meditation.as_ref();
+    let record = d.class_play.spirit.spirit_meditation.as_ref();
     let session = record.and_then(|record| record.sessions.last());
     if let Some(session) = session {
         out.push_str(&format!("<p>Meditation started at {}; completed: {:?}; interrupted: {}; retrieval committed: {}; recovery applied: {}.</p>",session.started,session.completed,session.interrupted.is_some(),session.retrieval_committed,session.recovery_applied));
@@ -461,7 +467,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         begin(out, id, d.class_play.revision, "spirit_meditation_begin");
         let scheduled = record
             .map(|record| record.scheduled_second)
-            .unwrap_or((d.class_play.encounter.seconds % 86400) as u32);
+            .unwrap_or((d.class_play.scene.encounter.seconds % 86400) as u32);
         input(
             out,
             "Chosen daily time, seconds after encounter-clock midnight",
@@ -545,7 +551,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             "suppressed",
             false,
         );
-        for (index, (target, actor)) in d.class_play.actors.iter().enumerate() {
+        for (index, (target, actor)) in d.class_play.scene.actors.iter().enumerate() {
             if actor.dead || actor.body == pcgen_core::class_play::TargetBody::Object {
                 continue;
             }
@@ -727,7 +733,7 @@ pub(super) fn execute(
                         .map_err(|_| "Invalid actual possession onset")
                 })
                 .transpose()?
-                .unwrap_or(d.class_play.encounter.seconds);
+                .unwrap_or(d.class_play.scene.encounter.seconds);
             engine.record_spirit_possession_at(
                 d,
                 value(f, "host")?,
@@ -787,7 +793,7 @@ pub(super) fn execute(
             let mut will = BTreeMap::new();
             let mut massive = BTreeMap::new();
             let mut additional = BTreeMap::new();
-            for (index, (target, actor)) in d.class_play.actors.iter().enumerate() {
+            for (index, (target, actor)) in d.class_play.scene.actors.iter().enumerate() {
                 if actor.dead || actor.body == pcgen_core::class_play::TargetBody::Object {
                     continue;
                 }
@@ -886,9 +892,9 @@ fn origin_form(out: &mut String, id: &str, revision: u64, poison: bool, index: u
 
 fn recall_injury_inputs(out: &mut String, d: &CharacterDraft) {
     let mut ordinal = 0;
-    for (index, event) in d.class_play.native_damage_events.iter().enumerate() {
+    for (index, event) in d.class_play.combat.native_damage_events.iter().enumerate() {
         if event.target != "self"
-            || event.seconds != d.class_play.encounter.seconds
+            || event.seconds != d.class_play.scene.encounter.seconds
             || event.damage <= 0
         {
             continue;
@@ -903,14 +909,18 @@ fn recall_injury_inputs(out: &mut String, d: &CharacterDraft) {
         );
         ordinal += 1;
     }
-    for (id, hit) in &d.class_play.tactics.incoming_weapon_hits {
+    for (id, hit) in &d.class_play.combat.tactics.incoming_weapon_hits {
         if hit.target != "self"
             || hit.cancelled
-            || hit.resolved_at != Some(d.class_play.encounter.seconds)
+            || hit.resolved_at != Some(d.class_play.scene.encounter.seconds)
             || !hit.resolved_damage.is_some_and(|damage| damage > 0)
-            || d.class_play.native_damage_events.iter().any(|event| {
-                event.target == "self" && event.source_hit.as_deref() == Some(id.as_str())
-            })
+            || d.class_play
+                .combat
+                .native_damage_events
+                .iter()
+                .any(|event| {
+                    event.target == "self" && event.source_hit.as_deref() == Some(id.as_str())
+                })
         {
             continue;
         }

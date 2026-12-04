@@ -24,7 +24,7 @@ fn render_tracking(out: &mut String, id: &str, d: &CharacterDraft) {
     out.push_str("<details><summary>Tracking</summary><p>Resolve finding tracks or following one mile. Recheck when conditions change. Travel time and retry search time are accounted for separately.</p>");
     begin(out, id, d.class_play.revision, "tracking");
     out.push_str("<label>Tracked creature (optional)<select name=tracked_target><option value=''>Unspecified</option>");
-    for target in d.class_play.actors.keys() {
+    for target in d.class_play.scene.actors.keys() {
         let escaped = escape(target);
         out.push_str(&format!("<option value=\"{escaped}\">{escaped}</option>"));
     }
@@ -51,7 +51,7 @@ fn render_tracking(out: &mut String, id: &str, d: &CharacterDraft) {
         out.push_str("</select></label>");
     }
     out.push_str("<p>This entry reads visual physical tracks. Blindness cannot be bypassed with a Survival total; scent or other nonvisual tracking requires a separately sourced resolver.</p>");
-    for (trail, attempts) in &d.class_play.tracking_attempts {
+    for (trail, attempts) in &d.class_play.martial_stealth.tracking_attempts {
         out.push_str(&format!(
             "<details><summary>Actual tracking history: {}</summary>",
             escape(trail)

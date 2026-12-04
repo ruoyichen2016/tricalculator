@@ -6,7 +6,9 @@ impl crate::Engine {
         before: &crate::CharacterDraft,
         after: &crate::CharacterDraft,
     ) -> Result<(), String> {
-        if before.class_play.ability_recovery_days != after.class_play.ability_recovery_days {
+        if before.class_play.scene.ability_recovery_days
+            != after.class_play.scene.ability_recovery_days
+        {
             return Err("Use actual timed natural ability recovery instead of rewriting completed recovery intervals".into());
         }
         Ok(())
@@ -55,6 +57,7 @@ impl crate::Engine {
         for target in targets {
             let actor = d
                 .class_play
+                .scene
                 .actors
                 .get(target)
                 .ok_or("Register each recovering creature")?;
@@ -63,6 +66,7 @@ impl crate::Engine {
             }
             let losses = d
                 .class_play
+                .divine
                 .necromancy
                 .actors
                 .get(target)
@@ -78,6 +82,7 @@ impl crate::Engine {
             crate::combat::require_patient_attention(d)?;
             let healer = d
                 .class_play
+                .scene
                 .actors
                 .get("self")
                 .ok_or("Register the actual healer")?;
@@ -100,7 +105,7 @@ impl crate::Engine {
                 self.skill_check_total(d, "Heal", Some(*die), false)?;
             }
         }
-        let started = d.class_play.encounter.seconds;
+        let started = d.class_play.scene.encounter.seconds;
         let mut result = self.advance_ability_time(d, 86400)?;
         let mut context = d.clone();
         context.class_play = result.state.clone();
@@ -112,6 +117,7 @@ impl crate::Engine {
                     .ok_or("Original patient care roll unavailable")?;
                 let capable = result
                     .state
+                    .scene
                     .actors
                     .get("self")
                     .is_some_and(|actor| actor.living() && !actor.unconscious)
@@ -133,6 +139,7 @@ impl crate::Engine {
             let mut restored = std::collections::BTreeMap::new();
             if result
                 .state
+                .scene
                 .actors
                 .get(target)
                 .is_some_and(|actor| actor.living())
@@ -145,6 +152,7 @@ impl crate::Engine {
                 };
                 let losses = result
                     .state
+                    .divine
                     .necromancy
                     .actors
                     .get(target)
@@ -162,12 +170,13 @@ impl crate::Engine {
             result.facts.push(format!("Actual recovery day for {target}: complete bed rest {complete_bed_rest}, care {care_record:?}, restored {restored:?}. Failed care retains ordinary eligible recovery; permanent drain remains separate. Source: {source}."));
             result
                 .state
+                .scene
                 .ability_recovery_days
                 .push(pcgen_core::rogue::AbilityRecoveryDay {
                     care: care_record,
                     target: target.clone(),
                     started,
-                    completed: result.state.encounter.seconds,
+                    completed: result.state.scene.encounter.seconds,
                     complete_bed_rest,
                     restored,
                     source: source.trim().into(),
@@ -211,6 +220,7 @@ fn restore_loss(
         .iter()
         .any(|key| crate::necromancy::score(state, target, key) == Ok(0));
     let actor = state
+        .divine
         .necromancy
         .actors
         .get_mut(target)
@@ -241,6 +251,7 @@ fn restore_loss(
     if after_con != before_con {
         let hd = i64::from(
             state
+                .scene
                 .encounter
                 .combat
                 .get(target)
@@ -251,13 +262,18 @@ fn restore_loss(
             .checked_mul(hd)
             .ok_or("Constitution recovery HP overflow")?;
         let actor = state
+            .divine
             .necromancy
             .actors
             .get_mut(target)
             .ok_or("Record recipient ability scores")?;
         let delta = delta.max(0).min(actor.constitution_hp_loss.max(0));
         actor.constitution_hp_loss -= delta;
-        let hp = state.health.get_mut(target).ok_or("Record recipient HP")?;
+        let hp = state
+            .scene
+            .health
+            .get_mut(target)
+            .ok_or("Record recipient HP")?;
         hp.maximum = hp.maximum.checked_add(delta).ok_or("Maximum HP overflow")?;
         hp.current = hp.current.checked_add(delta).ok_or("Current HP overflow")?;
         facts.push(format!(
@@ -268,11 +284,17 @@ fn restore_loss(
         .iter()
         .all(|key| crate::necromancy::score(state, target, key).is_ok_and(|score| score > 0))
     {
-        state.encounter.conditions.retain(|condition| {
+        state.scene.encounter.conditions.retain(|condition| {
             condition.target != target || condition.source != "Ability Score Loss"
         });
-        if was_comatose && state.health.get(target).is_some_and(|hp| hp.current >= 0) {
-            if let Some(actor) = state.actors.get_mut(target) {
+        if was_comatose
+            && state
+                .scene
+                .health
+                .get(target)
+                .is_some_and(|hp| hp.current >= 0)
+        {
+            if let Some(actor) = state.scene.actors.get_mut(target) {
                 if !actor.dead {
                     actor.unconscious = false;
                 }
@@ -316,6 +338,7 @@ fn apply_loss(
     if permanent
         && (crate::combat::immune(state, target, BodyImmunity::AbilityDrain)
             || state
+                .divine
                 .necromancy
                 .actors
                 .get(target)
@@ -332,10 +355,15 @@ fn apply_loss(
         return Ok(());
     }
     let old_con = crate::necromancy::score(state, target, "CON")?;
-    let was_dead = state.actors.get(target).is_some_and(|actor| actor.dead);
+    let was_dead = state
+        .scene
+        .actors
+        .get(target)
+        .is_some_and(|actor| actor.dead);
     let current = crate::necromancy::score(state, target, key)?.max(0) as u32;
     let amount = amount.min(current);
     let actor = state
+        .divine
         .necromancy
         .actors
         .get_mut(target)
@@ -360,6 +388,7 @@ fn apply_loss(
     if new_con != old_con {
         let hd = i64::from(
             state
+                .scene
                 .encounter
                 .combat
                 .get(target)
@@ -370,7 +399,11 @@ fn apply_loss(
             .checked_mul(hd)
             .ok_or("HP delta overflow")?;
         let negative = i64::from(crate::necromancy::negative_levels(state, target)) * 5;
-        let hp = state.health.get_mut(target).ok_or("Register target HP")?;
+        let hp = state
+            .scene
+            .health
+            .get_mut(target)
+            .ok_or("Register target HP")?;
         let next = hp
             .maximum
             .checked_add(negative)
@@ -381,6 +414,7 @@ fn apply_loss(
         let change = next.checked_sub(hp.maximum).ok_or("HP delta overflow")?;
         hp.current = hp.current.checked_add(change).ok_or("HP overflow")?;
         let loss = state
+            .divine
             .necromancy
             .actors
             .get_mut(target)
@@ -407,14 +441,18 @@ fn apply_loss(
         facts,
     )?;
     if crate::necromancy::score(state, target, key)? == 0 {
-        let actor = state.actors.get_mut(target).ok_or("Actor unavailable")?;
+        let actor = state
+            .scene
+            .actors
+            .get_mut(target)
+            .ok_or("Actor unavailable")?;
         if key == "CON" {
             actor.dead = true;
             actor.unconscious = true;
         } else if matches!(key, "INT" | "WIS" | "CHA") {
             actor.unconscious = true;
         }
-        state.encounter.conditions.push(EncounterCondition {
+        state.scene.encounter.conditions.push(EncounterCondition {
             source: "Ability Score Loss".into(),
             target: target.into(),
             name: "helpless".into(),
@@ -422,17 +460,37 @@ fn apply_loss(
             aura_radius_feet: None,
         });
     }
-    if state.health.get(target).is_some_and(|hp| hp.current <= -10) {
-        let actor = state.actors.get_mut(target).ok_or("Actor unavailable")?;
+    if state
+        .scene
+        .health
+        .get(target)
+        .is_some_and(|hp| hp.current <= -10)
+    {
+        let actor = state
+            .scene
+            .actors
+            .get_mut(target)
+            .ok_or("Actor unavailable")?;
         actor.dead = true;
         actor.unconscious = true;
-    } else if state.health.get(target).is_some_and(|hp| hp.current < 0) {
+    } else if state
+        .scene
+        .health
+        .get(target)
+        .is_some_and(|hp| hp.current < 0)
+    {
         state
+            .scene
             .actors
             .get_mut(target)
             .ok_or("Actor unavailable")?
             .unconscious = true;
-        state.health.get_mut(target).ok_or("HP unavailable")?.stable = false;
+        state
+            .scene
+            .health
+            .get_mut(target)
+            .ok_or("HP unavailable")?
+            .stable = false;
     }
     crate::paladin::capture_mount_death(
         d,

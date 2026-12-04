@@ -9,10 +9,11 @@ pub(crate) fn physical_scroll_consumed(
     document: &str,
 ) -> bool {
     state
+        .arcane
         .magic_domain_scrolls
         .values()
         .any(|s| same_scroll_document(&s.document, document) && s.consumed)
-        || state.wu_jen_writings.values().any(|w| {
+        || state.arcane.wu_jen_writings.values().any(|w| {
             w.scroll && same_scroll_document(&w.document, document) && w.scroll_consumed.is_some()
         })
 }
@@ -22,10 +23,12 @@ pub(crate) fn physical_scroll_readable(
     document: &str,
 ) -> bool {
     state
+        .arcane
         .magical_inscriptions
         .values()
         .any(|w| same_scroll_document(&w.document, document) && w.deciphered)
         || state
+            .arcane
             .wu_jen_writings
             .values()
             .any(|w| w.scroll && same_scroll_document(&w.document, document) && w.deciphered)
@@ -34,10 +37,11 @@ pub(crate) fn scroll_decipher_failed_today(
     state: &pcgen_core::class_play::ClassPlay,
     document: &str,
 ) -> bool {
-    let day = state.encounter.seconds / 86400;
-    state.scroll_decipher_attempts.iter().any(|a| {
+    let day = state.scene.encounter.seconds / 86400;
+    state.arcane.scroll_decipher_attempts.iter().any(|a| {
         same_scroll_document(&a.document, document) && !a.success && a.seconds / 86400 >= day
     }) || state
+        .arcane
         .wu_jen_writings
         .values()
         .filter(|w| w.scroll && same_scroll_document(&w.document, document))
@@ -51,14 +55,16 @@ pub(crate) fn share_scroll_deciphering(
     source: &str,
 ) {
     for w in state
+        .arcane
         .magical_inscriptions
         .values_mut()
         .filter(|w| same_scroll_document(&w.document, document))
     {
         w.deciphered = true;
     }
-    let now = state.encounter.seconds;
+    let now = state.scene.encounter.seconds;
     for w in state
+        .arcane
         .wu_jen_writings
         .values_mut()
         .filter(|w| w.scroll && same_scroll_document(&w.document, document) && !w.deciphered)
@@ -151,12 +157,13 @@ impl Engine {
             || source.len() > 1000
             || caster_level == 0
             || caster_level > 10000
-            || d.class_play.magic_domain_scrolls.contains_key(id)
+            || d.class_play.arcane.magic_domain_scrolls.contains_key(id)
         {
             return Err("Register one unique actual unmodified arcane Wizard scroll with bounded source and caster level")?;
         }
         let writing = d
             .class_play
+            .arcane
             .magical_inscriptions
             .get(inscription)
             .ok_or("Register the exact physical inscription first")?;
@@ -167,6 +174,7 @@ impl Engine {
             );
         }
         if d.class_play
+            .arcane
             .magic_domain_scrolls
             .values()
             .any(|scroll| same_scroll_document(&scroll.document, &writing.document))
@@ -181,7 +189,7 @@ impl Engine {
                 spell.name.eq_ignore_ascii_case(name) || spell.id.eq_ignore_ascii_case(name)
             })
             .ok_or("Choose a native scroll spell")?;
-        if d.class_play.wu_jen_writings.values().any(|w| {
+        if d.class_play.arcane.wu_jen_writings.values().any(|w| {
             same_scroll_document(&w.document, &writing.document)
                 && (!w.scroll || !w.spell.eq_ignore_ascii_case(&spell.name))
         }) {
@@ -197,7 +205,7 @@ impl Engine {
             return Err("Scroll caster level is below the ordinary Wizard minimum; exceptional creation needs separate evidence")?;
         }
         let mut state = d.class_play.clone();
-        state.magic_domain_scrolls.insert(
+        state.arcane.magic_domain_scrolls.insert(
             id.into(),
             pcgen_core::class_play::MagicDomainScroll {
                 document: writing.document.clone(),
@@ -205,7 +213,7 @@ impl Engine {
                 spell_level: level,
                 caster_level,
                 source: source.trim().into(),
-                registered: state.encounter.seconds,
+                registered: state.scene.encounter.seconds,
                 consumed: false,
             },
         );
@@ -218,6 +226,7 @@ impl Engine {
     ) -> Result<MagicDomainScrollEligibility, String> {
         let scroll = d
             .class_play
+            .arcane
             .magic_domain_scrolls
             .get(id)
             .filter(|scroll| !physical_scroll_consumed(&d.class_play, &scroll.document))
@@ -338,6 +347,7 @@ impl Engine {
         }
         let scroll = d
             .class_play
+            .arcane
             .magic_domain_scrolls
             .get(id)
             .filter(|s| !physical_scroll_consumed(&d.class_play, &s.document))
@@ -350,6 +360,7 @@ impl Engine {
         )?;
         let writing = d
             .class_play
+            .arcane
             .magical_inscriptions
             .values()
             .filter(|w| same_scroll_document(&w.document, &scroll.document))
@@ -360,10 +371,10 @@ impl Engine {
                     .into(),
             );
         }
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         // Encounter time uses fixed 86400-second days; resting is not a new day.
         if scroll_decipher_failed_today(&d.class_play, &scroll.document)
-            || d.class_play.wu_jen_writings.values().any(|w| {
+            || d.class_play.arcane.wu_jen_writings.values().any(|w| {
                 w.scroll
                     && same_scroll_document(&w.document, &scroll.document)
                     && crate::spellbook_learning::writing_decipher_retry_blocked(d, w)
@@ -374,6 +385,7 @@ impl Engine {
         // An active tracked turn is combat distraction even if the form claims quiet.
         let distracted = threatened_or_distracted
             || d.class_play
+                .combat
                 .tactics
                 .reactive_actions
                 .as_ref()
@@ -392,6 +404,7 @@ impl Engine {
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_full_round_action(&mut state)?;
         state
+            .arcane
             .scroll_decipher_attempts
             .push(pcgen_core::class_play::ScrollDecipherAttempt {
                 document: scroll.document.clone(),
@@ -442,12 +455,14 @@ impl Engine {
         }
         let scroll = d
             .class_play
+            .arcane
             .magic_domain_scrolls
             .get(id)
             .filter(|s| !physical_scroll_consumed(&d.class_play, &s.document))
             .ok_or("Select an unconsumed physical scroll")?;
         if !d
             .class_play
+            .arcane
             .magical_inscriptions
             .values()
             .any(|w| same_scroll_document(&w.document, &scroll.document))
@@ -459,12 +474,13 @@ impl Engine {
         crate::reactive_actions::spend_full_round_action(&mut state)?;
         share_scroll_deciphering(&mut state, &scroll.document, "creator_assistance", source);
         state
+            .arcane
             .scroll_creator_readings
             .push(pcgen_core::class_play::ScrollCreatorReading {
                 document: scroll.document.clone(),
                 scroll: id.into(),
                 creator: creator.trim().into(),
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 source: source.trim().into(),
             });
         crate::feature_resolution::finish(state,true,vec![format!("Physical scroll {id} deciphered automatically with its actual creator {creator} on hand; full-round reading spent, no skill check or training required. Existing failed-check history retained; aliases share readable state. No spell activation, learning or consumption. Source: {source}")])

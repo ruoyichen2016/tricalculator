@@ -23,7 +23,10 @@ impl Engine {
         }
         let level = d.level_in_class("Spellthief");
         if level < 7
-            || d.class_play.tactics.spellthief_supernatural_suppressed
+            || d.class_play
+                .combat
+                .tactics
+                .spellthief_supernatural_suppressed
             || !request.targeted_not_area
             || !(1..=20).contains(&request.die)
         {
@@ -31,6 +34,7 @@ impl Engine {
         }
         let cast = d
             .class_play
+            .scene
             .cast_effects
             .get(casting)
             .ok_or("Original casting unavailable")?;
@@ -92,15 +96,16 @@ impl Engine {
         if !passed {
             return Ok(None);
         }
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         let mut state = d.class_play.clone();
         state
+            .combat
             .tactics
             .stolen_spells
             .retain(|_, spell| spell.expires > now);
         let mut discarded = std::collections::BTreeSet::new();
         for id in &request.discard {
-            if !discarded.insert(id) || state.tactics.stolen_spells.remove(id).is_none() {
+            if !discarded.insert(id) || state.combat.tactics.stolen_spells.remove(id).is_none() {
                 return Err("Discard each existing stored spell at most once".into());
             }
         }
@@ -112,6 +117,7 @@ impl Engine {
             }
         };
         let total = state
+            .combat
             .tactics
             .stolen_spells
             .values()
@@ -132,10 +138,10 @@ impl Engine {
             })
             .collect::<Result<Vec<_>, _>>()?;
         let id = format!("absorbed-{casting}-{}", cast.round);
-        if state.tactics.stolen_spells.contains_key(&id) {
+        if state.combat.tactics.stolen_spells.contains_key(&id) {
             return Err("This source event has already been absorbed".into());
         }
-        state.tactics.stolen_spells.insert(
+        state.combat.tactics.stolen_spells.insert(
             id.clone(),
             StolenSpell {
                 owner: format!("casting:{casting}"),
@@ -157,7 +163,7 @@ impl Engine {
             },
         );
         if level >= 20 {
-            state.tactics.immediate_absorption =
+            state.combat.tactics.immediate_absorption =
                 Some(pcgen_core::spelltheft::ImmediateAbsorption {
                     spell_id: id.clone(),
                     available_revision: state.revision.checked_add(1).ok_or("Revision overflow")?,

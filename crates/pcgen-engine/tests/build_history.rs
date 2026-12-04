@@ -120,16 +120,20 @@ fn chronology_projection_and_atomic_operation_boundaries() {
     };
     let plan = e.plan_cast(&caster, &request).unwrap();
     assert_eq!(plan.resolution.action_cost, Some(ActionCost::Standard));
-    assert!(caster.class_play.resources.slots_spent.is_empty());
+    assert!(caster.class_play.scene.resources.slots_spent.is_empty());
     assert!(e.execute_cast(&caster, &request, 1).is_err());
-    assert!(caster.class_play.resources.slots_spent.is_empty());
+    assert!(caster.class_play.scene.resources.slots_spent.is_empty());
     let committed = e.execute_cast(&caster, &request, 0).unwrap();
     assert_eq!(committed.state.revision, 1);
-    assert_eq!(committed.state.resources.slots_spent["sorcerer"][&1], 1);
-    assert!(caster.class_play.resources.slots_spent.is_empty());
+    assert_eq!(
+        committed.state.scene.resources.slots_spent["sorcerer"][&1],
+        1
+    );
+    assert!(caster.class_play.scene.resources.slots_spent.is_empty());
     // Forged client balances cannot fund an exhausted operation.
     caster
         .class_play
+        .scene
         .resources
         .slots_spent
         .insert("sorcerer".into(), BTreeMap::from([(1, 99)]));

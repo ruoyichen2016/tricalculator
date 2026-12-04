@@ -18,11 +18,12 @@ fn select(out: &mut String, label: &str, key: &str, current: &str, options: &[&s
 }
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     out.push_str("<section id=\"scene\"><h2>Scene & recipients</h2><p>Use actor ID <strong>self</strong> for the caster. Positions are five-foot squares on a flat grid; every second diagonal costs ten feet. Footprint is the side length in squares. Path describes the environment from the caster, not a legality verdict. Update it after movement. Saves and spell resistance resolve separately.</p>");
-    if let Some(caster) = d.class_play.actors.get("self") {
+    if let Some(caster) = d.class_play.scene.actors.get("self") {
         out.push_str("<div class=\"table-scroll\"><table><thead><tr><th>Actor</th><th>Type</th><th>Distance</th><th>Path</th><th>Tapestry</th></tr></thead><tbody>");
-        for (key, a) in &d.class_play.actors {
+        for (key, a) in &d.class_play.scene.actors {
             let connected = key == "self"
                 || d.class_play
+                    .scene
                     .resources
                     .tapestry
                     .as_ref()
@@ -58,11 +59,12 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     };
     for (key, a) in d
         .class_play
+        .scene
         .actors
         .iter()
         .map(|(k, v)| (k.as_str(), v))
         .chain(std::iter::once((
-            if d.class_play.actors.contains_key("self") {
+            if d.class_play.scene.actors.contains_key("self") {
                 ""
             } else {
                 "self"

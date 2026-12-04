@@ -20,7 +20,7 @@ fn active_sources(
     target: &str,
 ) -> std::collections::BTreeMap<String, u32> {
     let mut sources = std::collections::BTreeMap::<String, u32>::new();
-    for effect in state.encounter.conditions.iter().filter(|effect| {
+    for effect in state.scene.encounter.conditions.iter().filter(|effect| {
         effect.target == target && severity(&effect.name) > 0 && effect.remaining_seconds != Some(0)
     }) {
         let entry = sources
@@ -28,9 +28,9 @@ fn active_sources(
             .or_default();
         *entry = (*entry).max(severity(&effect.name));
     }
-    for effect in state.combat_state.effects.values().filter(|effect| {
+    for effect in state.combat.combat_state.effects.values().filter(|effect| {
         effect.target == target
-            && effect.expires > state.encounter.seconds
+            && effect.expires > state.scene.encounter.seconds
             && crate::animal_companion::shared_delivery_active(state, &effect.casting)
     }) {
         let rank = match effect.condition {
@@ -42,6 +42,7 @@ fn active_sources(
             continue;
         }
         let source = state
+            .scene
             .cast_effects
             .get(&effect.casting)
             .map(|cast| {
@@ -61,6 +62,7 @@ pub(crate) fn effective_severity(state: &pcgen_core::class_play::ClassPlay, targ
     let sources = active_sources(state, target);
     let base = sources.values().copied().max().unwrap_or(0);
     state
+        .scene
         .fear_escalations
         .get(target)
         .filter(|record| {
@@ -73,6 +75,7 @@ pub(crate) fn effective_severity(state: &pcgen_core::class_play::ClassPlay, targ
 }
 pub(crate) fn refresh_escalations(state: &mut pcgen_core::class_play::ClassPlay) {
     let ended = state
+        .scene
         .fear_escalations
         .iter()
         .filter(|(target, record)| {
@@ -85,7 +88,7 @@ pub(crate) fn refresh_escalations(state: &mut pcgen_core::class_play::ClassPlay)
         .map(|(target, _)| target.clone())
         .collect::<Vec<_>>();
     for target in ended {
-        state.fear_escalations.remove(&target);
+        state.scene.fear_escalations.remove(&target);
     }
 }
 fn record_new_fear_source(
@@ -103,6 +106,7 @@ fn record_new_fear_source(
         current.max(new_rank)
     };
     let mut participants = state
+        .scene
         .fear_escalations
         .get(target)
         .filter(|record| record.sources.iter().any(|old| sources.contains_key(old)))
@@ -111,7 +115,7 @@ fn record_new_fear_source(
     participants.extend(sources.into_keys());
     participants.insert(key);
     if participants.len() > 1 {
-        state.fear_escalations.insert(
+        state.scene.fear_escalations.insert(
             target.into(),
             FearEscalation {
                 severity: rank,
@@ -152,7 +156,7 @@ pub(crate) fn apply_same_source_fear(
 ) {
     let mut strongest = name.to_owned();
     let mut remaining = Some(seconds);
-    for effect in state.encounter.conditions.iter().filter(|effect| {
+    for effect in state.scene.encounter.conditions.iter().filter(|effect| {
         effect.target == target
             && effect.source == source
             && severity(&effect.name) > 0
@@ -166,10 +170,10 @@ pub(crate) fn apply_same_source_fear(
             _ => None,
         };
     }
-    state.encounter.conditions.retain(|effect| {
+    state.scene.encounter.conditions.retain(|effect| {
         !(effect.target == target && effect.source == source && severity(&effect.name) > 0)
     });
-    state.encounter.conditions.push(EncounterCondition {
+    state.scene.encounter.conditions.push(EncounterCondition {
         source: source.into(),
         target: target.into(),
         name: strongest,
@@ -199,11 +203,13 @@ impl Engine {
         }
         let origin = d
             .class_play
+            .scene
             .actors
             .get(&r.origin)
             .ok_or("Register the actual Frightful Presence source")?;
         let target = d
             .class_play
+            .scene
             .actors
             .get(&r.target)
             .ok_or("Register the recipient")?;
@@ -218,6 +224,7 @@ impl Engine {
         }
         crate::monk_actions::require_same_plane(&d.class_play, &r.origin, &r.target)?;
         if d.class_play
+            .scene
             .frightful_presence_events
             .get(&r.event)
             .is_some_and(|event| event.origin != r.origin || event.recipients.contains(&r.target))
@@ -233,10 +240,11 @@ impl Engine {
             && origin.creature_type.eq_ignore_ascii_case("dragon");
         let previous_save = d
             .class_play
+            .scene
             .frightful_presence_save_immunity
             .get(&r.origin)
             .and_then(|targets| targets.get(&r.target))
-            .is_some_and(|until| *until > d.class_play.encounter.seconds);
+            .is_some_and(|until| *until > d.class_play.scene.encounter.seconds);
         let dragon_recipient = origin.creature_type.eq_ignore_ascii_case("dragon")
             && target.creature_type.eq_ignore_ascii_case("dragon");
         let immune = dragon_resolve
@@ -245,6 +253,7 @@ impl Engine {
             || crate::combat::immune(&d.class_play, &r.target, BodyImmunity::MindAffecting)
             || crate::paladin::fear_immune(d, &r.target)
             || d.class_play
+                .scene
                 .encounter
                 .combat
                 .get(&r.target)
@@ -265,6 +274,7 @@ impl Engine {
         };
         let mut state = d.class_play.clone();
         state
+            .scene
             .frightful_presence_events
             .entry(r.event.clone())
             .or_insert_with(|| FrightfulPresenceEvent {
@@ -275,11 +285,13 @@ impl Engine {
             .insert(r.target.clone());
         if saved == Some(true) {
             let until = state
+                .scene
                 .encounter
                 .seconds
                 .checked_add(86400)
                 .ok_or("Fear immunity time overflow")?;
             state
+                .scene
                 .frightful_presence_save_immunity
                 .entry(r.origin.clone())
                 .or_default()
@@ -298,17 +310,19 @@ impl Engine {
             let condition_source = format!("Frightful Presence ({})", r.origin);
             let key = save_source_key(&r.target, &condition_source);
             let previous = state
+                .scene
                 .fear_save_sources
                 .get(&key)
-                .filter(|record| record.expires > state.encounter.seconds);
+                .filter(|record| record.expires > state.scene.encounter.seconds);
             let ambiguous = previous.is_some_and(|record| record.ambiguous || record.dc != r.dc);
             let expires = state
+                .scene
                 .encounter
                 .seconds
                 .checked_add(u64::from(r.duration_rounds) * 6)
                 .ok_or("Fear source expiry overflow")?
                 .max(previous.map_or(0, |record| record.expires));
-            state.fear_save_sources.insert(
+            state.scene.fear_save_sources.insert(
                 key,
                 FearSaveSource {
                     target: r.target.clone(),

@@ -100,7 +100,13 @@ pub(super) fn render_wu_jen(out: &mut String, id: &str, d: &CharacterDraft, engi
                 .is_some_and(|class| class.eq_ignore_ascii_case("Wu Jen"))
         })
         .filter_map(|spell| spell.book.as_deref())
-        .chain(d.class_play.wu_jen_book_access.keys().map(String::as_str))
+        .chain(
+            d.class_play
+                .arcane
+                .wu_jen_book_access
+                .keys()
+                .map(String::as_str),
+        )
         .collect::<std::collections::BTreeSet<_>>();
     for book in &books {
         let _ = write!(
@@ -162,17 +168,18 @@ pub(super) fn render_wu_jen(out: &mut String, id: &str, d: &CharacterDraft, engi
     );
     out.push_str("<button>Record book capacity</button></form><p>This records space only. It does not create an item, debit money, grant book access or copy a spell.</p></section>");
     out.push_str("<section><h2>Watchful Spirit</h2><p>Reroll an initiative check immediately before learning your initiative order. Keep the higher die. One use per day, or two with Guardian Spirit.</p>");
-    if engine.has_guardian_spirit(d) || d.class_play.guardian_spirit_save.is_some() {
+    if engine.has_guardian_spirit(d) || d.class_play.arcane.guardian_spirit_save.is_some() {
         out.push_str("<details><summary>Guardian Spirit saving throw</summary><p>Immediately reroll one saving throw per day. Use the replacement even if worse. This is separate from initiative rerolls.</p>");
         let used = d
             .class_play
+            .scene
             .resources
             .daily
             .get("guardian_spirit_save")
             .copied()
             .unwrap_or(0);
         let _ = write!(out, "<p>Saving-throw rerolls spent today: {used}/1.</p>");
-        if let Some(pending) = &d.class_play.guardian_spirit_save {
+        if let Some(pending) = &d.class_play.arcane.guardian_spirit_save {
             let _ = write!(
                 out,
                 "<p>Pending {:?} save: {}, round {}, encounter second {}, replacement d20 {}.</p>",
@@ -187,16 +194,22 @@ pub(super) fn render_wu_jen(out: &mut String, id: &str, d: &CharacterDraft, engi
         } else if used == 0 && engine.has_guardian_spirit(d) {
             begin(out, id, rev, "guardian_spirit_queue");
             out.push_str("<label>Incoming casting<select name=\"guardian_casting\">");
-            for (casting, effect) in d.class_play.cast_effects.iter().filter(|(_, effect)| {
-                !effect.ended
-                    && effect
-                        .defense
-                        .as_ref()
-                        .is_some_and(|rule| rule.save != SaveKind::None)
-                    && !effect
-                        .resolved
-                        .contains_key(&format!("{}:self", effect.round))
-            }) {
+            for (casting, effect) in d
+                .class_play
+                .scene
+                .cast_effects
+                .iter()
+                .filter(|(_, effect)| {
+                    !effect.ended
+                        && effect
+                            .defense
+                            .as_ref()
+                            .is_some_and(|rule| rule.save != SaveKind::None)
+                        && !effect
+                            .resolved
+                            .contains_key(&format!("{}:self", effect.round))
+                })
+            {
                 let _ = write!(
                     out,
                     "<option value=\"{}\">{} · {} · round {}</option>",
@@ -224,6 +237,7 @@ pub(super) fn render_wu_jen(out: &mut String, id: &str, d: &CharacterDraft, engi
             out.push_str("<label>Poison exposure on self<select name=\"guardian_exposure\">");
             for (index, exposure) in d
                 .class_play
+                .combat
                 .tactics
                 .poison_exposures
                 .iter()
@@ -232,6 +246,7 @@ pub(super) fn render_wu_jen(out: &mut String, id: &str, d: &CharacterDraft, engi
             {
                 let progress = d
                     .class_play
+                    .combat
                     .tactics
                     .poison_progress
                     .get(&index)
@@ -266,15 +281,25 @@ pub(super) fn render_wu_jen(out: &mut String, id: &str, d: &CharacterDraft, engi
             );
             out.push_str("<button>Queue poison save replacement</button></form><p>Resolve that poison stage with its original save die. The queued replacement changes its actual native save result; it grants no new poison save.</p>");
             if d.class_play
+                .martial_stealth
                 .slippery_mind
                 .values()
-                .any(|retry| !retry.resolved && retry.due_seconds == d.class_play.encounter.seconds)
+                .any(|retry| {
+                    !retry.resolved && retry.due_seconds == d.class_play.scene.encounter.seconds
+                })
             {
                 begin(out, id, rev, "guardian_spirit_slippery_queue");
                 out.push_str("<label>Due Slippery Mind retry<select name=\"guardian_retry\">");
-                for (key, retry) in d.class_play.slippery_mind.iter().filter(|(_, retry)| {
-                    !retry.resolved && retry.due_seconds == d.class_play.encounter.seconds
-                }) {
+                for (key, retry) in
+                    d.class_play
+                        .martial_stealth
+                        .slippery_mind
+                        .iter()
+                        .filter(|(_, retry)| {
+                            !retry.resolved
+                                && retry.due_seconds == d.class_play.scene.encounter.seconds
+                        })
+                {
                     let _ = write!(
                         out,
                         "<option value=\"{}\">{} · source {} · {:?}</option>",
@@ -299,23 +324,21 @@ pub(super) fn render_wu_jen(out: &mut String, id: &str, d: &CharacterDraft, engi
                 );
                 out.push_str("<button>Queue Slippery Mind save replacement</button></form><p>Then resolve the selected retry with its original d20. Guardian Spirit changes the roll without granting another retry.</p>");
             }
-            if d.class_play
-                .necromancy
-                .diseases
-                .iter()
-                .any(|case| case.target == "self" && case.due <= d.class_play.encounter.seconds)
-            {
+            if d.class_play.divine.necromancy.diseases.iter().any(|case| {
+                case.target == "self" && case.due <= d.class_play.scene.encounter.seconds
+            }) {
                 begin(out, id, rev, "guardian_spirit_disease_queue");
                 out.push_str("<label>Due daily disease save<select name=\"guardian_disease\">");
-                for (index, case) in
-                    d.class_play
-                        .necromancy
-                        .diseases
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, case)| {
-                            case.target == "self" && case.due <= d.class_play.encounter.seconds
-                        })
+                for (index, case) in d
+                    .class_play
+                    .divine
+                    .necromancy
+                    .diseases
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, case)| {
+                        case.target == "self" && case.due <= d.class_play.scene.encounter.seconds
+                    })
                 {
                     let _ = write!(
                         out,
@@ -346,10 +369,13 @@ pub(super) fn render_wu_jen(out: &mut String, id: &str, d: &CharacterDraft, engi
                 out.push_str("<button>Queue daily disease save replacement</button></form><p>Then resolve the selected disease's daily save with its original d20. This does not grant an extra daily save or replace an initial infection check.</p>");
             }
             if d.class_play
+                .divine
                 .necromancy
                 .negative_levels
                 .iter()
-                .any(|level| level.target == "self" && level.due <= d.class_play.encounter.seconds)
+                .any(|level| {
+                    level.target == "self" && level.due <= d.class_play.scene.encounter.seconds
+                })
             {
                 begin(out, id, rev, "guardian_spirit_negative_level_queue");
                 out.push_str(
@@ -357,12 +383,13 @@ pub(super) fn render_wu_jen(out: &mut String, id: &str, d: &CharacterDraft, engi
                 );
                 for (index, level) in d
                     .class_play
+                    .divine
                     .necromancy
                     .negative_levels
                     .iter()
                     .enumerate()
                     .filter(|(_, level)| {
-                        level.target == "self" && level.due <= d.class_play.encounter.seconds
+                        level.target == "self" && level.due <= d.class_play.scene.encounter.seconds
                     })
                 {
                     let _ = write!(
@@ -442,9 +469,9 @@ pub(super) fn render_wu_jen(out: &mut String, id: &str, d: &CharacterDraft, engi
         );
         out.push_str("<button>Record taboo violation</button></form></details>");
     }
-    if !d.class_play.wu_jen_taboo_breaches.is_empty() {
+    if !d.class_play.arcane.wu_jen_taboo_breaches.is_empty() {
         out.push_str("<details><summary>Recorded taboo violations</summary><ul>");
-        for (event, breach) in &d.class_play.wu_jen_taboo_breaches {
+        for (event, breach) in &d.class_play.arcane.wu_jen_taboo_breaches {
             let status = breach
                 .cleared_at
                 .map(|seconds| format!("cleared at encounter second {seconds}"))
@@ -462,6 +489,7 @@ pub(super) fn render_wu_jen(out: &mut String, id: &str, d: &CharacterDraft, engi
     }
     let used = d
         .class_play
+        .scene
         .resources
         .daily
         .get("watchful_spirit_initiative")
@@ -497,9 +525,9 @@ pub(super) fn render_wu_jen(out: &mut String, id: &str, d: &CharacterDraft, engi
         "initiative_immediate",
     );
     out.push_str("<button>Use Watchful Spirit</button></form>");
-    if !d.class_play.watchful_spirit_initiative.is_empty() {
+    if !d.class_play.arcane.watchful_spirit_initiative.is_empty() {
         out.push_str("<details><summary>Recorded initiative rerolls</summary><ul>");
-        for (event, record) in &d.class_play.watchful_spirit_initiative {
+        for (event, record) in &d.class_play.arcane.watchful_spirit_initiative {
             let _ = write!(
                 out,
                 "<li>{}: dice {}/{}, kept {}, modifier {:+}, total {}; encounter second {}. Source: {}</li>",
@@ -540,7 +568,7 @@ pub(super) fn render_one_round_casting(
             })
         })
         .collect::<Vec<_>>();
-    if tracks.is_empty() && d.class_play.one_round_castings.is_empty() {
+    if tracks.is_empty() && d.class_play.arcane.one_round_castings.is_empty() {
         return;
     }
     out.push_str("<section><h2>One-round casting</h2>");
@@ -607,7 +635,7 @@ pub(super) fn render_one_round_casting(
         activation_injury_inputs(out, d, "one_round_initial_injury_");
         out.push_str("<button>Begin Hail of Stone · full-round action</button></form><p>The effect completes at your next turn boundary; resolve any frozen arcane spell failure chance then. Starting grants no immediate damage.</p>");
     }
-    for (key, casting) in &d.class_play.one_round_castings {
+    for (key, casting) in &d.class_play.arcane.one_round_castings {
         let _ = write!(
             out,
             "<details><summary>{}: {}</summary><p>Ready at encounter second {}; completed {}. End reason: {}</p>",
@@ -634,7 +662,7 @@ pub(super) fn render_one_round_casting(
             }
             out.push_str("</ul>");
         }
-        if let Some(area) = d.class_play.hail_of_stone_areas.get(key) {
+        if let Some(area) = d.class_play.arcane.hail_of_stone_areas.get(key) {
             let _ = write!(
                 out,
                 "<p>Frozen cylinder at ({}, {}), encounter second {}. Creatures: {}. Geometry source: {}</p>",
@@ -645,8 +673,9 @@ pub(super) fn render_one_round_casting(
                 escape(&area.geometry_source)
             );
         } else if casting.completed
-            && casting.completed_at == Some(d.class_play.encounter.seconds)
+            && casting.completed_at == Some(d.class_play.scene.encounter.seconds)
             && d.class_play
+                .scene
                 .cast_effects
                 .get(key)
                 .is_some_and(|effect| !effect.ended && effect.resolved.is_empty())
@@ -660,6 +689,7 @@ pub(super) fn render_one_round_casting(
             );
             for (index, (target, _actor)) in
                 d.class_play
+                    .scene
                     .actors
                     .iter()
                     .enumerate()
@@ -737,11 +767,12 @@ pub(super) fn render_one_round_casting(
             out.push_str("<button>Resolve this casting distraction</button></form><p>Resolve each actual distraction separately. A failure ends this casting permanently.</p>");
             for (source_key, source) in d
                 .class_play
+                .scene
                 .cast_effects
                 .iter()
                 .filter(|(_, source)| source.hit_point_damage == Some(false))
             {
-                let Some(times) = d.class_play.spell_defense_times.get(source_key) else {
+                let Some(times) = d.class_play.scene.spell_defense_times.get(source_key) else {
                     continue;
                 };
                 for (outcome_key, _outcome) in source.resolved.iter().filter(|(event, outcome)| {
@@ -755,7 +786,7 @@ pub(super) fn render_one_round_casting(
                     };
                     let Some(seconds) = times.get(outcome_key).copied().filter(|seconds| {
                         *seconds >= casting.ready_at.saturating_sub(6)
-                            && *seconds <= d.class_play.encounter.seconds
+                            && *seconds <= d.class_play.scene.encounter.seconds
                     }) else {
                         continue;
                     };

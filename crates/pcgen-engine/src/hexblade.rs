@@ -2,9 +2,10 @@
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
 pub(crate) fn curse_penalty(state: &pcgen_core::class_play::ClassPlay, target: &str) -> i32 {
     state
+        .arcane
         .hexblade_curses
         .iter()
-        .filter(|curse| curse.target == target && curse.expires > state.encounter.seconds)
+        .filter(|curse| curse.target == target && curse.expires > state.scene.encounter.seconds)
         .map(|curse| curse.penalty as i32)
         .max()
         .unwrap_or(0)
@@ -14,17 +15,22 @@ pub(crate) fn remove_curses(
     target: &str,
     source: &str,
 ) -> usize {
-    let now = state.encounter.seconds;
+    let now = state.scene.encounter.seconds;
     let removed = state
+        .arcane
         .hexblade_curses
         .iter()
         .filter(|curse| curse.target == target && curse.expires > now)
         .cloned()
         .collect::<Vec<_>>();
     let count = removed.len();
-    state.hexblade_curses.retain(|curse| curse.target != target);
+    state
+        .arcane
+        .hexblade_curses
+        .retain(|curse| curse.target != target);
     if count > 0 {
         state
+            .arcane
             .hexblade_curse_endings
             .push(pcgen_core::hexblade::HexbladeCurseEnd {
                 target: target.into(),
@@ -37,14 +43,15 @@ pub(crate) fn remove_curses(
 }
 pub(crate) fn unluck_active(d: &CharacterDraft) -> bool {
     active(d)
-        && !d.class_play.hexblade_supernatural_suppressed
+        && !d.class_play.arcane.hexblade_supernatural_suppressed
         && d.class_play
+            .arcane
             .hexblade_unluck_until
-            .is_some_and(|until| until > d.class_play.encounter.seconds)
+            .is_some_and(|until| until > d.class_play.scene.encounter.seconds)
 }
 pub(crate) fn active(d: &CharacterDraft) -> bool {
     d.level_in_class("Hexblade") > 0
-        && d.class_play.hexblade_fall.is_none()
+        && d.class_play.arcane.hexblade_fall.is_none()
         && [
             "ln",
             "le",
@@ -78,6 +85,7 @@ pub(crate) fn mettle_active(d: &CharacterDraft, target: &str) -> bool {
     target == "self"
         && d.level_in_class("Hexblade") >= 3
         && d.class_play
+            .scene
             .actors
             .get(target)
             .is_some_and(|actor| !actor.dead && !actor.unconscious)
@@ -96,9 +104,9 @@ impl Engine {
         if !actual_removal
             || source.trim().is_empty()
             || source.len() > 4000
-            || !d.class_play.actors.contains_key(target)
-            || !d.class_play.hexblade_curses.iter().any(|curse| {
-                curse.target == target && curse.expires > d.class_play.encounter.seconds
+            || !d.class_play.scene.actors.contains_key(target)
+            || !d.class_play.arcane.hexblade_curses.iter().any(|curse| {
+                curse.target == target && curse.expires > d.class_play.scene.encounter.seconds
             })
         {
             return Err("Record an actual completed effect that removes/dispels the registered target's native Hexblade curse, with original source evidence; this does not execute a spell".into());
@@ -261,17 +269,19 @@ impl Engine {
         crate::combat::require_attention(d)?;
         crate::spellthief::require_supernatural_use(d, "self")?;
         let level = d.level_in_class("Hexblade");
-        if level < 12 || !active(d) || d.class_play.hexblade_supernatural_suppressed {
+        if level < 12 || !active(d) || d.class_play.arcane.hexblade_supernatural_suppressed {
             return Err("Aura of Unluck requires active unsuppressed Hexblade 12".into());
         }
         if d.class_play
+            .arcane
             .hexblade_unluck_until
-            .is_some_and(|until| until > d.class_play.encounter.seconds)
+            .is_some_and(|until| until > d.class_play.scene.encounter.seconds)
         {
             return Err("Aura of Unluck is already running".into());
         }
         if !d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -279,7 +289,12 @@ impl Engine {
         {
             return Err("Track the actual own turn for this free action".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register Hexblade")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register Hexblade")?;
         if actor.dead || actor.unconscious || crate::bard::fascinated(d, "self") {
             return Err("A conscious capable Hexblade must activate the aura".into());
         }
@@ -292,6 +307,7 @@ impl Engine {
         };
         let used = d
             .class_play
+            .scene
             .resources
             .daily
             .get("hexblade_unluck")
@@ -309,13 +325,15 @@ impl Engine {
             .max(0);
         let expires = d
             .class_play
+            .scene
             .encounter
             .seconds
             .checked_add((3 + charisma as u64) * 6)
             .ok_or("Aura expiry overflow")?;
         let mut state = d.class_play.clone();
-        state.hexblade_unluck_until = Some(expires);
+        state.arcane.hexblade_unluck_until = Some(expires);
         state
+            .scene
             .resources
             .daily
             .insert("hexblade_unluck".into(), used + 1);
@@ -333,13 +351,14 @@ impl Engine {
         crate::spellthief::require_supernatural_use(d, "self")?;
         let level = d.level_in_class("Hexblade");
         if !active(d)
-            || d.class_play.hexblade_supernatural_suppressed
+            || d.class_play.arcane.hexblade_supernatural_suppressed
             || !(1..=20).contains(&will_die)
         {
             return Err("Require an active unsuppressed Hexblade and actual Will d20".into());
         }
         if !d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -349,17 +368,24 @@ impl Engine {
         }
         let curse_turn = d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
             .ok_or("Restore actual own-turn tracking")?
             .turn;
-        if d.class_play.hexblade_curse_turn == Some(curse_turn) {
+        if d.class_play.arcane.hexblade_curse_turn == Some(curse_turn) {
             return Err("Complete Warrior errata permits only one Hexblade's Curse per round, regardless of remaining daily uses or the prior target's save".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register Hexblade")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register Hexblade")?;
         let victim = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Register curse target")?;
@@ -379,9 +405,10 @@ impl Engine {
         }
         crate::monk_actions::require_same_plane(&d.class_play, "self", target)?;
         if d.class_play
+            .arcane
             .hexblade_curse_save_immunity
             .get(target)
-            .is_some_and(|until| *until > d.class_play.encounter.seconds)
+            .is_some_and(|until| *until > d.class_play.scene.encounter.seconds)
         {
             return Err(
                 "This foe's successful save grants immunity to this Hexblade's curse for 24 hours"
@@ -391,6 +418,7 @@ impl Engine {
         let capacity = 1 + (level.min(20) - 1) / 4;
         let used = d
             .class_play
+            .scene
             .resources
             .daily
             .get("hexblade_curse")
@@ -418,14 +446,16 @@ impl Engine {
         };
         let mut state = d.class_play.clone();
         state
+            .scene
             .resources
             .daily
             .insert("hexblade_curse".into(), used + 1);
-        state.hexblade_curse_turn = Some(curse_turn);
+        state.arcane.hexblade_curse_turn = Some(curse_turn);
         if saved {
-            state.hexblade_curse_save_immunity.insert(
+            state.arcane.hexblade_curse_save_immunity.insert(
                 target.into(),
                 state
+                    .scene
                     .encounter
                     .seconds
                     .checked_add(86400)
@@ -433,11 +463,13 @@ impl Engine {
             );
         } else {
             let expires = state
+                .scene
                 .encounter
                 .seconds
                 .checked_add(3600)
                 .ok_or("Curse expiry overflow")?;
             state
+                .arcane
                 .hexblade_curses
                 .push(pcgen_core::hexblade::HexbladeCurse {
                     target: target.into(),
@@ -458,7 +490,7 @@ impl Engine {
             || save == pcgen_core::magic::SaveKind::None
             || d.level_in_class("Hexblade") < 2
             || !active(d)
-            || d.class_play.hexblade_supernatural_suppressed
+            || d.class_play.arcane.hexblade_supernatural_suppressed
         {
             return Ok(0);
         }
@@ -506,12 +538,14 @@ impl Engine {
         if before.hexblade_familiar_departure != after.hexblade_familiar_departure {
             return Err("Retain the ex-Hexblade familiar conversion and record departure through its lifecycle operation".into());
         }
-        if before.class_play.hexblade_familiar_binding != after.class_play.hexblade_familiar_binding
+        if before.class_play.companions.hexblade_familiar_binding
+            != after.class_play.companions.hexblade_familiar_binding
         {
             return Err("Retain the native familiar actor binding and captured death; use lifecycle operations to change it".into());
         }
         if before
             .class_play
+            .companions
             .hexblade_familiar_binding
             .as_ref()
             .is_some_and(|binding| !binding.retired && binding.death_pending.is_some())
@@ -538,21 +572,25 @@ impl Engine {
                 return Err("Change a natively acquired familiar through death, dismissal, resurrection or acquisition, not ordinary selection editing".into());
             }
         }
-        if before.class_play.hexblade_fall.is_some() {
-            result.class_play.hexblade_fall = before.class_play.hexblade_fall.clone();
+        if before.class_play.arcane.hexblade_fall.is_some() {
+            result.class_play.arcane.hexblade_fall = before.class_play.arcane.hexblade_fall.clone();
         }
         if active(before) && good_aligned(after) {
             crate::hexblade_familiar::capture_bound_death(&mut result.class_play);
-            result.class_play.hexblade_fall.get_or_insert_with(|| {
-                "Hexblade became good-aligned during a recorded character edit".into()
-            });
+            result
+                .class_play
+                .arcane
+                .hexblade_fall
+                .get_or_insert_with(|| {
+                    "Hexblade became good-aligned during a recorded character edit".into()
+                });
             // No automatic refund or familiar from an unfinished ritual.
             if let Some(ritual) = result
                 .hexblade_familiar_rituals
                 .last_mut()
                 .filter(|ritual| ritual.ended.is_none())
             {
-                ritual.ended = Some(result.class_play.encounter.seconds);
+                ritual.ended = Some(result.class_play.scene.encounter.seconds);
             }
             // The native acquisition proves ownership. Multiclass retention
             // and imported selections without that proof need separate rules.
@@ -562,6 +600,7 @@ impl Engine {
                 && after.level_in_class("Wizard") == 0
                 && !result
                     .class_play
+                    .companions
                     .hexblade_familiar_binding
                     .as_ref()
                     .is_some_and(|binding| !binding.retired && binding.death_pending.is_some())
@@ -583,14 +622,20 @@ impl Engine {
                         result.companions.remove(position);
                         result
                             .class_play
+                            .companions
                             .ordinary_familiar_health
                             .retain(|_, binding| binding.master != "self");
                         result
                             .class_play
+                            .combat
                             .tactics
                             .encounter_familiars
                             .retain(|_, (master, _)| master != "self");
-                        if let Some(binding) = result.class_play.hexblade_familiar_binding.as_mut()
+                        if let Some(binding) = result
+                            .class_play
+                            .companions
+                            .hexblade_familiar_binding
+                            .as_mut()
                         {
                             binding.retired = true;
                         }
@@ -598,7 +643,7 @@ impl Engine {
                             Some(pcgen_core::hexblade::HexbladeFamiliarDeparture {
                                 ritual_index: index,
                                 species: ritual.species.clone(),
-                                converted_at: result.class_play.encounter.seconds,
+                                converted_at: result.class_play.scene.encounter.seconds,
                                 departed: None,
                             });
                     }
@@ -613,6 +658,7 @@ impl Engine {
         let class_level = result.level_in_class("Hexblade");
         if let Some(binding) = result
             .class_play
+            .companions
             .hexblade_familiar_binding
             .as_mut()
             .filter(|binding| !binding.retired && binding.death_pending.is_none())

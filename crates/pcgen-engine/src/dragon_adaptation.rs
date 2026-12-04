@@ -7,6 +7,7 @@ pub(crate) fn active(d: &CharacterDraft, adaptation: DraconicAdaptation) -> bool
 pub(crate) fn active_for(d: &CharacterDraft, target: &str, adaptation: DraconicAdaptation) -> bool {
     !magic_suppressed(&d.class_play, target)
         && d.class_play
+            .draconic
             .draconic_adaptation_effects
             .iter()
             .any(|(casting, effect)| {
@@ -16,8 +17,9 @@ pub(crate) fn active_for(d: &CharacterDraft, target: &str, adaptation: DraconicA
             })
 }
 pub(crate) fn magic_suppressed(state: &pcgen_core::class_play::ClassPlay, target: &str) -> bool {
-    target == "self" && state.draconic_adaptation_magic_suppressed
+    target == "self" && state.draconic.draconic_adaptation_magic_suppressed
         || state
+            .draconic
             .draconic_adaptation_suppression_sources
             .get(target)
             .is_some_and(|sources| !sources.is_empty())
@@ -28,8 +30,8 @@ pub(crate) fn ongoing(
     effect: &DraconicAdaptationEffect,
 ) -> bool {
     !effect.sharing_rescinded
-        && effect.expires > state.encounter.seconds
-        && state.cast_effects.get(casting).is_some_and(|cast| {
+        && effect.expires > state.scene.encounter.seconds
+        && state.scene.cast_effects.get(casting).is_some_and(|cast| {
             !cast.ended
                 && (effect.shared_from.is_none()
                     || effect.adaptation == DraconicAdaptation::Ventriloquism
@@ -40,14 +42,16 @@ pub(crate) fn ongoing(
         })
         && effect.shared_from.as_ref().is_none_or(|parent| {
             state
+                .scene
                 .cast_effects
                 .get(parent)
                 .is_some_and(|cast| !cast.ended)
                 && state
+                    .draconic
                     .draconic_adaptation_effects
                     .get(parent)
                     .is_some_and(|source| {
-                        !source.sharing_rescinded && source.expires > state.encounter.seconds
+                        !source.sharing_rescinded && source.expires > state.scene.encounter.seconds
                     })
         })
 }
@@ -56,11 +60,13 @@ pub(crate) fn dispel_candidates(
     target: &str,
 ) -> Vec<(i32, String)> {
     state
+        .draconic
         .draconic_adaptation_effects
         .iter()
         .filter(|(key, effect)| effect.target == target && ongoing(state, key, effect))
         .filter_map(|(key, _)| {
             state
+                .scene
                 .cast_effects
                 .get(key)
                 .map(|cast| (cast.caster_level, key.clone()))
@@ -73,6 +79,7 @@ pub(crate) fn end_delivery(
     target: &str,
 ) {
     if !state
+        .draconic
         .draconic_adaptation_effects
         .get(casting)
         .is_some_and(|effect| effect.target == target)
@@ -82,22 +89,24 @@ pub(crate) fn end_delivery(
     let mut ended = vec![casting.to_owned()];
     ended.extend(
         state
+            .draconic
             .draconic_adaptation_effects
             .iter()
             .filter(|(_, effect)| effect.shared_from.as_deref() == Some(casting))
             .map(|(key, _)| key.clone()),
     );
     for key in ended {
-        if let Some(effect) = state.draconic_adaptation_effects.get_mut(&key) {
+        if let Some(effect) = state.draconic.draconic_adaptation_effects.get_mut(&key) {
             effect.sharing_rescinded = true;
         }
-        if let Some(cast) = state.cast_effects.get_mut(&key) {
+        if let Some(cast) = state.scene.cast_effects.get_mut(&key) {
             cast.ended = true;
         }
     }
 }
 pub(crate) fn end_feather_fall_on_landing(state: &mut pcgen_core::class_play::ClassPlay) {
     let keys = state
+        .draconic
         .draconic_adaptation_effects
         .iter()
         .filter(|(_, effect)| {
@@ -114,6 +123,7 @@ pub(crate) fn require_descent_clock(
     next: u64,
 ) -> Result<(), String> {
     if state
+        .draconic
         .draconic_feather_descents
         .iter()
         .any(|descent| descent.ended.is_none() && next > descent.settled_at)
@@ -131,6 +141,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         if height_feet == 0
             || d.class_play
+                .draconic
                 .draconic_feather_descents
                 .iter()
                 .any(|descent| descent.ended.is_none() || descent.casting == casting)
@@ -139,6 +150,7 @@ impl Engine {
         }
         let effect = d
             .class_play
+            .draconic
             .draconic_adaptation_effects
             .get(casting)
             .filter(|effect| {
@@ -151,27 +163,28 @@ impl Engine {
             || magic_suppressed(&d.class_play, "self")
             || !d
                 .class_play
+                .draconic
                 .draconic_adaptation_activations
                 .iter()
                 .any(|attempt| {
                     attempt.passed
-                        && attempt.seconds == d.class_play.encounter.seconds
+                        && attempt.seconds == d.class_play.scene.encounter.seconds
                         && attempt.castings.iter().any(|key| key == casting)
                 })
         {
             return Err("Begin descent at the successful unsuppressed activation's actual time; older unrecorded travel cannot be reconstructed".into());
         }
         let mut state = d.class_play.clone();
-        state
-            .draconic_feather_descents
-            .push(pcgen_core::dragon_aura::DraconicFeatherDescent {
+        state.draconic.draconic_feather_descents.push(
+            pcgen_core::dragon_aura::DraconicFeatherDescent {
                 casting: casting.into(),
-                started: state.encounter.seconds,
-                settled_at: state.encounter.seconds,
+                started: state.scene.encounter.seconds,
+                settled_at: state.scene.encounter.seconds,
                 height_feet,
                 remaining_feet: height_feet,
                 ended: None,
-            });
+            },
+        );
         crate::feature_resolution::finish(state,true,vec![format!("Feather Fall descent begun from actual remaining height {height_feet} feet, source {casting}; no additional action or activation. General clock advancement now requires explicit descent settlement.")])
     }
     pub fn interrupt_draconic_feather_descent(
@@ -184,11 +197,12 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         let descent = state
+            .draconic
             .draconic_feather_descents
             .iter_mut()
             .find(|descent| descent.ended.is_none())
             .ok_or("No active Feather Fall descent")?;
-        if descent.settled_at != state.encounter.seconds {
+        if descent.settled_at != state.scene.encounter.seconds {
             return Err("Settle elapsed descent before recording an interruption".into());
         }
         let remaining = descent.remaining_feet;
@@ -205,17 +219,19 @@ impl Engine {
         }
         let index = d
             .class_play
+            .draconic
             .draconic_feather_descents
             .iter()
             .position(|descent| descent.ended.is_none())
             .ok_or("Begin the actual Feather Fall descent first")?;
-        let descent = &d.class_play.draconic_feather_descents[index];
+        let descent = &d.class_play.draconic.draconic_feather_descents[index];
         let effect = d
             .class_play
+            .draconic
             .draconic_adaptation_effects
             .get(&descent.casting)
             .ok_or("Original Feather Fall effect unavailable")?;
-        if descent.settled_at != d.class_play.encounter.seconds
+        if descent.settled_at != d.class_play.scene.encounter.seconds
             || !ongoing(&d.class_play, &descent.casting, effect)
             || magic_suppressed(&d.class_play, "self")
         {
@@ -244,7 +260,7 @@ impl Engine {
         // Only this operation temporarily releases the generic clock guard. It
         // restores the original history before returning any state to commit.
         let mut shadow = d.clone();
-        shadow.class_play.draconic_feather_descents[index].ended =
+        shadow.class_play.draconic.draconic_feather_descents[index].ended =
             Some("Internal descent clock advancement".into());
         let mut result = self.advance_ability_time(&shadow, seconds)?;
         let mut settled = descent.clone();
@@ -259,7 +275,7 @@ impl Engine {
         } else if next == effect.expires {
             settled.ended = Some("Original Feather Fall duration expired before landing".into());
         }
-        result.state.draconic_feather_descents[index] = settled.clone();
+        result.state.draconic.draconic_feather_descents[index] = settled.clone();
         result.facts.push(format!("Feather Fall source {}: advanced {seconds} seconds at 10 feet/second (60 feet/round), remaining height {} feet; landed {landed}. Protected landing takes no damage and ends self sources. If expired in midair, resolve a normal fall from the remaining height; no new activation or action was charged.",descent.casting,settled.remaining_feet));
         Ok(result)
     }
@@ -268,12 +284,13 @@ impl Engine {
         before: &CharacterDraft,
         after: &CharacterDraft,
     ) -> Result<(), String> {
-        if before.class_play.draconic_feather_descents != after.class_play.draconic_feather_descents
+        if before.class_play.draconic.draconic_feather_descents
+            != after.class_play.draconic.draconic_feather_descents
         {
             return Err("Use actual Feather Fall descent operations instead of rewriting elapsed travel and landing evidence".into());
         }
-        if before.class_play.draconic_adaptation_activations
-            != after.class_play.draconic_adaptation_activations
+        if before.class_play.draconic.draconic_adaptation_activations
+            != after.class_play.draconic.draconic_adaptation_activations
         {
             return Err("Use actual Draconic Adaptation activation operations instead of rewriting committed attempt history".into());
         }
@@ -286,7 +303,7 @@ impl Engine {
         source: &str,
         suppressed: bool,
     ) -> Result<PlayResult, String> {
-        if !d.class_play.actors.contains_key(target)
+        if !d.class_play.scene.actors.contains_key(target)
             || source.trim().is_empty()
             || source.len() > 1000
         {
@@ -299,12 +316,14 @@ impl Engine {
         let source = source.trim();
         if suppressed {
             state
+                .draconic
                 .draconic_adaptation_suppression_sources
                 .entry(target.into())
                 .or_default()
                 .insert(source.into());
         } else {
             let sources = state
+                .draconic
                 .draconic_adaptation_suppression_sources
                 .get_mut(target)
                 .ok_or("This recipient has no source-specific suppression record")?;
@@ -312,7 +331,10 @@ impl Engine {
                 return Err("No matching suppression source on this recipient".into());
             }
             if sources.is_empty() {
-                state.draconic_adaptation_suppression_sources.remove(target);
+                state
+                    .draconic
+                    .draconic_adaptation_suppression_sources
+                    .remove(target);
             }
         }
         let blocked = magic_suppressed(&state, target);
@@ -345,6 +367,7 @@ impl Engine {
         let context = effective.as_ref().unwrap_or(d);
         let actor = context
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register self")?;
@@ -367,6 +390,7 @@ impl Engine {
         if crate::mantle_confusion::confused(d, "self")
             && !d
                 .class_play
+                .combat
                 .tactics
                 .confusion_turn
                 .is_some_and(|(_, behavior)| {
@@ -379,6 +403,7 @@ impl Engine {
         }
         let turn = d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -395,13 +420,16 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_move_action(&mut state)?;
-        state.spider_climb_traversals.push(SpiderClimbTraversal {
-            source,
-            surface,
-            distance_feet,
-            own_turn: turn,
-            seconds: state.encounter.seconds,
-        });
+        state
+            .combat
+            .spider_climb_traversals
+            .push(SpiderClimbTraversal {
+                source,
+                surface,
+                distance_feet,
+                own_turn: turn,
+                seconds: state.scene.encounter.seconds,
+            });
         crate::five_foot_step::note_movement(&mut state);
         crate::feature_resolution::finish(state,true,vec![format!("{source:?}: traversed {distance_feet} feet along {surface:?}, one actual move action, no Climb check required. Both hands remain free; no running. Retains Dexterity to AC and grants opponents no special climbing attack bonus. This records traversed progress; update scene position/elevation separately. Independent hazards and interruptions are not negated.")])
     }
@@ -411,7 +439,7 @@ impl Engine {
         suppressed: bool,
     ) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
-        state.draconic_adaptation_magic_suppressed = suppressed;
+        state.draconic.draconic_adaptation_magic_suppressed = suppressed;
         crate::feature_resolution::finish(state,true,vec![format!("Legacy self adaptation-magic suppression {suppressed}; other recipients and source-specific records are unchanged. Expiration clocks and already spent actions remain. Extraordinary adaptations are unaffected.")])
     }
     pub fn activate_draconic_adaptation(
@@ -463,7 +491,7 @@ impl Engine {
             .ok_or("Acquire a compatible Draconic Adaptation")?;
         let (spell,spell_level)=match adaptation {DraconicAdaptation::EndureElements=>("Endure Elements",1u32),DraconicAdaptation::SpiderClimb=>("Spider Climb",2),_=>return Err("This activation currently implements brass Endure Elements and copper Spider Climb only".into())};
         if magic_suppressed(&d.class_play, "self")
-            || d.class_play.encounter.rage.is_some()
+            || d.class_play.scene.encounter.rage.is_some()
             || crate::combat::condition(&d.class_play, "self", "fascinated")
         {
             return Err(
@@ -471,7 +499,12 @@ impl Engine {
                     .into(),
             );
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead
             || actor.unconscious
             || crate::combat::condition(&d.class_play, "self", "unconscious")
@@ -488,6 +521,7 @@ impl Engine {
         for target in recipients {
             let ally = d
                 .class_play
+                .scene
                 .actors
                 .get(target)
                 .ok_or("Register every sharing recipient")?;
@@ -564,6 +598,7 @@ impl Engine {
                 self.record_spell_effect(d, &mut state, spell, cl, dc, None, false, &[])?;
             castings.push(casting.clone());
             let event = state
+                .scene
                 .cast_effects
                 .get_mut(&casting)
                 .ok_or("Adaptation casting unavailable")?;
@@ -589,11 +624,12 @@ impl Engine {
                     .ok_or("Duration overflow")?
             };
             let expires = state
+                .scene
                 .encounter
                 .seconds
                 .checked_add(duration)
                 .ok_or("Duration overflow")?;
-            state.draconic_adaptation_effects.insert(
+            state.draconic.draconic_adaptation_effects.insert(
                 casting.clone(),
                 DraconicAdaptationEffect {
                     adaptation,
@@ -606,6 +642,7 @@ impl Engine {
             for (index, target) in recipients.iter().enumerate() {
                 let shared_key = format!("{casting}:adaptation-share:{index}");
                 let mut shared = state
+                    .scene
                     .cast_effects
                     .get(&casting)
                     .ok_or("Original adaptation casting unavailable")?
@@ -613,13 +650,13 @@ impl Engine {
                 shared.bound_target = Some(target.clone());
                 shared.resolved.clear();
                 shared.sr_results.clear();
-                state.cast_effects.insert(shared_key.clone(), shared);
+                state.scene.cast_effects.insert(shared_key.clone(), shared);
                 castings.push(shared_key.clone());
-                state.casting_planes.insert(
+                state.scene.casting_planes.insert(
                     shared_key.clone(),
                     crate::monk_actions::actor_plane(&state, "self"),
                 );
-                state.draconic_adaptation_effects.insert(
+                state.draconic.draconic_adaptation_effects.insert(
                     shared_key.clone(),
                     DraconicAdaptationEffect {
                         adaptation,
@@ -633,10 +670,10 @@ impl Engine {
             }
             facts.push(format!("Self adaptation recorded as {casting}, expires at second {expires}. Dispel ends this source; suppression does not stop its clock. Repeated effects do not add climb speed or temperature protection."));
         }
-        state.draconic_adaptation_activations.push(
+        state.draconic.draconic_adaptation_activations.push(
             pcgen_core::dragon_aura::DraconicAdaptationActivation {
                 adaptation,
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 class_level: d.level_in_class("Dragon Shaman"),
                 caster_level: cl,
                 save_dc: dc,
@@ -671,13 +708,18 @@ impl Engine {
         crate::combat::require_confusion_spell_allowed(d)?;
         if crate::dragon_aura::adaptation(self.pack(), d) != Some(DraconicAdaptation::FeatherFall)
             || magic_suppressed(&d.class_play, "self")
-            || d.class_play.encounter.rage.is_some()
+            || d.class_play.scene.encounter.rage.is_some()
             || !free_fall_confirmed
             || !load_confirmed
         {
             return Err("Require unsuppressed silver adaptation, actual free fall, concentration capability and gear within maximum load".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead
             || actor.unconscious
             || ["unconscious", "fascinated"]
@@ -736,6 +778,7 @@ impl Engine {
             let casting =
                 self.record_spell_effect(d, &mut state, "Feather Fall", cl, dc, None, false, &[])?;
             let cast = state
+                .scene
                 .cast_effects
                 .get_mut(&casting)
                 .ok_or("Feather Fall casting unavailable")?;
@@ -749,6 +792,7 @@ impl Engine {
             cast.defense = None;
             cast.impact = None;
             let expires = state
+                .scene
                 .encounter
                 .seconds
                 .checked_add(
@@ -758,7 +802,7 @@ impl Engine {
                         .ok_or("Duration overflow")?,
                 )
                 .ok_or("Duration overflow")?;
-            state.draconic_adaptation_effects.insert(
+            state.draconic.draconic_adaptation_effects.insert(
                 casting.clone(),
                 DraconicAdaptationEffect {
                     adaptation: DraconicAdaptation::FeatherFall,
@@ -772,10 +816,10 @@ impl Engine {
             facts.push(format!("Feather Fall self effect: CL {cl}, expires at second {expires} or landing. Descent 60 feet per round; no landing damage while active. Advance actual descent time separately; flight, attacks and charges are not free fall."));
         }
         facts.push(format!("At-will Feather Fall adaptation: immediate action spent, success {passed}; no standard action, slot, components, focus, XP or ASF. Actual free fall and maximum-load eligibility confirmed. Immediate-action debt remains even on executed disruption. Sharing is not implemented by this operation."));
-        state.draconic_adaptation_activations.push(
+        state.draconic.draconic_adaptation_activations.push(
             pcgen_core::dragon_aura::DraconicAdaptationActivation {
                 adaptation: DraconicAdaptation::FeatherFall,
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 class_level: d.level_in_class("Dragon Shaman"),
                 caster_level: cl,
                 save_dc: dc,

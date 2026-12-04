@@ -93,7 +93,7 @@ pub(crate) fn faith_errors(pack: &pcgen_core::CompiledRulePack, d: &CharacterDra
 }
 pub(crate) fn validate_resistance_choices(d: &CharacterDraft) -> Result<(), String> {
     let mut selected = std::collections::BTreeSet::new();
-    for (level, choice) in &d.class_play.favored_soul_resistances {
+    for (level, choice) in &d.class_play.divine.favored_soul_resistances {
         if ![5, 10, 15].contains(level)
             || choice.source.trim().is_empty()
             || choice.source.len() > 1000
@@ -102,11 +102,15 @@ pub(crate) fn validate_resistance_choices(d: &CharacterDraft) -> Result<(), Stri
             return Err("Favored Soul resistance choices require distinct energy types at levels 5, 10 and 15 with bounded sources".into());
         }
     }
-    if let Some(source) = &d.class_play.favored_soul_deitys_favor {
+    if let Some(source) = &d.class_play.divine.favored_soul_deitys_favor {
         if source.trim().is_empty()
             || source.len() > 1000
-            || !d.class_play.favored_soul_weapon_feats.is_empty()
-            || !d.class_play.favored_soul_alternative_feats.is_empty()
+            || !d.class_play.divine.favored_soul_weapon_feats.is_empty()
+            || !d
+                .class_play
+                .divine
+                .favored_soul_alternative_feats
+                .is_empty()
         {
             return Err("Deity's Favor requires a source and cannot coexist with either replaced weapon bonus feat slot".into());
         }
@@ -121,6 +125,7 @@ pub(crate) fn add_energy_resistance(
     let level = d.level_in_class("Favored Soul");
     for (_, choice) in d
         .class_play
+        .divine
         .favored_soul_resistances
         .iter()
         .filter(|(at, _)| **at <= level)
@@ -142,7 +147,7 @@ fn law_axis(d: &CharacterDraft) -> Result<i32, String> {
 pub(crate) fn damage_reduction(
     d: &CharacterDraft,
 ) -> Result<Option<pcgen_core::combat::PhysicalReduction>, String> {
-    if let Some(choice) = &d.class_play.favored_soul_dr_choice {
+    if let Some(choice) = &d.class_play.divine.favored_soul_dr_choice {
         if !matches!(choice.bypass.as_str(), "silver" | "cold_iron")
             || choice.source.trim().is_empty()
             || choice.source.len() > 1000
@@ -150,7 +155,9 @@ pub(crate) fn damage_reduction(
             return Err("Invalid Favored Soul DR choice or source".into());
         }
     }
-    if d.level_in_class("Favored Soul") < 20 || d.class_play.favored_soul_suppression.is_some() {
+    if d.level_in_class("Favored Soul") < 20
+        || d.class_play.divine.favored_soul_suppression.is_some()
+    {
         return Ok(None);
     }
     use pcgen_core::combat::WeaponTrait;
@@ -159,6 +166,7 @@ pub(crate) fn damage_reduction(
         -1 => WeaponTrait::ColdIron,
         _ => match d
             .class_play
+            .divine
             .favored_soul_dr_choice
             .as_ref()
             .ok_or("Choose silver or cold iron for neutral-axis Favored Soul 20 DR")?
@@ -186,7 +194,7 @@ fn moral_axis(d: &CharacterDraft) -> Result<i32, String> {
 pub(crate) fn flight(
     d: &CharacterDraft,
 ) -> Result<Option<pcgen_core::movement::PermanentWingFlight>, String> {
-    if let Some(choice) = &d.class_play.favored_soul_wing_choice {
+    if let Some(choice) = &d.class_play.divine.favored_soul_wing_choice {
         if !matches!(choice.appearance.as_str(), "feathered" | "batlike")
             || choice.source.trim().is_empty()
             || choice.source.len() > 1000
@@ -199,6 +207,7 @@ pub(crate) fn flight(
     }
     let load = d
         .class_play
+        .combat
         .land_movement
         .as_ref()
         .ok_or("Record current carried load for permanent Favored Soul flight")?
@@ -209,6 +218,7 @@ pub(crate) fn flight(
         -1 => Some("batlike".into()),
         _ => d
             .class_play
+            .divine
             .favored_soul_wing_choice
             .as_ref()
             .map(|choice| choice.appearance.clone()),
@@ -257,13 +267,13 @@ impl Engine {
             )?;
         let class_level = d.level_in_class("Favored Soul");
         if class_level < focus_level
-            || d.class_play.favored_soul_deitys_favor.is_none()
+            || d.class_play.divine.favored_soul_deitys_favor.is_none()
             || source.trim().is_empty()
             || source.len() > 1000
         {
             return Err("Select Deity's Favor and record the actual spell benefit source".into());
         }
-        if d.class_play.deity_favor_uses.contains_key(casting) {
+        if d.class_play.divine.deity_favor_uses.contains_key(casting) {
             return Err("Deity's Favor recipients were already chosen for this casting".into());
         }
         if targets.is_empty()
@@ -276,6 +286,7 @@ impl Engine {
         }
         let cast = d
             .class_play
+            .scene
             .cast_effects
             .get(casting)
             .ok_or("Select an actual native Favored Soul spell casting")?;
@@ -299,7 +310,7 @@ impl Engine {
         if level > 9 {
             return Err("Unsupported Deity's Favor spell level".into());
         }
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         let amount = i64::from(level) * 3;
         let expires = now
             .checked_add(u64::from(level) * 60)
@@ -312,6 +323,7 @@ impl Engine {
         for target in &targets {
             let expired: Vec<_> = normalized
                 .class_play
+                .combat
                 .combat_state
                 .temporary
                 .get(target)
@@ -326,13 +338,19 @@ impl Engine {
                 }
                 let hp = normalized
                     .class_play
+                    .scene
                     .health
                     .get_mut(target)
                     .ok_or("Register recipient actual HP")?;
                 let next=hp.temporary.checked_sub(remaining).filter(|value|*value>=0)
                     .ok_or("Expired temporary HP exceed actual temporary HP; reconcile the source ledger first")?;
                 hp.temporary = next;
-                if let Some(entries) = normalized.class_play.combat_state.temporary.get_mut(target)
+                if let Some(entries) = normalized
+                    .class_play
+                    .combat
+                    .combat_state
+                    .temporary
+                    .get_mut(target)
                 {
                     entries.remove(&name);
                 }
@@ -344,6 +362,7 @@ impl Engine {
         for target in &targets {
             let actor = d
                 .class_play
+                .scene
                 .actors
                 .get(target)
                 .ok_or("Register the selected ally")?;
@@ -356,6 +375,7 @@ impl Engine {
                     && matches!(outcome.effect.as_str(), "full" | "half")
                     && !outcome.resisted
                     && d.class_play
+                        .scene
                         .spell_defense_times
                         .get(casting)
                         .and_then(|times| times.get(event))
@@ -366,10 +386,11 @@ impl Engine {
             }
             let hp = d
                 .class_play
+                .scene
                 .health
                 .get(target)
                 .ok_or("Register recipient actual HP")?;
-            let entries = d.class_play.combat_state.temporary.get(target);
+            let entries = d.class_play.combat.combat_state.temporary.get(target);
             let old = entries
                 .and_then(|entries| entries.get(POOL))
                 .filter(|pool| pool.expires > now)
@@ -383,6 +404,7 @@ impl Engine {
             }
             let grant = d
                 .class_play
+                .combat
                 .combat_state
                 .spell_temporary_grants
                 .get(casting)
@@ -426,12 +448,14 @@ impl Engine {
                     continue;
                 }
                 let removed = state
+                    .combat
                     .combat_state
                     .temporary
                     .get_mut(target)
                     .and_then(|entries| entries.remove(spell_pool))
                     .ok_or("Spell temporary HP pool disappeared during Favor application")?;
                 let hp = state
+                    .scene
                     .health
                     .get_mut(target)
                     .ok_or("Recipient HP unavailable")?;
@@ -448,7 +472,7 @@ impl Engine {
                 )?;
             }
         }
-        state.deity_favor_uses.insert(
+        state.divine.deity_favor_uses.insert(
             casting.into(),
             pcgen_core::class_play::DeityFavorUse {
                 equal_duration_ruling: duration_ruling,
@@ -481,11 +505,15 @@ impl Engine {
                 "Deity's Favor requires actual Favored Soul {focus_level} and a source"
             ));
         }
-        if d.class_play.favored_soul_deitys_favor.is_some() {
+        if d.class_play.divine.favored_soul_deitys_favor.is_some() {
             return Err("Deity's Favor is already selected".into());
         }
-        if !d.class_play.favored_soul_weapon_feats.is_empty()
-            || !d.class_play.favored_soul_alternative_feats.is_empty()
+        if !d.class_play.divine.favored_soul_weapon_feats.is_empty()
+            || !d
+                .class_play
+                .divine
+                .favored_soul_alternative_feats
+                .is_empty()
         {
             return Err("Deity's Favor replaces both deity weapon bonus slots; existing original or alternative grants require historical retraining resolution first".into());
         }
@@ -495,7 +523,7 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
-        state.favored_soul_deitys_favor = Some(source.trim().into());
+        state.divine.favored_soul_deitys_favor = Some(source.trim().into());
         crate::feature_resolution::finish(state,true,vec![format!("Deity's Favor selected instead of both deity weapon feat grants. Deity favored-weapon proficiency remains; no temporary HP, spell or action granted. Source: {source}")])
     }
 
@@ -538,7 +566,7 @@ impl Engine {
         bonus: i32,
         bab: i32,
     ) -> i32 {
-        if d.class_play.favored_soul_deitys_favor.is_some() || bab < 1 {
+        if d.class_play.divine.favored_soul_deitys_favor.is_some() || bab < 1 {
             return 0;
         }
         let class_level = d.level_in_class("Favored Soul");
@@ -546,7 +574,7 @@ impl Engine {
             .iter()
             .copied()
             .filter(|at| class_level >= *at)
-            .find_map(|at| d.class_play.favored_soul_weapon_feats.get(&at))
+            .find_map(|at| d.class_play.divine.favored_soul_weapon_feats.get(&at))
         else {
             return 0;
         };
@@ -621,7 +649,7 @@ impl Engine {
         skill: Option<&str>,
         source: &str,
     ) -> Result<PlayResult, String> {
-        if d.class_play.favored_soul_deitys_favor.is_some() {
+        if d.class_play.divine.favored_soul_deitys_favor.is_some() {
             return Err(
                 "Deity's Favor replaces this original and alternative bonus feat slot".into(),
             );
@@ -636,8 +664,12 @@ impl Engine {
         {
             return Err("Choose an acquired Favored Soul deity-weapon slot and source".into());
         }
-        if d.class_play.favored_soul_weapon_feats.contains_key(&at)
+        if d.class_play
+            .divine
+            .favored_soul_weapon_feats
+            .contains_key(&at)
             || d.class_play
+                .divine
                 .favored_soul_alternative_feats
                 .contains_key(&at)
         {
@@ -715,15 +747,16 @@ impl Engine {
             }
             let scout_slots = crate::bonus_feats::scout_bonus_feat_levels(self.pack());
             let dragon_slots = crate::bonus_feats::dragon_shaman_skill_focus_levels(self.pack());
-            let native_prior =
-                d.class_play
-                    .favored_soul_alternative_feats
-                    .iter()
-                    .any(|(level, record)| {
-                        deity_levels.contains(level)
-                            && d.level_in_class("Favored Soul") >= *level
-                            && record.acquisition.feat_id == feat.id.key
-                    });
+            let native_prior = d
+                .class_play
+                .divine
+                .favored_soul_alternative_feats
+                .iter()
+                .any(|(level, record)| {
+                    deity_levels.contains(level)
+                        && d.level_in_class("Favored Soul") >= *level
+                        && record.acquisition.feat_id == feat.id.key
+                });
             let general_prior = d.abilities.iter().any(|(_, id)| {
                 id.eq_ignore_ascii_case(&feat.id.key) || id.eq_ignore_ascii_case(&feat.name)
             });
@@ -738,6 +771,7 @@ impl Engine {
                 return Err("Mixed-source repeated Skill Focus still requires complete target provenance before another acquisition".into());
             }
             if d.class_play
+                .divine
                 .favored_soul_alternative_feats
                 .values()
                 .any(|record| {
@@ -777,7 +811,7 @@ impl Engine {
             }
         }
         let mut play = d.class_play.clone();
-        play.favored_soul_alternative_feats.insert(
+        play.divine.favored_soul_alternative_feats.insert(
             at,
             pcgen_core::class_play::FavoredSoulAlternativeFeat {
                 original_feat: original.into(),
@@ -805,7 +839,7 @@ impl Engine {
         source: &str,
         historical_confirmed: bool,
     ) -> Result<PlayResult, String> {
-        if d.class_play.favored_soul_deitys_favor.is_some() {
+        if d.class_play.divine.favored_soul_deitys_favor.is_some() {
             return Err("Deity's Favor replaces both deity weapon feat grants".into());
         }
         let deity_levels = crate::bonus_feats::favored_soul_deity_weapon_levels(self.pack());
@@ -824,8 +858,12 @@ impl Engine {
                 crate::bonus_feats::format_level_list(&deity_levels, "or")
             ));
         }
-        if d.class_play.favored_soul_weapon_feats.contains_key(&at)
+        if d.class_play
+            .divine
+            .favored_soul_weapon_feats
+            .contains_key(&at)
             || d.class_play
+                .divine
                 .favored_soul_alternative_feats
                 .contains_key(&at)
         {
@@ -868,7 +906,7 @@ impl Engine {
             return Err("The matching weapon feat is already possessed; the source permits another feat, whose conditional acquisition needs its separate resolver".into());
         }
         let mut state = d.class_play.clone();
-        state.favored_soul_weapon_feats.insert(
+        state.divine.favored_soul_weapon_feats.insert(
             at,
             pcgen_core::class_play::FavoredSoulWeaponFeat {
                 feat_id: feat.id.key.clone(),
@@ -900,17 +938,18 @@ impl Engine {
         {
             return Err("A Favored Soul 17 neither good nor evil chooses feathered or batlike wings with a source".into());
         }
-        if d.class_play.favored_soul_wing_choice.is_some() {
+        if d.class_play.divine.favored_soul_wing_choice.is_some() {
             return Err(
                 "Wing appearance has already been chosen; ordinary reselection is not permitted"
                     .into(),
             );
         }
         let mut state = d.class_play.clone();
-        state.favored_soul_wing_choice = Some(pcgen_core::class_play::FavoredSoulWingChoice {
-            appearance: appearance.into(),
-            source: source.trim().into(),
-        });
+        state.divine.favored_soul_wing_choice =
+            Some(pcgen_core::class_play::FavoredSoulWingChoice {
+                appearance: appearance.into(),
+                source: source.trim().into(),
+            });
         crate::feature_resolution::finish(state,true,vec![format!("Favored Soul neutral moral-axis wings: {appearance}. Permanent extraordinary wings; no duration, action, spell slot or PP expenditure. Source: {source}")])
     }
 
@@ -928,14 +967,14 @@ impl Engine {
         {
             return Err("A Favored Soul 20 neither lawful nor chaotic chooses silver or cold iron with a source".into());
         }
-        if d.class_play.favored_soul_dr_choice.is_some() {
+        if d.class_play.divine.favored_soul_dr_choice.is_some() {
             return Err(
                 "The capstone DR choice is already recorded; ordinary reselection is not permitted"
                     .into(),
             );
         }
         let mut state = d.class_play.clone();
-        state.favored_soul_dr_choice = Some(pcgen_core::class_play::FavoredSoulDrChoice {
+        state.divine.favored_soul_dr_choice = Some(pcgen_core::class_play::FavoredSoulDrChoice {
             bypass: bypass.into(),
             source: source.trim().into(),
         });
@@ -951,7 +990,7 @@ impl Engine {
             return Err("Record the actual supernatural suppression or resumption cause".into());
         }
         let mut state = d.class_play.clone();
-        state.favored_soul_suppression = if suppressed {
+        state.divine.favored_soul_suppression = if suppressed {
             Some(source.trim().into())
         } else {
             None
@@ -977,8 +1016,12 @@ impl Engine {
                 "Choose an acquired actual Favored Soul level 5, 10 or 15 and source".into(),
             );
         }
-        if d.class_play.favored_soul_resistances.contains_key(&at)
+        if d.class_play
+            .divine
+            .favored_soul_resistances
+            .contains_key(&at)
             || d.class_play
+                .divine
                 .favored_soul_resistances
                 .values()
                 .any(|choice| choice.energy == energy)
@@ -992,7 +1035,7 @@ impl Engine {
             return Err("Confirm the sourced historical choice when recording an earlier Favored Soul acquisition".into());
         }
         let mut state = d.class_play.clone();
-        state.favored_soul_resistances.insert(
+        state.divine.favored_soul_resistances.insert(
             at,
             FavoredSoulResistanceChoice {
                 energy,
@@ -1006,19 +1049,21 @@ impl Engine {
         before: &CharacterDraft,
         after: &CharacterDraft,
     ) -> Result<(), String> {
-        if before.class_play.favored_soul_resistances != after.class_play.favored_soul_resistances
-            || before.class_play.favored_soul_weapon_feats
-                != after.class_play.favored_soul_weapon_feats
-            || before.class_play.favored_soul_alternative_feats
-                != after.class_play.favored_soul_alternative_feats
-            || before.class_play.favored_soul_deitys_favor
-                != after.class_play.favored_soul_deitys_favor
-            || before.class_play.deity_favor_uses != after.class_play.deity_favor_uses
-            || before.class_play.favored_soul_wing_choice
-                != after.class_play.favored_soul_wing_choice
-            || before.class_play.favored_soul_dr_choice != after.class_play.favored_soul_dr_choice
-            || before.class_play.favored_soul_suppression
-                != after.class_play.favored_soul_suppression
+        if before.class_play.divine.favored_soul_resistances
+            != after.class_play.divine.favored_soul_resistances
+            || before.class_play.divine.favored_soul_weapon_feats
+                != after.class_play.divine.favored_soul_weapon_feats
+            || before.class_play.divine.favored_soul_alternative_feats
+                != after.class_play.divine.favored_soul_alternative_feats
+            || before.class_play.divine.favored_soul_deitys_favor
+                != after.class_play.divine.favored_soul_deitys_favor
+            || before.class_play.divine.deity_favor_uses != after.class_play.divine.deity_favor_uses
+            || before.class_play.divine.favored_soul_wing_choice
+                != after.class_play.divine.favored_soul_wing_choice
+            || before.class_play.divine.favored_soul_dr_choice
+                != after.class_play.divine.favored_soul_dr_choice
+            || before.class_play.divine.favored_soul_suppression
+                != after.class_play.divine.favored_soul_suppression
         {
             return Err("Use native Favored Soul resistance acquisition; ordinary editing cannot rewrite permanent choices".into());
         }

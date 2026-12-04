@@ -5,8 +5,9 @@ fn capable(d: &CharacterDraft) -> Result<(), String> {
     crate::monk_actions::require_action_available(d)?;
     crate::combat::require_attention(d)?;
     if d.level_in_class("Spirit Shaman") < 7
-        || d.class_play.encounter.rage.is_some()
+        || d.class_play.scene.encounter.rage.is_some()
         || d.class_play
+            .scene
             .actors
             .get("self")
             .is_none_or(|actor| actor.dead || actor.unconscious)
@@ -21,16 +22,18 @@ fn capable(d: &CharacterDraft) -> Result<(), String> {
 }
 pub(crate) fn covers(d: &CharacterDraft, target: &str) -> Result<bool, String> {
     let state = &d.class_play;
-    let now = state.encounter.seconds;
-    let Some(recipient) = state.actors.get(target) else {
+    let now = state.scene.encounter.seconds;
+    let Some(recipient) = state.scene.actors.get(target) else {
         return Ok(false);
     };
     for ward in state
+        .spirit
         .spirit_wardings
         .iter()
         .filter(|ward| ward.ended.is_none() && !ward.suppressed && ward.expires > now)
     {
         let center = state
+            .scene
             .actors
             .get(&ward.center)
             .ok_or("Warding's actual center actor is unavailable")?;
@@ -79,9 +82,12 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let ward = d
             .class_play
+            .spirit
             .spirit_wardings
             .get(index)
-            .filter(|ward| ward.ended.is_none() && ward.expires > d.class_play.encounter.seconds)
+            .filter(|ward| {
+                ward.ended.is_none() && ward.expires > d.class_play.scene.encounter.seconds
+            })
             .ok_or("Choose an actual ongoing unexpired Warding")?;
         if ward.suppressed {
             return Err("Resolve the suppressing source's dispel interaction first; this native path targets an active outward ward".into());
@@ -100,16 +106,17 @@ impl Engine {
         )?;
         let dc = 11 + i64::from(ward.caster_level);
         let dispelled = total >= dc;
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         let mut state = d.class_play.clone();
         if dispelled {
             state
+                .spirit
                 .spirit_wardings
                 .get_mut(index)
                 .ok_or("Ward disappeared")?
                 .ended = Some((now, format!("Targeted dispel {event}: {}", source.trim())));
         }
-        state.spirit_warding_dispels.insert(
+        state.spirit.spirit_warding_dispels.insert(
             event.trim().into(),
             SpiritWardingDispel {
                 ward_index: index,
@@ -146,6 +153,7 @@ impl Engine {
         }
         let normal = d
             .class_play
+            .combat
             .tactics
             .actors
             .get(target)
@@ -153,13 +161,14 @@ impl Engine {
             .armor_class;
         let touch = d
             .class_play
+            .scene
             .encounter
             .combat
             .get(target)
             .ok_or("Register actual recipient touch AC")?
             .touch_ac;
         let mut state = d.class_play.clone();
-        state.spirit_circle_ac_baselines.insert(
+        state.spirit.spirit_circle_ac_baselines.insert(
             target.into(),
             SpiritWardAcBaseline {
                 included,
@@ -178,10 +187,10 @@ impl Engine {
         // Self's derived snapshot uses the existing attacker-specific query.
         if target == "self"
             || source_spirit == Some(false)
-            || !d.class_play.spirit_wardings.iter().any(|ward| {
+            || !d.class_play.spirit.spirit_wardings.iter().any(|ward| {
                 ward.ended.is_none()
                     && !ward.suppressed
-                    && ward.expires > d.class_play.encounter.seconds
+                    && ward.expires > d.class_play.scene.encounter.seconds
             })
         {
             return Ok(0);
@@ -192,11 +201,13 @@ impl Engine {
         if !source_spirit.ok_or("Original attack/effect spirit-source classification is unknown; do not borrow the current holder's type")? {return Ok(0);}
         let baseline = d
             .class_play
+            .spirit
             .spirit_circle_ac_baselines
             .get(target)
             .ok_or("Record the actual Warding recipient's included deflection component")?;
         let normal = d
             .class_play
+            .combat
             .tactics
             .actors
             .get(target)
@@ -204,6 +215,7 @@ impl Engine {
             .armor_class;
         let touch = d
             .class_play
+            .scene
             .encounter
             .combat
             .get(target)
@@ -230,12 +242,14 @@ impl Engine {
         if suppressed
             || source.trim().is_empty()
             || source.len() > 1000
-            || !d.class_play.actors.contains_key(center)
+            || !d.class_play.scene.actors.contains_key(center)
             || d.class_play
+                .spirit
                 .spirit_warding_rites
                 .iter()
                 .any(|record| record.rite.ended.is_none() && !record.rite.completed)
             || d.class_play
+                .spirit
                 .spirit_blessing_rites
                 .iter()
                 .any(|rite| rite.ended.is_none() && !rite.completed)
@@ -244,6 +258,7 @@ impl Engine {
         }
         let spent = d
             .class_play
+            .scene
             .resources
             .daily
             .get("spirit_shaman_warding")
@@ -279,12 +294,13 @@ impl Engine {
             .map_err(|_| "Invalid Warding caster level")?;
         crate::reactive_actions::spend_full_round_action(&mut state)?;
         state
+            .scene
             .resources
             .daily
             .insert("spirit_shaman_warding".into(), spent + 1);
         if passed {
-            let now = state.encounter.seconds;
-            state.spirit_warding_rites.push(SpiritWardingRite {
+            let now = state.scene.encounter.seconds;
+            state.spirit.spirit_warding_rites.push(SpiritWardingRite {
                 center: center.into(),
                 rite: SpiritBlessingRite {
                     started: now,
@@ -309,6 +325,7 @@ impl Engine {
         capable(d)?;
         let record = d
             .class_play
+            .spirit
             .spirit_warding_rites
             .last()
             .filter(|record| record.rite.ended.is_none() && !record.rite.completed)
@@ -316,7 +333,7 @@ impl Engine {
         if !uninterrupted
             || source.trim().is_empty()
             || source.len() > 1000
-            || d.class_play.encounter.seconds < record.rite.ready_at
+            || d.class_play.scene.encounter.seconds < record.rite.ready_at
             || record
                 .rite
                 .injuries
@@ -325,9 +342,15 @@ impl Engine {
         {
             return Err("Complete one actual uninterrupted minute and all injury checks with source evidence".into());
         }
-        let origin = d.class_play.actors.get("self").ok_or("Register caster")?;
+        let origin = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register caster")?;
         let center = d
             .class_play
+            .scene
             .actors
             .get(&record.center)
             .ok_or("Register actual center")?;
@@ -340,18 +363,19 @@ impl Engine {
             return Err("At completion touch an actual surviving willing creature center; unwilling contact/harmless-save workflows are not yet supported".into());
         }
         crate::monk_actions::require_same_plane(&d.class_play, "self", &record.center)?;
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         let expires = now
             .checked_add(u64::from(record.rite.caster_level) * 600)
             .ok_or("Warding duration overflow")?;
         let mut state = d.class_play.clone();
         state
+            .spirit
             .spirit_warding_rites
             .last_mut()
             .ok_or("Rite disappeared")?
             .rite
             .completed = true;
-        state.spirit_wardings.push(SpiritWarding {
+        state.spirit.spirit_wardings.push(SpiritWarding {
             center: record.center.clone(),
             created: now,
             caster_level: record.rite.caster_level,
@@ -371,6 +395,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let record = d
             .class_play
+            .spirit
             .spirit_warding_rites
             .last()
             .filter(|record| record.rite.ended.is_none() && !record.rite.completed)
@@ -381,7 +406,7 @@ impl Engine {
             .get(index)
             .filter(|injury| injury.passed.is_none())
             .ok_or("Choose unresolved actual rite injury")?;
-        if injury.seconds != d.class_play.encounter.seconds {
+        if injury.seconds != d.class_play.scene.encounter.seconds {
             return Err("Resolve the injury at its actual time; historical modifiers require ordered replay".into());
         }
         let mut state = d.class_play.clone();
@@ -403,6 +428,7 @@ impl Engine {
             });
         let passed = total >= dc;
         let rite = &mut state
+            .spirit
             .spirit_warding_rites
             .last_mut()
             .ok_or("Rite disappeared")?
@@ -413,7 +439,7 @@ impl Engine {
         injury.passed = Some(passed);
         if !passed {
             rite.ended = Some((
-                state.encounter.seconds,
+                state.scene.encounter.seconds,
                 "Failed Warding rite Concentration".into(),
             ));
         }
@@ -433,22 +459,28 @@ impl Engine {
         }
         let ward = d
             .class_play
+            .spirit
             .spirit_wardings
             .get(index)
-            .filter(|ward| ward.ended.is_none() && ward.expires > d.class_play.encounter.seconds)
+            .filter(|ward| {
+                ward.ended.is_none() && ward.expires > d.class_play.scene.encounter.seconds
+            })
             .ok_or("Choose an ongoing actual Warding")?;
         let center = d
             .class_play
+            .scene
             .actors
             .get(&ward.center)
             .ok_or("Register center")?;
         let target_actor = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Register recipient")?;
         let mut state = d.class_play.clone();
         state
+            .spirit
             .spirit_wardings
             .get_mut(index)
             .ok_or("Ward disappeared")?
@@ -484,11 +516,12 @@ impl Engine {
         }
         let saves = d
             .class_play
+            .scene
             .defenses
             .get(target)
             .ok_or("Register actual recipient saves")?;
         let mut state = d.class_play.clone();
-        state.spirit_circle_save_baselines.insert(
+        state.spirit.spirit_circle_save_baselines.insert(
             target.into(),
             SpiritWardSaveBaseline {
                 included,
@@ -515,9 +548,12 @@ impl Engine {
         }
         let ward = d
             .class_play
+            .spirit
             .spirit_wardings
             .get(index)
-            .filter(|ward| ward.ended.is_none() && ward.expires > d.class_play.encounter.seconds)
+            .filter(|ward| {
+                ward.ended.is_none() && ward.expires > d.class_play.scene.encounter.seconds
+            })
             .ok_or("Choose an ongoing unexpired Warding")?;
         if matches!(operation, "suppress" | "restore")
             && ward.suppressed == (operation == "suppress")
@@ -530,11 +566,13 @@ impl Engine {
             crate::combat::require_attention(d)?;
             let caster = d
                 .class_play
+                .scene
                 .actors
                 .get("self")
                 .ok_or("Register the dismissing caster")?;
             let center = d
                 .class_play
+                .scene
                 .actors
                 .get(&ward.center)
                 .ok_or("Register actual circle center")?;
@@ -550,8 +588,9 @@ impl Engine {
             crate::monk_actions::require_same_plane(&d.class_play, "self", &ward.center)?;
             crate::reactive_actions::spend_standard_action(&mut state)?;
         }
-        let now = state.encounter.seconds;
+        let now = state.scene.encounter.seconds;
         let ward = state
+            .spirit
             .spirit_wardings
             .get_mut(index)
             .ok_or("Ward disappeared")?;
@@ -573,8 +612,9 @@ impl Engine {
             return Err("Supply actual rite interruption evidence".into());
         }
         let mut state = d.class_play.clone();
-        let now = state.encounter.seconds;
+        let now = state.scene.encounter.seconds;
         let record = state
+            .spirit
             .spirit_warding_rites
             .last_mut()
             .filter(|record| record.rite.ended.is_none() && !record.rite.completed)

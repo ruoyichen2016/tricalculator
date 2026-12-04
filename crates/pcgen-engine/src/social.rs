@@ -50,7 +50,7 @@ impl Engine {
             || !r.actual_context
             || r.event.trim().is_empty()
             || r.event.len() > 200
-            || d.class_play.rushed_diplomacy.contains_key(&r.event)
+            || d.class_play.scene.rushed_diplomacy.contains_key(&r.event)
             || r.source.trim().is_empty()
             || r.source.len() > 4000
             || !(1..=20).contains(&r.die)
@@ -64,6 +64,7 @@ impl Engine {
         }
         if !d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -80,6 +81,7 @@ impl Engine {
             return Err("Require an intelligent registered interlocutor and actual mutual spoken communication".into());
         }
         if d.class_play
+            .scene
             .social_attitudes
             .get(&r.target)
             .is_some_and(|initial| *initial != r.initial)
@@ -90,8 +92,11 @@ impl Engine {
         let result = attitude_after(r.initial, total);
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_full_round_action(&mut state)?;
-        state.social_attitudes.insert(r.target.clone(), result);
-        state.rushed_diplomacy.insert(
+        state
+            .scene
+            .social_attitudes
+            .insert(r.target.clone(), result);
+        state.scene.rushed_diplomacy.insert(
             r.event.clone(),
             RushedDiplomacyOutcome {
                 event: r.event.clone(),
@@ -100,7 +105,7 @@ impl Engine {
                 total,
                 initial: r.initial,
                 result,
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 source: r.source.trim().into(),
             },
         );
@@ -130,6 +135,7 @@ impl Engine {
         if crate::mantle_confusion::confused(draft, "self")
             && !draft
                 .class_play
+                .combat
                 .tactics
                 .confusion_turn
                 .is_some_and(|(_, behavior)| {
@@ -253,11 +259,13 @@ impl Engine {
         })?;
         let origin = draft
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register self first")?;
         let target = draft
             .class_play
+            .scene
             .actors
             .get(&r.target)
             .ok_or("Unknown target")?;
@@ -290,6 +298,7 @@ impl Engine {
                 }
                 let intelligence = draft
                     .class_play
+                    .scene
                     .encounter
                     .combat
                     .get(&r.target)
@@ -304,6 +313,7 @@ impl Engine {
         };
         if draft
             .class_play
+            .scene
             .social_attitudes
             .get(&r.target)
             .is_some_and(|a| *a != r.initial_attitude)
@@ -345,7 +355,10 @@ impl Engine {
             + i64::from(fate_bonus);
         let attitude = attitude_after(r.initial_attitude, total);
         let mut state = draft.class_play.clone();
-        state.social_attitudes.insert(r.target.clone(), attitude);
+        state
+            .scene
+            .social_attitudes
+            .insert(r.target.clone(), attitude);
         let acquisition_source = if class == "Ardent" {
             crate::ardent::granted_mantle(draft, "Natural World")
                 .map(|record| record.source.clone())
@@ -356,6 +369,7 @@ impl Engine {
             None
         };
         state
+            .scene
             .wild_empathy_outcomes
             .push(pcgen_core::social::WildEmpathyOutcome {
                 fate_bonus,
@@ -371,7 +385,7 @@ impl Engine {
                 total,
                 initial: r.initial_attitude,
                 result: attitude,
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 interaction_seconds: r.interaction_seconds,
                 timing_source: r.timing_source.clone(),
                 level_components,
@@ -407,7 +421,9 @@ impl Engine {
         before: &CharacterDraft,
         after: &CharacterDraft,
     ) -> Result<(), String> {
-        if before.class_play.wild_empathy_outcomes != after.class_play.wild_empathy_outcomes {
+        if before.class_play.scene.wild_empathy_outcomes
+            != after.class_play.scene.wild_empathy_outcomes
+        {
             return Err("Ordinary editing cannot create, erase or rewrite actual Wild Empathy outcomes, timing sources or spent benefits; use the native interaction operation".into());
         }
         Ok(())

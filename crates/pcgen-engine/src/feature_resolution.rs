@@ -33,17 +33,25 @@ pub(crate) fn finish(
     crate::spell_resistance::prune_restored_queue(&mut state);
     crate::fear::refresh_escalations(&mut state);
     state.revision = state.revision.checked_add(1).ok_or("Revision overflow")?;
-    if state.cursed_blow_opportunity.as_ref().is_some_and(|event| {
-        event.available_revision != state.revision || event.seconds != state.encounter.seconds
-    }) {
-        state.cursed_blow_opportunity = None;
+    if state
+        .martial_stealth
+        .cursed_blow_opportunity
+        .as_ref()
+        .is_some_and(|event| {
+            event.available_revision != state.revision
+                || event.seconds != state.scene.encounter.seconds
+        })
+    {
+        state.martial_stealth.cursed_blow_opportunity = None;
     }
     state
+        .martial_stealth
         .cursed_blow_effects
-        .retain(|effect| effect.expires > state.encounter.seconds);
+        .retain(|effect| effect.expires > state.scene.encounter.seconds);
     state
+        .arcane
         .hexblade_curses
-        .retain(|curse| curse.expires > state.encounter.seconds);
+        .retain(|curse| curse.expires > state.scene.encounter.seconds);
     Ok(PlayResult {
         state,
         success,
@@ -82,18 +90,20 @@ pub(crate) fn record_feint(
     spell_eligible: bool,
 ) -> Result<(), String> {
     let expiry = state
+        .scene
         .encounter
         .seconds
         .checked_add(6)
         .ok_or("Feint time overflow")?;
     let expires_own_turn = state
+        .combat
         .tactics
         .reactive_actions
         .as_ref()
         .map(|ledger| ledger.turn.checked_add(1).ok_or("Feint turn overflow"))
         .transpose()?;
-    state.encounter.feints.insert(target.into(), expiry);
-    state.feint_timing.insert(
+    state.scene.encounter.feints.insert(target.into(), expiry);
+    state.combat.feint_timing.insert(
         target.into(),
         pcgen_core::magic::FeintTiming {
             expires_own_turn,
@@ -109,10 +119,11 @@ pub(crate) fn break_feints_on_route(
     moving: &str,
     steps: &[[i32; 2]],
 ) -> usize {
-    let Some(mover) = state.actors.get(moving) else {
+    let Some(mover) = state.scene.actors.get(moving) else {
         return 0;
     };
     let lost = state
+        .scene
         .encounter
         .feints
         .keys()
@@ -120,10 +131,10 @@ pub(crate) fn break_feints_on_route(
             if moving != "self" && target.as_str() != moving {
                 return false;
             }
-            let Some(origin) = state.actors.get("self") else {
+            let Some(origin) = state.scene.actors.get("self") else {
                 return true;
             };
-            let Some(opponent) = state.actors.get(*target) else {
+            let Some(opponent) = state.scene.actors.get(*target) else {
                 return true;
             };
             steps.iter().any(|position| {
@@ -142,21 +153,22 @@ pub(crate) fn break_feints_on_route(
         .collect::<Vec<_>>();
     let count = lost.len();
     for target in lost {
-        state.encounter.feints.remove(&target);
-        state.feint_timing.remove(&target);
+        state.scene.encounter.feints.remove(&target);
+        state.combat.feint_timing.remove(&target);
     }
     count
 }
 pub(crate) fn consume_feint(state: &mut ClassPlay, target: &str, facts: &mut Vec<String>) {
-    if state.encounter.feints.remove(target).is_some() {
+    if state.scene.encounter.feints.remove(target).is_some() {
         facts.push(format!(
             "Next-melee feint against {target} consumed by this attack, including a miss."
         ));
     }
-    state.feint_timing.remove(target);
+    state.combat.feint_timing.remove(target);
 }
 pub(crate) fn spell_feint_applies(d: &CharacterDraft, target: &str) -> bool {
     d.class_play
+        .combat
         .feint_timing
         .get(target)
         .is_some_and(|timing| timing.spell_eligible)
@@ -166,30 +178,34 @@ pub(crate) fn spell_feint_applies(d: &CharacterDraft, target: &str) -> bool {
 /// spell does not select the feinted opponent. Ordinary melee-only feints remain.
 pub(crate) fn consume_spell_feints(state: &mut ClassPlay) {
     let targets = state
+        .combat
         .feint_timing
         .iter()
         .filter(|(_, timing)| timing.spell_eligible)
         .map(|(target, _)| target.clone())
         .collect::<Vec<_>>();
     for target in targets {
-        state.encounter.feints.remove(&target);
-        state.feint_timing.remove(&target);
+        state.scene.encounter.feints.remove(&target);
+        state.combat.feint_timing.remove(&target);
     }
 }
 pub(crate) fn feint_applies(d: &CharacterDraft, target: &str) -> bool {
     crate::monk_actions::actor_plane(&d.class_play, "self")
         == crate::monk_actions::actor_plane(&d.class_play, target)
         && d.class_play
+            .scene
             .encounter
             .feints
             .get(target)
             .is_some_and(|until| {
                 d.class_play
+                    .combat
                     .feint_timing
                     .get(target)
                     .and_then(|timing| timing.expires_own_turn)
-                    .map_or(*until >= d.class_play.encounter.seconds, |expiry| {
+                    .map_or(*until >= d.class_play.scene.encounter.seconds, |expiry| {
                         d.class_play
+                            .combat
                             .tactics
                             .reactive_actions
                             .as_ref()
@@ -197,9 +213,10 @@ pub(crate) fn feint_applies(d: &CharacterDraft, target: &str) -> bool {
                     })
             })
         && d.class_play
+            .scene
             .actors
             .get("self")
-            .zip(d.class_play.actors.get(target))
+            .zip(d.class_play.scene.actors.get(target))
             .is_some_and(|(a, b)| {
                 crate::targeting::distance(a, b) <= a.touch_reach_feet
                     && b.path == TargetPath::Clear
@@ -215,11 +232,12 @@ pub(crate) fn feint_ac_delta(
     if !feint_applies(d, target) {
         return Ok(0);
     }
-    let baseline = d.class_play.feint_ac_provenance.get(target).ok_or(
+    let baseline = d.class_play.combat.feint_ac_provenance.get(target).ok_or(
         "Record target normal/touch AC and their included dodge bonus before native feint delivery",
     )?;
     let normal = d
         .class_play
+        .combat
         .tactics
         .actors
         .get(target)
@@ -227,6 +245,7 @@ pub(crate) fn feint_ac_delta(
         .armor_class;
     let touch = d
         .class_play
+        .scene
         .encounter
         .combat
         .get(target)
@@ -266,36 +285,56 @@ pub(crate) fn refresh_aura_conditions(state: &mut ClassPlay) {
     crate::concentration::refresh_detections(state);
     crate::dragon_aura::refresh(state);
     crate::ninja_ghost::refresh_invisible_step(state);
-    let now = state.encounter.seconds;
-    state.quivering_palms.retain(|target, until| {
-        *until > now && state.actors.get(target).is_some_and(|actor| !actor.dead)
-    });
+    let now = state.scene.encounter.seconds;
+    state
+        .martial_stealth
+        .quivering_palms
+        .retain(|target, until| {
+            *until > now
+                && state
+                    .scene
+                    .actors
+                    .get(target)
+                    .is_some_and(|actor| !actor.dead)
+        });
     crate::class_play::end_incompatible_attention(state);
     crate::bard::refresh_performances(state);
     crate::druid_actions::refresh(state);
     crate::combat::refresh_stench(state);
     let active = |target: &String| {
         state
+            .scene
             .actors
             .get(target)
             .is_none_or(|a| !a.dead && a.body == TargetBody::Undead)
     };
-    state.necromancy.commands.retain(|target, _| active(target));
-    state.necromancy.animated.retain(|target, _| active(target));
     state
+        .divine
+        .necromancy
+        .commands
+        .retain(|target, _| active(target));
+    state
+        .divine
+        .necromancy
+        .animated
+        .retain(|target, _| active(target));
+    state
+        .divine
         .necromancy
         .spell_bonds
         .retain(|target, _| active(target));
     let self_unconscious = crate::combat::condition(state, "self", "unconscious");
     let lost_feints = state
+        .scene
         .encounter
         .feints
         .keys()
         .filter(|target| {
             let in_melee = state
+                .scene
                 .actors
                 .get("self")
-                .zip(state.actors.get(*target))
+                .zip(state.scene.actors.get(*target))
                 .is_some_and(|(origin, opponent)| {
                     !origin.dead
                         && !origin.unconscious
@@ -311,18 +350,20 @@ pub(crate) fn refresh_aura_conditions(state: &mut ClassPlay) {
         .cloned()
         .collect::<Vec<_>>();
     for target in lost_feints {
-        state.encounter.feints.remove(&target);
-        state.feint_timing.remove(&target);
+        state.scene.encounter.feints.remove(&target);
+        state.combat.feint_timing.remove(&target);
     }
     state
+        .combat
         .feint_timing
-        .retain(|target, _| state.encounter.feints.contains_key(target));
-    state.encounter.conditions.retain(|c| {
+        .retain(|target, _| state.scene.encounter.feints.contains_key(target));
+    state.scene.encounter.conditions.retain(|c| {
         c.aura_radius_feet.is_none_or(|radius| {
             state
+                .scene
                 .actors
                 .get("self")
-                .zip(state.actors.get(&c.target))
+                .zip(state.scene.actors.get(&c.target))
                 .is_some_and(|(origin, target)| {
                     !origin.dead
                         && !origin.unconscious
@@ -337,7 +378,7 @@ pub(crate) fn refresh_aura_conditions(state: &mut ClassPlay) {
 fn spend(state: &mut ClassPlay, f: &ResolvedClassFeature, amount: u32) -> Result<(), String> {
     if let Some(cap) = f.daily_uses {
         let key = format!("{}: {}", f.class_id, f.name);
-        let spent = state.resources.daily.entry(key).or_default();
+        let spent = state.scene.resources.daily.entry(key).or_default();
         *spent = spent
             .checked_add(amount)
             .filter(|n| *n <= cap)
@@ -357,12 +398,12 @@ pub(crate) fn encounter_base_stats(d: &CharacterDraft) -> BTreeMap<String, i32> 
     let mut stats = d.stats.clone();
     for key in ["STR", "DEX", "CON"] {
         if let Some(value) = stats.get_mut(key) {
-            *value = (*value - d.class_play.aging.physical_penalty).max(1);
+            *value = (*value - d.class_play.scene.aging.physical_penalty).max(1);
         }
     }
     for key in ["INT", "WIS", "CHA"] {
         if let Some(value) = stats.get_mut(key) {
-            *value += d.class_play.aging.mental_bonus;
+            *value += d.class_play.scene.aging.mental_bonus;
         }
     }
 
@@ -373,14 +414,14 @@ pub(crate) fn encounter_base_stats(d: &CharacterDraft) -> BTreeMap<String, i32> 
         stats.insert("DEX".into(), physical.dexterity);
         stats.insert("CON".into(), physical.constitution);
     }
-    if let Some(rage) = &d.class_play.encounter.rage {
+    if let Some(rage) = &d.class_play.scene.encounter.rage {
         for key in ["STR", "CON"] {
             if let Some(n) = stats.get_mut(key) {
                 *n += rage.ability_bonus;
             }
         }
     }
-    if let Some(a) = d.class_play.necromancy.actors.get("self") {
+    if let Some(a) = d.class_play.divine.necromancy.actors.get("self") {
         for (key, n) in &mut stats {
             *n = (*n
                 - a.damage.get(key).copied().unwrap_or(0) as i32
@@ -392,10 +433,11 @@ pub(crate) fn encounter_base_stats(d: &CharacterDraft) -> BTreeMap<String, i32> 
 }
 fn in_range(state: &ClassPlay, target: &str, feet: u32, sight: bool) -> Result<(), String> {
     let a = state
+        .scene
         .actors
         .get("self")
         .ok_or("Register self in the scene first")?;
-    let b = state.actors.get(target).ok_or("Unknown target")?;
+    let b = state.scene.actors.get(target).ok_or("Unknown target")?;
     if crate::targeting::distance(a, b) > feet
         || !matches!(b.path, TargetPath::Clear | TargetPath::Obscured)
         || sight && b.path != TargetPath::Clear
@@ -415,6 +457,7 @@ pub(crate) fn save_morale_component(d: &CharacterDraft, target: &str, kind: Save
     };
     let mut bonus = d
         .class_play
+        .bard
         .save_morale_included
         .get(target)
         .and_then(|m| m.get(key))
@@ -427,13 +470,14 @@ pub(crate) fn save_morale_component(d: &CharacterDraft, target: &str, kind: Save
     if target == "self" && kind == SaveKind::Will {
         bonus = bonus.max(
             d.class_play
+                .scene
                 .encounter
                 .rage
                 .as_ref()
                 .map_or(0, |r| r.will_bonus),
         );
-        if let Some(challenge) = d.class_play.tactics.fighting.as_ref().filter(|c| {
-            crate::knight_defense::lawful(d) && c.expires > d.class_play.encounter.seconds
+        if let Some(challenge) = d.class_play.combat.tactics.fighting.as_ref().filter(|c| {
+            crate::knight_defense::lawful(d) && c.expires > d.class_play.scene.encounter.seconds
         }) {
             bonus = bonus.max(challenge.bonus);
         }
@@ -445,6 +489,7 @@ pub(crate) fn knight_code_delta(d: &CharacterDraft, target: &str) -> i32 {
     if target == "self"
         && crate::knight_defense::lawful(d)
         && d.class_play
+            .scene
             .resources
             .daily
             .get("knight_code_penalty")
@@ -460,6 +505,7 @@ pub(crate) fn knight_code_delta(d: &CharacterDraft, target: &str) -> i32 {
 pub(crate) fn save_bonus(d: &CharacterDraft, target: &str, kind: SaveKind) -> Result<i32, String> {
     let s = d
         .class_play
+        .scene
         .defenses
         .get(target)
         .ok_or_else(|| format!("{target}: record saving throws first"))?;
@@ -471,7 +517,7 @@ pub(crate) fn save_bonus(d: &CharacterDraft, target: &str, kind: SaveKind) -> Re
     };
     if target == "self" && kind == SaveKind::Fortitude {
         n = n
-            .checked_add(d.class_play.scout_battle_save_adjustment)
+            .checked_add(d.class_play.martial_stealth.scout_battle_save_adjustment)
             .ok_or("Scout Fortitude adjustment overflow")?;
     }
     if kind != SaveKind::None {
@@ -494,6 +540,7 @@ pub(crate) fn save_bonus(d: &CharacterDraft, target: &str, kind: SaveKind) -> Re
         };
         let included = d
             .class_play
+            .bard
             .save_morale_included
             .get(target)
             .and_then(|m| m.get(key))
@@ -601,6 +648,7 @@ impl Engine {
         }
         let normal_ac = d
             .class_play
+            .combat
             .tactics
             .actors
             .get(target)
@@ -608,13 +656,14 @@ impl Engine {
             .armor_class;
         let touch_ac = d
             .class_play
+            .scene
             .encounter
             .combat
             .get(target)
             .ok_or("Register target touch AC")?
             .touch_ac;
         let mut state = d.class_play.clone();
-        state.feint_ac_provenance.insert(
+        state.combat.feint_ac_provenance.insert(
             target.into(),
             pcgen_core::magic::FeintAcProvenance {
                 normal_ac,
@@ -632,7 +681,7 @@ impl Engine {
         target: &str,
         c: CombatFacts,
     ) -> Result<PlayResult, String> {
-        if !d.class_play.actors.contains_key(target)
+        if !d.class_play.scene.actors.contains_key(target)
             || c.hit_dice == 0
             || c.hit_dice > 1000
             || c.intelligence > 100
@@ -645,7 +694,7 @@ impl Engine {
             );
         }
         let mut state = d.class_play.clone();
-        state.encounter.combat.insert(target.into(), c);
+        state.scene.encounter.combat.insert(target.into(), c);
         finish(
             state,
             true,
@@ -700,6 +749,7 @@ impl Engine {
         let mut state = d.class_play.clone();
         let mut facts = vec![format!("{}: {}", f.class_id, f.name)];
         let origin = state
+            .scene
             .actors
             .get("self")
             .ok_or("Register self in the scene")?
@@ -768,6 +818,7 @@ impl Engine {
             } => {
                 let targets = if let Some(radius) = radius_feet {
                     state
+                        .scene
                         .actors
                         .iter()
                         .filter(|(_, a)| {
@@ -786,6 +837,7 @@ impl Engine {
                 let amount = if touch
                     && energy == VitalityEnergy::Negative
                     && state
+                        .scene
                         .actors
                         .get(&r.target)
                         .is_some_and(|a| a.body == TargetBody::Undead)
@@ -814,10 +866,11 @@ impl Engine {
                 if touch
                     && energy == VitalityEnergy::Negative
                     && state
+                        .scene
                         .encounter
                         .last_used
                         .get(&key)
-                        .is_some_and(|t| state.encounter.seconds.saturating_sub(*t) < 6)
+                        .is_some_and(|t| state.scene.encounter.seconds.saturating_sub(*t) < 6)
                 {
                     return Err(
                         "This touch can be used at most once per round; advance encounter time"
@@ -835,7 +888,7 @@ impl Engine {
                         in_range(&state, &target, origin.touch_reach_feet, false)?;
                     }
                     crate::necromancy::require_actor(&state, &target)?;
-                    let actor = state.actors.get(&target).ok_or("Unknown target")?;
+                    let actor = state.scene.actors.get(&target).ok_or("Unknown target")?;
                     if actor.dead {
                         return Err("Target is dead or destroyed".into());
                     }
@@ -865,6 +918,7 @@ impl Engine {
                     if touch && (damages || target != "self" && !actor.willing()) {
                         let roll = die(r.roll)?;
                         let defense = state
+                            .scene
                             .encounter
                             .combat
                             .get(&target)
@@ -897,9 +951,10 @@ impl Engine {
                                 return finish(d.class_play.clone(),false,vec!["Touch missed; no healing points spent. Choose the expenditure only after a hit.".into()]);
                             }
                             state
+                                .scene
                                 .encounter
                                 .last_used
-                                .insert(key.clone(), state.encounter.seconds);
+                                .insert(key.clone(), state.scene.encounter.seconds);
                             return finish(state, false, facts);
                         }
                     }
@@ -960,13 +1015,15 @@ impl Engine {
                 }
                 if touch && energy == VitalityEnergy::Negative {
                     state
+                        .scene
                         .encounter
                         .last_used
-                        .insert(key, state.encounter.seconds);
+                        .insert(key, state.scene.encounter.seconds);
                 }
             }
             FeatureResolution::FearAura { radius_feet } => {
                 let targets = state
+                    .scene
                     .actors
                     .iter()
                     .filter(|(id, a)| {
@@ -979,9 +1036,9 @@ impl Engine {
                     .map(|(id, _)| id.clone())
                     .collect::<Vec<_>>();
                 for target in targets {
-                    let a = &state.actors[&target];
+                    let a = &state.scene.actors[&target];
                     if !matches!(a.body, TargetBody::Undead | TargetBody::Construct)
-                        && !state.encounter.combat.contains_key(&target)
+                        && !state.scene.encounter.combat.contains_key(&target)
                     {
                         return Err(format!(
                             "{target}: record Intelligence and fear immunity first"
@@ -990,10 +1047,11 @@ impl Engine {
                     if crate::paladin::fear_immune(d, &target)
                         || a.body == TargetBody::Undead
                         || a.body == TargetBody::Construct
-                        || state.encounter.combat.get(&target).is_some_and(|c| {
+                        || state.scene.encounter.combat.get(&target).is_some_and(|c| {
                             c.intelligence == 0
                                 || c.fear_immune
                                 || state
+                                    .scene
                                     .actors
                                     .get(&target)
                                     .is_some_and(|a| a.body == TargetBody::Undead)
@@ -1003,15 +1061,17 @@ impl Engine {
                         continue;
                     }
                     if state
+                        .scene
                         .encounter
                         .fear_immunity
                         .get(&target)
-                        .is_some_and(|until| *until > state.encounter.seconds)
+                        .is_some_and(|until| *until > state.scene.encounter.seconds)
                     {
                         facts.push(format!("{target}: immune after successful aura save"));
                         continue;
                     }
                     if state
+                        .scene
                         .encounter
                         .conditions
                         .iter()
@@ -1028,21 +1088,23 @@ impl Engine {
                         r.saves.get(&target).copied(),
                         &mut facts,
                     )? {
-                        state.encounter.fear_immunity.insert(
+                        state.scene.encounter.fear_immunity.insert(
                             target,
                             state
+                                .scene
                                 .encounter
                                 .seconds
                                 .checked_add(86400)
                                 .ok_or("Clock overflow")?,
                         );
                     } else if !state
+                        .scene
                         .encounter
                         .conditions
                         .iter()
                         .any(|c| c.source == f.name && c.target == target)
                     {
-                        state.encounter.conditions.push(EncounterCondition {
+                        state.scene.encounter.conditions.push(EncounterCondition {
                             aura_radius_feet: Some(radius_feet),
                             source: f.name.clone(),
                             target,
@@ -1054,12 +1116,13 @@ impl Engine {
             }
             FeatureResolution::SurpriseFeint => {
                 crate::monk_actions::require_same_plane(&state, "self", &r.target)?;
-                if state.encounter.rage.is_some() {
+                if state.scene.encounter.rage.is_some() {
                     return Err("Cannot use Bluff while raging".into());
                 }
                 in_range(&state, &r.target, origin.touch_reach_feet, true)?;
-                let a = &state.actors[&r.target];
+                let a = &state.scene.actors[&r.target];
                 let c = state
+                    .scene
                     .encounter
                     .combat
                     .get(&r.target)
@@ -1129,7 +1192,7 @@ impl Engine {
                 if crate::knight_defense::lawful(d) {
                     return Err("A lawful ex-barbarian cannot rage".into());
                 }
-                if !r.during_own_action && state.tactics.reactive_actions.is_some() {
+                if !r.during_own_action && state.combat.tactics.reactive_actions.is_some() {
                     return Err(
                         "Rage may begin only during the barbarian's own action, not as a reaction"
                             .into(),
@@ -1139,6 +1202,7 @@ impl Engine {
                     return Err("Rage affects only the barbarian using it".into());
                 }
                 if state
+                    .combat
                     .tactics
                     .reactive_actions
                     .as_ref()
@@ -1149,8 +1213,8 @@ impl Engine {
                 if origin.body != TargetBody::Living {
                     return Err("Rage requires structured living Constitution and HP rules".into());
                 }
-                if state.encounter.rage.is_some()
-                    || state.encounter.rage_used
+                if state.scene.encounter.rage.is_some()
+                    || state.scene.encounter.rage_used
                     || crate::divine_mind::fatigue_severity(d, "self") > 0
                 {
                     return Err(
@@ -1163,12 +1227,13 @@ impl Engine {
                 let rounds = val(&f, "rounds")?;
                 let hp_bonus = i64::from(bonus / 2) * i64::from(d.total_level());
                 let hp = state
+                    .scene
                     .health
                     .get_mut("self")
                     .ok_or("Initialize self HP before raging")?;
                 hp.maximum = hp.maximum.checked_add(hp_bonus).ok_or("HP overflow")?;
                 hp.current = hp.current.checked_add(hp_bonus).ok_or("HP overflow")?;
-                state.encounter.rage = Some(RageState {
+                state.scene.encounter.rage = Some(RageState {
                     remaining_seconds: u32::try_from(rounds)
                         .map_err(|_| "Invalid rage duration")?
                         .checked_mul(6)
@@ -1178,7 +1243,7 @@ impl Engine {
                     hp_bonus,
                     tireless: val(&f, "tireless")? != 0,
                 });
-                state.encounter.rage_used = true;
+                state.scene.encounter.rage_used = true;
                 crate::class_play::end_incompatible_attention(&mut state);
                 crate::augment_familiar::end_self_concentration(&mut state);
                 crate::concentration::end_detection_concentration(&mut state);
@@ -1205,6 +1270,7 @@ impl Engine {
         }
         let next = d
             .class_play
+            .scene
             .encounter
             .seconds
             .checked_add(u64::from(seconds))
@@ -1213,10 +1279,11 @@ impl Engine {
         crate::loyal_death::require_clock(&d.class_play, next)?;
         crate::dragon_adaptation::require_descent_clock(&d.class_play, next)?;
         crate::rogue::require_slippery_retry_clock(&d.class_play, next)?;
-        if let Some(effect) = &d.class_play.empty_body {
+        if let Some(effect) = &d.class_play.martial_stealth.empty_body {
             // Ninja ghost powers use the same explicit materialization boundary.
             let next = d
                 .class_play
+                .scene
                 .encounter
                 .seconds
                 .checked_add(u64::from(seconds))
@@ -1225,9 +1292,10 @@ impl Engine {
                 return Err("Advance to Empty Body's expiration, then resolve materialization before advancing further".into());
             }
         }
-        if let Some(effect) = &d.class_play.tactics.ninja_ghost_effect {
+        if let Some(effect) = &d.class_play.combat.tactics.ninja_ghost_effect {
             let next = d
                 .class_play
+                .scene
                 .encounter
                 .seconds
                 .checked_add(u64::from(seconds))
@@ -1238,9 +1306,10 @@ impl Engine {
                 return Err("Advance to the Ninja ethereal effect's expiration and resolve materialization before advancing further".into());
             }
         }
-        if let Some(performance) = &d.class_play.song_of_freedom {
+        if let Some(performance) = &d.class_play.bard.song_of_freedom {
             let next = d
                 .class_play
+                .scene
                 .encounter
                 .seconds
                 .checked_add(u64::from(seconds))
@@ -1255,22 +1324,24 @@ impl Engine {
         let mut facts = vec![];
         // End an aura before advancing time can expire its unconsciousness cause.
         crate::dragon_aura::refresh(&mut state);
-        state.encounter.seconds = state
+        state.scene.encounter.seconds = state
+            .scene
             .encounter
             .seconds
             .checked_add(u64::from(seconds))
             .ok_or("Clock overflow")?;
         crate::physical_power::expire(&mut state, &mut facts)?;
         crate::combat::expire(&mut state, &mut facts);
-        if let Some(rage) = &mut state.encounter.rage {
+        if let Some(rage) = &mut state.scene.encounter.rage {
             rage.remaining_seconds = rage.remaining_seconds.saturating_sub(seconds);
             if rage.remaining_seconds == 0 {
                 end_rage_state(&mut state, &mut facts)?;
             }
         }
-        let now = state.encounter.seconds;
+        let now = state.scene.encounter.seconds;
         crate::tactical_features::refresh_challenge_expiry(&mut state);
         if state
+            .combat
             .tactics
             .channel
             .as_ref()
@@ -1279,22 +1350,23 @@ impl Engine {
             crate::touch_charges::discharge(&mut state, "Full-attack round ended");
             facts.push("Full-attack channeled spell discharged at round end".into());
         }
-        state.necromancy.spell_bonds.retain(|target, b| {
+        state.divine.necromancy.spell_bonds.retain(|target, b| {
             let keep = b.expires.is_none_or(|until| until > now);
             if !keep {
                 facts.push(format!("{target}: {} expired; control ended", b.source));
             }
             keep
         });
-        state.encounter.feints.retain(|target, t| {
+        state.scene.encounter.feints.retain(|target, t| {
             state
+                .combat
                 .feint_timing
                 .get(target)
                 .is_some_and(|timing| timing.expires_own_turn.is_some())
                 || *t >= now
         });
-        state.encounter.fear_immunity.retain(|_, t| *t > now);
-        for c in &mut state.encounter.conditions {
+        state.scene.encounter.fear_immunity.retain(|_, t| *t > now);
+        for c in &mut state.scene.encounter.conditions {
             if let Some(t) = &mut c.remaining_seconds {
                 *t = t.saturating_sub(seconds);
             }
@@ -1302,16 +1374,18 @@ impl Engine {
         // A mundane creature-sourced pin expires after one round, but its
         // expiration alone does not release the underlying grapple. Legacy
         // free-text and radius-based effects need their own source migration.
-        for condition in &mut state.encounter.conditions {
+        for condition in &mut state.scene.encounter.conditions {
             if condition.name == "pinned"
                 && condition.remaining_seconds == Some(0)
                 && condition.aura_radius_feet.is_none()
                 && condition.source != condition.target
                 && state
+                    .scene
                     .actors
                     .get(&condition.source)
                     .is_some_and(|actor| !actor.dead && !actor.unconscious)
                 && state
+                    .scene
                     .actors
                     .get(&condition.target)
                     .is_some_and(|actor| !actor.dead)
@@ -1322,18 +1396,20 @@ impl Engine {
             }
         }
         state
+            .scene
             .encounter
             .conditions
             .retain(|c| c.remaining_seconds != Some(0));
         refresh_aura_conditions(&mut state);
         facts.push(format!("Advanced class ability clock by {seconds} seconds"));
         let due = state
+            .psionics
             .time_mantle_damage
             .iter()
             .filter(|(_, record)| {
                 record.resolved.is_none()
                     && record.damage.is_some()
-                    && record.due <= state.encounter.seconds
+                    && record.due <= state.scene.encounter.seconds
             })
             .map(|(hit, _)| hit.clone())
             .collect::<Vec<_>>();
@@ -1352,6 +1428,7 @@ impl Engine {
         let mut state = d.class_play.clone();
         let mut facts = vec![];
         if state
+            .combat
             .tactics
             .channel
             .as_ref()
@@ -1361,49 +1438,50 @@ impl Engine {
                 facts.push(f);
             }
         }
-        if state.encounter.rage.is_some() {
+        if state.scene.encounter.rage.is_some() {
             end_rage_state(&mut state, &mut facts)?;
         }
-        state.tactics.wounded_in_melee.clear();
-        state.encounter.rage_used = false;
-        state.tactics.scout_turn = None;
-        state.tactics.skirmish_strike = None;
-        state.tactics.sudden_strike = None;
-        state.tactics.rogue_sneak_attack = None;
-        state.eldritch_erosion_attack = None;
-        state.hinder_attack = None;
-        state.dazzling_strike_attack = None;
-        state.ring_the_ear_attack = None;
-        state.painful_strike_attack = None;
-        state.weaken_heart_attack = None;
-        state.lacerate_attack = None;
-        state.burning_link_attack = None;
-        state.ordinary_defensive_casting = None;
-        state.ordinary_casting_injuries.clear();
-        state.ordinary_distractions.clear();
-        state.repose_declaration = None;
-        state.loyal_death_declaration = None;
-        for turn in state.tactics.knight_foe_turns.values_mut() {
+        state.combat.tactics.wounded_in_melee.clear();
+        state.scene.encounter.rage_used = false;
+        state.combat.tactics.scout_turn = None;
+        state.combat.tactics.skirmish_strike = None;
+        state.combat.tactics.sudden_strike = None;
+        state.combat.tactics.rogue_sneak_attack = None;
+        state.martial_stealth.eldritch_erosion_attack = None;
+        state.martial_stealth.hinder_attack = None;
+        state.martial_stealth.dazzling_strike_attack = None;
+        state.martial_stealth.ring_the_ear_attack = None;
+        state.martial_stealth.painful_strike_attack = None;
+        state.martial_stealth.weaken_heart_attack = None;
+        state.martial_stealth.lacerate_attack = None;
+        state.martial_stealth.burning_link_attack = None;
+        state.arcane.ordinary_defensive_casting = None;
+        state.arcane.ordinary_casting_injuries.clear();
+        state.arcane.ordinary_distractions.clear();
+        state.psionics.repose_declaration = None;
+        state.combat.loyal_death_declaration = None;
+        for turn in state.combat.tactics.knight_foe_turns.values_mut() {
             turn.ended = true;
         }
-        state.corruption_aura_check = None;
-        state.fate_aura_pending.clear();
-        state.fate_mantle_melee = None;
-        state.fate_mantle_concentration = None;
-        state.tactics.steal_spell_attack = None;
-        state.tactics.steal_energy_attack = None;
-        state.tactics.steal_sr_attack = None;
-        state.tactics.steal_sla_attack = None;
-        state.tactics.steal_effect_attack = None;
-        state.tactics.last_other_melee_damage = None;
-        state.tactics.ninja_ghost_strike = None;
-        state.tactics.ninja_turn_open = false;
-        state.tactics.ninja_observers.clear();
-        state.encounter.fatigued = false;
-        state.encounter.feints.clear();
-        state.feint_timing.clear();
-        state.justice_attacks.clear();
+        state.psionics.corruption_aura_check = None;
+        state.psionics.fate_aura_pending.clear();
+        state.psionics.fate_mantle_melee = None;
+        state.psionics.fate_mantle_concentration = None;
+        state.combat.tactics.steal_spell_attack = None;
+        state.combat.tactics.steal_energy_attack = None;
+        state.combat.tactics.steal_sr_attack = None;
+        state.combat.tactics.steal_sla_attack = None;
+        state.combat.tactics.steal_effect_attack = None;
+        state.combat.tactics.last_other_melee_damage = None;
+        state.combat.tactics.ninja_ghost_strike = None;
+        state.combat.tactics.ninja_turn_open = false;
+        state.combat.tactics.ninja_observers.clear();
+        state.scene.encounter.fatigued = false;
+        state.scene.encounter.feints.clear();
+        state.combat.feint_timing.clear();
+        state.psionics.justice_attacks.clear();
         state
+            .scene
             .encounter
             .conditions
             .retain(|c| c.aura_radius_feet.is_none());
@@ -1412,11 +1490,16 @@ impl Engine {
     }
 }
 fn end_rage_state(state: &mut ClassPlay, facts: &mut Vec<String>) -> Result<(), String> {
-    let rage = state.encounter.rage.take().ok_or("No active rage")?;
-    let hp = state.health.get_mut("self").ok_or("Self HP unavailable")?;
+    let rage = state.scene.encounter.rage.take().ok_or("No active rage")?;
+    let hp = state
+        .scene
+        .health
+        .get_mut("self")
+        .ok_or("Self HP unavailable")?;
     hp.maximum = hp.maximum.checked_sub(rage.hp_bonus).ok_or("HP overflow")?;
     hp.current = hp.current.checked_sub(rage.hp_bonus).ok_or("HP overflow")?;
     let a = state
+        .scene
         .actors
         .get_mut("self")
         .ok_or("Self actor unavailable")?;
@@ -1426,7 +1509,7 @@ fn end_rage_state(state: &mut ClassPlay, facts: &mut Vec<String>) -> Result<(), 
         a.unconscious = true;
         hp.stable = false;
     }
-    state.encounter.fatigued = !rage.tireless;
+    state.scene.encounter.fatigued = !rage.tireless;
     facts.push(format!(
         "Rage ended: removed {} actual HP; HP {}/{}; {}",
         rage.hp_bonus,

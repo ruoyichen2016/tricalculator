@@ -13,7 +13,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         || d.divine_mind_mantles
             .values()
             .any(|record| record.mantle.eq_ignore_ascii_case("Repose"));
-    if !selected && d.class_play.repose_uses.is_empty() {
+    if !selected && d.class_play.psionics.repose_uses.is_empty() {
         return;
     }
     out.push_str("<details><summary>Repose mantle: one actual Concentration check</summary><p>Declare a free-action focus expenditure for the immediately following supported actual check in the current own turn. The check transaction spends focus and adds +5 once; the focused passive +2 is absent for that roll. Merely declaring or previewing spends nothing.</p>");
@@ -38,7 +38,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         false,
     );
     out.push_str("<button>Declare one Repose check</button></form>");
-    if let Some(declaration) = &d.class_play.repose_declaration {
+    if let Some(declaration) = &d.class_play.psionics.repose_declaration {
         out.push_str(&format!(
             "<p>Pending in own turn {}, second {}. {}</p>",
             declaration.turn,
@@ -48,7 +48,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         begin(out, id, d.class_play.revision, "repose_clear");
         out.push_str("<button>Clear unused declaration</button></form>");
     }
-    for use_record in &d.class_play.repose_uses {
+    for use_record in &d.class_play.psionics.repose_uses {
         out.push_str(&format!(
             "<p>{}: +{}, focus spent at second {}. {}</p>",
             escape(&use_record.check),

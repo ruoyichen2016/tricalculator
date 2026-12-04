@@ -3,15 +3,20 @@ use crate::{CharacterDraft, Engine};
 use pcgen_core::magic::*;
 use serde::Serialize;
 pub(crate) fn devoted_dazed(state: &pcgen_core::class_play::ClassPlay, target: &str) -> bool {
-    state.devoted_inquisitor_dazes.iter().any(|effect| {
-        effect.target == target
-            && effect.ended.is_none()
-            && state
-                .tactics
-                .reactive_actions
-                .as_ref()
-                .is_none_or(|turn| turn.turn < effect.ends_on_turn)
-    })
+    state
+        .martial_stealth
+        .devoted_inquisitor_dazes
+        .iter()
+        .any(|effect| {
+            effect.target == target
+                && effect.ended.is_none()
+                && state
+                    .combat
+                    .tactics
+                    .reactive_actions
+                    .as_ref()
+                    .is_none_or(|turn| turn.turn < effect.ends_on_turn)
+        })
 }
 pub(crate) fn end_devoted_dazes(
     state: &mut pcgen_core::class_play::ClassPlay,
@@ -19,11 +24,12 @@ pub(crate) fn end_devoted_dazes(
     source: &str,
 ) {
     for effect in state
+        .martial_stealth
         .devoted_inquisitor_dazes
         .iter_mut()
         .filter(|effect| effect.target == target && effect.ended.is_none())
     {
-        effect.ended = Some(state.encounter.seconds);
+        effect.ended = Some(state.scene.encounter.seconds);
         effect.source.push_str(&format!("; ended: {source}"));
     }
 }
@@ -32,6 +38,7 @@ pub(crate) fn expire_devoted_dazes(
     facts: &mut Vec<String>,
 ) {
     let Some(turn) = state
+        .combat
         .tactics
         .reactive_actions
         .as_ref()
@@ -40,11 +47,12 @@ pub(crate) fn expire_devoted_dazes(
         return;
     };
     for effect in state
+        .martial_stealth
         .devoted_inquisitor_dazes
         .iter_mut()
         .filter(|effect| effect.ended.is_none() && turn >= effect.ends_on_turn)
     {
-        effect.ended = Some(state.encounter.seconds);
+        effect.ended = Some(state.scene.encounter.seconds);
         facts.push(format!("Devoted Inquisitor daze on {} ended before actual own turn {turn}; other daze/stun sources retain their own durations.",effect.target));
     }
 }
@@ -184,11 +192,13 @@ impl Engine {
             return 0;
         }
         d.class_play
+            .martial_stealth
             .ascetic_mage_empowerment
             .as_ref()
             .filter(|effect| {
-                effect.expires > d.class_play.encounter.seconds
+                effect.expires > d.class_play.scene.encounter.seconds
                     && d.class_play
+                        .combat
                         .tactics
                         .reactive_actions
                         .as_ref()
@@ -207,7 +217,12 @@ impl Engine {
         if !self.selected_class_pair_feat(d, "Ascetic Mage") {
             return Err("Acquire Ascetic Mage first".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead
             || actor.unconscious
             || ["dazed", "fascinated"]
@@ -285,6 +300,7 @@ impl Engine {
         let track_key = class.id.to_ascii_lowercase();
         let spent = d
             .class_play
+            .scene
             .resources
             .slots_spent
             .get(&track_key)
@@ -302,6 +318,7 @@ impl Engine {
         if class.casting_type == pcgen_core::CastingType::Prepared
             && d.prepared_copies(&class.id, &selected.spell)?
                 <= d.class_play
+                    .scene
                     .resources
                     .prepared_spent
                     .get(&prepared_key)
@@ -312,6 +329,7 @@ impl Engine {
         }
         let turn = d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -321,6 +339,7 @@ impl Engine {
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_swift(&mut state)?;
         state
+            .scene
             .resources
             .slots_spent
             .entry(track_key)
@@ -331,21 +350,24 @@ impl Engine {
             );
         if class.casting_type == pcgen_core::CastingType::Prepared {
             let used = state
+                .scene
                 .resources
                 .prepared_spent
                 .entry(prepared_key)
                 .or_default();
             *used = used.checked_add(1).ok_or("Prepared expenditure overflow")?;
         }
-        state.ascetic_mage_empowerment = Some(pcgen_core::class_play::AsceticMageEmpowerment {
-            bonus: level,
-            expires: state
-                .encounter
-                .seconds
-                .checked_add(6)
-                .ok_or("Empowerment expiry overflow")?,
-            ends_at_turn: turn.checked_add(1).ok_or("Turn overflow")?,
-        });
+        state.martial_stealth.ascetic_mage_empowerment =
+            Some(pcgen_core::class_play::AsceticMageEmpowerment {
+                bonus: level,
+                expires: state
+                    .scene
+                    .encounter
+                    .seconds
+                    .checked_add(6)
+                    .ok_or("Empowerment expiry overflow")?,
+                ends_at_turn: turn.checked_add(1).ok_or("Turn overflow")?,
+            });
         crate::feature_resolution::finish(state,true,vec![format!("Ascetic Mage sacrificed {} from {} at spell level {level}: one daily spell and swift action spent; unarmed attack and damage +{level} for one round. No spell is cast, component/XP cost charged, held charge discharged, or spell effect created.",selected.spell,class.id)])
     }
     pub fn devoted_inquisitor_available(&self, d: &CharacterDraft) -> bool {
@@ -361,14 +383,16 @@ impl Engine {
         }
         let target = d
             .class_play
+            .divine
             .pending_smite_target
             .as_ref()
             .ok_or("Declare the Smite Evil target first")?;
         let mut state = d.class_play.clone();
-        state.tactics.devoted_inquisitor_save = Some(pcgen_core::tactics::DevotedInquisitorSave {
-            target: target.clone(),
-            die,
-        });
+        state.combat.tactics.devoted_inquisitor_save =
+            Some(pcgen_core::tactics::DevotedInquisitorSave {
+                target: target.clone(),
+                die,
+            });
         crate::feature_resolution::finish(state,true,vec![format!("Devoted Inquisitor Will d20 recorded for {target}; it is used only if this smiting attack also qualifies for Sneak Attack. No extra action or daily use spent.")])
     }
     pub(crate) fn resolve_devoted_inquisitor(
@@ -379,7 +403,12 @@ impl Engine {
         save: Option<&pcgen_core::tactics::DevotedInquisitorSave>,
         facts: &mut Vec<String>,
     ) -> Result<(), String> {
-        if state.actors.get(target).is_none_or(|actor| actor.dead) {
+        if state
+            .scene
+            .actors
+            .get(target)
+            .is_none_or(|actor| actor.dead)
+        {
             return Ok(());
         }
         if crate::combat::immune(state, target, pcgen_core::class_play::BodyImmunity::Dazed) {
@@ -396,18 +425,19 @@ impl Engine {
         let saved = crate::feature_resolution::saving_throw_succeeds(d, target, die, bonus, dc);
         if !saved {
             if let Some(turn) = state
+                .combat
                 .tactics
                 .reactive_actions
                 .as_ref()
                 .filter(|turn| turn.own_turn_open)
                 .map(|turn| turn.turn)
             {
-                state.devoted_inquisitor_dazes.push(
+                state.martial_stealth.devoted_inquisitor_dazes.push(
                     pcgen_core::class_play::DevotedInquisitorDaze {
                         target: target.into(),
                         applied_turn: turn,
                         ends_on_turn: turn.checked_add(1).ok_or("Daze turn overflow")?,
-                        started: state.encounter.seconds,
+                        started: state.scene.encounter.seconds,
                         ended: None,
                         dc,
                         die,
@@ -417,11 +447,13 @@ impl Engine {
                 );
             } else {
                 let until = state
+                    .scene
                     .encounter
                     .seconds
                     .checked_add(6)
                     .ok_or("Daze expiry overflow")?;
                 state
+                    .combat
                     .tactics
                     .dazed_until
                     .entry(target.into())

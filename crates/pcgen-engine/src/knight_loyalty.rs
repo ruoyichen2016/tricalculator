@@ -6,11 +6,12 @@ fn loyalty_lucky_source(d: &CharacterDraft, key: &str, native: bool) -> String {
     format!(
         "loyalty:{native}:{}:{}:{key}",
         d.class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
             .map_or(0, |turn| turn.turn),
-        d.class_play.encounter.seconds
+        d.class_play.scene.encounter.seconds
     )
 }
 fn fear_success(
@@ -20,17 +21,19 @@ fn fear_success(
     multiplier: u32,
 ) -> Result<(), String> {
     use pcgen_core::combat::SpellCondition;
-    let now = state.encounter.seconds;
+    let now = state.scene.encounter.seconds;
     let expires = now
         .checked_add(
             6u64.checked_mul(u64::from(multiplier))
                 .ok_or("Fear residual duration overflow")?,
         )
         .ok_or("Fear residual expiry overflow")?;
-    for effect in
-        state.combat_state.effects.values_mut().filter(|effect| {
-            effect.casting == key && effect.target == target && effect.expires > now
-        })
+    for effect in state
+        .combat
+        .combat_state
+        .effects
+        .values_mut()
+        .filter(|effect| effect.casting == key && effect.target == target && effect.expires > now)
     {
         match effect.condition {
             SpellCondition::Panicked => {
@@ -52,9 +55,10 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let source = d
             .class_play
+            .scene
             .fear_save_sources
             .get(source_key)
-            .filter(|source| source.expires > d.class_play.encounter.seconds)
+            .filter(|source| source.expires > d.class_play.scene.encounter.seconds)
             .ok_or("Select an active source-bound Frightful Presence event")?;
         if source.ambiguous {
             return Err("Overlapping same-source presence events have different original DCs; resolve that source-specific overlap before a retry".into());
@@ -85,8 +89,9 @@ impl Engine {
         if d.level_in_class("Knight") < 16
             || d.level_in_class("Swashbuckler") < 11
             || !(1..=20).contains(&reroll)
-            || d.class_play.tactics.next_lucky_save.is_some()
+            || d.class_play.combat.tactics.next_lucky_save.is_some()
             || d.class_play
+                .scene
                 .resources
                 .daily
                 .get("swashbuckler_lucky")
@@ -101,25 +106,29 @@ impl Engine {
         }
         let save = if native_spell {
             d.class_play
+                .scene
                 .cast_effects
                 .get(key)
                 .and_then(|casting| casting.defense.as_ref())
                 .map(|defense| defense.save)
         } else {
             d.class_play
+                .combat
                 .tactics
                 .loyalty_effects
                 .get(key)
-                .filter(|effect| !effect.ended && effect.expires > d.class_play.encounter.seconds)
+                .filter(|effect| {
+                    !effect.ended && effect.expires > d.class_play.scene.encounter.seconds
+                })
                 .map(|effect| effect.save)
         }
         .filter(|save| *save != SaveKind::None)
         .ok_or("Original saving throw unavailable")?;
         let mut state = d.class_play.clone();
-        state.tactics.next_lucky_save = Some(pcgen_core::tactics::NativeLuckySave {
+        state.combat.tactics.next_lucky_save = Some(pcgen_core::tactics::NativeLuckySave {
             source: loyalty_lucky_source(d, key, native_spell),
             save,
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             reroll,
         });
         crate::feature_resolution::finish(state,true,vec!["Lucky replacement die queued for this Bond of Loyalty source and current turn/time only; its daily use is spent only if the original retry fails.".into()])
@@ -139,10 +148,10 @@ impl Engine {
             || effect.save == SaveKind::None
             || !(0..=10000).contains(&effect.dc)
             || effect.ended
-            || effect.expires <= d.class_play.encounter.seconds
+            || effect.expires <= d.class_play.scene.encounter.seconds
             || effect.conditions.len() > 100
-            || d.class_play.tactics.rally_effects.contains_key(id)
-            || !d.class_play.actors.contains_key(&effect.target)
+            || d.class_play.combat.tactics.rally_effects.contains_key(id)
+            || !d.class_play.scene.actors.contains_key(&effect.target)
         {
             return Err("Record a unique sourced ongoing fear effect, its original negating save/DC and recipient".into());
         }
@@ -172,9 +181,10 @@ impl Engine {
             }
             if let Some(original) = d
                 .class_play
+                .scene
                 .fear_save_sources
                 .get(&crate::fear::save_source_key(&effect.target, source))
-                .filter(|original| original.expires > d.class_play.encounter.seconds)
+                .filter(|original| original.expires > d.class_play.scene.encounter.seconds)
             {
                 if original.ambiguous
                     || effect.dc != original.dc
@@ -186,6 +196,7 @@ impl Engine {
             }
             let active = d
                 .class_play
+                .scene
                 .encounter
                 .conditions
                 .iter()
@@ -204,6 +215,7 @@ impl Engine {
             if !active.iter().any(|condition| {
                 condition.remaining_seconds.is_none_or(|seconds| {
                     d.class_play
+                        .scene
                         .encounter
                         .seconds
                         .checked_add(u64::from(seconds))
@@ -215,35 +227,48 @@ impl Engine {
                         .into(),
                 );
             }
-            if d.class_play.tactics.rally_effects.values().any(|existing| {
-                existing.target == effect.target
-                    && !existing.ended
-                    && existing.expires > d.class_play.encounter.seconds
-                    && existing.encounter_sources.contains(source)
-            }) {
+            if d.class_play
+                .combat
+                .tactics
+                .rally_effects
+                .values()
+                .any(|existing| {
+                    existing.target == effect.target
+                        && !existing.ended
+                        && existing.expires > d.class_play.scene.encounter.seconds
+                        && existing.encounter_sources.contains(source)
+                })
+            {
                 return Err("This encounter fear source already has an active rally record".into());
             }
         }
-        if d.class_play.tactics.rally_effects.values().any(|existing| {
-            !existing.ended
-                && existing.expires > d.class_play.encounter.seconds
-                && effect
-                    .conditions
-                    .keys()
-                    .any(|key| existing.conditions.contains_key(key))
-        }) {
+        if d.class_play
+            .combat
+            .tactics
+            .rally_effects
+            .values()
+            .any(|existing| {
+                !existing.ended
+                    && existing.expires > d.class_play.scene.encounter.seconds
+                    && effect
+                        .conditions
+                        .keys()
+                        .any(|key| existing.conditions.contains_key(key))
+            })
+        {
             return Err("A native fear condition is already bound to an active rally record")?;
         }
         for (key, casting) in &effect.conditions {
             let condition = d
                 .class_play
+                .combat
                 .combat_state
                 .effects
                 .get(key)
                 .ok_or("Unknown bound fear condition")?;
             if condition.target != effect.target
                 || condition.casting != *casting
-                || condition.expires <= d.class_play.encounter.seconds
+                || condition.expires <= d.class_play.scene.encounter.seconds
                 || !matches!(
                     condition.condition,
                     pcgen_core::combat::SpellCondition::Shaken
@@ -254,7 +279,7 @@ impl Engine {
             }
         }
         let mut state = d.class_play.clone();
-        state.tactics.rally_effects.insert(id.into(), effect);
+        state.combat.tactics.rally_effects.insert(id.into(), effect);
         crate::feature_resolution::finish(state,true,vec!["Sourced fear effect recorded for Call to Battle; no save retry or class resource has been granted by registration.".into()])
     }
     pub fn call_to_battle_ability(
@@ -267,17 +292,19 @@ impl Engine {
         crate::combat::require_attention(d)?;
         let effect = d
             .class_play
+            .combat
             .tactics
             .rally_effects
             .get(id)
-            .filter(|effect| !effect.ended && effect.expires > d.class_play.encounter.seconds)
+            .filter(|effect| !effect.ended && effect.expires > d.class_play.scene.encounter.seconds)
             .ok_or("Select an ongoing sourced fear effect")?;
         for source in &effect.encounter_sources {
             if let Some(original) = d
                 .class_play
+                .scene
                 .fear_save_sources
                 .get(&crate::fear::save_source_key(&effect.target, source))
-                .filter(|original| original.expires > d.class_play.encounter.seconds)
+                .filter(|original| original.expires > d.class_play.scene.encounter.seconds)
             {
                 if original.ambiguous || effect.dc != original.dc || effect.save != SaveKind::Will {
                     return Err("The bound presence source changed or has ambiguous original DCs; no challenge is spent".into());
@@ -285,12 +312,18 @@ impl Engine {
             }
         }
         if !effect.encounter_sources.is_empty()
-            && !d.class_play.encounter.conditions.iter().any(|condition| {
-                condition.target == effect.target
-                    && effect.encounter_sources.contains(&condition.source)
-                    && ["shaken", "frightened", "panicked"].contains(&condition.name.as_str())
-                    && condition.remaining_seconds != Some(0)
-            })
+            && !d
+                .class_play
+                .scene
+                .encounter
+                .conditions
+                .iter()
+                .any(|condition| {
+                    condition.target == effect.target
+                        && effect.encounter_sources.contains(&condition.source)
+                        && ["shaken", "frightened", "panicked"].contains(&condition.name.as_str())
+                        && condition.remaining_seconds != Some(0)
+                })
         {
             return Err(
                 "The bound encounter fear ended; do not spend a challenge on an ended source"
@@ -300,13 +333,14 @@ impl Engine {
         if !effect.conditions.is_empty()
             && !effect.conditions.iter().any(|(key, casting)| {
                 d.class_play
+                    .combat
                     .combat_state
                     .effects
                     .get(key)
                     .is_some_and(|condition| {
                         condition.casting == *casting
                             && condition.target == effect.target
-                            && condition.expires > d.class_play.encounter.seconds
+                            && condition.expires > d.class_play.scene.encounter.seconds
                             && matches!(
                                 condition.condition,
                                 pcgen_core::combat::SpellCondition::Shaken
@@ -323,9 +357,15 @@ impl Engine {
         {
             return Err("Require an active lawful Knight 8 and a saving-throw d20".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let ally = d
             .class_play
+            .scene
             .actors
             .get(&effect.target)
             .ok_or("Register ally")?;
@@ -354,10 +394,11 @@ impl Engine {
             .find(|feature| feature.class_id == "Knight" && feature.name == "Knight's Challenge")
             .and_then(|feature| feature.daily_uses)
             .ok_or("Challenge budget unavailable")?
-            .checked_add(d.class_play.tactics.extra_challenge)
+            .checked_add(d.class_play.combat.tactics.extra_challenge)
             .ok_or("Challenge budget overflow")?;
         let spent = d
             .class_play
+            .scene
             .resources
             .daily
             .get("Knight: Knight's Challenge")
@@ -369,6 +410,7 @@ impl Engine {
         let mut context = d.clone();
         let saves = context
             .class_play
+            .scene
             .defenses
             .get_mut(&effect.target)
             .ok_or("Record ally saves")?;
@@ -393,11 +435,13 @@ impl Engine {
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_swift(&mut state)?;
         state
+            .scene
             .resources
             .daily
             .insert("Knight: Knight's Challenge".into(), spent + 1);
         if saved {
             state
+                .combat
                 .tactics
                 .rally_effects
                 .get_mut(id)
@@ -405,6 +449,7 @@ impl Engine {
                 .ended = true;
             for (key, casting) in &effect.conditions {
                 if state
+                    .combat
                     .combat_state
                     .effects
                     .get(key)
@@ -418,10 +463,10 @@ impl Engine {
                             )
                     })
                 {
-                    state.combat_state.effects.remove(key);
+                    state.combat.combat_state.effects.remove(key);
                 }
             }
-            state.encounter.conditions.retain(|condition| {
+            state.scene.encounter.conditions.retain(|condition| {
                 !(condition.target == effect.target
                     && effect.encounter_sources.contains(&condition.source)
                     && ["shaken", "frightened", "panicked"].contains(&condition.name.as_str()))
@@ -446,8 +491,18 @@ impl Engine {
         if !(1..=20).contains(&roll) {
             return Err("Supply the ally's saving-throw d20".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
-        let ally = d.class_play.actors.get(target).ok_or("Register ally")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
+        let ally = d
+            .class_play
+            .scene
+            .actors
+            .get(target)
+            .ok_or("Register ally")?;
         if actor.dead
             || actor.unconscious
             || crate::bard::fascinated(d, "self")
@@ -459,6 +514,7 @@ impl Engine {
         }
         let casting = d
             .class_play
+            .scene
             .cast_effects
             .get(key)
             .ok_or("Unknown fear casting")?;
@@ -490,26 +546,39 @@ impl Engine {
             return Err("This path supports negating fear saves and Fear's one-round shaken result; other partial outcomes need their own transition".into());
         }
         if fear_partial
-            && !d.class_play.combat_state.effects.values().any(|effect| {
-                effect.casting == key
-                    && effect.target == target
-                    && effect.expires > d.class_play.encounter.seconds
-                    && matches!(
-                        effect.condition,
-                        pcgen_core::combat::SpellCondition::Panicked
-                            | pcgen_core::combat::SpellCondition::Shaken
-                    )
-            })
+            && !d
+                .class_play
+                .combat
+                .combat_state
+                .effects
+                .values()
+                .any(|effect| {
+                    effect.casting == key
+                        && effect.target == target
+                        && effect.expires > d.class_play.scene.encounter.seconds
+                        && matches!(
+                            effect.condition,
+                            pcgen_core::combat::SpellCondition::Panicked
+                                | pcgen_core::combat::SpellCondition::Shaken
+                        )
+                })
         {
             return Err(
                 "Fear retry requires its ongoing panicked or shaken native condition".into(),
             );
         }
-        if !d.class_play.combat_state.effects.values().any(|effect| {
-            effect.casting == key
-                && effect.target == target
-                && effect.expires > d.class_play.encounter.seconds
-        }) {
+        if !d
+            .class_play
+            .combat
+            .combat_state
+            .effects
+            .values()
+            .any(|effect| {
+                effect.casting == key
+                    && effect.target == target
+                    && effect.expires > d.class_play.scene.encounter.seconds
+            })
+        {
             return Err("The selected casting has no ongoing native condition on the ally".into());
         }
         let features = self.class_feature_values(d)?;
@@ -518,10 +587,11 @@ impl Engine {
             .find(|feature| feature.class_id == "Knight" && feature.name == "Knight's Challenge")
             .and_then(|feature| feature.daily_uses)
             .ok_or("Challenge budget unavailable")?
-            .checked_add(d.class_play.tactics.extra_challenge)
+            .checked_add(d.class_play.combat.tactics.extra_challenge)
             .ok_or("Challenge budget overflow")?;
         let spent = d
             .class_play
+            .scene
             .resources
             .daily
             .get("Knight: Knight's Challenge")
@@ -545,6 +615,7 @@ impl Engine {
         let mut context = d.clone();
         let saves = context
             .class_play
+            .scene
             .defenses
             .get_mut(target)
             .ok_or("Record ally saving throws")?;
@@ -569,6 +640,7 @@ impl Engine {
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_swift(&mut state)?;
         state
+            .scene
             .resources
             .daily
             .insert("Knight: Knight's Challenge".into(), spent + 1);
@@ -596,15 +668,19 @@ impl Engine {
             || effect.source.len() > 1000
             || effect.save == SaveKind::None
             || !(0..=10000).contains(&effect.dc)
-            || effect.expires <= d.class_play.encounter.seconds
+            || effect.expires <= d.class_play.scene.encounter.seconds
             || effect.ended
             || !ongoing_mind_affecting
-            || d.class_play.tactics.loyalty_effects.contains_key(id)
+            || d.class_play.combat.tactics.loyalty_effects.contains_key(id)
         {
             return Err("Record a unique ongoing mind-affecting ability, its original saving throw/DC and future expiration".into());
         }
         let mut state = d.class_play.clone();
-        state.tactics.loyalty_effects.insert(id.into(), effect);
+        state
+            .combat
+            .tactics
+            .loyalty_effects
+            .insert(id.into(), effect);
         crate::feature_resolution::finish(state,true,vec![format!("External mind-affecting effect {id} recorded for Bond of Loyalty. Its other consequences remain in the external effect tracker.")])
     }
 
@@ -624,22 +700,28 @@ impl Engine {
         if !(1..=20).contains(&roll) {
             return Err("Supply a saving-throw d20 from 1 to 20".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead || actor.unconscious {
             return Err("A conscious knight is required".into());
         }
-        let now = d.class_play.encounter.seconds;
-        let actual_turn=d.class_play.tactics.reactive_actions.as_ref().map(|ledger| {
-            if !ledger.own_turn_open || d.class_play.tactics.loyalty_action_turn==Some(ledger.turn) {
+        let now = d.class_play.scene.encounter.seconds;
+        let actual_turn=d.class_play.combat.tactics.reactive_actions.as_ref().map(|ledger| {
+            if !ledger.own_turn_open || d.class_play.combat.tactics.loyalty_action_turn==Some(ledger.turn) {
                 Err("Bond of Loyalty requires an open own turn and can be used only once that turn")
             } else {Ok(ledger.turn)}
         }).transpose()?;
-        if actual_turn.is_none() && d.class_play.tactics.loyalty_next_use > now {
+        if actual_turn.is_none() && d.class_play.combat.tactics.loyalty_next_use > now {
             return Err("Bond of Loyalty has already been used this round".into());
         }
         let (save, dc, extra, fear_partial) = if native_spell {
             let casting = d
                 .class_play
+                .scene
                 .cast_effects
                 .get(key)
                 .ok_or("Unknown native casting")?;
@@ -658,9 +740,16 @@ impl Engine {
             }) {
                 return Err("The native spell must have the mind-affecting descriptor".into());
             }
-            if !d.class_play.combat_state.effects.values().any(|effect| {
-                effect.casting == key && effect.target == "self" && effect.expires > now
-            }) {
+            if !d
+                .class_play
+                .combat
+                .combat_state
+                .effects
+                .values()
+                .any(|effect| {
+                    effect.casting == key && effect.target == "self" && effect.expires > now
+                })
+            {
                 return Err(
                     "No ongoing native spell condition from this casting affects self".into(),
                 );
@@ -675,16 +764,22 @@ impl Engine {
                 return Err("This native retry supports negating saves and Fear; other partial-save outcomes need their own transition".into());
             }
             if fear_partial
-                && !d.class_play.combat_state.effects.values().any(|effect| {
-                    effect.casting == key
-                        && effect.target == "self"
-                        && effect.expires > now
-                        && matches!(
-                            effect.condition,
-                            pcgen_core::combat::SpellCondition::Panicked
-                                | pcgen_core::combat::SpellCondition::Shaken
-                        )
-                })
+                && !d
+                    .class_play
+                    .combat
+                    .combat_state
+                    .effects
+                    .values()
+                    .any(|effect| {
+                        effect.casting == key
+                            && effect.target == "self"
+                            && effect.expires > now
+                            && matches!(
+                                effect.condition,
+                                pcgen_core::combat::SpellCondition::Panicked
+                                    | pcgen_core::combat::SpellCondition::Shaken
+                            )
+                    })
             {
                 return Err(
                     "Fear retry requires a current native panic or shaken condition".into(),
@@ -701,6 +796,7 @@ impl Engine {
         } else {
             let effect = d
                 .class_play
+                .combat
                 .tactics
                 .loyalty_effects
                 .get(key)
@@ -716,10 +812,11 @@ impl Engine {
             .find(|feature| feature.class_id == "Knight" && feature.name == "Knight's Challenge")
             .and_then(|feature| feature.daily_uses)
             .ok_or("Knight's Challenge daily budget unavailable")?
-            .checked_add(d.class_play.tactics.extra_challenge)
+            .checked_add(d.class_play.combat.tactics.extra_challenge)
             .ok_or("Challenge budget overflow")?;
         let spent = d
             .class_play
+            .scene
             .resources
             .daily
             .get("Knight: Knight's Challenge")
@@ -751,17 +848,18 @@ impl Engine {
             &mut state,
             "Bond of Loyalty free action interrupted the commune",
         );
-        state.resources.daily.insert(
+        state.scene.resources.daily.insert(
             "Knight: Knight's Challenge".into(),
             spent.checked_add(1).ok_or("Challenge use overflow")?,
         );
-        state.tactics.loyalty_next_use = now.checked_add(6).ok_or("Time overflow")?;
-        state.tactics.loyalty_action_turn = actual_turn;
+        state.combat.tactics.loyalty_next_use = now.checked_add(6).ok_or("Time overflow")?;
+        state.combat.tactics.loyalty_action_turn = actual_turn;
         if saved {
             if native_spell {
                 if fear_partial {
                     let multiplier = d
                         .class_play
+                        .scene
                         .cast_effects
                         .get(key)
                         .ok_or("Casting unavailable")?
@@ -772,6 +870,7 @@ impl Engine {
                 }
             } else {
                 state
+                    .combat
                     .tactics
                     .loyalty_effects
                     .get_mut(key)

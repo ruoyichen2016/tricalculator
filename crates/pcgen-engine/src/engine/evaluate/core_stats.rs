@@ -141,7 +141,7 @@ impl Engine {
             class_levels.iter().map(|entry| entry.level).sum()
         };
         let mut stat_mods = self.ability_modifiers(&stats, diagnostics);
-        if draft.class_play.necromancy.lich {
+        if draft.class_play.divine.necromancy.lich {
             stat_mods.insert("CON".into(), 0);
         }
         let con_mod = stat_mods.get("CON").copied().unwrap_or(0);
@@ -170,7 +170,7 @@ impl Engine {
             return con_mod;
         }
         let mut natural = draft.clone();
-        natural.class_play.wild_shape = None;
+        natural.class_play.divine.wild_shape = None;
         let original = self.evaluate(&natural);
         if !original.is_available() {
             diagnostics.extend(
@@ -181,7 +181,7 @@ impl Engine {
             );
         }
         let score = original.stats.get("CON").copied().unwrap_or(10);
-        if draft.class_play.necromancy.lich {
+        if draft.class_play.divine.necromancy.lich {
             0
         } else {
             self.ability_modifiers(&BTreeMap::from([("CON".into(), score)]), &mut Vec::new())

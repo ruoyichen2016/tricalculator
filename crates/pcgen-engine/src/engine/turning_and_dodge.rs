@@ -219,9 +219,10 @@ impl Engine {
                 ),
             );
         }
-        if draft.class_play.cleric_polarity.is_none() {
+        if draft.class_play.divine.cleric_polarity.is_none() {
             if let Some(cure) = draft
                 .class_play
+                .divine
                 .spontaneous_domain_casting
                 .as_ref()
                 .filter(|choice| {

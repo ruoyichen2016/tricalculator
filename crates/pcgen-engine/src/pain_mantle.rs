@@ -13,6 +13,7 @@ pub(crate) fn reflect(
     facts: &mut Vec<String>,
 ) -> Result<(), String> {
     let Some(index) = state
+        .psionics
         .pain_mantle_uses
         .iter()
         .position(|record| record.resolved.is_none())
@@ -20,6 +21,7 @@ pub(crate) fn reflect(
         return Ok(());
     };
     let hit = state
+        .combat
         .tactics
         .incoming_weapon_hits
         .get(hit_id)
@@ -35,7 +37,7 @@ pub(crate) fn reflect(
     }
     if hit
         .registered_seconds
-        .is_none_or(|seconds| seconds < state.pain_mantle_uses[index].activated)
+        .is_none_or(|seconds| seconds < state.psionics.pain_mantle_uses[index].activated)
     {
         return Err("An older or undated melee impact cannot consume a later Pain mantle activation; reconcile its original damage first".into());
     }
@@ -43,21 +45,23 @@ pub(crate) fn reflect(
         facts.push("Pain mantle feedback is suppressed at this impact; its paid pending effect is not resolved by this path.".into());
         return Ok(());
     }
-    if state.time_mantle_damage.contains_key(hit_id) || hit.shield_ally_absorption.is_some() {
+    if state.psionics.time_mantle_damage.contains_key(hit_id)
+        || hit.shield_ally_absorption.is_some()
+    {
         return Err("Resolve Pain mantle feedback ordering with delayed or split damage before committing this hit".into());
     }
     let reflected = damage / 2;
-    let massive = state.pain_mantle_uses[index].massive_die;
+    let massive = state.psionics.pain_mantle_uses[index].massive_die;
     let mut context = d.clone();
     context.class_play = state.clone();
-    let event_start = state.native_damage_events.len();
+    let event_start = state.combat.native_damage_events.len();
     // Consume locally before damage reactions. The returned transaction is atomic.
-    let record = &mut state.pain_mantle_uses[index];
+    let record = &mut state.psionics.pain_mantle_uses[index];
     record.hit = Some(hit_id.into());
     record.attacker = Some(hit.attacker.clone());
     record.incoming_damage = Some(damage);
     record.reflected_damage = Some(reflected);
-    record.resolved = Some(state.encounter.seconds);
+    record.resolved = Some(state.scene.encounter.seconds);
     if reflected > 0 {
         let fort = engine.effective_save_bonus(
             &context,
@@ -75,7 +79,12 @@ pub(crate) fn reflect(
             facts,
         )?;
     }
-    for event in state.native_damage_events.iter_mut().skip(event_start) {
+    for event in state
+        .combat
+        .native_damage_events
+        .iter_mut()
+        .skip(event_start)
+    {
         event.source_hit = Some(hit_id.into());
         event.source = format!("Pain and Suffering mantle feedback from incoming hit {hit_id}");
     }
@@ -88,7 +97,8 @@ impl Engine {
         before: &CharacterDraft,
         after: &CharacterDraft,
     ) -> Result<(), String> {
-        if before.class_play.pain_mantle_uses != after.class_play.pain_mantle_uses {
+        if before.class_play.psionics.pain_mantle_uses != after.class_play.psionics.pain_mantle_uses
+        {
             return Err("Use actual Pain mantle activation and incoming damage settlement instead of rewriting paid feedback history".into());
         }
         Ok(())
@@ -106,6 +116,7 @@ impl Engine {
             || !crate::mantle_access::acquired(d, "Pain and Suffering")
             || !crate::psionic_focus::focused(&d.class_play)
             || d.class_play
+                .psionics
                 .pain_mantle_uses
                 .iter()
                 .any(|record| record.resolved.is_none())
@@ -117,6 +128,7 @@ impl Engine {
         }
         crate::spellthief::require_supernatural_use(d, "self")?;
         if d.class_play
+            .psionics
             .time_mantle_damage
             .values()
             .any(|record| record.resolved.is_none())
@@ -132,9 +144,9 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_immediate(&mut state)?;
-        state.psionic_focus = None;
-        state.pain_mantle_uses.push(PainMantleUse {
-            activated: state.encounter.seconds,
+        state.psionics.psionic_focus = None;
+        state.psionics.pain_mantle_uses.push(PainMantleUse {
+            activated: state.scene.encounter.seconds,
             source: source.trim().into(),
             sources,
             massive_die,

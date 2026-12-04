@@ -7,9 +7,15 @@ fn eligible(d: &CharacterDraft, ally: &str) -> Result<(), String> {
     if d.level_in_class("Knight") < 6 {
         return Err("Shield Ally requires Knight 6".into());
     }
-    let knight = d.class_play.actors.get("self").ok_or("Register self")?;
+    let knight = d
+        .class_play
+        .scene
+        .actors
+        .get("self")
+        .ok_or("Register self")?;
     let target = d
         .class_play
+        .scene
         .actors
         .get(ally)
         .ok_or("Register the protected ally")?;
@@ -39,14 +45,15 @@ impl Engine {
         immediate_available: bool,
     ) -> Result<PlayResult, String> {
         eligible(d, ally)?;
-        let now = d.class_play.encounter.seconds;
-        if !immediate_available || d.class_play.tactics.shield_ally_next_immediate > now {
+        let now = d.class_play.scene.encounter.seconds;
+        if !immediate_available || d.class_play.combat.tactics.shield_ally_next_immediate > now {
             return Err("Confirm an available immediate action and resolve any retained legacy immediate-action deadline".into());
         }
         let expires = now.checked_add(6).ok_or("Time overflow")?;
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_immediate(&mut state)?;
         let ends_on_own_turn = state
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -54,20 +61,20 @@ impl Engine {
             .turn
             .checked_add(1)
             .ok_or("Shield Ally turn overflow")?;
-        state.tactics.shield_ally = Some(ShieldAllyProtection {
+        state.combat.tactics.shield_ally = Some(ShieldAllyProtection {
             ends_on_own_turn: Some(ends_on_own_turn),
             ally: ally.into(),
             expires,
             mitigation,
         });
-        state.tactics.shield_ally_next_immediate = 0;
+        state.combat.tactics.shield_ally_next_immediate = 0;
         crate::feature_resolution::finish(state,true,vec![format!("Shield Ally protects {ally} until actual own turn {ends_on_own_turn} begins. Native immediate action spent, including its swift-action cost/debt; elapsed seconds do not renew the action or end this tracked protection. DR ordering: {mitigation:?}.")])
     }
 
     /// Use this at the actual next turn when initiative does not match elapsed time.
     pub fn end_shield_ally_at_next_turn(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
-        state.tactics.shield_ally = None;
+        state.combat.tactics.shield_ally = None;
         crate::feature_resolution::finish(state,true,vec!["Shield Ally ended at the knight's next turn. Already committed hit decisions remain attached to their original attack.".into()])
     }
 
@@ -79,6 +86,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let hit = d
             .class_play
+            .combat
             .tactics
             .incoming_weapon_hits
             .get(hit_id)
@@ -92,13 +100,15 @@ impl Engine {
         crate::mounted_combat::require_resolved_weapon_miss_chance(hit)?;
         let protection = d
             .class_play
+            .combat
             .tactics
             .shield_ally
             .as_ref()
             .ok_or("Activate Shield Ally first")?;
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         let active = if let Some(end_turn) = protection.ends_on_own_turn {
             d.class_play
+                .combat
                 .tactics
                 .reactive_actions
                 .as_ref()
@@ -113,7 +123,8 @@ impl Engine {
         }
         eligible(d, &hit.target)?;
         if share == ShieldAllyShare::All
-            && (d.level_in_class("Knight") < 14 || d.class_play.tactics.shield_ally_next_full > now)
+            && (d.level_in_class("Knight") < 14
+                || d.class_play.combat.tactics.shield_ally_next_full > now)
         {
             return Err(
                 "Full absorption requires Knight 14 and an unused once-per-round application"
@@ -122,12 +133,12 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         if share == ShieldAllyShare::All {
-            let turn=state.tactics.reactive_actions.as_ref().ok_or("Full absorption requires actual own-turn tracking for its once-per-round limit")?.turn;
-            if state.tactics.shield_ally_full_turn == Some(turn) {
+            let turn=state.combat.tactics.reactive_actions.as_ref().ok_or("Full absorption requires actual own-turn tracking for its once-per-round limit")?.turn;
+            if state.combat.tactics.shield_ally_full_turn == Some(turn) {
                 return Err("Full Shield Ally absorption was already committed in this tracked round; half absorption remains available".into());
             }
-            state.tactics.shield_ally_full_turn = Some(turn);
-            state.tactics.shield_ally_next_full = 0;
+            state.combat.tactics.shield_ally_full_turn = Some(turn);
+            state.combat.tactics.shield_ally_next_full = 0;
         }
         let elements_aura = if protection.mitigation == ShieldAllyMitigation::BeforeRecipientDr {
             hit.elements_aura
@@ -140,6 +151,7 @@ impl Engine {
             None
         };
         state
+            .combat
             .tactics
             .incoming_weapon_hits
             .get_mut(hit_id)

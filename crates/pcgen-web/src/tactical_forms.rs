@@ -48,6 +48,7 @@ fn target_select(out: &mut String, d: &CharacterDraft, name: &str, blank: bool) 
     }
     for id in d
         .class_play
+        .scene
         .actors
         .keys()
         .filter(|id| id.as_str() != "self")
@@ -133,7 +134,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
     );
     out.push_str("</details><button>Resolve melee attack</button></form></details>");
 
-    if d.class_play.tactics.channel.is_none()
+    if d.class_play.combat.tactics.channel.is_none()
         && !d
             .class_levels()
             .iter()
@@ -141,7 +142,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
     {
         return;
     }
-    for target in d.class_play.actors.keys() {
+    for target in d.class_play.scene.actors.keys() {
         let _ = write!(
             out,
             "<details><summary>{}: tactical facts</summary>",
@@ -153,7 +154,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
             "<input type=hidden name=target value=\"{}\">",
             escape(target)
         );
-        let f = d.class_play.tactics.actors.get(target);
+        let f = d.class_play.combat.tactics.actors.get(target);
         input(
             out,
             "Normal Armor Class",
@@ -190,10 +191,10 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
         out.push_str("<button>Save tactical facts</button></form></details>");
     }
     if d.class_levels().iter().any(|c| c.class_id == "Knight") {
-        if let Some(c) = &d.class_play.tactics.fighting {
+        if let Some(c) = &d.class_play.combat.tactics.fighting {
             let _=write!(out,"<p>Fighting Challenge against {}: +{} morale to attacks and damage; +{} morale to Will; expires at {} seconds.</p>",escape(&c.target),c.bonus,c.bonus,c.expires);
         }
-        for (target, until) in &d.class_play.tactics.mettle {
+        for (target, until) in &d.class_play.combat.tactics.mettle {
             let _ = write!(
                 out,
                 "<p>{}: Test of Mettle until {until} seconds.</p>",
@@ -202,11 +203,11 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
         }
         begin(out, id, d.class_play.revision, "tactical_attack_event");
         out.push_str("<label>Attacker<select name=attacker>");
-        for id in d.class_play.actors.keys() {
+        for id in d.class_play.scene.actors.keys() {
             let _ = write!(out, "<option>{}</option>", escape(id));
         }
         out.push_str("</select></label><label>Attacked actor<select name=target>");
-        for id in d.class_play.actors.keys() {
+        for id in d.class_play.scene.actors.keys() {
             let _ = write!(out, "<option>{}</option>", escape(id));
         }
         out.push_str("</select></label><p>Record even a missed attack. When the knight has fallen to 0 HP or less, record the attack after updating HP to apply the challenge defeat rules.</p><button>Record challenge attack event</button></form>");
@@ -241,6 +242,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
         opportunity_defenses(out);
         out.push_str("<label>Channel action<select name=channel_action>");
         if d.class_play
+            .combat
             .tactics
             .channel
             .as_ref()
@@ -256,7 +258,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
             out.push_str("<option value=full>Cast new full-attack channel</option>");
         }
         out.push_str("</select></label>");
-        if let Some(c) = &d.class_play.tactics.channel {
+        if let Some(c) = &d.class_play.combat.tactics.channel {
             let _=write!(out,"<p>Charge {} · {:?}; iterative attacks {}/{}; sequence {}; touched targets {}. Continuing uses the saved spell and next attack index; selecting a new cast replaces it.</p>",escape(&c.casting),c.mode,c.attacks_used,c.attack_limit,if c.attacks_closed{"closed"}else{"open"},escape(&c.targets.iter().cloned().collect::<Vec<_>>().join(", ")));
         }
         checked(
@@ -314,7 +316,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
                 "number",
             );
             out.push_str(&format!("<label>Destination visibility<select name=destination_path_{i}><option value=unknown>Unrecorded</option><option value=clear>Visible clear path</option><option value=transparent>Visible through transparent barrier</option><option value=blocked>Not visible</option></select></label>"));
-            for effect in d.class_play.combat_state.effects.values() {
+            for effect in d.class_play.combat.combat_state.effects.values() {
                 input(
                     out,
                     &format!(
@@ -429,12 +431,13 @@ pub(super) fn execute(
                         .collect::<Result<_, _>>()?,
                 },
             };
-            if d.class_play.familiar_touch_designation.is_some() {
+            if d.class_play.companions.familiar_touch_designation.is_some() {
                 let path = serde_json::from_value(serde_json::Value::String(
                     value(f, "familiar_delivery_path")?.into(),
                 ))
                 .map_err(|_| "Invalid familiar delivery path")?;
                 if d.class_play
+                    .scene
                     .actors
                     .get(&request.defense.target)
                     .is_some_and(|actor| !actor.willing())
@@ -573,6 +576,7 @@ pub(super) fn execute(
 fn render_held_touch(out: &mut String, id: &str, d: &CharacterDraft) {
     let Some(c) = d
         .class_play
+        .combat
         .tactics
         .channel
         .as_ref()
@@ -580,12 +584,12 @@ fn render_held_touch(out: &mut String, id: &str, d: &CharacterDraft) {
     else {
         return;
     };
-    let Some(cast) = d.class_play.cast_effects.get(&c.casting) else {
+    let Some(cast) = d.class_play.scene.cast_effects.get(&c.casting) else {
         return;
     };
     let _=write!(out,"<h3>Held touch: {}</h3><p>{} touches remaining · CL {} · no additional spell slot. A miss keeps the charge; contact spends a touch even if saved or resisted. Casting another spell dissipates it.</p>",escape(&cast.spell),c.remaining,cast.caster_level);
     begin(out, id, d.class_play.revision, "tactical_touch");
-    if let Some(designation) = &d.class_play.familiar_touch_designation {
+    if let Some(designation) = &d.class_play.companions.familiar_touch_designation {
         out.push_str(&format!("<p>Designated toucher: {}. Willing contact uses no attack roll; an unwilling target uses the familiar's own touch terms. Original caster parameters are retained.</p>",escape(&designation.familiar)));
         input(
             out,
@@ -641,7 +645,7 @@ fn render_held_touch(out: &mut String, id: &str, d: &CharacterDraft) {
         out.push_str("<p>Use the touch attack/confirmation fields below. Misses retain the charge. No master attack feats or natural weapon damage are copied. A corporeal familiar with its own unused Force aura grant can contact an incorporeal target without the separate 50% damage-ignore check. Without Force, supply an independent incorporeal percentile for HP-damage contact when required; it does not reuse the concealment roll. Incorporeal familiar sources and exceptional senses/defenses remain separate work.</p></details>");
     }
     target_select(out, d, "target", false);
-    if d.class_play.familiar_touch_designation.is_none() {
+    if d.class_play.companions.familiar_touch_designation.is_none() {
         checked(
             out,
             "Use own Weapon Finesse: Dexterity instead of Strength for this spell touch",
@@ -686,7 +690,7 @@ fn render_held_touch(out: &mut String, id: &str, d: &CharacterDraft) {
     input(out, "Destination X", "touch_x", "", "number");
     input(out, "Destination Y", "touch_y", "", "number");
     out.push_str("<label>Destination visibility<select name=touch_path><option value=unknown>Unrecorded</option><option value=clear>Visible clear path</option><option value=transparent>Visible through transparent barrier</option></select></label>");
-    for effect in d.class_play.combat_state.effects.values() {
+    for effect in d.class_play.combat.combat_state.effects.values() {
         input(
             out,
             &format!("Dispel {} on {} d20", effect.name, effect.target),

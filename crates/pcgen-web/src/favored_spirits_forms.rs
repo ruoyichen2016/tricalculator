@@ -3,12 +3,14 @@ use super::forms::{begin, checked, input, number, value};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
-    if d.level_in_class("Spirit Shaman") < 19 && d.class_play.favored_spirit_rites.is_empty() {
+    if d.level_in_class("Spirit Shaman") < 19 && d.class_play.spirit.favored_spirit_rites.is_empty()
+    {
         return;
     }
     out.push_str("<details><summary>Favored of the Spirits — partial native execution</summary><p>Eight-hour self rite and 1,000 actual XP, with the level floor enforced. Native HP/ability-loss triggers discharge an immediate Heal before death consequences. Heal uses current Spirit Shaman class level. Exceptional bodies, mental-source restoration and complete source/timing handling remain incomplete.</p>");
     if let Some(record) = d
         .class_play
+        .spirit
         .favored_spirit_rites
         .last()
         .filter(|record| record.rite.ended.is_none() && !record.rite.completed)
@@ -53,6 +55,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         out.push_str("<button>Interrupt rite (no XP refund)</button></form>");
     } else if !d
         .class_play
+        .spirit
         .favored_spirit_protections
         .last()
         .is_some_and(|protection| protection.ended.is_none() && protection.trigger.is_none())
@@ -75,7 +78,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         checked(out, "SLA activation suppressed", "suppressed", false);
         out.push_str("<button>Begin eight-hour rite (1,000 XP)</button></form>");
     }
-    if let Some(protection) = d.class_play.favored_spirit_protections.last() {
+    if let Some(protection) = d.class_play.spirit.favored_spirit_protections.last() {
         out.push_str(&format!(
             "<p>Protection created {}; suppressed {}; ended {:?}.</p>",
             protection.created,

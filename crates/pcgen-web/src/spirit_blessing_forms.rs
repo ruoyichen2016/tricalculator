@@ -5,12 +5,13 @@ use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     super::spirit_warding_forms::render(out, id, d);
-    if d.level_in_class("Spirit Shaman") < 4 && d.class_play.spirit_blessing.is_none() {
+    if d.level_in_class("Spirit Shaman") < 4 && d.class_play.spirit.spirit_blessing.is_none() {
         return;
     }
     out.push_str("<details><summary>Blessing of the Spirits</summary><p>Ten-minute self-only rite. Completed protection lasts until dismissed/dispelled; suppression does not recreate an ended blessing. Native spirit-origin spell/SLA saves use the highest resistance bonus. The shared incoming AC query applies the highest sourced deflection bonus against spirits. Other attack paths, mental-control and summoned-contact protection remain incomplete.</p>");
     if let Some(rite) = d
         .class_play
+        .spirit
         .spirit_blessing_rites
         .last()
         .filter(|rite| rite.ended.is_none() && !rite.completed)
@@ -47,6 +48,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         out.push_str("<button>Interrupt rite</button></form>");
     } else if !d
         .class_play
+        .spirit
         .spirit_blessing
         .as_ref()
         .is_some_and(|blessing| blessing.ended.is_none())
@@ -71,6 +73,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     }
     if let Some(blessing) = d
         .class_play
+        .spirit
         .spirit_blessing
         .as_ref()
         .filter(|blessing| blessing.ended.is_none())
@@ -117,13 +120,16 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         input(out, "Event evidence", "source", "", "text");
         out.push_str("<button>Apply blessing status event</button></form>");
     }
-    if d.class_play.spirit_blessing.is_some() || !d.class_play.past_spirit_blessings.is_empty() {
+    if d.class_play.spirit.spirit_blessing.is_some()
+        || !d.class_play.spirit.past_spirit_blessings.is_empty()
+    {
         out.push_str("<details><summary>Blessing protection history</summary>");
         for blessing in d
             .class_play
+            .spirit
             .past_spirit_blessings
             .iter()
-            .chain(d.class_play.spirit_blessing.iter())
+            .chain(d.class_play.spirit.spirit_blessing.iter())
         {
             out.push_str(&format!(
                 "<p>Blessing created at {}; ended {:?}.</p>",
@@ -164,7 +170,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         false,
     );
     out.push_str("<button>Record actual possession without granting it</button></form>");
-    for (host, possession) in &d.class_play.spirit_possessions {
+    for (host, possession) in &d.class_play.spirit.spirit_possessions {
         begin(out, id, d.class_play.revision, "spirit_possession_end");
         input(out, "Actual possessed host", "host", host, "text");
         input(
@@ -183,9 +189,9 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         );
         out.push_str("<button>Record actual possession ending (no new ban)</button></form>");
     }
-    if !d.class_play.ended_spirit_possessions.is_empty() {
+    if !d.class_play.spirit.ended_spirit_possessions.is_empty() {
         out.push_str("<details><summary>Ended possession history</summary>");
-        for record in &d.class_play.ended_spirit_possessions {
+        for record in &d.class_play.spirit.ended_spirit_possessions {
             out.push_str(&format!("<p>Host {}; possessor {}; onset {}; ended {}; native Exorcism {}; ending source {}.</p>",super::ui::escape(&record.host),super::ui::escape(&record.possession.possessor),record.possession.recorded_at,record.ended,record.exorcism.as_deref().map(super::ui::escape).unwrap_or_else(||"none".into()),super::ui::escape(&record.source)));
         }
         out.push_str("</details>");

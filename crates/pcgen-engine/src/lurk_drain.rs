@@ -2,17 +2,23 @@
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
 use pcgen_core::class_play::{ClassPlay, LurkDrainedPoints, LurkPowerDrain};
 pub(crate) fn active(state: &ClassPlay) -> bool {
-    state.lurk_power_drain.as_ref().is_some_and(|pending| {
-        pending.expires > state.encounter.seconds
-            && state
-                .tactics
-                .reactive_actions
-                .as_ref()
-                .is_some_and(|turn| turn.turn == pending.activated_turn)
-    })
+    state
+        .psionics
+        .lurk_power_drain
+        .as_ref()
+        .is_some_and(|pending| {
+            pending.expires > state.scene.encounter.seconds
+                && state
+                    .combat
+                    .tactics
+                    .reactive_actions
+                    .as_ref()
+                    .is_some_and(|turn| turn.turn == pending.activated_turn)
+        })
 }
 fn usable(state: &ClassPlay, pool: &LurkDrainedPoints) -> bool {
     state
+        .combat
         .tactics
         .reactive_actions
         .as_ref()
@@ -20,6 +26,7 @@ fn usable(state: &ClassPlay, pool: &LurkDrainedPoints) -> bool {
 }
 pub(crate) fn temporary_available(state: &ClassPlay) -> Result<u32, String> {
     state
+        .psionics
         .lurk_drained_points
         .iter()
         .filter(|pool| usable(state, pool))
@@ -30,6 +37,7 @@ pub(crate) fn temporary_available(state: &ClassPlay) -> Result<u32, String> {
 }
 pub(crate) fn spend(state: &mut ClassPlay, points: u32, purpose: &str) -> Result<(), String> {
     let ordinary = state
+        .psionics
         .psionic_reserve
         .as_ref()
         .map_or(0, |reserve| reserve.available);
@@ -41,6 +49,7 @@ pub(crate) fn spend(state: &mut ClassPlay, points: u32, purpose: &str) -> Result
         return Err("Insufficient available ordinary and delayed drained PP".into());
     }
     let turn = state
+        .combat
         .tactics
         .reactive_actions
         .as_ref()
@@ -48,7 +57,7 @@ pub(crate) fn spend(state: &mut ClassPlay, points: u32, purpose: &str) -> Result
         .map(|turn| turn.turn);
     let mut remaining = points;
     let mut allocations = Vec::new();
-    for (pool_index, pool) in state.lurk_drained_points.iter_mut().enumerate() {
+    for (pool_index, pool) in state.psionics.lurk_drained_points.iter_mut().enumerate() {
         if turn == Some(pool.usable_turn) {
             let paid = remaining.min(pool.remaining);
             if paid > 0 {
@@ -66,6 +75,7 @@ pub(crate) fn spend(state: &mut ClassPlay, points: u32, purpose: &str) -> Result
     }
     if remaining > 0 {
         let reserve = state
+            .psionics
             .psionic_reserve
             .as_mut()
             .ok_or("Actual ordinary PP reserve unavailable")?;
@@ -73,9 +83,10 @@ pub(crate) fn spend(state: &mut ClassPlay, points: u32, purpose: &str) -> Result
     }
     if !allocations.is_empty() {
         state
+            .psionics
             .lurk_point_payments
             .push(pcgen_core::class_play::LurkPointPayment {
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 turn,
                 purpose: purpose.into(),
                 ordinary_paid: remaining,
@@ -106,15 +117,17 @@ pub(crate) fn resolve_hit(
         .activated_turn
         .checked_add(1)
         .ok_or("Power Drain turn overflow")?;
-    let now = state.encounter.seconds;
+    let now = state.scene.encounter.seconds;
     let available = if target == "self" {
         state
+            .psionics
             .psionic_reserve
             .as_ref()
             .ok_or("Record actual target PP reserve")?
             .available
-    } else if let Some(ledger) = state.power_manifester_resources.get(target) {
+    } else if let Some(ledger) = state.psionics.power_manifester_resources.get(target) {
         if state
+            .psionics
             .external_psionic_focus
             .get(target)
             .and_then(|focus| focus.available)
@@ -125,6 +138,7 @@ pub(crate) fn resolve_hit(
         ledger.available
     } else {
         let record = state
+            .psionics
             .external_psionic_focus
             .get(target)
             .filter(|record| record.seconds == now)
@@ -134,21 +148,22 @@ pub(crate) fn resolve_hit(
     let drained = maximum.min(available);
     if target == "self" {
         state
+            .psionics
             .psionic_reserve
             .as_mut()
             .ok_or("Target reserve unavailable")?
             .available -= drained;
     } else {
-        if let Some(ledger) = state.power_manifester_resources.get_mut(target) {
+        if let Some(ledger) = state.psionics.power_manifester_resources.get_mut(target) {
             ledger.available = available - drained;
         }
-        if let Some(record) = state.external_psionic_focus.get_mut(target) {
+        if let Some(record) = state.psionics.external_psionic_focus.get_mut(target) {
             record.available = Some(available - drained);
             record.seconds = now;
             record.source = format!("Native Power Drain; previous evidence: {}", record.source);
         }
     }
-    state.lurk_drained_points.push(LurkDrainedPoints {
+    state.psionics.lurk_drained_points.push(LurkDrainedPoints {
         target: target.into(),
         remaining: drained,
         drained,
@@ -161,9 +176,10 @@ pub(crate) fn resolve_hit(
     Ok(())
 }
 pub(crate) fn stygian_active(state: &ClassPlay) -> bool {
-    state.lurk_stygian.as_ref().is_some_and(|pending| {
-        pending.expires > state.encounter.seconds
+    state.psionics.lurk_stygian.as_ref().is_some_and(|pending| {
+        pending.expires > state.scene.encounter.seconds
             && state
+                .combat
                 .tactics
                 .reactive_actions
                 .as_ref()
@@ -178,11 +194,16 @@ pub(crate) fn resolve_stygian(
     pending: &pcgen_core::class_play::LurkStygian,
     facts: &mut Vec<String>,
 ) -> Result<(), String> {
-    if state.actors.get(target).is_none_or(|actor| actor.dead) {
+    if state
+        .scene
+        .actors
+        .get(target)
+        .is_none_or(|actor| actor.dead)
+    {
         facts.push("Stygian Weapon: target is already dead after the weapon hit; no additional levels, stun or temporary HP".into());
         return Ok(());
     }
-    let impact=pending.impact.as_ref().filter(|impact|impact.target==target && impact.seconds==state.encounter.seconds).ok_or("Prepare current target Stygian d4 and source-resolved power resistance before this hit")?;
+    let impact=pending.impact.as_ref().filter(|impact|impact.target==target && impact.seconds==state.scene.encounter.seconds).ok_or("Prepare current target Stygian d4 and source-resolved power resistance before this hit")?;
     if !(1..=4).contains(&impact.die) {
         return Err("Stygian Weapon needs an actual d4 result".into());
     }
@@ -213,11 +234,13 @@ pub(crate) fn resolve_stygian(
     }
     let seconds = u64::from(1 + pending.power_points / 4) * 6;
     if state
+        .scene
         .actors
         .get(target)
         .is_some_and(|actor| actor.body == pcgen_core::class_play::TargetBody::Undead)
     {
         let expires = state
+            .scene
             .encounter
             .seconds
             .checked_add(seconds)
@@ -231,6 +254,7 @@ pub(crate) fn resolve_stygian(
         facts.push("Stygian Weapon: energy-drain immune target; no negative levels".into());
     } else {
         let hd = state
+            .scene
             .encounter
             .combat
             .get(target)
@@ -248,18 +272,20 @@ pub(crate) fn resolve_stygian(
                 pcgen_core::class_play::BodyImmunity::Stunning,
             ) {
                 let turn = state
+                    .combat
                     .tactics
                     .reactive_actions
                     .as_ref()
                     .ok_or("Restore Stygian turn tracking")?
                     .turn;
                 state
+                    .psionics
                     .lurk_stuns
                     .push(pcgen_core::class_play::StunningFistStun {
                         target: target.into(),
                         applied_turn: turn,
                         ends_on_turn: turn.checked_add(1).ok_or("Stygian stun turn overflow")?,
-                        started: state.encounter.seconds,
+                        started: state.scene.encounter.seconds,
                         ended: None,
                         source: format!("Stygian Weapon threshold stun: {}", pending.source),
                     });
@@ -301,17 +327,19 @@ impl Engine {
         }
         let mut state = self.pay_lurk_augment(d, points, 14, 1, source)?;
         let turn = state
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
             .ok_or("Stygian Weapon needs actual turn tracking")?
             .turn;
         let expires = state
+            .scene
             .encounter
             .seconds
             .checked_add(6)
             .ok_or("Stygian expiry overflow")?;
-        state.lurk_stygian = Some(pcgen_core::class_play::LurkStygian {
+        state.psionics.lurk_stygian = Some(pcgen_core::class_play::LurkStygian {
             activated_turn: turn,
             expires,
             power_points: points,
@@ -329,7 +357,7 @@ impl Engine {
         source: &str,
     ) -> Result<PlayResult, String> {
         if !stygian_active(&d.class_play)
-            || !d.class_play.actors.contains_key(target)
+            || !d.class_play.scene.actors.contains_key(target)
             || !(1..=4).contains(&die)
             || source.trim().is_empty()
             || source.len() > 1000
@@ -338,13 +366,14 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .psionics
             .lurk_stygian
             .as_mut()
             .ok_or("No Stygian augment")?
             .impact = Some(pcgen_core::class_play::LurkStygianImpact {
             resistance_check: None,
             target: target.into(),
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             die,
             resistance_passed,
             source: source.trim().into(),
@@ -388,6 +417,7 @@ impl Engine {
         let mut result = self.prepare_lurk_stygian(d, target, negative_die, passed, source)?;
         result
             .state
+            .psionics
             .lurk_stygian
             .as_mut()
             .and_then(|pending| pending.impact.as_mut())
@@ -407,6 +437,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .psionics
             .lurk_stygian
             .take()
             .ok_or("No pending Stygian Weapon")?;
@@ -426,17 +457,19 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let mut state = self.pay_lurk_augment(d, 0, if greater { 20 } else { 11 }, 1, source)?;
         let turn = state
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
             .ok_or("Power Drain needs actual turn tracking")?
             .turn;
         let expires = state
+            .scene
             .encounter
             .seconds
             .checked_add(6)
             .ok_or("Power Drain expiry overflow")?;
-        state.lurk_power_drain = Some(LurkPowerDrain {
+        state.psionics.lurk_power_drain = Some(LurkPowerDrain {
             activated_turn: turn,
             expires,
             greater,
@@ -454,6 +487,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .psionics
             .lurk_power_drain
             .take()
             .ok_or("No pending Power Drain")?;

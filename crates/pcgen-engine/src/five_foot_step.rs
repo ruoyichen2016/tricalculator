@@ -3,11 +3,13 @@ use crate::{class_play::PlayResult, CharacterDraft, Engine};
 use pcgen_core::movement::{FiveFootStep, FiveFootStepRequest};
 pub(crate) fn require_no_step(state: &pcgen_core::class_play::ClassPlay) -> Result<(), String> {
     if state
+        .combat
         .tactics
         .reactive_actions
         .as_ref()
         .is_some_and(|ledger| {
             state
+                .combat
                 .five_foot_steps
                 .iter()
                 .any(|step| step.turn == ledger.turn)
@@ -22,12 +24,13 @@ pub(crate) fn require_no_step(state: &pcgen_core::class_play::ClassPlay) -> Resu
 }
 pub(crate) fn note_movement(state: &mut pcgen_core::class_play::ClassPlay) {
     if let Some(ledger) = state
+        .combat
         .tactics
         .reactive_actions
         .as_ref()
         .filter(|ledger| ledger.own_turn_open)
     {
-        state.ordinary_movement_turn = Some(ledger.turn);
+        state.combat.ordinary_movement_turn = Some(ledger.turn);
     }
 }
 impl Engine {
@@ -41,6 +44,7 @@ impl Engine {
         crate::combat::require_confusion_nonattack_action(d)?;
         let ledger = d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -49,12 +53,13 @@ impl Engine {
         require_no_step(&d.class_play)?;
         let actor = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register the actual moving character")?;
         if actor.dead
             || actor.unconscious
-            || d.class_play.tactics.riding_mount.is_some()
+            || d.class_play.combat.tactics.riding_mount.is_some()
             || crate::bard::fascinated(d, "self")
             || crate::combat::blinded(&d.class_play, "self")
             || ["prone", "paralyzed", "bound", "immobilized", "panicked"]
@@ -71,20 +76,24 @@ impl Engine {
             || request.y.unsigned_abs() > 10000
             || crate::monk_actions::step_distance(actor.x, actor.y, request.x, request.y) != 5
             || d.class_play
+                .combat
                 .five_foot_steps
                 .iter()
                 .any(|step| step.request.event == request.event)
             || crate::native_charge::active(&d.class_play)
-            || d.class_play.ordinary_movement_turn == Some(ledger.turn)
+            || d.class_play.combat.ordinary_movement_turn == Some(ledger.turn)
             || d.class_play
+                .combat
                 .spider_climb_traversals
                 .iter()
                 .any(|movement| movement.own_turn == ledger.turn)
             || d.class_play
+                .combat
                 .tactics
                 .running_defense
                 .is_some_and(|(turn, _)| turn == ledger.turn)
             || d.class_play
+                .martial_stealth
                 .woodland_stride_moves
                 .values()
                 .any(|movement| movement.own_turn == ledger.turn)
@@ -100,11 +109,11 @@ impl Engine {
         destination.x = request.x;
         destination.y = request.y;
         crate::targeting::end_turning_on_approach(&mut state, "self", actor, &destination);
-        state.actors.insert("self".into(), destination);
-        state.five_foot_steps.push(FiveFootStep {
+        state.scene.actors.insert("self".into(), destination);
+        state.combat.five_foot_steps.push(FiveFootStep {
             request: request.clone(),
             turn: ledger.turn,
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             from: [actor.x, actor.y],
         });
         crate::feature_resolution::finish(state,true,vec![format!("Five-foot step {}: ({},{}) to ({},{}), actual own turn {}. No move/standard action or ordinary movement opportunity attack; no ten-foot Scout movement grant. Source: {}",request.event,actor.x,actor.y,request.x,request.y,ledger.turn,request.source)])

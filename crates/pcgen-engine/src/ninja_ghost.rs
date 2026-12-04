@@ -6,35 +6,38 @@ use pcgen_core::tactics::{NinjaGhostEffect, NinjaGhostMode};
 /// Invisibility needs no materialization geometry. Ethereal returns do.
 pub(crate) fn refresh_invisible_step(state: &mut ClassPlay) {
     if state
+        .combat
         .tactics
         .ninja_ghost_effect
         .as_ref()
         .is_some_and(|effect| {
             effect.mode == NinjaGhostMode::InvisibleStep
-                && effect.expires <= state.encounter.seconds
+                && effect.expires <= state.scene.encounter.seconds
         })
     {
-        state.tactics.ninja_ghost_effect = None;
-        state.tactics.ninja_observers.clear();
+        state.combat.tactics.ninja_ghost_effect = None;
+        state.combat.tactics.ninja_observers.clear();
     }
     if state
+        .combat
         .tactics
         .ninja_ki_dodge
         .as_ref()
-        .is_some_and(|effect| effect.expires <= state.encounter.seconds)
+        .is_some_and(|effect| effect.expires <= state.scene.encounter.seconds)
     {
-        state.tactics.ninja_ki_dodge = None;
+        state.combat.tactics.ninja_ki_dodge = None;
     }
 }
 
 pub(crate) fn invisible(state: &ClassPlay) -> bool {
-    (!state.tactics.ninja_ki_suppressed
+    (!state.combat.tactics.ninja_ki_suppressed
         && state
+            .combat
             .tactics
             .ninja_ghost_effect
             .as_ref()
             .is_some_and(|effect| {
-                effect.expires > state.encounter.seconds
+                effect.expires > state.scene.encounter.seconds
                     && effect.mode == NinjaGhostMode::InvisibleStep
             }))
         || crate::warlock_skill_invocations::walk_unseen_active(state)
@@ -59,8 +62,8 @@ fn invisible_attack_terms(
     if !invisible(&d.class_play) || crate::combat::blinded(&d.class_play, target) {
         return Ok((0, 0, false));
     }
-    let observer=d.class_play.tactics.ninja_observers.get(target)
-        .filter(|facts|facts.recorded_at==d.class_play.encounter.seconds)
+    let observer=d.class_play.combat.tactics.ninja_observers.get(target)
+        .filter(|facts|facts.recorded_at==d.class_play.scene.encounter.seconds)
         .ok_or("Record current target perception, Blind-Fight, Uncanny Dodge and included dodge AC before attacking invisibly")?;
     if observer.sees_ninja
         || observer.nonsighted
@@ -93,12 +96,13 @@ fn invisible_attack_terms(
 }
 
 pub(crate) fn strike_active(state: &ClassPlay) -> bool {
-    !state.tactics.ninja_ki_suppressed
+    !state.combat.tactics.ninja_ki_suppressed
         && state
+            .combat
             .tactics
             .ninja_ghost_strike
             .as_ref()
-            .is_some_and(|effect| state.tactics.ninja_turn <= effect.last_turn)
+            .is_some_and(|effect| state.combat.tactics.ninja_turn <= effect.last_turn)
 }
 pub(crate) fn require_attack_plane(state: &ClassPlay, target: &str) -> Result<(), String> {
     let from = crate::monk_actions::actor_plane(state, "self");
@@ -118,7 +122,7 @@ pub(crate) fn require_attack_plane(state: &ClassPlay, target: &str) -> Result<()
 }
 pub(crate) fn consume_strike(state: &mut ClassPlay, facts: &mut Vec<String>) {
     let active = strike_active(state);
-    if state.tactics.ninja_ghost_strike.take().is_some() {
+    if state.combat.tactics.ninja_ghost_strike.take().is_some() {
         facts.push(if active {
             "Ghost Strike consumed by this attack, including on a miss: treat incorporeal/ethereal targets as corporeal and permit Material/Ethereal physical strikes. Other immunities and damage reduction remain.".into()
         } else {"Pending Ghost Strike consumed by the next attack while expired or suppressed; no benefit.".into()});
@@ -137,7 +141,7 @@ impl Engine {
         dodge_bonus: i32,
     ) -> Result<PlayResult, String> {
         if target == "self"
-            || !d.class_play.actors.contains_key(target)
+            || !d.class_play.scene.actors.contains_key(target)
             || source.trim().is_empty()
             || source.len() > 4000
             || !(0..=100).contains(&dodge_bonus)
@@ -145,10 +149,10 @@ impl Engine {
             return Err("Supply another registered actor, a perception/defense source and included dodge AC 0-100".into());
         }
         let mut state = d.class_play.clone();
-        state.tactics.ninja_observers.insert(
+        state.combat.tactics.ninja_observers.insert(
             target.into(),
             pcgen_core::tactics::NinjaObserverFacts {
-                recorded_at: state.encounter.seconds,
+                recorded_at: state.scene.encounter.seconds,
                 source: source.into(),
                 sees_ninja,
                 nonsighted,
@@ -171,6 +175,7 @@ impl Engine {
         crate::monk_actions::require_action_available(d)?;
         let effect = d
             .class_play
+            .combat
             .tactics
             .ninja_ghost_effect
             .as_ref()
@@ -178,7 +183,12 @@ impl Engine {
         if effect.mode == NinjaGhostMode::InvisibleStep || !move_available || !no_ethereal_barrier {
             return Err("Ethereal movement requires an available move action and a path free of force/abjuration and other ethereal barriers".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead
             || actor.unconscious
             || ["paralyzed", "bound", "immobilized"]
@@ -211,7 +221,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_move_action(&mut state)?;
-        let actor = state.actors.get_mut("self").ok_or("Register self")?;
+        let actor = state.scene.actors.get_mut("self").ok_or("Register self")?;
         actor.x = x;
         actor.y = y;
         crate::feature_resolution::refresh_aura_conditions(&mut state);
@@ -227,6 +237,7 @@ impl Engine {
         crate::monk_actions::require_action_available(d)?;
         let effect = d
             .class_play
+            .combat
             .tactics
             .ninja_ghost_effect
             .as_ref()
@@ -234,9 +245,15 @@ impl Engine {
         if effect.mode == NinjaGhostMode::InvisibleStep {
             return Err("Invisible Step does not grant ethereal senses".into());
         }
-        let observer = d.class_play.actors.get("self").ok_or("Register self")?;
+        let observer = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let actor = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Register the observed actor")?;
@@ -275,7 +292,7 @@ impl Engine {
             NinjaGhostMode::GhostWalk => 20,
         };
         if level < required
-            || d.class_play.tactics.ninja_ki_suppressed
+            || d.class_play.combat.tactics.ninja_ki_suppressed
             || !own_action
             || !action_available
         {
@@ -283,7 +300,9 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         refresh_invisible_step(&mut state);
-        if state.empty_body.is_some() || state.tactics.ninja_ghost_effect.is_some() {
+        if state.martial_stealth.empty_body.is_some()
+            || state.combat.tactics.ninja_ghost_effect.is_some()
+        {
             return Err("Resolve the existing ethereal/ghost effect first".into());
         }
         let ethereal = mode != NinjaGhostMode::InvisibleStep;
@@ -296,13 +315,19 @@ impl Engine {
             );
         }
         if mode != NinjaGhostMode::GhostWalk
-            && d.class_play.tactics.reactive_actions.is_none()
-            && (d.class_play.tactics.ninja_next_swift > d.class_play.encounter.seconds
-                || d.class_play.tactics.spellthief_next_swift > d.class_play.encounter.seconds)
+            && d.class_play.combat.tactics.reactive_actions.is_none()
+            && (d.class_play.combat.tactics.ninja_next_swift > d.class_play.scene.encounter.seconds
+                || d.class_play.combat.tactics.spellthief_next_swift
+                    > d.class_play.scene.encounter.seconds)
         {
             return Err("The recorded Ninja swift action is not yet available".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead || actor.unconscious || crate::bard::fascinated(d, "self") {
             return Err("The ninja cannot act".into());
         }
@@ -322,6 +347,7 @@ impl Engine {
         };
         let spent = d
             .class_play
+            .scene
             .resources
             .daily
             .get("ninja_ki")
@@ -341,18 +367,19 @@ impl Engine {
             crate::reactive_actions::spend_standard_action(&mut state)?;
         }
         let expires = state
+            .scene
             .encounter
             .seconds
             .checked_add(duration)
             .ok_or("Time overflow")?;
-        state.resources.daily.insert("ninja_ki".into(), total);
-        state.tactics.ninja_ghost_effect = Some(NinjaGhostEffect { mode, expires });
-        state.tactics.ninja_observers.clear();
+        state.scene.resources.daily.insert("ninja_ki".into(), total);
+        state.combat.tactics.ninja_ghost_effect = Some(NinjaGhostEffect { mode, expires });
+        state.combat.tactics.ninja_observers.clear();
         if mode != NinjaGhostMode::GhostWalk {
-            if state.tactics.reactive_actions.is_some() {
+            if state.combat.tactics.reactive_actions.is_some() {
                 crate::reactive_actions::spend_swift(&mut state)?;
             }
-            state.tactics.ninja_next_swift = expires;
+            state.combat.tactics.ninja_next_swift = expires;
         }
         crate::feature_resolution::refresh_aura_conditions(&mut state);
         crate::feature_resolution::finish(state,true,vec![format!("{mode:?}: {cost} ki uses spent; {} action without opportunity attacks; expires at second {expires}. Ethereal powers carry equipment and require resolved materialization on return.",if mode==NinjaGhostMode::GhostWalk {"standard"} else {"swift"})])
@@ -371,12 +398,13 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let effect = d
             .class_play
+            .combat
             .tactics
             .ninja_ghost_effect
             .as_ref()
             .ok_or("No Ninja ghost effect")?;
-        let due = effect.expires <= d.class_play.encounter.seconds
-            || d.class_play.tactics.ninja_ki_suppressed;
+        let due = effect.expires <= d.class_play.scene.encounter.seconds
+            || d.class_play.combat.tactics.ninja_ki_suppressed;
         if !due {
             if effect.mode != NinjaGhostMode::GhostWalk || !standard_available {
                 return Err(
@@ -386,12 +414,22 @@ impl Engine {
             crate::monk_actions::require_action_available(d)?;
             crate::combat::require_attention(d)?;
             crate::native_charge::require_ordinary_action(d)?;
-            let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+            let actor = d
+                .class_play
+                .scene
+                .actors
+                .get("self")
+                .ok_or("Register self")?;
             if actor.dead || actor.unconscious || crate::bard::fascinated(d, "self") {
                 return Err("The ninja cannot dismiss the effect".into());
             }
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let distance = crate::monk_actions::step_distance(actor.x, actor.y, x, y);
         if effect.mode == NinjaGhostMode::InvisibleStep {
             if distance != 0 || !dice.is_empty() {
@@ -415,12 +453,12 @@ impl Engine {
             }
         }
         let mut state = d.class_play.clone();
-        state.tactics.ninja_ghost_effect = None;
+        state.combat.tactics.ninja_ghost_effect = None;
         if !due {
             crate::reactive_actions::spend_standard_action(&mut state)?;
         }
-        state.tactics.ninja_observers.clear();
-        let actor = state.actors.get_mut("self").ok_or("Register self")?;
+        state.combat.tactics.ninja_observers.clear();
+        let actor = state.scene.actors.get_mut("self").ok_or("Register self")?;
         actor.x = x;
         actor.y = y;
         let mut facts = vec![format!(
@@ -449,34 +487,36 @@ impl Engine {
         if d.level_in_class("Ninja") == 0
             || id.trim().is_empty()
             || id.len() > 200
-            || d.class_play.tactics.ninja_turn_ids.contains(id)
-            || d.class_play.tactics.ninja_turn_open
+            || d.class_play.combat.tactics.ninja_turn_ids.contains(id)
+            || d.class_play.combat.tactics.ninja_turn_open
         {
             return Err("Supply a new actual Ninja turn ID after closing the previous turn".into());
         }
         let mut state = d.class_play.clone();
-        state.tactics.ninja_turn = state
+        state.combat.tactics.ninja_turn = state
+            .combat
             .tactics
             .ninja_turn
             .checked_add(1)
             .ok_or("Turn counter overflow")?;
-        state.tactics.ninja_turn_open = true;
-        state.tactics.ninja_turn_ids.insert(id.into());
+        state.combat.tactics.ninja_turn_open = true;
+        state.combat.tactics.ninja_turn_ids.insert(id.into());
         crate::feature_resolution::finish(state,true,vec![format!("Ninja turn {id} begins; turn boundaries track Ghost Strike duration independently of encounter seconds.")])
     }
     pub fn end_ninja_turn(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
-        if !d.class_play.tactics.ninja_turn_open {
+        if !d.class_play.combat.tactics.ninja_turn_open {
             return Err("No open Ninja turn".into());
         }
         let mut state = d.class_play.clone();
-        state.tactics.ninja_turn_open = false;
+        state.combat.tactics.ninja_turn_open = false;
         let expired = state
+            .combat
             .tactics
             .ninja_ghost_strike
             .as_ref()
-            .is_some_and(|effect| state.tactics.ninja_turn >= effect.last_turn);
+            .is_some_and(|effect| state.combat.tactics.ninja_turn >= effect.last_turn);
         if expired {
-            state.tactics.ninja_ghost_strike = None;
+            state.combat.tactics.ninja_ghost_strike = None;
         }
         crate::feature_resolution::finish(
             state,
@@ -495,16 +535,21 @@ impl Engine {
         crate::combat::require_attention(d)?;
         crate::monk_actions::require_action_available(d)?;
         if d.level_in_class("Ninja") < 8
-            || d.class_play.tactics.ninja_ki_suppressed
-            || !d.class_play.tactics.ninja_turn_open
+            || d.class_play.combat.tactics.ninja_ki_suppressed
+            || !d.class_play.combat.tactics.ninja_turn_open
             || !move_available
         {
             return Err("Ghost Strike requires Ninja 8, unsuppressed ki and an available move action on a recorded own turn".into());
         }
-        if d.class_play.tactics.ninja_ghost_strike.is_some() {
+        if d.class_play.combat.tactics.ninja_ghost_strike.is_some() {
             return Err("Resolve the pending Ghost Strike before activating another".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead || actor.unconscious || crate::bard::fascinated(d, "self") {
             return Err("The ninja cannot act".into());
         }
@@ -519,6 +564,7 @@ impl Engine {
             crate::ninja_ki::capacity(d, *snapshot.stats.get("WIS").ok_or("Wisdom unavailable")?);
         let spent = d
             .class_play
+            .scene
             .resources
             .daily
             .get("ninja_ki")
@@ -528,13 +574,14 @@ impl Engine {
             return Err("No daily Ninja ki uses remain".into());
         }
         let mut state = d.class_play.clone();
-        state.resources.daily.insert(
+        state.scene.resources.daily.insert(
             "ninja_ki".into(),
             spent.checked_add(1).ok_or("Ki use overflow")?,
         );
         crate::reactive_actions::spend_move_action(&mut state)?;
-        state.tactics.ninja_ghost_strike = Some(pcgen_core::tactics::NinjaGhostStrike {
+        state.combat.tactics.ninja_ghost_strike = Some(pcgen_core::tactics::NinjaGhostStrike {
             last_turn: state
+                .combat
                 .tactics
                 .ninja_turn
                 .checked_add(1)
@@ -549,7 +596,7 @@ impl Engine {
         d: &CharacterDraft,
         target: &str,
     ) -> Result<PlayResult, String> {
-        if !d.class_play.actors.contains_key(target) {
+        if !d.class_play.scene.actors.contains_key(target) {
             return Err("Register the attack target".into());
         }
         require_attack_plane(&d.class_play, target)?;

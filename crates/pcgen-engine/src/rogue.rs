@@ -4,12 +4,16 @@ pub(crate) fn require_slippery_retry_clock(
     state: &pcgen_core::class_play::ClassPlay,
     next: u64,
 ) -> Result<(), String> {
-    if state.actors.get("self").is_some_and(|actor| !actor.dead)
-        && state.slippery_mind.values().any(|retry| {
+    if state
+        .scene
+        .actors
+        .get("self")
+        .is_some_and(|actor| !actor.dead)
+        && state.martial_stealth.slippery_mind.values().any(|retry| {
             !retry.resolved
-                && retry.due_seconds >= state.encounter.seconds
+                && retry.due_seconds >= state.scene.encounter.seconds
                 && next > retry.due_seconds
-                && state.combat_state.effects.values().any(|effect| {
+                && state.combat.combat_state.effects.values().any(|effect| {
                     effect.casting == retry.casting
                         && effect.target == "self"
                         && effect.expires > retry.due_seconds
@@ -24,12 +28,14 @@ impl Engine {
     pub fn forgo_slippery_mind(&self, d: &CharacterDraft, key: &str) -> Result<PlayResult, String> {
         let retry = d
             .class_play
+            .martial_stealth
             .slippery_mind
             .get(key)
             .filter(|retry| !retry.resolved)
             .ok_or("Select an unused Slippery Mind retry")?;
         let mut state = d.class_play.clone();
         for other in state
+            .martial_stealth
             .slippery_mind
             .values_mut()
             .filter(|other| other.casting == retry.casting)
@@ -43,7 +49,9 @@ impl Engine {
         before: &CharacterDraft,
         after: &CharacterDraft,
     ) -> Result<(), String> {
-        if before.class_play.trap_weapon_attacks != after.class_play.trap_weapon_attacks {
+        if before.class_play.martial_stealth.trap_weapon_attacks
+            != after.class_play.martial_stealth.trap_weapon_attacks
+        {
             return Err("Use actual trap weapon attack resolution instead of rewriting retained attack evidence".into());
         }
         Ok(())
@@ -56,6 +64,7 @@ impl Engine {
         use pcgen_core::rogue::TrapWeaponAttack;
         let trap = d
             .class_play
+            .martial_stealth
             .traps
             .get(&r.trap)
             .ok_or("Register the actual trap before its attack")?;
@@ -69,17 +78,26 @@ impl Engine {
             || !(1..=20).contains(&r.die)
             || !(-1000..=1000).contains(&r.attack_modifier)
             || !(-1000..=1000).contains(&r.baseline_ac)
-            || d.class_play.trap_weapon_attacks.contains_key(&r.event)
             || d.class_play
+                .martial_stealth
+                .trap_weapon_attacks
+                .contains_key(&r.event)
+            || d.class_play
+                .combat
                 .tactics
                 .incoming_weapon_hits
                 .contains_key(&r.event)
-            || d.class_play.tactics.deflected_attacks.contains(&r.event)
+            || d.class_play
+                .combat
+                .tactics
+                .deflected_attacks
+                .contains(&r.event)
         {
             return Err("Supply a unique actual trap attack event, sourced AC excluding Trap Sense, bounded modifier/AC and d20".into());
         }
         let source = d
             .class_play
+            .scene
             .actors
             .get(&r.source_actor)
             .ok_or("Register the actual trap launcher as a scene object")?;
@@ -91,6 +109,7 @@ impl Engine {
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register the actual defender")?;
@@ -111,6 +130,7 @@ impl Engine {
         let cannot_dodge = r.denied_dexterity
             || actor.unconscious
             || d.class_play
+                .scene
                 .protections
                 .get("self")
                 .is_some_and(|protection| protection.helpless)
@@ -152,16 +172,17 @@ impl Engine {
         };
         result
             .state
+            .martial_stealth
             .traps
             .get_mut(&r.trap)
             .ok_or("Trap source disappeared")?
             .triggered = true;
-        result.state.trap_weapon_attacks.insert(
+        result.state.martial_stealth.trap_weapon_attacks.insert(
             r.event.clone(),
             TrapWeaponAttack {
                 request: r.clone(),
                 trap_snapshot: trap.clone(),
-                seconds: d.class_play.encounter.seconds,
+                seconds: d.class_play.scene.encounter.seconds,
                 attack_total: total,
                 trap_sense_dodge: bonus,
                 armor_class: ac,
@@ -215,6 +236,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let record = d
             .class_play
+            .martial_stealth
             .traps
             .get(trap)
             .ok_or("Register the actual trap")?;
@@ -222,11 +244,17 @@ impl Engine {
             return Err("This trap is disabled".into());
         }
         let bonus = self.core_trap_sense_bonus(d);
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let cannot_dodge = denied_dexterity
             || actor.dead
             || actor.unconscious
             || d.class_play
+                .scene
                 .protections
                 .get("self")
                 .is_some_and(|protection| protection.helpless)
@@ -267,6 +295,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let retry = d
             .class_play
+            .martial_stealth
             .slippery_mind
             .get(key)
             .ok_or("Unknown Slippery Mind retry")?;
@@ -274,25 +303,33 @@ impl Engine {
             || !immediate_confirmed
             || !(1..=20).contains(&reroll)
             || d.class_play
+                .scene
                 .resources
                 .daily
                 .get("guardian_spirit_save")
                 .copied()
                 .unwrap_or(0)
                 >= 1
-            || d.class_play.guardian_spirit_save.is_some()
-            || d.class_play.tactics.next_lucky_save.is_some()
+            || d.class_play.arcane.guardian_spirit_save.is_some()
+            || d.class_play.combat.tactics.next_lucky_save.is_some()
             || retry.resolved
-            || d.class_play.encounter.seconds != retry.due_seconds
+            || d.class_play.scene.encounter.seconds != retry.due_seconds
             || d.class_play
+                .scene
                 .actors
                 .get("self")
                 .is_none_or(|actor| actor.dead)
-            || !d.class_play.combat_state.effects.values().any(|effect| {
-                effect.casting == retry.casting
-                    && effect.target == "self"
-                    && effect.expires > d.class_play.encounter.seconds
-            })
+            || !d
+                .class_play
+                .combat
+                .combat_state
+                .effects
+                .values()
+                .any(|effect| {
+                    effect.casting == retry.casting
+                        && effect.target == "self"
+                        && effect.expires > d.class_play.scene.encounter.seconds
+                })
         {
             return Err("Guardian Spirit requires a due unused Slippery Mind save, an ongoing source, its feat and one available daily save reroll; confirm immediate timing".into());
         }
@@ -303,11 +340,11 @@ impl Engine {
             return Err("Slippery Mind is not currently available".into());
         }
         let mut state = d.class_play.clone();
-        state.guardian_spirit_save = Some(pcgen_core::magic::GuardianSpiritSave {
+        state.arcane.guardian_spirit_save = Some(pcgen_core::magic::GuardianSpiritSave {
             kind: pcgen_core::magic::GuardianSpiritSaveKind::SlipperyMind,
             casting: crate::swashbuckler::slippery_lucky_source(key, retry),
             round: 0,
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             reroll,
         });
         crate::feature_resolution::finish(state,true,vec![format!("Guardian Spirit replacement {reroll} queued for Slippery Mind save {key}; this changes its die, not the number of retries")])
@@ -341,24 +378,25 @@ impl Engine {
             return Err("Supply a d20 roll from 1 to 20".into());
         }
         let retries = if guide {
-            &d.class_play.follow_guide_retries
+            &d.class_play.spirit.follow_guide_retries
         } else {
-            &d.class_play.slippery_mind
+            &d.class_play.martial_stealth.slippery_mind
         };
         let retry = retries
             .get(key)
             .ok_or("Unknown delayed enchantment retry")?;
-        if d.class_play.encounter.seconds != retry.due_seconds {
+        if d.class_play.scene.encounter.seconds != retry.due_seconds {
             return Err("This delayed enchantment save resolves at its actual one-round-later event; earlier or historical retries require ordered event resolution".into());
         }
         if d.class_play
+            .scene
             .actors
             .get("self")
             .is_none_or(|actor| actor.dead)
         {
             return Err("Slippery Mind requires a surviving self".into());
         }
-        if retry.resolved || d.class_play.encounter.seconds < retry.due_seconds {
+        if retry.resolved || d.class_play.scene.encounter.seconds < retry.due_seconds {
             return Err("This retry is already used or not yet due".into());
         }
         let snapshot = self.evaluate(d);
@@ -375,6 +413,7 @@ impl Engine {
         }
         let cast = d
             .class_play
+            .scene
             .cast_effects
             .get(&retry.casting)
             .ok_or("Original effect unavailable")?;
@@ -385,17 +424,23 @@ impl Engine {
         }) {
             return Err("Slippery Mind requires an Enchantment source; it is not a general second saving throw".into());
         }
-        let active = d.class_play.combat_state.effects.values().any(|effect| {
-            effect.casting == retry.casting
-                && effect.target == "self"
-                && effect.expires > d.class_play.encounter.seconds
-        });
+        let active = d
+            .class_play
+            .combat
+            .combat_state
+            .effects
+            .values()
+            .any(|effect| {
+                effect.casting == retry.casting
+                    && effect.target == "self"
+                    && effect.expires > d.class_play.scene.encounter.seconds
+            });
         if !active {
             let mut state = d.class_play.clone();
             let retries = if guide {
-                &mut state.follow_guide_retries
+                &mut state.spirit.follow_guide_retries
             } else {
-                &mut state.slippery_mind
+                &mut state.martial_stealth.slippery_mind
             };
             for other in retries
                 .values_mut()
@@ -464,9 +509,9 @@ impl Engine {
         };
         let saved = save_result(roll);
         let retries = if guide {
-            &mut state.follow_guide_retries
+            &mut state.spirit.follow_guide_retries
         } else {
-            &mut state.slippery_mind
+            &mut state.martial_stealth.slippery_mind
         };
         for other in retries
             .values_mut()
@@ -480,6 +525,7 @@ impl Engine {
         facts.push(format!("{}: final d20 {roll} + {bonus} vs original DC {}; saved: {saved}. Eligible Countersong total {performance:?}. This ability's one retry is spent. No action or source damage is replayed.",if guide {"Follow the Guide"} else {"Slippery Mind"},retry.dc));
         facts.push(format!("Delayed save source {source}: spirit resistance delta {spirit_resistance:+}, familiar resistance delta {familiar_resistance:+}, Law/Chaos resistance delta {alignment_resistance:+}, classified psychic aura {psychic_aura:+}; Courage/Devotion morale deltas {courage:+}/{devotion:+} use their maximum."));
         state
+            .scene
             .cast_effects
             .get_mut(&retry.casting)
             .ok_or("Original delayed-save casting disappeared")?
@@ -596,6 +642,7 @@ impl Engine {
             .unwrap_or(&d.class_play);
         let actor = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register self before trap work")?;
@@ -610,7 +657,12 @@ impl Engine {
         if roll.is_some_and(|roll| !(1..=20).contains(&roll)) {
             return Err("Supply a d20 roll from 1 to 20 or declare taking 10".into());
         }
-        let trap = d.class_play.traps.get(id).ok_or("Unknown trap")?;
+        let trap = d
+            .class_play
+            .martial_stealth
+            .traps
+            .get(id)
+            .ok_or("Unknown trap")?;
         let searching = matches!(action, TrapAction::Search);
         if !searching && !trap.discovered {
             return Err("Locate the trap before working on it".into());
@@ -693,7 +745,11 @@ impl Engine {
         let total = self.skill_check_total(d, skill, roll, distracted)? + i64::from(tool_delta);
         let success = total >= i64::from(dc);
         let mut state = d.class_play.clone();
-        let changed = state.traps.get_mut(id).expect("trap exists");
+        let changed = state
+            .martial_stealth
+            .traps
+            .get_mut(id)
+            .expect("trap exists");
         let outcome = match action {
             TrapAction::Search => {
                 if success {
@@ -731,11 +787,14 @@ impl Engine {
         magical: bool,
         disarmable: bool,
     ) -> Result<PlayResult, String> {
-        if id.trim().is_empty() || id.len() > 100 || d.class_play.traps.contains_key(id) {
+        if id.trim().is_empty()
+            || id.len() > 100
+            || d.class_play.martial_stealth.traps.contains_key(id)
+        {
             return Err("Supply a new trap identifier".into());
         }
         let mut state = d.class_play.clone();
-        state.traps.insert(
+        state.martial_stealth.traps.insert(
             id.into(),
             pcgen_core::rogue::TrapRecord {
                 search_dc,
@@ -804,6 +863,7 @@ impl Engine {
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register self first")?;
@@ -817,6 +877,7 @@ impl Engine {
                 .iter()
                 .any(|name| crate::combat::condition(&d.class_play, "self", name))
             || d.class_play
+                .scene
                 .protections
                 .get("self")
                 .is_some_and(|protection| protection.helpless)
@@ -827,6 +888,7 @@ impl Engine {
         }
         let hp = d
             .class_play
+            .scene
             .health
             .get("self")
             .ok_or("Record self HP first")?;
@@ -852,7 +914,15 @@ impl Engine {
             return Err("Defensive Roll is not acquired".into());
         }
         let key = "rogue_defensive_roll";
-        if d.class_play.resources.daily.get(key).copied().unwrap_or(0) > 0 {
+        if d.class_play
+            .scene
+            .resources
+            .daily
+            .get(key)
+            .copied()
+            .unwrap_or(0)
+            > 0
+        {
             return Err("Defensive Roll has already been used today".into());
         }
         let bonus = self.effective_save_bonus(d, "self", SaveKind::Reflex)?;
@@ -864,7 +934,7 @@ impl Engine {
             r.damage,
         );
         let damage = if saved { r.damage / 2 } else { r.damage };
-        state.resources.daily.insert(key.into(), 1);
+        state.scene.resources.daily.insert(key.into(), 1);
         facts.push(format!("Defensive Roll: {} + {bonus} vs damage DC {}; saved {saved}; final damage {damage}. Evasion does not apply.",r.reflex_roll,r.damage));
         Ok((damage, saved))
     }

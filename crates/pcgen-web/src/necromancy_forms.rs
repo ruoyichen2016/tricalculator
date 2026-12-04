@@ -36,7 +36,7 @@ fn rolls(out: &mut String, rule: &DiseaseRule) {
     }
 }
 pub(super) fn touch_inputs(out: &mut String, d: &CharacterDraft) {
-    if let Some(armed) = &d.class_play.necromancy.armed_disease {
+    if let Some(armed) = &d.class_play.divine.necromancy.armed_disease {
         out.push_str("<details open><summary>Armed disease touch rolls</summary>");
         rolls(out, &armed.rule);
         out.push_str("</details>");
@@ -63,10 +63,10 @@ pub(super) fn parse_rolls(f: &BTreeMap<String, String>) -> Result<AfflictionRoll
 }
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine) {
     out.push_str("<section id=necromancy><h2>Afflictions &amp; undead allegiance</h2><p>Persistent state survives encounter end. Advance the ability clock before daily checks. Saves and damage rolls commit together.</p>");
-    if d.class_play.necromancy.lich {
+    if d.class_play.divine.necromancy.lich {
         out.push_str("<p><strong>Lich transformation applied.</strong> Undead type; no Constitution; d12 Hit Dice; free phylactery. Undead body immunities are included in the character snapshot.</p>");
     }
-    for target in d.class_play.actors.keys() {
+    for target in d.class_play.scene.actors.keys() {
         let _ = write!(
             out,
             "<details><summary>{}: affliction facts</summary>",
@@ -77,6 +77,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
             id,
             d.class_play.revision,
             if d.class_play
+                .divine
                 .necromancy
                 .actors
                 .get(target)
@@ -88,7 +89,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
             },
         );
         hidden(out, "target", target);
-        let a = d.class_play.necromancy.actors.get(target);
+        let a = d.class_play.divine.necromancy.actors.get(target);
         if a.is_some_and(|a| a.needs_level_rebuild) {
             out.push_str("<p class=error>Unavailable: permanent level loss requires rebuilt class-dependent facts.</p>");
         }
@@ -175,7 +176,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
         if features
             .iter()
             .any(|f| f.class_id == "Dread Necromancer" && f.name == "Lich Transformation")
-            && !d.class_play.necromancy.lich
+            && !d.class_play.divine.necromancy.lich
         {
             begin(out, id, d.class_play.revision, "necro_lich");
             for (i, _) in d.advancement.iter().flat_map(|f| &f.lanes).enumerate() {
@@ -228,7 +229,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
                     false,
                 );
                 input(out, "Black onyx provided (gp)", "onyx_gp", "0", "number");
-                for target in d.class_play.necromancy.animated.keys() {
+                for target in d.class_play.divine.necromancy.animated.keys() {
                     checked(
                         out,
                         &format!("Release previous subject {target}"),
@@ -237,7 +238,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
                     );
                 }
             }
-            for (i, (target, a)) in d.class_play.actors.iter().enumerate() {
+            for (i, (target, a)) in d.class_play.scene.actors.iter().enumerate() {
                 if target == "self"
                     || (spell == "Animate Dead" && !a.dead)
                     || (spell == "Control Undead"
@@ -289,10 +290,11 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
     }
     for (target, bond) in d
         .class_play
+        .divine
         .necromancy
         .animated
         .iter()
-        .chain(&d.class_play.necromancy.spell_bonds)
+        .chain(&d.class_play.divine.necromancy.spell_bonds)
     {
         let _ = write!(
             out,
@@ -307,7 +309,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
         input(out, "Spoken order", "order", "", "text");
         out.push_str("<button>Issue order</button></form>");
     }
-    if let Some(a) = &d.class_play.necromancy.armed_disease {
+    if let Some(a) = &d.class_play.divine.necromancy.armed_disease {
         let _ = write!(
             out,
             "<p>Armed: {} (initial DC {})</p>",
@@ -315,14 +317,14 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
             a.dc
         );
     }
-    if let Some(a) = &d.class_play.necromancy.armed_drain {
+    if let Some(a) = &d.class_play.divine.necromancy.armed_drain {
         let _ = write!(
             out,
             "<p>Armed: {} negative levels (24-hour removal DC {})</p>",
             a.count, a.dc
         );
     }
-    for (i, c) in d.class_play.necromancy.diseases.iter().enumerate() {
+    for (i, c) in d.class_play.divine.necromancy.diseases.iter().enumerate() {
         let _=write!(out,"<article><h3>{}: {}</h3><p>Next check at {} seconds; disease DC {}; consecutive successes {}/2.</p>",escape(&c.target),escape(&c.rule.name),c.due,c.rule.dc,c.successes);
         begin(out, id, d.class_play.revision, "necro_disease_day");
         hidden(out, "index", &i.to_string());
@@ -332,7 +334,14 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
         hidden(out, "index", &i.to_string());
         out.push_str("<button>Record external disease cure</button></form></article>");
     }
-    for (i, n) in d.class_play.necromancy.negative_levels.iter().enumerate() {
+    for (i, n) in d
+        .class_play
+        .divine
+        .necromancy
+        .negative_levels
+        .iter()
+        .enumerate()
+    {
         let _=write!(out,"<article><h3>{}: negative level</h3><p>Individual Fortitude DC {}; due at {} seconds.</p>",escape(&n.target),n.dc,n.due);
         begin(out, id, d.class_play.revision, "necro_negative_day");
         hidden(out, "index", &i.to_string());
@@ -422,7 +431,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
         out.push_str("<p>Only recorded ongoing turning with its original check can be dispelled.</p><button>Dispel turning (standard action)</button></form>");
         begin(out, id, d.class_play.revision, "necro_bolster");
         input(out, "Bolstering check d20", "roll", "", "number");
-        for (target, actor) in &d.class_play.actors {
+        for (target, actor) in &d.class_play.scene.actors {
             if actor.body == pcgen_core::class_play::TargetBody::Undead && !actor.dead {
                 checked(
                     out,
@@ -468,12 +477,12 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
             );
         }
     }
-    for (target, hd) in &d.class_play.necromancy.commands {
+    for (target, hd) in &d.class_play.divine.necromancy.commands {
         let _ = write!(out, "<p>{}: commanded ({hd} HD)</p>", escape(target));
         begin(out, id, d.class_play.revision, "necro_release");
         hidden(out, "target", target);
         out.push_str("<button>Relinquish command</button></form>");
-        if let Some(order) = d.class_play.necromancy.mental_orders.get(target) {
+        if let Some(order) = d.class_play.divine.necromancy.mental_orders.get(target) {
             let _ = write!(
                 out,
                 "<p>Last mental order at second {}: {}</p>",

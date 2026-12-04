@@ -635,17 +635,17 @@ impl Engine {
             });
         }
         if c.id.eq_ignore_ascii_case("Cleric") {
-            if let Some(choice) =
-                draft
-                    .class_play
-                    .spontaneous_domain_casting
-                    .as_ref()
-                    .filter(|choice| {
-                        draft
-                            .domains
-                            .iter()
-                            .any(|domain| domain.eq_ignore_ascii_case(&choice.domain))
-                    })
+            if let Some(choice) = draft
+                .class_play
+                .divine
+                .spontaneous_domain_casting
+                .as_ref()
+                .filter(|choice| {
+                    draft
+                        .domains
+                        .iter()
+                        .any(|domain| domain.eq_ignore_ascii_case(&choice.domain))
+                })
             {
                 if let Some(domain) = self
                     .pack()
@@ -763,6 +763,7 @@ impl Engine {
         self.require_wu_jen_taboo_spellcasting(draft)?;
         if draft
             .class_play
+            .arcane
             .one_round_castings
             .values()
             .any(|casting| !casting.completed && casting.ended.is_none())
@@ -775,7 +776,7 @@ impl Engine {
         if crate::bard::music_performing(draft) {
             return Err("Cannot cast or activate this item while performing bardic music".into());
         }
-        if draft.class_play.encounter.rage.is_some() {
+        if draft.class_play.scene.encounter.rage.is_some() {
             return Err("Cannot cast spells while raging".into());
         }
         let catalog = self.spell_catalog(draft, &request.class_id)?;
@@ -783,6 +784,7 @@ impl Engine {
             Some(
                 draft
                     .class_play
+                    .divine
                     .cleric_preparation_kinds
                     .values()
                     .find(|record| {
@@ -878,6 +880,7 @@ impl Engine {
             }
             if !draft
                 .class_play
+                .combat
                 .tactics
                 .next_grappled_casting_check
                 .as_ref()
@@ -897,6 +900,7 @@ impl Engine {
             if component_profile.verbal == Some(true) {
                 if !draft
                     .class_play
+                    .combat
                     .tactics
                     .next_cast_deafness_roll
                     .is_some_and(|die| (1..=100).contains(&die))
@@ -1244,6 +1248,7 @@ impl Engine {
                 || base == 0
                 || draft
                     .class_play
+                    .divine
                     .cleric_domain_slots_spent
                     .get(&paid_slot_level)
                     .copied()
@@ -1282,6 +1287,7 @@ impl Engine {
             );
             let used = draft
                 .class_play
+                .scene
                 .resources
                 .prepared_spent
                 .get(&key)
@@ -1291,7 +1297,7 @@ impl Engine {
                 return Err("No unspent prepared copy of this spell".into());
             }
             if c.id.eq_ignore_ascii_case("Cleric") && domain_payment.is_none() && !domain_slot {
-                if let Some(record) = draft.class_play.cleric_preparation_kinds.get(&key) {
+                if let Some(record) = draft.class_play.divine.cleric_preparation_kinds.get(&key) {
                     let classified = record
                         .ordinary_spent
                         .checked_add(record.domain_spent)
@@ -1501,6 +1507,7 @@ impl Engine {
         for (target, source) in &cloaked_targets {
             let actor = draft
                 .class_play
+                .scene
                 .actors
                 .get(target)
                 .ok_or("Register each Cloaked Casting affected foe")?;
@@ -1520,6 +1527,7 @@ impl Engine {
                 {
                     let actor = draft
                         .class_play
+                        .scene
                         .actors
                         .get(target)
                         .ok_or("Register the qualifying Cloaked Casting target")?;
@@ -1577,6 +1585,7 @@ impl Engine {
             let capacity = quick.daily_uses.ok_or("Quick Cast allowance unavailable")?;
             if draft
                 .class_play
+                .scene
                 .resources
                 .daily
                 .get(&key)
@@ -1649,7 +1658,7 @@ impl Engine {
             crate::native_charge::require_ordinary_action(draft)?;
         }
         if immediate_action
-            || draft.class_play.tactics.reactive_actions.is_some()
+            || draft.class_play.combat.tactics.reactive_actions.is_some()
                 && action_cost == Some(pcgen_core::actions::ActionCost::Swift)
         {
             let mut check = draft.class_play.clone();

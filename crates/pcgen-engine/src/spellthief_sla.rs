@@ -17,6 +17,7 @@ impl Engine {
         crate::rogue_strike::require_synaptic_access(&d.class_play, target)?;
         let original = d
             .class_play
+            .combat
             .tactics
             .spell_like_sources
             .get(target)
@@ -30,18 +31,23 @@ impl Engine {
         if !committed
             || attempt.trim().is_empty()
             || attempt.len() > 200
-            || d.class_play.tactics.source_sla_attempts.contains(attempt)
+            || d.class_play
+                .combat
+                .tactics
+                .source_sla_attempts
+                .contains(attempt)
         {
             return Err("Supply a unique committed source SLA attempt identity".into());
         }
         if d.class_play
+            .combat
             .tactics
             .stolen_spell_like
             .values()
             .any(|stolen| {
                 stolen.owner == target
                     && stolen.ability_id == id
-                    && stolen.expires > d.class_play.encounter.seconds
+                    && stolen.expires > d.class_play.scene.encounter.seconds
             })
         {
             return Err(
@@ -51,6 +57,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         let ability = state
+            .combat
             .tactics
             .spell_like_sources
             .get_mut(target)
@@ -73,6 +80,7 @@ impl Engine {
             &mut facts,
         )?;
         let owner = state
+            .scene
             .actors
             .get(target)
             .ok_or("Register the original SLA owner")?;
@@ -83,7 +91,7 @@ impl Engine {
         let mut source_context = d.clone();
         source_context.class_play = state.clone();
         let magical_creature_type = Some(self.magical_creature_type(&source_context, target)?);
-        state.corruption_sla_attempts.insert(
+        state.psionics.corruption_sla_attempts.insert(
             attempt.into(),
             pcgen_core::corruption_aura::CorruptionSlaAttempt {
                 actor: target.into(),
@@ -91,7 +99,7 @@ impl Engine {
                 spell: original.spell.clone(),
                 caster_level: effective_cl,
                 save_dc: original.save_dc,
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 aura_passed,
                 creature_type,
                 magical_creature_type,
@@ -101,7 +109,11 @@ impl Engine {
                 casting: None,
             },
         );
-        state.tactics.source_sla_attempts.insert(attempt.into());
+        state
+            .combat
+            .tactics
+            .source_sla_attempts
+            .insert(attempt.into());
         facts.push(format!("Source SLA attempt consumed once, respecting theft lockout and remaining uses. Effective caster level {effective_cl}, including current Hamper Magic; Corruption and Madness check passed {aura_passed}. Other activation/effect success is resolved separately. A failed aura check consumes the original use and cannot materialize a native effect."));
         crate::feature_resolution::finish(state, aura_passed, facts)
     }
@@ -113,7 +125,7 @@ impl Engine {
         ability: SpellLikeSource,
     ) -> Result<PlayResult, String> {
         if target == "self"
-            || !d.class_play.actors.contains_key(target)
+            || !d.class_play.scene.actors.contains_key(target)
             || id.trim().is_empty()
             || id.len() > 200
             || ability.source.trim().is_empty()
@@ -126,6 +138,7 @@ impl Engine {
             return Err("Supply a registered external owner, unique SLA identity and bounded original parameters/use count".into());
         }
         if d.class_play
+            .combat
             .tactics
             .spell_like_sources
             .get(target)
@@ -144,6 +157,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .combat
             .tactics
             .spell_like_sources
             .entry(target.into())
@@ -218,13 +232,17 @@ impl Engine {
             return Err("Hamper Magic replaces Steal Spell-Like Ability".into());
         }
         if d.level_in_class("Spellthief") < 5
-            || d.class_play.tactics.spellthief_supernatural_suppressed
-            || d.class_play.tactics.steal_sla_attack.is_some()
+            || d.class_play
+                .combat
+                .tactics
+                .spellthief_supernatural_suppressed
+            || d.class_play.combat.tactics.steal_sla_attack.is_some()
         {
             return Err("Require unsuppressed Spellthief 5 and no pending SLA theft".into());
         }
         if let Some(mode) = &request.consume {
             if d.class_play
+                .combat
                 .tactics
                 .steal_spell_attack
                 .as_ref()
@@ -236,6 +254,7 @@ impl Engine {
         }
         let sneak = d
             .class_play
+            .combat
             .tactics
             .rogue_sneak_attack
             .as_ref()
@@ -244,18 +263,21 @@ impl Engine {
         let required =
             1 + usize::from(
                 d.class_play
+                    .combat
                     .tactics
                     .steal_spell_attack
                     .as_ref()
                     .is_some_and(|effect| effect.target == request.target),
             ) + usize::from(
                 d.class_play
+                    .combat
                     .tactics
                     .steal_energy_attack
                     .as_ref()
                     .is_some_and(|effect| effect.target == request.target),
             ) + 3 * usize::from(
                 d.class_play
+                    .combat
                     .tactics
                     .steal_sr_attack
                     .as_ref()
@@ -265,6 +287,7 @@ impl Engine {
             || crate::rogue_strike::sneak_damage(d, sneak)? <= 0
             || !d
                 .class_play
+                .combat
                 .tactics
                 .spell_like_sources
                 .contains_key(&request.target)
@@ -276,7 +299,7 @@ impl Engine {
         }
         let immediate = request.consume.is_some();
         let mut state = d.class_play.clone();
-        state.tactics.steal_sla_attack = Some(request);
+        state.combat.tactics.steal_sla_attack = Some(request);
         let mut facts=vec!["SLA theft declared for the next melee Sneak Attack. Forgo one distinct d6; miss or different target consumes the declaration.".into()];
         if immediate {
             facts.push("Immediate Spelleater healing is elected for successfully stolen energy. The declaration spends no swift action; actual successful theft rechecks and spends it once. No eligible SLA or a missed attack grants no healing and spends no consumption action.".into());
@@ -285,7 +308,7 @@ impl Engine {
     }
     pub fn clear_steal_sla_attack(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
-        state.tactics.steal_sla_attack = None;
+        state.combat.tactics.steal_sla_attack = None;
         crate::feature_resolution::finish(
             state,
             true,
@@ -312,10 +335,13 @@ impl Engine {
         crate::combat::require_attention(d)?;
         crate::combat::require_confusion_spell_allowed(d)?;
         let level = d.level_in_class("Spellthief");
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         if level < 5
             || !hostile && !standard_available
-            || d.class_play.tactics.spellthief_supernatural_suppressed
+            || d.class_play
+                .combat
+                .tactics
+                .spellthief_supernatural_suppressed
         {
             return Err(
                 "SLA theft requires Spellthief 5, the appropriate action and unsuppressed power"
@@ -325,8 +351,18 @@ impl Engine {
         if let Some(mode) = consume {
             self.require_spelleater_consumption(d, true, mode)?;
         }
-        let thief = d.class_play.actors.get("self").ok_or("Register self")?;
-        let actor = d.class_play.actors.get(target).ok_or("Register target")?;
+        let thief = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get(target)
+            .ok_or("Register target")?;
         if target == "self"
             || !hostile && !actor.willing()
             || actor.dead
@@ -350,6 +386,7 @@ impl Engine {
         }
         let sources = d
             .class_play
+            .combat
             .tactics
             .spell_like_sources
             .get(target)
@@ -362,6 +399,7 @@ impl Engine {
                     && ability.remaining.is_none_or(|uses| uses > 0)
                     && !d
                         .class_play
+                        .combat
                         .tactics
                         .stolen_spell_like
                         .values()
@@ -392,10 +430,12 @@ impl Engine {
             })?;
         let mut state = d.class_play.clone();
         state
+            .combat
             .tactics
             .stolen_spell_like
             .retain(|_, ability| ability.expires > now);
         let source = state
+            .combat
             .tactics
             .spell_like_sources
             .get_mut(target)
@@ -407,7 +447,7 @@ impl Engine {
         let id = format!(
             "stolen-sla-{}-{}",
             state.revision,
-            state.tactics.stolen_spell_like.len()
+            state.combat.tactics.stolen_spell_like.len()
         );
         let owner_snapshot = Some(pcgen_core::spelltheft::SpellLikeOwnerSnapshot {
             seconds: now,
@@ -416,7 +456,7 @@ impl Engine {
             incorporeal: crate::spirit_form::incorporeal(&d.class_play, target),
             spirit: self.spirit_shaman_target_eligibility(d, target, None).ok(),
         });
-        state.tactics.stolen_spell_like.insert(
+        state.combat.tactics.stolen_spell_like.insert(
             id.clone(),
             StolenSpellLike {
                 owner_snapshot,
@@ -487,7 +527,7 @@ impl Engine {
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
         crate::combat::require_confusion_spell_allowed(d)?;
-        if d.class_play.encounter.rage.is_some() {
+        if d.class_play.scene.encounter.rage.is_some() {
             return Err(
                 "Rage prevents the concentration required to activate a stolen spell-like ability"
                     .into(),
@@ -495,6 +535,7 @@ impl Engine {
         }
         let stored = d
             .class_play
+            .combat
             .tactics
             .stolen_spell_like
             .get(id)
@@ -511,10 +552,16 @@ impl Engine {
         ) {
             crate::native_charge::require_ordinary_action(d)?;
         }
-        if stored.expires <= d.class_play.encounter.seconds || !action_available || suppressed {
+        if stored.expires <= d.class_play.scene.encounter.seconds || !action_available || suppressed
+        {
             return Err("Use unexpired stolen SLA with its available action and unsuppressed spell-like power".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead || actor.unconscious || crate::bard::fascinated(d, "self") {
             return Err("The spellthief cannot activate the ability".into());
         }
@@ -529,7 +576,7 @@ impl Engine {
             );
         }
         if let Some(snapshot) = &stored.owner_snapshot {
-            if let Some(owner) = d.class_play.actors.get(&stored.owner) {
+            if let Some(owner) = d.class_play.scene.actors.get(&stored.owner) {
                 let spirit = self
                     .spirit_shaman_target_eligibility(d, &stored.owner, None)
                     .ok();
@@ -608,7 +655,7 @@ impl Engine {
             injuries,
             &mut injury_facts,
         )?;
-        state.tactics.stolen_spell_like.remove(id);
+        state.combat.tactics.stolen_spell_like.remove(id);
         crate::concentration::end_detection_concentration(&mut state);
         crate::touch_charges::discharge(&mut state, "A spell-like ability was activated");
         let mut facts=vec![format!("Stolen SLA {id} use spent, activation success {passed}; owner's temporary ability lockout ends. No components, ASF or spell slot. Ordinary activation provocation/disruption must be adjudicated; defensive check uses DC 15 + original SLA level.")];
@@ -627,6 +674,7 @@ impl Engine {
             )?;
             let creature_type = if stored.owner_creature_type.is_empty() {
                 d.class_play
+                    .scene
                     .actors
                     .get(&stored.owner)
                     .ok_or("Legacy original possessor type unavailable")?
@@ -636,6 +684,7 @@ impl Engine {
                 stored.owner_creature_type.clone()
             };
             let event = state
+                .scene
                 .cast_effects
                 .get_mut(&key)
                 .ok_or("SLA casting unavailable")?;
@@ -655,7 +704,7 @@ impl Engine {
                 actor_id: stored.owner.clone(),
                 creature_type,
             };
-            state.tactics.transferred_casting_levels.insert(
+            state.combat.tactics.transferred_casting_levels.insert(
                 key.clone(),
                 pcgen_core::spelltheft::TransferredCastingLevel {
                     resource: id.into(),
@@ -665,12 +714,13 @@ impl Engine {
                     actor: "self".into(),
                     base_caster_level,
                     effective_caster_level: caster_level,
-                    seconds: state.encounter.seconds,
+                    seconds: state.scene.encounter.seconds,
                     hamper_magic: d
                         .class_play
+                        .martial_stealth
                         .hampered_magic
                         .get("self")
-                        .filter(|effect| effect.expires > d.class_play.encounter.seconds)
+                        .filter(|effect| effect.expires > d.class_play.scene.encounter.seconds)
                         .cloned(),
                     converted_own_spell: false,
                 },

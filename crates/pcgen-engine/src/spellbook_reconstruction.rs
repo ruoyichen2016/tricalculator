@@ -5,7 +5,7 @@ use pcgen_core::magic::{
     WuJenBookReconstruction as Work,
 };
 pub(crate) fn work_active(d: &CharacterDraft) -> bool {
-    d.class_play.wu_jen_writings.values().any(|writing| {
+    d.class_play.arcane.wu_jen_writings.values().any(|writing| {
         writing
             .studies
             .last()
@@ -16,6 +16,7 @@ pub(crate) fn work_active(d: &CharacterDraft) -> bool {
                 .is_some_and(|copy| copy.completed.is_none() && copy.abandoned.is_none())
     }) || d
         .class_play
+        .arcane
         .wu_jen_book_reconstructions
         .values()
         .any(|copy| copy.completed.is_none() && copy.abandoned.is_none())
@@ -63,6 +64,7 @@ fn check_source(d: &CharacterDraft, work: &Work) -> Result<(), String> {
     }
     if let Some(source) = source_book(&work.mode) {
         if d.class_play
+            .arcane
             .wu_jen_book_access
             .get(&source.to_ascii_lowercase())
             .is_some_and(|book| !book.available)
@@ -79,6 +81,7 @@ fn prepared(d: &CharacterDraft, spell: &str) -> Result<(String, u32, u32), Strin
     let copies = d.prepared_copies("Wu Jen", spell)?;
     let spent = d
         .class_play
+        .scene
         .resources
         .prepared_spent
         .get(&key)
@@ -108,7 +111,10 @@ impl Engine {
             || !id
                 .bytes()
                 .all(|byte| byte.is_ascii_alphanumeric() || b"-_".contains(&byte))
-            || d.class_play.wu_jen_book_reconstructions.contains_key(id)
+            || d.class_play
+                .arcane
+                .wu_jen_book_reconstructions
+                .contains_key(id)
             || work_active(d)
         {
             return Err("Use a unique reconstruction ID with actual source/receiving access and no ongoing book study or writing".into());
@@ -146,6 +152,7 @@ impl Engine {
             return Err("Use a distinct physical receiving book without this written spell".into());
         }
         if d.class_play
+            .arcane
             .wu_jen_book_access
             .get(&book.to_ascii_lowercase())
             .is_some_and(|record| !record.available)
@@ -154,14 +161,14 @@ impl Engine {
         }
         let (pages, material_cp, duration) = terms(&mode, entry.level)?;
         if used.checked_add(pages).is_none_or(|total| total > capacity)
-            || d.class_play.spellbook_ink.available_value_cp() < material_cp
+            || d.class_play.arcane.spellbook_ink.available_value_cp() < material_cp
         {
             return Err(
                 "Insufficient unreserved book pages or actual standard writing materials".into(),
             );
         }
         let (prepared_key, _, _) = prepared(d, &entry.spell)?;
-        let started = d.class_play.encounter.seconds;
+        let started = d.class_play.scene.encounter.seconds;
         let ready = started
             .checked_add(duration)
             .ok_or("Reconstruction time overflow")?;
@@ -186,9 +193,10 @@ impl Engine {
         check_source(d, &work)?;
         let mut state = d.class_play.clone();
         state
+            .arcane
             .spellbook_ink
-            .set_available_value_cp(state.spellbook_ink.available_value_cp() - material_cp);
-        state.spellbook_ink.events.insert(
+            .set_available_value_cp(state.arcane.spellbook_ink.available_value_cp() - material_cp);
+        state.arcane.spellbook_ink.events.insert(
             format!("reconstruct-reserve:{id}"),
             SpellbookInkEvent {
                 seconds: started,
@@ -201,7 +209,10 @@ impl Engine {
                 consumed_cp: Some(0),
             },
         );
-        state.wu_jen_book_reconstructions.insert(id.into(), work);
+        state
+            .arcane
+            .wu_jen_book_reconstructions
+            .insert(id.into(), work);
         crate::feature_resolution::finish(state,true,vec![format!("Book work {id}: {pages} pages reserved, materials worth {} gp reserved, ready at {ready}. Prepared memory is checked now and consumed once at successful completion; no spell is cast or newly prepared. Source: {source}",material_cp/100)])
     }
     pub fn complete_wu_jen_book_reconstruction(
@@ -215,11 +226,12 @@ impl Engine {
         evidence(source)?;
         let work = d
             .class_play
+            .arcane
             .wu_jen_book_reconstructions
             .get(id)
             .filter(|work| work.completed.is_none() && work.abandoned.is_none())
             .ok_or("No ongoing book reconstruction")?;
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         let (pages, cost, duration) = terms(&work.mode, work.spell.level)?;
         if !actual_work_and_access
             || now < work.ready
@@ -238,6 +250,7 @@ impl Engine {
         let (used, capacity) = self.wu_jen_book_space(d, book)?;
         if used > capacity
             || d.class_play
+                .arcane
                 .wu_jen_book_access
                 .get(&book.to_ascii_lowercase())
                 .is_some_and(|record| !record.available)
@@ -263,6 +276,7 @@ impl Engine {
         }
         let reservation = d
             .class_play
+            .arcane
             .spellbook_ink
             .events
             .get(&format!("reconstruct-reserve:{id}"))
@@ -272,6 +286,7 @@ impl Engine {
                 != Some(-i64::try_from(cost).map_err(|_| "Material value overflow")?)
             || reservation.consumed_value_cp() != 0
             || d.class_play
+                .arcane
                 .spellbook_ink
                 .events
                 .contains_key(&format!("reconstruct-consume:{id}"))
@@ -283,6 +298,7 @@ impl Engine {
             .ok_or("Prepared expenditure overflow")?;
         let slot_before = d
             .class_play
+            .scene
             .resources
             .slots_spent
             .get("wu jen")
@@ -295,17 +311,19 @@ impl Engine {
         let mut updated = d.clone();
         updated
             .class_play
+            .scene
             .resources
             .prepared_spent
             .insert(key, after);
         updated
             .class_play
+            .scene
             .resources
             .slots_spent
             .entry("wu jen".into())
             .or_default()
             .insert(work.spell.level, slot_after);
-        updated.class_play.spellbook_ink.events.insert(
+        updated.class_play.arcane.spellbook_ink.events.insert(
             format!("reconstruct-consume:{id}"),
             SpellbookInkEvent {
                 seconds: now,
@@ -318,6 +336,7 @@ impl Engine {
         );
         updated
             .class_play
+            .arcane
             .wu_jen_book_reconstructions
             .get_mut(id)
             .ok_or("Reconstruction disappeared")?
@@ -333,6 +352,7 @@ impl Engine {
         });
         updated
             .class_play
+            .arcane
             .wu_jen_book_access
             .entry(book.to_ascii_lowercase())
             .or_insert(pcgen_core::magic::WuJenBookAccess {
@@ -380,6 +400,7 @@ impl Engine {
         evidence(source)?;
         let work = d
             .class_play
+            .arcane
             .wu_jen_book_reconstructions
             .get(id)
             .filter(|work| work.completed.is_none() && work.abandoned.is_none())
@@ -391,6 +412,7 @@ impl Engine {
         }
         let reserve = d
             .class_play
+            .arcane
             .spellbook_ink
             .events
             .get(&format!("reconstruct-reserve:{id}"))
@@ -402,14 +424,15 @@ impl Engine {
         }
         let unused = work.material_cp - consumed_cp;
         let mut state = d.class_play.clone();
-        let now = state.encounter.seconds;
+        let now = state.scene.encounter.seconds;
         let balance = state
+            .arcane
             .spellbook_ink
             .available_value_cp()
             .checked_add(unused)
             .ok_or("Material return overflow")?;
-        state.spellbook_ink.set_available_value_cp(balance);
-        state.spellbook_ink.events.insert(
+        state.arcane.spellbook_ink.set_available_value_cp(balance);
+        state.arcane.spellbook_ink.events.insert(
             format!("reconstruct-abandon:{id}"),
             SpellbookInkEvent {
                 seconds: now,
@@ -423,6 +446,7 @@ impl Engine {
             },
         );
         state
+            .arcane
             .wu_jen_book_reconstructions
             .get_mut(id)
             .ok_or("Reconstruction disappeared")?
@@ -439,6 +463,7 @@ impl Engine {
     ) -> Result<(), String> {
         let work = d
             .class_play
+            .arcane
             .wu_jen_book_reconstructions
             .get(id)
             .ok_or("Reconstruction event lacks its native operation")?;
@@ -478,12 +503,14 @@ impl Engine {
         }
         let reserve = d
             .class_play
+            .arcane
             .spellbook_ink
             .events
             .get(&format!("reconstruct-reserve:{id}"))
             .ok_or("Reconstruction reserve missing")?;
         let consume = d
             .class_play
+            .arcane
             .spellbook_ink
             .events
             .get(&format!("reconstruct-consume:{id}"))

@@ -606,7 +606,7 @@ pub(crate) fn apply_effects_with_index(
         })
     };
 
-    let mut race_creature_type = if draft.class_play.necromancy.lich {
+    let mut race_creature_type = if draft.class_play.divine.necromancy.lich {
         Some("undead".into())
     } else {
         race.and_then(|race| race.traits.race_type.clone())
@@ -621,7 +621,7 @@ pub(crate) fn apply_effects_with_index(
                 .collect()
         })
         .unwrap_or_default();
-    if !draft.class_play.necromancy.lich {
+    if !draft.class_play.divine.necromancy.lich {
         for name in race
             .map(|race| race.templates.as_slice())
             .unwrap_or_default()
@@ -2075,12 +2075,13 @@ pub fn ability_matches_draft(
                 .any(|(level, _)| dragon_slots.contains(level) && dragon_level >= *level)
         };
     let favored_soul_grant = is_feat
-        && !draft.class_play.favored_soul_weapon_feats.is_empty()
-        && draft.class_play.favored_soul_deitys_favor.is_none()
+        && !draft.class_play.divine.favored_soul_weapon_feats.is_empty()
+        && draft.class_play.divine.favored_soul_deitys_favor.is_none()
         && {
             let fs_level = draft.level_in_class("Favored Soul");
             draft
                 .class_play
+                .divine
                 .favored_soul_weapon_feats
                 .iter()
                 .any(|(level, record)| {
@@ -2095,13 +2096,18 @@ pub fn ability_matches_draft(
                 })
         };
     let favored_soul_alternative = is_feat
-        && !draft.class_play.favored_soul_alternative_feats.is_empty()
-        && draft.class_play.favored_soul_deitys_favor.is_none()
+        && !draft
+            .class_play
+            .divine
+            .favored_soul_alternative_feats
+            .is_empty()
+        && draft.class_play.divine.favored_soul_deitys_favor.is_none()
         && {
             let favored_soul_slots = crate::bonus_feats::favored_soul_deity_weapon_levels(pack);
             let fs_level = draft.level_in_class("Favored Soul");
             draft
                 .class_play
+                .divine
                 .favored_soul_alternative_feats
                 .iter()
                 .any(|(level, record)| {
@@ -2154,8 +2160,12 @@ fn draft_has_ability_sources(draft: &CharacterDraft) -> bool {
         || !draft.hexblade_bonus_feats.is_empty()
         || !draft.dragon_skill_focus.is_empty()
         || !draft.knight_bonus_feats.is_empty()
-        || !draft.class_play.favored_soul_weapon_feats.is_empty()
-        || !draft.class_play.favored_soul_alternative_feats.is_empty()
+        || !draft.class_play.divine.favored_soul_weapon_feats.is_empty()
+        || !draft
+            .class_play
+            .divine
+            .favored_soul_alternative_feats
+            .is_empty()
         || draft.level_in_class("Knight") > 0
         || crate::cleric_war::active_grant(draft).is_some()
         || crate::hexblade_familiar::alertness_active(&draft.class_play, "self")

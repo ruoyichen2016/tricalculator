@@ -8,17 +8,23 @@ use pcgen_core::{
 /// do not establish a functioning sensory channel.
 pub(crate) fn attack_blindsight(d: &CharacterDraft, target: &str) -> bool {
     use pcgen_core::class_play::TargetPath;
-    let Some((at, blocked, vacuum)) = d.class_play.tactics.scout_sensory_context.get(target) else {
+    let Some((at, blocked, vacuum)) = d
+        .class_play
+        .combat
+        .tactics
+        .scout_sensory_context
+        .get(target)
+    else {
         return false;
     };
     let (Some(origin), Some(actor)) = (
-        d.class_play.actors.get("self"),
-        d.class_play.actors.get(target),
+        d.class_play.scene.actors.get("self"),
+        d.class_play.scene.actors.get(target),
     ) else {
         return false;
     };
     d.level_in_class("Scout") >= 20
-        && *at == d.class_play.encounter.seconds
+        && *at == d.class_play.scene.encounter.seconds
         && !*blocked
         && !*vacuum
         && !origin.dead
@@ -48,6 +54,7 @@ fn crossbow_proficient(
 }
 pub(crate) fn lightly_equipped(d: &CharacterDraft, equipment: &[EquipmentDefinition]) -> bool {
     if d.class_play
+        .combat
         .land_movement
         .as_ref()
         .is_some_and(|context| context.load != LoadCategory::Light)
@@ -59,6 +66,7 @@ pub(crate) fn lightly_equipped(d: &CharacterDraft, equipment: &[EquipmentDefinit
 pub(crate) fn light_armor(d: &CharacterDraft, equipment: &[EquipmentDefinition]) -> bool {
     if let Some(armor) = d
         .class_play
+        .combat
         .land_movement
         .as_ref()
         .and_then(|context| context.effective_armor_override)
@@ -136,15 +144,16 @@ pub(crate) fn skirmish_ac(d: &CharacterDraft, equipment: &[EquipmentDefinition])
     let level = effective_skirmish_level(d);
     if level < 3
         || !lightly_equipped(d, equipment)
-        || d.class_play.tactics.riding_mount.is_some()
+        || d.class_play.combat.tactics.riding_mount.is_some()
         || !d
             .class_play
+            .combat
             .tactics
             .scout_turn
             .as_ref()
             .is_some_and(|turn| {
                 turn.qualifying_movement
-                    && turn.expires > d.class_play.encounter.seconds
+                    && turn.expires > d.class_play.scene.encounter.seconds
                     && turn.plane == crate::monk_actions::actor_plane(&d.class_play, "self")
             })
     {
@@ -168,19 +177,21 @@ pub(crate) fn skirmish_damage(
         ));
     }
     d.class_play
+        .scene
         .actors
         .get(&r.target)
         .ok_or("Unknown Skirmish target")?;
     let eligible = lightly_equipped(d, equipment)
-        && d.class_play.tactics.riding_mount.is_none()
+        && d.class_play.combat.tactics.riding_mount.is_none()
         && d.class_play
+            .combat
             .tactics
             .scout_turn
             .as_ref()
             .is_some_and(|turn| {
                 turn.own_turn_open
                     && turn.qualifying_movement
-                    && turn.expires > d.class_play.encounter.seconds
+                    && turn.expires > d.class_play.scene.encounter.seconds
                     && turn.plane == crate::monk_actions::actor_plane(&d.class_play, "self")
             });
     let immune = crate::combat::precision_damage_immune(&d.class_play, &r.target);
@@ -221,8 +232,14 @@ impl Engine {
         {
             return Err("Supply an actual initiative event, d20 (1-20) and source".into());
         }
-        if d.class_play.native_initiative_checks.contains_key(event)
-            || d.class_play.watchful_spirit_initiative.contains_key(event)
+        if d.class_play
+            .scene
+            .native_initiative_checks
+            .contains_key(event)
+            || d.class_play
+                .arcane
+                .watchful_spirit_initiative
+                .contains_key(event)
         {
             return Err(
                 "This initiative event already has a recorded roll or Watchful Spirit reroll"
@@ -264,13 +281,13 @@ impl Engine {
             .and_then(|bonus| bonus.checked_add(granted))
             .ok_or("Initiative bonus overflow")?;
         let total = i64::from(die) + i64::from(modifier);
-        state.native_initiative_checks.insert(
+        state.scene.native_initiative_checks.insert(
             event.into(),
             pcgen_core::class_play::NativeInitiativeCheck {
                 die,
                 modifier,
                 total,
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 source: source.trim().into(),
             },
         );
@@ -285,11 +302,13 @@ impl Engine {
         before: &CharacterDraft,
         after: &CharacterDraft,
     ) -> Result<(), String> {
-        if before.class_play.native_initiative_checks != after.class_play.native_initiative_checks {
+        if before.class_play.scene.native_initiative_checks
+            != after.class_play.scene.native_initiative_checks
+        {
             return Err("Ordinary editing cannot rewrite recorded initiative rolls; use an actual new event or sourced history correction".into());
         }
-        if before.class_play.scout_battle_save_baseline
-            != after.class_play.scout_battle_save_baseline
+        if before.class_play.martial_stealth.scout_battle_save_baseline
+            != after.class_play.martial_stealth.scout_battle_save_baseline
         {
             return Err("Ordinary editing cannot rewrite the Scout Fortitude baseline; bind the actual entered save with its competence sources".into());
         }
@@ -313,29 +332,32 @@ impl Engine {
         }
         let entered = d
             .class_play
+            .scene
             .defenses
             .get("self")
             .ok_or("Register self Fortitude first")?
             .fortitude;
         let mut state = d.class_play.clone();
-        state.scout_battle_save_baseline = Some(pcgen_core::class_play::ScoutBattleSaveBaseline {
-            entered_fortitude: entered,
-            included_battle_fortitude: included,
-            other_competence,
-            seconds: state.encounter.seconds,
-            source: source.trim().into(),
-        });
+        state.martial_stealth.scout_battle_save_baseline =
+            Some(pcgen_core::class_play::ScoutBattleSaveBaseline {
+                entered_fortitude: entered,
+                included_battle_fortitude: included,
+                other_competence,
+                seconds: state.scene.encounter.seconds,
+                source: source.trim().into(),
+            });
         crate::feature_resolution::finish(state,true,vec![format!("Scout Fortitude baseline bound to entered total {entered}: included Battle Fortitude {included}, other competence {other_competence}. Current armor/load qualification changes only the typed contribution; rebind after changing the entered total or other competence sources.")])
     }
     pub(crate) fn scout_battle_save_context(
         &self,
         d: &CharacterDraft,
     ) -> Result<Option<CharacterDraft>, String> {
-        let Some(baseline) = &d.class_play.scout_battle_save_baseline else {
+        let Some(baseline) = &d.class_play.martial_stealth.scout_battle_save_baseline else {
             return Ok(None);
         };
         let entered = d
             .class_play
+            .scene
             .defenses
             .get("self")
             .ok_or("Bound Scout Fortitude unavailable")?
@@ -362,8 +384,11 @@ impl Engine {
         let mut adjusted = d.clone();
         // Keep entered totals intact: other source-bound resistance baselines
         // validate against those same totals. Assignment makes nesting idempotent.
-        adjusted.class_play.scout_battle_save_adjustment = delta;
-        adjusted.class_play.scout_battle_competence = Some(current);
+        adjusted
+            .class_play
+            .martial_stealth
+            .scout_battle_save_adjustment = delta;
+        adjusted.class_play.martial_stealth.scout_battle_competence = Some(current);
         Ok(Some(adjusted))
     }
     pub(crate) fn effective_fear_save(
@@ -389,6 +414,7 @@ impl Engine {
             let mut adjusted = input.clone();
             let saves = adjusted
                 .class_play
+                .scene
                 .defenses
                 .get_mut(target)
                 .ok_or("Mount saves unavailable")?;
@@ -449,6 +475,7 @@ impl Engine {
             let mut adjusted = input.clone();
             let saves = adjusted
                 .class_play
+                .scene
                 .defenses
                 .get_mut(target)
                 .ok_or("Mount saves unavailable")?;
@@ -472,22 +499,23 @@ impl Engine {
             return None;
         }
         let mut effective = d.clone();
-        let castings = &d.class_play.cast_effects;
-        let before = effective.class_play.combat_state.effects.len();
+        let castings = &d.class_play.scene.cast_effects;
+        let before = effective.class_play.combat.combat_state.effects.len();
         effective
             .class_play
+            .combat
             .combat_state
             .effects
             .retain(|_, effect| {
                 effect.target != "self"
-                    || effect.expires <= d.class_play.encounter.seconds
+                    || effect.expires <= d.class_play.scene.encounter.seconds
                     || !matches!(
                         &effect.condition,
                         pcgen_core::combat::SpellCondition::Paralyzed
                     )
                     || !castings.contains_key(&effect.casting)
             });
-        (before != effective.class_play.combat_state.effects.len()).then_some(effective)
+        (before != effective.class_play.combat.combat_state.effects.len()).then_some(effective)
     }
     /// CAd p.13 / Freedom of Movement. A rules query, not effect dispelling.
     pub fn scout_free_movement(
@@ -524,10 +552,10 @@ impl Engine {
     ) -> Result<crate::class_play::PlayResult, String> {
         let result = self.scout_sense_target(d, target, blocked, vacuum)?;
         let mut state = d.class_play.clone();
-        state
-            .tactics
-            .scout_sensory_context
-            .insert(target.into(), (state.encounter.seconds, blocked, vacuum));
+        state.combat.tactics.scout_sensory_context.insert(
+            target.into(),
+            (state.scene.encounter.seconds, blocked, vacuum),
+        );
         crate::feature_resolution::finish(
             state,
             result.located,
@@ -555,9 +583,15 @@ impl Engine {
             class_play::TargetPath,
             tactics::{ScoutSense, ScoutSenseResult},
         };
-        let origin = d.class_play.actors.get("self").ok_or("Register self")?;
+        let origin = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let actor = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Register the sensed target")?;
@@ -825,7 +859,7 @@ impl Engine {
         d: &CharacterDraft,
         r: pcgen_core::tactics::SkirmishStrike,
     ) -> Result<PlayResult, String> {
-        if d.class_play.tactics.skirmish_strike.is_some() {
+        if d.class_play.combat.tactics.skirmish_strike.is_some() {
             return Err("Resolve or clear the queued Skirmish attack first".into());
         }
         let snapshot = self.evaluate(d);
@@ -837,12 +871,12 @@ impl Engine {
             return Err("No Skirmish damage qualifies for this target under current turn, equipment and anatomy facts".into());
         }
         let mut state = d.class_play.clone();
-        state.tactics.skirmish_strike = Some(r);
+        state.combat.tactics.skirmish_strike = Some(r);
         crate::feature_resolution::finish(state,true,vec!["Skirmish dice queued for the next native melee attack. The next attack consumes this queue even on a miss or different target. Extra dice are not multiplied on a critical and share the weapon's DR resolution.".into()])
     }
     pub fn clear_scout_skirmish(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
-        state.tactics.skirmish_strike = None;
+        state.combat.tactics.skirmish_strike = None;
         crate::feature_resolution::finish(
             state,
             true,
@@ -854,23 +888,25 @@ impl Engine {
         if d.level_in_class("Scout") == 0
             || id.trim().is_empty()
             || id.len() > 200
-            || d.class_play.tactics.scout_turn_ids.contains(id)
+            || d.class_play.combat.tactics.scout_turn_ids.contains(id)
         {
             return Err("Record a unique actual Scout turn ID".into());
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register self before starting the turn")?;
         let mut state = d.class_play.clone();
-        state.tactics.skirmish_strike = None;
-        state.tactics.scout_turn = Some(pcgen_core::tactics::ScoutTurn {
+        state.combat.tactics.skirmish_strike = None;
+        state.combat.tactics.scout_turn = Some(pcgen_core::tactics::ScoutTurn {
             id: id.into(),
             start_x: actor.x,
             start_y: actor.y,
             plane: crate::monk_actions::actor_plane(&d.class_play, "self"),
             expires: state
+                .scene
                 .encounter
                 .seconds
                 .checked_add(6)
@@ -878,7 +914,7 @@ impl Engine {
             own_turn_open: true,
             qualifying_movement: false,
         });
-        state.tactics.scout_turn_ids.insert(id.into());
+        state.combat.tactics.scout_turn_ids.insert(id.into());
         crate::feature_resolution::finish(state,true,vec!["Scout turn start recorded before movement. Previous Skirmish qualification ends. Six seconds is the fallback expiry; record the actual next turn explicitly.".into()])
     }
     pub fn record_scout_skirmish_movement(
@@ -888,11 +924,14 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let turn = d
             .class_play
+            .combat
             .tactics
             .scout_turn
             .as_ref()
             .ok_or("Record the actual turn start before movement")?;
-        if !turn.own_turn_open || turn.expires <= d.class_play.encounter.seconds || !actual_movement
+        if !turn.own_turn_open
+            || turn.expires <= d.class_play.scene.encounter.seconds
+            || !actual_movement
         {
             return Err(
                 "Record actual movement during the open Scout turn, not just an edited position"
@@ -900,10 +939,15 @@ impl Engine {
             );
         }
         crate::monk_actions::require_action_available(d)?;
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead
             || actor.unconscious
-            || d.class_play.tactics.riding_mount.is_some()
+            || d.class_play.combat.tactics.riding_mount.is_some()
             || turn.plane != crate::monk_actions::actor_plane(&d.class_play, "self")
         {
             return Err(
@@ -925,6 +969,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .combat
             .tactics
             .scout_turn
             .as_mut()
@@ -935,12 +980,13 @@ impl Engine {
     pub fn end_scout_own_turn(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
         state
+            .combat
             .tactics
             .scout_turn
             .as_mut()
             .ok_or("No Scout turn is recorded")?
             .own_turn_open = false;
-        state.tactics.skirmish_strike = None;
+        state.combat.tactics.skirmish_strike = None;
         crate::feature_resolution::finish(state,true,vec!["Scout's own turn closed. Qualifying Skirmish AC can persist until the next turn; Skirmish damage cannot apply to off-turn attacks.".into()])
     }
     /// CAd p.13: negate the qualifying terrain's slowing, damage and impairment.

@@ -6,10 +6,17 @@ pub(super) fn activation_injury_inputs(
     d: &pcgen_engine::CharacterDraft,
     prefix: &str,
 ) {
-    for (index, (id, hit)) in d.class_play.tactics.incoming_weapon_hits.iter().enumerate() {
+    for (index, (id, hit)) in d
+        .class_play
+        .combat
+        .tactics
+        .incoming_weapon_hits
+        .iter()
+        .enumerate()
+    {
         if hit.target != "self"
             || hit.cancelled
-            || hit.resolved_at != Some(d.class_play.encounter.seconds)
+            || hit.resolved_at != Some(d.class_play.scene.encounter.seconds)
             || !hit.resolved_damage.is_some_and(|damage| damage > 0)
         {
             continue;
@@ -53,15 +60,16 @@ pub(super) fn native_activation_injury_inputs(
     d: &pcgen_engine::CharacterDraft,
     prefix: &str,
 ) {
-    for (index, event) in d.class_play.native_damage_events.iter().enumerate() {
+    for (index, event) in d.class_play.combat.native_damage_events.iter().enumerate() {
         if event.target != "self"
-            || event.seconds != d.class_play.encounter.seconds
+            || event.seconds != d.class_play.scene.encounter.seconds
             || event.damage <= 0
         {
             continue;
         }
         if event.source_hit.as_ref().is_some_and(|id| {
             d.class_play
+                .combat
                 .tactics
                 .incoming_weapon_hits
                 .get(id)
@@ -90,12 +98,13 @@ pub(super) fn invocation_dispel_inputs(
     d: &pcgen_engine::CharacterDraft,
     prefix: &str,
 ) {
-    for (key, effect) in &d.class_play.draconic_adaptation_effects {
-        if effect.expires <= d.class_play.encounter.seconds || effect.sharing_rescinded {
+    for (key, effect) in &d.class_play.draconic.draconic_adaptation_effects {
+        if effect.expires <= d.class_play.scene.encounter.seconds || effect.sharing_rescinded {
             continue;
         }
         if let Some(cast) = d
             .class_play
+            .scene
             .cast_effects
             .get(key)
             .filter(|cast| !cast.ended)
@@ -120,9 +129,9 @@ pub(super) fn invocation_dispel_inputs(
             );
         }
     }
-    for (key, burn) in &d.class_play.tactics.brimstone_burns {
-        if burn.expires >= d.class_play.encounter.seconds {
-            if let Some(cast) = d.class_play.cast_effects.get(key) {
+    for (key, burn) in &d.class_play.combat.tactics.brimstone_burns {
+        if burn.expires >= d.class_play.scene.encounter.seconds {
+            if let Some(cast) = d.class_play.scene.cast_effects.get(key) {
                 input(
                     out,
                     &format!(
@@ -150,10 +159,11 @@ pub(super) fn invocation_dispel_inputs(
     ] {
         if let Some(effect) = d
             .class_play
+            .combat
             .tactics
             .warlock_skill_invocations
             .get(name)
-            .filter(|effect| effect.expires > d.class_play.encounter.seconds)
+            .filter(|effect| effect.expires > d.class_play.scene.encounter.seconds)
         {
             input(
                 out,

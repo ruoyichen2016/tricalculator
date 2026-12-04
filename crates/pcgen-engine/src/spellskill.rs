@@ -24,6 +24,7 @@ impl Engine {
         crate::combat::require_attention(d)?;
         let actor = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register the Spellskill user")?;
@@ -33,6 +34,7 @@ impl Engine {
         if crate::mantle_confusion::confused(d, "self")
             && !d
                 .class_play
+                .combat
                 .tactics
                 .confusion_turn
                 .is_some_and(|(_, behavior)| {
@@ -61,6 +63,7 @@ impl Engine {
         }
         let used = d
             .class_play
+            .scene
             .resources
             .daily
             .get("spellskill")
@@ -70,7 +73,13 @@ impl Engine {
             return Err("No Spellskill daily uses remain".into());
         }
         if action != SpellskillActivationAction::ExternallyResolved {
-            let turn = d.class_play.tactics.reactive_actions.as_ref().ok_or(
+            let turn = d
+                .class_play
+                .combat
+                .tactics
+                .reactive_actions
+                .as_ref()
+                .ok_or(
                 "Initialize actual turn tracking before spending the adjudicated action natively",
             )?;
             if action != SpellskillActivationAction::Immediate && !turn.own_turn_open {
@@ -79,6 +88,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         let expires = state
+            .scene
             .encounter
             .seconds
             .checked_add(u64::from(level) * 60)
@@ -115,17 +125,17 @@ impl Engine {
             &mut state,
             "Spellskill activation interrupted the meditative blessing rite",
         );
-        state.resources.daily.insert(
+        state.scene.resources.daily.insert(
             "spellskill".into(),
             used.checked_add(1).ok_or("Spellskill usage overflow")?,
         );
-        state.spellskill = Some(SpellskillEffect {
+        state.martial_stealth.spellskill = Some(SpellskillEffect {
             pair,
             bonus: level / 3,
             expires,
             activation_source: source.trim().into(),
             activation_action: action,
-            started: Some(state.encounter.seconds),
+            started: Some(state.scene.encounter.seconds),
             suppression_changes: Vec::new(),
         });
         crate::feature_resolution::finish(state,true,vec![format!("Spellskill: {:?}, enhancement +{}, expires at encounter second {expires}; daily use {}/{}. Replaces the previous pair without refund. Adjudicated action: {action:?}; source: {source}. A native action choice is charged here; ExternallyResolved records an already resolved action without charging it again. No spell slot or stolen spell is consumed and skill checks do not discharge this duration-based bonus.",pair.skills(),level/3,used+1,level/2)])
@@ -145,9 +155,10 @@ impl Engine {
         }
         let effect = d
             .class_play
+            .martial_stealth
             .spellskill
             .as_ref()
-            .filter(|effect| effect.expires > d.class_play.encounter.seconds)
+            .filter(|effect| effect.expires > d.class_play.scene.encounter.seconds)
             .ok_or("Select an unexpired Spellskill effect")?;
         if effect.suppressed() == suppressed {
             return Err(
@@ -156,8 +167,9 @@ impl Engine {
         }
         let expires = effect.expires;
         let mut state = d.class_play.clone();
-        let seconds = state.encounter.seconds;
+        let seconds = state.scene.encounter.seconds;
         state
+            .martial_stealth
             .spellskill
             .as_mut()
             .ok_or("Spellskill effect unavailable")?

@@ -911,7 +911,7 @@ fn wave12_additive_utterances_sources_and_feat_boundaries() {
         )
         .unwrap();
     assert_eq!(
-        queued.state.tactics.next_weapon_finesse[&rapier].shield_check_penalty,
+        queued.state.combat.tactics.next_weapon_finesse[&rapier].shield_check_penalty,
         2
     );
     let case = MinMaxBuildCase::load("bloodhound-dark-hunter").unwrap();

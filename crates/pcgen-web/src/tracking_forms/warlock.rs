@@ -219,7 +219,7 @@ fn render_sustained_controls(out: &mut String, id: &str, d: &CharacterDraft) {
         out,
         "Spell-like invocations suppressed",
         "suppressed",
-        d.class_play.tactics.warlock_invocations_suppressed,
+        d.class_play.combat.tactics.warlock_invocations_suppressed,
     );
     out.push_str("<button>Record invocation suppression</button></form>");
     begin(
@@ -282,7 +282,7 @@ fn render_sustained_controls(out: &mut String, id: &str, d: &CharacterDraft) {
         );
     }
     out.push_str("<button>Attempt at-will invocation</button></form>");
-    for (name, effect) in &d.class_play.tactics.warlock_skill_invocations {
+    for (name, effect) in &d.class_play.combat.tactics.warlock_skill_invocations {
         out.push_str(&format!(
             "<p>{}: original CL {}, expires at second {}.</p>",
             escape(name),
@@ -391,14 +391,14 @@ fn render_suppression_and_defenses(out: &mut String, id: &str, d: &CharacterDraf
         out,
         "Supernatural features suppressed",
         "suppressed",
-        d.class_play.tactics.warlock_supernatural_suppressed,
+        d.class_play.combat.tactics.warlock_supernatural_suppressed,
     );
     out.push_str("<button>Record Warlock suppression</button></form></details>");
     if d.level_in_class("Warlock") >= 8 {
         out.push_str("<details><summary>Fiendish Resilience</summary>");
         begin(out, id, d.class_play.revision, "warlock_resilience_start");
         out.push_str("<button>Activate daily resilience as a free action</button></form>");
-        if let Some(effect) = &d.class_play.tactics.warlock_resilience {
+        if let Some(effect) = &d.class_play.combat.tactics.warlock_resilience {
             out.push_str(&format!(
                 "<p>Fast healing {}; expires at second {}; last accounted own turn {}.</p>",
                 effect.fast_healing, effect.expires, effect.last_turn

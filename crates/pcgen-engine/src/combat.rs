@@ -45,7 +45,7 @@ pub(crate) fn immune(s: &ClassPlay, target: &str, kind: BodyImmunity) -> bool {
     if kind == BodyImmunity::CriticalHits && target == "self" && crate::spirit_form::active(s) {
         return true;
     }
-    s.actors.get(target).is_some_and(|a| {
+    s.scene.actors.get(target).is_some_and(|a| {
         a.body.immunities().contains(&kind)
             || a.body == TargetBody::Construct
             || matches!(kind, BodyImmunity::CriticalHits)
@@ -55,6 +55,7 @@ pub(crate) fn immune(s: &ClassPlay, target: &str, kind: BodyImmunity) -> bool {
                     || a.creature_type.eq_ignore_ascii_case("construct")
                         && a.body != TargetBody::LivingConstruct)
     }) || s
+        .combat
         .combat_state
         .immunities
         .get(target)
@@ -63,7 +64,11 @@ pub(crate) fn immune(s: &ClassPlay, target: &str, kind: BodyImmunity) -> bool {
 /// Precision damage treats an active Ghost Strike target as corporeal, but
 /// retains independent body/type/registered critical-hit immunity.
 pub(crate) fn precision_damage_immune(state: &ClassPlay, target: &str) -> bool {
-    state.actors.get(target).is_none_or(|actor| !actor.living())
+    state
+        .scene
+        .actors
+        .get(target)
+        .is_none_or(|actor| !actor.living())
         || immune(state, target, BodyImmunity::CriticalHits)
         || immune(state, target, BodyImmunity::PrecisionDamage)
         || !crate::ninja_ghost::strike_active(state)
@@ -90,9 +95,9 @@ pub(crate) fn condition(s: &ClassPlay, target: &str, name: &str) -> bool {
             };
     }
     if matches!(name, "unconscious" | "helpless" | "staggered")
-        && s.nonlethal_wounds.get(target).is_some_and(|wounds| {
+        && s.scene.nonlethal_wounds.get(target).is_some_and(|wounds| {
             wounds.amount > 0
-                && s.health.get(target).is_some_and(|hp| {
+                && s.scene.health.get(target).is_some_and(|hp| {
                     if name == "staggered" {
                         i64::from(wounds.amount) == hp.current
                     } else {
@@ -107,10 +112,11 @@ pub(crate) fn condition(s: &ClassPlay, target: &str, name: &str) -> bool {
         return true;
     }
     if name == "dazed"
-        && s.tactics
+        && s.combat
+            .tactics
             .dazed_until
             .get(target)
-            .is_some_and(|until| *until > s.encounter.seconds)
+            .is_some_and(|until| *until > s.scene.encounter.seconds)
     {
         return true;
     }
@@ -118,10 +124,11 @@ pub(crate) fn condition(s: &ClassPlay, target: &str, name: &str) -> bool {
         return true;
     }
     if name == "stunned"
-        && s.tactics
+        && s.combat
+            .tactics
             .stunned_until
             .get(target)
-            .is_some_and(|until| *until > s.encounter.seconds)
+            .is_some_and(|until| *until > s.scene.encounter.seconds)
     {
         return true;
     }
@@ -129,9 +136,9 @@ pub(crate) fn condition(s: &ClassPlay, target: &str, name: &str) -> bool {
         return true;
     }
     if name == "fascinated"
-        && s.fascinate.as_ref().is_some_and(|p| {
-            p.concentration_until > s.encounter.seconds
-                && p.maximum_until > s.encounter.seconds
+        && s.bard.fascinate.as_ref().is_some_and(|p| {
+            p.concentration_until > s.scene.encounter.seconds
+                && p.maximum_until > s.scene.encounter.seconds
                 && p.targets.iter().any(|id| id == target)
         })
         && crate::bard::fascinate_participants_eligible(s, target)
@@ -139,13 +146,14 @@ pub(crate) fn condition(s: &ClassPlay, target: &str, name: &str) -> bool {
         return true;
     }
 
-    s.encounter
+    s.scene
+        .encounter
         .conditions
         .iter()
         .any(|c| c.target == target && c.name == name)
-        || s.combat_state.effects.values().any(|e| {
+        || s.combat.combat_state.effects.values().any(|e| {
             e.target == target
-                && e.expires > s.encounter.seconds
+                && e.expires > s.scene.encounter.seconds
                 && crate::animal_companion::shared_delivery_active(s, &e.casting)
                 && matches!(
                     (&e.condition, name),
@@ -159,7 +167,7 @@ pub(crate) fn condition(s: &ClassPlay, target: &str, name: &str) -> bool {
                         | (SpellCondition::Shaken, "shaken")
                 )
         })
-        || target == "self" && name == "fatigued" && s.encounter.fatigued
+        || target == "self" && name == "fatigued" && s.scene.encounter.fatigued
 }
 pub(crate) fn blinded(state: &ClassPlay, target: &str) -> bool {
     condition(state, target, "blind") || condition(state, target, "blinded")
@@ -174,7 +182,7 @@ pub(crate) fn require_attention(d: &CharacterDraft) -> Result<(), String> {
 /// stricter gate. Rage does not prohibit every ordinary action or ability check.
 pub(crate) fn require_patient_attention(d: &CharacterDraft) -> Result<(), String> {
     require_attention(d)?;
-    if d.class_play.encounter.rage.is_some() {
+    if d.class_play.scene.encounter.rage.is_some() {
         return Err("Rage prevents this activity requiring patience or concentration".into());
     }
     Ok(())
@@ -184,12 +192,13 @@ pub(crate) fn active_confusion_sources(d: &CharacterDraft, state: &ClassPlay) ->
         return BTreeSet::new();
     }
     state
+        .combat
         .combat_state
         .effects
         .iter()
         .filter(|(_, effect)| {
             effect.target == "self"
-                && effect.expires > state.encounter.seconds
+                && effect.expires > state.scene.encounter.seconds
                 && crate::animal_companion::shared_delivery_active(state, &effect.casting)
                 && matches!(effect.condition, SpellCondition::Confused)
         })
@@ -200,6 +209,7 @@ pub(crate) fn confusion_behavior_current(d: &CharacterDraft) -> bool {
     let active = active_confusion_sources(d, &d.class_play);
     !active.is_empty()
         && d.class_play
+            .combat
             .tactics
             .confusion_turn_sources
             .iter()
@@ -213,17 +223,22 @@ pub(crate) fn note_confusion_attack(
 ) {
     crate::divine_mind::consume_force_attack(state, attacker);
     if attacker != target
-        && state.actors.contains_key(attacker)
-        && state.actors.contains_key(target)
+        && state.scene.actors.contains_key(attacker)
+        && state.scene.actors.contains_key(target)
     {
-        let target_was_ally =
-            target == "self" || state.actors.get(target).is_some_and(|actor| actor.allied);
+        let target_was_ally = target == "self"
+            || state
+                .scene
+                .actors
+                .get(target)
+                .is_some_and(|actor| actor.allied);
         state
+            .psionics
             .justice_attacks
             .push(pcgen_core::magic::JusticeAttackRecord {
                 attacker: attacker.into(),
                 target: target.into(),
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 target_was_ally,
             });
     }
@@ -233,7 +248,7 @@ pub(crate) fn note_confusion_attack(
     if attacker == "self" && target != attacker {
         let sources = active_confusion_sources(d, state);
         if !sources.is_empty() {
-            state.tactics.confusion_last_attack = Some((target.into(), sources));
+            state.combat.tactics.confusion_last_attack = Some((target.into(), sources));
         }
     }
     if target != "self" || attacker == target {
@@ -242,6 +257,7 @@ pub(crate) fn note_confusion_attack(
     let effects = active_confusion_sources(d, state);
     if !effects.is_empty() {
         state
+            .combat
             .tactics
             .confusion_retaliation_pending
             .entry(attacker.into())
@@ -252,11 +268,13 @@ pub(crate) fn note_confusion_attack(
 pub(crate) fn confusion_devoted_to(d: &CharacterDraft, target: &str) -> bool {
     let active = active_confusion_sources(d, &d.class_play);
     d.class_play
+        .combat
         .tactics
         .confusion_retaliation_pending
         .get(target)
         .is_some_and(|sources| sources.iter().any(|source| active.contains(source)))
         || d.class_play
+            .combat
             .tactics
             .confusion_last_attack
             .as_ref()
@@ -265,6 +283,7 @@ pub(crate) fn confusion_devoted_to(d: &CharacterDraft, target: &str) -> bool {
             })
         || confusion_behavior_current(d)
             && d.class_play
+                .combat
                 .tactics
                 .confusion_retaliation_targets
                 .contains(target)
@@ -281,11 +300,17 @@ pub(crate) fn require_confused_opportunity(d: &CharacterDraft, target: &str) -> 
     // Only this attack eligibility context omits confusion; all other action
     // restrictions remain and the authoritative character keeps the condition.
     let mut context = d.clone();
-    context.class_play.combat_state.effects.retain(|_, effect| {
-        !(effect.target == "self" && matches!(effect.condition, SpellCondition::Confused))
-    });
     context
         .class_play
+        .combat
+        .combat_state
+        .effects
+        .retain(|_, effect| {
+            !(effect.target == "self" && matches!(effect.condition, SpellCondition::Confused))
+        });
+    context
+        .class_play
+        .scene
         .encounter
         .conditions
         .retain(|effect| !(effect.target == "self" && effect.name == "confused"));
@@ -296,6 +321,7 @@ pub(crate) fn require_confusion_spell_allowed(d: &CharacterDraft) -> Result<(), 
         return Ok(());
     }
     if d.class_play
+        .combat
         .tactics
         .confusion_turn
         .is_some_and(|(_, behavior)| {
@@ -305,6 +331,7 @@ pub(crate) fn require_confusion_spell_allowed(d: &CharacterDraft) -> Result<(), 
         return Err("Confusion's Attack Caster result requires melee/ranged weapons or closing with the caster, not spellcasting or spell-like activation".into());
     }
     if d.class_play
+        .combat
         .tactics
         .confusion_turn
         .is_some_and(|(_, behavior)| behavior == pcgen_core::combat::ConfusionBehavior::FleeCaster)
@@ -320,6 +347,7 @@ pub(crate) fn require_confusion_nonattack_action(d: &CharacterDraft) -> Result<(
     }
     crate::monk_actions::require_action_available(d)?;
     if d.class_play
+        .combat
         .tactics
         .confusion_turn
         .is_some_and(|(_, behavior)| behavior == pcgen_core::combat::ConfusionBehavior::ActNormally)
@@ -347,16 +375,18 @@ pub(crate) fn confusion_caster(d: &CharacterDraft) -> Result<String, String> {
     }
     let sources = d
         .class_play
+        .combat
         .combat_state
         .effects
         .values()
         .filter(|effect| {
             effect.target == "self"
-                && effect.expires > d.class_play.encounter.seconds
+                && effect.expires > d.class_play.scene.encounter.seconds
                 && matches!(effect.condition, SpellCondition::Confused)
         })
         .map(|effect| {
             d.class_play
+                .scene
                 .cast_effects
                 .get(&effect.casting)
                 .map(|event| event.caster_actor.clone().unwrap_or_else(|| "self".into()))
@@ -386,6 +416,7 @@ pub(crate) fn require_confused_weapon_target(
     }
     let turn = d
         .class_play
+        .combat
         .tactics
         .reactive_actions
         .as_ref()
@@ -393,6 +424,7 @@ pub(crate) fn require_confused_weapon_target(
         .ok_or("Open the actual confused own turn")?;
     let behavior = d
         .class_play
+        .combat
         .tactics
         .confusion_turn
         .filter(|(id, _)| *id == turn.turn)
@@ -411,6 +443,7 @@ pub(crate) fn require_confused_weapon_target(
         ConfusionBehavior::AttackAttackers => {
             if !d
                 .class_play
+                .combat
                 .tactics
                 .confusion_retaliation_targets
                 .contains(target)
@@ -420,12 +453,23 @@ pub(crate) fn require_confused_weapon_target(
             Ok(())
         }
         ConfusionBehavior::AttackNearest => {
-            let origin = d.class_play.actors.get("self").ok_or("Register self")?;
-            let victim = d.class_play.actors.get(target).ok_or("Register target")?;
+            let origin = d
+                .class_play
+                .scene
+                .actors
+                .get("self")
+                .ok_or("Register self")?;
+            let victim = d
+                .class_play
+                .scene
+                .actors
+                .get(target)
+                .ok_or("Register target")?;
             if victim.dead
                 || victim.body == TargetBody::Object
                 || target == "self"
                 || d.class_play
+                    .combat
                     .tactics
                     .encounter_familiars
                     .get(target)
@@ -442,12 +486,14 @@ pub(crate) fn require_confused_weapon_target(
             }
             let nearest = d
                 .class_play
+                .scene
                 .actors
                 .iter()
                 .filter(|(id, actor)| {
                     id.as_str() != "self"
                         && !d
                             .class_play
+                            .combat
                             .tactics
                             .encounter_familiars
                             .get(*id)
@@ -477,7 +523,7 @@ pub(crate) fn blind_melee_missed(
     hit: bool,
     facts: &mut Vec<String>,
 ) -> Result<bool, String> {
-    let queued = state.tactics.next_blind_melee.take();
+    let queued = state.combat.tactics.next_blind_melee.take();
     if !hit {
         return Ok(false);
     }
@@ -501,7 +547,7 @@ pub(crate) fn blind_melee_missed(
     let (expected, at, die, retry) = queued.ok_or(
         "Queue current melee miss-chance percentiles for this target's blindness or Aura of Unluck",
     )?;
-    if expected != target || at != state.encounter.seconds {
+    if expected != target || at != state.scene.encounter.seconds {
         return Err(
             "Blind melee percentiles must match the target and current encounter second".into(),
         );
@@ -529,6 +575,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let weapon = d
             .class_play
+            .combat
             .combat_state
             .weapon
             .as_ref()
@@ -538,6 +585,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .combat
             .tactics
             .weapon_nonlethal_modes
             .insert(weapon.equipment.clone(), nonlethal);
@@ -558,6 +606,7 @@ impl Engine {
         for id in [master, familiar] {
             let actor = d
                 .class_play
+                .scene
                 .actors
                 .get(id)
                 .ok_or("Register both familiar relationship actors")?;
@@ -566,6 +615,7 @@ impl Engine {
             }
         }
         if d.class_play
+            .combat
             .tactics
             .encounter_familiars
             .get(master)
@@ -574,6 +624,7 @@ impl Engine {
             return Err("A familiar relationship cannot form a cycle".into());
         }
         if d.class_play
+            .combat
             .tactics
             .encounter_familiars
             .get(familiar)
@@ -583,6 +634,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .combat
             .tactics
             .encounter_familiars
             .insert(familiar.into(), (master.into(), source.trim().into()));
@@ -595,14 +647,15 @@ impl Engine {
         die: u32,
         retry: Option<u32>,
     ) -> Result<PlayResult, String> {
-        if !d.class_play.actors.contains_key(target)
+        if !d.class_play.scene.actors.contains_key(target)
             || !(1..=100).contains(&die)
             || retry.is_some_and(|n| !(1..=100).contains(&n))
         {
             return Err("Supply a registered target and percentiles from 1 to 100".into());
         }
         let mut state = d.class_play.clone();
-        state.tactics.next_blind_melee = Some((target.into(), state.encounter.seconds, die, retry));
+        state.combat.tactics.next_blind_melee =
+            Some((target.into(), state.scene.encounter.seconds, die, retry));
         crate::feature_resolution::finish(state,true,vec!["Queued current blindness/ward miss-chance rolls for the next native melee weapon or unwilling touch attack; Blind-Fight applies only to eligible visual concealment".into()])
     }
 }
@@ -643,11 +696,13 @@ pub(crate) fn attack_condition_penalty(state: &ClassPlay, target: &str) -> i32 {
         + crate::painful_strike::penalty(state, target)
         + if target == "self" {
             state
+                .combat
                 .tactics
                 .reactive_actions
                 .as_ref()
                 .and_then(|ledger| {
                     state
+                        .martial_stealth
                         .throws_rounds
                         .iter()
                         .rev()
@@ -701,6 +756,7 @@ pub(crate) fn blinded_ac_delta(s: &ClassPlay, target: &str) -> Result<i32, Strin
 }
 pub(crate) fn helpless(state: &ClassPlay, target: &str) -> bool {
     state
+        .scene
         .actors
         .get(target)
         .is_some_and(|actor| actor.unconscious)
@@ -766,9 +822,9 @@ fn modified_score_with_fatigue(
     }
     let mut penalty = 0;
     let mut floor = 0;
-    for e in s.combat_state.effects.values().filter(|e| {
+    for e in s.combat.combat_state.effects.values().filter(|e| {
         e.target == target
-            && e.expires > s.encounter.seconds
+            && e.expires > s.scene.encounter.seconds
             && crate::animal_companion::shared_delivery_active(s, &e.casting)
     }) {
         if let SpellCondition::AbilityPenalty {
@@ -788,12 +844,13 @@ fn modified_score_with_fatigue(
     }
     if key == "STR" {
         let ray_penalty = s
+            .combat
             .combat_state
             .effects
             .values()
             .filter(|effect| {
                 effect.target == target
-                    && effect.expires > s.encounter.seconds
+                    && effect.expires > s.scene.encounter.seconds
                     && crate::animal_companion::shared_delivery_active(s, &effect.casting)
             })
             .filter_map(|effect| {
@@ -810,9 +867,9 @@ fn modified_score_with_fatigue(
         }
     }
     if key == "DEX"
-        && s.combat_state.effects.values().any(|effect| {
+        && s.combat.combat_state.effects.values().any(|effect| {
             effect.target == target
-                && effect.expires > s.encounter.seconds
+                && effect.expires > s.scene.encounter.seconds
                 && crate::animal_companion::shared_delivery_active(s, &effect.casting)
                 && matches!(effect.condition, SpellCondition::HellrimeDexterity)
         })
@@ -832,10 +889,16 @@ pub(crate) fn apply_temporary(
     facts: &mut Vec<String>,
 ) -> Result<(), String> {
     let hp = s
+        .scene
         .health
         .get_mut(target)
         .ok_or("Temporary HP recipient HP unavailable")?;
-    let entries = s.combat_state.temporary.entry(target.into()).or_default();
+    let entries = s
+        .combat
+        .combat_state
+        .temporary
+        .entry(target.into())
+        .or_default();
     let old = entries.get(source).map_or(0, |e| e.remaining);
     if n > old {
         hp.temporary = hp
@@ -871,6 +934,7 @@ pub(crate) fn apply_spell_temporary(
         return Err("Spell temporary HP cannot be negative".into());
     }
     let prior_remaining = s
+        .combat
         .combat_state
         .temporary
         .get(target)
@@ -878,6 +942,7 @@ pub(crate) fn apply_spell_temporary(
         .map_or(0, |pool| pool.remaining);
     apply_temporary(s, target, source, n, expires, facts)?;
     let resulting = s
+        .combat
         .combat_state
         .temporary
         .get(target)
@@ -886,12 +951,13 @@ pub(crate) fn apply_spell_temporary(
         pool: source.into(),
         amount: n,
         expires,
-        seconds: s.encounter.seconds,
+        seconds: s.scene.encounter.seconds,
         prior_remaining,
         resulting_remaining: resulting.map_or(0, |pool| pool.remaining),
         resulting_expires: resulting.map_or(expires, |pool| pool.expires),
     };
-    s.combat_state
+    s.combat
+        .combat_state
         .spell_temporary_grants
         .entry(casting.into())
         .or_default()
@@ -899,7 +965,7 @@ pub(crate) fn apply_spell_temporary(
     Ok(())
 }
 pub(crate) fn consume_temporary(s: &mut ClassPlay, target: &str, mut n: i64) {
-    if let Some(entries) = s.combat_state.temporary.get_mut(target) {
+    if let Some(entries) = s.combat.combat_state.temporary.get_mut(target) {
         let mut keys: Vec<_> = entries
             .iter()
             .map(|(key, e)| (e.expires, key.clone()))
@@ -919,11 +985,11 @@ pub(crate) fn consume_temporary(s: &mut ClassPlay, target: &str, mut n: i64) {
 pub(crate) fn expire(s: &mut ClassPlay, facts: &mut Vec<String>) {
     crate::necromancy::expire_timed_negative_levels(s, facts);
     crate::spellthief_effect::return_expired_effects(s, facts);
-    let now = s.encounter.seconds;
-    for (target, entries) in &mut s.combat_state.temporary {
+    let now = s.scene.encounter.seconds;
+    for (target, entries) in &mut s.combat.combat_state.temporary {
         entries.retain(|name, e| {
             if e.expires <= now {
-                if let Some(h) = s.health.get_mut(target) {
+                if let Some(h) = s.scene.health.get_mut(target) {
                     h.temporary = (h.temporary - e.remaining).max(0);
                 }
                 facts.push(format!("{target}: {name} temporary HP expired"));
@@ -933,41 +999,43 @@ pub(crate) fn expire(s: &mut ClassPlay, facts: &mut Vec<String>) {
             }
         });
     }
-    s.combat_state.effects.retain(|_, e| e.expires > now);
-    s.combat_state.stench.retain(|_, e| e.expires > now);
+    s.combat.combat_state.effects.retain(|_, e| e.expires > now);
+    s.combat.combat_state.stench.retain(|_, e| e.expires > now);
     refresh_stench(s);
 }
 pub(crate) fn refresh_stench(s: &mut ClassPlay) {
     let mut present = BTreeSet::new();
-    for (key, aura) in &s.combat_state.stench {
-        if aura.expires <= s.encounter.seconds {
+    for (key, aura) in &s.combat.combat_state.stench {
+        if aura.expires <= s.scene.encounter.seconds {
             continue;
         }
-        let Some(origin) = s.actors.get(&aura.target).filter(|a| !a.dead) else {
+        let Some(origin) = s.scene.actors.get(&aura.target).filter(|a| !a.dead) else {
             continue;
         };
-        if !s.combat_state.effects.values().any(|e| {
+        if !s.combat.combat_state.effects.values().any(|e| {
             e.casting == aura.casting
                 && e.target == aura.target
-                && e.expires > s.encounter.seconds
+                && e.expires > s.scene.encounter.seconds
                 && matches!(e.condition, SpellCondition::Paralyzed)
         }) {
             continue;
         }
         let caster = s
+            .scene
             .cast_effects
             .get(&aura.casting)
             .and_then(|cast| cast.caster_actor.as_deref())
             .unwrap_or("self");
-        for (target, a) in &s.actors {
+        for (target, a) in &s.scene.actors {
             if target == caster
-                || s.cast_effects
+                || s.scene
+                    .cast_effects
                     .get(&aura.casting)
                     .is_some_and(|cast| cast.sr_results.get(target) == Some(&true))
                 || !a.living()
                 || immune(s, target, BodyImmunity::Poison)
                 || immune(s, target, BodyImmunity::Sickened)
-                || crate::poison_use::neutralized_at(s, target, s.encounter.seconds)
+                || crate::poison_use::neutralized_at(s, target, s.scene.encounter.seconds)
                 || crate::monk_actions::actor_plane(s, target)
                     != crate::monk_actions::actor_plane(s, &aura.target)
                 || crate::targeting::distance(origin, a) > aura.radius_feet
@@ -978,19 +1046,21 @@ pub(crate) fn refresh_stench(s: &mut ClassPlay) {
             present.insert(id);
         }
     }
-    s.combat_state
+    s.combat
+        .combat_state
         .exposures
         .retain(|id, e| e.saved.is_some() || present.contains(id));
     for id in present {
-        if !s.combat_state.exposures.contains_key(&id) {
+        if !s.combat.combat_state.exposures.contains_key(&id) {
             if let Some((key, aura)) = s
+                .combat
                 .combat_state
                 .stench
                 .iter()
                 .find(|(key, _)| id.starts_with(&format!("{key}:")))
             {
                 let target = id[key.len() + 1..].to_string();
-                s.combat_state.exposures.insert(
+                s.combat.combat_state.exposures.insert(
                     id,
                     StenchExposure {
                         aura: key.clone(),
@@ -1003,9 +1073,10 @@ pub(crate) fn refresh_stench(s: &mut ClassPlay) {
             }
         }
     }
-    s.combat_state
+    s.combat
+        .combat_state
         .exposures
-        .retain(|_, e| s.combat_state.stench.contains_key(&e.aura));
+        .retain(|_, e| s.combat.combat_state.stench.contains_key(&e.aura));
 }
 /// Core I class DR is native typed rule data. No equipment, load or alignment
 /// restriction applies to these retained class features.
@@ -1031,7 +1102,7 @@ pub(crate) fn native_class_reductions(d: &CharacterDraft) -> Vec<PhysicalReducti
         });
     }
     let warlock = d.level_in_class("Warlock");
-    if warlock >= 3 && !d.class_play.tactics.warlock_supernatural_suppressed {
+    if warlock >= 3 && !d.class_play.combat.tactics.warlock_supernatural_suppressed {
         rules.push(PhysicalReduction {
             amount: 1 + crate::warlock_skill_invocations::effective_invocation_level(d)
                 .min(20)
@@ -1074,6 +1145,7 @@ impl Engine {
     ) -> Result<Vec<PhysicalReduction>, String> {
         let mut rules = d
             .class_play
+            .combat
             .combat_state
             .reductions
             .get(target)
@@ -1094,6 +1166,7 @@ impl Engine {
             pcgen_core::dragon_aura::DraconicAura::Toughness,
         );
         if d.class_play
+            .companions
             .augment_familiar_sessions
             .keys()
             .any(|casting| crate::augment_familiar::active(&d.class_play, casting, target))
@@ -1136,6 +1209,7 @@ impl Engine {
         let setup = self.validated_melee_weapon_setup(d, setup)?;
         let mut s = d.class_play.clone();
         if let Some(binding) = s
+            .spirit
             .ghost_warrior_weapon
             .as_mut()
             .filter(|binding| binding.equipment != setup.equipment)
@@ -1145,7 +1219,7 @@ impl Engine {
                 "; selected weapon changed: refresh actual holding evidence before reuse",
             );
         }
-        s.combat_state.weapon = Some(setup);
+        s.combat.combat_state.weapon = Some(setup);
         crate::feature_resolution::finish(s,true,vec!["Weapon setup saved; dice, damage type and critical profile come from RAW equipment".into()])
     }
 
@@ -1191,7 +1265,7 @@ impl Engine {
         target: &str,
         rules: Vec<PhysicalReduction>,
     ) -> Result<PlayResult, String> {
-        if !d.class_play.actors.contains_key(target)
+        if !d.class_play.scene.actors.contains_key(target)
             || rules.len() > 100
             || rules
                 .iter()
@@ -1200,7 +1274,10 @@ impl Engine {
             return Err("Invalid DR facts".into());
         }
         let mut s = d.class_play.clone();
-        s.combat_state.reductions.insert(target.into(), rules);
+        s.combat
+            .combat_state
+            .reductions
+            .insert(target.into(), rules);
         crate::feature_resolution::finish(s,true,vec![format!("{target}: physical DR facts saved; alternatives and combined requirements are distinct")])
     }
     /// Reopen immunity-only closures after a native class protection change.
@@ -1211,6 +1288,7 @@ impl Engine {
         state: &mut ClassPlay,
     ) -> Result<(), String> {
         if !state
+            .combat
             .combat_state
             .exposures
             .values()
@@ -1220,7 +1298,7 @@ impl Engine {
         }
         let mut probe = d.clone();
         probe.class_play = state.clone();
-        for exposure in probe.class_play.combat_state.exposures.values_mut() {
+        for exposure in probe.class_play.combat.combat_state.exposures.values_mut() {
             if exposure.target == "self" && exposure.saved.is_none() {
                 exposure.saved = Some(false);
             }
@@ -1233,7 +1311,7 @@ impl Engine {
         )? {
             return Ok(());
         }
-        for exposure in state.combat_state.exposures.values_mut() {
+        for exposure in state.combat.combat_state.exposures.values_mut() {
             if exposure.target == "self" && exposure.class_poison_immune {
                 exposure.class_poison_immune = false;
                 exposure.saved = None;
@@ -1252,6 +1330,7 @@ impl Engine {
         refresh_stench(&mut input.class_play);
         let exposure = input
             .class_play
+            .combat
             .combat_state
             .exposures
             .get(id)
@@ -1260,18 +1339,20 @@ impl Engine {
             .ok_or("No current pending stench exposure")?;
         let aura = input
             .class_play
+            .combat
             .combat_state
             .stench
             .get(&exposure.aura)
             .ok_or("Stench expired")?;
         let casting = aura.casting.clone();
-        for e in input.class_play.combat_state.exposures.values_mut() {
+        for e in input.class_play.combat.combat_state.exposures.values_mut() {
             if e.target == exposure.target && e.saved.is_none() {
                 e.saved = Some(false);
             }
         }
         let cast = input
             .class_play
+            .scene
             .cast_effects
             .get(&casting)
             .ok_or("Original stench casting missing")?;
@@ -1322,6 +1403,7 @@ impl Engine {
         };
         let mut state = d.class_play.clone();
         state
+            .scene
             .cast_effects
             .get_mut(&casting)
             .ok_or("Original casting disappeared")?
@@ -1349,17 +1431,24 @@ impl Engine {
         let mut current = d.clone();
         refresh_stench(&mut current.class_play);
         if d.class_play
+            .combat
             .combat_state
             .exposures
             .get(id)
             .is_some_and(|exposure| exposure.saved.is_none())
-            && !current.class_play.combat_state.exposures.contains_key(id)
+            && !current
+                .class_play
+                .combat
+                .combat_state
+                .exposures
+                .contains_key(id)
         {
             return crate::feature_resolution::finish(current.class_play,false,vec![format!("{id}: pending stench exposure ended before resolution; no save or sickened condition is applied.")]);
         }
         let d = &current;
         let e = d
             .class_play
+            .combat
             .combat_state
             .exposures
             .get(id)
@@ -1369,6 +1458,7 @@ impl Engine {
         }
         let aura = d
             .class_play
+            .combat
             .combat_state
             .stench
             .get(&e.aura)
@@ -1376,26 +1466,34 @@ impl Engine {
         if e.class_poison_immune {
             let origin = d
                 .class_play
+                .scene
                 .actors
                 .get(&aura.target)
                 .ok_or("Stench source missing")?;
             let target = d
                 .class_play
+                .scene
                 .actors
                 .get(&e.target)
                 .ok_or("Exposed actor missing")?;
-            if aura.expires <= d.class_play.encounter.seconds
+            if aura.expires <= d.class_play.scene.encounter.seconds
                 || origin.dead
                 || !target.living()
                 || crate::monk_actions::actor_plane(&d.class_play, &e.target)
                     != crate::monk_actions::actor_plane(&d.class_play, &aura.target)
                 || crate::targeting::distance(origin, target) > aura.radius_feet
-                || !d.class_play.combat_state.effects.values().any(|effect| {
-                    effect.casting == aura.casting
-                        && effect.target == aura.target
-                        && effect.expires > d.class_play.encounter.seconds
-                        && matches!(effect.condition, SpellCondition::Paralyzed)
-                })
+                || !d
+                    .class_play
+                    .combat
+                    .combat_state
+                    .effects
+                    .values()
+                    .any(|effect| {
+                        effect.casting == aura.casting
+                            && effect.target == aura.target
+                            && effect.expires > d.class_play.scene.encounter.seconds
+                            && matches!(effect.condition, SpellCondition::Paralyzed)
+                    })
             {
                 return Err(
                     "Class immunity recheck requires a current active stench exposure".into(),
@@ -1407,7 +1505,7 @@ impl Engine {
         let mut input = d.clone();
         // All pending exposures of this actor must be released in this private
         // query draft; none of those other exposures is committed as resolved.
-        for exposure in input.class_play.combat_state.exposures.values_mut() {
+        for exposure in input.class_play.combat.combat_state.exposures.values_mut() {
             if exposure.target == e.target && exposure.saved.is_none() {
                 exposure.saved = Some(false);
             }
@@ -1419,7 +1517,7 @@ impl Engine {
             pcgen_core::necromancy::DiseaseOrigin::Ordinary,
         )? {
             let mut s = d.class_play.clone();
-            let exposure = s.combat_state.exposures.get_mut(id).unwrap();
+            let exposure = s.combat.combat_state.exposures.get_mut(id).unwrap();
             exposure.saved = Some(true);
             exposure.class_poison_immune = true;
             return crate::feature_resolution::finish(s, true, vec![format!(
@@ -1432,6 +1530,7 @@ impl Engine {
         // lose Spellgrace merely because it resolves through the aura workflow.
         let casting = input
             .class_play
+            .scene
             .cast_effects
             .get(&aura.casting)
             .cloned()
@@ -1476,6 +1575,7 @@ impl Engine {
         if conditional != 0 {
             let defense = input
                 .class_play
+                .scene
                 .defenses
                 .get_mut(&e.target)
                 .ok_or("Stench recipient saving throws unavailable")?;
@@ -1503,18 +1603,20 @@ impl Engine {
         )?;
         let mut s = d.class_play.clone();
         if sr_applies && lowered && !casting.sr_results.contains_key(&e.target) {
-            s.tactics
+            s.combat
+                .tactics
                 .lowered_sr_exposures
                 .insert((aura.casting.clone(), e.target.clone()));
         }
-        s.combat_state.exposures.get_mut(id).unwrap().saved = Some(saved);
-        s.combat_state
+        s.combat.combat_state.exposures.get_mut(id).unwrap().saved = Some(saved);
+        s.combat
+            .combat_state
             .exposures
             .get_mut(id)
             .unwrap()
             .class_poison_immune = false;
         if !saved {
-            s.combat_state.effects.insert(
+            s.combat.combat_state.effects.insert(
                 id.into(),
                 ActiveSpell {
                     casting: aura.casting.clone(),
@@ -1548,6 +1650,7 @@ impl Engine {
     ) -> Result<(ClassPlay, bool, Vec<String>), String> {
         let setup = d
             .class_play
+            .combat
             .combat_state
             .weapon
             .as_ref()
@@ -1619,14 +1722,16 @@ impl Engine {
         let mut fate_context = d.clone();
         let granted_fate = if let Some(declaration) = d
             .class_play
+            .psionics
             .fate_mantle_melee
             .as_ref()
             .filter(|declaration| ranged.is_none() && declaration.target == strike.target)
         {
-            if declaration.seconds != d.class_play.encounter.seconds {
+            if declaration.seconds != d.class_play.scene.encounter.seconds {
                 return Err("Renew or clear the stale Fate granted melee declaration after scene time changes".into());
             }
             if d.class_play
+                .combat
                 .tactics
                 .next_lucky_attack
                 .as_ref()
@@ -1649,7 +1754,7 @@ impl Engine {
                 strike.roll,
                 &declaration.source,
             )?;
-            fate_context.class_play.fate_mantle_melee = None;
+            fate_context.class_play.psionics.fate_mantle_melee = None;
             bonus
         } else {
             0
@@ -1669,6 +1774,7 @@ impl Engine {
             || unarmed && !monk_unarmed;
         let nonlethal_weapon = if natural.is_none() {
             d.class_play
+                .combat
                 .tactics
                 .weapon_nonlethal_modes
                 .get(&setup.equipment)
@@ -1682,7 +1788,11 @@ impl Engine {
         } else {
             0
         };
-        if d.class_play.tactics.confusion_opportunity_target.as_deref()
+        if d.class_play
+            .combat
+            .tactics
+            .confusion_opportunity_target
+            .as_deref()
             == Some(strike.target.as_str())
         {
             require_confused_opportunity(d, &strike.target)?;
@@ -1712,6 +1822,7 @@ impl Engine {
                     .any(|tag| tag.eq_ignore_ascii_case("Unarmed")));
         if crate::monk_actions::stunning_fist_declaration_active(&d.class_play)
             && d.class_play
+                .combat
                 .tactics
                 .stunning_fist
                 .as_ref()
@@ -1739,7 +1850,12 @@ impl Engine {
                 n * sides
             ));
         }
-        let origin = d.class_play.actors.get("self").ok_or("Register self")?;
+        let origin = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if condition(&d.class_play, "self", "fascinated")
             || condition(&d.class_play, "self", "paralyzed")
             || condition(&d.class_play, "self", "panicked")
@@ -1748,6 +1864,7 @@ impl Engine {
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get(&strike.target)
             .ok_or("Unknown weapon target")?;
@@ -1781,7 +1898,7 @@ impl Engine {
         if ranged.is_some()
             && !lurk_delivery
             && crate::rogue_strike::extra_sneak_dice(&d.class_play) > 0
-            && d.class_play.tactics.rogue_sneak_attack.is_some()
+            && d.class_play.combat.tactics.rogue_sneak_attack.is_some()
         {
             return Err("A pending Additional Sneak Attack declaration cannot be reassigned to ranged delivery without its feat/range eligibility. Clear the precision declaration or explicitly end and redeclare the augment before this attack; no attack committed".into());
         }
@@ -1800,6 +1917,7 @@ impl Engine {
         };
         let ac = d
             .class_play
+            .combat
             .tactics
             .actors
             .get(&strike.target)
@@ -1877,6 +1995,7 @@ impl Engine {
         };
         let native_focus_matches = self.favored_soul_weapon_focus_levels().iter().any(|slot| {
             d.class_play
+                .divine
                 .favored_soul_weapon_feats
                 .get(slot)
                 .is_some_and(|record| {
@@ -1930,7 +2049,7 @@ impl Engine {
             .unwrap_or(0)
             .max(courage);
         let smiting = ranged.is_none()
-            && d.class_play.pending_smite_target.as_deref() == Some(strike.target.as_str());
+            && d.class_play.divine.pending_smite_target.as_deref() == Some(strike.target.as_str());
         let paladin_level = d.level_in_class("Paladin");
         let smite_effective = if smiting {
             crate::spellthief::require_supernatural_use(d, "self")?;
@@ -1938,6 +2057,7 @@ impl Engine {
                 return Err("Smite Evil is no longer available".into());
             }
             if d.class_play
+                .scene
                 .resources
                 .daily
                 .get("paladin_smite_evil")
@@ -1948,6 +2068,7 @@ impl Engine {
                 return Err("No Smite Evil uses remain".into());
             }
             *d.class_play
+                .scene
                 .actor_evil
                 .get(&strike.target)
                 .ok_or("Target evil alignment is unknown")?
@@ -2039,10 +2160,11 @@ impl Engine {
                 0
             }
             - d.class_play
+                .combat
                 .tactics
                 .flurry
                 .as_ref()
-                .filter(|round| round.expires > d.class_play.encounter.seconds)
+                .filter(|round| round.expires > d.class_play.scene.encounter.seconds)
                 .map_or(0, |round| round.penalty)
             + crate::bard_greatness::attack_delta(&d.class_play, "self")
             - if proficient { 0 } else { 4 }
@@ -2094,6 +2216,7 @@ impl Engine {
             crate::feature_resolution::consume_feint(&mut state, &strike.target, &mut facts);
         }
         if let Some(sequence) = state
+            .combat
             .tactics
             .weapon_finesse_sequences
             .get_mut(&eq.id)
@@ -2109,16 +2232,16 @@ impl Engine {
                 ));
             }
             if remaining == 0 {
-                state.tactics.weapon_finesse_sequences.remove(&eq.id);
+                state.combat.tactics.weapon_finesse_sequences.remove(&eq.id);
             }
-        } else if let Some(choice) = state.tactics.next_weapon_finesse.remove(&eq.id) {
+        } else if let Some(choice) = state.combat.tactics.next_weapon_finesse.remove(&eq.id) {
             facts.push(format!("Weapon Finesse declaration consumed: attack and confirmation delta {finesse_delta}, actual shield check penalty -{}. Strength-based damage remains unchanged. Source: {}",choice.shield_check_penalty,choice.source));
         }
-        if state.samurai_kiai_bonus.take().is_some() {
+        if state.combat.samurai_kiai_bonus.take().is_some() {
             facts.push(format!("Kiai Smite next attack consumed: +{kiai_bonus} attack and damage; miss also consumes the benefit."));
         }
-        state.tactics.pending_charge_attack = None;
-        let lucky = state.tactics.next_lucky_attack.take();
+        state.combat.tactics.pending_charge_attack = None;
+        let lucky = state.combat.tactics.next_lucky_attack.take();
         let attack_roll = crate::swashbuckler::lucky_attack_roll(
             d,
             &mut state,
@@ -2132,7 +2255,7 @@ impl Engine {
         )?;
         let lurk_extra_sneak = if lurk_delivery && crate::rogue_strike::extra_sneak_dice(&state) > 0
         {
-            state.lurk_extra_sneak.clone()
+            state.psionics.lurk_extra_sneak.clone()
         } else {
             None
         };
@@ -2140,7 +2263,7 @@ impl Engine {
             && actor.body != TargetBody::Object
             && crate::lurk_drain::stygian_active(&state)
         {
-            state.lurk_stygian.clone()
+            state.psionics.lurk_stygian.clone()
         } else {
             None
         };
@@ -2148,7 +2271,7 @@ impl Engine {
             && actor.body != TargetBody::Object
             && crate::lurk_drain::active(&state)
         {
-            state.lurk_power_drain.clone()
+            state.psionics.lurk_power_drain.clone()
         } else {
             None
         };
@@ -2156,7 +2279,7 @@ impl Engine {
             && actor.body != TargetBody::Object
             && crate::rogue_strike::lurk_synaptic_active(&state)
         {
-            state.lurk_synaptic.clone()
+            state.psionics.lurk_synaptic.clone()
         } else {
             None
         };
@@ -2164,7 +2287,7 @@ impl Engine {
             && actor.body != TargetBody::Object
             && crate::rogue_strike::lurk_stunning_active(&state)
         {
-            state.lurk_stunning.clone()
+            state.psionics.lurk_stunning.clone()
         } else {
             None
         };
@@ -2172,7 +2295,7 @@ impl Engine {
             && actor.body != TargetBody::Object
             && crate::rogue_strike::lurk_unfocusing_active(&state)
         {
-            state.lurk_unfocusing.clone()
+            state.psionics.lurk_unfocusing.clone()
         } else {
             None
         };
@@ -2180,25 +2303,25 @@ impl Engine {
             && actor.body != TargetBody::Object
             && crate::rogue_strike::lurk_planar_active(&state)
         {
-            state.lurk_planar_attack.clone()
+            state.psionics.lurk_planar_attack.clone()
         } else {
             None
         };
         let lurk_solid_active = crate::rogue_strike::solid_strike_active(&state);
         let lurk_deceptive = if lurk_delivery {
-            state.lurk_deceptive_strike.clone()
+            state.psionics.lurk_deceptive_strike.clone()
         } else {
             None
         };
         let lurk_sneak_constructs =
             if lurk_delivery && crate::rogue_strike::lurk_sneak_constructs_active(&state) {
-                state.lurk_sneak_constructs.clone()
+                state.psionics.lurk_sneak_constructs.clone()
             } else {
                 None
             };
         let lurk_sneak_undead =
             if lurk_delivery && crate::rogue_strike::lurk_sneak_undead_active(&state) {
-                state.lurk_sneak_undead.clone()
+                state.psionics.lurk_sneak_undead.clone()
             } else {
                 None
             };
@@ -2206,28 +2329,28 @@ impl Engine {
             lurk_delivery && crate::rogue_strike::lurk_ghost_touch_active(&state);
         let lurk_aligned =
             if lurk_delivery && crate::rogue_strike::lurk_aligned_attack_active(&state) {
-                state.lurk_aligned_attack.clone()
+                state.psionics.lurk_aligned_attack.clone()
             } else {
                 None
             };
         let mental_assault = if lurk_delivery && crate::rogue_strike::mental_assault_active(&state)
         {
-            state.lurk_mental_assault.clone()
+            state.psionics.lurk_mental_assault.clone()
         } else {
             None
         };
-        let lurk_solid = state.lurk_solid_strike.take();
+        let lurk_solid = state.psionics.lurk_solid_strike.take();
         crate::object_sunder::note_attack_roll(&mut state);
         if let Some(flank) = if ranged.is_none() {
-            state.tactics.next_melee_flank.take()
+            state.combat.tactics.next_melee_flank.take()
         } else {
             None
         } {
             facts.push(format!("Queued melee flank {} consumed; attack adjustment {flank_delta}, previously included {}. This same adjustment applies to critical confirmation.",flank.target,flank.included_bonus));
         }
-        state.tactics.confusion_opportunity_target = None;
+        state.combat.tactics.confusion_opportunity_target = None;
         if ranged.is_none() {
-            state.tactics.last_other_melee_damage = None;
+            state.combat.tactics.last_other_melee_damage = None;
         }
         facts.extend(event.facts);
         if ranged.is_none() {
@@ -2236,7 +2359,7 @@ impl Engine {
         if actor.body != TargetBody::Object {
             crate::warlock_skill_invocations::break_walk_unseen(&mut state, &mut facts);
         }
-        let queued_skirmish = state.tactics.skirmish_strike.take();
+        let queued_skirmish = state.combat.tactics.skirmish_strike.take();
         let lurk_solid_damage = lurk_solid
             .as_ref()
             .filter(|_| lurk_delivery && lurk_solid_active)
@@ -2245,11 +2368,11 @@ impl Engine {
             facts.push(format!("Solid Strike's next weapon attack consumed its activation: eligible flat damage {lurk_solid_damage}; originally spent {} PP. An ineligible ranged delivery, expired effect or miss grants no damage and no refund.",augment.power_points));
         }
         let incorporeal_percentile = if ranged.is_none() {
-            state.next_incorporeal_melee.take()
+            state.spirit.next_incorporeal_melee.take()
         } else {
             None
         };
-        let mut queued_sudden_strike = state.tactics.sudden_strike.take();
+        let mut queued_sudden_strike = state.combat.tactics.sudden_strike.take();
         if deceptive_denied {
             if let Some(queued) = queued_sudden_strike
                 .as_mut()
@@ -2258,26 +2381,30 @@ impl Engine {
                 queued.denied_dexterity = true;
             }
         }
-        let mut queued_sneak_attack = state.tactics.rogue_sneak_attack.take();
-        let queued_eldritch_erosion = state.eldritch_erosion_attack.take();
-        let queued_hinder = state.hinder_attack.take();
-        let queued_dazzling = state.dazzling_strike_attack.take();
-        let queued_ring = state.ring_the_ear_attack.take();
-        let queued_painful = state.painful_strike_attack.take();
-        let queued_weaken = state.weaken_heart_attack.take();
-        let queued_lacerate = state.lacerate_attack.take();
-        let queued_burning_link = state.burning_link_attack.take();
-        let queued_spell_theft = state.tactics.steal_spell_attack.take();
-        let queued_energy_theft = state.tactics.steal_energy_attack.take();
-        let queued_sr_theft = state.tactics.steal_sr_attack.take();
-        let queued_sla_theft = state.tactics.steal_sla_attack.take();
-        let queued_effect_theft = state.tactics.steal_effect_attack.take();
-        state.cursed_blow_opportunity = None;
-        let queued_hamper_magic = state.hamper_magic_attack.take();
-        let poison_reflex = state.tactics.next_poison_attack_reflex.take();
+        let mut queued_sneak_attack = state.combat.tactics.rogue_sneak_attack.take();
+        let queued_eldritch_erosion = state.martial_stealth.eldritch_erosion_attack.take();
+        let queued_hinder = state.martial_stealth.hinder_attack.take();
+        let queued_dazzling = state.martial_stealth.dazzling_strike_attack.take();
+        let queued_ring = state.martial_stealth.ring_the_ear_attack.take();
+        let queued_painful = state.martial_stealth.painful_strike_attack.take();
+        let queued_weaken = state.martial_stealth.weaken_heart_attack.take();
+        let queued_lacerate = state.martial_stealth.lacerate_attack.take();
+        let queued_burning_link = state.martial_stealth.burning_link_attack.take();
+        let queued_spell_theft = state.combat.tactics.steal_spell_attack.take();
+        let queued_energy_theft = state.combat.tactics.steal_energy_attack.take();
+        let queued_sr_theft = state.combat.tactics.steal_sr_attack.take();
+        let queued_sla_theft = state.combat.tactics.steal_sla_attack.take();
+        let queued_effect_theft = state.combat.tactics.steal_effect_attack.take();
+        state.martial_stealth.cursed_blow_opportunity = None;
+        let queued_hamper_magic = state.martial_stealth.hamper_magic_attack.take();
+        let poison_reflex = state.combat.tactics.next_poison_attack_reflex.take();
         if attack_roll == 1
             && natural.is_none()
-            && state.tactics.weapon_poisons.contains_key(&setup.equipment)
+            && state
+                .combat
+                .tactics
+                .weapon_poisons
+                .contains_key(&setup.equipment)
         {
             let roll = poison_reflex.filter(|roll| (1..=20).contains(roll)).ok_or(
                 "Queue the poisoned natural-1 attack's Reflex d20 before resolving this attack",
@@ -2289,6 +2416,7 @@ impl Engine {
             facts.push(format!("Poisoned natural-1 attack: Reflex {roll} + {bonus} vs DC 15; self-exposure avoided {avoided}. Ninja application safety does not waive this check."));
             if !avoided {
                 let poison = state
+                    .combat
                     .tactics
                     .weapon_poisons
                     .remove(&setup.equipment)
@@ -2303,17 +2431,18 @@ impl Engine {
         }
         crate::bard::break_fascination(&mut state, &strike.target, &mut facts);
         let inquisitor_save = if smiting {
-            state.tactics.devoted_inquisitor_save.take()
+            state.combat.tactics.devoted_inquisitor_save.take()
         } else {
             None
         };
         if smiting {
             *state
+                .scene
                 .resources
                 .daily
                 .entry("paladin_smite_evil".into())
                 .or_default() += 1;
-            state.pending_smite_target = None;
+            state.divine.pending_smite_target = None;
             facts.push(format!(
                 "Smite Evil consumed: attack +{smite_attack}, damage +{smite_damage}"
             ));
@@ -2372,7 +2501,8 @@ impl Engine {
                 } else {
                     incorporeal_percentile
                         .filter(|(target, seconds, _)| {
-                            target == &strike.target && *seconds == d.class_play.encounter.seconds
+                            target == &strike.target
+                                && *seconds == d.class_play.scene.encounter.seconds
                         })
                         .ok_or(
                             "Queue a separate current melee incorporeal damage-ignore percentile",
@@ -2566,6 +2696,7 @@ impl Engine {
                 creature_type: actor.creature_type.clone(),
                 subtypes: d
                     .class_play
+                    .scene
                     .actor_subtypes
                     .get(&strike.target)
                     .cloned()
@@ -2623,10 +2754,10 @@ impl Engine {
         }
         let mut precision_context = d.clone();
         precision_context.class_play = state.clone();
-        precision_context.class_play.lurk_deceptive_strike = lurk_deceptive;
-        precision_context.class_play.lurk_sneak_constructs = lurk_sneak_constructs;
-        precision_context.class_play.lurk_sneak_undead = lurk_sneak_undead;
-        precision_context.class_play.lurk_extra_sneak = lurk_extra_sneak;
+        precision_context.class_play.psionics.lurk_deceptive_strike = lurk_deceptive;
+        precision_context.class_play.psionics.lurk_sneak_constructs = lurk_sneak_constructs;
+        precision_context.class_play.psionics.lurk_sneak_undead = lurk_sneak_undead;
+        precision_context.class_play.psionics.lurk_extra_sneak = lurk_extra_sneak;
         if !crate::psionic_focus::focused(&state) {
             if let Some(queued) = queued_sneak_attack.as_mut() {
                 queued
@@ -2674,7 +2805,11 @@ impl Engine {
         let sneak_attack = if let Some(theft) = queued_spell_theft.as_ref().filter(|theft| {
             theft.target == strike.target
                 && sneak_attack > 0
-                && !d.class_play.tactics.spellthief_supernatural_suppressed
+                && !d
+                    .class_play
+                    .combat
+                    .tactics
+                    .spellthief_supernatural_suppressed
         }) {
             let forgone = queued_sneak_attack
                 .as_ref()
@@ -2695,7 +2830,11 @@ impl Engine {
         let sneak_attack = if let Some(theft) = queued_energy_theft.as_ref().filter(|theft| {
             theft.target == strike.target
                 && qualified_sneak_attack > 0
-                && !d.class_play.tactics.spellthief_supernatural_suppressed
+                && !d
+                    .class_play
+                    .combat
+                    .tactics
+                    .spellthief_supernatural_suppressed
         }) {
             let forgone=queued_sneak_attack.as_ref().and_then(|sneak|sneak.dice.get(sneak_dice_forgone)).copied().ok_or("Each declared theft requires a separate Sneak Attack d6; not enough dice remain")?;
             let mut working = d.clone();
@@ -2712,7 +2851,11 @@ impl Engine {
         let sneak_attack = if let Some(theft) = queued_sr_theft.as_ref().filter(|theft| {
             theft.target == strike.target
                 && qualified_sneak_attack > 0
-                && !d.class_play.tactics.spellthief_supernatural_suppressed
+                && !d
+                    .class_play
+                    .combat
+                    .tactics
+                    .spellthief_supernatural_suppressed
         }) {
             let dice=queued_sneak_attack.as_ref().and_then(|sneak|sneak.dice.get(sneak_dice_forgone..sneak_dice_forgone+3)).ok_or("SR theft needs three separate Sneak Attack dice after other theft substitutions")?;
             let forgone = dice.iter().map(|die| i64::from(*die)).sum::<i64>();
@@ -2730,7 +2873,11 @@ impl Engine {
         let sneak_attack = if let Some(theft) = queued_sla_theft.as_ref().filter(|theft| {
             theft.target == strike.target
                 && qualified_sneak_attack > 0
-                && !d.class_play.tactics.spellthief_supernatural_suppressed
+                && !d
+                    .class_play
+                    .combat
+                    .tactics
+                    .spellthief_supernatural_suppressed
         }) {
             let forgone = queued_sneak_attack
                 .as_ref()
@@ -2751,7 +2898,11 @@ impl Engine {
         let sneak_attack = if let Some(theft) = queued_effect_theft.as_ref().filter(|theft| {
             theft.target == strike.target
                 && qualified_sneak_attack > 0
-                && !d.class_play.tactics.spellthief_supernatural_suppressed
+                && !d
+                    .class_play
+                    .combat
+                    .tactics
+                    .spellthief_supernatural_suppressed
         }) {
             let forgone = queued_sneak_attack
                 .as_ref()
@@ -2784,9 +2935,10 @@ impl Engine {
                 return Err("Hamper Magic replacement is no longer available".into());
             }
             if state
+                .martial_stealth
                 .hampered_magic
                 .get(&strike.target)
-                .is_some_and(|effect| effect.expires > state.encounter.seconds)
+                .is_some_and(|effect| effect.expires > state.scene.encounter.seconds)
             {
                 return Err("Resolve overlapping Hamper Magic externally before applying another native effect".into());
             }
@@ -2816,11 +2968,12 @@ impl Engine {
                 dc,
             );
             let expires = state
+                .scene
                 .encounter
                 .seconds
                 .checked_add(u64::from(level) * 6)
                 .ok_or("Hamper Magic duration overflow")?;
-            state.hampered_magic.insert(
+            state.martial_stealth.hampered_magic.insert(
                 strike.target.clone(),
                 pcgen_core::spelltheft::HamperMagicEffect {
                     caster_level_reduction: level / 3,
@@ -3227,7 +3380,7 @@ impl Engine {
         let planar_damage = if let Some(augment) = lurk_planar {
             let roll=augment.roll.as_ref().ok_or("Record Planar Attack target alignment and actual dice before resolving a qualifying hit")?;
             if roll.target != strike.target
-                || roll.seconds != state.encounter.seconds
+                || roll.seconds != state.scene.encounter.seconds
                 || roll.source.trim().is_empty()
                 || !matches!(roll.alignment.as_str(), "good" | "evil" | "neutral")
             {
@@ -3237,6 +3390,7 @@ impl Engine {
                 );
             }
             if state
+                .scene
                 .actor_evil
                 .get(&strike.target)
                 .is_some_and(|evil| *evil != (roll.alignment == "evil"))
@@ -3350,7 +3504,11 @@ impl Engine {
         }
         if amount > 0 {
             if ranged.is_none() {
-                state.tactics.wounded_in_melee.insert(strike.target.clone());
+                state
+                    .combat
+                    .tactics
+                    .wounded_in_melee
+                    .insert(strike.target.clone());
             }
             if nonlethal_weapon {
                 crate::encounter_health::apply_nonlethal_damage(
@@ -3415,6 +3573,7 @@ impl Engine {
         )?;
         if let Some(augment) = mental_assault {
             if state
+                .scene
                 .actors
                 .get(&strike.target)
                 .is_some_and(|actor| !actor.dead)
@@ -3455,6 +3614,7 @@ impl Engine {
         }
         if let Some(augment) = lurk_synaptic {
             if state
+                .scene
                 .actors
                 .get(&strike.target)
                 .is_some_and(|actor| !actor.dead)
@@ -3463,7 +3623,7 @@ impl Engine {
                     "Prepare current target Will d20 for Synaptic Disconnect before this hit",
                 )?;
                 if save.target != strike.target
-                    || save.seconds != state.encounter.seconds
+                    || save.seconds != state.scene.encounter.seconds
                     || !(1..=20).contains(&save.die)
                     || save.source.trim().is_empty()
                 {
@@ -3502,16 +3662,19 @@ impl Engine {
                 ));
                 if !saved {
                     let ends_on_turn = state
+                        .combat
                         .tactics
                         .reactive_actions
                         .as_ref()
                         .map(|turn| turn.turn.checked_add(1).ok_or("Synaptic turn overflow"))
                         .transpose()?;
                     state
+                        .psionics
                         .synaptic_blocks
                         .push(pcgen_core::class_play::SynapticBlock {
                             target: strike.target.clone(),
                             expires: state
+                                .scene
                                 .encounter
                                 .seconds
                                 .checked_add(6)
@@ -3524,6 +3687,7 @@ impl Engine {
         }
         if let Some(augment) = lurk_stunning {
             if state
+                .scene
                 .actors
                 .get(&strike.target)
                 .is_some_and(|actor| !actor.dead)
@@ -3538,7 +3702,7 @@ impl Engine {
                         "Prepare current target Fortitude d20 for Stunning Attack before this hit",
                     )?;
                     if save.target != strike.target
-                        || save.seconds != state.encounter.seconds
+                        || save.seconds != state.scene.encounter.seconds
                         || !(1..=20).contains(&save.die)
                         || save.source.trim().is_empty()
                     {
@@ -3577,12 +3741,13 @@ impl Engine {
                     facts.push(format!("Stunning Attack Fortitude {} + {bonus} vs DC {dc}: saved {saved}; Dire Stun {dire_stun}, duration {rounds} rounds. Source: {}",save.die,save.source));
                     if !saved {
                         let turn = state
+                            .combat
                             .tactics
                             .reactive_actions
                             .as_ref()
                             .ok_or("Restore actual turns for Stunning Attack duration")?
                             .turn;
-                        state.lurk_stuns.push(pcgen_core::class_play::StunningFistStun {target:strike.target.clone(),applied_turn:turn,ends_on_turn:turn.checked_add(rounds).ok_or("Stun duration overflow")?,started:state.encounter.seconds,ended:None,source:format!("Lurk Stunning Attack, DC {dc}, Dire Stun {dire_stun}, duration {rounds} rounds: {}",augment.source)});
+                        state.psionics.lurk_stuns.push(pcgen_core::class_play::StunningFistStun {target:strike.target.clone(),applied_turn:turn,ends_on_turn:turn.checked_add(rounds).ok_or("Stun duration overflow")?,started:state.scene.encounter.seconds,ended:None,source:format!("Lurk Stunning Attack, DC {dc}, Dire Stun {dire_stun}, duration {rounds} rounds: {}",augment.source)});
                         crate::monk_actions::drop_stunned_objects(
                             &mut state,
                             &strike.target,
@@ -3597,13 +3762,14 @@ impl Engine {
         crate::psionic_focus::refresh(&mut state);
         if let Some(augment) = lurk_unfocusing {
             if state
+                .scene
                 .actors
                 .get(&strike.target)
                 .is_some_and(|actor| !actor.dead)
             {
                 let save=augment.save.ok_or("Record current target focus and Will d20 for Unfocusing Strike before resolving this hit")?;
                 if save.target != strike.target
-                    || save.seconds != state.encounter.seconds
+                    || save.seconds != state.scene.encounter.seconds
                     || !(1..=20).contains(&save.die)
                     || save.source.trim().is_empty()
                 {
@@ -3616,10 +3782,11 @@ impl Engine {
                     crate::psionic_focus::focused(&state)
                 } else {
                     let evidence = state
+                        .psionics
                         .external_psionic_focus
                         .get(&strike.target)
                         .ok_or("Record actual target focus")?;
-                    if evidence.seconds != state.encounter.seconds
+                    if evidence.seconds != state.scene.encounter.seconds
                         || evidence.source.trim().is_empty()
                     {
                         return Err("Refresh actual target focus evidence".into());
@@ -3652,12 +3819,14 @@ impl Engine {
                 );
                 if !saved {
                     if strike.target == "self" {
-                        state.psionic_focus = None;
-                    } else if let Some(evidence) =
-                        state.external_psionic_focus.get_mut(&strike.target)
+                        state.psionics.psionic_focus = None;
+                    } else if let Some(evidence) = state
+                        .psionics
+                        .external_psionic_focus
+                        .get_mut(&strike.target)
                     {
                         evidence.focused = false;
-                        evidence.seconds = state.encounter.seconds;
+                        evidence.seconds = state.scene.encounter.seconds;
                         evidence.source = format!("Unfocusing Strike: {}", augment.source);
                     }
                 }
@@ -3693,16 +3862,17 @@ impl Engine {
             && d.spellthief_substitutions
                 .contains(&pcgen_core::spelltheft::SpellthiefSubstitution::CursedBlow)
         {
-            state.cursed_blow_opportunity = Some(pcgen_core::spelltheft::CursedBlowOpportunity {
-                target: strike.target.clone(),
-                seconds: state.encounter.seconds,
-                sneak_damage: sneak_attack,
-                physical_damage: amount,
-                available_revision: state
-                    .revision
-                    .checked_add(1)
-                    .ok_or("Cursed Blow event revision overflow")?,
-            });
+            state.martial_stealth.cursed_blow_opportunity =
+                Some(pcgen_core::spelltheft::CursedBlowOpportunity {
+                    target: strike.target.clone(),
+                    seconds: state.scene.encounter.seconds,
+                    sneak_damage: sneak_attack,
+                    physical_damage: amount,
+                    available_revision: state
+                        .revision
+                        .checked_add(1)
+                        .ok_or("Cursed Blow event revision overflow")?,
+                });
             facts.push("A native damaging Sneak Attack provides a Cursed Blow follow-up opportunity. No slot has been spent and no curse applied; complete its free-action rider before another committed transition.".into());
         }
         facts.push("Weapon hit; touch-spell resolution is independent of physical DR".into());
@@ -3797,9 +3967,9 @@ mod exhaustion_tests {
     #[test]
     fn exhaustion_replaces_rather_than_stacks_fatigue_score_penalties() {
         let mut state = ClassPlay::default();
-        state.encounter.fatigued = true;
+        state.scene.encounter.fatigued = true;
         assert_eq!(modified_score(&state, "self", "STR", 16), 14);
-        state.encounter.conditions.push(EncounterCondition {
+        state.scene.encounter.conditions.push(EncounterCondition {
             source: "Sleep in armor".into(),
             target: "self".into(),
             name: "exhausted".into(),
@@ -3837,6 +4007,7 @@ impl Engine {
     ) -> Result<crate::class_play::PlayResult, String> {
         let actor = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register self first")?;
@@ -3870,6 +4041,7 @@ impl Engine {
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Register the standing actor")?;
@@ -3898,6 +4070,7 @@ impl Engine {
             crate::reactive_actions::spend_move_action(&mut state)?;
         }
         state
+            .scene
             .encounter
             .conditions
             .retain(|effect| !(effect.target == target && effect.name == "prone"));

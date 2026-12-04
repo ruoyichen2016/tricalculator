@@ -39,15 +39,26 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
             false,
         );
         out.push_str("<button>Register fear ability</button></form>");
-        for (key, source) in d.class_play.fear_save_sources.iter().filter(|(_, source)| {
-            source.expires > d.class_play.encounter.seconds
-                && !source.ambiguous
-                && d.class_play.encounter.conditions.iter().any(|condition| {
-                    condition.target == source.target
-                        && condition.source == source.condition_source
-                        && condition.remaining_seconds != Some(0)
-                })
-        }) {
+        for (key, source) in d
+            .class_play
+            .scene
+            .fear_save_sources
+            .iter()
+            .filter(|(_, source)| {
+                source.expires > d.class_play.scene.encounter.seconds
+                    && !source.ambiguous
+                    && d.class_play
+                        .scene
+                        .encounter
+                        .conditions
+                        .iter()
+                        .any(|condition| {
+                            condition.target == source.target
+                                && condition.source == source.condition_source
+                                && condition.remaining_seconds != Some(0)
+                        })
+            })
+        {
             begin(out, id, d.class_play.revision, "knight_rally_presence");
             out.push_str(&format!("<p>Original presence event {}: {} — Will DC {}, expires {}.</p><input type=hidden name=source_key value=\"{}\">",super::ui::escape(&source.event),super::ui::escape(&source.target),source.dc,source.expires,super::ui::escape(key)));
             input(
@@ -59,8 +70,8 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
             );
             out.push_str("<button>Bind original presence data</button></form>");
         }
-        for (key, effect) in &d.class_play.tactics.rally_effects {
-            if effect.ended || effect.expires <= d.class_play.encounter.seconds {
+        for (key, effect) in &d.class_play.combat.tactics.rally_effects {
+            if effect.ended || effect.expires <= d.class_play.scene.encounter.seconds {
                 continue;
             }
             begin(out, id, d.class_play.revision, "knight_rally_retry");
@@ -114,8 +125,8 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
         );
         input(out, "Additional saving-throw d20", "roll", "", "number");
         out.push_str("<button>Retry native spell save with Bond of Loyalty</button></form>");
-        for (effect_id, effect) in &d.class_play.tactics.loyalty_effects {
-            if effect.ended || effect.expires <= d.class_play.encounter.seconds {
+        for (effect_id, effect) in &d.class_play.combat.tactics.loyalty_effects {
+            if effect.ended || effect.expires <= d.class_play.scene.encounter.seconds {
                 continue;
             }
             out.push_str(&format!(
@@ -199,7 +210,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
     }
     out.push_str("<details><summary>Land speed and Armor Mastery</summary><p>Record carried load separately from worn armor. Special material classifications and racial movement exceptions may be supplied explicitly.</p>");
     begin(out, id, d.class_play.revision, "knight_land_movement");
-    let context = d.class_play.land_movement.as_ref();
+    let context = d.class_play.combat.land_movement.as_ref();
     out.push_str("<label>Carried load<select name=load>");
     for (key, label, kind) in [
         ("light", "Light", pcgen_core::movement::LoadCategory::Light),
@@ -305,6 +316,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
         "Designated opponent ID",
         "opponent",
         d.class_play
+            .combat
             .tactics
             .shield_block_target
             .as_deref()
@@ -428,7 +440,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
             false,
         );
         out.push_str("<p>Each step supplies x, y, threatened and difficult. Costs use actual terrain and the current land-speed profile, including Hinder. This is a move action, not a free five-foot step, run or charge. Use the exact recorded Tumble event ID to apply its half/full-speed budget. Only an explicitly recorded occupied-space Tumble task permits passing through this knight. Failure stops before entry; movement cannot end in that square. Other occupied actors remain separate work. Mixed segments require the original pre-roll plan and explicit tumble true/false on every step.</p><button>Execute actual Knight-opponent land route</button></form></details>");
-        for (event, route) in &d.class_play.knight_land_moves {
+        for (event, route) in &d.class_play.combat.knight_land_moves {
             out.push_str(&format!(
                 "<p>Captured Tumble speed {:?}; pre-Tumble terrain cost {:?}.</p>",
                 route.tumble_speed, route.terrain_cost
@@ -465,7 +477,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
             false,
         );
         out.push_str("<p>Optional for whole-route Tumble; required for mixed walking/Tumble. Planning spends no action or die. Walking out of this knight's threat needs a separately ordered unprotected opportunity and is outside this mixed-route entry.</p><button>Record original pre-roll mixed path</button></form>");
-        for (event, plan) in &d.class_play.knight_path_plans {
+        for (event, plan) in &d.class_play.combat.knight_path_plans {
             out.push_str(&format!("<p>Original plan {}: {} / {}, speed {:?}, task {:?}, planned cost {}/{}. {}</p><pre>{}</pre>",super::ui::escape(event),super::ui::escape(&plan.opponent),super::ui::escape(&plan.turn_id),plan.speed,plan.task,plan.movement_cost_at_declaration,plan.speed_at_declaration,super::ui::escape(&plan.source),super::ui::escape(&serde_json::to_string(&plan.steps).unwrap_or_default())));
         }
         begin(out, id, d.class_play.revision, "knight_vigilant");
@@ -511,7 +523,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
         );
         checked(out,"This actual trained Tumble avoids this knight's AoO; threat, armor/load, speed and movement-action circumstances are resolved","actual_context",false);
         out.push_str("<button>Resolve Tumble against Vigilant Defender</button></form></details>");
-        for (event, check) in &d.class_play.knight_tumble_checks {
+        for (event, check) in &d.class_play.combat.knight_tumble_checks {
             out.push_str(&format!("<p>Tumble {}: opponent {}, turn {}, {} + {} - {} = {} vs base {} + Knight {} = {}; passed {}, speed {:?}, task {:?}. {}</p>",super::ui::escape(event),super::ui::escape(&check.opponent),super::ui::escape(&check.turn_id),check.die,check.modifier,check.speed_penalty,check.total,check.base_dc,check.knight_level,check.dc,check.passed,check.speed,check.task,super::ui::escape(&check.source)));
         }
     }

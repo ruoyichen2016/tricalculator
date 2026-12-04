@@ -139,7 +139,7 @@ fn render_attack_and_diplomacy(out: &mut String, id: &str, d: &CharacterDraft) {
         "<p>Later weapon damage inputs must exclude the separately saved Energy aura packet.</p>",
     );
     out.push_str("<p>On a hit, use the same event ID for reactions and damage. Enter complete damage including its originally included morale; the frozen replacement is applied once before DR.</p><button>Resolve allied weapon attack with current aura morale</button></form>");
-    for (event, record) in &d.class_play.divine_mind_ally_attacks {
+    for (event, record) in &d.class_play.psionics.divine_mind_ally_attacks {
         if let Some((energy, amount)) = record.energy {
             out.push_str(&format!(
                 "<p>{}: frozen Energy aura {:?} +{}, before energy defenses.</p>",
@@ -199,7 +199,7 @@ fn render_attack_and_diplomacy(out: &mut String, id: &str, d: &CharacterDraft) {
         false,
     );
     out.push_str("<button>Spend full-round action on rushed Diplomacy</button></form>");
-    for result in d.class_play.rushed_diplomacy.values() {
+    for result in d.class_play.scene.rushed_diplomacy.values() {
         out.push_str(&format!(
             "<p>{}: Diplomacy {}, {:?} to {:?}. {}</p>",
             escape(&result.event),
@@ -228,10 +228,10 @@ fn render_physical_sense_energy_force_healing(out: &mut String, id: &str, d: &Ch
         false,
     );
     out.push_str("<button>Spend focus for one-round +2 ability bonus</button></form>");
-    for effect in &d.class_play.physical_power_boosts {
+    for effect in &d.class_play.psionics.physical_power_boosts {
         out.push_str(&format!("<p>Physical Power {} +2: {} through {}, before own turn {}; ended {:?}; actual HP contribution {}. {}</p>",effect.ability.key(),effect.started,effect.expires,effect.expires_before_turn,effect.ended,effect.hp_bonus,escape(&effect.source)));
     }
-    if d.class_play.divine_mind_sense.is_none() {
+    if d.class_play.psionics.divine_mind_sense.is_none() {
         begin(out, id, d.class_play.revision, "divine_mind_sense");
         out.push_str("<label>Light and Darkness acquisition choice<select name=sense_choice><option value=low_light_vision>Low-light vision</option><option value=darkvision>Darkvision 60 feet</option><option value=double_low_light_vision>Double existing low-light vision (requires both senses)</option><option value=extend_darkvision>Extend existing darkvision 30 feet (requires both senses)</option></select></label>");
         input(
@@ -243,9 +243,9 @@ fn render_physical_sense_energy_force_healing(out: &mut String, id: &str, d: &Ch
         );
         out.push_str("<button>Record mantle sense choice</button></form>");
     }
-    if let Some(record) = &d.class_play.divine_mind_sense {
+    if let Some(record) = &d.class_play.psionics.divine_mind_sense {
         out.push_str(&format!("<p>Light and Darkness {:?}, selected at character level {}; baseline low-light multiplier {}, darkvision {} feet. {}</p>",record.choice,record.character_level,record.low_light_multiplier,record.darkvision_feet,escape(&record.source)));
-        if let Some(acquisition) = &d.class_play.divine_mind_sense_acquisition {
+        if let Some(acquisition) = &d.class_play.psionics.divine_mind_sense_acquisition {
             out.push_str(&format!("<p>Original Divine Mind mantle slot {}, patron {}, acquired at character level {}. {}</p>",acquisition.slot,escape(&acquisition.mantle.deity),acquisition.mantle.character_level,escape(&acquisition.mantle.source)));
         } else {
             out.push_str("<p>Legacy sense choice: original mantle acquisition provenance was not captured. No source has been reconstructed.</p>");
@@ -305,7 +305,7 @@ fn render_physical_sense_energy_force_healing(out: &mut String, id: &str, d: &Ch
         false,
     );
     out.push_str("<button>Spend focus and standard action for resistance</button></form>");
-    for effect in &d.class_play.energy_mantle_resistance {
+    for effect in &d.class_play.psionics.energy_mantle_resistance {
         out.push_str(&format!(
             "<p>Energy mantle {:?} resistance {}: {} through {}. {}</p>",
             effect.energy,
@@ -324,7 +324,7 @@ fn render_physical_sense_energy_force_healing(out: &mut String, id: &str, d: &Ch
         false,
     );
     out.push_str("<button>Spend move action and focus for Force aura</button></form>");
-    for grant in &d.class_play.divine_mind_force_grants {
+    for grant in &d.class_play.psionics.divine_mind_force_grants {
         out.push_str(&format!(
             "<p>Force grant at second {}, emitter turn {}. {}</p>",
             grant.seconds,
@@ -364,7 +364,7 @@ fn render_physical_sense_energy_force_healing(out: &mut String, id: &str, d: &Ch
     );
     checked(out,"Eligibility and exposure remained continuous; no intervening injury, healing or change needs earlier event resolution","actual_continuous",false);
     out.push_str("<button>Resolve elapsed aura healing</button></form>");
-    for record in &d.class_play.divine_mind_aura_healing {
+    for record in &d.class_play.psionics.divine_mind_aura_healing {
         out.push_str(&format!(
             "<p>{:?}: {} settled {} through {}, {} one-point intervals. {}</p>",
             record.aura,
@@ -431,7 +431,7 @@ fn render_perception_and_time_mantle(out: &mut String, id: &str, d: &CharacterDr
         false,
     );
     out.push_str("<button>Resolve allied perception check</button></form>");
-    for (event, result) in &d.class_play.divine_mind_perception_checks {
+    for (event, result) in &d.class_play.psionics.divine_mind_perception_checks {
         out.push_str(&format!(
             "<p>{}: {} {:?}, total {}, DC {:?}, passed {:?}; ordinary sensory failure {}. {}</p>",
             escape(event),
@@ -488,7 +488,7 @@ fn render_perception_and_time_mantle(out: &mut String, id: &str, d: &CharacterDr
         false,
     );
     out.push_str("<p>Requires native focus, a tracked immediate action, the unused daily ability, living self and no temporary HP at impact. Resolve the bound hit's original defenses and damage before advancing time.</p><button>Delay this weapon damage using Time mantle</button></form>");
-    for (hit, record) in &d.class_play.time_mantle_damage {
+    for (hit, record) in &d.class_play.psionics.time_mantle_damage {
         if let Some(declaration) = &record.deferred_survival {
             out.push_str(&format!("<p>Original survival declaration deferred with hit {} from second {}. Source {}. Original order {:?}; renew intact-body evidence and settlement ordering at the deadline. No survival use has been spent by deferring this choice.</p>",escape(hit),declaration.seconds,escape(&declaration.source),declaration.challenge_order));
         }
@@ -521,7 +521,7 @@ fn render_perception_and_time_mantle(out: &mut String, id: &str, d: &CharacterDr
             }
             if settlement.status == pcgen_core::magic::TimeKnightSettlementStatus::ChangedContext
                 && settlement.resolution.is_none()
-                && settlement.seconds == d.class_play.encounter.seconds
+                && settlement.seconds == d.class_play.scene.encounter.seconds
             {
                 begin(out, id, d.class_play.revision, "time_knight_reconcile");
                 input(out, "Delayed hit ID", "hit", hit, "text");
@@ -549,7 +549,9 @@ fn render_perception_and_time_mantle(out: &mut String, id: &str, d: &CharacterDr
             }
         }
         if record.damage.is_some() && record.resolved.is_none() {
-            if d.level_in_class("Knight") >= 20 && record.due == d.class_play.encounter.seconds {
+            if d.level_in_class("Knight") >= 20
+                && record.due == d.class_play.scene.encounter.seconds
+            {
                 begin(out, id, d.class_play.revision, "loyal_death_time");
                 input(out, "Original delayed hit", "hit", hit, "text");
                 input(
@@ -682,7 +684,7 @@ fn render_knowledge_and_physical_checks(out: &mut String, id: &str, d: &Characte
     crate::fate_granted_forms::knowledge_choice(out);
     checked(out,"Question identity, DC, actual ally ranks/modifiers and ordinary check circumstances are confirmed","actual_context",false);
     out.push_str("<p>Untrained checks cannot attempt DC above 10 unless self retains the focused Knowledge mantle training grant. Spending focus removes that training benefit; the +5 does not grant ranks. The aura alone does not grant training. A recorded question cannot be retried by the same creature in the same field; use stable actual question identities.</p><button>Resolve Knowledge question</button></form>");
-    for result in d.class_play.divine_mind_knowledge_checks.values() {
+    for result in d.class_play.psionics.divine_mind_knowledge_checks.values() {
         out.push_str(&format!(
             "<p>{}: {} {}, total {} vs DC {}, passed {}. {}</p>",
             escape(&result.question),
@@ -834,7 +836,7 @@ fn render_mindlink_death_planar(out: &mut String, id: &str, d: &CharacterDraft) 
         false,
     );
     out.push_str("<button>Record in-game mindlink exchange</button></form>");
-    for (event, exchange) in &d.class_play.aura_mindlink_exchanges {
+    for (event, exchange) in &d.class_play.psionics.aura_mindlink_exchanges {
         out.push_str(&format!(
             "<p>{}: {} to {} at {}: {}. {}</p>",
             escape(event),
@@ -861,7 +863,7 @@ fn render_mindlink_death_planar(out: &mut String, id: &str, d: &CharacterDraft) 
         false,
     );
     out.push_str("<button>Observe creature state through Death aura</button></form>");
-    for (event, result) in &d.class_play.death_aura_observations {
+    for (event, result) in &d.class_play.psionics.death_aura_observations {
         out.push_str(&format!(
             "<p>{}: {} observes {} at {}: {}. {}</p>",
             escape(event),
@@ -883,7 +885,7 @@ fn render_mindlink_death_planar(out: &mut String, id: &str, d: &CharacterDraft) 
         false,
     );
     out.push_str("<button>Pinpoint outsider or extraplanar creature</button></form>");
-    for (event, result) in &d.class_play.planar_aura_locations {
+    for (event, result) in &d.class_play.psionics.planar_aura_locations {
         out.push_str(&format!(
             "<p>{}: {} at ({}, {}) at second {}. {}</p>",
             escape(event),

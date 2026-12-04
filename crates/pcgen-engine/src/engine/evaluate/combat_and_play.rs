@@ -300,6 +300,7 @@ impl Engine {
             self.spellcasting(draft, class_levels, stat_mods, diagnostics);
         for loss in draft
             .class_play
+            .divine
             .necromancy
             .negative_levels
             .iter()
@@ -313,13 +314,14 @@ impl Engine {
         }
         for loss in draft
             .class_play
+            .divine
             .necromancy
             .timed_negative_levels
             .iter()
             .filter(|loss| {
                 loss.target == "self"
                     && loss.slot_loss_after_refresh
-                    && loss.expires > draft.class_play.encounter.seconds
+                    && loss.expires > draft.class_play.scene.encounter.seconds
             })
         {
             if let Some(key) = &loss.lost_slot {
@@ -653,9 +655,17 @@ pub(super) fn compute_attack_and_insight_bonuses(
             vec![]
         }
     }));
-    if let Some(c) = draft.class_play.tactics.fighting.as_ref().filter(|c| {
-        crate::knight_defense::lawful(draft) && c.expires > draft.class_play.encounter.seconds
-    }) {
+    if let Some(c) = draft
+        .class_play
+        .combat
+        .tactics
+        .fighting
+        .as_ref()
+        .filter(|c| {
+            crate::knight_defense::lawful(draft)
+                && c.expires > draft.class_play.scene.encounter.seconds
+        })
+    {
         attack_bonuses.insert(format!("TARGET.{}.TOHIT.MORALE", c.target), c.bonus);
         attack_bonuses.insert(format!("TARGET.{}.DAMAGE.MORALE", c.target), c.bonus);
     }

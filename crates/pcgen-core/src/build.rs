@@ -463,7 +463,11 @@ impl CharacterDraft {
                 Acquisition::WizardLevelBook { record } => {
                     if record.class_level < 2
                         || !wizard_book_levels.insert(record.class_level)
-                        || self.class_play.wizard_level_books.get(&record.class_level)
+                        || self
+                            .class_play
+                            .arcane
+                            .wizard_level_books
+                            .get(&record.class_level)
                             != Some(record)
                         || record.spells.len() != 2
                         || record.highest_castable > 9
@@ -500,8 +504,8 @@ impl CharacterDraft {
                     d.spells.extend(record.spells.clone());
                 }
                 Acquisition::WizardSpecialization { record } => {
-                    if self.class_play.wizard_specialization.as_ref() != Some(record)
-                        || d.class_play.wizard_specialization.is_some()
+                    if self.class_play.arcane.wizard_specialization.as_ref() != Some(record)
+                        || d.class_play.arcane.wizard_specialization.is_some()
                         || d.spells
                             .iter()
                             .any(|spell| spell.class_id.as_deref() == Some("Wizard"))
@@ -515,10 +519,10 @@ impl CharacterDraft {
                     {
                         return Err("Wizard school choice must precede its original book grant in the actual Wizard-1 frame".into());
                     }
-                    d.class_play.wizard_specialization = Some(record.clone());
+                    d.class_play.arcane.wizard_specialization = Some(record.clone());
                 }
                 Acquisition::WizardInitialBook { record } => {
-                    if self.class_play.wizard_initial_book.as_ref() != Some(record)
+                    if self.class_play.arcane.wizard_initial_book.as_ref() != Some(record)
                         || record.intelligence < 11
                         || record.source.trim().is_empty()
                         || !d.advancement.iter().any(|frame| {
@@ -570,6 +574,7 @@ impl CharacterDraft {
                     if !core_spell_events.insert(*index)
                         || self
                             .class_play
+                            .arcane
                             .core_spontaneous_acquisitions
                             .get(*index as usize)
                             != Some(record)

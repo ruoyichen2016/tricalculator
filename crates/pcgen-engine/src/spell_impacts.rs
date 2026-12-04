@@ -24,15 +24,15 @@ fn effect(
         SpellCondition::Panicked => crate::fear::prepare_spell_fear(s, cast, target, "panicked"),
         _ => {}
     }
-    let key = format!("{casting}:{target}:{}", s.combat_state.effects.len());
-    s.combat_state.effects.insert(
+    let key = format!("{casting}:{target}:{}", s.combat.combat_state.effects.len());
+    s.combat.combat_state.effects.insert(
         key,
         ActiveSpell {
             casting: casting.into(),
             name: cast.spell.clone(),
             target: target.into(),
             caster_level: cast.caster_level,
-            expires: s.encounter.seconds + seconds * u64::from(cast.duration_multiplier),
+            expires: s.scene.encounter.seconds + seconds * u64::from(cast.duration_multiplier),
             condition,
         },
     );
@@ -46,7 +46,8 @@ pub(crate) fn score_damage(
 ) -> Result<(), String> {
     let current = crate::necromancy::score(s, target, key)?;
     let n = amount.min(current as u32);
-    *s.necromancy
+    *s.divine
+        .necromancy
         .actors
         .get_mut(target)
         .ok_or("Record ability scores before ability damage")?
@@ -54,7 +55,7 @@ pub(crate) fn score_damage(
         .entry(key.into())
         .or_default() += n;
     if current == n as i32 {
-        s.encounter.conditions.push(EncounterCondition {
+        s.scene.encounter.conditions.push(EncounterCondition {
             source: "Ability Score Loss".into(),
             target: target.into(),
             name: "helpless".into(),
@@ -116,6 +117,7 @@ impl Engine {
                     .and_then(|seconds| seconds.checked_mul(u64::from(cast.duration_multiplier)))
                     .ok_or("Augment Familiar tail overflow")?;
                 let concentration_until = s
+                    .scene
                     .encounter
                     .seconds
                     .checked_add(6)
@@ -124,7 +126,7 @@ impl Engine {
                     .checked_add(tail_seconds)
                     .ok_or("Augment Familiar duration overflow")?;
                 crate::augment_familiar::end_self_concentration(s);
-                s.augment_familiar_sessions.insert(
+                s.companions.augment_familiar_sessions.insert(
                     casting.into(),
                     pcgen_core::hexblade::AugmentFamiliarSession {
                         guide_source: None,
@@ -138,7 +140,7 @@ impl Engine {
                         grapple_maintenance: Vec::new(),
                     },
                 );
-                s.combat_state.effects.insert(
+                s.combat.combat_state.effects.insert(
                     format!("{casting}:augment_familiar:{target}"),
                     ActiveSpell {
                         casting: casting.into(),
@@ -157,11 +159,12 @@ impl Engine {
                     .checked_mul(u64::from(cast.duration_multiplier))
                     .ok_or("Phantom Threat duration overflow")?;
                 let expires = s
+                    .scene
                     .encounter
                     .seconds
                     .checked_add(duration)
                     .ok_or("Phantom Threat expiry overflow")?;
-                s.combat_state.effects.insert(
+                s.combat.combat_state.effects.insert(
                     format!("{casting}:phantom_threat:{target}"),
                     ActiveSpell {
                         casting: casting.into(),
@@ -181,7 +184,7 @@ impl Engine {
                 {
                     facts.push(format!("{target}: Flare has no effect on a sightless, currently blinded or already dazzled recipient. Source: {source}"));
                 } else {
-                    s.encounter.conditions.push(EncounterCondition {
+                    s.scene.encounter.conditions.push(EncounterCondition {
                         aura_radius_feet: None,
                         source: format!("Flare {casting}: {source}"),
                         target: target.clone(),
@@ -193,11 +196,15 @@ impl Engine {
             }
             TouchImpact::RemoveCurse => {
                 let before = s
+                    .martial_stealth
                     .cursed_blow_effects
                     .iter()
-                    .filter(|curse| curse.target == *target && curse.expires > s.encounter.seconds)
+                    .filter(|curse| {
+                        curse.target == *target && curse.expires > s.scene.encounter.seconds
+                    })
                     .count();
-                s.cursed_blow_effects
+                s.martial_stealth
+                    .cursed_blow_effects
                     .retain(|curse| curse.target != *target);
                 let hexblade = crate::hexblade::remove_curses(
                     s,
@@ -231,11 +238,12 @@ impl Engine {
                         .ok_or("Shield duration overflow")?
                 };
                 let expires = s
+                    .scene
                     .encounter
                     .seconds
                     .checked_add(seconds)
                     .ok_or("Shield duration overflow")?;
-                s.combat_state.effects.insert(
+                s.combat.combat_state.effects.insert(
                     format!("{casting}:shield:{target}"),
                     ActiveSpell {
                         casting: casting.into(),
@@ -272,20 +280,21 @@ impl Engine {
                     (false, true) => rolled + rolled / 2,
                     (false, false) => rolled,
                 };
-                if s.actors[target].body == TargetBody::Undead {
+                if s.scene.actors[target].body == TargetBody::Undead {
                     crate::combat::apply_spell_temporary(
                         s,
                         casting,
                         target,
                         "Enervation",
                         5 * i64::from(count),
-                        s.encounter
+                        s.scene
+                            .encounter
                             .seconds
                             .checked_add(3600)
                             .ok_or("Enervation duration overflow")?,
                         facts,
                     )?;
-                } else if s.actors[target].living()
+                } else if s.scene.actors[target].living()
                     && !crate::combat::immune(s, target, BodyImmunity::EnergyDrain)
                 {
                     let seconds = u64::from(cast.caster_level.clamp(1, 15) as u32) * 3600;
@@ -337,6 +346,7 @@ impl Engine {
                     EffectOrigin::SpellLike { actor_id, .. } => actor_id.as_str(),
                 });
                 let expires = s
+                    .scene
                     .encounter
                     .seconds
                     .checked_add(u64::from(*temporary_seconds))
@@ -352,7 +362,7 @@ impl Engine {
                 )?;
             }
             TouchImpact::Chill { strength_damage } => {
-                if s.actors[target].body == TargetBody::Undead {
+                if s.scene.actors[target].body == TargetBody::Undead {
                     if saved == Some(false) {
                         let seconds = u64::from(die(4)? + cast.caster_level.max(0) as u32) * 6;
                         effect(s, cast, casting, target, SpellCondition::Panicked, seconds);
@@ -362,7 +372,7 @@ impl Engine {
                         ));
                     }
                 } else if saved == Some(false)
-                    && !s.actors[target].dead
+                    && !s.scene.actors[target].dead
                     && !crate::combat::immune(s, target, BodyImmunity::PhysicalAbilityDamage)
                 {
                     score_damage(s, target, "STR", *strength_damage, facts)?;
@@ -423,14 +433,14 @@ impl Engine {
                     crate::necromancy::score(s, target, "STR")?;
                     let seconds = u64::from(die(6)? + 2) * 6;
                     effect(s, cast, casting, target, SpellCondition::Paralyzed, seconds);
-                    s.combat_state.stench.insert(
+                    s.combat.combat_state.stench.insert(
                         format!("{casting}:{target}"),
                         StenchAura {
                             casting: casting.into(),
                             target: target.clone(),
                             caster_level: cast.caster_level,
                             dc: cast.save_dc,
-                            expires: s.encounter.seconds
+                            expires: s.scene.encounter.seconds
                                 + seconds * u64::from(cast.duration_multiplier),
                             radius_feet: *radius_feet,
                         },
@@ -447,10 +457,11 @@ impl Engine {
                     "greater dispel magic" | "dispel magic, greater" | "dispel magic (greater)"
                 );
                 let mut candidates: Vec<_> = s
+                    .combat
                     .combat_state
                     .effects
                     .values()
-                    .filter(|e| e.target == *target && e.expires > s.encounter.seconds)
+                    .filter(|e| e.target == *target && e.expires > s.scene.encounter.seconds)
                     .map(|e| (e.caster_level, e.casting.clone()))
                     .collect();
                 candidates.extend(crate::warlock_skill_invocations::dispel_candidates(
@@ -462,7 +473,7 @@ impl Engine {
                 candidates.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
                 candidates.dedup();
                 for (cl, id) in candidates {
-                    if let Some(source) = s.cast_effects.get(&id) {
+                    if let Some(source) = s.scene.cast_effects.get(&id) {
                         let instantaneous = self
                             .pack()
                             .spells
@@ -510,6 +521,7 @@ impl Engine {
                     };
                     let dispeller = caster(cast);
                     let own = s
+                        .scene
                         .cast_effects
                         .get(&id)
                         .is_some_and(|source| caster(source) == dispeller)
@@ -518,7 +530,10 @@ impl Engine {
                         || dispeller == "self"
                             && target == "self"
                             && id.strip_prefix("warlock-invocation:").is_some_and(|name| {
-                                s.tactics.warlock_skill_invocations.contains_key(name)
+                                s.combat
+                                    .tactics
+                                    .warlock_skill_invocations
+                                    .contains_key(name)
                             });
                     let dispelled = if own {
                         facts.push(format!("{id}: automatically dispelled by its original caster; no check die or caster-level cap applies"));
@@ -561,7 +576,7 @@ impl Engine {
                     return Ok(());
                 }
                 let (x, y) = r.destination.ok_or("Choose a visible destination square")?;
-                let old = s.actors.get(target).ok_or("Unknown target")?.clone();
+                let old = s.scene.actors.get(target).ok_or("Unknown target")?.clone();
                 let mut destination = old.clone();
                 destination.x = x;
                 destination.y = y;
@@ -582,7 +597,7 @@ impl Engine {
                 ) {
                     return Err("Destination line of sight is not established in the scene".into());
                 }
-                if s.actors.iter().any(|(id, a)| {
+                if s.scene.actors.iter().any(|(id, a)| {
                     id != target
                         && !a.dead
                         && (i64::from(x) < i64::from(a.x) + i64::from(a.space)
@@ -592,7 +607,7 @@ impl Engine {
                 }) {
                     return Err("Teleport destination is occupied".into());
                 }
-                s.actors.insert(target.clone(), destination);
+                s.scene.actors.insert(target.clone(), destination);
                 crate::feature_resolution::refresh_aura_conditions(s);
                 crate::combat::refresh_stench(s);
                 facts.push(format!("{target}: teleported to ({x}, {y})"));

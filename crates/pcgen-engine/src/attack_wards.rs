@@ -11,14 +11,18 @@ pub(crate) fn active(d: &CharacterDraft, target: &str, kind: AttackWardKind) -> 
             AttackWardKind::AuraOfUnluck => crate::hexblade::unluck_active(d),
         };
     }
-    let now = d.class_play.encounter.seconds;
-    d.class_play.external_attack_wards.iter().any(|ward| {
-        ward.target == target
-            && ward.kind == kind
-            && ward.ended.is_none()
-            && ward.started <= now
-            && ward.expires > now
-    })
+    let now = d.class_play.scene.encounter.seconds;
+    d.class_play
+        .combat
+        .external_attack_wards
+        .iter()
+        .any(|ward| {
+            ward.target == target
+                && ward.kind == kind
+                && ward.ended.is_none()
+                && ward.started <= now
+                && ward.expires > now
+        })
 }
 pub(crate) fn miss_chance(d: &CharacterDraft, target: &str, ranged: bool) -> u32 {
     if active(d, target, AttackWardKind::AuraOfUnluck)
@@ -40,8 +44,9 @@ pub(crate) fn source_ids(d: &CharacterDraft, target: &str, ranged: bool) -> Vec<
         }
         return sources;
     }
-    let now = d.class_play.encounter.seconds;
+    let now = d.class_play.scene.encounter.seconds;
     d.class_play
+        .combat
         .external_attack_wards
         .iter()
         .filter(|ward| {
@@ -67,6 +72,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let actor = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Register the external ward recipient")?;
@@ -80,6 +86,7 @@ impl Engine {
             || source.len() > 4000
             || !(1..=31536000).contains(&remaining_seconds)
             || d.class_play
+                .combat
                 .external_attack_wards
                 .iter()
                 .any(|ward| ward.id == id)
@@ -87,11 +94,11 @@ impl Engine {
             return Err("Record a unique actual external Entropic Shield/Aura of Unluck effect, remaining duration and original source; self uses its native ability lifecycle".into());
         }
         let mut state = d.class_play.clone();
-        let started = state.encounter.seconds;
+        let started = state.scene.encounter.seconds;
         let expires = started
             .checked_add(remaining_seconds)
             .ok_or("Ward expiration overflow")?;
-        state.external_attack_wards.push(ExternalAttackWard {
+        state.combat.external_attack_wards.push(ExternalAttackWard {
             id: id.into(),
             target: target.into(),
             kind,
@@ -112,8 +119,9 @@ impl Engine {
             return Err("Record the actual ward-ending source or suppression event".into());
         }
         let mut state = d.class_play.clone();
-        let now = state.encounter.seconds;
+        let now = state.scene.encounter.seconds;
         let ward = state
+            .combat
             .external_attack_wards
             .iter_mut()
             .find(|ward| ward.id == id && ward.ended.is_none())

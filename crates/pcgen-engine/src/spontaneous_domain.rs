@@ -48,6 +48,7 @@ impl Engine {
         }
         let choice = d
             .class_play
+            .divine
             .spontaneous_domain_casting
             .as_ref()
             .ok_or("Select Spontaneous Domain Casting first")?;
@@ -123,14 +124,16 @@ impl Engine {
             .ok_or("Select the actual prepared spell")?;
         let key = format!("cleric|{}", definition.name.to_ascii_lowercase());
         let mut state = d.class_play.clone();
-        let now = state.encounter.seconds;
+        let now = state.scene.encounter.seconds;
         let aggregate = state
+            .scene
             .resources
             .prepared_spent
             .get(&key)
             .copied()
             .unwrap_or(0);
         let record = state
+            .divine
             .cleric_preparation_kinds
             .get_mut(&key)
             .ok_or("Record current preparation origins before spending")?;
@@ -154,6 +157,7 @@ impl Engine {
         let newly_classified_domain = domain - record.domain_spent;
         if newly_classified_domain > 0 {
             let domain_slots = state
+                .divine
                 .cleric_domain_slots_spent
                 .entry(record.level)
                 .or_default();
@@ -207,12 +211,14 @@ impl Engine {
         let key = format!("cleric|{}", spell.name.to_ascii_lowercase());
         let record = d
             .class_play
+            .divine
             .cleric_preparation_kinds
             .get(&key)
             .ok_or("Record current preparation origins before casting")?;
         let copies = d.prepared_copies("Cleric", &spell.name)?;
         let aggregate = d
             .class_play
+            .scene
             .resources
             .prepared_spent
             .get(&key)
@@ -295,10 +301,11 @@ impl Engine {
             }
         }
         let mut state = d.class_play.clone();
-        if state.cleric_polarity.is_some() {
+        if state.divine.cleric_polarity.is_some() {
             return Err("The permanent Cleric polarity is already recorded; ordinary selection cannot overwrite it")?;
         }
         if state
+            .divine
             .spontaneous_domain_casting
             .as_ref()
             .is_some_and(|choice| choice.original_cure.is_some())
@@ -308,14 +315,14 @@ impl Engine {
         if crate::snapshot::alignment_morality(&d.alignment).is_some_and(|good| good != cure) {
             return Err("Current good Clerics use cure and evil Clerics use inflict; a historical alignment/polarity change requires its own source-specific lifecycle")?;
         }
-        state.cleric_polarity = Some(pcgen_core::class_play::ClericPolarity {
+        state.divine.cleric_polarity = Some(pcgen_core::class_play::ClericPolarity {
             cure,
             alignment: d.alignment.clone(),
             deity: d.deity.clone(),
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             source: source.trim().into(),
         });
-        if let Some(choice) = state.spontaneous_domain_casting.as_mut() {
+        if let Some(choice) = state.divine.spontaneous_domain_casting.as_mut() {
             choice.original_cure = Some(cure);
             choice.polarity_source = Some(source.trim().into());
         }
@@ -330,7 +337,7 @@ impl Engine {
         if !crate::cleric_faith::active(d) {
             return false;
         }
-        let Some(choice) = &d.class_play.spontaneous_domain_casting else {
+        let Some(choice) = &d.class_play.divine.spontaneous_domain_casting else {
             return false;
         };
         if !d
@@ -386,17 +393,20 @@ impl Engine {
         if current.level_in_class("Cleric") == 0
             || current
                 .class_play
+                .divine
                 .cleric_domain_slots_spent
                 .values()
                 .any(|n| *n > 0)
             || current
                 .class_play
+                .scene
                 .resources
                 .slots_spent
                 .get("cleric")
                 .is_some_and(|levels| levels.values().any(|n| *n > 0))
             || current
                 .class_play
+                .scene
                 .resources
                 .prepared_spent
                 .iter()
@@ -448,6 +458,7 @@ impl Engine {
         if level == 0
             || current
                 .class_play
+                .divine
                 .cleric_preparation_kinds
                 .values()
                 .any(|record| record.level == level && record.domain > 0)
@@ -495,6 +506,7 @@ impl Engine {
         let copies = current.prepared_copies("Cleric", &spell.name)?;
         let previous = current
             .class_play
+            .divine
             .cleric_preparation_kinds
             .get(&key)
             .cloned();
@@ -534,7 +546,7 @@ impl Engine {
             ordinary: 0,
             domain: 0,
             source: String::new(),
-            seconds: current.class_play.encounter.seconds,
+            seconds: current.class_play.scene.encounter.seconds,
             ordinary_spent: 0,
             domain_spent: 0,
             spending_history: Vec::new(),
@@ -546,6 +558,7 @@ impl Engine {
             .push_str(&format!("; native domain preparation: {}", source.trim()));
         updated
             .class_play
+            .divine
             .cleric_preparation_kinds
             .insert(key, record);
         updated.refresh_build_projection()?;
@@ -750,6 +763,7 @@ impl Engine {
         }
         let previous = d
             .class_play
+            .divine
             .spontaneous_domain_casting
             .as_ref()
             .ok_or("Select the original permanent domain first")?;
@@ -790,16 +804,16 @@ impl Engine {
             }
         }
         let mut state = d.class_play.clone();
-        let now = state.encounter.seconds;
-        state
-            .spontaneous_domain_changes
-            .push(pcgen_core::class_play::SpontaneousDomainChange {
+        let now = state.scene.encounter.seconds;
+        state.divine.spontaneous_domain_changes.push(
+            pcgen_core::class_play::SpontaneousDomainChange {
                 previous: previous.clone(),
                 replacement: replacement.clone(),
                 reason: reason.into(),
                 source: source.trim().into(),
                 seconds: now,
-            });
+            },
+        );
         let mut choice = previous.clone();
         choice.domain = replacement.clone();
         choice.source = source.trim().into();
@@ -808,7 +822,7 @@ impl Engine {
             alignment: d.alignment.clone(),
             deity: d.deity.clone(),
         });
-        state.spontaneous_domain_casting = Some(choice);
+        state.divine.spontaneous_domain_casting = Some(choice);
         crate::feature_resolution::finish(state,true,vec![format!("Spontaneous Domain Casting replaced inaccessible {} with {} after {reason}. Previous choice retained; no preparations, resources, polarity or active spells reset. Source: {source}",previous.domain,replacement)])
     }
 }
@@ -843,7 +857,7 @@ impl Engine {
         } else {
             None
         };
-        if let Some(record) = &d.class_play.cleric_polarity {
+        if let Some(record) = &d.class_play.divine.cleric_polarity {
             if record.source.trim().is_empty()
                 || record.source.len() > 1000
                 || record.deity != d.deity
@@ -861,6 +875,7 @@ impl Engine {
         }
         if let Some(choice) = d
             .class_play
+            .divine
             .spontaneous_domain_casting
             .as_ref()
             .filter(|choice| choice.original_cure.is_some())
@@ -903,12 +918,14 @@ impl Engine {
         let key = format!("cleric|{}", original.name.to_ascii_lowercase());
         let preparation = d
             .class_play
+            .divine
             .cleric_preparation_kinds
             .get(&key)
             .ok_or("Record this preparation's ordinary/domain origins before spending")?;
         let copies = d.prepared_copies("Cleric", &original.name)?;
         let spent = d
             .class_play
+            .scene
             .resources
             .prepared_spent
             .get(&key)
@@ -944,7 +961,7 @@ impl Engine {
         sudden_timing: Option<(bool, &str)>,
     ) -> Result<crate::class_play::PlayResult, String> {
         crate::cleric_faith::require(d)?;
-        if d.class_play.spontaneous_domain_casting.is_some() {
+        if d.class_play.divine.spontaneous_domain_casting.is_some() {
             return Err(
                 "Spontaneous Domain Casting surrendered baseline cure/inflict conversion".into(),
             );

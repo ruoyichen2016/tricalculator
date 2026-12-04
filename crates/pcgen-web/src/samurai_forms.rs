@@ -31,7 +31,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         false,
     );
     out.push_str("<button>Initialize blade readiness</button></form>");
-    for (equipment, blade) in &d.class_play.samurai_blade_readiness {
+    for (equipment, blade) in &d.class_play.combat.samurai_blade_readiness {
         out.push_str(&format!(
             "<p>{}: {}; daisho identity confirmed {}. Source: {}</p>",
             super::ui::escape(equipment),
@@ -78,7 +78,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     }
     out.push_str("</details>");
     out.push_str("<p>Charisma-dependent powers require lawful alignment and honorable standing. Historical advancement reconstruction, full feat prerequisite identity and native atonement ritual casting remain incomplete.</p>");
-    if let Some(source) = &d.class_play.samurai_dishonor {
+    if let Some(source) = &d.class_play.combat.samurai_dishonor {
         out.push_str(&format!(
             "<p>Unresolved grave dishonor: {}</p>",
             super::ui::escape(source)
@@ -115,7 +115,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         );
         out.push_str("<button>Record grave dishonor</button></form>");
     }
-    if let Some(source) = &d.class_play.samurai_advancement_lock {
+    if let Some(source) = &d.class_play.combat.samurai_advancement_lock {
         out.push_str(&format!("<p>Permanent Samurai multiclass advancement lock: {}. Atonement does not remove this restriction.</p>",super::ui::escape(source)));
     }
     begin(
@@ -139,7 +139,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         false,
     );
     out.push_str("<button>Record future prestige-class exception</button></form>");
-    for (class, permission) in &d.class_play.samurai_prestige_permissions {
+    for (class, permission) in &d.class_play.combat.samurai_prestige_permissions {
         out.push_str(&format!("<p>Approved prestige exception: {} — {}. Existing locks and class prerequisites remain.</p>",super::ui::escape(class),super::ui::escape(&permission.source)));
     }
     if level >= 2 {
@@ -243,19 +243,21 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         };
         let used = d
             .class_play
+            .scene
             .resources
             .daily
             .get("samurai_kiai_smite")
             .copied()
             .unwrap_or(0);
-        let turn = d.class_play.tactics.reactive_actions.as_ref();
-        let round_used = turn.is_some_and(|turn| d.class_play.samurai_kiai_turn == Some(turn.turn));
+        let turn = d.class_play.combat.tactics.reactive_actions.as_ref();
+        let round_used =
+            turn.is_some_and(|turn| d.class_play.combat.samurai_kiai_turn == Some(turn.turn));
         let available = turn.is_some_and(|turn| turn.own_turn_open)
             && !round_used
             && used < capacity
-            && d.class_play.samurai_kiai_bonus.is_none();
+            && d.class_play.combat.samurai_kiai_bonus.is_none();
         out.push_str(&format!("<p>Kiai uses spent today: {used}/{capacity}; already used in the current recorded round: {round_used}. An open actual own turn is required. Consuming the pending attack benefit does not refresh the round limit.</p>"));
-        if let Some(bonus) = d.class_play.samurai_kiai_bonus {
+        if let Some(bonus) = d.class_play.combat.samurai_kiai_bonus {
             out.push_str(&format!("<p>Pending Kiai next attack: +{bonus} attack and HP damage; a miss consumes it.</p>"));
         }
         begin(out, id, d.class_play.revision, "samurai_kiai");
@@ -287,6 +289,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         out.push_str("<p>Ordinary use requires one threatened opponent who can see the Samurai. Record HD, Wisdom and actual size through scene controls. Enter fear-specific modifiers only, excluding ordinary Will base bonuses. Different recorded fear sources use native cumulative escalation; identical sources do not add stages.</p>");
         for (index, (target, _)) in d
             .class_play
+            .scene
             .actors
             .iter()
             .filter(|(target, actor)| target.as_str() != "self" && !actor.allied && !actor.dead)
@@ -351,12 +354,19 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             false,
         );
         out.push_str("<button>Record completed blade draw</button></form>");
-        for (event, draw) in d.class_play.samurai_blade_draws.iter().filter(|(_, draw)| {
-            draw.seconds == d.class_play.encounter.seconds
-                && draw.next_resolution_revision == Some(d.class_play.revision)
-        }) {
+        for (event, draw) in d
+            .class_play
+            .combat
+            .samurai_blade_draws
+            .iter()
+            .filter(|(_, draw)| {
+                draw.seconds == d.class_play.scene.encounter.seconds
+                    && draw.next_resolution_revision == Some(d.class_play.revision)
+            })
+        {
             for (target, hd) in &draw.recipients {
                 if d.class_play
+                    .scene
                     .frightful_presence_events
                     .get(event)
                     .is_some_and(|effect| effect.recipients.contains(target))
@@ -520,7 +530,7 @@ pub(super) fn execute(
         }
         "samurai_staredown" => {
             let mut opponents = vec![];
-            for index in 0..d.class_play.actors.len() {
+            for index in 0..d.class_play.scene.actors.len() {
                 let key = |suffix: &str| format!("samurai_{index}_{suffix}");
                 if !f.contains_key(&key("include")) {
                     continue;

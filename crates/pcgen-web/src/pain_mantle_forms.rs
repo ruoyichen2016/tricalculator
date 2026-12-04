@@ -13,12 +13,13 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         || d.divine_mind_mantles
             .values()
             .any(|record| record.mantle.eq_ignore_ascii_case("Pain and Suffering"));
-    if !acquired && d.class_play.pain_mantle_uses.is_empty() {
+    if !acquired && d.class_play.psionics.pain_mantle_uses.is_empty() {
         return;
     }
     out.push_str("<details><summary>Pain and Suffering: next melee damage feedback</summary><p>Spend actual focus and an immediate action. The next supported damaging incoming melee hit on self deals half its final damage to the attacker, rounded down. Original damage is not reduced. Misses and zero-damage hits do not resolve the pending effect.</p>");
     if !d
         .class_play
+        .psionics
         .pain_mantle_uses
         .iter()
         .any(|record| record.resolved.is_none())
@@ -46,7 +47,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         );
         out.push_str("<button>Spend immediate action and focus for feedback</button></form>");
     }
-    for record in &d.class_play.pain_mantle_uses {
+    for record in &d.class_play.psionics.pain_mantle_uses {
         out.push_str(&format!("<p>Activated {}; hit {:?}, attacker {:?}, incoming {:?}, feedback {:?}, resolved {:?}. {}</p>",record.activated,record.hit.as_ref().map(|value|escape(value)),record.attacker.as_ref().map(|value|escape(value)),record.incoming_damage,record.reflected_damage,record.resolved,escape(&record.source)));
         for (class, source) in &record.sources {
             out.push_str(&format!(

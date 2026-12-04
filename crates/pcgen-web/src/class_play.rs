@@ -52,10 +52,10 @@ fn render(state: &AppState, id: &str, view: &str, message: &str, is_error: bool)
                 .iter()
                 .flat_map(|f| f.lanes.iter().map(|l| l.class_id.as_str()))
                 .any(|track| engine.spell_catalog(d, track).is_ok())
-                || !d.class_play.native_illumination.is_empty()
-                || !d.class_play.resources.slots_spent.is_empty()
-                || !d.class_play.resources.sudden_spent.is_empty()
-                || d.class_play.resources.instant_spent > 0
+                || !d.class_play.scene.native_illumination.is_empty()
+                || !d.class_play.scene.resources.slots_spent.is_empty()
+                || !d.class_play.scene.resources.sudden_spent.is_empty()
+                || d.class_play.scene.resources.instant_spent > 0
                 || !show_all;
             if has_cast {
                 anchors.push(("cast", "Cast a spell"));
@@ -66,10 +66,11 @@ fn render(state: &AppState, id: &str, view: &str, message: &str, is_error: bool)
             anchors.push(("defenses", "Damage & defenses"));
             show_air_section = !show_all
                 || engine.air_pool(d).is_ok()
-                || !d.class_play.air_commands.is_empty()
-                || !d.class_play.air_effects.is_empty();
-            show_control_section =
-                !show_all || !d.class_play.spells.is_empty() || d.level_in_class("Incantatrix") > 0;
+                || !d.class_play.divine.air_commands.is_empty()
+                || !d.class_play.divine.air_effects.is_empty();
+            show_control_section = !show_all
+                || !d.class_play.arcane.spells.is_empty()
+                || d.level_in_class("Incantatrix") > 0;
             if show_air_section {
                 anchors.push(("air", "Air domain"));
             }
@@ -176,22 +177,23 @@ fn render(state: &AppState, id: &str, view: &str, message: &str, is_error: bool)
     super::ui::metric(
         &mut out,
         "Scene actors",
-        &d.class_play.actors.len().to_string(),
+        &d.class_play.scene.actors.len().to_string(),
         &scene_href,
     );
     super::ui::metric(
         &mut out,
         "HP records",
-        &d.class_play.health.len().to_string(),
+        &d.class_play.scene.health.len().to_string(),
         &defenses_href,
     );
     let pending = d
         .class_play
+        .scene
         .concentration_checks
         .values()
         .filter(|c| {
             c.success.is_none()
-                && d.class_play.spells.get(&c.spell).is_some_and(|s| {
+                && d.class_play.arcane.spells.get(&c.spell).is_some_and(|s| {
                     s.ended.is_none() && s.controller == SpellController::Incantatrix
                 })
         })
@@ -255,11 +257,11 @@ fn render(state: &AppState, id: &str, view: &str, message: &str, is_error: bool)
                 input(&mut out, "Target ID (when relevant)", "target", "", "text");
                 input(&mut out, "Rounds elapsed", "rounds", "1", "number");
                 out.push_str("</fieldset><button>Apply operation</button></form><h3>Commanded creatures</h3><ul>");
-                for (id, hd) in &d.class_play.air_commands {
+                for (id, hd) in &d.class_play.divine.air_commands {
                     let _ = write!(out, "<li>{}: {} HD</li>", escape(id), hd);
                 }
                 out.push_str("</ul><h3>Timed effects</h3><ul>");
-                for (id, effect) in &d.class_play.air_effects {
+                for (id, effect) in &d.class_play.divine.air_effects {
                     let _ = write!(
                         out,
                         "<li>{}: {}, {} rounds remain</li>",
@@ -278,7 +280,7 @@ fn render(state: &AppState, id: &str, view: &str, message: &str, is_error: bool)
     }
     if show_defenses && show_control_section {
         out.push_str("<section id=\"control\"><h2>Spell control</h2><p>Seize Concentration and Snatch Spell preserve the original caster's variables and remaining duration. A divine caster receives +2 on opposed caster-level checks.</p>");
-        for (effect_id, spell) in &d.class_play.spells {
+        for (effect_id, spell) in &d.class_play.arcane.spells {
             let _=write!(out,"<article class=\"effect-card\"><h3>{} · {}</h3><p>Controller: {:?} · Status: {} · Remaining rounds: {}</p><p>Original caster: {}, CL {}, spell level {}. Reassertion pending: {}.</p>",escape(effect_id),escape(&spell.spell),spell.controller,escape(spell.ended.as_deref().unwrap_or("Active")),spell.remaining_rounds.map(|n|n.to_string()).unwrap_or("Concentration / no fixed limit".into()),escape(&spell.original_caster),spell.original_caster_level,spell.spell_level,spell.awaiting_reassertion);
             for (key, value) in &spell.variables {
                 let _ = write!(out, "<p>{}: {}</p>", escape(key), escape(value));

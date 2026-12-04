@@ -5,7 +5,9 @@ use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
 
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
-    if d.level_in_class("Divine Mind") == 0 && d.class_play.power_manifester_resources.is_empty() {
+    if d.level_in_class("Divine Mind") == 0
+        && d.class_play.psionics.power_manifester_resources.is_empty()
+    {
         return;
     }
     out.push_str("<details><summary>Original power-point resources and Consumption aura</summary><p>Complete Psionic p.10. A Consumption reaction uses an immediate action and actual psionic focus to steal 1 power point, increasing to 2 at level 7, 3 at level 14 and 4 at level 20. If the theft would prevent the power, the manifestation is prevented and neither the power cost nor stolen points are paid. The reaction still spends its action and focus. A full reserve has no benefit; partial remaining capacity needs a separate ruling.</p>");
@@ -70,7 +72,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         false,
     );
     out.push_str("<button>Register known power without replenishing points</button></form>");
-    for (actor, ledger) in &d.class_play.power_manifester_resources {
+    for (actor, ledger) in &d.class_play.psionics.power_manifester_resources {
         out.push_str(&format!("<details><summary>Manifester {}</summary><p>Actual remaining PP {}/{}, manifester level {}, recorded at {}. {}</p>",escape(actor),ledger.available,ledger.maximum,ledger.manifester_level,ledger.registered,escape(&ledger.source)));
         for (resource, power) in &ledger.known {
             out.push_str(&format!(
@@ -116,7 +118,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         false,
     );
     out.push_str("<p>For an enemy inside Corruption and Madness, first queue the matching Power Concentration input using this exact actor, attempt and resource. Payment and aura resolution are implemented here. Power effects, attacks, target saves, resistance and augmentation effects remain pending.</p><button>Commit original power payment and applicable aura rules</button></form>");
-    for (attempt, result) in &d.class_play.paid_power_attempts {
+    for (attempt, result) in &d.class_play.psionics.paid_power_attempts {
         out.push_str(&format!(
             "<p>{}: {} uses {}, status {:?}, cost {}, paid {}, reserve {} → {}, second {}. {}</p>",
             escape(attempt),

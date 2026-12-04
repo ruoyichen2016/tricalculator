@@ -15,15 +15,17 @@ fn spell_kind(name: &str) -> Option<bool> {
 
 pub(crate) fn dispel_candidates(state: &ClassPlay, target: &str) -> Vec<(i32, String)> {
     state
+        .scene
         .native_illumination
         .values()
         .filter(|effect| {
             effect.anchor == target
                 && effect.ended.is_none()
-                && effect.expires > state.encounter.seconds
+                && effect.expires > state.scene.encounter.seconds
         })
         .filter_map(|effect| {
             state
+                .scene
                 .cast_effects
                 .get(&effect.casting)
                 .map(|cast| (cast.caster_level, effect.casting.clone()))
@@ -32,8 +34,9 @@ pub(crate) fn dispel_candidates(state: &ClassPlay, target: &str) -> Vec<(i32, St
 }
 
 pub(crate) fn end_source_target(state: &mut ClassPlay, casting: &str, target: &str, reason: &str) {
-    let now = state.encounter.seconds;
+    let now = state.scene.encounter.seconds;
     if let Some(effect) = state
+        .scene
         .native_illumination
         .get_mut(casting)
         .filter(|effect| effect.anchor == target && effect.ended.is_none())
@@ -97,6 +100,7 @@ impl Engine {
             return Err("The casting target must be the selected illumination object".into());
         }
         if d.class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -110,9 +114,15 @@ impl Engine {
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
         crate::monk_actions::require_same_plane(&d.class_play, "self", anchor)?;
-        let caster = d.class_play.actors.get("self").ok_or("Register self")?;
+        let caster = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let object = d
             .class_play
+            .scene
             .actors
             .get(anchor)
             .ok_or("Register the illumination object")?;
@@ -145,10 +155,13 @@ impl Engine {
             return Ok(result);
         }
         let charge =
-            result.state.tactics.channel.as_ref().ok_or(
+            result.state.combat.tactics.channel.as_ref().ok_or(
                 "Successful illumination casting did not establish its native touch charge",
             )?;
-        if d.class_play.cast_effects.contains_key(&charge.casting)
+        if d.class_play
+            .scene
+            .cast_effects
+            .contains_key(&charge.casting)
             || charge.remaining != 1
             || charge.mode != pcgen_core::tactics::ChargeMode::Touch
         {
@@ -158,6 +171,7 @@ impl Engine {
         }
         let cast = result
             .state
+            .scene
             .cast_effects
             .get(&charge.casting)
             .ok_or("Native illumination casting unavailable")?;
@@ -186,6 +200,7 @@ impl Engine {
         }
         let casting = result
             .state
+            .combat
             .tactics
             .channel
             .as_ref()
@@ -194,6 +209,7 @@ impl Engine {
             .clone();
         let cast = result
             .state
+            .scene
             .cast_effects
             .get(&casting)
             .ok_or("Illumination casting unavailable")?;
@@ -216,11 +232,11 @@ impl Engine {
             .checked_mul(per_level)
             .and_then(|seconds| seconds.checked_mul(u64::from(cast.duration_multiplier)))
             .ok_or("Illumination duration overflow")?;
-        let now = result.state.encounter.seconds;
+        let now = result.state.scene.encounter.seconds;
         let expires = now
             .checked_add(duration)
             .ok_or("Illumination expiry overflow")?;
-        result.state.native_illumination.insert(
+        result.state.scene.native_illumination.insert(
             casting.clone(),
             NativeIllumination {
                 casting: casting.clone(),
@@ -253,14 +269,16 @@ impl Engine {
         let (_, light) = self.light_spell_definition(&request.spell)?;
         let target = d
             .class_play
+            .scene
             .native_illumination
             .get(target_casting)
             .filter(|effect| {
-                effect.ended.is_none() && effect.expires > d.class_play.encounter.seconds
+                effect.ended.is_none() && effect.expires > d.class_play.scene.encounter.seconds
             })
             .ok_or("Choose an active native illumination source")?;
         let target_spell = d
             .class_play
+            .scene
             .cast_effects
             .get(target_casting)
             .ok_or("Original illumination casting unavailable")?;
@@ -281,6 +299,7 @@ impl Engine {
         }
         let counter_casting = result
             .state
+            .combat
             .tactics
             .channel
             .as_ref()
@@ -289,6 +308,7 @@ impl Engine {
             .clone();
         let cast = result
             .state
+            .scene
             .cast_effects
             .get(&counter_casting)
             .ok_or("New dispelling spell unavailable")?;
@@ -322,12 +342,12 @@ impl Engine {
         ) {
             result.facts.push(fact);
         }
-        result.state.light_dispels.insert(
+        result.state.scene.light_dispels.insert(
             counter_casting.clone(),
             LightDispelOutcome {
                 counter_casting: counter_casting.clone(),
                 target_casting: target_casting.into(),
-                seconds: result.state.encounter.seconds,
+                seconds: result.state.scene.encounter.seconds,
                 effective_level,
                 aura_bonus,
                 target_level,
@@ -351,14 +371,16 @@ impl Engine {
         }
         let effect = d
             .class_play
+            .scene
             .native_illumination
             .get(casting)
             .filter(|effect| {
-                effect.ended.is_none() && effect.expires > d.class_play.encounter.seconds
+                effect.ended.is_none() && effect.expires > d.class_play.scene.encounter.seconds
             })
             .ok_or("No active native illumination to dismiss")?;
         let cast = d
             .class_play
+            .scene
             .cast_effects
             .get(casting)
             .ok_or("Original illumination casting unavailable")?;
@@ -369,6 +391,7 @@ impl Engine {
             return Err("Only the original native caster may dismiss this illumination".into());
         }
         if d.class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -388,9 +411,15 @@ impl Engine {
         };
         crate::spell_components::require_physical_components(d, &dismissal, &[])?;
         // Dismissal must be within the original spell's range, here touch.
-        let caster = d.class_play.actors.get("self").ok_or("Register self")?;
+        let caster = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let object = d
             .class_play
+            .scene
             .actors
             .get(&effect.anchor)
             .ok_or("Register the illuminated object")?;

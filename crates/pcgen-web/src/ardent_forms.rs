@@ -71,7 +71,7 @@ pub(super) fn render(out: &mut String, id: &str, engine: &Engine, d: &CharacterD
             out.push_str(
                 "<button>Spend focus and immediate action to delay damage</button></form>",
             );
-            for (hit, record) in &d.class_play.time_mantle_damage {
+            for (hit, record) in &d.class_play.psionics.time_mantle_damage {
                 out.push_str(&format!(
                     "<p>{}: activated {}, due {}, frozen damage {:?}, settled {:?}. {}</p>",
                     escape(hit),
@@ -90,7 +90,7 @@ pub(super) fn render(out: &mut String, id: &str, engine: &Engine, d: &CharacterD
                 }
                 if record.damage.is_some()
                     && record.resolved.is_none()
-                    && record.due <= d.class_play.encounter.seconds
+                    && record.due <= d.class_play.scene.encounter.seconds
                 {
                     begin(out, id, d.class_play.revision, "time_mantle_damage_resolve");
                     out.push_str(&format!(
@@ -150,6 +150,7 @@ pub(super) fn render(out: &mut String, id: &str, engine: &Engine, d: &CharacterD
             out.push_str("<button>Resolve native Knowledge check</button></form>");
             for result in d
                 .class_play
+                .psionics
                 .divine_mind_knowledge_checks
                 .values()
                 .filter(|result| result.actor == "self")
@@ -198,7 +199,7 @@ pub(super) fn render(out: &mut String, id: &str, engine: &Engine, d: &CharacterD
                 false,
             );
             out.push_str("<button>Activate sourced Ardent energy resistance</button></form>");
-            for effect in &d.class_play.energy_mantle_resistance {
+            for effect in &d.class_play.psionics.energy_mantle_resistance {
                 out.push_str(&format!(
                     "<p>{:?} resistance {}, {} through {}. {}</p>",
                     effect.energy,
@@ -223,7 +224,7 @@ pub(super) fn render(out: &mut String, id: &str, engine: &Engine, d: &CharacterD
             out.push_str(
                 "<details><summary>Light and Darkness mantle: fixed sense choice</summary>",
             );
-            if let Some(record) = &d.class_play.ardent_sense {
+            if let Some(record) = &d.class_play.psionics.ardent_sense {
                 out.push_str(&format!("<p>Choice {:?}; acquisition baseline low-light multiplier {}, darkvision {} feet; mantle slot {}, Ardent {}, character level {}. Mantle: {}. Choice: {}</p>",record.sense.choice,record.sense.low_light_multiplier,record.sense.darkvision_feet,record.mantle_slot,record.acquisition_class_level,record.sense.character_level,escape(&record.mantle_source),escape(&record.sense.source)));
             } else {
                 begin(out, id, d.class_play.revision, "ardent_sense");
@@ -356,7 +357,7 @@ pub(super) fn render(out: &mut String, id: &str, engine: &Engine, d: &CharacterD
                 );
                 out.push_str("<button>Resolve this actual check</button></form>");
             }
-            for (event, result) in &d.class_play.physical_power_checks {
+            for (event, result) in &d.class_play.psionics.physical_power_checks {
                 if let Some(source) = &result.freedom_source {
                     out.push_str(&format!("<p>{}: {} ML {}, total {} vs {}, passed {}. Acquisition: {}. Check: {}</p>",escape(event),escape(&source.class_id),source.manifester_level,result.total,result.opposed,result.passed,escape(&source.acquisition_source),escape(&result.request.source)));
                 }
@@ -381,7 +382,7 @@ pub(super) fn render(out: &mut String, id: &str, engine: &Engine, d: &CharacterD
                 false,
             );
             out.push_str("<button>Spend focus for one-round +2 ability bonus</button></form>");
-            for effect in &d.class_play.physical_power_boosts {
+            for effect in &d.class_play.psionics.physical_power_boosts {
                 out.push_str(&format!("<p>{} +2: {} through {}, before own turn {}; ended {:?}; actual HP contribution {}. {}</p>",effect.ability.key(),effect.started,effect.expires,effect.expires_before_turn,effect.ended,effect.hp_bonus,escape(&effect.source)));
             }
             out.push_str("</details>");
@@ -427,7 +428,7 @@ pub(super) fn render(out: &mut String, id: &str, engine: &Engine, d: &CharacterD
                 false,
             );
             out.push_str("<button>Spend full-round action on rushed Diplomacy</button></form>");
-            for result in d.class_play.rushed_diplomacy.values() {
+            for result in d.class_play.scene.rushed_diplomacy.values() {
                 out.push_str(&format!(
                     "<p>{}: Diplomacy {}, {:?} to {:?}. {}</p>",
                     escape(&result.event),

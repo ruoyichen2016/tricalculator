@@ -23,7 +23,7 @@ impl Engine {
         if !r.actual_context
             || r.event.trim().is_empty()
             || r.event.len() > 200
-            || d.class_play.grapple_escapes.contains_key(&r.event)
+            || d.class_play.combat.grapple_escapes.contains_key(&r.event)
             || r.source.trim().is_empty()
             || r.source.len() > 4000
             || !(1..=20).contains(&r.die)
@@ -35,11 +35,13 @@ impl Engine {
         crate::monk_actions::require_action_available(d)?;
         let state = &d.class_play;
         let actor = state
+            .scene
             .actors
             .get("self")
             .filter(|actor| !actor.dead && !actor.unconscious)
             .ok_or("Register capable self")?;
         if !state
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -50,7 +52,7 @@ impl Engine {
         if crate::spirit_form::incorporeal(state, "self") {
             return Err("Reconcile incorporeal grapple release first".into());
         }
-        if state.encounter.conditions.iter().any(|c| {
+        if state.scene.encounter.conditions.iter().any(|c| {
             c.name == "pinned"
                 && c.remaining_seconds != Some(0)
                 && (c.target == "self" || c.source == "self")
@@ -58,7 +60,7 @@ impl Engine {
             return Err("Break a pin on self first; release an opponent being pinned before attempting to escape another grapple".into());
         }
         let mut actual = BTreeSet::new();
-        for c in state.encounter.conditions.iter().filter(|c| {
+        for c in state.scene.encounter.conditions.iter().filter(|c| {
             c.remaining_seconds != Some(0) && matches!(c.name.as_str(), "grappled" | "grappling")
         }) {
             let other = if c.target == "self" {
@@ -71,7 +73,7 @@ impl Engine {
             if let Some(other) = other {
                 if c.aura_radius_feet.is_some()
                     || other == "self"
-                    || !state.actors.contains_key(other)
+                    || !state.scene.actors.contains_key(other)
                 {
                     return Err("Migrate every self grapple condition to a registered opposing creature source before native escape".into());
                 }
@@ -117,6 +119,7 @@ impl Engine {
         let mut passed = true;
         for entry in &r.opponents {
             let other = state
+                .scene
                 .actors
                 .get(&entry.actor)
                 .ok_or("Grappler disappeared")?;
@@ -190,6 +193,7 @@ impl Engine {
                 || !(-1_000_000..=1_000_000).contains(&r.y)
                 || !actual.iter().any(|id| {
                     state
+                        .scene
                         .actors
                         .get(id)
                         .is_some_and(|other| crate::targeting::distance(&destination, other) == 5)
@@ -197,7 +201,7 @@ impl Engine {
             {
                 return Err("Successful escape must finish in a confirmed clear space adjacent to a former opponent".into());
             }
-            for (id, other) in &state.actors {
+            for (id, other) in &state.scene.actors {
                 if id == "self"
                     || crate::monk_actions::actor_plane(state, id)
                         != crate::monk_actions::actor_plane(state, "self")
@@ -219,11 +223,11 @@ impl Engine {
         let mut state = checked_state;
         crate::reactive_actions::spend_standard_action(&mut state)?;
         if r.spend_freedom_focus {
-            state.psionic_focus = None;
+            state.psionics.psionic_focus = None;
         }
         let mut released = Vec::new();
         if passed {
-            state.encounter.conditions.retain(|c| {
+            state.scene.encounter.conditions.retain(|c| {
                 let remove = matches!(c.name.as_str(), "grappled" | "grappling")
                     && (c.target == "self" && actual.contains(&c.source)
                         || c.source == "self" && actual.contains(&c.target));
@@ -232,17 +236,17 @@ impl Engine {
                 }
                 !remove
             });
-            state.actors.insert("self".into(), destination);
+            state.scene.actors.insert("self".into(), destination);
             crate::feature_resolution::refresh_aura_conditions(&mut state);
         }
-        state.grapple_escapes.insert(
+        state.combat.grapple_escapes.insert(
             r.event.clone(),
             GrappleEscapeOutcome {
                 freedom_source,
                 freedom_mantle,
                 own_totals,
                 request: r.clone(),
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 modifier,
                 total,
                 opposed,

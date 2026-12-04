@@ -21,7 +21,7 @@ fn core_evasion_paralysis_breath_damage() {
         d.choices
             .insert("Dragon Shaman.Totem".into(), "Gold".into());
         scene(&mut d);
-        d.class_play.protections.insert(
+        d.class_play.scene.protections.insert(
             "foe".into(),
             Protections {
                 evasion: kind,
@@ -29,7 +29,7 @@ fn core_evasion_paralysis_breath_damage() {
             },
         );
         if paralyzed {
-            d.class_play.combat_state.effects.insert(
+            d.class_play.combat.combat_state.effects.insert(
                 "paralysis".into(),
                 ActiveSpell {
                     casting: "earlier-cast".into(),
@@ -52,7 +52,7 @@ fn core_evasion_paralysis_breath_damage() {
         };
         let result = e.resolve_class_feature(&d, &r).unwrap();
         assert_eq!(
-            result.state.health["foe"].current,
+            result.state.scene.health["foe"].current,
             60 - damage,
             "{kind:?}, roll {roll}, paralyzed {paralyzed}"
         );
@@ -74,9 +74,11 @@ fn core_evasion_uses_imported_grants_and_current_armor() {
         let mut d = character(class, level);
         scene(&mut d);
         d.class_play
+            .scene
             .protections
             .insert("self".into(), Protections::default());
         d.class_play
+            .scene
             .protections
             .insert("foe".into(), Protections::default());
         let p = e.encounter_protections(&d, "self").unwrap();
@@ -149,7 +151,7 @@ fn core_enchantment_save_bonuses_are_conditional() {
             .unwrap(),
         0
     );
-    barbarian.class_play.encounter.rage = Some(RageState {
+    barbarian.class_play.scene.encounter.rage = Some(RageState {
         remaining_seconds: 30,
         ability_bonus: 6,
         will_bonus: 3,
@@ -168,6 +170,7 @@ fn core_enchantment_save_bonuses_are_conditional() {
     );
     barbarian
         .class_play
+        .scene
         .encounter
         .rage
         .as_mut()
@@ -188,6 +191,7 @@ fn core_still_mind_changes_spell_save_outcome() {
         let mut d = character("Monk", level);
         scene(&mut d);
         d.class_play
+            .scene
             .protections
             .insert("self".into(), Protections::default());
         let mut state = d.class_play.clone();
@@ -196,7 +200,7 @@ fn core_still_mind_changes_spell_save_outcome() {
             .unwrap();
         // Isolate the save gate: full Hold Person condition execution is a
         // separate subsystem, not implied by this test.
-        let cast = state.cast_effects.get_mut(&key).unwrap();
+        let cast = state.scene.cast_effects.get_mut(&key).unwrap();
         cast.defense = Some(SpellDefenseRule {
             save: SaveKind::Will,
             on_save: SaveEffect::Negates,
@@ -269,6 +273,7 @@ fn core_diamond_soul_uses_current_class_level_and_highest_sr() {
             0
         );
         d.class_play
+            .scene
             .defenses
             .get_mut("self")
             .unwrap()
@@ -323,13 +328,19 @@ fn core_trap_reflex_bonus_and_trap_spell_resistance() {
         let mut d = character("Barbarian", 3);
         scene(&mut d);
         d.class_play
+            .scene
             .protections
             .insert("self".into(), Protections::default());
         let mut state = d.class_play.clone();
         let key = e
             .record_spell_effect(&d, &mut state, "Fireball", 3, 11, None, false, &[])
             .unwrap();
-        state.cast_effects.get_mut(&key).unwrap().hit_point_damage = Some(false);
+        state
+            .scene
+            .cast_effects
+            .get_mut(&key)
+            .unwrap()
+            .hit_point_damage = Some(false);
         d.class_play = state;
         let result = e
             .resolve_spell_defenses(
@@ -352,13 +363,19 @@ fn core_trap_reflex_bonus_and_trap_spell_resistance() {
     let mut d = character("Monk", 13);
     scene(&mut d);
     d.class_play
+        .scene
         .protections
         .insert("self".into(), Protections::default());
     let mut state = d.class_play.clone();
     let key = e
         .record_spell_effect(&d, &mut state, "Fireball", 3, 11, None, false, &[])
         .unwrap();
-    state.cast_effects.get_mut(&key).unwrap().hit_point_damage = Some(false);
+    state
+        .scene
+        .cast_effects
+        .get_mut(&key)
+        .unwrap()
+        .hit_point_damage = Some(false);
     d.class_play = state;
     let original = d.class_play.clone();
     let mut r = DefenseRequest {
@@ -392,23 +409,30 @@ fn spell_saves_include_all_save_penalties_like_other_save_paths() {
         let mut d = character("Barbarian", 3);
         scene(&mut d);
         d.class_play
+            .scene
             .protections
             .insert("self".into(), Protections::default());
         if cursed {
             d.class_play
+                .arcane
                 .hexblade_curses
                 .push(pcgen_core::hexblade::HexbladeCurse {
                     target: "self".into(),
                     penalty: 2,
                     dc: 15,
-                    expires: d.class_play.encounter.seconds + 60,
+                    expires: d.class_play.scene.encounter.seconds + 60,
                 });
         }
         let mut state = d.class_play.clone();
         let key = e
             .record_spell_effect(&d, &mut state, "Fireball", 3, 11, None, false, &[])
             .unwrap();
-        state.cast_effects.get_mut(&key).unwrap().hit_point_damage = Some(false);
+        state
+            .scene
+            .cast_effects
+            .get_mut(&key)
+            .unwrap()
+            .hit_point_damage = Some(false);
         d.class_play = state;
         let result = e
             .resolve_spell_defenses(
@@ -464,11 +488,12 @@ fn core_slow_fall_progression_and_atomic_damage() {
     let result = e
         .resolve_accidental_hard_surface_fall(&d, 30, true, &[4], None)
         .unwrap();
-    assert_eq!(result.state.health["self"].current, 56);
+    assert_eq!(result.state.scene.health["self"].current, 56);
     assert_eq!(
         e.resolve_accidental_hard_surface_fall(&d, 1000, false, &[1; 20], None)
             .unwrap()
             .state
+            .scene
             .health["self"]
             .current,
         40
@@ -477,6 +502,7 @@ fn core_slow_fall_progression_and_atomic_damage() {
         e.resolve_accidental_hard_surface_fall(&d, 9, false, &[], None)
             .unwrap()
             .state
+            .scene
             .health["self"]
             .current,
         60
@@ -495,11 +521,16 @@ fn core_slow_fall_progression_and_atomic_damage() {
         .resolve_accidental_hard_surface_fall(&d, 30, true, &[4, 4], None)
         .is_err());
     assert_eq!(d.class_play, before);
-    d.class_play.actors.get_mut("self").unwrap().unconscious = true;
+    d.class_play
+        .scene
+        .actors
+        .get_mut("self")
+        .unwrap()
+        .unconscious = true;
     let result = e
         .resolve_accidental_hard_surface_fall(&d, 30, true, &[1, 1, 1], None)
         .unwrap();
-    assert_eq!(result.state.health["self"].current, 57);
+    assert_eq!(result.state.scene.health["self"].current, 57);
     let d = character("Fighter", 4);
     assert_eq!(e.slow_fall_distance(&d, 100, true).unwrap(), 100);
 }
@@ -636,18 +667,21 @@ fn core_positive_turning_and_religion_synergy() {
     d.alignment = "NG".into();
     scene(&mut d);
     d.class_play
+        .scene
         .encounter
         .combat
         .get_mut("undead")
         .unwrap()
         .hit_dice = 3;
     d.class_play
+        .divine
         .necromancy
         .actors
         .insert("undead".into(), AfflictedActor::default());
     let without = e.turn_undead(&d, 1, [6, 6]).unwrap();
     assert!(!without
         .state
+        .scene
         .encounter
         .conditions
         .iter()
@@ -656,41 +690,46 @@ fn core_positive_turning_and_religion_synergy() {
     let result = e.turn_undead(&d, 1, [6, 6]).unwrap();
     assert!(result
         .state
+        .scene
         .encounter
         .conditions
         .iter()
         .any(|c| c.target == "undead" && c.name == "turned" && c.remaining_seconds == Some(60)));
-    assert_eq!(result.state.resources.turning_spent, 1);
-    assert!(!result.state.actors["undead"].dead);
+    assert_eq!(result.state.scene.resources.turning_spent, 1);
+    assert!(!result.state.scene.actors["undead"].dead);
     assert!(e.rebuke_undead(&d, 1, [6, 6], &[]).is_err());
     d.class_play
+        .scene
         .encounter
         .combat
         .get_mut("undead")
         .unwrap()
         .hit_dice = 2;
     let result = e.turn_undead(&d, 20, [6, 6]).unwrap();
-    assert!(result.state.actors["undead"].dead);
-    assert_eq!(result.state.health["undead"].current, 0);
+    assert!(result.state.scene.actors["undead"].dead);
+    assert_eq!(result.state.scene.health["undead"].current, 0);
     let mut p = character("Paladin", 4);
     scene(&mut p);
     p.class_play
+        .scene
         .encounter
         .combat
         .get_mut("undead")
         .unwrap()
         .hit_dice = 1;
     p.class_play
+        .divine
         .necromancy
         .actors
         .insert("undead".into(), AfflictedActor::default());
     let result = e.turn_undead(&p, 20, [6, 6]).unwrap();
     assert!(
-        !result.state.actors["undead"].dead,
+        !result.state.scene.actors["undead"].dead,
         "effective cleric level is one"
     );
     assert!(result
         .state
+        .scene
         .encounter
         .conditions
         .iter()
@@ -704,30 +743,33 @@ fn core_turning_ends_only_when_caster_approaches() {
     let mut d = character("Cleric", 4);
     d.alignment = "NG".into();
     scene(&mut d);
-    d.class_play.actors.get_mut("self").unwrap().x = 0;
-    d.class_play.actors.get_mut("self").unwrap().y = 0;
-    d.class_play.actors.get_mut("undead").unwrap().x = 6;
-    d.class_play.actors.get_mut("undead").unwrap().y = 0;
+    d.class_play.scene.actors.get_mut("self").unwrap().x = 0;
+    d.class_play.scene.actors.get_mut("self").unwrap().y = 0;
+    d.class_play.scene.actors.get_mut("undead").unwrap().x = 6;
+    d.class_play.scene.actors.get_mut("undead").unwrap().y = 0;
     d.class_play
+        .scene
         .encounter
         .combat
         .get_mut("undead")
         .unwrap()
         .hit_dice = 3;
     d.class_play
+        .divine
         .necromancy
         .actors
         .insert("undead".into(), AfflictedActor::default());
     d.class_play = e.turn_undead(&d, 20, [6, 6]).unwrap().state;
     let turned = |state: &pcgen_core::class_play::ClassPlay| {
         state
+            .scene
             .encounter
             .conditions
             .iter()
             .any(|c| c.name == "turned")
     };
     assert!(turned(&d.class_play));
-    let mut caster = d.class_play.actors["self"].clone();
+    let mut caster = d.class_play.scene.actors["self"].clone();
     caster.x = 3; // Still 15 feet away.
     d.class_play = e
         .save_scene_actor(&d, "self", caster.clone())
@@ -739,7 +781,7 @@ fn core_turning_ends_only_when_caster_approaches() {
     assert!(!turned(
         &e.save_scene_actor(&d, "self", at_ten_feet).unwrap().state
     ));
-    let mut undead = d.class_play.actors["undead"].clone();
+    let mut undead = d.class_play.scene.actors["undead"].clone();
     undead.x = 5; // Undead approaching does not break turning.
     d.class_play = e.save_scene_actor(&d, "undead", undead).unwrap().state;
     assert!(turned(&d.class_play));
@@ -816,6 +858,7 @@ fn core_rogue_special_ability_pool_and_improved_evasion() {
         let mut d = character("Rogue", level);
         scene(&mut d);
         d.class_play
+            .scene
             .protections
             .insert("self".into(), Default::default());
         let s = e.evaluate(&d);
@@ -990,7 +1033,7 @@ fn core_wild_empathy_updates_attitudes_atomically() {
     d.advancement
         .push(AdvancementFrame::single(6, "Ranger", 1, 3, 0));
     scene(&mut d);
-    let actor = d.class_play.actors.get_mut("foe").unwrap();
+    let actor = d.class_play.scene.actors.get_mut("foe").unwrap();
     actor.creature_type = "animal".into();
     actor.x = 2;
     actor.y = 0;
@@ -1006,43 +1049,69 @@ fn core_wild_empathy_updates_attitudes_atomically() {
     let original = d.clone();
     let result = e.wild_empathy(&d, &request).unwrap();
     assert_eq!(d, original);
-    assert_eq!(result.state.social_attitudes["foe"], Attitude::Friendly);
     assert_eq!(
-        result.state.actors["foe"].allied,
-        d.class_play.actors["foe"].allied
+        result.state.scene.social_attitudes["foe"],
+        Attitude::Friendly
+    );
+    assert_eq!(
+        result.state.scene.actors["foe"].allied,
+        d.class_play.scene.actors["foe"].allied
     );
     request.die = 13;
     d.skills.insert("Handle Animal".into(), 4.5);
     assert_eq!(
-        e.wild_empathy(&d, &request).unwrap().state.social_attitudes["foe"],
+        e.wild_empathy(&d, &request)
+            .unwrap()
+            .state
+            .scene
+            .social_attitudes["foe"],
         Attitude::Indifferent
     );
     d.skills.insert("Handle Animal".into(), 5.0);
     assert_eq!(
-        e.wild_empathy(&d, &request).unwrap().state.social_attitudes["foe"],
+        e.wild_empathy(&d, &request)
+            .unwrap()
+            .state
+            .scene
+            .social_attitudes["foe"],
         Attitude::Friendly
     );
     d.skills.remove("Handle Animal");
     request.die = 15;
     request.class = WildEmpathyClass::Ranger;
     assert_eq!(
-        e.wild_empathy(&d, &request).unwrap().state.social_attitudes["foe"],
+        e.wild_empathy(&d, &request)
+            .unwrap()
+            .state
+            .scene
+            .social_attitudes["foe"],
         Attitude::Indifferent
     );
     request.class = WildEmpathyClass::Druid;
-    d.class_play.actors.get_mut("foe").unwrap().creature_type = "magical_beast".into();
     d.class_play
+        .scene
+        .actors
+        .get_mut("foe")
+        .unwrap()
+        .creature_type = "magical_beast".into();
+    d.class_play
+        .scene
         .encounter
         .combat
         .get_mut("foe")
         .unwrap()
         .intelligence = 2;
     assert_eq!(
-        e.wild_empathy(&d, &request).unwrap().state.social_attitudes["foe"],
+        e.wild_empathy(&d, &request)
+            .unwrap()
+            .state
+            .scene
+            .social_attitudes["foe"],
         Attitude::Indifferent
     );
     for intelligence in [0, 3] {
         d.class_play
+            .scene
             .encounter
             .combat
             .get_mut("foe")
@@ -1051,6 +1120,7 @@ fn core_wild_empathy_updates_attitudes_atomically() {
         assert!(e.wild_empathy(&d, &request).is_err());
     }
     d.class_play
+        .scene
         .encounter
         .combat
         .get_mut("foe")
@@ -1062,10 +1132,11 @@ fn core_wild_empathy_updates_attitudes_atomically() {
     request.mutual_observation = false;
     assert!(e.wild_empathy(&d, &request).is_err());
     request.mutual_observation = true;
-    d.class_play.actors.get_mut("foe").unwrap().x = 7;
+    d.class_play.scene.actors.get_mut("foe").unwrap().x = 7;
     assert!(e.wild_empathy(&d, &request).is_err());
-    d.class_play.actors.get_mut("foe").unwrap().x = 2;
+    d.class_play.scene.actors.get_mut("foe").unwrap().x = 2;
     d.class_play
+        .scene
         .social_attitudes
         .insert("foe".into(), Attitude::Helpful);
     assert!(e.wild_empathy(&d, &request).is_err());
@@ -1110,6 +1181,7 @@ fn core_endurance_armor_sleep_preserves_existing_fatigue() {
         let r = e.resolve_sleep_in_current_armor(&d).unwrap();
         assert_eq!(
             r.state
+                .scene
                 .encounter
                 .conditions
                 .iter()
@@ -1123,6 +1195,7 @@ fn core_endurance_armor_sleep_preserves_existing_fatigue() {
         assert_eq!(
             ended
                 .state
+                .scene
                 .encounter
                 .conditions
                 .iter()
@@ -1130,14 +1203,15 @@ fn core_endurance_armor_sleep_preserves_existing_fatigue() {
             fatigued
         );
         assert_eq!(d, before);
-        d.class_play.encounter.fatigued = true;
+        d.class_play.scene.encounter.fatigued = true;
         let tired = e.resolve_sleep_in_current_armor(&d).unwrap();
-        assert!(tired.state.encounter.fatigued);
+        assert!(tired.state.scene.encounter.fatigued);
         d.class_play = tired.state;
         let ended = e.end_ability_encounter(&d).unwrap();
         assert_eq!(
             ended
                 .state
+                .scene
                 .encounter
                 .conditions
                 .iter()
@@ -1156,7 +1230,8 @@ fn core_armor_fatigue_rest_and_exhaustion_are_source_scoped() {
     d.equipment.push("Chainmail".into());
     d.class_play = e.resolve_sleep_in_current_armor(&d).unwrap().state;
     let armor_status = |s: &pcgen_core::class_play::ClassPlay| {
-        s.encounter
+        s.scene
+            .encounter
             .conditions
             .iter()
             .find(|c| c.source == "Sleep in armor")
@@ -1179,17 +1254,22 @@ fn core_armor_fatigue_rest_and_exhaustion_are_source_scoped() {
         Some("fatigued")
     );
     assert!(armor_status(&e.recover_armor_sleep_fatigue(&d, 32400).unwrap().state).is_none());
-    d.class_play.encounter.conditions.push(EncounterCondition {
-        source: "Other effect".into(),
-        target: "self".into(),
-        name: "fatigued".into(),
-        remaining_seconds: None,
-        aura_radius_feet: None,
-    });
+    d.class_play
+        .scene
+        .encounter
+        .conditions
+        .push(EncounterCondition {
+            source: "Other effect".into(),
+            target: "self".into(),
+            name: "fatigued".into(),
+            remaining_seconds: None,
+            aura_radius_feet: None,
+        });
     let before = d.clone();
     let r = e.recover_armor_sleep_fatigue(&d, 32400).unwrap();
     assert!(r
         .state
+        .scene
         .encounter
         .conditions
         .iter()
@@ -1328,8 +1408,14 @@ fn core_resist_natures_lure_uses_frozen_sla_origin() {
     ] {
         let mut d = character("Druid", level);
         scene(&mut d);
-        d.class_play.actors.get_mut("foe").unwrap().creature_type = creature.into();
         d.class_play
+            .scene
+            .actors
+            .get_mut("foe")
+            .unwrap()
+            .creature_type = creature.into();
+        d.class_play
+            .scene
             .protections
             .insert("self".into(), Protections::default());
         let mut state = d.class_play.clone();
@@ -1341,8 +1427,8 @@ fn core_resist_natures_lure_uses_frozen_sla_origin() {
                 .unwrap()
         };
         // Altering the actor after creation must not change the recorded origin.
-        state.actors.get_mut("foe").unwrap().creature_type = "Dragon".into();
-        let origin = state.cast_effects[&key].origin.clone();
+        state.scene.actors.get_mut("foe").unwrap().creature_type = "Dragon".into();
+        let origin = state.scene.cast_effects[&key].origin.clone();
         d.class_play = state;
         for save in [SaveKind::Fortitude, SaveKind::Reflex, SaveKind::Will] {
             assert_eq!(
@@ -1363,7 +1449,7 @@ fn core_resist_natures_lure_uses_frozen_sla_origin() {
                 .unwrap(),
             0
         );
-        let cast = d.class_play.cast_effects.get_mut(&key).unwrap();
+        let cast = d.class_play.scene.cast_effects.get_mut(&key).unwrap();
         cast.defense = Some(SpellDefenseRule {
             save: SaveKind::Will,
             on_save: SaveEffect::Negates,
@@ -1383,7 +1469,7 @@ fn core_resist_natures_lure_uses_frozen_sla_origin() {
             )
             .unwrap();
         assert_eq!(
-            result.state.cast_effects[&key]
+            result.state.scene.cast_effects[&key]
                 .resolved
                 .values()
                 .next()

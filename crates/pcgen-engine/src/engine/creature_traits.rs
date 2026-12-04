@@ -117,11 +117,11 @@ fn apply_native_vision_modes(
     vision: &mut Vec<String>,
     diagnostics: &mut Vec<String>,
 ) {
-    if draft.class_play.necromancy.lich {
+    if draft.class_play.divine.necromancy.lich {
         vision.push("Darkvision (60 feet)".into());
     }
     vision.sort();
-    if draft.level_in_class("Ninja") >= 16 && !draft.class_play.tactics.ninja_ki_suppressed {
+    if draft.level_in_class("Ninja") >= 16 && !draft.class_play.combat.tactics.ninja_ki_suppressed {
         vision.push("Ghost Sight (invisible and ethereal creatures)".into());
     }
     if draft.level_in_class("Scout") >= 10 {

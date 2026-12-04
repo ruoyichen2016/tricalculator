@@ -5,7 +5,7 @@ fn occupied(
     position: [i32; 2],
     plane: pcgen_core::class_play::EncounterPlane,
 ) -> bool {
-    d.class_play.actors.iter().any(|(id, actor)| {
+    d.class_play.scene.actors.iter().any(|(id, actor)| {
         crate::monk_actions::actor_plane(&d.class_play, id) == plane
             && position[0] >= actor.x
             && i64::from(position[0]) < i64::from(actor.x) + i64::from(actor.space)
@@ -14,7 +14,7 @@ fn occupied(
     })
 }
 pub(crate) fn penalty(d: &CharacterDraft, target: &str) -> i32 {
-    let Some(companion) = d.class_play.dark_companion.as_ref() else {
+    let Some(companion) = d.class_play.companions.dark_companion.as_ref() else {
         return 0;
     };
     if d.level_in_class("Hexblade") < 4
@@ -35,6 +35,7 @@ pub(crate) fn penalty(d: &CharacterDraft, target: &str) -> i32 {
     };
     let Some(enemy) = d
         .class_play
+        .scene
         .actors
         .get(target)
         .filter(|actor| target != "self" && !actor.allied && !actor.dead)
@@ -67,9 +68,9 @@ impl Engine {
             || !crate::hexblade::active(d)
             || source.trim().is_empty()
             || source.len() > 1000
-            || d.class_play.dark_companion.is_some()
+            || d.class_play.companions.dark_companion.is_some()
             || !d.hexblade_familiar_rituals.is_empty()
-            || d.class_play.hexblade_familiar_binding.is_some()
+            || d.class_play.companions.hexblade_familiar_binding.is_some()
         {
             return Err("Select Dark Companion at Hexblade 4 with source before acquiring the replaced Hexblade familiar; this does not retrain existing familiar history".into());
         }
@@ -77,7 +78,7 @@ impl Engine {
             return Err("Confirm the replacement was actually selected at Hexblade 4".into());
         }
         let mut state = d.class_play.clone();
-        state.dark_companion = Some(pcgen_core::class_play::DarkCompanion {
+        state.companions.dark_companion = Some(pcgen_core::class_play::DarkCompanion {
             selection_source: source.trim().into(),
             ritual: None,
             position: None,
@@ -109,8 +110,9 @@ impl Engine {
             return Err("Record actual external expenditure of 100 gp magical materials and source; no native purse or free recovery is inferred".into());
         }
         let mut state = d.class_play.clone();
-        let now = state.encounter.seconds;
+        let now = state.scene.encounter.seconds;
         let companion = state
+            .companions
             .dark_companion
             .as_mut()
             .ok_or("Select Dark Companion first")?;
@@ -158,7 +160,12 @@ impl Engine {
                 "Record completed uninterrupted creation and a bounded actual adjacent square",
             )?;
         }
-        let origin = d.class_play.actors.get("self").ok_or("Register self")?;
+        let origin = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let mut marker = origin.clone();
         marker.x = position[0];
         marker.y = position[1];
@@ -167,8 +174,9 @@ impl Engine {
             return Err("Created Dark Companion must stand adjacent to its owner".into());
         }
         let mut state = d.class_play.clone();
-        let now = state.encounter.seconds;
+        let now = state.scene.encounter.seconds;
         let companion = state
+            .companions
             .dark_companion
             .as_mut()
             .ok_or("Select Dark Companion")?;
@@ -220,8 +228,9 @@ impl Engine {
             );
         }
         let mut state = d.class_play.clone();
-        let now = state.encounter.seconds;
+        let now = state.scene.encounter.seconds;
         let companion = state
+            .companions
             .dark_companion
             .as_mut()
             .filter(|c| c.ritual.as_ref().is_some_and(|r| r.completed))
@@ -302,6 +311,7 @@ impl Engine {
         }
         let origin = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register the owner's current position")?;
@@ -313,8 +323,9 @@ impl Engine {
             return Err("Dark Companion reforms adjacent to its owner".into());
         }
         let mut state = d.class_play.clone();
-        let now = state.encounter.seconds;
+        let now = state.scene.encounter.seconds;
         let companion = state
+            .companions
             .dark_companion
             .as_mut()
             .ok_or("Select Dark Companion")?;
@@ -344,10 +355,11 @@ pub(crate) fn begin_owner_turn(
     state: &mut pcgen_core::class_play::ClassPlay,
     facts: &mut Vec<String>,
 ) {
-    let Some(owner) = state.actors.get("self") else {
+    let Some(owner) = state.scene.actors.get("self") else {
         return;
     };
     let Some(companion) = state
+        .companions
         .dark_companion
         .as_ref()
         .filter(|c| c.dispelled_until.is_none() && c.pending_recall.is_none())
@@ -368,12 +380,13 @@ pub(crate) fn begin_owner_turn(
         return;
     }
     let turn = state
+        .combat
         .tactics
         .reactive_actions
         .as_ref()
         .map(|t| t.turn)
         .unwrap_or(0);
-    if let Some(companion) = state.dark_companion.as_mut() {
+    if let Some(companion) = state.companions.dark_companion.as_mut() {
         companion.pending_recall = Some(format!(
             "Native own-turn {turn} began with companion over 120 feet away"
         ));
@@ -396,6 +409,7 @@ impl Engine {
         }
         let origin = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register the owner's position")?;
@@ -407,8 +421,9 @@ impl Engine {
             return Err("Dark Companion recall must end adjacent to its owner".into());
         }
         let mut state = d.class_play.clone();
-        let now = state.encounter.seconds;
+        let now = state.scene.encounter.seconds;
         let companion = state
+            .companions
             .dark_companion
             .as_mut()
             .filter(|c| {
@@ -452,8 +467,9 @@ impl Engine {
             return Err("Record the actual creation interruption and its source".into());
         }
         let mut state = d.class_play.clone();
-        let now = state.encounter.seconds;
+        let now = state.scene.encounter.seconds;
         let ritual = state
+            .companions
             .dark_companion
             .as_mut()
             .and_then(|c| c.ritual.as_mut())
@@ -493,6 +509,7 @@ impl Engine {
         }
         let turn = d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -501,6 +518,7 @@ impl Engine {
             .turn;
         let companion = d
             .class_play
+            .companions
             .dark_companion
             .as_ref()
             .filter(|c| {
@@ -530,6 +548,7 @@ impl Engine {
             .ok_or("The owner does not currently possess this movement mode")?;
         let owner = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register the owner")?;
@@ -568,8 +587,9 @@ impl Engine {
             return Err("This ordinary companion movement exceeds its current captured speed allowance; additional moves require their own budget resolver")?;
         }
         let mut state = d.class_play.clone();
-        let now = state.encounter.seconds;
+        let now = state.scene.encounter.seconds;
         let companion = state
+            .companions
             .dark_companion
             .as_mut()
             .ok_or("Select Dark Companion")?;

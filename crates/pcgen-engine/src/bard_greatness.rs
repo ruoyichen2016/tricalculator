@@ -10,9 +10,9 @@ impl Engine {
         target: &str,
     ) -> Result<crate::class_play::PlayResult, String> {
         let mut state = d.class_play.clone();
-        let now = state.encounter.seconds;
+        let now = state.scene.encounter.seconds;
         let mut found = false;
-        for performance in &mut state.greatness {
+        for performance in &mut state.bard.greatness {
             let until = now
                 .checked_add(performance.linger_seconds)
                 .ok_or("Time overflow")?;
@@ -42,7 +42,7 @@ impl Engine {
         attack: i32,
         fortitude: i32,
     ) -> Result<crate::class_play::PlayResult, String> {
-        if !d.class_play.actors.contains_key(target) {
+        if !d.class_play.scene.actors.contains_key(target) {
             return Err("Unknown actor".into());
         }
         if !(0..=100).contains(&attack) || !(0..=100).contains(&fortitude) {
@@ -50,9 +50,11 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .bard
             .attack_competence_included
             .insert(target.into(), attack);
         state
+            .bard
             .fortitude_competence_included
             .insert(target.into(), fortitude);
         crate::feature_resolution::finish(state,true,vec![format!(
@@ -77,12 +79,18 @@ impl Engine {
         if targets.is_empty() || targets.len() as u32 > 1 + (level - 9) / 3 {
             return Err("Invalid number of Inspire Greatness targets".into());
         }
-        let bard = d.class_play.actors.get("self").ok_or("Register self")?;
+        let bard = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if crate::bard::performer_incapacitated(&d.class_play) {
             return Err("A capable physical performer is required".into());
         }
         let spent = d
             .class_play
+            .scene
             .resources
             .daily
             .get("bardic_music")
@@ -105,7 +113,7 @@ impl Engine {
         let mut facts = Vec::new();
         for (target, dice) in targets {
             crate::monk_actions::require_same_plane(&d.class_play, "self", target)?;
-            let actor = state.actors.get(target).ok_or("Unknown ally")?;
+            let actor = state.scene.actors.get(target).ok_or("Unknown ally")?;
             if actor.dead
                 || actor.unconscious
                 || (target != "self" && !actor.allied)
@@ -143,11 +151,13 @@ impl Engine {
             listeners.insert(target.clone(), None);
         }
         state
+            .scene
             .resources
             .daily
             .insert("bardic_music".into(), spent + 1);
         if !failed {
             state
+                .bard
                 .greatness
                 .push(pcgen_core::bard::GreatnessPerformance {
                     linger_seconds: self.bardic_music_linger_seconds(d),
@@ -164,10 +174,10 @@ impl Engine {
         d: &CharacterDraft,
     ) -> Result<crate::class_play::PlayResult, String> {
         let mut state = d.class_play.clone();
-        if !state.greatness.iter().any(|p| p.performing) {
+        if !state.bard.greatness.iter().any(|p| p.performing) {
             return Err("No active Inspire Greatness".into());
         }
-        for p in &mut state.greatness {
+        for p in &mut state.bard.greatness {
             p.performing = false;
         }
         crate::feature_resolution::finish(state,true,vec!["Inspire Greatness stopped; benefits linger for each performance's recorded duration.".into()])
@@ -176,16 +186,17 @@ impl Engine {
 
 pub(crate) fn active(state: &ClassPlay, target: &str) -> bool {
     !crate::combat::immune(state, target, BodyImmunity::MindAffecting)
-        && state.greatness.iter().any(|p| {
-            p.listeners
-                .get(target)
-                .is_some_and(|until| until.map_or(p.performing, |n| n > state.encounter.seconds))
+        && state.bard.greatness.iter().any(|p| {
+            p.listeners.get(target).is_some_and(|until| {
+                until.map_or(p.performing, |n| n > state.scene.encounter.seconds)
+            })
         })
 }
 
 pub(crate) fn attack_delta(state: &ClassPlay, target: &str) -> i32 {
     if active(state, target) {
         (2 - state
+            .bard
             .attack_competence_included
             .get(target)
             .copied()
@@ -200,15 +211,20 @@ pub(crate) fn attack_delta(state: &ClassPlay, target: &str) -> i32 {
 pub(crate) fn fortitude_delta(state: &ClassPlay, target: &str) -> i32 {
     if active(state, target) {
         let competence = if target == "self" {
-            state.scout_battle_competence.unwrap_or_else(|| {
-                state
-                    .fortitude_competence_included
-                    .get(target)
-                    .copied()
-                    .unwrap_or(0)
-            })
+            state
+                .martial_stealth
+                .scout_battle_competence
+                .unwrap_or_else(|| {
+                    state
+                        .bard
+                        .fortitude_competence_included
+                        .get(target)
+                        .copied()
+                        .unwrap_or(0)
+                })
         } else {
             state
+                .bard
                 .fortitude_competence_included
                 .get(target)
                 .copied()
@@ -235,9 +251,10 @@ impl Engine {
 }
 
 pub(crate) fn refresh(state: &mut ClassPlay) {
-    let now = state.encounter.seconds;
+    let now = state.scene.encounter.seconds;
     let unable = crate::bard::performer_incapacitated(state);
     let deaf: std::collections::BTreeSet<String> = state
+        .scene
         .actors
         .keys()
         .filter(|id| {
@@ -246,7 +263,7 @@ pub(crate) fn refresh(state: &mut ClassPlay) {
         })
         .cloned()
         .collect();
-    for p in &mut state.greatness {
+    for p in &mut state.bard.greatness {
         if unable {
             p.performing = false;
         }
@@ -258,9 +275,11 @@ pub(crate) fn refresh(state: &mut ClassPlay) {
         p.listeners.retain(|_, until| until.is_none_or(|n| n > now));
     }
     state
+        .bard
         .greatness
         .retain(|p| p.performing || !p.listeners.is_empty());
     let recipients: Vec<String> = state
+        .combat
         .combat_state
         .temporary
         .iter()
@@ -270,12 +289,13 @@ pub(crate) fn refresh(state: &mut ClassPlay) {
     for target in recipients {
         if !active(state, &target) {
             if let Some(entry) = state
+                .combat
                 .combat_state
                 .temporary
                 .get_mut(&target)
                 .and_then(|sources| sources.remove(TEMPORARY_SOURCE))
             {
-                if let Some(hp) = state.health.get_mut(&target) {
+                if let Some(hp) = state.scene.health.get_mut(&target) {
                     hp.temporary = (hp.temporary - entry.remaining).max(0);
                 }
             }

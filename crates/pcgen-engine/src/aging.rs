@@ -23,15 +23,15 @@ impl Engine {
                 vec!["Timeless Body prevents magical aging.".into()],
             );
         }
-        let previous = &d.class_play.aging;
+        let previous = &d.class_play.scene.aging;
         if next <= previous.stage {
             return Err("Choose a later age stage; this action cannot rejuvenate or repeat an age transition".into());
         }
         let mut state = d.class_play.clone();
-        state.aging.stage = next;
-        state.aging.mental_bonus += next.mental_bonus() - previous.stage.mental_bonus();
+        state.scene.aging.stage = next;
+        state.scene.aging.mental_bonus += next.mental_bonus() - previous.stage.mental_bonus();
         if !timeless {
-            state.aging.physical_penalty +=
+            state.scene.aging.physical_penalty +=
                 next.physical_penalty() - previous.stage.physical_penalty();
         }
         crate::feature_resolution::finish(state,true,vec![format!("Age advanced to {next:?}. Prior penalties remain; mental age bonuses accrue. Timeless Body active: {timeless}."),"Age thresholds and maximum lifespan remain campaign facts; Timeless Body does not prevent death from old age.".into()])

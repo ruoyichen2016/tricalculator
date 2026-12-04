@@ -13,9 +13,15 @@ impl Engine {
         target: &str,
     ) -> Result<crate::class_play::PlayResult, String> {
         crate::monk_actions::require_same_plane(&d.class_play, "self", target)?;
-        let actor = d.class_play.actors.get(target).ok_or("Unknown listener")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get(target)
+            .ok_or("Unknown listener")?;
         let bard = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register self first")?;
@@ -29,8 +35,9 @@ impl Engine {
             return Err("The selected listener must be a conscious hearing ally".into());
         }
         let mut state = d.class_play.clone();
-        let now = state.encounter.seconds;
+        let now = state.scene.encounter.seconds;
         let listener = state
+            .bard
             .heroics
             .iter_mut()
             .find(|p| p.performing)
@@ -59,9 +66,9 @@ impl Engine {
         target: &str,
     ) -> Result<crate::class_play::PlayResult, String> {
         let mut state = d.class_play.clone();
-        let now = state.encounter.seconds;
+        let now = state.scene.encounter.seconds;
         let mut found = false;
-        for performance in &mut state.heroics {
+        for performance in &mut state.bard.heroics {
             if let Some(listener) = performance.listeners.get_mut(target) {
                 found = true;
                 if listener.expires.is_none() {
@@ -103,18 +110,24 @@ impl Engine {
         }
         let bard = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register self first")?;
         if crate::bard::performer_incapacitated(&d.class_play) {
             return Err("A capable physical performer is required".into());
         }
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         let ready_at = now.checked_add(6).ok_or("Time overflow")?;
         let mut listeners = std::collections::BTreeMap::new();
         for id in targets {
             crate::monk_actions::require_same_plane(&d.class_play, "self", id)?;
-            let target = d.class_play.actors.get(id).ok_or("Unknown listener")?;
+            let target = d
+                .class_play
+                .scene
+                .actors
+                .get(id)
+                .ok_or("Unknown listener")?;
             if target.dead
                 || target.unconscious
                 || (id != "self" && !target.allied)
@@ -136,6 +149,7 @@ impl Engine {
         }
         let spent = d
             .class_play
+            .scene
             .resources
             .daily
             .get("bardic_music")
@@ -155,11 +169,12 @@ impl Engine {
         let mut state = d.class_play.clone();
         crate::bard::spend_music_start(d, &mut state)?;
         state
+            .scene
             .resources
             .daily
             .insert("bardic_music".into(), spent + 1);
         if !failed {
-            state.heroics.push(HeroicsPerformance {
+            state.bard.heroics.push(HeroicsPerformance {
                 linger_seconds: self.bardic_music_linger_seconds(d),
                 performing: true,
                 listeners,
@@ -180,11 +195,11 @@ impl Engine {
         d: &CharacterDraft,
     ) -> Result<crate::class_play::PlayResult, String> {
         let mut state = d.class_play.clone();
-        if !state.heroics.iter().any(|p| p.performing) {
+        if !state.bard.heroics.iter().any(|p| p.performing) {
             return Err("No active Inspire Heroics performance".into());
         }
-        let now = state.encounter.seconds;
-        for performance in &mut state.heroics {
+        let now = state.scene.encounter.seconds;
+        for performance in &mut state.bard.heroics {
             if performance.performing {
                 performance.performing = false;
                 for listener in performance.listeners.values_mut() {
@@ -205,12 +220,12 @@ impl Engine {
 
 pub(crate) fn active(state: &ClassPlay, target: &str) -> bool {
     !crate::combat::immune(state, target, BodyImmunity::MindAffecting)
-        && state.actors.get(target).is_some_and(|a| !a.dead)
-        && state.heroics.iter().any(|p| {
+        && state.scene.actors.get(target).is_some_and(|a| !a.dead)
+        && state.bard.heroics.iter().any(|p| {
             p.listeners.get(target).is_some_and(|l| {
-                l.ready_at <= state.encounter.seconds
+                l.ready_at <= state.scene.encounter.seconds
                     && l.expires
-                        .map_or(p.performing, |until| until > state.encounter.seconds)
+                        .map_or(p.performing, |until| until > state.scene.encounter.seconds)
             })
         })
 }
@@ -227,6 +242,7 @@ impl Engine {
             || crate::confusion_movement::running_denies_dex(&d.class_play, target)
             || crate::combat::condition(&d.class_play, target, "stunned")
             || d.class_play
+                .scene
                 .actors
                 .get(target)
                 .is_none_or(|a| a.unconscious)
@@ -244,9 +260,10 @@ impl Engine {
 }
 
 pub(crate) fn refresh(state: &mut ClassPlay) {
-    let now = state.encounter.seconds;
+    let now = state.scene.encounter.seconds;
     let unable = crate::bard::performer_incapacitated(state);
     let deaf: std::collections::BTreeSet<String> = state
+        .scene
         .actors
         .keys()
         .filter(|id| {
@@ -255,7 +272,7 @@ pub(crate) fn refresh(state: &mut ClassPlay) {
         })
         .cloned()
         .collect();
-    for performance in &mut state.heroics {
+    for performance in &mut state.bard.heroics {
         if unable {
             performance.performing = false;
         }
@@ -277,6 +294,7 @@ pub(crate) fn refresh(state: &mut ClassPlay) {
         }
     }
     state
+        .bard
         .heroics
         .retain(|p| p.performing || !p.listeners.is_empty());
 }

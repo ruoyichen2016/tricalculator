@@ -14,13 +14,15 @@ fn available(
         return Err("Fate granted ability requires actual remaining psionic focus".into());
     }
     let day = state
+        .psionics
         .fate_aura_days
         .last()
-        .filter(|day| day.seconds <= state.encounter.seconds)
+        .filter(|day| day.seconds <= state.scene.encounter.seconds)
         .ok_or("Record the actual current campaign day before spending daily Fate")?
         .id
         .clone();
     if state
+        .psionics
         .fate_mantle_uses
         .iter()
         .any(|used| used.day == day || event.is_some_and(|event| used.event == event))
@@ -61,10 +63,10 @@ pub(crate) fn consume(
     }
     let (day, class_id, level, mantle_source) = available(d, state, class, Some(event))?;
     let bonus = i32::try_from(level).map_err(|_| "Fate class-level bonus overflow")?;
-    state.psionic_focus = None;
-    state.fate_mantle_uses.push(FateMantleUse {
+    state.psionics.psionic_focus = None;
+    state.psionics.fate_mantle_uses.push(FateMantleUse {
         day,
-        seconds: state.encounter.seconds,
+        seconds: state.scene.encounter.seconds,
         event: event.into(),
         die,
         class_id: class_id.into(),
@@ -94,6 +96,7 @@ impl Engine {
             || source.trim().is_empty()
             || source.len() > 4000
             || d.class_play
+                .psionics
                 .fate_mental_checks
                 .iter()
                 .any(|check| check.event == event)
@@ -166,6 +169,7 @@ impl Engine {
             .ok_or("Fate mental check total overflow")?;
         let passed = total >= i64::from(difficulty);
         state
+            .psionics
             .fate_mental_checks
             .push(pcgen_core::fate_granted::FateMentalCheck {
                 event: event.into(),
@@ -176,7 +180,7 @@ impl Engine {
                 total,
                 difficulty,
                 passed,
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 source: source.trim().into(),
             });
         crate::feature_resolution::finish(state,passed,vec![format!("Actual {name} check {event}: native baseline {base} + Fate granting-class bonus {bonus} = {total} vs DC {difficulty}, passed {passed}. Focus and daily use spent on success or failure; modifiers derived after expenditure. This grants no task action, movement, automatic lore or social outcome. Source: {source}")])
@@ -191,17 +195,17 @@ impl Engine {
         if !before_roll
             || source.trim().is_empty()
             || source.len() > 4000
-            || d.class_play.fate_mantle_concentration.is_some()
-            || d.class_play.repose_declaration.is_some()
+            || d.class_play.psionics.fate_mantle_concentration.is_some()
+            || d.class_play.psionics.repose_declaration.is_some()
         {
             return Err("Declare one actual next Concentration check before rolling; clear existing Fate/Repose declarations first".into());
         }
         available(d, &d.class_play, class, None)?;
         let mut state = d.class_play.clone();
-        state.fate_mantle_concentration =
+        state.psionics.fate_mantle_concentration =
             Some(pcgen_core::fate_granted::FateConcentrationDeclaration {
                 class_id: class.into(),
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 source: source.trim().into(),
             });
         crate::feature_resolution::finish(state,true,vec!["Fate declared for the next supported actual Concentration check at this scene time. No focus, action, die or daily use spent until that check executes.".into()])
@@ -211,7 +215,7 @@ impl Engine {
         d: &CharacterDraft,
     ) -> Result<crate::class_play::PlayResult, String> {
         let mut state = d.class_play.clone();
-        if state.fate_mantle_concentration.take().is_none() {
+        if state.psionics.fate_mantle_concentration.take().is_none() {
             return Err("No unused Fate Concentration declaration".into());
         }
         crate::feature_resolution::finish(
@@ -235,18 +239,18 @@ impl Engine {
             || source.trim().is_empty()
             || source.len() > 4000
             || target == "self"
-            || !d.class_play.actors.contains_key(target)
-            || d.class_play.fate_mantle_melee.is_some()
+            || !d.class_play.scene.actors.contains_key(target)
+            || d.class_play.psionics.fate_mantle_melee.is_some()
         {
             return Err("Declare one actual registered melee target and granting class before the roll; clear any unused Fate declaration first".into());
         }
         // Pure availability lookup: no provisional die or resource expenditure.
         available(d, &d.class_play, class, None)?;
         let mut state = d.class_play.clone();
-        state.fate_mantle_melee = Some(pcgen_core::fate_granted::FateMeleeDeclaration {
+        state.psionics.fate_mantle_melee = Some(pcgen_core::fate_granted::FateMeleeDeclaration {
             target: target.into(),
             class_id: class.into(),
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             source: source.trim().into(),
         });
         crate::feature_resolution::finish(state,true,vec!["Fate granted ability declared for the next matching actual melee attack roll at this scene time. No action, focus, daily use or die spent by declaration; a miss still consumes them when the attack executes.".into()])
@@ -256,7 +260,7 @@ impl Engine {
         d: &CharacterDraft,
     ) -> Result<crate::class_play::PlayResult, String> {
         let mut state = d.class_play.clone();
-        if state.fate_mantle_melee.take().is_none() {
+        if state.psionics.fate_mantle_melee.take().is_none() {
             return Err("No unused Fate granted melee declaration".into());
         }
         crate::feature_resolution::finish(state,true,vec!["Unused Fate granted melee declaration cleared; previous daily expenditures remain.".into()])
@@ -268,33 +272,42 @@ impl Engine {
     ) -> Result<(), String> {
         if (before
             .class_play
+            .scene
             .wild_empathy_outcomes
             .iter()
             .any(|outcome| outcome.fate_bonus > 0)
             || after
                 .class_play
+                .scene
                 .wild_empathy_outcomes
                 .iter()
                 .any(|outcome| outcome.fate_bonus > 0))
-            && before.class_play.wild_empathy_outcomes != after.class_play.wild_empathy_outcomes
+            && before.class_play.scene.wild_empathy_outcomes
+                != after.class_play.scene.wild_empathy_outcomes
         {
             return Err("Use actual Wild Empathy execution instead of rewriting outcomes containing spent Fate benefits".into());
         }
-        if before.class_play.fate_mental_checks != after.class_play.fate_mental_checks {
+        if before.class_play.psionics.fate_mental_checks
+            != after.class_play.psionics.fate_mental_checks
+        {
             return Err("Use actual Fate mental-check operations instead of rewriting completed check results".into());
         }
-        if before.class_play.fate_aura_days != after.class_play.fate_aura_days
-            || before.class_play.fate_aura_uses != after.class_play.fate_aura_uses
+        if before.class_play.psionics.fate_aura_days != after.class_play.psionics.fate_aura_days
+            || before.class_play.psionics.fate_aura_uses != after.class_play.psionics.fate_aura_uses
         {
             return Err("Use sourced Fate calendar and actual aura check operations instead of rewriting shared day evidence or daily expenditures".into());
         }
-        if before.class_play.fate_mantle_uses != after.class_play.fate_mantle_uses {
+        if before.class_play.psionics.fate_mantle_uses != after.class_play.psionics.fate_mantle_uses
+        {
             return Err("Use actual Fate granted checks instead of rewriting daily expenditures or source evidence".into());
         }
-        if before.class_play.fate_mantle_melee != after.class_play.fate_mantle_melee {
+        if before.class_play.psionics.fate_mantle_melee
+            != after.class_play.psionics.fate_mantle_melee
+        {
             return Err("Use sourced Fate melee declaration/clear operations instead of editing its next-roll choice".into());
         }
-        if before.class_play.fate_mantle_concentration != after.class_play.fate_mantle_concentration
+        if before.class_play.psionics.fate_mantle_concentration
+            != after.class_play.psionics.fate_mantle_concentration
         {
             return Err("Use Fate Concentration declaration/clear operations instead of editing its next-check choice".into());
         }
@@ -308,10 +321,12 @@ pub(crate) fn consume_concentration(
     die: u32,
     facts: &mut Vec<String>,
 ) -> Result<i32, String> {
-    let Some(declaration) = state.fate_mantle_concentration.clone() else {
+    let Some(declaration) = state.psionics.fate_mantle_concentration.clone() else {
         return Ok(0);
     };
-    if declaration.seconds != state.encounter.seconds || state.repose_declaration.is_some() {
+    if declaration.seconds != state.scene.encounter.seconds
+        || state.psionics.repose_declaration.is_some()
+    {
         return Err("Renew or clear stale/conflicting Fate Concentration declarations before the actual check".into());
     }
     let bonus = consume(
@@ -322,7 +337,7 @@ pub(crate) fn consume_concentration(
         die,
         &declaration.source,
     )?;
-    state.fate_mantle_concentration = None;
+    state.psionics.fate_mantle_concentration = None;
     facts.push(format!("Fate granted ability: +{bonus} to actual Concentration {event}; native focus and today's use spent before deriving modifiers. Source: {}",declaration.source));
     Ok(bonus)
 }

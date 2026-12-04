@@ -23,7 +23,7 @@ pub(super) fn render_initiative(out: &mut String, id: &str, d: &CharacterDraft) 
         false,
     );
     out.push_str("<button>Record initiative</button></form>");
-    for (event, check) in &d.class_play.native_initiative_checks {
+    for (event, check) in &d.class_play.scene.native_initiative_checks {
         out.push_str(&format!(
             "<p>{}: d20 {} {:+} = {}; second {}; {}</p>",
             escape(event),
@@ -115,7 +115,7 @@ fn render_grapple_escape(out: &mut String, id: &str, d: &CharacterDraft) {
     );
     out.push_str("<label>Freedom source (focus expenditure only)<select name=freedom_class><option value=\"\">Use the sole acquired source</option><option value=Ardent>Ardent</option><option value=\"Divine Mind\">Divine Mind</option></select></label>");
     out.push_str("<button>Spend standard action to escape grapple</button></form>");
-    for (event, result) in &d.class_play.grapple_escapes {
+    for (event, result) in &d.class_play.combat.grapple_escapes {
         if result.request.spend_freedom_focus {
             out.push_str(&format!(
                 "<p>Freedom mantle focus spent: +{} to this check.</p>",
@@ -306,7 +306,7 @@ pub(super) fn render_melee_modes(out: &mut String, id: &str, d: &CharacterDraft)
         false,
     );
     out.push_str("<button>Record next-attack Weapon Finesse choice</button></form>");
-    for (weapon, choice) in &d.class_play.tactics.next_weapon_finesse {
+    for (weapon, choice) in &d.class_play.combat.tactics.next_weapon_finesse {
         out.push_str(&format!(
             "<p>Pending Weapon Finesse: {}, shield penalty -{}. {}</p>",
             escape(weapon),
@@ -344,7 +344,7 @@ pub(super) fn render_melee_modes(out: &mut String, id: &str, d: &CharacterDraft)
         false,
     );
     out.push_str("<button>Record ordered attack ability choices</button></form>");
-    for (weapon, sequence) in &d.class_play.tactics.weapon_finesse_sequences {
+    for (weapon, sequence) in &d.class_play.combat.tactics.weapon_finesse_sequences {
         let modes = sequence
             .iter()
             .map(|choice| if choice.is_some() { "DEX" } else { "STR" })
@@ -564,19 +564,20 @@ fn render_brimstone_and_blind_melee(out: &mut String, id: &str, d: &CharacterDra
 
 pub(super) fn render_reactive_actions(out: &mut String, id: &str, d: &CharacterDraft) {
     out.push_str("<details><summary>Actual turns and recorded actions</summary><p>Initialize before reactions occur. Off-turn immediate use prevents swift/immediate actions until after the next own turn. Immediate actions cannot be used while flat-footed. Record actual turn boundaries; advancing seconds does not repay this debt. Supported class casting, willing theft and stolen spell/SLA activation record standard/full-round expenditure and constrain subsequent supported actions. The encounter-wide action budget remains incomplete.</p>");
-    if let Some(ledger) = &d.class_play.tactics.reactive_actions {
+    if let Some(ledger) = &d.class_play.combat.tactics.reactive_actions {
         out.push_str(&format!(
             "<p>Own turn {}; open {}; swift spent {}; blocked through own turn {:?}.</p>",
             ledger.turn, ledger.own_turn_open, ledger.swift_used, ledger.blocked_through_turn
         ));
-        out.push_str(&format!("<p>Native Dimension Door/Abundant Step post-use action lock: {}. Stored own-turn identity {:?}; beginning the next actual own turn releases a tracked lock, advancing seconds alone does not.</p>",d.class_play.dimension_door_action_turn==Some(ledger.turn),d.class_play.dimension_door_action_turn));
+        out.push_str(&format!("<p>Native Dimension Door/Abundant Step post-use action lock: {}. Stored own-turn identity {:?}; beginning the next actual own turn releases a tracked lock, advancing seconds alone does not.</p>",d.class_play.martial_stealth.dimension_door_action_turn==Some(ledger.turn),d.class_play.martial_stealth.dimension_door_action_turn));
         let moves = d
             .class_play
+            .combat
             .tactics
             .own_move_actions
             .filter(|(turn, _)| *turn == ledger.turn)
             .map_or(0, |(_, count)| count);
-        out.push_str(&format!("<p>Standard action recorded this turn: {}. Recorded move-action portions: {}. Charge recorded this turn: {}. SR-lowering standard action recorded this turn: {}.</p>",d.class_play.tactics.own_standard_action_turn==Some(ledger.turn),moves,d.class_play.tactics.native_charge_turn==Some(ledger.turn),d.class_play.tactics.lowered_spell_resistance_turn==Some(ledger.turn)));
+        out.push_str(&format!("<p>Standard action recorded this turn: {}. Recorded move-action portions: {}. Charge recorded this turn: {}. SR-lowering standard action recorded this turn: {}.</p>",d.class_play.combat.tactics.own_standard_action_turn==Some(ledger.turn),moves,d.class_play.combat.tactics.native_charge_turn==Some(ledger.turn),d.class_play.combat.tactics.lowered_spell_resistance_turn==Some(ledger.turn)));
         begin(out, id, d.class_play.revision, "reactive_begin");
         input(out, "New actual own-turn ID", "turn_id", "", "text");
         checked(

@@ -3,7 +3,7 @@ use crate::{CharacterDraft, Engine};
 impl Engine {
     pub fn ordinary_language_literacy(&self, d: &CharacterDraft) -> Result<bool, String> {
         let current = d.materialized()?;
-        if let Some(record) = &current.class_play.barbarian_literacy {
+        if let Some(record) = &current.class_play.scene.barbarian_literacy {
             if record.skill_points != 2
                 || record.source.trim().is_empty()
                 || record.source.len() > 1000
@@ -38,10 +38,10 @@ impl Engine {
             return Err("Record one actual two-skill-point literacy purchase for a currently illiterate Barbarian; automatic multiclass literacy needs no purchase".into());
         }
         let mut state = d.class_play.clone();
-        state.barbarian_literacy = Some(pcgen_core::class_play::BarbarianLiteracy {
+        state.scene.barbarian_literacy = Some(pcgen_core::class_play::BarbarianLiteracy {
             skill_points: 2,
             character_level: d.total_level(),
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             source: source.trim().into(),
         });
         crate::feature_resolution::finish(state,true,vec![format!("Barbarian literacy acquired for all languages actually spoken, with two skill points externally paid and reserved by source. No language, skill ranks or magical-writing knowledge granted. The native per-level skill budget is not yet integrated. Source: {source}")])
@@ -86,7 +86,7 @@ impl Engine {
             || document.len() > 1000
             || source.trim().is_empty()
             || source.len() > 1000
-            || d.class_play.ordinary_readings.contains_key(event)
+            || d.class_play.scene.ordinary_readings.contains_key(event)
         {
             return Err("Record a unique actual ordinary-text reading with physical text, language, elapsed reading/access and illumination source".into());
         }
@@ -103,12 +103,12 @@ impl Engine {
             );
         }
         let mut state = d.class_play.clone();
-        state.ordinary_readings.insert(
+        state.scene.ordinary_readings.insert(
             event.into(),
             pcgen_core::class_play::OrdinaryReading {
                 document: document.trim().into(),
                 language: language.trim().into(),
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 source: source.trim().into(),
             },
         );

@@ -26,7 +26,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
         );
         out.push_str("<button>Sacrifice spell (swift action)</button></form></details>");
     }
-    if d.class_play.wild_shape.is_some() {
+    if d.class_play.divine.wild_shape.is_some() {
         out.push_str("<details><summary>Adjudicated forced Wild Shape return</summary>");
         begin(out, id, d.class_play.revision, "wild_shape_forced_return");
         input(out, "Forced-return event/source", "source", "", "text");
@@ -38,16 +38,21 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
         );
         out.push_str("<p>Record an externally resolved ending; this does not use the voluntary standard-action return.</p><button>Record forced return</button></form></details>");
     }
-    if !d.class_play.companion_shared_spells.is_empty() {
+    if !d.class_play.companions.companion_shared_spells.is_empty() {
         out.push_str("<details><summary>Companion and mount shared deliveries</summary>");
-        for (casting, link) in &d.class_play.companion_shared_spells {
+        for (casting, link) in &d.class_play.companions.companion_shared_spells {
             out.push_str(&format!(
                 "<p>{}: recipient {}; ended {}.</p>",
                 escape(casting),
                 escape(&link.companion),
                 link.ended
             ));
-            if let Some(reason) = d.class_play.companion_shared_end_reasons.get(casting) {
+            if let Some(reason) = d
+                .class_play
+                .companions
+                .companion_shared_end_reasons
+                .get(casting)
+            {
                 out.push_str(&format!("<p>{}</p>", escape(reason)));
             }
             if !link.ended {
@@ -64,7 +69,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
     }
     if d.level_in_class("Druid") > 0 {
         out.push_str("<details><summary>Druid standing</summary>");
-        if let Some(fall) = &d.class_play.druid_fall {
+        if let Some(fall) = &d.class_play.divine.druid_fall {
             out.push_str(&format!(
                 "<p>Recorded loss: {:?}; {}</p>",
                 fall.reason,
@@ -93,16 +98,16 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
         }
         out.push_str("</details>");
         out.push_str("<details><summary>Druid prohibited armor and shield use</summary><p>Record an already resolved equipment event. Material, wooden/ironwood exceptions and actual donning/removal actions are scene facts. Stop recording prohibited use only after all offending armor and shields are removed; a 24-hour power lockout then remains.</p>");
-        out.push_str(&format!("<p>Prohibited use ongoing: {}. Recorded lockout end: {:?}; current encounter second {}.</p>",d.class_play.druid_prohibited_equipment_worn || d.class_play.druid_equipment_uses.values().any(|item|item.prohibited()),d.class_play.druid_equipment_lockout_until,d.class_play.encounter.seconds));
+        out.push_str(&format!("<p>Prohibited use ongoing: {}. Recorded lockout end: {:?}; current encounter second {}.</p>",d.class_play.divine.druid_prohibited_equipment_worn || d.class_play.divine.druid_equipment_uses.values().any(|item|item.prohibited()),d.class_play.divine.druid_equipment_lockout_until,d.class_play.scene.encounter.seconds));
         begin(out, id, d.class_play.revision, "druid_equipment_violation");
         checked(
             out,
             "Independent aggregate violation is ongoing (does not clear per-item evidence)",
             "prohibited_worn",
-            d.class_play.druid_prohibited_equipment_worn,
+            d.class_play.divine.druid_prohibited_equipment_worn,
         );
         out.push_str("<button>Record aggregate equipment transition</button></form><p>Independent per-item evidence:</p><ul>");
-        for (item, evidence) in &d.class_play.druid_equipment_uses {
+        for (item, evidence) in &d.class_play.divine.druid_equipment_uses {
             out.push_str(&format!(
                 "<li>{}: {:?}, {:?}, in use {}, prohibited {}. Source: {}</li>",
                 escape(item),
@@ -143,7 +148,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
         if let Some(selection) = &d.animal_companion {
             out.push_str(&format!(
                 "<p>{} companion record: {}.</p>",
-                if d.class_play.animal_companion_retired {
+                if d.class_play.companions.animal_companion_retired {
                     "Retired"
                 } else {
                     "Current"
@@ -154,7 +159,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
                 "<p>Chosen bonus tricks: {}.</p>",
                 escape(&format!("{:?}", selection.bonus_tricks))
             ));
-            if !d.class_play.animal_companion_retired {
+            if !d.class_play.companions.animal_companion_retired {
                 let base = selection.base_profile.as_ref();
                 out.push_str("<details><summary>Companion base creature and bonus Hit Dice</summary><p>Enter the ordinary creature's statistics before companion adjustments.</p>");
                 begin(
@@ -390,7 +395,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
                 }
             }
         }
-        if let Some(ceremony) = &d.class_play.companion_ceremony {
+        if let Some(ceremony) = &d.class_play.companions.companion_ceremony {
             out.push_str(&format!(
                 "<p>Prayer for {} began at second {}. Earliest completion: {}.</p>",
                 escape(&ceremony.selection.species),
@@ -467,7 +472,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
     }
     if d.level_in_class("Druid") >= 13 {
         out.push_str("<details><summary>A Thousand Faces</summary><p>Minor physical alteration of the body in natural form. Possessions and voice do not change. Changing or voluntarily restoring appearance spends a standard action on the tracked actual own turn; automatic expiration spends no action.</p>");
-        if let Some(effect) = &d.class_play.thousand_faces {
+        if let Some(effect) = &d.class_play.divine.thousand_faces {
             out.push_str(&format!(
                 "<p>{} — expires at encounter second {}.</p>",
                 escape(&effect.appearance.description),
@@ -503,7 +508,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
         return;
     }
     out.push_str("<details><summary>Wild Shape</summary><p>Assuming a form, changing forms and voluntarily returning to natural form each spend a standard action without provoking. Automatic expiration or death reversion spends no action. A new transformation also spends its own daily-pool use.</p>");
-    if let Some(shape) = &d.class_play.wild_shape {
+    if let Some(shape) = &d.class_play.divine.wild_shape {
         out.push_str(&format!(
             "<p>Current form: {}. Expires at encounter second {}.</p>",
             escape(&shape.form.name),
@@ -818,7 +823,12 @@ pub(super) fn execute(
             },
         ),
         "wild_shape_attacks" => {
-            let shape = d.class_play.wild_shape.as_ref().ok_or("No Wild Shape")?;
+            let shape = d
+                .class_play
+                .divine
+                .wild_shape
+                .as_ref()
+                .ok_or("No Wild Shape")?;
             let mut attacks = Vec::new();
             for (index, profile) in shape.form.natural_attacks.iter().enumerate() {
                 for ordinal in 0..profile.count {

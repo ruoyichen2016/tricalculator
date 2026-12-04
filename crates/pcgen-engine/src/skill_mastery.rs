@@ -266,7 +266,7 @@ impl Engine {
         if definition.name.eq_ignore_ascii_case("Concentration") {
             crate::combat::require_attention(d)?;
         }
-        if d.class_play.encounter.rage.is_some() {
+        if d.class_play.scene.encounter.rage.is_some() {
             let exception = ["Balance", "Escape Artist", "Intimidate", "Ride"]
                 .iter()
                 .any(|name| definition.name.eq_ignore_ascii_case(name));
@@ -352,7 +352,7 @@ impl Engine {
         // PHB II p.35 substitutes ranks only for an actual check, never for
         // training, prerequisites, synergy or take 10. Preserve snapshot ranks.
         let knack = if die.is_some()
-            && d.class_play.bardic_knack_source.is_some()
+            && d.class_play.bard.bardic_knack_source.is_some()
             && (!definition.trained_only || ranks >= 1.0)
         {
             let substitute = d.level_in_class("Bard").div_ceil(2);

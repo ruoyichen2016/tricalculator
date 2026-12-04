@@ -54,7 +54,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
     if d.class_levels().iter().any(|c| c.class_id == "Duskblade") {
         out.push_str("<details><summary>Channeling weapon</summary>");
         begin(out, id, d.class_play.revision, "combat_weapon");
-        let setup = d.class_play.combat_state.weapon.as_ref();
+        let setup = d.class_play.combat.combat_state.weapon.as_ref();
         out.push_str("<label>RAW melee weapon<select name=equipment>");
         for (name, w) in &e.pack().equipment {
             if w.damage.is_some() && w.type_tags.iter().any(|t| t.eq_ignore_ascii_case("Melee")) {
@@ -125,7 +125,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
         }
         out.push_str("<button>Save channeling weapon</button></form></details>");
     }
-    for target in d.class_play.actors.keys() {
+    for target in d.class_play.scene.actors.keys() {
         let _ = write!(
             out,
             "<details><summary>{}: physical DR and immunities</summary>",
@@ -134,7 +134,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
         begin(out, id, d.class_play.revision, "combat_dr");
         hidden(out, "target", target);
         out.push_str("<p>Each row is one DR source. Requirements in a row may be AND or OR. Sources do not add together. Leave amounts at 0 to record no DR.</p>");
-        let existing = d.class_play.combat_state.reductions.get(target);
+        let existing = d.class_play.combat.combat_state.reductions.get(target);
         for i in 0..existing.map_or(3, |r| r.len().max(3)) {
             let r = existing.and_then(|r| r.get(i));
             let _ = write!(out, "<fieldset><legend>DR source {}</legend>", i + 1);
@@ -174,6 +174,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
                 label,
                 v,
                 d.class_play
+                    .combat
                     .combat_state
                     .immunities
                     .get(target)
@@ -212,6 +213,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
     out.push_str("<button>Record round Power Attack choice</button></form></details>");
     for (key, exposure) in d
         .class_play
+        .combat
         .combat_state
         .exposures
         .iter()
@@ -245,7 +247,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
             out.push_str("<button>Resolve stench spell resistance</button></form>");
         }
     }
-    for e in d.class_play.combat_state.effects.values() {
+    for e in d.class_play.combat.combat_state.effects.values() {
         let _ = write!(
             out,
             "<p>{}: {} · {}; expires at {} seconds (CL {}).</p>",
@@ -319,6 +321,7 @@ pub(super) fn execute(
             .collect::<Result<_, _>>()?;
             result
                 .state
+                .combat
                 .combat_state
                 .immunities
                 .insert(value(f, "target")?.into(), immunities);

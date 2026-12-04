@@ -102,7 +102,7 @@ pub(super) fn spells(out: &mut String, id: &str, d: &CharacterDraft) {
     out.push_str(
         "<button>Consume external caster resource once; enforce theft lockout</button></form>",
     );
-    for (actor, ledger) in &d.class_play.tactics.spelltheft_casters {
+    for (actor, ledger) in &d.class_play.combat.tactics.spelltheft_casters {
         out.push_str(&format!(
             "<details><summary>GM caster ledger: {}</summary>",
             escape(actor)

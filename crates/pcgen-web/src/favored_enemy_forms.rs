@@ -54,7 +54,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     out.push_str("<details><summary>Target-specific skill check</summary>");
     begin(out, id, d.class_play.revision, "favored_enemy_skill");
     out.push_str("<select name=target>");
-    for target in d.class_play.actors.keys() {
+    for target in d.class_play.scene.actors.keys() {
         let escaped = escape(target);
         out.push_str(&format!("<option value=\"{escaped}\">{escaped}</option>"));
     }
@@ -62,7 +62,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     input(out, "D20 roll", "roll", "", "number");
     out.push_str("<button>Calculate check total</button></form><p>Resolve the opposed roll or task DC separately; this does not change the target's attitude.</p></details>");
     out.push_str("<details><summary>Creature subtypes</summary>");
-    for actor in d.class_play.actors.keys() {
+    for actor in d.class_play.scene.actors.keys() {
         begin(out, id, d.class_play.revision, "actor_subtypes");
         out.push_str(&format!(
             "<input type=hidden name=target value=\"{}\"><p>{}</p>",
@@ -74,6 +74,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             "Subtypes (comma separated)",
             "subtypes",
             &d.class_play
+                .scene
                 .actor_subtypes
                 .get(actor)
                 .map(|s| s.join(", "))
@@ -121,7 +122,7 @@ pub(super) fn subtypes(
     f: &BTreeMap<String, String>,
 ) -> Result<PlayResult, String> {
     let target = value(f, "target")?;
-    if !d.class_play.actors.contains_key(target) {
+    if !d.class_play.scene.actors.contains_key(target) {
         return Err("Unknown actor".into());
     }
     let mut subtypes: Vec<String> = f
@@ -143,7 +144,7 @@ pub(super) fn subtypes(
     subtypes.sort();
     subtypes.dedup();
     let mut state = d.class_play.clone();
-    state.actor_subtypes.insert(target.into(), subtypes);
+    state.scene.actor_subtypes.insert(target.into(), subtypes);
     state.revision = state.revision.checked_add(1).ok_or("Revision overflow")?;
     Ok(PlayResult {
         state,

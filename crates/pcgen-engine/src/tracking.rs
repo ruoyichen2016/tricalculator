@@ -14,10 +14,14 @@ impl Engine {
         before: &CharacterDraft,
         after: &CharacterDraft,
     ) -> Result<(), String> {
-        if before.class_play.tracking_attempts != after.class_play.tracking_attempts {
+        if before.class_play.martial_stealth.tracking_attempts
+            != after.class_play.martial_stealth.tracking_attempts
+        {
             return Err("Use actual source-bound tracking attempts instead of rewriting failed checks and retry work".into());
         }
-        if before.class_play.woodland_stride_moves != after.class_play.woodland_stride_moves {
+        if before.class_play.martial_stealth.woodland_stride_moves
+            != after.class_play.martial_stealth.woodland_stride_moves
+        {
             return Err(
                 "Use actual Woodland Stride movement instead of rewriting route expenditure".into(),
             );
@@ -59,7 +63,10 @@ impl Engine {
         crate::native_charge::require_ordinary_action(d)?;
         if event.trim().is_empty()
             || event.len() > 200
-            || d.class_play.woodland_stride_moves.contains_key(event)
+            || d.class_play
+                .martial_stealth
+                .woodland_stride_moves
+                .contains_key(event)
             || source.trim().is_empty()
             || source.len() > 1000
             || steps.is_empty()
@@ -74,6 +81,7 @@ impl Engine {
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register the moving character")?;
@@ -99,6 +107,7 @@ impl Engine {
         if crate::mantle_confusion::confused(d, "self")
             && !d
                 .class_play
+                .combat
                 .tactics
                 .confusion_turn
                 .is_some_and(|(_, behavior)| {
@@ -111,6 +120,7 @@ impl Engine {
         }
         let turn = d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -119,12 +129,14 @@ impl Engine {
             .turn;
         let prior = d
             .class_play
+            .martial_stealth
             .woodland_stride_moves
             .values()
             .filter(|movement| movement.own_turn == turn)
             .collect::<Vec<_>>();
         let used = d
             .class_play
+            .combat
             .tactics
             .own_move_actions
             .filter(|(id, _)| *id == turn)
@@ -208,13 +220,13 @@ impl Engine {
         destination.x = position[0];
         destination.y = position[1];
         crate::targeting::end_turning_on_approach(&mut state, "self", actor, &destination);
-        state.actors.insert("self".into(), destination);
-        state.woodland_stride_moves.insert(
+        state.scene.actors.insert("self".into(), destination);
+        state.martial_stealth.woodland_stride_moves.insert(
             event.into(),
             WoodlandStrideMove {
                 trail,
                 own_turn: turn,
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 from: [actor.x, actor.y],
                 steps: steps.to_vec(),
                 movement_cost: cost,
@@ -237,7 +249,7 @@ impl Engine {
     ) -> Result<crate::class_play::PlayResult, String> {
         crate::monk_actions::require_action_available(d)?;
         if observer == "self"
-            || !d.class_play.actors.contains_key(observer)
+            || !d.class_play.scene.actors.contains_key(observer)
             || !(1..=20).contains(&hide_die)
             || !(1..=20).contains(&spot_die)
             || spot_bonus.unsigned_abs() > 1000
@@ -245,12 +257,18 @@ impl Engine {
         {
             return Err("Supply another registered observer, opposed d20s, a bounded Spot modifier and Hide movement penalty 0/-5/-20".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead || actor.unconscious {
             return Err("A conscious living actor is required to hide".into());
         }
         let watcher = d
             .class_play
+            .scene
             .actors
             .get(observer)
             .ok_or("Register observer")?;
@@ -268,11 +286,12 @@ impl Engine {
             return Err("Cross-plane observation requires a sourced perception rule before an opposed Hide check; this entry resolves same-plane vision".into());
         }
         if d.class_play
+            .combat
             .tactics
             .ninja_observers
             .get(observer)
             .is_some_and(|facts| {
-                facts.recorded_at == d.class_play.encounter.seconds && facts.nonsighted
+                facts.recorded_at == d.class_play.scene.encounter.seconds && facts.nonsighted
             })
         {
             return Err("Current observer facts use nonvisual perception; Hide/Spot cannot decide that sense's detection rules".into());
@@ -323,6 +342,7 @@ impl Engine {
     ) -> Result<TrackingResult, String> {
         let movement = d
             .class_play
+            .martial_stealth
             .woodland_stride_moves
             .get(event)
             .ok_or("Select an actual retained Woodland Stride route")?;
@@ -334,6 +354,7 @@ impl Engine {
         }
         let elapsed = d
             .class_play
+            .scene
             .encounter
             .seconds
             .checked_sub(movement.seconds)
@@ -392,6 +413,7 @@ impl Engine {
         crate::combat::require_attention(d)?;
         let actor = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register the actual tracker")?;
@@ -406,6 +428,7 @@ impl Engine {
             || source.len() > 4000
             || !completed_context
             || d.class_play
+                .martial_stealth
                 .tracking_attempts
                 .values()
                 .flatten()
@@ -421,6 +444,7 @@ impl Engine {
         self.skill_check_total(d, "Survival", Some(r.die), true)?;
         let previous = d
             .class_play
+            .martial_stealth
             .tracking_attempts
             .get(trail_id)
             .and_then(|attempts| attempts.last());
@@ -486,13 +510,14 @@ impl Engine {
             0
         };
         state
+            .martial_stealth
             .tracking_attempts
             .entry(trail_id.into())
             .or_default()
             .push(TrackingAttempt {
                 roll: Some(roll),
                 event: event.into(),
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 difficulty: result.difficulty,
                 total: result.total,
                 success: result.success,
@@ -711,6 +736,7 @@ impl Engine {
         if segment.trim().is_empty()
             || segment.len() > 500
             || d.class_play
+                .combat
                 .tactics
                 .entropic_trail_segments
                 .contains_key(segment)
@@ -725,9 +751,10 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .combat
             .tactics
             .entropic_trail_segments
-            .insert(segment.into(), state.encounter.seconds);
+            .insert(segment.into(), state.scene.encounter.seconds);
         crate::feature_resolution::finish(state,true,vec![format!("Journey segment {segment}: no footprints or trackable scent laid by self while Entropic Warding was active. This does not erase earlier trails.")])
     }
     pub fn entropic_scent_interaction(
@@ -739,6 +766,7 @@ impl Engine {
         let (success, fact) = if let Some(segment) = segment {
             let protected = d
                 .class_play
+                .combat
                 .tactics
                 .entropic_trail_segments
                 .contains_key(segment);

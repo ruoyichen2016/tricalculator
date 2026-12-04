@@ -73,32 +73,43 @@ fn senses(modes: &[String]) -> Result<Senses, String> {
 }
 
 fn available_record(d: &CharacterDraft) -> Result<Option<&LightDarknessSense>, String> {
-    let divine = d.class_play.divine_mind_sense.as_ref().filter(|sense| {
-        let Some((slot, mantle)) =
-            crate::divine_mind::granted_mantle_acquisition(d, "Light and Darkness")
-        else {
-            return false;
-        };
-        sense.character_level <= d.total_level()
-            && d.class_play
-                .divine_mind_sense_acquisition
-                .as_ref()
-                .is_none_or(|record| {
-                    record.slot == slot
-                        && record.mantle == *mantle
-                        && sense.character_level == mantle.character_level
-                })
-    });
-    let ardent = d.class_play.ardent_sense.as_ref().filter(|record| {
-        crate::ardent::granted_mantle_acquisition(d, "Light and Darkness").is_some_and(
-            |(slot, mantle)| {
-                slot == record.mantle_slot
-                    && mantle.acquisition_class_level == record.acquisition_class_level
-                    && mantle.character_level == record.sense.character_level
-                    && mantle.source == record.mantle_source
-            },
-        )
-    });
+    let divine = d
+        .class_play
+        .psionics
+        .divine_mind_sense
+        .as_ref()
+        .filter(|sense| {
+            let Some((slot, mantle)) =
+                crate::divine_mind::granted_mantle_acquisition(d, "Light and Darkness")
+            else {
+                return false;
+            };
+            sense.character_level <= d.total_level()
+                && d.class_play
+                    .psionics
+                    .divine_mind_sense_acquisition
+                    .as_ref()
+                    .is_none_or(|record| {
+                        record.slot == slot
+                            && record.mantle == *mantle
+                            && sense.character_level == mantle.character_level
+                    })
+        });
+    let ardent = d
+        .class_play
+        .psionics
+        .ardent_sense
+        .as_ref()
+        .filter(|record| {
+            crate::ardent::granted_mantle_acquisition(d, "Light and Darkness").is_some_and(
+                |(slot, mantle)| {
+                    slot == record.mantle_slot
+                        && mantle.acquisition_class_level == record.acquisition_class_level
+                        && mantle.character_level == record.sense.character_level
+                        && mantle.source == record.mantle_source
+                },
+            )
+        });
     if divine.is_some() && ardent.is_some() {
         return Err("Two source-class Light and Darkness decisions require explicit shared-ability acquisition ordering; their enhancements are not automatically doubled".into());
     }
@@ -165,14 +176,17 @@ impl Engine {
         source: &str,
     ) -> Result<PlayResult, String> {
         if !crate::ardent::mantle_granted(d, "Light and Darkness")
-            || d.class_play.ardent_sense.is_some()
+            || d.class_play.psionics.ardent_sense.is_some()
         {
             return Err(
                 "Acquire Ardent Light and Darkness and record its fixed sense choice once".into(),
             );
         }
-        if d.class_play.divine_mind_sense.is_some()
-            || d.class_play.divine_mind_sense_acquisition.is_some()
+        if d.class_play.psionics.divine_mind_sense.is_some()
+            || d.class_play
+                .psionics
+                .divine_mind_sense_acquisition
+                .is_some()
         {
             return Err("A second source-class sense choice requires shared acquisition-order support; the existing choice cannot be silently overwritten or doubled".into());
         }
@@ -205,7 +219,7 @@ impl Engine {
             return Err("Enhancing either sense requires both actual low-light vision and darkvision at acquisition".into());
         }
         let mut state = d.class_play.clone();
-        state.ardent_sense = Some(pcgen_core::ardent::ArdentSense {
+        state.psionics.ardent_sense = Some(pcgen_core::ardent::ArdentSense {
             sense: LightDarknessSense {
                 choice,
                 low_light_multiplier: baseline.low_light,
@@ -227,14 +241,17 @@ impl Engine {
         choice: MantleSenseChoice,
         source: &str,
     ) -> Result<PlayResult, String> {
-        if d.class_play.ardent_sense.is_some() {
+        if d.class_play.psionics.ardent_sense.is_some() {
             return Err("A second source-class sense choice requires explicit shared acquisition-order support".into());
         }
         if !crate::divine_mind::mantle_granted(d, "Light and Darkness") {
             return Err("Acquire an available Light and Darkness mantle first".into());
         }
-        if d.class_play.divine_mind_sense.is_some()
-            || d.class_play.divine_mind_sense_acquisition.is_some()
+        if d.class_play.psionics.divine_mind_sense.is_some()
+            || d.class_play
+                .psionics
+                .divine_mind_sense_acquisition
+                .is_some()
         {
             return Err(
                 "The Light and Darkness acquisition choice or its source is already recorded"
@@ -271,17 +288,18 @@ impl Engine {
             return Err("Enhancing a sense requires both native low-light vision and native darkvision at mantle acquisition".into());
         }
         let mut state = d.class_play.clone();
-        state.divine_mind_sense = Some(LightDarknessSense {
+        state.psionics.divine_mind_sense = Some(LightDarknessSense {
             choice,
             low_light_multiplier: baseline.low_light,
             darkvision_feet: baseline.darkvision,
             character_level: d.total_level(),
             source: source.trim().into(),
         });
-        state.divine_mind_sense_acquisition = Some(pcgen_core::magic::DivineMindSenseAcquisition {
-            slot,
-            mantle: mantle.clone(),
-        });
+        state.psionics.divine_mind_sense_acquisition =
+            Some(pcgen_core::magic::DivineMindSenseAcquisition {
+                slot,
+                mantle: mantle.clone(),
+            });
         crate::feature_resolution::finish(state,true,vec![format!("Light and Darkness fixed acquisition choice {choice:?}: previous low-light multiplier {}, previous darkvision {} feet. No focus expenditure or aura activation is required. Acquisition source: {source}",baseline.low_light,baseline.darkvision)])
     }
 
@@ -338,9 +356,15 @@ impl Engine {
         if bright > shadowy || light_source.is_none() && (bright > 0 || shadowy > 0) {
             return Err("Use ordered radial illumination ranges, or zero ranges when no light source is present".into());
         }
-        let observer = d.class_play.actors.get("self").ok_or("Register self")?;
+        let observer = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let seen = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Register the observed target")?;
@@ -365,6 +389,7 @@ impl Engine {
             .map(|id| -> Result<u32, String> {
                 let light = d
                     .class_play
+                    .scene
                     .actors
                     .get(id)
                     .ok_or("Register the radial light source")?;

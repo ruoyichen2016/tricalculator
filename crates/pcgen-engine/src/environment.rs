@@ -15,6 +15,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let actor = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Register the submerged recipient")?;
@@ -102,6 +103,7 @@ impl Engine {
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Register the exposed recipient")?;
@@ -156,7 +158,12 @@ impl Engine {
         die: Option<u32>,
         difficulty: Option<u32>,
     ) -> Result<PlayResult, String> {
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead {
             return Err("A dead or destroyed actor cannot resolve living exposure".into());
         }
@@ -244,7 +251,7 @@ impl Engine {
                 .stats
                 .get("CON")
                 .ok_or("Constitution unavailable")?;
-            if d.class_play.actors.get("self").is_some_and(|a| {
+            if d.class_play.scene.actors.get("self").is_some_and(|a| {
                 !matches!(
                     a.body,
                     pcgen_core::class_play::TargetBody::Living
@@ -293,6 +300,7 @@ impl Engine {
     pub fn resolve_sleep_in_current_armor(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         let actor = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register self first")?;
@@ -313,10 +321,12 @@ impl Engine {
             let exhausted = crate::combat::condition(&state, "self", "fatigued")
                 || crate::combat::condition(&state, "self", "exhausted");
             state
+                .scene
                 .encounter
                 .conditions
                 .retain(|c| !(c.target == "self" && c.source == "Sleep in armor"));
             state
+                .scene
                 .encounter
                 .conditions
                 .push(pcgen_core::class_play::EncounterCondition {
@@ -343,6 +353,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let actor = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register self first")?;
@@ -353,7 +364,7 @@ impl Engine {
             return Err("Record a positive period of complete rest".into());
         }
         let mut state = d.class_play.clone();
-        for condition in &mut state.encounter.conditions {
+        for condition in &mut state.scene.encounter.conditions {
             if condition.target != "self" || condition.source != "Sleep in armor" {
                 continue;
             }
@@ -366,7 +377,7 @@ impl Engine {
                 condition.remaining_seconds = Some(0);
             }
         }
-        state.encounter.conditions.retain(|c| {
+        state.scene.encounter.conditions.retain(|c| {
             !(c.target == "self" && c.source == "Sleep in armor" && c.remaining_seconds == Some(0))
         });
         state.revision = state.revision.checked_add(1).ok_or("Revision overflow")?;
@@ -417,6 +428,7 @@ impl Engine {
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register self before falling")?;
@@ -430,6 +442,7 @@ impl Engine {
             return crate::feature_resolution::finish(d.class_play.clone(),true,vec!["Incorporeal creature: no accidental fall or falling damage occurs. No HP, injury Concentration, Slow Fall use, action or position change is applied. Resolve any later corporeal arrival/altitude separately.".into()]);
         }
         if d.class_play
+            .draconic
             .draconic_feather_descents
             .iter()
             .any(|descent| descent.ended.is_none())
@@ -452,6 +465,7 @@ impl Engine {
         let helpless = actor.unconscious
             || crate::combat::condition(&d.class_play, "self", "paralyzed")
             || d.class_play
+                .scene
                 .protections
                 .get("self")
                 .is_some_and(|p| p.helpless || p.bound_or_squeezing);

@@ -321,8 +321,8 @@ impl Engine {
         } else {
             0
         };
-        out.turning_remaining = total.saturating_sub(d.class_play.resources.turning_spent);
-        if d.class_play.resources.turning_spent > total {
+        out.turning_remaining = total.saturating_sub(d.class_play.scene.resources.turning_spent);
+        if d.class_play.scene.resources.turning_spent > total {
             out.errors
                 .push("Spent turning attempts exceed daily capacity".into());
         }

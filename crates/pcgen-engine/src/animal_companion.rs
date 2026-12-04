@@ -24,7 +24,11 @@ pub(crate) fn capture_companion_link_death(
         .animal_companion
         .as_ref()
         .is_some_and(|selection| selection.actor_id.as_deref() == Some(target))
-        || !state.actors.get(target).is_some_and(|actor| actor.dead)
+        || !state
+            .scene
+            .actors
+            .get(target)
+            .is_some_and(|actor| actor.dead)
     {
         return;
     }
@@ -107,7 +111,7 @@ pub(crate) fn shared_delivery_active(
     state: &pcgen_core::class_play::ClassPlay,
     casting: &str,
 ) -> bool {
-    let Some(link) = state.companion_shared_spells.get(casting) else {
+    let Some(link) = state.companions.companion_shared_spells.get(casting) else {
         return true;
     };
     if link.ended {
@@ -119,16 +123,24 @@ pub(crate) fn shared_delivery_active(
     if link.familiar && !crate::hexblade_familiar::ordinary_profile_active(state, &link.companion) {
         return false;
     }
-    if state.paladin_mount.as_ref().is_some_and(|mount| {
-        mount.actor_id == link.companion
-            && (mount.absent_actor.is_some()
-                || mount
-                    .called_until
-                    .is_none_or(|until| until <= state.encounter.seconds))
-    }) {
+    if state
+        .companions
+        .paladin_mount
+        .as_ref()
+        .is_some_and(|mount| {
+            mount.actor_id == link.companion
+                && (mount.absent_actor.is_some()
+                    || mount
+                        .called_until
+                        .is_none_or(|until| until <= state.scene.encounter.seconds))
+        })
+    {
         return false;
     }
-    match (state.actors.get("self"), state.actors.get(&link.companion)) {
+    match (
+        state.scene.actors.get("self"),
+        state.scene.actors.get(&link.companion),
+    ) {
         (Some(master), Some(companion)) => {
             crate::targeting::distance(master, companion) <= 5
                 && crate::monk_actions::actor_plane(state, "self")
@@ -139,6 +151,7 @@ pub(crate) fn shared_delivery_active(
 }
 pub(crate) fn refresh_shared_spells(state: &mut pcgen_core::class_play::ClassPlay) {
     let broken = state
+        .companions
         .companion_shared_spells
         .iter()
         .filter(|(_, link)| !link.ended && link.range_limited)
@@ -146,10 +159,10 @@ pub(crate) fn refresh_shared_spells(state: &mut pcgen_core::class_play::ClassPla
         .map(|(casting, link)| (casting.clone(), link.companion.clone()))
         .collect::<Vec<_>>();
     for (casting, target) in broken {
-        if let Some(link) = state.companion_shared_spells.get_mut(&casting) {
+        if let Some(link) = state.companions.companion_shared_spells.get_mut(&casting) {
             link.ended = true;
         }
-        if let Some(effect) = state.cast_effects.get_mut(&casting) {
+        if let Some(effect) = state.scene.cast_effects.get_mut(&casting) {
             effect.ended = true;
         }
         crate::spellthief_effect::end_source_target_effects(state, &casting, &target);
@@ -169,6 +182,7 @@ impl Engine {
         }
         let link = d
             .class_play
+            .companions
             .companion_shared_spells
             .get(casting)
             .ok_or("Select a recorded companion or mount delivery")?;
@@ -179,6 +193,7 @@ impl Engine {
         let mut state = d.class_play.clone();
         crate::spellthief_effect::end_source_target_effects(&mut state, casting, &target);
         state
+            .companions
             .companion_shared_end_reasons
             .insert(casting.into(), source.trim().into());
         crate::feature_resolution::finish(state,true,vec![format!("Shared delivery {casting} for {target} ended: {source}. Only this recipient copy and its borrowed effects end; no master/other-recipient effect is erased, casting cost refunded, or action spent for recording this external resolution.")])
@@ -193,7 +208,7 @@ impl Engine {
         let selection = d
             .animal_companion
             .as_ref()
-            .filter(|_| !d.class_play.animal_companion_retired)
+            .filter(|_| !d.class_play.companions.animal_companion_retired)
             .ok_or("No active companion")?;
         let base = selection
             .base_profile
@@ -262,7 +277,7 @@ impl Engine {
         let selection = d
             .animal_companion
             .as_ref()
-            .filter(|_| !d.class_play.animal_companion_retired)
+            .filter(|_| !d.class_play.companions.animal_companion_retired)
             .ok_or("No active companion")?;
         let growth = self.animal_companion_growth(d, selection)?;
         let base = selection
@@ -564,7 +579,7 @@ impl Engine {
         let selection = result
             .animal_companion
             .as_mut()
-            .filter(|_| !d.class_play.animal_companion_retired)
+            .filter(|_| !d.class_play.companions.animal_companion_retired)
             .ok_or("No active companion")?;
         if let Some(existing) = &selection.base_profile {
             if existing.hit_dice != base.hit_dice
@@ -601,7 +616,7 @@ impl Engine {
         let selection = d
             .animal_companion
             .as_ref()
-            .filter(|_| !d.class_play.animal_companion_retired)
+            .filter(|_| !d.class_play.companions.animal_companion_retired)
             .ok_or("No active animal companion")?;
         self.animal_companion_growth(d, selection)?;
         let target = selection
@@ -627,10 +642,16 @@ impl Engine {
         }
         let companion = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Companion actor unavailable")?;
-        let master = d.class_play.actors.get("self").ok_or("Register self")?;
+        let master = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         crate::monk_actions::require_same_plane(&d.class_play, "self", target)?;
         let limit = if mode == CompanionSpellMode::ShareSelf {
             5
@@ -688,15 +709,17 @@ impl Engine {
         }
         let original = result
             .state
+            .scene
             .cast_effects
             .keys()
-            .find(|id| !d.class_play.cast_effects.contains_key(*id))
+            .find(|id| !d.class_play.scene.cast_effects.contains_key(*id))
             .cloned()
             .ok_or("New casting record unavailable")?;
         let companion_casting = if mode == CompanionSpellMode::ShareSelf {
             let key = format!("{original}:{identity_suffix}");
             let mut copy = result
                 .state
+                .scene
                 .cast_effects
                 .get(&original)
                 .ok_or("Casting unavailable")?
@@ -707,20 +730,22 @@ impl Engine {
             if let Some(targeting) = &mut copy.targeting {
                 targeting.creature_types.clear();
             }
-            result.state.cast_effects.insert(key.clone(), copy);
+            result.state.scene.cast_effects.insert(key.clone(), copy);
             result
                 .state
+                .scene
                 .cast_effects
                 .get_mut(&original)
                 .ok_or("Casting unavailable")?
                 .bound_target = Some("self".into());
-            if let Some(plane) = result.state.casting_planes.get(&original).copied() {
-                result.state.casting_planes.insert(key.clone(), plane);
+            if let Some(plane) = result.state.scene.casting_planes.get(&original).copied() {
+                result.state.scene.casting_planes.insert(key.clone(), plane);
             }
             key
         } else {
             let effect = result
                 .state
+                .scene
                 .cast_effects
                 .get_mut(&original)
                 .ok_or("Casting unavailable")?;
@@ -730,7 +755,7 @@ impl Engine {
             }
             original.clone()
         };
-        result.state.companion_shared_spells.insert(
+        result.state.companions.companion_shared_spells.insert(
             companion_casting.clone(),
             CompanionSharedSpell {
                 familiar: false,
@@ -750,7 +775,8 @@ impl Engine {
         target: &str,
     ) -> Result<Option<AnimalCompanionGrowth>, String> {
         let Some(selection) = d.animal_companion.as_ref().filter(|selection| {
-            !d.class_play.animal_companion_retired && selection.actor_id.as_deref() == Some(target)
+            !d.class_play.companions.animal_companion_retired
+                && selection.actor_id.as_deref() == Some(target)
         }) else {
             return Ok(None);
         };
@@ -846,7 +872,7 @@ impl Engine {
         has_scent: bool,
     ) -> Result<CharacterDraft, String> {
         use pcgen_core::druid::CompanionTrick;
-        if d.class_play.animal_companion_retired {
+        if d.class_play.companions.animal_companion_retired {
             return Err("No active animal companion".into());
         }
         let selected = d
@@ -899,7 +925,7 @@ impl Engine {
         let selected = d
             .animal_companion
             .as_ref()
-            .filter(|_| !d.class_play.animal_companion_retired)
+            .filter(|_| !d.class_play.companions.animal_companion_retired)
             .ok_or("No active companion")?;
         self.animal_companion_growth(d, selected)?;
         let actor_id = selected
@@ -908,10 +934,16 @@ impl Engine {
             .ok_or("Bind the companion to a scene actor first")?;
         let actor = d
             .class_play
+            .scene
             .actors
             .get(actor_id)
             .ok_or("Companion scene actor is unavailable")?;
-        let master = d.class_play.actors.get("self").ok_or("Register self")?;
+        let master = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if master.dead
             || master.unconscious
             || crate::bard::fascinated(d, "self")
@@ -932,10 +964,12 @@ impl Engine {
         let bonus = total - i64::from(roll);
         let hurt = injured
             || d.class_play
+                .scene
                 .health
                 .get(actor_id)
                 .is_some_and(|hp| hp.current < hp.maximum)
             || d.class_play
+                .divine
                 .necromancy
                 .actors
                 .get(actor_id)
@@ -954,15 +988,20 @@ impl Engine {
     ) -> Result<crate::class_play::PlayResult, String> {
         crate::monk_actions::require_action_available(d)?;
         self.animal_companion_growth(d, &selection)?;
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead || actor.unconscious || crate::bard::fascinated(d, "self") {
             return Err("A conscious, unfascinated character is required to begin prayer".into());
         }
-        if d.class_play.companion_ceremony.is_some() {
+        if d.class_play.companions.companion_ceremony.is_some() {
             return Err("A companion ceremony is already in progress".into());
         }
         let mut state = d.class_play.clone();
-        let started = state.encounter.seconds;
+        let started = state.scene.encounter.seconds;
         let completes_at = started.checked_add(86400).ok_or("Time overflow")?;
         if let Some(old) = d
             .animal_companion
@@ -979,8 +1018,8 @@ impl Engine {
                 );
             }
         }
-        state.animal_companion_retired = true;
-        state.companion_ceremony = Some(pcgen_core::druid::CompanionCeremony {
+        state.companions.animal_companion_retired = true;
+        state.companions.companion_ceremony = Some(pcgen_core::druid::CompanionCeremony {
             selection,
             started,
             completes_at,
@@ -994,6 +1033,7 @@ impl Engine {
     ) -> Result<crate::class_play::PlayResult, String> {
         let mut state = d.class_play.clone();
         state
+            .companions
             .companion_ceremony
             .take()
             .ok_or("No companion ceremony is in progress")?;
@@ -1008,16 +1048,22 @@ impl Engine {
         crate::monk_actions::require_action_available(d)?;
         let ceremony = d
             .class_play
+            .companions
             .companion_ceremony
             .as_ref()
             .ok_or("No companion ceremony is in progress")?;
-        if !uninterrupted || d.class_play.encounter.seconds < ceremony.completes_at {
+        if !uninterrupted || d.class_play.scene.encounter.seconds < ceremony.completes_at {
             return Err(
                 "Completion requires 24 elapsed hours and confirmation of uninterrupted prayer"
                     .into(),
             );
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead || actor.unconscious {
             return Err("An incapacitated character cannot complete the ceremony".into());
         }
@@ -1080,7 +1126,7 @@ impl Engine {
         if let Some(existing) = d
             .animal_companion
             .as_ref()
-            .filter(|_| !d.class_play.animal_companion_retired)
+            .filter(|_| !d.class_play.companions.animal_companion_retired)
         {
             if existing.species.eq_ignore_ascii_case(&selection.species) {
                 selection.bonus_tricks = existing.bonus_tricks.clone();
@@ -1090,13 +1136,13 @@ impl Engine {
         if selection
             .actor_id
             .as_deref()
-            .is_some_and(|id| id == "self" || !d.class_play.actors.contains_key(id))
+            .is_some_and(|id| id == "self" || !d.class_play.scene.actors.contains_key(id))
         {
             return Err("Choose a registered companion actor other than self".into());
         }
         result.animal_companion = Some(selection);
-        result.class_play.companion_ceremony = None;
-        result.class_play.animal_companion_retired = false;
+        result.class_play.companions.companion_ceremony = None;
+        result.class_play.companions.animal_companion_retired = false;
         result.class_play.revision = result
             .class_play
             .revision

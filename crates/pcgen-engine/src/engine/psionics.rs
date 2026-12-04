@@ -281,6 +281,7 @@ impl Engine {
 fn lurk_powers_known(draft: &CharacterDraft, level: u32) -> Vec<String> {
     draft
         .class_play
+        .psionics
         .lurk_powers
         .values()
         .filter(|record| {

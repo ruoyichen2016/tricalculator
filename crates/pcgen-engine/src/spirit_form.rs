@@ -2,13 +2,13 @@
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
 use pcgen_core::class_play::ClassPlay;
 pub(crate) fn active(state: &ClassPlay) -> bool {
-    state.spirit_forms.last().is_some_and(|form| {
-        form.ended.is_none() && !form.suppressed && form.expires > state.encounter.seconds
+    state.spirit.spirit_forms.last().is_some_and(|form| {
+        form.ended.is_none() && !form.suppressed && form.expires > state.scene.encounter.seconds
     })
 }
 pub(crate) fn incorporeal(state: &ClassPlay, target: &str) -> bool {
     target == "self" && active(state)
-        || state.actor_subtypes.get(target).is_some_and(|types| {
+        || state.scene.actor_subtypes.get(target).is_some_and(|types| {
             types
                 .iter()
                 .any(|kind| kind.eq_ignore_ascii_case("incorporeal"))
@@ -16,6 +16,7 @@ pub(crate) fn incorporeal(state: &ClassPlay, target: &str) -> bool {
 }
 pub(crate) fn materialization_pending(state: &ClassPlay) -> bool {
     state
+        .spirit
         .spirit_forms
         .last()
         .is_some_and(|form| form.inside_solid)
@@ -23,11 +24,13 @@ pub(crate) fn materialization_pending(state: &ClassPlay) -> bool {
 }
 fn archive_pending_checks(state: &mut ClassPlay, sequence: u64) {
     let obsolete = state
+        .spirit
         .spirit_form_spell_checks
         .iter()
         .filter(|(_, check)| {
             check.form_sequence == sequence
                 && state
+                    .scene
                     .cast_effects
                     .get(&check.casting)
                     .is_none_or(|cast| !cast.resolved.contains_key(&check.outcome))
@@ -35,15 +38,18 @@ fn archive_pending_checks(state: &mut ClassPlay, sequence: u64) {
         .map(|(key, _)| key.clone())
         .collect::<Vec<_>>();
     for key in obsolete {
-        if let Some(check) = state.spirit_form_spell_checks.remove(&key) {
-            state.invalidated_spirit_form_spell_checks.push(check);
+        if let Some(check) = state.spirit.spirit_form_spell_checks.remove(&key) {
+            state
+                .spirit
+                .invalidated_spirit_form_spell_checks
+                .push(check);
         }
     }
 }
 pub(crate) fn refresh(state: &mut ClassPlay) {
     if active(state) {
         let mut released = Vec::new();
-        state.encounter.conditions.retain(|condition| {
+        state.scene.encounter.conditions.retain(|condition| {
             let remove = condition.target == "self"
                 && matches!(condition.name.as_str(), "grappling" | "grappled" | "pinned");
             if remove {
@@ -51,16 +57,18 @@ pub(crate) fn refresh(state: &mut ClassPlay) {
             }
             !remove
         });
-        if let Some(form) = state.spirit_forms.last_mut() {
+        if let Some(form) = state.spirit.spirit_forms.last_mut() {
             form.released_grapples.extend(released);
         }
     }
-    let now = state.encounter.seconds;
+    let now = state.scene.encounter.seconds;
     let expired = state
+        .spirit
         .spirit_forms
         .last()
         .is_some_and(|form| form.ended.is_none() && form.expires <= now);
     if let Some(form) = state
+        .spirit
         .spirit_forms
         .last_mut()
         .filter(|form| form.ended.is_none() && form.expires <= now)
@@ -68,7 +76,7 @@ pub(crate) fn refresh(state: &mut ClassPlay) {
         form.ended = Some((form.expires, "Spirit Form maximum duration expired".into()));
     }
     if expired {
-        let sequence = state.spirit_forms.len() as u64;
+        let sequence = state.spirit.spirit_forms.len() as u64;
         archive_pending_checks(state, sequence);
     }
 }
@@ -83,8 +91,8 @@ impl Engine {
         if !actual_event || source.trim().is_empty() || source.len() > 1000 {
             return Err("Confirm an actual source-resolved suppression/restoration event with bounded evidence; this does not cast or dispel a power".into());
         }
-        let now = d.class_play.encounter.seconds;
-        let form=d.class_play.spirit_forms.last().filter(|form|form.ended.is_none() && form.expires>now).ok_or("No unexpired Spirit Form; ending suppression cannot recreate expired or ended magic")?;
+        let now = d.class_play.scene.encounter.seconds;
+        let form=d.class_play.spirit.spirit_forms.last().filter(|form|form.ended.is_none() && form.expires>now).ok_or("No unexpired Spirit Form; ending suppression cannot recreate expired or ended magic")?;
         if form.suppressed == suppressed {
             return Err("This Spirit Form suppression state already applies; duplicate status events cannot rewrite its timing".into());
         }
@@ -92,7 +100,11 @@ impl Engine {
             return Err("Resolve the actual solid-terrain materialization caused by suppression before recording later restoration; restoration cannot erase unresolved consequences".into());
         }
         let mut state = d.class_play.clone();
-        let form = state.spirit_forms.last_mut().ok_or("Form disappeared")?;
+        let form = state
+            .spirit
+            .spirit_forms
+            .last_mut()
+            .ok_or("Form disappeared")?;
         form.suppressed = suppressed;
         form.suppression_history
             .push(pcgen_core::spirit_shaman::SpiritFormSuppression {
@@ -102,7 +114,7 @@ impl Engine {
             });
         // Pending pre-impact checks are no longer applicable after a form
         // transition. Keep them as history, while allowing a new actual check.
-        let sequence = state.spirit_forms.len() as u64;
+        let sequence = state.spirit.spirit_forms.len() as u64;
         archive_pending_checks(&mut state, sequence);
         crate::feature_resolution::finish(state,true,vec![format!("Spirit Form suppressed {suppressed} at actual second {now}. Derived corporeality, form AC, touch, movement, grapple and falling consumers follow this state. Original expiry and daily use remain unchanged; restoration gives no new duration/action/use. Independent incorporeal sources are preserved, and captured earlier-impact weapon defenses are not rewritten. Other spells/powers in the suppressing area require their own source handling.")])
     }
@@ -114,6 +126,7 @@ impl Engine {
         crate::monk_actions::require_action_available(d)?;
         let actor = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register the shaman")?;
@@ -135,6 +148,7 @@ impl Engine {
         if crate::mantle_confusion::confused(d, "self")
             && !d
                 .class_play
+                .combat
                 .tactics
                 .confusion_turn
                 .is_some_and(|(_, behavior)| {
@@ -168,18 +182,24 @@ impl Engine {
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_move_action(&mut state)?;
         let from = [actor.x, actor.y];
-        let mover = state.actors.get_mut("self").ok_or("Shaman disappeared")?;
+        let mover = state
+            .scene
+            .actors
+            .get_mut("self")
+            .ok_or("Shaman disappeared")?;
         mover.x = r.x;
         mover.y = r.y;
         state
+            .spirit
             .spirit_forms
             .last_mut()
             .ok_or("Form disappeared")?
             .inside_solid = r.destination_inside;
         state
+            .spirit
             .spirit_form_travel
             .push(pcgen_core::spirit_shaman::SpiritFormTravel {
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 from,
                 movement: r.clone(),
             });
@@ -205,12 +225,14 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         let actor = state
+            .scene
             .actors
             .get_mut("self")
             .ok_or("Register the actual materializing creature")?;
         actor.x = x;
         actor.y = y;
         let form = state
+            .spirit
             .spirit_forms
             .last_mut()
             .ok_or("Pending form disappeared")?;
@@ -259,6 +281,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let cast = d
             .class_play
+            .scene
             .cast_effects
             .get(casting)
             .ok_or("Choose the actual source spell/SLA casting")?;
@@ -277,21 +300,29 @@ impl Engine {
         };
         let key = format!("{casting}:{outcome}");
         if cast.resolved.contains_key(&outcome)
-            || d.class_play.spirit_form_spell_checks.contains_key(&key)
+            || d.class_play
+                .spirit
+                .spirit_form_spell_checks
+                .contains_key(&key)
         {
             return Err("This source/contact/round already has a defense result or frozen percentile; it cannot be rerolled".into());
         }
-        let form = d.class_play.spirit_forms.last().ok_or("No Spirit Form")?;
+        let form = d
+            .class_play
+            .spirit
+            .spirit_forms
+            .last()
+            .ok_or("No Spirit Form")?;
         let mut state = d.class_play.clone();
-        state.spirit_form_spell_checks.insert(
+        state.spirit.spirit_form_spell_checks.insert(
             key,
             pcgen_core::spirit_shaman::SpiritFormSpellCheck {
-                form_sequence: d.class_play.spirit_forms.len() as u64,
+                form_sequence: d.class_play.spirit.spirit_forms.len() as u64,
                 form_epoch: form.suppression_history.len() as u64,
                 casting: casting.into(),
                 spell: cast.spell.clone(),
                 outcome,
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 form_started: form.started,
                 die,
                 ignored: die <= 50,
@@ -315,11 +346,11 @@ impl Engine {
         } else {
             format!("{}:self", cast.round)
         };
-        let check=d.class_play.spirit_form_spell_checks.get(&format!("{casting}:{outcome}")).ok_or("Record the separate Spirit Form spell-damage percentile for this casting/contact/round before applying HP damage")?;
-        if check.form_sequence != d.class_play.spirit_forms.len() as u64
-            || check.seconds != d.class_play.encounter.seconds
+        let check=d.class_play.spirit.spirit_form_spell_checks.get(&format!("{casting}:{outcome}")).ok_or("Record the separate Spirit Form spell-damage percentile for this casting/contact/round before applying HP damage")?;
+        if check.form_sequence != d.class_play.spirit.spirit_forms.len() as u64
+            || check.seconds != d.class_play.scene.encounter.seconds
             || check.spell != cast.spell
-            || d.class_play.spirit_forms.last().is_none_or(|form| {
+            || d.class_play.spirit.spirit_forms.last().is_none_or(|form| {
                 form.started != check.form_started
                     || form.suppression_history.len() as u64 != check.form_epoch
             })
@@ -342,6 +373,7 @@ impl Engine {
         }
         let hit = d
             .class_play
+            .combat
             .tactics
             .incoming_weapon_hits
             .get(hit_id)
@@ -369,6 +401,7 @@ impl Engine {
         let ignored = needs_die && die.is_some_and(|die| die <= 50);
         let mut state = d.class_play.clone();
         let defense = state
+            .combat
             .tactics
             .incoming_weapon_hits
             .get_mut(hit_id)
@@ -426,6 +459,7 @@ impl Engine {
         }
         use pcgen_core::class_play::{BodyImmunity, TargetBody, TargetPath};
         if d.class_play
+            .spirit
             .spirit_forms
             .last()
             .is_some_and(|form| form.inside_solid)
@@ -446,11 +480,13 @@ impl Engine {
         }
         let origin = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register the shaman")?;
         let target = d
             .class_play
+            .scene
             .actors
             .get(&r.target)
             .ok_or("Register the actual target")?;
@@ -502,6 +538,7 @@ impl Engine {
             - power_penalty;
         let ac = d
             .class_play
+            .scene
             .encounter
             .combat
             .get(&r.target)
@@ -527,7 +564,7 @@ impl Engine {
         let mut state = d.class_play.clone();
         let mut facts = Vec::new();
         crate::reactive_actions::spend_standard_action(&mut state)?;
-        let lucky = state.tactics.next_lucky_attack.take();
+        let lucky = state.combat.tactics.next_lucky_attack.take();
         let die = crate::swashbuckler::lucky_attack_roll(
             d,
             &mut state,
@@ -540,12 +577,12 @@ impl Engine {
             &mut facts,
         )?;
         let solid = if crate::rogue_strike::solid_strike_active(&state) {
-            state.lurk_solid_strike.clone()
+            state.psionics.lurk_solid_strike.clone()
         } else {
             None
         };
         let aligned = if crate::rogue_strike::lurk_aligned_attack_active(&state) {
-            state.lurk_aligned_attack.clone()
+            state.psionics.lurk_aligned_attack.clone()
         } else {
             None
         };
@@ -584,8 +621,8 @@ impl Engine {
                     <= concealment;
             }
         }
-        state.tactics.next_blind_melee = None;
-        state.tactics.next_melee_flank = None;
+        state.combat.tactics.next_blind_melee = None;
+        state.combat.tactics.next_melee_flank = None;
         crate::combat::note_confusion_attack(d, &mut state, "self", &r.target);
         crate::warlock_skill_invocations::break_walk_unseen(&mut state, &mut facts);
         let hit = attack_hit && !concealed;
@@ -649,21 +686,26 @@ impl Engine {
                     &r.target,
                     pcgen_core::magic::SaveKind::Fortitude,
                 )?;
-                let start = state.native_damage_events.len();
+                let start = state.combat.native_damage_events.len();
                 crate::encounter_health::apply_damage(
                     self, d, &mut state, &r.target, amount, None, fort, &mut facts,
                 )?;
-                for event in &mut state.native_damage_events[start..] {
+                for event in &mut state.combat.native_damage_events[start..] {
                     event.source = "Spirit Form special melee touch".into();
                 }
-                state.tactics.wounded_in_melee.insert(r.target.clone());
+                state
+                    .combat
+                    .tactics
+                    .wounded_in_melee
+                    .insert(r.target.clone());
             }
         }
         state
+            .spirit
             .spirit_form_touches
             .push(pcgen_core::spirit_shaman::SpiritFormTouchOutcome {
                 request: r.clone(),
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 attack_bonus: bonus,
                 armor_class: ac,
                 hit,
@@ -686,6 +728,7 @@ impl Engine {
         let level = d.level_in_class("Spirit Shaman");
         let actor = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register the shaman")?;
@@ -697,8 +740,8 @@ impl Engine {
             || crate::combat::condition(&d.class_play, "self", "paralyzed")
             || source.trim().is_empty()
             || source.len() > 1000
-            || d.class_play.spirit_forms.last().is_some_and(|form| {
-                form.ended.is_none() && form.expires > d.class_play.encounter.seconds
+            || d.class_play.spirit.spirit_forms.last().is_some_and(|form| {
+                form.ended.is_none() && form.expires > d.class_play.scene.encounter.seconds
             })
         {
             return Err("Require capable Spirit Shaman 9, unsuppressed supernatural activation, actual source and no ongoing Spirit Form".into());
@@ -713,6 +756,7 @@ impl Engine {
         };
         let spent = d
             .class_play
+            .scene
             .resources
             .daily
             .get("spirit_shaman_form")
@@ -723,6 +767,7 @@ impl Engine {
         }
         let expires = d
             .class_play
+            .scene
             .encounter
             .seconds
             .checked_add(60)
@@ -730,22 +775,24 @@ impl Engine {
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_standard_action(&mut state)?;
         state
+            .scene
             .resources
             .daily
             .insert("spirit_shaman_form".into(), spent + 1);
-        let previous_sequence = state.spirit_forms.len() as u64;
+        let previous_sequence = state.spirit.spirit_forms.len() as u64;
         archive_pending_checks(&mut state, previous_sequence);
         state
+            .spirit
             .spirit_forms
             .push(pcgen_core::spirit_shaman::SpiritForm {
                 suppression_history: vec![pcgen_core::spirit_shaman::SpiritFormSuppression {
-                    seconds: state.encounter.seconds,
+                    seconds: state.scene.encounter.seconds,
                     suppressed: false,
                     source: source.trim().into(),
                 }],
                 released_grapples: Vec::new(),
                 inside_solid: false,
-                started: state.encounter.seconds,
+                started: state.scene.encounter.seconds,
                 expires,
                 source: source.trim().into(),
                 ended: None,
@@ -763,14 +810,15 @@ impl Engine {
             return Err("Confirm an actual form ending and its source; safe materialization/location consequences remain separate".into());
         }
         let mut state = d.class_play.clone();
-        let now = state.encounter.seconds;
+        let now = state.scene.encounter.seconds;
         let form = state
+            .spirit
             .spirit_forms
             .last_mut()
             .filter(|form| form.ended.is_none())
             .ok_or("No ongoing Spirit Form")?;
         form.ended = Some((now, source.trim().into()));
-        let sequence = state.spirit_forms.len() as u64;
+        let sequence = state.spirit.spirit_forms.len() as u64;
         archive_pending_checks(&mut state, sequence);
         crate::feature_resolution::finish(state,true,vec!["Spirit Form ended; base subtype evidence is retained and no daily use is refunded. This does not move the creature out of solid terrain or settle materialization damage.".into()])
     }

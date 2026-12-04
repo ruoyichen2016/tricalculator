@@ -181,7 +181,7 @@ fn render(
                     && p.times_memorized > 0
             })
             .collect();
-        let spent_map = d.class_play.resources.slots_spent.get(&track);
+        let spent_map = d.class_play.scene.resources.slots_spent.get(&track);
         let _ = write!(
             out,
             "<div class=\"combat-strip\"><div class=\"combat-cell\"><span>Active Track</span><strong>{}</strong><small class=\"muted\">Caster level {}</small></div><div class=\"combat-cell\"><span>Known &amp; Accessible</span><strong>{} spells</strong><small class=\"muted\">{} total on list</small></div><div class=\"combat-cell\"><span>Daily Preparations</span><strong>{} entries</strong><small class=\"muted\">{}</small></div></div>",

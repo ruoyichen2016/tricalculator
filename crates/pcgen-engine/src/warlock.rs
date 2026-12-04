@@ -67,8 +67,8 @@ impl Engine {
             || eligible > amount
             || source.trim().is_empty()
             || source.len() > 1000
-            || !d.class_play.actors.contains_key(target)
-            || !d.class_play.health.contains_key(target)
+            || !d.class_play.scene.actors.contains_key(target)
+            || !d.class_play.scene.health.contains_key(target)
         {
             return Err("Record a registered recipient's bounded nonlethal total, eligible subset and source")?;
         }
@@ -85,7 +85,7 @@ impl Engine {
             return Err("Recipient is immune to nonlethal damage".into());
         }
         let mut state = d.class_play.clone();
-        state.nonlethal_wounds.insert(
+        state.scene.nonlethal_wounds.insert(
             target.into(),
             pcgen_core::class_play::NonlethalWounds {
                 magical_healing_eligible: Some(magical_eligible),
@@ -103,12 +103,14 @@ impl Engine {
     ) -> Result<CharacterDraft, String> {
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
-        if d.level_in_class("Warlock") < 12 || d.class_play.tactics.warlock_supernatural_suppressed
+        if d.level_in_class("Warlock") < 12
+            || d.class_play.combat.tactics.warlock_supernatural_suppressed
         {
             return Err("Require unsuppressed Warlock 12 Imbue Item".into());
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register self before crafting")?;
@@ -235,10 +237,15 @@ impl Engine {
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
         let level = d.level_in_class("Warlock");
-        if level < 8 || d.class_play.tactics.warlock_supernatural_suppressed {
+        if level < 8 || d.class_play.combat.tactics.warlock_supernatural_suppressed {
             return Err("Require unsuppressed Warlock 8 Fiendish Resilience".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead
             || actor.unconscious
             || crate::bard::fascinated(d, "self")
@@ -251,12 +258,13 @@ impl Engine {
         if !matches!(
             actor.body,
             pcgen_core::class_play::TargetBody::Living | pcgen_core::class_play::TargetBody::Undead
-        ) || !d.class_play.health.contains_key("self")
+        ) || !d.class_play.scene.health.contains_key("self")
         {
             return Err("Initialize supported living/undead encounter HP before activation".into());
         }
         let turn = d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -264,6 +272,7 @@ impl Engine {
             .ok_or("Track the actual own turn for this free action")?
             .turn;
         if d.class_play
+            .scene
             .resources
             .daily
             .get("warlock_fiendish_resilience")
@@ -279,6 +288,7 @@ impl Engine {
             "Fiendish Resilience activation interrupted the commune",
         );
         state
+            .scene
             .resources
             .daily
             .insert("warlock_fiendish_resilience".into(), 1);
@@ -291,11 +301,12 @@ impl Engine {
             1
         };
         let expires = state
+            .scene
             .encounter
             .seconds
             .checked_add(120)
             .ok_or("Resilience expiration overflow")?;
-        state.tactics.warlock_resilience = Some(pcgen_core::tactics::WarlockResilience {
+        state.combat.tactics.warlock_resilience = Some(pcgen_core::tactics::WarlockResilience {
             expires,
             fast_healing: rate,
             last_turn: turn,
@@ -309,12 +320,14 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let effect = d
             .class_play
+            .combat
             .tactics
             .warlock_resilience
             .as_ref()
             .ok_or("No Fiendish Resilience activation")?;
         let turn = d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -326,19 +339,22 @@ impl Engine {
                 "This actual turn has already been accounted for by Fiendish Resilience".into(),
             );
         }
-        if d.class_play.tactics.own_standard_action_turn == Some(turn)
+        if d.class_play.combat.tactics.own_standard_action_turn == Some(turn)
             || d.class_play
+                .combat
                 .tactics
                 .own_move_actions
                 .is_some_and(|(id, count)| id == turn && count > 0)
-            || d.class_play.tactics.lowered_spell_resistance_turn == Some(turn)
+            || d.class_play.combat.tactics.lowered_spell_resistance_turn == Some(turn)
             || d.class_play
+                .combat
                 .tactics
                 .reactive_actions
                 .as_ref()
                 .is_some_and(|ledger| ledger.swift_used)
             || crate::native_charge::active(&d.class_play)
             || d.class_play
+                .combat
                 .tactics
                 .running_defense
                 .is_some_and(|(id, _)| id == turn)
@@ -347,10 +363,16 @@ impl Engine {
         }
         let hp = d
             .class_play
+            .scene
             .health
             .get("self")
             .ok_or("Self HP unavailable")?;
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead {
             return Err("Fast healing cannot restore a dead or destroyed creature".into());
         }
@@ -368,17 +390,19 @@ impl Engine {
         if i64::from(eligible_hit_point_loss) > missing {
             return Err("Eligible fast-healing wounds cannot exceed current missing HP".into());
         }
-        let active = effect.expires > d.class_play.encounter.seconds
-            && !d.class_play.tactics.warlock_supernatural_suppressed
+        let active = effect.expires > d.class_play.scene.encounter.seconds
+            && !d.class_play.combat.tactics.warlock_supernatural_suppressed
             && d.level_in_class("Warlock") >= 8;
         let budget = if active { effect.fast_healing } else { 0 };
         let nonlethal = d
             .class_play
+            .scene
             .nonlethal_wounds
             .get("self")
             .map_or(0, |wounds| wounds.amount);
         let eligible_nonlethal = d
             .class_play
+            .scene
             .nonlethal_wounds
             .get("self")
             .map_or(0, |wounds| wounds.fast_healing_eligible.min(wounds.amount));
@@ -391,13 +415,14 @@ impl Engine {
         };
         let mut state = d.class_play.clone();
         state
+            .combat
             .tactics
             .warlock_resilience
             .as_mut()
             .ok_or("Resilience state unavailable")?
             .last_turn = turn;
         crate::dragon_aura::refresh(&mut state);
-        if let Some(wounds) = state.nonlethal_wounds.get_mut("self") {
+        if let Some(wounds) = state.scene.nonlethal_wounds.get_mut("self") {
             wounds.amount -= nonlethal_healed;
             wounds.fast_healing_eligible = wounds
                 .fast_healing_eligible
@@ -455,7 +480,7 @@ impl Engine {
             return Err("Acquire Warlock before recording its supernatural suppression".into());
         }
         let mut state = d.class_play.clone();
-        state.tactics.warlock_supernatural_suppressed = suppressed;
+        state.combat.tactics.warlock_supernatural_suppressed = suppressed;
         crate::feature_resolution::finish(state,true,vec![format!("Warlock supernatural suppression recorded: {suppressed}. Native cold-iron damage reduction follows this state; extraordinary Deceive Item is unaffected. This is a supplied suppression fact, not automatic antimagic area detection.")])
     }
 }
@@ -464,7 +489,7 @@ pub(crate) fn add_energy_resistance(
     protections: &mut pcgen_core::class_play::Protections,
 ) {
     let level = d.level_in_class("Warlock");
-    if level < 10 || d.class_play.tactics.warlock_supernatural_suppressed {
+    if level < 10 || d.class_play.combat.tactics.warlock_supernatural_suppressed {
         return;
     }
     if let Some(energies) = d.warlock_energy_resistance.filter(valid_energy_choices) {

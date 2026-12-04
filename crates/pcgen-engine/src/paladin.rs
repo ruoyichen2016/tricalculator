@@ -3,15 +3,20 @@ use crate::{class_play::PlayResult, CharacterDraft, Engine};
 use pcgen_core::class_play::TargetPath;
 /// Paladin standing is independent of CPsi Divine Mind's Divine Grace grant.
 pub(crate) fn standing_allows(d: &CharacterDraft) -> bool {
-    d.class_play.paladin_fall.is_none()
+    d.class_play.divine.paladin_fall.is_none()
         && ["lg", "lawful good"].contains(&d.alignment.trim().to_ascii_lowercase().as_str())
 }
 pub(crate) fn active(d: &CharacterDraft) -> bool {
     d.level_in_class("Paladin") > 0 && standing_allows(d)
 }
 fn require_mount_recall_eligibility(d: &CharacterDraft) -> Result<(), String> {
-    if let Some(death) = d.class_play.paladin_mount_deaths.last() {
-        if d.class_play.encounter.seconds.saturating_sub(death.seconds) < 30 * 86400
+    if let Some(death) = d.class_play.companions.paladin_mount_deaths.last() {
+        if d.class_play
+            .scene
+            .encounter
+            .seconds
+            .saturating_sub(death.seconds)
+            < 30 * 86400
             && d.level_in_class("Paladin") <= death.paladin_level
         {
             return Err("Mount death prevents recall or replacement for thirty days or until a new Paladin level, even after resurrection".into());
@@ -33,14 +38,14 @@ pub(crate) fn divine_grace_bonus(d: &CharacterDraft, charisma: i32) -> i32 {
 /// encounter Charisma damage/penalties change its native contribution.
 pub(crate) fn divine_grace_save_delta(d: &CharacterDraft, target: &str) -> Result<i32, String> {
     if target == "self" && d.level_in_class("Divine Mind") >= 4 {
-        if let Some((included, source)) = &d.class_play.divine_mind_grace_baseline {
+        if let Some((included, source)) = &d.class_play.psionics.divine_mind_grace_baseline {
             if !(0..=500).contains(included) || source.trim().is_empty() {
                 return Err("Record valid Divine Grace save provenance".into());
             }
             let current = crate::necromancy::score(&d.class_play, target, "CHA")?;
             return Ok(divine_grace_bonus(d, current) - included);
         }
-        if d.class_play.divine_mind_fall.is_some() {
+        if d.class_play.psionics.divine_mind_fall.is_some() {
             return Err("Record the Divine Grace contribution already included in registered self saves before resolving an ex-Divine Mind save".into());
         }
     }
@@ -52,6 +57,7 @@ pub(crate) fn divine_grace_save_delta(d: &CharacterDraft, target: &str) -> Resul
     }
     let base = *d
         .class_play
+        .divine
         .necromancy
         .actors
         .get(target)
@@ -63,10 +69,11 @@ pub(crate) fn divine_grace_save_delta(d: &CharacterDraft, target: &str) -> Resul
 pub(crate) fn courage_active(d: &CharacterDraft) -> bool {
     active(d)
         && d.level_in_class("Paladin") >= 3
-        && d.class_play.paladin_courage_suppression.is_none()
-        && d.class_play.paladin_courage_suppressions.is_empty()
+        && d.class_play.divine.paladin_courage_suppression.is_none()
+        && d.class_play.divine.paladin_courage_suppressions.is_empty()
         && !crate::combat::condition(&d.class_play, "self", "unconscious")
         && d.class_play
+            .scene
             .actors
             .get("self")
             .is_some_and(|actor| !actor.dead && !actor.unconscious)
@@ -74,17 +81,22 @@ pub(crate) fn courage_active(d: &CharacterDraft) -> bool {
 pub(crate) fn mount_present(d: &CharacterDraft, target: &str) -> bool {
     active(d)
         && d.level_in_class("Paladin") >= 5
-        && d.class_play.paladin_mount.as_ref().is_some_and(|mount| {
-            mount.actor_id == target
-                && mount.absent_actor.is_none()
-                && mount
-                    .called_until
-                    .is_some_and(|until| until > d.class_play.encounter.seconds)
-                && d.class_play
-                    .actors
-                    .get(target)
-                    .is_some_and(|actor| !actor.dead)
-        })
+        && d.class_play
+            .companions
+            .paladin_mount
+            .as_ref()
+            .is_some_and(|mount| {
+                mount.actor_id == target
+                    && mount.absent_actor.is_none()
+                    && mount
+                        .called_until
+                        .is_some_and(|until| until > d.class_play.scene.encounter.seconds)
+                    && d.class_play
+                        .scene
+                        .actors
+                        .get(target)
+                        .is_some_and(|actor| !actor.dead)
+            })
 }
 pub(crate) fn mount_spell_resistance(d: &CharacterDraft, target: &str) -> u32 {
     if !mount_present(d, target) || d.level_in_class("Paladin") < 15 {
@@ -101,10 +113,10 @@ pub(crate) fn courage_ally_bonus(d: &CharacterDraft, target: &str) -> i32 {
     if target == "self" || !courage_active(d) {
         return 0;
     }
-    let Some(origin) = d.class_play.actors.get("self") else {
+    let Some(origin) = d.class_play.scene.actors.get("self") else {
         return 0;
     };
-    let Some(ally) = d.class_play.actors.get(target) else {
+    let Some(ally) = d.class_play.scene.actors.get(target) else {
         return 0;
     };
     if ally.allied
@@ -135,14 +147,19 @@ impl Engine {
             );
         }
         let mut state = d.class_play.clone();
-        if let Some(legacy) = state.paladin_courage_suppression.take() {
-            state.paladin_courage_suppressions.insert(legacy);
+        if let Some(legacy) = state.divine.paladin_courage_suppression.take() {
+            state.divine.paladin_courage_suppressions.insert(legacy);
         }
         if suppressed {
             state
+                .divine
                 .paladin_courage_suppressions
                 .insert(source.trim().into());
-        } else if !state.paladin_courage_suppressions.remove(source.trim()) {
+        } else if !state
+            .divine
+            .paladin_courage_suppressions
+            .remove(source.trim())
+        {
             return Err("That Aura of Courage suppression source is not recorded".into());
         }
         crate::feature_resolution::finish(state,true,vec![format!("Aura of Courage suppression {suppressed}: {source}. Only this suppression source changes; the aura remains suppressed while any other source remains. This does not erase independent fear immunity or existing fear effects.")])
@@ -154,6 +171,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let mount = d
             .class_play
+            .companions
             .paladin_mount
             .as_ref()
             .ok_or("Bind a special mount first")?;
@@ -166,14 +184,24 @@ impl Engine {
         let companion = d
             .animal_companion
             .as_ref()
-            .filter(|_| !d.class_play.animal_companion_retired)
+            .filter(|_| !d.class_play.companions.animal_companion_retired)
             .and_then(|selection| selection.actor_id.as_deref())
             .ok_or("Bind the active animal companion first")?;
         if companion == target {
             return Err("The two native sharing recipients must have distinct identities".into());
         }
-        let master = d.class_play.actors.get("self").ok_or("Register self")?;
-        let actor = d.class_play.actors.get(target).ok_or("Mount unavailable")?;
+        let master = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get(target)
+            .ok_or("Mount unavailable")?;
         crate::monk_actions::require_same_plane(&d.class_play, "self", target)?;
         if !actor.willing()
             || crate::targeting::distance(master, actor) > 5
@@ -193,10 +221,14 @@ impl Engine {
         }
         let link = result
             .state
+            .companions
             .companion_shared_spells
             .iter()
             .find(|(id, link)| {
-                !d.class_play.companion_shared_spells.contains_key(*id)
+                !d.class_play
+                    .companions
+                    .companion_shared_spells
+                    .contains_key(*id)
                     && link.companion == companion
             })
             .map(|(_, link)| link.clone())
@@ -204,6 +236,7 @@ impl Engine {
         let key = format!("{}:paladin-mount", link.master_casting);
         let mut copy = result
             .state
+            .scene
             .cast_effects
             .get(&link.master_casting)
             .ok_or("Original shared casting unavailable")?
@@ -214,16 +247,17 @@ impl Engine {
         if let Some(targeting) = &mut copy.targeting {
             targeting.creature_types.clear();
         }
-        result.state.cast_effects.insert(key.clone(), copy);
+        result.state.scene.cast_effects.insert(key.clone(), copy);
         if let Some(plane) = result
             .state
+            .scene
             .casting_planes
             .get(&link.master_casting)
             .copied()
         {
-            result.state.casting_planes.insert(key.clone(), plane);
+            result.state.scene.casting_planes.insert(key.clone(), plane);
         }
-        result.state.companion_shared_spells.insert(
+        result.state.companions.companion_shared_spells.insert(
             key.clone(),
             pcgen_core::druid::CompanionSharedSpell {
                 familiar: false,
@@ -244,6 +278,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let target = d
             .class_play
+            .companions
             .paladin_mount
             .as_ref()
             .map(|mount| mount.actor_id.as_str())
@@ -278,8 +313,12 @@ impl Engine {
             return Err("Record sourced nonnegative mount base saves and base components already included in its scene totals".into());
         }
         let mut state = d.class_play.clone();
-        let mount = state.paladin_mount.as_mut().ok_or("Bind a mount first")?;
-        if !state.defenses.contains_key(&mount.actor_id) {
+        let mount = state
+            .companions
+            .paladin_mount
+            .as_mut()
+            .ok_or("Bind a mount first")?;
+        if !state.scene.defenses.contains_key(&mount.actor_id) {
             return Err("Record the mount's scene saving-throw totals first".into());
         }
         mount.save_facts = Some(facts);
@@ -295,6 +334,7 @@ impl Engine {
         }
         let Some(facts) = d
             .class_play
+            .companions
             .paladin_mount
             .as_ref()
             .and_then(|mount| mount.save_facts.as_ref())
@@ -326,11 +366,13 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let mount = d
             .class_play
+            .companions
             .paladin_mount
             .as_ref()
             .ok_or("No special mount is bound")?;
         let actor = d
             .class_play
+            .scene
             .actors
             .get(&mount.actor_id)
             .or(mount.absent_actor.as_ref())
@@ -339,6 +381,7 @@ impl Engine {
             return Err("Record a sourced actual death of the bound mount".into());
         }
         if d.class_play
+            .companions
             .paladin_mount_deaths
             .iter()
             .any(|death| death.actor_id == mount.actor_id)
@@ -349,13 +392,18 @@ impl Engine {
         if mount.absent_actor.is_none() {
             return_mount_to_reserve(&mut state)?;
         }
-        let record = state.paladin_mount.as_mut().ok_or("Mount unavailable")?;
+        let record = state
+            .companions
+            .paladin_mount
+            .as_mut()
+            .ok_or("Mount unavailable")?;
         let gear = std::mem::take(&mut record.gear);
         state
+            .companions
             .paladin_mount_deaths
             .push(pcgen_core::class_play::PaladinMountDeath {
                 actor_id: mount.actor_id.clone(),
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 paladin_level: d.level_in_class("Paladin"),
                 source: source.into(),
                 dropped_gear: gear,
@@ -373,11 +421,13 @@ impl Engine {
         require_mount_recall_eligibility(d)?;
         let mount = d
             .class_play
+            .companions
             .paladin_mount
             .as_ref()
             .ok_or("No special mount is bound")?;
         let actor = d
             .class_play
+            .scene
             .actors
             .get(&mount.actor_id)
             .or(mount.absent_actor.as_ref())
@@ -385,12 +435,18 @@ impl Engine {
         if actor.dead {
             let death = d
                 .class_play
+                .companions
                 .paladin_mount_deaths
                 .iter()
                 .rev()
                 .find(|death| death.actor_id == mount.actor_id)
                 .ok_or("Record the mount's actual death before replacement")?;
-            if d.class_play.encounter.seconds.saturating_sub(death.seconds) < 30 * 86400
+            if d.class_play
+                .scene
+                .encounter
+                .seconds
+                .saturating_sub(death.seconds)
+                < 30 * 86400
                 && d.level_in_class("Paladin") <= death.paladin_level
             {
                 return Err("Thirty days must pass or an actual Paladin level must be gained before replacing this dead mount".into());
@@ -406,7 +462,7 @@ impl Engine {
             "Paladin",
             "special mount released from service",
         );
-        state.paladin_mount = None;
+        state.companions.paladin_mount = None;
         crate::feature_resolution::finish(state,true,vec!["Special mount released; a different sourced mount may be bound. Daily call expenditure and historical death penalties remain unchanged.".into()])
     }
     pub fn bind_paladin_mount(
@@ -419,7 +475,7 @@ impl Engine {
         require_mount_recall_eligibility(d)?;
         if !active(d)
             || d.level_in_class("Paladin") < 5
-            || d.class_play.paladin_mount.is_some()
+            || d.class_play.companions.paladin_mount.is_some()
             || target == "self"
             || source.trim().is_empty()
             || source.len() > 4000
@@ -441,11 +497,13 @@ impl Engine {
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Register the sourced mount scene profile first")?;
         let hp = d
             .class_play
+            .scene
             .health
             .get(target)
             .ok_or("Register the mount's encounter HP first")?;
@@ -458,10 +516,11 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         let actor = state
+            .scene
             .actors
             .remove(target)
             .ok_or("Mount profile unavailable")?;
-        state.paladin_mount = Some(pcgen_core::class_play::PaladinMount {
+        state.companions.paladin_mount = Some(pcgen_core::class_play::PaladinMount {
             actor_id: target.into(),
             source: source.into(),
             gear,
@@ -469,8 +528,8 @@ impl Engine {
             called_until: None,
             save_facts: None,
         });
-        if state.tactics.riding_mount.as_deref() == Some(target) {
-            state.tactics.riding_mount = None;
+        if state.combat.tactics.riding_mount.as_deref() == Some(target) {
+            state.combat.tactics.riding_mount = None;
         }
         crate::feature_resolution::finish(state,true,vec!["Special mount bound to its sourced profile and recorded gear in the celestial reserve. Registration is not a free calling or a replacement ritual; the absent mount is removed from scene targets.".into()])
     }
@@ -496,12 +555,18 @@ impl Engine {
                 "An active Paladin 5 and an explicitly clear adjacent arrival are required".into(),
             );
         }
-        let origin = d.class_play.actors.get("self").ok_or("Register self")?;
+        let origin = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if origin.dead || origin.unconscious || crate::bard::fascinated(d, "self") {
             return Err("The Paladin cannot call the mount".into());
         }
         let mount = d
             .class_play
+            .companions
             .paladin_mount
             .as_ref()
             .ok_or("Bind a sourced special mount first")?;
@@ -509,7 +574,7 @@ impl Engine {
             .absent_actor
             .clone()
             .ok_or("The mount is already in the scene")?;
-        if actor.dead || d.class_play.actors.contains_key(&mount.actor_id) {
+        if actor.dead || d.class_play.scene.actors.contains_key(&mount.actor_id) {
             return Err("Calling cannot resurrect a dead mount or overwrite a scene actor".into());
         }
         actor.x = x;
@@ -518,6 +583,7 @@ impl Engine {
             return Err("The mount must appear adjacent without overlapping the Paladin".into());
         }
         if d.class_play
+            .scene
             .resources
             .daily
             .get("paladin_call_mount")
@@ -530,6 +596,7 @@ impl Engine {
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_full_round_action(&mut state)?;
         let hp = state
+            .scene
             .health
             .get_mut(&mount.actor_id)
             .ok_or("Mount HP profile unavailable")?;
@@ -537,29 +604,44 @@ impl Engine {
         hp.stable = true;
         actor.unconscious = false;
         actor.creature_type = "magical_beast".into();
-        state.actors.insert(mount.actor_id.clone(), actor);
-        state.actor_planes.insert(
+        state.scene.actors.insert(mount.actor_id.clone(), actor);
+        state.scene.actor_planes.insert(
             mount.actor_id.clone(),
             crate::monk_actions::actor_plane(&d.class_play, "self"),
         );
-        state.resources.daily.insert("paladin_call_mount".into(), 1);
+        state
+            .scene
+            .resources
+            .daily
+            .insert("paladin_call_mount".into(), 1);
         let until = state
+            .scene
             .encounter
             .seconds
             .checked_add(u64::from(d.level_in_class("Paladin")) * 7200)
             .ok_or("Mount duration overflow")?;
-        let record = state.paladin_mount.as_mut().ok_or("Mount unavailable")?;
+        let record = state
+            .companions
+            .paladin_mount
+            .as_mut()
+            .ok_or("Mount unavailable")?;
         record.absent_actor = None;
         record.called_until = Some(until);
         crate::feature_resolution::finish(state,true,vec![format!("Special mount called adjacent with a full-round action; one daily call spent, full current maximum HP restored, recorded gear retained, duration until second {until}. Conjuration (calling), equivalent spell level {}. No automatic mounting or gear transfer.",d.level_in_class("Paladin")/3)])
     }
     pub fn dismiss_paladin_mount(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         crate::monk_actions::require_action_available(d)?;
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if !active(d) || actor.dead || actor.unconscious || crate::bard::fascinated(d, "self") {
             return Err("A capable active Paladin is required for voluntary dismissal".into());
         }
         if d.class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -578,7 +660,7 @@ impl Engine {
         note: &str,
     ) -> Result<PlayResult, String> {
         if d.level_in_class("Paladin") == 0
-            || d.class_play.paladin_fall.is_some()
+            || d.class_play.divine.paladin_fall.is_some()
             || note.trim().is_empty()
             || note.len() > 4000
         {
@@ -594,13 +676,13 @@ impl Engine {
             );
         }
         let mut state = d.class_play.clone();
-        state.paladin_fall = Some(pcgen_core::tactics::PaladinFall {
+        state.divine.paladin_fall = Some(pcgen_core::tactics::PaladinFall {
             reason,
             source_note: note.into(),
-            recorded_at: state.encounter.seconds,
+            recorded_at: state.scene.encounter.seconds,
         });
-        state.pending_smite_target = None;
-        state.tactics.devoted_inquisitor_save = None;
+        state.divine.pending_smite_target = None;
+        state.combat.tactics.devoted_inquisitor_save = None;
         crate::feature_resolution::finish(state,true,vec!["Paladin fall recorded. Returning to lawful-good alignment alone does not clear this record; record appropriate completed atonement. Pending Smite Evil declaration cancelled without refunding previously spent uses.".into()])
     }
     pub fn record_paladin_atonement(
@@ -618,15 +700,17 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         let fall = state
+            .divine
             .paladin_fall
             .take()
             .ok_or("No recorded fall awaits atonement")?;
         state
+            .divine
             .paladin_atonements
             .push(pcgen_core::tactics::PaladinAtonement {
                 fall,
                 resolution_note: note.into(),
-                recorded_at: state.encounter.seconds,
+                recorded_at: state.scene.encounter.seconds,
             });
         crate::feature_resolution::finish(state,true,vec!["Completed atonement recorded; native Paladin eligibility restored. Daily/weekly expenditures are unchanged. This records the resolved ritual, not a free casting of Atonement.".into()])
     }
@@ -650,6 +734,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         let case = state
+            .divine
             .necromancy
             .diseases
             .get_mut(index)
@@ -795,7 +880,7 @@ impl Engine {
             return Err("Remove Disease requires an active Paladin of level 6 or higher".into());
         }
         if suppressed
-            || d.class_play.encounter.rage.is_some()
+            || d.class_play.scene.encounter.rage.is_some()
             || ["paralyzed", "fascinated", "panicked", "cowering"]
                 .iter()
                 .any(|name| crate::combat::condition(&d.class_play, "self", name))
@@ -804,10 +889,16 @@ impl Engine {
         }
         let caster = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register self first")?;
-        let recipient = d.class_play.actors.get(target).ok_or("Unknown recipient")?;
+        let recipient = d
+            .class_play
+            .scene
+            .actors
+            .get(target)
+            .ok_or("Unknown recipient")?;
         if caster.dead || caster.unconscious || recipient.dead {
             return Err("A conscious living caster and living recipient are required".into());
         }
@@ -824,7 +915,14 @@ impl Engine {
         let caster_level = crate::concentration::default_sla_caster_level(d)?;
         let allowance = level / 3 - 1;
         let key = "paladin_remove_disease";
-        let spent = d.class_play.resources.weekly.get(key).copied().unwrap_or(0);
+        let spent = d
+            .class_play
+            .scene
+            .resources
+            .weekly
+            .get(key)
+            .copied()
+            .unwrap_or(0);
         if spent >= allowance {
             return Err("No weekly Remove Disease uses remain".into());
         }
@@ -856,9 +954,9 @@ impl Engine {
             passed =
                 self.resolve_sla_environment_checks(d, &mut state, 3, environment, &mut facts)?;
         }
-        let before = state.necromancy.diseases.len();
+        let before = state.divine.necromancy.diseases.len();
         crate::reactive_actions::spend_standard_action(&mut state)?;
-        state.resources.weekly.insert(key.into(), spent + 1);
+        state.scene.resources.weekly.insert(key.into(), spent + 1);
         if passed {
             passed = self.resolve_grappled_casting_check(d, &mut state, 3, &mut facts)?;
         }
@@ -927,11 +1025,13 @@ impl Engine {
         // Special disease cure restrictions are retained until their separate
         // prerequisite has been resolved and removed from the scene record.
         let blocked = state
+            .scene
             .disease_cure_blocks
             .get(target)
             .cloned()
             .unwrap_or_default();
         for case in state
+            .divine
             .necromancy
             .diseases
             .iter()
@@ -947,7 +1047,7 @@ impl Engine {
                 ));
             }
         }
-        state.necromancy.diseases.retain(|case| {
+        state.divine.necromancy.diseases.retain(|case| {
             case.target != target
                 || blocked
                     .iter()
@@ -956,8 +1056,9 @@ impl Engine {
                     i64::from(caster_level) < i64::from(minimum.caster_level)
                 })
         });
-        let removed = before - state.necromancy.diseases.len();
+        let removed = before - state.divine.necromancy.diseases.len();
         let remaining = state
+            .divine
             .necromancy
             .diseases
             .iter()
@@ -968,6 +1069,7 @@ impl Engine {
         // structured disease case and must not bypass special cure rules.
         if removed > 0 && remaining == 0 {
             state
+                .scene
                 .encounter
                 .conditions
                 .retain(|condition| condition.target != target || condition.name != "diseased");
@@ -979,10 +1081,15 @@ impl Engine {
 }
 
 pub(crate) fn mount_death_penalty(d: &CharacterDraft) -> i32 {
-    if d.class_play.paladin_mount_deaths.iter().any(|death| {
-        death.seconds <= d.class_play.encounter.seconds
-            && d.class_play.encounter.seconds - death.seconds < 30 * 86400
-    }) {
+    if d.class_play
+        .companions
+        .paladin_mount_deaths
+        .iter()
+        .any(|death| {
+            death.seconds <= d.class_play.scene.encounter.seconds
+                && d.class_play.scene.encounter.seconds - death.seconds < 30 * 86400
+        })
+    {
         -1
     } else {
         0
@@ -998,14 +1105,20 @@ pub(crate) fn capture_mount_death(
     facts: &mut Vec<String>,
 ) {
     let Some(mount) = state
+        .companions
         .paladin_mount
         .as_ref()
         .filter(|mount| mount.actor_id == target)
     else {
         return;
     };
-    if !state.actors.get(target).is_some_and(|actor| actor.dead)
+    if !state
+        .scene
+        .actors
+        .get(target)
+        .is_some_and(|actor| actor.dead)
         || state
+            .companions
             .paladin_mount_deaths
             .iter()
             .any(|death| death.actor_id == target)
@@ -1021,15 +1134,17 @@ pub(crate) fn capture_mount_death(
         "special mount died during native HP resolution",
     );
     let gear = state
+        .companions
         .paladin_mount
         .as_mut()
         .map(|mount| std::mem::take(&mut mount.gear))
         .unwrap_or_default();
     state
+        .companions
         .paladin_mount_deaths
         .push(pcgen_core::class_play::PaladinMountDeath {
             actor_id,
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             paladin_level: d.level_in_class("Paladin"),
             source: source.into(),
             dropped_gear: gear,
@@ -1039,6 +1154,7 @@ pub(crate) fn capture_mount_death(
 
 fn return_mount_to_reserve(state: &mut pcgen_core::class_play::ClassPlay) -> Result<(), String> {
     let mount = state
+        .companions
         .paladin_mount
         .as_mut()
         .ok_or("No special mount is bound")?;
@@ -1046,24 +1162,26 @@ fn return_mount_to_reserve(state: &mut pcgen_core::class_play::ClassPlay) -> Res
         return Err("The mount is already absent".into());
     }
     let actor = state
+        .scene
         .actors
         .remove(&mount.actor_id)
         .ok_or("Active mount actor unavailable")?;
     mount.absent_actor = Some(actor);
     mount.called_until = None;
-    if state.tactics.riding_mount.as_deref() == Some(mount.actor_id.as_str()) {
-        state.tactics.riding_mount = None;
+    if state.combat.tactics.riding_mount.as_deref() == Some(mount.actor_id.as_str()) {
+        state.combat.tactics.riding_mount = None;
     }
     Ok(())
 }
 pub(crate) fn refresh_mount(state: &mut pcgen_core::class_play::ClassPlay) {
-    if let Some(mount) = state.paladin_mount.as_ref().filter(|mount| {
+    if let Some(mount) = state.companions.paladin_mount.as_ref().filter(|mount| {
         mount.absent_actor.is_none()
             && mount
                 .called_until
-                .is_some_and(|until| until > state.encounter.seconds)
+                .is_some_and(|until| until > state.scene.encounter.seconds)
     }) {
         if let Some(actor) = state
+            .scene
             .actors
             .get_mut(&mount.actor_id)
             .filter(|actor| !actor.dead)
@@ -1071,17 +1189,23 @@ pub(crate) fn refresh_mount(state: &mut pcgen_core::class_play::ClassPlay) {
             actor.creature_type = "magical_beast".into();
         }
     }
-    if state.paladin_mount.as_ref().is_some_and(|mount| {
-        mount.absent_actor.is_none()
-            && (mount
-                .called_until
-                .is_some_and(|until| until <= state.encounter.seconds)
-                || state.paladin_fall.is_some()
-                || state
-                    .actors
-                    .get(&mount.actor_id)
-                    .is_some_and(|actor| actor.dead))
-    }) {
+    if state
+        .companions
+        .paladin_mount
+        .as_ref()
+        .is_some_and(|mount| {
+            mount.absent_actor.is_none()
+                && (mount
+                    .called_until
+                    .is_some_and(|until| until <= state.scene.encounter.seconds)
+                    || state.divine.paladin_fall.is_some()
+                    || state
+                        .scene
+                        .actors
+                        .get(&mount.actor_id)
+                        .is_some_and(|actor| actor.dead))
+        })
+    {
         let _ = return_mount_to_reserve(state);
     }
 }
@@ -1099,13 +1223,14 @@ impl Engine {
         if level == 0 || !active(d) {
             return Err("Smite Evil requires an active Paladin".into());
         }
-        if !d.class_play.actors.contains_key(target)
-            || !d.class_play.actor_evil.contains_key(target)
+        if !d.class_play.scene.actors.contains_key(target)
+            || !d.class_play.scene.actor_evil.contains_key(target)
         {
             return Err("Record the target and its evil alignment fact first".into());
         }
         let total = (1 + level / 5).min(5);
         if d.class_play
+            .scene
             .resources
             .daily
             .get("paladin_smite_evil")
@@ -1115,12 +1240,12 @@ impl Engine {
         {
             return Err("No Smite Evil uses remain".into());
         }
-        if d.class_play.pending_smite_target.is_some() {
+        if d.class_play.divine.pending_smite_target.is_some() {
             return Err("A smite is already declared".into());
         }
         let mut state = d.class_play.clone();
-        state.pending_smite_target = Some(target.into());
-        state.tactics.devoted_inquisitor_save = None;
+        state.divine.pending_smite_target = Some(target.into());
+        state.combat.tactics.devoted_inquisitor_save = None;
         state.revision = state.revision.checked_add(1).ok_or("Revision overflow")?;
         Ok(PlayResult {state,success:true,facts:vec!["Smite Evil declared for the next melee attack against this target; that attack consumes the daily use even on a miss or a non-evil target.".into()]})
     }

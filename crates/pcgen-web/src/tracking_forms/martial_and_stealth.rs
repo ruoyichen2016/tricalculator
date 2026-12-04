@@ -6,9 +6,15 @@ use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
 
 pub(super) fn render_monk(out: &mut String, id: &str, d: &CharacterDraft) {
-    if d.level_in_class("Monk") >= 11 || !d.class_play.monk_diamond_body_suppressions.is_empty() {
+    if d.level_in_class("Monk") >= 11
+        || !d
+            .class_play
+            .martial_stealth
+            .monk_diamond_body_suppressions
+            .is_empty()
+    {
         out.push_str("<details><summary>Diamond Body poison-immunity suppression</summary><p>Record actual sources affecting this supernatural immunity. Independent poison immunity remains separate; prior resolved poison stages are not recreated.</p>");
-        for source in &d.class_play.monk_diamond_body_suppressions {
+        for source in &d.class_play.martial_stealth.monk_diamond_body_suppressions {
             out.push_str(&format!("<p>{}</p>", escape(source)));
         }
         begin(
@@ -32,9 +38,15 @@ pub(super) fn render_monk(out: &mut String, id: &str, d: &CharacterDraft) {
         );
         out.push_str("<button>Record Diamond Body suppression</button></form></details>");
     }
-    if d.level_in_class("Monk") >= 4 || !d.class_play.monk_ki_strike_suppressions.is_empty() {
+    if d.level_in_class("Monk") >= 4
+        || !d
+            .class_play
+            .martial_stealth
+            .monk_ki_strike_suppressions
+            .is_empty()
+    {
         out.push_str("<details><summary>Ki Strike suppression</summary><p>Record the actual source affecting this supernatural ability. Removing one preserves other sources. Ki Strike's magic/lawful traits are DR bypass, not a weapon enhancement or an independent incorporeal-contact grant.</p>");
-        for source in &d.class_play.monk_ki_strike_suppressions {
+        for source in &d.class_play.martial_stealth.monk_ki_strike_suppressions {
             out.push_str(&format!("<p>{}</p>", escape(source)));
         }
         begin(out, id, d.class_play.revision, "monk_ki_suppression");
@@ -56,12 +68,13 @@ pub(super) fn render_monk(out: &mut String, id: &str, d: &CharacterDraft) {
     if d.level_in_class("Monk") >= 20
         && d.level_in_class("Spirit Shaman") >= 20
         && d.class_play
+            .scene
             .actors
             .get("self")
             .is_some_and(|actor| actor.creature_type.eq_ignore_ascii_case("humanoid"))
     {
         out.push_str("<details><summary>Magical-type capstone precedence</summary><p>Perfect Self and Spirit Who Walks conflict for this original humanoid. Record an actual table ruling before a type-restricted effect; no automatic official priority is assumed.</p>");
-        for ruling in &d.class_play.magical_type_precedence {
+        for ruling in &d.class_play.scene.magical_type_precedence {
             out.push_str(&format!(
                 "<p>Second {}, {:?}, original type {}; source {}.</p>",
                 ruling.seconds,
@@ -90,12 +103,12 @@ pub(super) fn render_monk(out: &mut String, id: &str, d: &CharacterDraft) {
 }
 
 pub(super) fn render_knight_defeats(out: &mut String, d: &CharacterDraft) {
-    if !d.class_play.knight_defeats.is_empty() {
+    if !d.class_play.combat.knight_defeats.is_empty() {
         out.push_str("<details><summary>Knight: recorded HP defeat consequences</summary>");
-        for (event, defeat) in &d.class_play.knight_defeats {
+        for (event, defeat) in &d.class_play.combat.knight_defeats {
             out.push_str(&format!("<p>{}: source {}, HP {} to {}, second {}; challenge uses lost {}, daily Mettle reward {}. {}</p>",escape(event),escape(&defeat.attacker),defeat.before,defeat.after,defeat.seconds,defeat.lost_uses,defeat.gained_use,escape(&defeat.source)));
         }
-        for (event, defeat) in &d.class_play.knight_defeats {
+        for (event, defeat) in &d.class_play.combat.knight_defeats {
             out.push_str(&format!(
                 "<p>{}: original attack target {}.</p>",
                 escape(event),
@@ -119,7 +132,7 @@ pub(super) fn render_swashbuckler(out: &mut String, id: &str, d: &CharacterDraft
 fn render_swashbuckler_dodge(out: &mut String, id: &str, d: &CharacterDraft) {
     if d.level_in_class("Swashbuckler") >= 5 {
         out.push_str("<details><summary>Swashbuckler Dodge opponent</summary><p>This class designation is separate from the Dodge feat and applies only against the selected opponent's melee attacks.</p>");
-        if let Some(target) = &d.class_play.tactics.swashbuckler_dodge_target {
+        if let Some(target) = &d.class_play.combat.tactics.swashbuckler_dodge_target {
             out.push_str("<p>Selected opponent: ");
             out.push_str(&escape(target));
             out.push_str("</p>");
@@ -192,7 +205,7 @@ fn render_swashbuckler_dodge(out: &mut String, id: &str, d: &CharacterDraft) {
         out.push_str(
             "<button>Resolve melee hit or miss and record hit for reactions/damage</button></form>",
         );
-        for (event, result) in &d.class_play.tactics.swashbuckler_defenses {
+        for (event, result) in &d.class_play.combat.tactics.swashbuckler_defenses {
             out.push_str(&format!(
                 "<p>{}: {} attacked at {}; d20 {} + {} vs AC {}, class dodge {}, hit {}. {}</p>",
                 escape(event),
@@ -577,10 +590,10 @@ fn render_ninja_ki_and_leap(out: &mut String, id: &str, d: &CharacterDraft) {
             false,
         );
         out.push_str("<button>Activate ghost power</button></form>");
-        if let Some(effect) = &d.class_play.tactics.ninja_ghost_effect {
+        if let Some(effect) = &d.class_play.combat.tactics.ninja_ghost_effect {
             out.push_str(&format!("<p>Ghost effect {:?}; expires at encounter second {}. Resolve any ethereal return before further actions. Ghost Walk can be dismissed early with a standard action.</p>",effect.mode,effect.expires));
             begin(out, id, d.class_play.revision, "ninja_ghost_end");
-            let actor = d.class_play.actors.get("self");
+            let actor = d.class_play.scene.actors.get("self");
             input(
                 out,
                 "Return grid x (unchanged unless shunted)",
@@ -694,17 +707,17 @@ fn render_ninja_ki_and_leap(out: &mut String, id: &str, d: &CharacterDraft) {
             "text",
         );
         out.push_str("<button>Consume Ghost Strike for external attack</button></form>");
-        if let Some(effect) = &d.class_play.tactics.ninja_ghost_strike {
-            out.push_str(&format!("<p>Pending Ghost Strike ends with own turn {}; current own turn {}; turn open: {}.</p>",effect.last_turn,d.class_play.tactics.ninja_turn,d.class_play.tactics.ninja_turn_open));
+        if let Some(effect) = &d.class_play.combat.tactics.ninja_ghost_strike {
+            out.push_str(&format!("<p>Pending Ghost Strike ends with own turn {}; current own turn {}; turn open: {}.</p>",effect.last_turn,d.class_play.combat.tactics.ninja_turn,d.class_play.combat.tactics.ninja_turn_open));
         }
     }
-    out.push_str(&format!("<p>Daily ki uses spent: {}. Capacity is half Ninja level (minimum 1) plus the current positive Wisdom modifier. Unspent ki grants the native Will bonus.</p>",d.class_play.resources.daily.get("ninja_ki").copied().unwrap_or(0)));
+    out.push_str(&format!("<p>Daily ki uses spent: {}. Capacity is half Ninja level (minimum 1) plus the current positive Wisdom modifier. Unspent ki grants the native Will bonus.</p>",d.class_play.scene.resources.daily.get("ninja_ki").copied().unwrap_or(0)));
     begin(out, id, d.class_play.revision, "ninja_ki_suppression");
     checked(
         out,
         "Ninja supernatural powers currently suppressed",
         "suppressed",
-        d.class_play.tactics.ninja_ki_suppressed,
+        d.class_play.combat.tactics.ninja_ki_suppressed,
     );
     out.push_str("<button>Record supernatural suppression</button></form>");
     if d.level_in_class("Ninja") >= 6 {
@@ -750,9 +763,14 @@ pub(super) fn render_scout(out: &mut String, id: &str, d: &CharacterDraft, engin
 }
 
 fn render_scout_core(out: &mut String, id: &str, d: &CharacterDraft, engine: &Engine) {
-    if d.level_in_class("Scout") > 0 || d.class_play.scout_battle_save_baseline.is_some() {
+    if d.level_in_class("Scout") > 0
+        || d.class_play
+            .martial_stealth
+            .scout_battle_save_baseline
+            .is_some()
+    {
         out.push_str("<details><summary>Scout Battle Fortitude save baseline</summary><p>Bind the entered self Fortitude total to its included Battle Fortitude and highest other competence bonus. Current armor/load changes adjust only the overlapping contribution. Rebind when the entered total or other competence sources change. Unbound saves retain their entered values.</p>");
-        if let Some(baseline) = &d.class_play.scout_battle_save_baseline {
+        if let Some(baseline) = &d.class_play.martial_stealth.scout_battle_save_baseline {
             out.push_str(&format!("<p>Entered Fortitude {:+}; included Battle Fortitude {}; other competence {}; bound at second {}. Source: {}</p>",baseline.entered_fortitude,baseline.included_battle_fortitude,baseline.other_competence,baseline.seconds,escape(&baseline.source)));
         }
         begin(out, id, d.class_play.revision, "scout_battle_save_bind");

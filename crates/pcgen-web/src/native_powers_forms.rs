@@ -25,7 +25,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     if d.level_in_class("Divine Mind") == 0
         && d.level_in_class("Ardent") == 0
         && d.level_in_class("Lurk") == 0
-        && d.class_play.native_power_effects.is_empty()
+        && d.class_play.psionics.native_power_effects.is_empty()
     {
         return;
     }
@@ -77,16 +77,17 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         check_fields(out, key, label);
     }
     out.push_str("<label>Actual injury during this manifestation<select name=injury_event><option value=\"\">No selected injury</option>");
-    for (index, event) in
-        d.class_play
-            .native_damage_events
-            .iter()
-            .enumerate()
-            .filter(|(_, event)| {
-                event.target == "self"
-                    && event.seconds == d.class_play.encounter.seconds
-                    && event.damage > 0
-            })
+    for (index, event) in d
+        .class_play
+        .combat
+        .native_damage_events
+        .iter()
+        .enumerate()
+        .filter(|(_, event)| {
+            event.target == "self"
+                && event.seconds == d.class_play.scene.encounter.seconds
+                && event.damage > 0
+        })
     {
         out.push_str(&format!(
             "<option value=\"{index}\">Damage {index}: {} HP; continuous {}; {}</option>",
@@ -151,12 +152,12 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     );
     out.push_str("<p>Suppression withholds benefits and remaining Vigor hit points while original durations continue. It does not create a field or restore spent hit points. Ordinary native targeted dispel can end these powers.</p><button>Record actual suppression change</button></form>");
     let character_id = id;
-    for (id, effect) in &d.class_play.native_power_effects {
+    for (id, effect) in &d.class_play.psionics.native_power_effects {
         if matches!(
             effect.power,
             NativePower::Chameleon | NativePower::OffensivePrecognition
         ) && effect.ended.is_none()
-            && effect.expires > d.class_play.encounter.seconds
+            && effect.expires > d.class_play.scene.encounter.seconds
         {
             begin(
                 out,
@@ -174,7 +175,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             out.push_str(&format!("<p>Manifestation source: {}</p>", escape(source)));
         }
     }
-    for (id, attempt) in &d.class_play.native_power_attempts {
+    for (id, attempt) in &d.class_play.psionics.native_power_attempts {
         out.push_str(&format!("<p>Attempt {}: {} {:?}, manifested {}, paid {} PP, reserve {} → {}, ML {}, Wisdom {}, DC {}, effect {:?}. {}</p>",escape(id),attempt.class.name(),attempt.request.power,attempt.manifested,attempt.cost,attempt.reserve_before,attempt.reserve_after,attempt.manifester_level,attempt.wisdom,attempt.save_dc,attempt.effect.as_ref().map(|id|escape(id)),escape(&attempt.request.source)));
         acquisition_history(out, attempt.acquisition.as_ref());
     }

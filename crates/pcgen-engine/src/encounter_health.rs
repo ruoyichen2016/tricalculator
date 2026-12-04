@@ -10,27 +10,30 @@ fn note_concentration_damage(
     facts: &mut Vec<String>,
 ) {
     if damage > 0 {
-        let index = state.native_damage_events.len();
-        let wound =
-            hit_point_loss.filter(|loss| *loss > 0).and_then(|loss| {
-                state.actors.get("self").zip(state.actors.get(target)).map(
-                    |(observer, recipient)| pcgen_core::combat::NativeWound {
-                        hit_point_loss: loss,
-                        target_body: recipient.body,
-                        self_position: [observer.x, observer.y],
-                        target_position: [recipient.x, recipient.y],
-                        distance_to_self: crate::targeting::distance(observer, recipient),
-                        self_plane: crate::monk_actions::actor_plane(state, "self"),
-                        target_plane: crate::monk_actions::actor_plane(state, target),
-                    },
-                )
-            });
+        let index = state.combat.native_damage_events.len();
+        let wound = hit_point_loss.filter(|loss| *loss > 0).and_then(|loss| {
+            state
+                .scene
+                .actors
+                .get("self")
+                .zip(state.scene.actors.get(target))
+                .map(|(observer, recipient)| pcgen_core::combat::NativeWound {
+                    hit_point_loss: loss,
+                    target_body: recipient.body,
+                    self_position: [observer.x, observer.y],
+                    target_position: [recipient.x, recipient.y],
+                    distance_to_self: crate::targeting::distance(observer, recipient),
+                    self_plane: crate::monk_actions::actor_plane(state, "self"),
+                    target_plane: crate::monk_actions::actor_plane(state, target),
+                })
+        });
         state
+            .combat
             .native_damage_events
             .push(pcgen_core::combat::NativeDamageEvent {
                 wound,
                 target: target.into(),
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 damage,
                 continuous,
                 source: "Native HP/nonlethal damage transition".into(),
@@ -41,6 +44,7 @@ fn note_concentration_damage(
     crate::augment_familiar::note_damage(state, target, damage, continuous, facts);
     if target == "self" && damage > 0 {
         if let Some(record) = state
+            .spirit
             .favored_spirit_rites
             .last_mut()
             .filter(|record| record.rite.ended.is_none() && !record.rite.completed)
@@ -49,7 +53,7 @@ fn note_concentration_damage(
                 .rite
                 .injuries
                 .push(pcgen_core::spirit_shaman::SpiritRiteInjury {
-                    seconds: state.encounter.seconds,
+                    seconds: state.scene.encounter.seconds,
                     damage,
                     continuous,
                     die: None,
@@ -64,6 +68,7 @@ fn note_concentration_damage(
 
     if target == "self" && damage > 0 {
         if let Some(record) = state
+            .spirit
             .spirit_warding_rites
             .last_mut()
             .filter(|record| record.rite.ended.is_none() && !record.rite.completed)
@@ -72,7 +77,7 @@ fn note_concentration_damage(
                 .rite
                 .injuries
                 .push(pcgen_core::spirit_shaman::SpiritRiteInjury {
-                    seconds: state.encounter.seconds,
+                    seconds: state.scene.encounter.seconds,
                     damage,
                     continuous,
                     die: None,
@@ -85,13 +90,14 @@ fn note_concentration_damage(
 
     if target == "self" && damage > 0 {
         if let Some(rite) = state
+            .spirit
             .spirit_blessing_rites
             .last_mut()
             .filter(|rite| rite.ended.is_none() && !rite.completed)
         {
             rite.injuries
                 .push(pcgen_core::spirit_shaman::SpiritRiteInjury {
-                    seconds: state.encounter.seconds,
+                    seconds: state.scene.encounter.seconds,
                     damage,
                     continuous,
                     die: None,
@@ -109,8 +115,9 @@ fn note_concentration_damage(
         ) {
             facts.push("Spirit Shaman meditation interrupted by damage; a new uninterrupted hour is required, without spell recovery.".into());
         }
-        let now = state.encounter.seconds;
+        let now = state.scene.encounter.seconds;
         for (key, casting) in state
+            .arcane
             .one_round_castings
             .iter_mut()
             .filter(|(_, casting)| !casting.completed && casting.ended.is_none())
@@ -132,11 +139,13 @@ fn note_concentration_damage(
         }
         if crate::bard::concentrating(state) {
             state
+                .bard
                 .performance_injuries
                 .push(pcgen_core::bard::PerformanceInjury { damage, continuous });
             facts.push(format!("Performance injury Concentration check pending: damage {damage}, continuous {continuous}; resolve before continuation."));
         }
         if let Some(session) = state
+            .draconic
             .dragon_commune
             .as_mut()
             .filter(|session| !session.ended && now < session.ready_at)
@@ -155,6 +164,7 @@ fn note_concentration_damage(
             ));
         }
         if state
+            .combat
             .tactics
             .spellthief_detect_magic
             .as_ref()
@@ -165,15 +175,23 @@ fn note_concentration_damage(
                     .into(),
             );
         } else if state
+            .scene
             .actors
             .get(target)
             .is_some_and(|actor| actor.dead || actor.unconscious)
             || crate::combat::condition(state, target, "unconscious")
         {
-            if state.tactics.spellthief_detect_magic.take().is_some() {
+            if state
+                .combat
+                .tactics
+                .spellthief_detect_magic
+                .take()
+                .is_some()
+            {
                 facts.push("Detect Magic concentration ended through incapacitation; daily use is not refunded.".into());
             }
         } else if let Some(session) = state
+            .combat
             .tactics
             .spellthief_detect_magic
             .as_mut()
@@ -190,6 +208,7 @@ fn note_concentration_damage(
             facts.push(format!("Detect Magic concentration damage check pending: {}; DC 10 + {} (continuous {continuous}). Resolve before another study round.",session.injuries.len()-1,if continuous {damage/2} else {damage}));
         }
         if state
+            .combat
             .tactics
             .paladin_evil_detection
             .as_ref()
@@ -199,15 +218,17 @@ fn note_concentration_damage(
                 "Guide Magic: Detect Evil ignores injury distractions affecting the shaman.".into(),
             );
         } else if state
+            .scene
             .actors
             .get(target)
             .is_some_and(|actor| actor.dead || actor.unconscious)
             || crate::combat::condition(state, target, "unconscious")
         {
-            if state.tactics.paladin_evil_detection.take().is_some() {
+            if state.combat.tactics.paladin_evil_detection.take().is_some() {
                 facts.push("Detect Evil concentration ended through incapacitation.".into());
             }
         } else if let Some(session) = state
+            .combat
             .tactics
             .paladin_evil_detection
             .as_mut()
@@ -228,21 +249,24 @@ fn note_concentration_damage(
             ));
         }
         if state
+            .spirit
             .spirit_detection
             .as_ref()
             .is_some_and(|session| session.guide_source.is_some())
         {
             facts.push("Guide Magic: the shaman's injury does not require the spirit guide to check Concentration.".into());
         } else if state
+            .scene
             .actors
             .get(target)
             .is_some_and(|actor| actor.dead || actor.unconscious)
             || crate::combat::condition(state, target, "unconscious")
         {
-            if state.spirit_detection.take().is_some() {
+            if state.spirit.spirit_detection.take().is_some() {
                 facts.push("Detect Spirits concentration ended through incapacitation.".into());
             }
         } else if let Some(session) = state
+            .spirit
             .spirit_detection
             .as_mut()
             .filter(|session| session.expires > now && session.concentration_until >= now)
@@ -264,10 +288,11 @@ fn note_concentration_damage(
     }
 }
 fn ordinary_familiar_maximum(state: &ClassPlay, target: &str) -> Result<Option<i64>, String> {
-    let Some(binding) = state.ordinary_familiar_health.get(target) else {
+    let Some(binding) = state.companions.ordinary_familiar_health.get(target) else {
         return Ok(None);
     };
     if !state
+        .combat
         .tactics
         .encounter_familiars
         .get(target)
@@ -276,6 +301,7 @@ fn ordinary_familiar_maximum(state: &ClassPlay, target: &str) -> Result<Option<i
         return Err("Ordinary familiar HP binding no longer matches its encounter relationship; reconcile conversion or ownership first".into());
     }
     let master = state
+        .scene
         .health
         .get(&binding.master)
         .ok_or("Ordinary familiar master HP unavailable")?;
@@ -300,6 +326,7 @@ pub(crate) fn apply_nonlethal_damage(
     }
     if let Some(maximum) = ordinary_familiar_maximum(state, target)? {
         if state
+            .scene
             .health
             .get(target)
             .is_none_or(|hp| hp.maximum != maximum)
@@ -308,10 +335,11 @@ pub(crate) fn apply_nonlethal_damage(
         }
     }
     let actor = state
+        .scene
         .actors
         .get(target)
         .ok_or("Register nonlethal recipient")?;
-    if actor.dead || !state.health.contains_key(target) {
+    if actor.dead || !state.scene.health.contains_key(target) {
         return Err("Nonlethal damage requires a living recipient with recorded HP".into());
     }
     if crate::combat::immune(state, target, BodyImmunity::NonlethalDamage) {
@@ -321,6 +349,7 @@ pub(crate) fn apply_nonlethal_damage(
         return Ok(());
     }
     let wounds = state
+        .scene
         .nonlethal_wounds
         .entry(target.into())
         .or_insert(NonlethalWounds {
@@ -365,7 +394,7 @@ pub(crate) fn apply_magical_healing(
         return Err("Magical healing must be nonnegative".into());
     }
     apply_healing(state, target, amount, cap_half, facts)?;
-    if let Some(wounds) = state.nonlethal_wounds.get_mut(target) {
+    if let Some(wounds) = state.scene.nonlethal_wounds.get_mut(target) {
         let eligible = wounds
             .magical_healing_eligible
             .unwrap_or(wounds.fast_healing_eligible)
@@ -391,11 +420,12 @@ pub(crate) fn apply_healing(
     crate::dragon_aura::refresh(state);
     crate::necromancy::require_actor(&state, target)?;
     let loyal = crate::loyal_death::active(state, target);
-    let actor = state.actors.get_mut(target).ok_or("Unknown target")?;
+    let actor = state.scene.actors.get_mut(target).ok_or("Unknown target")?;
     if actor.dead {
         return Err("Healing cannot restore a dead or destroyed creature".into());
     }
     let hp = state
+        .scene
         .health
         .get_mut(target)
         .ok_or("Target HP unavailable")?;
@@ -488,6 +518,7 @@ fn apply_damage_internal(
     }
     if let Some(maximum) = ordinary_familiar_maximum(state, target)? {
         if state
+            .scene
             .health
             .get(target)
             .is_none_or(|hp| hp.maximum != maximum)
@@ -496,11 +527,12 @@ fn apply_damage_internal(
         }
     }
     crate::necromancy::require_actor(&state, target)?;
-    let actor = state.actors.get_mut(target).ok_or("Unknown target")?;
+    let actor = state.scene.actors.get_mut(target).ok_or("Unknown target")?;
     if matches!(actor.body, TargetBody::LivingConstruct | TargetBody::Object) {
         return Err("HP rules for living constructs and objects are not yet structured".into());
     }
     let hp = state
+        .scene
         .health
         .get_mut(target)
         .ok_or("Target HP unavailable; initialize encounter HP")?;
@@ -536,10 +568,12 @@ fn apply_damage_internal(
     };
     let loyal = crate::loyal_death::active(state, target);
     let actor = state
+        .scene
         .actors
         .get_mut(target)
         .ok_or("Damage target disappeared")?;
     let hp = state
+        .scene
         .health
         .get_mut(target)
         .ok_or("Damage HP disappeared")?;
@@ -649,6 +683,7 @@ impl Engine {
     ) -> Result<Protections, String> {
         let mut p = d
             .class_play
+            .scene
             .protections
             .get(target)
             .cloned()
@@ -736,10 +771,15 @@ impl Engine {
             return Err("Ordinary familiar maximum HP must equal half its master's non-temporary maximum, rounded down; synchronize instead of adding Constitution-based HP".into());
         }
         let loyal = crate::loyal_death::active(&d.class_play, target);
-        if loyal && d.class_play.health.get(target) != Some(&hp) {
+        if loyal && d.class_play.scene.health.get(target) != Some(&hp) {
             return Err("Use actual damage/healing and Loyal Beyond Death settlement instead of importing different HP during an open paid survival period".into());
         }
-        let actor = d.class_play.actors.get(target).ok_or("Unknown target")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get(target)
+            .ok_or("Unknown target")?;
         if matches!(actor.body, TargetBody::LivingConstruct | TargetBody::Object) {
             return Err("HP rules for this body type are unavailable".into());
         }
@@ -754,15 +794,15 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         crate::dragon_aura::refresh(&mut state);
-        let a = state.actors.get_mut(target).unwrap();
+        let a = state.scene.actors.get_mut(target).unwrap();
         if !loyal {
             a.dead = hp.current <= if a.body == TargetBody::Living { -10 } else { 0 };
             if hp.current < 0 || a.dead {
                 a.unconscious = true;
             }
         }
-        state.health.insert(target.into(), hp);
-        state.protections.insert(target.into(), protections);
+        state.scene.health.insert(target.into(), hp);
+        state.scene.protections.insert(target.into(), protections);
         crate::dragon_aura::refresh(&mut state);
         let mut facts = vec![format!(
             "Encounter HP and protections recorded for {target}"
@@ -802,8 +842,8 @@ impl Engine {
             return Err("Resolve Loyal Beyond Death continuation or cessation instead of an ordinary dying-round stabilization roll".into());
         }
         let mut state = d.class_play.clone();
-        let actor = state.actors.get(target).ok_or("Unknown target")?;
-        let hp = state.health.get_mut(target).ok_or("HP unavailable")?;
+        let actor = state.scene.actors.get(target).ok_or("Unknown target")?;
+        let hp = state.scene.health.get_mut(target).ok_or("HP unavailable")?;
         if actor.body != TargetBody::Living || actor.dead || hp.current >= 0 || hp.stable {
             return Err("Only a living, dying creature makes this stabilization roll".into());
         }
@@ -813,7 +853,7 @@ impl Engine {
             facts.push("Stabilized; no HP lost this round".into());
         } else {
             hp.current -= 1;
-            let actor = state.actors.get_mut(target).unwrap();
+            let actor = state.scene.actors.get_mut(target).unwrap();
             actor.dead = hp.current <= -10;
             facts.push(format!(
                 "Stabilization failed: HP {}; {}",
@@ -898,8 +938,8 @@ mod evasion_tests {
                 evasion: kind,
                 ..Default::default()
             };
-            state.encounter.seconds = 0;
-            state.combat_state.effects.insert(
+            state.scene.encounter.seconds = 0;
+            state.combat.combat_state.effects.insert(
                 "ghoul".into(),
                 ActiveSpell {
                     casting: "cast-1".into(),
@@ -912,7 +952,7 @@ mod evasion_tests {
             );
             assert!(!evasion_applies(&state, "self", &actor, &p));
             assert!(evasion_applies(&state, "other", &actor, &p));
-            state.encounter.seconds = 6;
+            state.scene.encounter.seconds = 6;
             assert!(evasion_applies(&state, "self", &actor, &p));
             p.armor_blocks_evasion = true;
             assert!(!evasion_applies(&state, "self", &actor, &p));

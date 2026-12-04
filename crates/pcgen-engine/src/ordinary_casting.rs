@@ -3,7 +3,12 @@ use crate::{class_play::PlayResult, CharacterDraft, Engine};
 use pcgen_core::{class_play::ClassPlay, ordinary_casting::*};
 fn injury_evidence(state: &ClassPlay, hit_id: &str) -> Result<(i64, bool, String), String> {
     if let Some(index) = hit_id.strip_prefix("damage:") {
-        if state.tactics.incoming_weapon_hits.contains_key(hit_id) {
+        if state
+            .combat
+            .tactics
+            .incoming_weapon_hits
+            .contains_key(hit_id)
+        {
             return Err(
                 "Reconcile the ambiguous weapon/native damage identifier before Concentration"
                     .into(),
@@ -13,12 +18,13 @@ fn injury_evidence(state: &ClassPlay, hit_id: &str) -> Result<(i64, bool, String
             .parse::<usize>()
             .map_err(|_| "Invalid native damage event identifier")?;
         let event = state
+            .combat
             .native_damage_events
             .get(index)
             .filter(|event| {
                 event.target == "self"
                     && event.damage > 0
-                    && event.seconds == state.encounter.seconds
+                    && event.seconds == state.scene.encounter.seconds
             })
             .ok_or("Choose actual current positive native damage to this caster")?;
         Ok((
@@ -32,13 +38,14 @@ fn injury_evidence(state: &ClassPlay, hit_id: &str) -> Result<(i64, bool, String
         ))
     } else {
         let hit = state
+            .combat
             .tactics
             .incoming_weapon_hits
             .get(hit_id)
             .filter(|hit| {
                 hit.target == "self"
                     && !hit.cancelled
-                    && hit.resolved_at == Some(state.encounter.seconds)
+                    && hit.resolved_at == Some(state.scene.encounter.seconds)
             })
             .ok_or("Resolve the actual current interrupting hit on self first")?;
         let damage = hit
@@ -78,6 +85,7 @@ impl Engine {
                     .as_ref()
                     .ok_or("Identify the actual resolved distracting spell and round")?;
                 let source = state
+                    .scene
                     .cast_effects
                     .get(casting)
                     .ok_or("Unknown distracting casting")?;
@@ -90,11 +98,12 @@ impl Engine {
                     || outcome.effect != "full"
                     || outcome.resisted
                     || state
+                        .scene
                         .spell_defense_times
                         .get(casting)
                         .and_then(|times| times.get(&key))
                         .copied()
-                        != Some(state.encounter.seconds)
+                        != Some(state.scene.encounter.seconds)
                 {
                     return Err("Require an actual current nonresisted nondamaging spell effect on self; source effects and costs are not replayed".into());
                 }
@@ -114,8 +123,9 @@ impl Engine {
             || !(1..=20).contains(&input.die)
             || input.source.trim().is_empty()
             || input.source.len() > 4000
-            || d.class_play.ordinary_distractions.len() >= 100
+            || d.class_play.arcane.ordinary_distractions.len() >= 100
             || d.class_play
+                .arcane
                 .ordinary_distraction_outcomes
                 .iter()
                 .any(|outcome| outcome.input.event == input.event)
@@ -139,9 +149,9 @@ impl Engine {
         let mut input = input.clone();
         input.class_id = class.id.clone();
         input.spell = spell.name.clone();
-        input.seconds = d.class_play.encounter.seconds;
+        input.seconds = d.class_play.scene.encounter.seconds;
         self.ordinary_distraction_base(&d.class_play, &input)?;
-        for prior in &d.class_play.ordinary_distractions {
+        for prior in &d.class_play.arcane.ordinary_distractions {
             if prior.class_id != input.class_id
                 || prior.spell != input.spell
                 || prior.seconds != input.seconds
@@ -162,12 +172,12 @@ impl Engine {
             }
         }
         let mut state = d.class_play.clone();
-        state.ordinary_distractions.push(input);
+        state.arcane.ordinary_distractions.push(input);
         crate::feature_resolution::finish(state,true,vec!["Actual distraction bound to the named ordinary casting; DC and outcome resolve with the original resource transaction.".into()])
     }
     pub fn clear_ordinary_distractions(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
-        state.ordinary_distractions.clear();
+        state.arcane.ordinary_distractions.clear();
         crate::feature_resolution::finish(state,true,vec!["Unsubmitted casting distractions cleared; actual conditions, source spells and committed outcomes remain.".into()])
     }
     pub(crate) fn committed_ordinary_distractions(
@@ -179,18 +189,19 @@ impl Engine {
     ) -> Result<bool, String> {
         if crate::combat::condition(state, "self", "entangled")
             && !state
+                .arcane
                 .ordinary_distractions
                 .iter()
                 .any(|input| input.kind == OrdinaryDistractionKind::Entangled)
         {
             return Err("Entangled ordinary casting requires its actual Concentration input before commitment".into());
         }
-        let inputs = std::mem::take(&mut state.ordinary_distractions);
+        let inputs = std::mem::take(&mut state.arcane.ordinary_distractions);
         let mut passed = true;
         for input in inputs {
             if input.class_id != cast.class_id
                 || !input.spell.eq_ignore_ascii_case(&cast.spell)
-                || input.seconds != state.encounter.seconds
+                || input.seconds != state.scene.encounter.seconds
             {
                 return Err("Distractions must describe this actual class/spell casting in the current second".into());
             }
@@ -215,6 +226,7 @@ impl Engine {
             passed &= survived;
             facts.push(format!("Ordinary {} {:?}: Concentration {total} vs DC {dc}, passed {survived}. No Combat Casting environmental bonus or replayed source effect; committed casting costs remain spent.",cast.spell,input.kind));
             state
+                .arcane
                 .ordinary_distraction_outcomes
                 .push(OrdinaryDistractionOutcome {
                     input,
@@ -239,7 +251,7 @@ impl Engine {
             || !(1..=20).contains(&die)
             || source.trim().is_empty()
             || source.len() > 4000
-            || d.class_play.ordinary_casting_injuries.len() >= 100
+            || d.class_play.arcane.ordinary_casting_injuries.len() >= 100
         {
             return Err("Identify an actual injury during this casting, its Concentration d20 and source; at most 100 injuries per attempt".into());
         }
@@ -258,10 +270,10 @@ impl Engine {
             })
             .ok_or("Choose the original native spell")?;
         let (_, _, identity) = injury_evidence(&d.class_play, hit_id)?;
-        for injury in &d.class_play.ordinary_casting_injuries {
+        for injury in &d.class_play.arcane.ordinary_casting_injuries {
             if injury.class_id != class.id
                 || injury.spell != spell.name
-                || injury.seconds != d.class_play.encounter.seconds
+                || injury.seconds != d.class_play.scene.encounter.seconds
             {
                 return Err("Resolve or clear the injuries bound to the previous casting before preparing a different attempt".into());
             }
@@ -272,14 +284,17 @@ impl Engine {
             }
         }
         let mut state = d.class_play.clone();
-        state.ordinary_casting_injuries.push(OrdinaryCastingInjury {
-            class_id: class.id.clone(),
-            spell: spell.name.clone(),
-            hit_id: hit_id.into(),
-            die,
-            seconds: state.encounter.seconds,
-            source: source.trim().into(),
-        });
+        state
+            .arcane
+            .ordinary_casting_injuries
+            .push(OrdinaryCastingInjury {
+                class_id: class.id.clone(),
+                spell: spell.name.clone(),
+                hit_id: hit_id.into(),
+                die,
+                seconds: state.scene.encounter.seconds,
+                source: source.trim().into(),
+            });
         crate::feature_resolution::finish(state,true,vec!["Actual casting injury bound to the named ordinary spell. Damage is already resolved and will not be replayed; casting commits the Concentration attempt and original resources together.".into()])
     }
     pub fn clear_ordinary_casting_injuries(
@@ -287,7 +302,7 @@ impl Engine {
         d: &CharacterDraft,
     ) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
-        state.ordinary_casting_injuries.clear();
+        state.arcane.ordinary_casting_injuries.clear();
         crate::feature_resolution::finish(state,true,vec!["Unsubmitted ordinary injury-check inputs cleared; actual damage and committed outcomes remain.".into()])
     }
     pub(crate) fn committed_ordinary_casting_injuries(
@@ -297,13 +312,13 @@ impl Engine {
         cast: &crate::magic::CastResolution,
         facts: &mut Vec<String>,
     ) -> Result<bool, String> {
-        let injuries = std::mem::take(&mut state.ordinary_casting_injuries);
+        let injuries = std::mem::take(&mut state.arcane.ordinary_casting_injuries);
         let mut passed = true;
         let mut seen = std::collections::BTreeSet::new();
         for (index, injury) in injuries.into_iter().enumerate() {
             if !injury.class_id.eq_ignore_ascii_case(&cast.class_id)
                 || !injury.spell.eq_ignore_ascii_case(&cast.spell)
-                || injury.seconds != state.encounter.seconds
+                || injury.seconds != state.scene.encounter.seconds
             {
                 return Err("Casting injury inputs must match the current named class, spell and actual event second".into());
             }
@@ -326,15 +341,18 @@ impl Engine {
             let survived = total >= dc;
             passed &= survived;
             facts.push(format!("Ordinary {} injury {identity}: Concentration {total} vs DC {dc}, passed {survived}; damage {damage}, continuous {continuous}. Combat Casting does not apply to injury; damage is not replayed and committed costs remain spent.",cast.spell));
-            state.ordinary_injury_outcomes.push(OrdinaryInjuryOutcome {
-                injury,
-                identity,
-                damage,
-                continuous,
-                total,
-                dc,
-                passed: survived,
-            });
+            state
+                .arcane
+                .ordinary_injury_outcomes
+                .push(OrdinaryInjuryOutcome {
+                    injury,
+                    identity,
+                    damage,
+                    continuous,
+                    total,
+                    dc,
+                    passed: survived,
+                });
         }
         Ok(passed)
     }
@@ -351,7 +369,7 @@ impl Engine {
             || !(1..=20).contains(&die)
             || source.trim().is_empty()
             || source.len() > 4000
-            || d.class_play.ordinary_defensive_casting.is_some()
+            || d.class_play.arcane.ordinary_defensive_casting.is_some()
         {
             return Err("Declare defensive casting before the attempt with one d20 and source; resolve or clear the previous declaration first".into());
         }
@@ -370,11 +388,11 @@ impl Engine {
             })
             .ok_or("Choose an actual native spell definition")?;
         let mut state = d.class_play.clone();
-        state.ordinary_defensive_casting = Some(DefensiveCastingDeclaration {
+        state.arcane.ordinary_defensive_casting = Some(DefensiveCastingDeclaration {
             class_id: class.id.clone(),
             spell: spell.name.clone(),
             die,
-            declared: state.encounter.seconds,
+            declared: state.scene.encounter.seconds,
             source: source.trim().into(),
         });
         crate::feature_resolution::finish(state,true,vec!["Defensive casting declared for the named class and spell. The actual casting validates access and pays its ordinary resources and action; this declaration grants no spell or automatic success.".into()])
@@ -384,7 +402,7 @@ impl Engine {
         d: &CharacterDraft,
     ) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
-        state.ordinary_defensive_casting = None;
+        state.arcane.ordinary_defensive_casting = None;
         crate::feature_resolution::finish(state,true,vec!["Unused defensive casting declaration cleared; committed outcomes and spent resources remain.".into()])
     }
     pub(crate) fn committed_ordinary_defensive_casting(
@@ -394,10 +412,10 @@ impl Engine {
         cast: &crate::magic::CastResolution,
         facts: &mut Vec<String>,
     ) -> Result<bool, String> {
-        let Some(declaration) = state.ordinary_defensive_casting.take() else {
+        let Some(declaration) = state.arcane.ordinary_defensive_casting.take() else {
             return Ok(true);
         };
-        if declaration.declared != state.encounter.seconds
+        if declaration.declared != state.scene.encounter.seconds
             || !declaration.class_id.eq_ignore_ascii_case(&cast.class_id)
             || !declaration.spell.eq_ignore_ascii_case(&cast.spell)
         {
@@ -418,10 +436,11 @@ impl Engine {
         let passed = total >= dc;
         facts.push(format!("Defensive {} casting: Concentration {total} vs DC {dc}, passed {passed}. This attempt does not provoke for casting; failure loses the committed spell, preparation, components and action without an effect. Combat Casting applies; other actual distractions require their own checks. Source: {}",cast.spell,declaration.source));
         state
+            .arcane
             .ordinary_defensive_outcomes
             .push(DefensiveCastingOutcome {
                 declaration,
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 total,
                 dc,
                 passed,

@@ -3,6 +3,7 @@ use crate::{CharacterDraft, Engine};
 use serde::{Deserialize, Serialize};
 pub(crate) fn performer_incapacitated(state: &pcgen_core::class_play::ClassPlay) -> bool {
     state
+        .scene
         .actors
         .get("self")
         .is_none_or(|actor| actor.dead || actor.unconscious)
@@ -24,22 +25,25 @@ pub(crate) fn spend_music_start(
 /// Another ordinary standard action gives up the concentrating performance.
 /// Nonconcentrating songs and their listener persistence are independent.
 pub(crate) fn end_concentrating_music(state: &mut pcgen_core::class_play::ClassPlay) {
-    state.song_of_freedom = None;
-    state.fascinate = None;
-    state.competence = None;
-    state.performance_injuries.clear();
+    state.bard.song_of_freedom = None;
+    state.bard.fascinate = None;
+    state.bard.competence = None;
+    state.bard.performance_injuries.clear();
 }
 pub(crate) fn concentrating(state: &pcgen_core::class_play::ClassPlay) -> bool {
-    let now = state.encounter.seconds;
+    let now = state.scene.encounter.seconds;
     state
+        .bard
         .song_of_freedom
         .as_ref()
         .is_some_and(|p| now <= p.concentration_until && now <= p.completes_at)
         || state
+            .bard
             .fascinate
             .as_ref()
             .is_some_and(|p| now <= p.concentration_until && now < p.maximum_until)
         || state
+            .bard
             .competence
             .as_ref()
             .is_some_and(|p| now <= p.concentration_until && now < p.maximum_until)
@@ -47,7 +51,7 @@ pub(crate) fn concentrating(state: &pcgen_core::class_play::ClassPlay) -> bool {
 pub(crate) fn require_injuries_resolved(
     state: &pcgen_core::class_play::ClassPlay,
 ) -> Result<(), String> {
-    if concentrating(state) && !state.performance_injuries.is_empty() {
+    if concentrating(state) && !state.bard.performance_injuries.is_empty() {
         return Err("Resolve pending performance injury Concentration checks first".into());
     }
     Ok(())
@@ -106,7 +110,10 @@ impl Engine {
     ) -> Result<crate::class_play::PlayResult, String> {
         if event.trim().is_empty()
             || event.len() > 200
-            || d.class_play.bardic_knowledge_events.contains_key(event)
+            || d.class_play
+                .bard
+                .bardic_knowledge_events
+                .contains_key(event)
             || question.trim().is_empty()
             || question.len() > 4000
             || source.trim().is_empty()
@@ -125,14 +132,15 @@ impl Engine {
         let mut context = d.clone();
         context.class_play = state.clone();
         let result = self.bardic_knowledge_with_insight(&context, request, other_insight)?;
-        if let Some(pending) = d
-            .class_play
-            .fate_aura_pending
-            .get("self")
-            .filter(|pending| {
-                pending.roll == pcgen_core::magic::FateAuraRoll::BardicKnowledge
-                    && pending.subject == event
-            })
+        if let Some(pending) =
+            d.class_play
+                .psionics
+                .fate_aura_pending
+                .get("self")
+                .filter(|pending| {
+                    pending.roll == pcgen_core::magic::FateAuraRoll::BardicKnowledge
+                        && pending.subject == event
+                })
         {
             if pending.included_insight != Some(other_insight as u32) {
                 return Err("The applicable other insight bonus changed after Fate was declared; cancel and redeclare the actual check".into());
@@ -155,7 +163,7 @@ impl Engine {
             .and_then(|value| value.checked_add(i64::from(granted_fate)))
             .ok_or("Bardic Knowledge Fate total overflow")?;
         let passed = total >= i64::from(request.difficulty);
-        state.bardic_knowledge_events.insert(
+        state.bard.bardic_knowledge_events.insert(
             event.into(),
             pcgen_core::bard::BardicKnowledgeEvent {
                 question: question.trim().into(),
@@ -170,7 +178,7 @@ impl Engine {
                 fate_mantle_increase: granted_fate,
                 total,
                 passed,
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 source: source.trim().into(),
             },
         );
@@ -197,7 +205,7 @@ impl Engine {
         request: &BardicKnowledgeRequest,
         other_insight: i32,
     ) -> Result<BardicKnowledgeResult, String> {
-        if draft.class_play.bardic_knack_source.is_some() {
+        if draft.class_play.bard.bardic_knack_source.is_some() {
             return Err("Bardic Knack replaces Bardic Knowledge; an independent lore grant needs its own resolver".into());
         }
         if !(0..=1000).contains(&other_insight) {
@@ -269,17 +277,20 @@ impl Engine {
         distraction: &str,
     ) -> Result<crate::class_play::PlayResult, String> {
         crate::combat::require_attention(d)?;
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         let concentrating = d
             .class_play
+            .bard
             .song_of_freedom
             .as_ref()
             .is_some_and(|p| now <= p.concentration_until && now <= p.completes_at)
             || d.class_play
+                .bard
                 .fascinate
                 .as_ref()
                 .is_some_and(|p| now <= p.concentration_until && now < p.maximum_until)
             || d.class_play
+                .bard
                 .competence
                 .as_ref()
                 .is_some_and(|p| now <= p.concentration_until && now < p.maximum_until);
@@ -289,7 +300,7 @@ impl Engine {
         if difficulty == 0 || distraction.trim().is_empty() || distraction.len() > 1000 {
             return Err("Record the distraction and its positive Concentration DC".into());
         }
-        if let Some(injury) = d.class_play.performance_injuries.first() {
+        if let Some(injury) = d.class_play.bard.performance_injuries.first() {
             let minimum = 10_i64.saturating_add(if injury.continuous {
                 injury.damage / 2
             } else {
@@ -338,14 +349,14 @@ impl Engine {
             + i64::from(repose)
             + i64::from(granted_fate);
         let success = total >= i64::from(difficulty);
-        if !state.performance_injuries.is_empty() {
-            state.performance_injuries.remove(0);
+        if !state.bard.performance_injuries.is_empty() {
+            state.bard.performance_injuries.remove(0);
         }
         if !success {
-            state.performance_injuries.clear();
-            state.song_of_freedom = None;
-            state.fascinate = None;
-            state.competence = None;
+            state.bard.performance_injuries.clear();
+            state.bard.song_of_freedom = None;
+            state.bard.fascinate = None;
+            state.bard.competence = None;
         }
         facts.extend([
             format!("Concentration {total} vs DC {difficulty}: {distraction}"),
@@ -379,6 +390,7 @@ impl Engine {
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register self first")?;
@@ -387,6 +399,7 @@ impl Engine {
         }
         let spent = d
             .class_play
+            .scene
             .resources
             .daily
             .get("bardic_music")
@@ -398,7 +411,12 @@ impl Engine {
         let mut heard = std::collections::BTreeMap::new();
         for id in listeners {
             crate::monk_actions::require_same_plane(&d.class_play, "self", id)?;
-            let target = d.class_play.actors.get(id).ok_or("Unknown listener")?;
+            let target = d
+                .class_play
+                .scene
+                .actors
+                .get(id)
+                .ok_or("Unknown listener")?;
             if target.dead
                 || (id != "self" && !target.allied)
                 || crate::combat::deafened(&d.class_play, id)
@@ -418,14 +436,15 @@ impl Engine {
         let mut state = d.class_play.clone();
         crate::bard::spend_music_start(d, &mut state)?;
         state
+            .scene
             .resources
             .daily
             .insert("bardic_music".into(), spent + 1);
         if !failed {
-            if let Some(previous) = state.courage.take() {
-                state.lingering_courage.push(previous);
+            if let Some(previous) = state.bard.courage.take() {
+                state.bard.lingering_courage.push(previous);
             }
-            state.courage = Some(pcgen_core::bard::CouragePerformance {
+            state.bard.courage = Some(pcgen_core::bard::CouragePerformance {
                 linger_seconds: self.bardic_music_linger_seconds(d),
                 bonus: if level >= 20 {
                     4
@@ -456,11 +475,16 @@ impl Engine {
     ) -> Result<crate::class_play::PlayResult, String> {
         let mut state = d.class_play.clone();
         let until = state
+            .scene
             .encounter
             .seconds
-            .checked_add(state.courage.as_ref().map_or(30, |p| p.linger_seconds))
+            .checked_add(state.bard.courage.as_ref().map_or(30, |p| p.linger_seconds))
             .ok_or("Time overflow")?;
-        let p = state.courage.as_mut().ok_or("No courage performance")?;
+        let p = state
+            .bard
+            .courage
+            .as_mut()
+            .ok_or("No courage performance")?;
         if !p.performing {
             return Err("The performance has already stopped".into());
         }
@@ -479,8 +503,9 @@ pub(crate) fn refresh_performances(state: &mut pcgen_core::class_play::ClassPlay
     crate::bard_greatness::refresh(state);
     crate::bard_freedom::refresh(state);
     crate::bard_heroics::refresh(state);
-    let now = state.encounter.seconds;
+    let now = state.scene.encounter.seconds;
     let stopped_hearing: Vec<String> = state
+        .bard
         .courage
         .as_ref()
         .into_iter()
@@ -491,7 +516,7 @@ pub(crate) fn refresh_performances(state: &mut pcgen_core::class_play::ClassPlay
         })
         .cloned()
         .collect();
-    if let Some(performance) = &mut state.courage {
+    if let Some(performance) = &mut state.bard.courage {
         for listener in stopped_hearing {
             if let Some(deadline) = performance.listeners.get_mut(&listener) {
                 if deadline.is_none() {
@@ -502,7 +527,7 @@ pub(crate) fn refresh_performances(state: &mut pcgen_core::class_play::ClassPlay
     }
     let incapacitated = performer_incapacitated(state);
     if incapacitated {
-        if let Some(performance) = &mut state.courage {
+        if let Some(performance) = &mut state.bard.courage {
             if performance.performing {
                 performance.performing = false;
                 for deadline in performance.listeners.values_mut() {
@@ -512,65 +537,70 @@ pub(crate) fn refresh_performances(state: &mut pcgen_core::class_play::ClassPlay
                 }
             }
         }
-        state.competence = None;
-        state.countersong = None;
-        state.fascinate = None;
-        state.song_of_freedom = None;
-        state.performance_injuries.clear();
+        state.bard.competence = None;
+        state.bard.countersong = None;
+        state.bard.fascinate = None;
+        state.bard.song_of_freedom = None;
+        state.bard.performance_injuries.clear();
     }
-    if let Some(performance) = &mut state.courage {
+    if let Some(performance) = &mut state.bard.courage {
         performance
             .listeners
             .retain(|_, deadline| deadline.is_none_or(|until| until > now));
     }
-    for performance in &mut state.lingering_courage {
+    for performance in &mut state.bard.lingering_courage {
         performance
             .listeners
             .retain(|_, deadline| deadline.is_some_and(|until| until > now));
     }
     state
+        .bard
         .lingering_courage
         .retain(|performance| !performance.listeners.is_empty());
     // Keep the exact round boundary available for an explicit continuation.
     // Effect queries still use strict deadlines, so this grants no extra round.
     if state
+        .bard
         .competence
         .as_ref()
         .is_some_and(|p| p.maximum_until <= now || p.concentration_until < now)
     {
-        state.competence = None;
+        state.bard.competence = None;
     }
     if state
+        .bard
         .competence
         .as_ref()
         .is_some_and(|p| !competence_participants_eligible(state, &p.target))
     {
-        state.competence = None;
+        state.bard.competence = None;
     }
     if state
+        .bard
         .countersong
         .as_ref()
         .is_some_and(|p| p.maximum_until <= now || p.round_until < now)
     {
-        state.countersong = None;
+        state.bard.countersong = None;
     }
     if state
+        .bard
         .fascinate
         .as_ref()
         .is_some_and(|p| p.maximum_until <= now || p.concentration_until < now)
     {
-        state.fascinate = None;
+        state.bard.fascinate = None;
     }
-    if let Some(mut performance) = state.fascinate.take() {
+    if let Some(mut performance) = state.bard.fascinate.take() {
         performance
             .targets
             .retain(|target| fascinate_participants_eligible(state, target));
         if !performance.targets.is_empty() {
-            state.fascinate = Some(performance);
+            state.bard.fascinate = Some(performance);
         }
     }
     if !concentrating(state) {
-        state.performance_injuries.clear();
+        state.bard.performance_injuries.clear();
     }
 }
 
@@ -582,9 +612,10 @@ pub(crate) fn fascinate_participants_eligible(
         && !crate::combat::condition(state, "self", "unconscious")
         && !crate::combat::condition(state, target, "unconscious")
         && state
+            .scene
             .actors
             .get("self")
-            .zip(state.actors.get(target))
+            .zip(state.scene.actors.get(target))
             .is_some_and(|(bard, listener)| {
                 target != "self"
                     && !bard.dead
@@ -614,9 +645,10 @@ fn competence_participants_eligible(
         && !crate::combat::condition(state, "self", "unconscious")
         && !crate::combat::condition(state, target, "unconscious")
         && state
+            .scene
             .actors
             .get("self")
-            .zip(state.actors.get(target))
+            .zip(state.scene.actors.get(target))
             .is_some_and(|(bard, ally)| {
                 !bard.dead
                     && !bard.unconscious
@@ -646,20 +678,21 @@ pub(crate) fn break_fascination(
     target: &str,
     facts: &mut Vec<String>,
 ) {
-    if let Some(performance) = &mut state.fascinate {
+    if let Some(performance) = &mut state.bard.fascinate {
         let previous = performance.targets.len();
         performance.targets.retain(|id| id != target);
         if performance.targets.len() != previous {
             facts.push(format!("{target}: fascination ended by an obvious threat"));
         }
         if performance.targets.is_empty() {
-            state.fascinate = None;
+            state.bard.fascinate = None;
         }
     }
 }
 
 pub(crate) fn courage_bonus(d: &CharacterDraft, target: &str) -> i32 {
     if d.class_play
+        .scene
         .actors
         .get(target)
         .is_none_or(|actor| actor.dead)
@@ -672,13 +705,14 @@ pub(crate) fn courage_bonus(d: &CharacterDraft, target: &str) -> i32 {
         return 0;
     }
     d.class_play
+        .bard
         .courage
         .iter()
-        .chain(d.class_play.lingering_courage.iter())
+        .chain(d.class_play.bard.lingering_courage.iter())
         .filter(|p| {
             p.listeners.get(target).is_some_and(|until| {
                 until.is_none() && p.performing
-                    || until.is_some_and(|n| n > d.class_play.encounter.seconds)
+                    || until.is_some_and(|n| n > d.class_play.scene.encounter.seconds)
             })
         })
         .map(|p| p.bonus)
@@ -693,14 +727,24 @@ impl Engine {
         target: &str,
         hearing: bool,
     ) -> Result<crate::class_play::PlayResult, String> {
-        let actor = d.class_play.actors.get(target).ok_or("Unknown listener")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get(target)
+            .ok_or("Unknown listener")?;
         let mut state = d.class_play.clone();
         let until = state
+            .scene
             .encounter
             .seconds
-            .checked_add(state.courage.as_ref().map_or(30, |p| p.linger_seconds))
+            .checked_add(state.bard.courage.as_ref().map_or(30, |p| p.linger_seconds))
             .ok_or("Time overflow")?;
-        let p = state.courage.as_mut().ok_or("No courage performance")?;
+        let p = state
+            .bard
+            .courage
+            .as_mut()
+            .ok_or("No courage performance")?;
         if hearing {
             crate::monk_actions::require_same_plane(&d.class_play, "self", target)?;
             if !p.performing
@@ -807,10 +851,16 @@ impl Engine {
         }
         let source = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register self first")?;
-        let ally = d.class_play.actors.get(target).ok_or("Unknown ally")?;
+        let ally = d
+            .class_play
+            .scene
+            .actors
+            .get(target)
+            .ok_or("Unknown ally")?;
         if !competence_participants_eligible(&d.class_play, target) {
             return Err(
                 "This ally cannot receive the mind-affecting performance or see and hear the bard"
@@ -851,6 +901,7 @@ impl Engine {
             .ok_or("Unknown skill")?;
         let spent = d
             .class_play
+            .scene
             .resources
             .daily
             .get("bardic_music")
@@ -859,17 +910,18 @@ impl Engine {
         if spent >= self.bardic_music_daily_limit(d) {
             return Err("No bardic music uses remain".into());
         }
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         let mut state = d.class_play.clone();
         crate::bard::spend_music_start(d, &mut state)?;
         state
+            .scene
             .resources
             .daily
             .insert("bardic_music".into(), spent + 1);
         if failed {
             return crate::feature_resolution::finish(state,false,vec![format!("Deafness spoiled Inspire Competence activation (percentile {:?}, failure on 1-20); standard action and daily bardic music use spent. No competence performance or ally skill bonus was created.",deaf_roll)]);
         }
-        state.competence = Some(pcgen_core::bard::CompetencePerformance {
+        state.bard.competence = Some(pcgen_core::bard::CompetencePerformance {
             target: target.into(),
             skill: definition.name.clone(),
             maximum_until: now.checked_add(120).ok_or("Time overflow")?,
@@ -892,7 +944,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         if !continue_performance {
-            state.competence = None;
+            state.bard.competence = None;
             return crate::feature_resolution::finish(
                 state,
                 true,
@@ -901,17 +953,28 @@ impl Engine {
         }
         spend_music_start(d, &mut state)?;
         let p = state
+            .bard
             .competence
             .as_mut()
             .ok_or("No Inspire Competence performance")?;
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         if !mutual_sight_and_hearing || now > p.concentration_until || now >= p.maximum_until {
             return Err(
                 "Performance expired or participants cannot see and hear each other".into(),
             );
         }
-        let bard = d.class_play.actors.get("self").ok_or("Register self")?;
-        let ally = d.class_play.actors.get(&p.target).ok_or("Unknown ally")?;
+        let bard = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
+        let ally = d
+            .class_play
+            .scene
+            .actors
+            .get(&p.target)
+            .ok_or("Unknown ally")?;
         if !competence_participants_eligible(&d.class_play, &p.target) {
             return Err("The ally can no longer receive this performance".into());
         }
@@ -948,10 +1011,11 @@ impl Engine {
         }
         let p = d
             .class_play
+            .bard
             .competence
             .as_ref()
             .ok_or("No Inspire Competence performance")?;
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         if p.target != target
             || !p.skill.eq_ignore_ascii_case(skill)
             || now >= p.concentration_until
@@ -972,28 +1036,35 @@ impl Engine {
     }
 }
 pub(crate) fn music_performing(d: &CharacterDraft) -> bool {
-    if d.class_play.greatness.iter().any(|p| p.performing) {
+    if d.class_play.bard.greatness.iter().any(|p| p.performing) {
         return true;
     }
-    if d.class_play.song_of_freedom.is_some() {
+    if d.class_play.bard.song_of_freedom.is_some() {
         return true;
     }
-    if d.class_play.heroics.iter().any(|p| p.performing) {
+    if d.class_play.bard.heroics.iter().any(|p| p.performing) {
         return true;
     }
-    let now = d.class_play.encounter.seconds;
+    let now = d.class_play.scene.encounter.seconds;
     // At a continuation boundary the performer must either maintain or stop.
     // Effect durations remain strict; this does not grant an extra round.
     d.class_play
+        .bard
         .fascinate
         .as_ref()
         .is_some_and(|p| p.concentration_until >= now && p.maximum_until > now)
         || d.class_play
+            .bard
             .countersong
             .as_ref()
             .is_some_and(|p| p.round_until >= now && p.maximum_until > now)
-        || d.class_play.courage.as_ref().is_some_and(|p| p.performing)
         || d.class_play
+            .bard
+            .courage
+            .as_ref()
+            .is_some_and(|p| p.performing)
+        || d.class_play
+            .bard
             .competence
             .as_ref()
             .is_some_and(|p| p.concentration_until >= now && p.maximum_until > now)
@@ -1029,6 +1100,7 @@ impl Engine {
         }
         let source = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register self first")?;
@@ -1060,7 +1132,12 @@ impl Engine {
         };
         for target in listeners {
             crate::monk_actions::require_same_plane(&d.class_play, "self", target)?;
-            let actor = d.class_play.actors.get(target).ok_or("Unknown listener")?;
+            let actor = d
+                .class_play
+                .scene
+                .actors
+                .get(target)
+                .ok_or("Unknown listener")?;
             if actor.dead
                 || crate::targeting::distance(source, actor) > 30
                 || ["deaf", "deafened"]
@@ -1071,7 +1148,7 @@ impl Engine {
             }
         }
         let total = self.skill_check_total(d, skill, Some(roll), false)?;
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         let mut state = d.class_play.clone();
         if start {
             spend_music_start(d, &mut state)?;
@@ -1081,6 +1158,7 @@ impl Engine {
                 return Err("Stop the previous performance first".into());
             }
             let spent = state
+                .scene
                 .resources
                 .daily
                 .get("bardic_music")
@@ -1090,12 +1168,14 @@ impl Engine {
                 return Err("No bardic music uses remain".into());
             }
             state
+                .scene
                 .resources
                 .daily
                 .insert("bardic_music".into(), spent + 1);
             now.checked_add(60).ok_or("Time overflow")?
         } else {
             let p = state
+                .bard
                 .countersong
                 .as_ref()
                 .ok_or("No countersong to continue")?;
@@ -1105,10 +1185,10 @@ impl Engine {
             p.maximum_until
         };
         if failed {
-            state.countersong = None;
+            state.bard.countersong = None;
             return crate::feature_resolution::finish(state,false,vec![format!("Deafness spoiled this Countersong activation (percentile {:?}, failure on 1-20). Its standard action and one daily bardic music use remain spent. No performance, replacement saving throw or listener benefit was created.",deaf_roll)]);
         }
-        state.countersong = Some(pcgen_core::bard::CountersongPerformance {
+        state.bard.countersong = Some(pcgen_core::bard::CountersongPerformance {
             perform_skill: skill.into(),
             check_total: total,
             round_until: now.checked_add(6).ok_or("Time overflow")?.min(maximum),
@@ -1124,16 +1204,16 @@ impl Engine {
         spell: &str,
     ) -> Option<i64> {
         crate::monk_actions::require_same_plane(&d.class_play, "self", target).ok()?;
-        let p = d.class_play.countersong.as_ref()?;
-        let now = d.class_play.encounter.seconds;
+        let p = d.class_play.bard.countersong.as_ref()?;
+        let now = d.class_play.scene.encounter.seconds;
         if now >= p.round_until
             || now >= p.maximum_until
             || !p.listeners.iter().any(|id| id == target)
         {
             return None;
         }
-        let source = d.class_play.actors.get("self")?;
-        let actor = d.class_play.actors.get(target)?;
+        let source = d.class_play.scene.actors.get("self")?;
+        let actor = d.class_play.scene.actors.get(target)?;
         if source.dead
             || source.unconscious
             || ["unconscious", "stunned", "dazed", "paralyzed"]
@@ -1174,6 +1254,7 @@ impl Engine {
     ) -> Result<crate::class_play::PlayResult, String> {
         let cast = d
             .class_play
+            .scene
             .cast_effects
             .get(casting)
             .ok_or("Unknown original casting")?;
@@ -1196,9 +1277,10 @@ impl Engine {
         if defense.on_save != pcgen_core::magic::SaveEffect::Negates && !mettle {
             return Err("Countersong retry for a partial or half-save ongoing effect needs its original successful-save effect resolver; it cannot erase the whole effect".into());
         }
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         if !d
             .class_play
+            .combat
             .combat_state
             .effects
             .values()
@@ -1211,12 +1293,14 @@ impl Engine {
         )?;
         let round_until = d
             .class_play
+            .bard
             .countersong
             .as_ref()
             .ok_or("No countersong")?
             .round_until;
         let attempts = d
             .class_play
+            .bard
             .countersong_retries
             .get(casting)
             .and_then(|m| m.get(target))
@@ -1230,6 +1314,7 @@ impl Engine {
         let saved = total >= i64::from(cast.save_dc);
         let mut state = d.class_play.clone();
         state
+            .bard
             .countersong_retries
             .entry(casting.into())
             .or_default()
@@ -1242,6 +1327,7 @@ impl Engine {
             facts.push("Hexblade Mettle negates the lesser ongoing Fortitude/Will effect after this successful Countersong-granted saving throw. The Perform total replaces the save total; it does not replace the listener's Mettle eligibility.".into());
         }
         state
+            .scene
             .cast_effects
             .get_mut(casting)
             .ok_or("Original countersong target casting disappeared")?
@@ -1266,11 +1352,11 @@ impl Engine {
         &self,
         d: &CharacterDraft,
     ) -> Result<crate::class_play::PlayResult, String> {
-        if d.class_play.countersong.is_none() {
+        if d.class_play.bard.countersong.is_none() {
             return Err("No countersong".into());
         }
         let mut state = d.class_play.clone();
-        state.countersong = None;
+        state.bard.countersong = None;
         crate::feature_resolution::finish(
             state,
             true,
@@ -1310,7 +1396,12 @@ impl Engine {
         if music_performing(d) {
             return Err("Stop the existing performance first".into());
         }
-        let source = d.class_play.actors.get("self").ok_or("Register self")?;
+        let source = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if source.dead || source.unconscious || crate::combat::blinded(&d.class_play, "self") {
             return Err("Fascinate requires a conscious bard able to see the participants".into());
         }
@@ -1330,6 +1421,7 @@ impl Engine {
         };
         let total = self.skill_check_total(d, &r.perform_skill, Some(r.perform_roll), false)?;
         if d.class_play
+            .scene
             .encounter
             .combat
             .get("self")
@@ -1346,9 +1438,10 @@ impl Engine {
             i32::try_from(base_cl).map_err(|_| "Fascinate caster level overflow")?,
         )?)
         .map_err(|_| "Negative Fascinate caster level")?;
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         let spent = d
             .class_play
+            .scene
             .resources
             .daily
             .get("bardic_music")
@@ -1361,6 +1454,7 @@ impl Engine {
             crate::monk_actions::require_same_plane(&d.class_play, "self", id)?;
             let actor = d
                 .class_play
+                .scene
                 .actors
                 .get(id)
                 .ok_or("Unknown Fascinate target")?;
@@ -1378,6 +1472,7 @@ impl Engine {
                 return Err("Fascinate targets must actually see and hear the bard within 90 feet and have valid save inputs".into());
             }
             if d.class_play
+                .bard
                 .fascinate_immunity
                 .get(id)
                 .is_some_and(|until| *until > now)
@@ -1391,6 +1486,7 @@ impl Engine {
         let mut facts = Vec::new();
         if failed {
             state
+                .scene
                 .resources
                 .daily
                 .insert("bardic_music".into(), spent + 1);
@@ -1399,7 +1495,7 @@ impl Engine {
         facts.push(format!("Fascinate deafness activation percentile {:?}; target hearing and sight remain required. Native caster-level baseline after negative levels {base_cl}; current Hamper Magic applied once, effective CL {caster_level}. Perform DC and the printed Bard-level duration are unchanged.",deaf_roll));
         for (id, roll) in &r.will_rolls {
             crate::monk_actions::require_same_plane(&d.class_play, "self", id)?;
-            let actor = d.class_play.actors.get(id).ok_or("Unknown target")?;
+            let actor = d.class_play.scene.actors.get(id).ok_or("Unknown target")?;
             if id == "self"
                 || actor.dead
                 || actor.unconscious
@@ -1411,6 +1507,7 @@ impl Engine {
                 return Err("Fascinate target must see and hear the bard within 90 feet; supply a valid save die".into());
             }
             if d.class_play
+                .bard
                 .fascinate_immunity
                 .get(id)
                 .is_some_and(|until| *until > now)
@@ -1426,6 +1523,7 @@ impl Engine {
             }
             let resistance = d
                 .class_play
+                .scene
                 .defenses
                 .get(id)
                 .ok_or("Record target defenses")?
@@ -1451,6 +1549,7 @@ impl Engine {
                 crate::feature_resolution::saving_throw_succeeds(d, id, *roll, bonus, total);
             if saved {
                 state
+                    .bard
                     .fascinate_immunity
                     .insert(id.clone(), now.checked_add(86400).ok_or("Time overflow")?);
             } else {
@@ -1461,10 +1560,11 @@ impl Engine {
             ));
         }
         state
+            .scene
             .resources
             .daily
             .insert("bardic_music".into(), spent + 1);
-        state.fascinate = Some(pcgen_core::bard::FascinatePerformance {
+        state.bard.fascinate = Some(pcgen_core::bard::FascinatePerformance {
             targets,
             maximum_until: now
                 .checked_add(u64::from(level) * 6)
@@ -1491,7 +1591,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         if !continue_performance || obvious_threat {
-            state.fascinate = None;
+            state.bard.fascinate = None;
             return crate::feature_resolution::finish(
                 state,
                 true,
@@ -1499,12 +1599,21 @@ impl Engine {
             );
         }
         spend_music_start(d, &mut state)?;
-        let now = state.encounter.seconds;
-        let p = state.fascinate.as_mut().ok_or("No Fascinate performance")?;
+        let now = state.scene.encounter.seconds;
+        let p = state
+            .bard
+            .fascinate
+            .as_mut()
+            .ok_or("No Fascinate performance")?;
         if now > p.concentration_until || now >= p.maximum_until {
             return Err("Fascinate expired".into());
         }
-        let bard = d.class_play.actors.get("self").ok_or("Register self")?;
+        let bard = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if bard.dead || bard.unconscious {
             return Err("The bard cannot maintain concentration".into());
         }
@@ -1522,9 +1631,9 @@ impl Engine {
     }
 }
 pub(crate) fn fascinated(d: &CharacterDraft, target: &str) -> bool {
-    d.class_play.fascinate.as_ref().is_some_and(|p| {
-        p.concentration_until > d.class_play.encounter.seconds
-            && p.maximum_until > d.class_play.encounter.seconds
+    d.class_play.bard.fascinate.as_ref().is_some_and(|p| {
+        p.concentration_until > d.class_play.scene.encounter.seconds
+            && p.maximum_until > d.class_play.scene.encounter.seconds
             && p.targets.iter().any(|id| id == target)
     }) && fascinate_participants_eligible(&d.class_play, target)
 }
@@ -1534,15 +1643,20 @@ pub(crate) fn fascinated(d: &CharacterDraft, target: &str) -> bool {
 fn fascinated_for_suggestion(d: &CharacterDraft, target: &str) -> bool {
     fascinated(d, target)
         || d.class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
             .is_some_and(|turn| turn.own_turn_open)
-            && d.class_play.fascinate.as_ref().is_some_and(|performance| {
-                performance.concentration_until == d.class_play.encounter.seconds
-                    && performance.maximum_until > d.class_play.encounter.seconds
-                    && performance.targets.iter().any(|id| id == target)
-            })
+            && d.class_play
+                .bard
+                .fascinate
+                .as_ref()
+                .is_some_and(|performance| {
+                    performance.concentration_until == d.class_play.scene.encounter.seconds
+                        && performance.maximum_until > d.class_play.scene.encounter.seconds
+                        && performance.targets.iter().any(|id| id == target)
+                })
             && fascinate_participants_eligible(&d.class_play, target)
 }
 
@@ -1564,15 +1678,17 @@ impl Engine {
         }
         let performer = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register the actual performer")?;
         let p = d
             .class_play
+            .bard
             .fascinate
             .as_ref()
             .ok_or("No Fascinate performance")?;
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         if now >= p.concentration_until || now >= p.maximum_until {
             return Err("Fascinate expired".into());
         }
@@ -1586,6 +1702,7 @@ impl Engine {
             crate::monk_actions::require_same_plane(&d.class_play, "self", target)?;
             let actor = d
                 .class_play
+                .scene
                 .actors
                 .get(target)
                 .ok_or("Unknown fascinated audience member")?;
@@ -1612,7 +1729,7 @@ impl Engine {
                 crate::feature_resolution::saving_throw_succeeds(d, target, *die, bonus, dc);
             if saved {
                 freed.push(target.clone());
-                state.fascinate_immunity.insert(
+                state.bard.fascinate_immunity.insert(
                     target.clone(),
                     now.checked_add(86400).ok_or("Time overflow")?,
                 );
@@ -1620,6 +1737,7 @@ impl Engine {
             facts.push(format!("Potential threat: {target} Will {die} + {bonus} vs new Perform DC {dc}; saved {saved}"));
         }
         state
+            .bard
             .fascinate
             .as_mut()
             .expect("performance exists")
@@ -1642,13 +1760,14 @@ impl Engine {
         before: &CharacterDraft,
         after: &CharacterDraft,
     ) -> Result<(), String> {
-        if before.class_play.bard_suggestion_suppressions
-            != after.class_play.bard_suggestion_suppressions
+        if before.class_play.bard.bard_suggestion_suppressions
+            != after.class_play.bard.bard_suggestion_suppressions
         {
             return Err("Use source-specific Bard Suggestion suppression operations instead of rewriting current suppression evidence".into());
         }
-        if before.class_play.bard_suggestion_sources != after.class_play.bard_suggestion_sources
-            || before.class_play.bard_suggestions != after.class_play.bard_suggestions
+        if before.class_play.bard.bard_suggestion_sources
+            != after.class_play.bard.bard_suggestion_sources
+            || before.class_play.bard.bard_suggestions != after.class_play.bard.bard_suggestions
         {
             return Err("Use actual Bard Suggestion delivery, resistance and task-completion operations instead of rewriting original parameters or task state".into());
         }
@@ -1727,6 +1846,7 @@ impl Engine {
         let charisma = *snapshot.stats.get("CHA").ok_or("Charisma unavailable")?;
         let dc = 10 + (level / 2) as i32 + (charisma - 10).div_euclid(2);
         if d.class_play
+            .scene
             .encounter
             .combat
             .get("self")
@@ -1749,14 +1869,16 @@ impl Engine {
             .checked_mul(3600)
             .ok_or("Suggestion duration overflow")?;
         let expires = state
+            .scene
             .encounter
             .seconds
             .checked_add(duration)
             .ok_or("Suggestion expiration overflow")?;
         facts.push(format!("Suggestion native caster-level baseline after negative levels {base_cl}; current Hamper Magic applied once, effective CL {caster_level}. Printed Bard-level save DC remains {dc}; equivalent Suggestion duration {duration} seconds, expires at second {expires} or actual task completion. Successful effects retain captured parameters for later resistance and expiration."));
         spend_music_start(d, &mut state)?;
-        if let Some(performance) = state.fascinate.as_mut() {
+        if let Some(performance) = state.bard.fascinate.as_mut() {
             performance.concentration_until = state
+                .scene
                 .encounter
                 .seconds
                 .checked_add(6)
@@ -1816,13 +1938,13 @@ impl Engine {
                 let key = format!(
                     "suggestion-{}-{}",
                     state.revision,
-                    state.bard_suggestions.len()
+                    state.bard.bard_suggestions.len()
                 );
-                state.bard_suggestion_sources.insert(
+                state.bard.bard_suggestion_sources.insert(
                     key.clone(),
                     pcgen_core::bard::BardSuggestionSource {
                         target: target.clone(),
-                        started: state.encounter.seconds,
+                        started: state.scene.encounter.seconds,
                         bard_level: level,
                         native_hit_dice: d.total_level(),
                         baseline_caster_level: base_cl,
@@ -1833,13 +1955,14 @@ impl Engine {
                         expires,
                         hamper: d
                             .class_play
+                            .martial_stealth
                             .hampered_magic
                             .get("self")
-                            .filter(|effect| effect.expires > d.class_play.encounter.seconds)
+                            .filter(|effect| effect.expires > d.class_play.scene.encounter.seconds)
                             .cloned(),
                     },
                 );
-                state.bard_suggestions.insert(
+                state.bard.bard_suggestions.insert(
                     key,
                     pcgen_core::bard::BardSuggestion {
                         resistance: Some(pcgen_core::bard::SuggestionResistance {
@@ -1869,20 +1992,23 @@ impl Engine {
     }
     pub fn bard_suggestion_active(&self, d: &CharacterDraft, key: &str) -> bool {
         d.class_play
+            .bard
             .bard_suggestions
             .get(key)
             .is_some_and(|effect| {
                 !effect.completed
-                    && effect.expires > d.class_play.encounter.seconds
+                    && effect.expires > d.class_play.scene.encounter.seconds
                     && effect
                         .resistance
                         .as_ref()
                         .is_none_or(|resistance| resistance.resisted != Some(true))
                     && d.class_play
+                        .scene
                         .actors
                         .get(&effect.target)
                         .is_some_and(|actor| !actor.dead)
                     && d.class_play
+                        .bard
                         .bard_suggestion_suppressions
                         .get(key)
                         .is_none_or(|sources| sources.is_empty())
@@ -1904,10 +2030,11 @@ impl Engine {
         }
         let effect = d
             .class_play
+            .bard
             .bard_suggestions
             .get(key)
             .ok_or("Select an existing native Bard Suggestion task")?;
-        if present && (effect.completed || effect.expires <= d.class_play.encounter.seconds) {
+        if present && (effect.completed || effect.expires <= d.class_play.scene.encounter.seconds) {
             return Err(
                 "Only an unended, unexpired Suggestion can acquire a new suppression source".into(),
             );
@@ -1915,12 +2042,14 @@ impl Engine {
         let mut state = d.class_play.clone();
         if present {
             state
+                .bard
                 .bard_suggestion_suppressions
                 .entry(key.into())
                 .or_default()
                 .insert(source.into());
         } else {
             let sources = state
+                .bard
                 .bard_suggestion_suppressions
                 .get_mut(key)
                 .ok_or("No suppression source is recorded for this task")?;
@@ -1928,10 +2057,11 @@ impl Engine {
                 return Err("No matching actual suppression source on this task".into());
             }
             if sources.is_empty() {
-                state.bard_suggestion_suppressions.remove(key);
+                state.bard.bard_suggestion_suppressions.remove(key);
             }
         }
         let remaining = state
+            .bard
             .bard_suggestion_suppressions
             .get(key)
             .map_or(0, |sources| sources.len());
@@ -1949,9 +2079,12 @@ impl Engine {
     ) -> Result<crate::class_play::PlayResult, String> {
         let effect = d
             .class_play
+            .bard
             .bard_suggestions
             .get(key)
-            .filter(|effect| !effect.completed && effect.expires > d.class_play.encounter.seconds)
+            .filter(|effect| {
+                !effect.completed && effect.expires > d.class_play.scene.encounter.seconds
+            })
             .ok_or("Select an ongoing Suggestion")?;
         let original = effect
             .resistance
@@ -1983,6 +2116,7 @@ impl Engine {
             });
         let mut state = d.class_play.clone();
         let effect = state
+            .bard
             .bard_suggestions
             .get_mut(key)
             .ok_or("Suggestion unavailable")?;
@@ -2010,11 +2144,13 @@ impl Engine {
         }
         let effect = d
             .class_play
+            .bard
             .bard_suggestions
             .get(key)
             .ok_or("Unknown Suggestion")?;
         let original_cl = d
             .class_play
+            .bard
             .bard_suggestion_sources
             .get(key)
             .map(|source| source.caster_level)
@@ -2022,6 +2158,7 @@ impl Engine {
             .ok_or("Original Suggestion caster level unavailable")?;
         let dispel = d
             .class_play
+            .scene
             .cast_effects
             .get(dispel_id)
             .ok_or("Cast and record the actual Dispel Magic first")?;
@@ -2071,16 +2208,19 @@ impl Engine {
             });
         let source = d
             .class_play
+            .scene
             .actors
             .get(caster)
             .ok_or("Register the actual dispeller")?;
         let recipient = d
             .class_play
+            .scene
             .actors
             .get(&effect.target)
             .ok_or("Register the actual Suggestion recipient")?;
         let source_plane = d
             .class_play
+            .scene
             .casting_planes
             .get(dispel_id)
             .copied()
@@ -2120,6 +2260,7 @@ impl Engine {
         let mut state = d.class_play.clone();
         if passed {
             state
+                .bard
                 .bard_suggestions
                 .get_mut(key)
                 .ok_or("Suggestion disappeared")?
@@ -2127,6 +2268,7 @@ impl Engine {
         }
         let facts=vec![format!("Dispel delivery {dispel_id} against Bard Suggestion {key}: original CL {original_cl}, DC {dc}, dispeller {caster}, original-caster automatic success {own}, d20 {die:?}, capped CL {}, success {passed}. This one targeted effect delivery is consumed on success or failure. No additional action, slot, component, save or SR check is charged; no unrelated recipient/task is changed.",dispel.caster_level.min(maximum))];
         let delivery = state
+            .scene
             .cast_effects
             .get_mut(dispel_id)
             .ok_or("Dispel delivery disappeared")?;
@@ -2154,6 +2296,7 @@ impl Engine {
     ) -> Result<crate::class_play::PlayResult, String> {
         let mut state = d.class_play.clone();
         state
+            .bard
             .bard_suggestions
             .get_mut(key)
             .ok_or("Unknown suggestion")?
@@ -2176,8 +2319,8 @@ impl Engine {
         if d.level_in_class("Bard") == 0
             || source.trim().is_empty()
             || source.len() > 1000
-            || d.class_play.bardic_knack_source.is_some()
-            || !d.class_play.bardic_knowledge_events.is_empty()
+            || d.class_play.bard.bardic_knack_source.is_some()
+            || !d.class_play.bard.bardic_knowledge_events.is_empty()
         {
             return Err("Select Bardic Knack at Bard 1 before using the replaced Bardic Knowledge; supply its actual acquisition source".into());
         }
@@ -2188,7 +2331,7 @@ impl Engine {
             );
         }
         let mut state = d.class_play.clone();
-        state.bardic_knack_source = Some(source.trim().into());
+        state.bard.bardic_knack_source = Some(source.trim().into());
         crate::feature_resolution::finish(state,true,vec![format!("Bardic Knack replaces Bardic Knowledge. Rolled shared skill checks may substitute rounded-up half actual Bard level; actual ranks, training and take-10 totals remain unchanged. Source: {source}")])
     }
 }

@@ -3,9 +3,9 @@ use crate::{class_play::PlayResult, CharacterDraft, Engine};
 use pcgen_core::{class_play::ClassPlay, combat::SpellCondition};
 
 pub(crate) fn active(state: &ClassPlay, target: &str) -> bool {
-    state.combat_state.effects.values().any(|effect| {
+    state.combat.combat_state.effects.values().any(|effect| {
         effect.target == target
-            && effect.expires > state.encounter.seconds
+            && effect.expires > state.scene.encounter.seconds
             && crate::animal_companion::shared_delivery_active(state, &effect.casting)
             && matches!(effect.condition, SpellCondition::Shield)
     })
@@ -23,9 +23,15 @@ impl Engine {
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
         crate::combat::require_confusion_spell_allowed(d)?;
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let cast = d
             .class_play
+            .scene
             .cast_effects
             .get(casting)
             .ok_or("Unknown Shield casting")?;
@@ -41,14 +47,21 @@ impl Engine {
         {
             return Err("Require a capable original caster, a standard action and gesture to dismiss its own Shield".into());
         }
-        let live = d.class_play.combat_state.effects.values().any(|effect| {
-            effect.casting == casting
-                && effect.target == "self"
-                && effect.expires > d.class_play.encounter.seconds
-                && matches!(effect.condition, SpellCondition::Shield)
-        });
+        let live = d
+            .class_play
+            .combat
+            .combat_state
+            .effects
+            .values()
+            .any(|effect| {
+                effect.casting == casting
+                    && effect.target == "self"
+                    && effect.expires > d.class_play.scene.encounter.seconds
+                    && matches!(effect.condition, SpellCondition::Shield)
+            });
         let withheld = d
             .class_play
+            .combat
             .tactics
             .stolen_spell_effects
             .values()
@@ -56,7 +69,7 @@ impl Engine {
                 theft.casting == casting
                     && theft.target == "self"
                     && theft.original.values().any(|effect| {
-                        effect.expires > d.class_play.encounter.seconds
+                        effect.expires > d.class_play.scene.encounter.seconds
                             && matches!(effect.condition, SpellCondition::Shield)
                     })
             });

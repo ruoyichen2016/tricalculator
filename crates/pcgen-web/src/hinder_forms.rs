@@ -5,7 +5,7 @@ use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
 
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
-    if d.level_in_class("Scout") == 0 && d.class_play.hinder_effects.is_empty() {
+    if d.level_in_class("Scout") == 0 && d.class_play.martial_stealth.hinder_effects.is_empty() {
         return;
     }
     out.push_str("<details><summary>Hinder (Dragon 344): Skirmish ambush</summary><p>Dragon #344 pp.102–103. Requires Improved Initiative and Skirmish +2d6. Declare before the attack and sacrifice one qualified Skirmish die while retaining at least one. A hit reduces base land speed by the chosen amount, up to ten feet, for one minute. Separate hits stack to a five-foot floor and expire independently. Other movement modes are unaffected.</p>");
@@ -26,7 +26,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         "text",
     );
     out.push_str("<button>Record target land-speed baseline</button></form>");
-    for (target, profile) in &d.class_play.hinder_land_profiles {
+    for (target, profile) in &d.class_play.martial_stealth.hinder_land_profiles {
         out.push_str(&format!(
             "<p>{}: unhindered base land speed {} feet, recorded at second {}. {}</p>",
             escape(target),
@@ -58,7 +58,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         false,
     );
     out.push_str("<p>Queue actual Skirmish first. Hinder specifically spends Skirmish. Combining it with Eldritch Erosion paid from the same pool requires four dice: two for Erosion, one for Hinder and one retained.</p><button>Declare Hinder on the next native melee attack</button></form>");
-    if let Some(pending) = &d.class_play.hinder_attack {
+    if let Some(pending) = &d.class_play.martial_stealth.hinder_attack {
         out.push_str(&format!(
             "<p>Pending target {}, reduction {} feet, declared at {}. {}</p>",
             escape(&pending.target),
@@ -69,8 +69,8 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         begin(out, id, d.class_play.revision, "hinder_clear");
         out.push_str("<button>Clear unused Hinder declaration</button></form>");
     }
-    for effect in &d.class_play.hinder_effects {
-        out.push_str(&format!("<p>{}: {}-foot reduction, paid Skirmish die {}, started {}, expires {}, currently active {}. {}</p>",escape(&effect.target),effect.reduction_feet,effect.forgone_die,effect.started,effect.expires,effect.started<=d.class_play.encounter.seconds && effect.expires>d.class_play.encounter.seconds,escape(&effect.source)));
+    for effect in &d.class_play.martial_stealth.hinder_effects {
+        out.push_str(&format!("<p>{}: {}-foot reduction, paid Skirmish die {}, started {}, expires {}, currently active {}. {}</p>",escape(&effect.target),effect.reduction_feet,effect.forgone_die,effect.started,effect.expires,effect.started<=d.class_play.scene.encounter.seconds && effect.expires>d.class_play.scene.encounter.seconds,escape(&effect.source)));
     }
     begin(out, id, d.class_play.revision, "hinder_land_move");
     for (label, key, default, kind) in [
@@ -112,7 +112,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         false,
     );
     out.push_str("<p>The route is bounded by the actor's Hinder-adjusted land speed and changes its actual position. The external actor's action availability is sourced; this does not spend self's action or implement a full external turn. Self uses its existing native movement consumers.</p><button>Move actor within current land-speed budget</button></form>");
-    for (event, movement) in &d.class_play.hinder_moves {
+    for (event, movement) in &d.class_play.martial_stealth.hinder_moves {
         out.push_str(&format!("<p>{}: {} moved {} feet from {:?} to {:?}; speed {}/{} feet after Hinder, second {}. {}</p>",escape(event),escape(&movement.target),movement.path_feet,movement.from,movement.to,movement.effective_land_speed,movement.base_land_speed,movement.seconds,escape(&movement.source)));
     }
     out.push_str("</details>");

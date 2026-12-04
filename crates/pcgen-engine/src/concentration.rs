@@ -9,27 +9,34 @@ pub(crate) fn end_detection_concentration(state: &mut pcgen_core::class_play::Cl
     let magic = if crate::spirit_detection::detection_is_guided(state, "detect_magic") {
         false
     } else {
-        state.tactics.spellthief_detect_magic.take().is_some()
+        state
+            .combat
+            .tactics
+            .spellthief_detect_magic
+            .take()
+            .is_some()
     };
     let evil = if crate::spirit_detection::detection_is_guided(state, "detect_evil") {
         false
     } else {
-        state.tactics.paladin_evil_detection.take().is_some()
+        state.combat.tactics.paladin_evil_detection.take().is_some()
     };
     let spirits = if state
+        .spirit
         .spirit_detection
         .as_ref()
         .is_some_and(|session| session.guide_source.is_some())
     {
         false
     } else {
-        state.spirit_detection.take().is_some()
+        state.spirit.spirit_detection.take().is_some()
     };
     magic || evil || spirits
 }
 pub(crate) fn refresh_detections(state: &mut pcgen_core::class_play::ClassPlay) {
     crate::spirit_detection::refresh_guide_suppression(state);
     let incapable = state
+        .scene
         .actors
         .get("self")
         .is_none_or(|actor| actor.dead || actor.unconscious)
@@ -44,36 +51,40 @@ pub(crate) fn refresh_detections(state: &mut pcgen_core::class_play::ClassPlay) 
         ]
         .iter()
         .any(|condition| crate::combat::condition(state, "self", condition))
-        || state.encounter.rage.is_some();
+        || state.scene.encounter.rage.is_some();
     if incapable {
         end_detection_concentration(state);
         if state
+            .spirit
             .spirit_detection
             .as_ref()
-            .is_some_and(|session| session.expires <= state.encounter.seconds)
+            .is_some_and(|session| session.expires <= state.scene.encounter.seconds)
         {
-            state.spirit_detection = None;
+            state.spirit.spirit_detection = None;
         }
         if state
+            .combat
             .tactics
             .spellthief_detect_magic
             .as_ref()
-            .is_some_and(|session| session.expires <= state.encounter.seconds)
+            .is_some_and(|session| session.expires <= state.scene.encounter.seconds)
         {
-            state.tactics.spellthief_detect_magic = None;
+            state.combat.tactics.spellthief_detect_magic = None;
         }
         if state
+            .combat
             .tactics
             .paladin_evil_detection
             .as_ref()
-            .is_some_and(|session| session.expires <= state.encounter.seconds)
+            .is_some_and(|session| session.expires <= state.scene.encounter.seconds)
         {
-            state.tactics.paladin_evil_detection = None;
+            state.combat.tactics.paladin_evil_detection = None;
         }
         return;
     }
-    let now = state.encounter.seconds;
+    let now = state.scene.encounter.seconds;
     if state
+        .combat
         .tactics
         .spellthief_detect_magic
         .as_ref()
@@ -82,9 +93,10 @@ pub(crate) fn refresh_detections(state: &mut pcgen_core::class_play::ClassPlay) 
                 || session.guide_source.is_none() && session.concentration_until < now
         })
     {
-        state.tactics.spellthief_detect_magic = None;
+        state.combat.tactics.spellthief_detect_magic = None;
     }
     if state
+        .combat
         .tactics
         .paladin_evil_detection
         .as_ref()
@@ -93,18 +105,24 @@ pub(crate) fn refresh_detections(state: &mut pcgen_core::class_play::ClassPlay) 
                 || session.guide_source.is_none() && session.concentration_until < now
         })
     {
-        state.tactics.paladin_evil_detection = None;
+        state.combat.tactics.paladin_evil_detection = None;
     }
-    if state.spirit_detection.as_ref().is_some_and(|session| {
-        session.expires <= now
-            || session.guide_source.is_none() && session.concentration_until < now
-    }) {
-        state.spirit_detection = None;
+    if state
+        .spirit
+        .spirit_detection
+        .as_ref()
+        .is_some_and(|session| {
+            session.expires <= now
+                || session.guide_source.is_none() && session.concentration_until < now
+        })
+    {
+        state.spirit.spirit_detection = None;
     }
 }
 pub(crate) fn default_sla_caster_level(d: &CharacterDraft) -> Result<i32, String> {
     let actual = d
         .class_play
+        .scene
         .encounter
         .combat
         .get("self")
@@ -201,6 +219,7 @@ impl Engine {
                     }
                     let source = d
                         .class_play
+                        .scene
                         .cast_effects
                         .get(&event.casting)
                         .ok_or("Unknown distracting spell")?;
@@ -211,6 +230,7 @@ impl Engine {
                         .ok_or("Resolve the source spell on self first")?;
                     let when = d
                         .class_play
+                        .scene
                         .spell_defense_times
                         .get(&event.casting)
                         .and_then(|events| events.get(&key))
@@ -218,7 +238,7 @@ impl Engine {
                     if source.hit_point_damage != Some(false)
                         || outcome.resisted
                         || outcome.effect != "full"
-                        || when != Some(d.class_play.encounter.seconds)
+                        || when != Some(d.class_play.scene.encounter.seconds)
                     {
                         return Err("Require a current resolved nondamaging spell that actually affected self; resisted, negated, damaging or untimed outcomes do not qualify".into());
                     }
@@ -265,7 +285,7 @@ impl Engine {
         if injuries.len() > 100 {
             return Err("Supply at most 100 distinct actual activation injuries".into());
         }
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         let mut seen = std::collections::BTreeSet::new();
         let mut passed = true;
         for injury in injuries {
@@ -276,6 +296,7 @@ impl Engine {
                 injury.hit_id.strip_prefix("damage:")
             {
                 if d.class_play
+                    .combat
                     .tactics
                     .incoming_weapon_hits
                     .contains_key(&injury.hit_id)
@@ -287,6 +308,7 @@ impl Engine {
                     .map_err(|_| "Invalid native damage event identity")?;
                 let event = d
                     .class_play
+                    .combat
                     .native_damage_events
                     .get(index)
                     .ok_or("Unknown native damage event")?;
@@ -307,6 +329,7 @@ impl Engine {
             } else {
                 let hit = d
                     .class_play
+                    .combat
                     .tactics
                     .incoming_weapon_hits
                     .get(&injury.hit_id)
@@ -356,11 +379,12 @@ impl Engine {
         if crate::spirit_detection::detection_is_guided(&d.class_play, detection) {
             return Err("The spirit guide is not exposed to the shaman's distractions; no Concentration roll is required".into());
         }
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         let (expires, until, level) = match detection {
             "detect_magic" => {
                 let session = d
                     .class_play
+                    .combat
                     .tactics
                     .spellthief_detect_magic
                     .as_ref()
@@ -370,6 +394,7 @@ impl Engine {
             "detect_evil" => {
                 let session = d
                     .class_play
+                    .combat
                     .tactics
                     .paladin_evil_detection
                     .as_ref()
@@ -379,6 +404,7 @@ impl Engine {
             "detect_spirits" => {
                 let session = d
                     .class_play
+                    .spirit
                     .spirit_detection
                     .as_ref()
                     .ok_or("No ongoing Detect Spirits")?;
@@ -391,6 +417,7 @@ impl Engine {
         }
         let source = d
             .class_play
+            .scene
             .cast_effects
             .get(casting)
             .ok_or("Unknown distracting spell event")?;
@@ -401,6 +428,7 @@ impl Engine {
             .ok_or("Resolve the source spell on self first")?;
         let seconds = d
             .class_play
+            .scene
             .spell_defense_times
             .get(casting)
             .and_then(|events| events.get(&outcome_key))
@@ -413,6 +441,7 @@ impl Engine {
             || outcome.resisted
             || seconds != now
             || d.class_play
+                .combat
                 .tactics
                 .detection_distraction_checks
                 .contains_key(&event)
@@ -434,7 +463,7 @@ impl Engine {
             &mut facts,
         )?;
         let passed = total >= dc;
-        state.tactics.detection_distraction_checks.insert(
+        state.combat.tactics.detection_distraction_checks.insert(
             event.clone(),
             pcgen_core::tactics::DetectionDistractionCheck {
                 detection: detection.into(),
@@ -449,9 +478,9 @@ impl Engine {
         );
         if !passed {
             match detection {
-                "detect_magic" => state.tactics.spellthief_detect_magic = None,
-                "detect_spirits" => state.spirit_detection = None,
-                _ => state.tactics.paladin_evil_detection = None,
+                "detect_magic" => state.combat.tactics.spellthief_detect_magic = None,
+                "detect_spirits" => state.spirit.spirit_detection = None,
+                _ => state.combat.tactics.paladin_evil_detection = None,
             }
         }
         facts.push(format!("{detection} source-spell distraction {event}: Concentration {total} vs DC {dc}; maintained {passed}. Uses frozen source DC plus detection spell level; no source effects, damage or resources are replayed."));
@@ -476,6 +505,7 @@ impl Engine {
             || source.len() > 1000
             || !(1..=20).contains(&die)
             || d.class_play
+                .combat
                 .tactics
                 .detection_distraction_checks
                 .contains_key(event)
@@ -484,11 +514,12 @@ impl Engine {
                 "Use a unique distraction event, bounded source and Concentration d20".into(),
             );
         }
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         let (expires, until, level) = match detection {
             "detect_magic" => {
                 let session = d
                     .class_play
+                    .combat
                     .tactics
                     .spellthief_detect_magic
                     .as_ref()
@@ -498,6 +529,7 @@ impl Engine {
             "detect_evil" => {
                 let session = d
                     .class_play
+                    .combat
                     .tactics
                     .paladin_evil_detection
                     .as_ref()
@@ -507,6 +539,7 @@ impl Engine {
             "detect_spirits" => {
                 let session = d
                     .class_play
+                    .spirit
                     .spirit_detection
                     .as_ref()
                     .ok_or("No ongoing Detect Spirits")?;
@@ -551,7 +584,7 @@ impl Engine {
             &mut facts,
         )?;
         let passed = total >= dc;
-        state.tactics.detection_distraction_checks.insert(
+        state.combat.tactics.detection_distraction_checks.insert(
             event.into(),
             DetectionDistractionCheck {
                 detection: detection.into(),
@@ -566,9 +599,9 @@ impl Engine {
         );
         if !passed {
             match detection {
-                "detect_magic" => state.tactics.spellthief_detect_magic = None,
-                "detect_spirits" => state.spirit_detection = None,
-                _ => state.tactics.paladin_evil_detection = None,
+                "detect_magic" => state.combat.tactics.spellthief_detect_magic = None,
+                "detect_spirits" => state.spirit.spirit_detection = None,
+                _ => state.combat.tactics.paladin_evil_detection = None,
             }
         }
         facts.push(format!("{detection} environmental distraction {event}: Concentration {total} vs DC {dc}, maintained {passed}. Spell level included; no Combat Casting bonus, extra action, resource refund or repeated event check."));
@@ -581,7 +614,7 @@ impl Engine {
         effective_level: i64,
         facts: &mut Vec<String>,
     ) -> Result<bool, String> {
-        let check = state.tactics.next_grappled_casting_check.take();
+        let check = state.combat.tactics.next_grappled_casting_check.take();
         if !grappled(&d.class_play) {
             return Ok(true);
         }
@@ -592,7 +625,7 @@ impl Engine {
         context.class_play = state.clone();
         let repose_bonus = if check.spend_repose_focus {
             crate::divine_mind::require_repose_focus(&context)?;
-            state.psionic_focus = None;
+            state.psionics.psionic_focus = None;
             5
         } else {
             0
@@ -607,7 +640,7 @@ impl Engine {
             facts,
         )? + repose_bonus;
         if check.spend_repose_focus {
-            state.psionic_focus = None;
+            state.psionics.psionic_focus = None;
             facts.push("Repose mantle: focus spent for +5 to this grapple casting Concentration check, without the focused passive +2. The next check receives neither the spent focus nor this one-check bonus.".into());
         }
         let dc = effective_level

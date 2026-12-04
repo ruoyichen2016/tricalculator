@@ -4,7 +4,7 @@ use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     out.push_str("<details><summary>Actual XP balance and paid costs</summary><p>Use actual current XP and effective character level including racial Hit Dice and level adjustment. Per-class or gestalt lane gains are not a current balance. These records grant no level or resource refresh.</p>");
-    if let Some(ledger) = &d.class_play.experience {
+    if let Some(ledger) = &d.class_play.scene.experience {
         out.push_str(&format!("<p>Current XP {}; actual ECL {}; character levels {}; actual HD {}. Recorded costs survive rest and page reload.</p>",ledger.balance,ledger.effective_level,ledger.character_levels,ledger.hit_dice));
         begin(out, id, d.class_play.revision, "native_xp_change");
         input(out, "Unique actual XP event", "event", "", "text");

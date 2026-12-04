@@ -13,7 +13,7 @@ impl Engine {
         d.build_history = input.build_history.clone();
         if !actual
             || d.level_in_class("Wizard") != 1
-            || d.class_play.wizard_initial_book.is_some()
+            || d.class_play.arcane.wizard_initial_book.is_some()
             || book.trim().is_empty()
             || book.len() > 200
             || source.trim().is_empty()
@@ -37,7 +37,7 @@ impl Engine {
         }) {
             return Err("Reconcile existing Wizard spell entries before initial native book acquisition; they cannot create another free book grant".into());
         }
-        if d.class_play.wizard_specialization.is_none() {
+        if d.class_play.arcane.wizard_specialization.is_none() {
             return Err("Record the actual Wizard-1 generalist/specialist choice before initial book acquisition".into());
         }
         let snapshot = self.evaluate(&d);
@@ -103,9 +103,9 @@ impl Engine {
             intelligence,
             spells: spells.clone(),
             source: source.trim().into(),
-            seconds: d.class_play.encounter.seconds,
+            seconds: d.class_play.scene.encounter.seconds,
         };
-        d.class_play.wizard_initial_book = Some(record.clone());
+        d.class_play.arcane.wizard_initial_book = Some(record.clone());
         let level = d.total_level();
         if let Some(history) = d.build_history.as_mut() {
             if history.recorded_through < level {
@@ -137,9 +137,12 @@ impl Engine {
         before: &CharacterDraft,
         after: &CharacterDraft,
     ) -> Result<(), String> {
-        if before.class_play.wizard_initial_book != after.class_play.wizard_initial_book
-            || before.class_play.wizard_level_books != after.class_play.wizard_level_books
-            || before.class_play.wizard_specialization != after.class_play.wizard_specialization
+        if before.class_play.arcane.wizard_initial_book
+            != after.class_play.arcane.wizard_initial_book
+            || before.class_play.arcane.wizard_level_books
+                != after.class_play.arcane.wizard_level_books
+            || before.class_play.arcane.wizard_specialization
+                != after.class_play.arcane.wizard_specialization
         {
             return Err(
                 "Use native Wizard book acquisition rather than rewriting its original grant"
@@ -165,7 +168,7 @@ impl Engine {
         if !actual
             || level < 2
             || selected.len() != 2
-            || d.class_play.wizard_level_books.contains_key(&level)
+            || d.class_play.arcane.wizard_level_books.contains_key(&level)
             || book.trim().is_empty()
             || book.len() > 200
             || source.trim().is_empty()
@@ -269,9 +272,10 @@ impl Engine {
             highest_castable: highest,
             spells: spells.clone(),
             source: source.trim().into(),
-            seconds: d.class_play.encounter.seconds,
+            seconds: d.class_play.scene.encounter.seconds,
         };
         d.class_play
+            .arcane
             .wizard_level_books
             .insert(level, record.clone());
         let character_level = d.total_level();

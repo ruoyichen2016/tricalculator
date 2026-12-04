@@ -5,10 +5,10 @@ use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
 
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
-    for stun in &d.class_play.stunning_fist_stuns {
+    for stun in &d.class_play.martial_stealth.stunning_fist_stuns {
         out.push_str(&format!("<p>Stunning Fist on {}: applied own turn {}, ends before own turn {}, ended at {:?}; source {}.</p>",escape(&stun.target),stun.applied_turn,stun.ends_on_turn,stun.ended,escape(&stun.source)));
     }
-    for drop in &d.class_play.stunned_held_drops {
+    for drop in &d.class_play.martial_stealth.stunned_held_drops {
         out.push_str(&format!("<p>Stunned held-object drop: actor {}, second {}, hands/items {}; unresolved hand facts {}. Source {}.</p>",escape(&drop.target),drop.seconds,escape(&format!("{:?}",drop.items)),drop.unresolved_hands,escape(&drop.source)));
     }
     out.push_str("<details><summary>Burning Link (Dragon 344)</summary><p>Only remaining precision damage transfers to a source-bound class-linked creature after a distinct two-die cost. Record recipient HP and DR; base weapon, Strength, poison and energy packets stay on the attacked master.</p>");
@@ -61,15 +61,18 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     out.push_str("<button>End class connection</button></form>");
     begin(out, id, d.class_play.revision, "burning_link_clear");
     out.push_str("<button>Clear unused Burning Link declaration</button></form>");
-    for effect in &d.class_play.burning_link_outcomes {
+    for effect in &d.class_play.martial_stealth.burning_link_outcomes {
         out.push_str(&format!("<p>Burning Link {} to {}: paid {:?}, precision {}, applied {}, nonlethal {} at {}.</p>",escape(&effect.attack.target),escape(&effect.recipient),effect.forgone_dice,effect.transferred_precision,effect.applied_damage,effect.nonlethal,effect.seconds));
     }
     out.push_str("</details>");
     if ["Rogue", "Spellthief", "Ninja", "Scout"]
         .iter()
         .all(|class| d.level_in_class(class) == 0)
-        && d.class_play.painful_strike_effects.is_empty()
-        && d.class_play.lacerate_outcomes.is_empty()
+        && d.class_play
+            .martial_stealth
+            .painful_strike_effects
+            .is_empty()
+        && d.class_play.martial_stealth.lacerate_outcomes.is_empty()
     {
         return;
     }
@@ -128,7 +131,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         false,
     );
     out.push_str("<button>Pick up actual dropped object (move action)</button></form>");
-    for effect in &d.class_play.lacerate_outcomes {
+    for effect in &d.class_play.martial_stealth.lacerate_outcomes {
         out.push_str(&format!(
             "<p>Lacerate {} hand {}: DC {}, damage {}, saved {}, expires {}, dropped {:?}.</p>",
             escape(&effect.target),
@@ -162,7 +165,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         false,
     );
     out.push_str("<button>Record pain susceptibility</button></form>");
-    for (target, profile) in &d.class_play.painful_strike_targets {
+    for (target, profile) in &d.class_play.martial_stealth.painful_strike_targets {
         out.push_str(&format!(
             "<p>{}: {:?}, {}, pain-capable {}; recorded {}. {}</p>",
             escape(target),
@@ -190,7 +193,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         false,
     );
     out.push_str("<button>Declare Painful Strike on the next melee attempt</button></form>");
-    if let Some(pending) = &d.class_play.painful_strike_attack {
+    if let Some(pending) = &d.class_play.martial_stealth.painful_strike_attack {
         out.push_str(&format!(
             "<p>Pending against {}, paying two {:?} dice. {}</p>",
             escape(&pending.target),
@@ -200,8 +203,8 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         begin(out, id, d.class_play.revision, "painful_strike_clear");
         out.push_str("<button>Clear unused Painful Strike declaration</button></form>");
     }
-    for effect in &d.class_play.painful_strike_effects {
-        out.push_str(&format!("<p>{}: paid {:?} {:?} dice, started {}, expires {}, active {}. Physiology: {}. Declaration: {}</p>",escape(&effect.target),effect.forgone_dice,effect.precision,effect.started,effect.expires,effect.started<=d.class_play.encounter.seconds && effect.expires>d.class_play.encounter.seconds,escape(&effect.pain_source.source),escape(&effect.source)));
+    for effect in &d.class_play.martial_stealth.painful_strike_effects {
+        out.push_str(&format!("<p>{}: paid {:?} {:?} dice, started {}, expires {}, active {}. Physiology: {}. Declaration: {}</p>",escape(&effect.target),effect.forgone_dice,effect.precision,effect.started,effect.expires,effect.started<=d.class_play.scene.encounter.seconds && effect.expires>d.class_play.scene.encounter.seconds,escape(&effect.pain_source.source),escape(&effect.source)));
     }
     out.push_str("<p>Repeated hits retain separate durations without multiplying the penalty. The magazine specifies no cure; ordinary HP healing and Heal do not remove this effect. Changed physiology or exceptional pain-removal rules need separate resolution. Lacerate now has native paid melee delivery and a two-hand ledger; imported enemy delivery, other anatomies and complete equipment/hand-action coverage remain incomplete.</p></details>");
 }
@@ -249,7 +252,7 @@ pub(super) fn execute(
                     ))
                     .map_err(|_| "Invalid Burning Link precision pool")?,
                     massive_roll,
-                    declared: d.class_play.encounter.seconds,
+                    declared: d.class_play.scene.encounter.seconds,
                     source: value(f, "source")?.into(),
                 },
                 f.contains_key("before_roll"),
@@ -276,7 +279,7 @@ pub(super) fn execute(
                     .parse()
                     .map_err(|_| "Invalid Fortitude d20")?,
                 dc_source: value(f, "dc_source")?.into(),
-                declared: d.class_play.encounter.seconds,
+                declared: d.class_play.scene.encounter.seconds,
                 source: value(f, "source")?.into(),
             },
             f.contains_key("before_roll"),

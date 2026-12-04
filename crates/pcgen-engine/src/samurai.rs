@@ -18,7 +18,7 @@ pub(crate) fn daisho_one_handed(
 pub(crate) fn charisma_features_active(d: &CharacterDraft) -> bool {
     d.level_in_class("Samurai") > 0
         && crate::knight_defense::lawful(d)
-        && d.class_play.samurai_dishonor.is_none()
+        && d.class_play.combat.samurai_dishonor.is_none()
 }
 pub(crate) fn skill_bonuses(d: &CharacterDraft) -> Vec<crate::effects::TypedBonus> {
     if d.level_in_class("Samurai") < 6 || !charisma_features_active(d) {
@@ -33,7 +33,7 @@ pub(crate) fn skill_bonuses(d: &CharacterDraft) -> Vec<crate::effects::TypedBonu
 }
 pub(crate) fn kiai_bonus(d: &CharacterDraft) -> i32 {
     if charisma_features_active(d) {
-        d.class_play.samurai_kiai_bonus.unwrap_or(0)
+        d.class_play.combat.samurai_kiai_bonus.unwrap_or(0)
     } else {
         0
     }
@@ -43,7 +43,7 @@ pub(crate) fn consume_kiai(
     bonus: i32,
     facts: &mut Vec<String>,
 ) {
-    if state.samurai_kiai_bonus.take().is_some() {
+    if state.combat.samurai_kiai_bonus.take().is_some() {
         facts.push(format!("Kiai Smite next attack consumed: attack +{bonus}; HP-damage bonus applies only to this hit, not later touches or non-damage effects."));
     }
 }
@@ -52,7 +52,7 @@ pub(crate) fn attach_kiai_damage(
     casting: &str,
     bonus: i32,
 ) {
-    if let Some(event) = state.cast_effects.get_mut(casting) {
+    if let Some(event) = state.scene.cast_effects.get_mut(casting) {
         if event.hit_point_damage == Some(true) && event.damage_bounds.is_some() {
             event.attack_damage_bonus = bonus;
         }
@@ -70,7 +70,10 @@ impl Engine {
         if d.level_in_class("Samurai") == 0
             || source.trim().is_empty()
             || source.len() > 2000
-            || d.class_play.samurai_blade_readiness.contains_key(equipment)
+            || d.class_play
+                .combat
+                .samurai_blade_readiness
+                .contains_key(equipment)
         {
             return Err("Initialize each Samurai blade's actual readiness once with a source; later changes require draw or sheath actions".into());
         }
@@ -88,7 +91,7 @@ impl Engine {
             return Err("Initialize a current native equipment weapon".into());
         }
         let mut state = d.class_play.clone();
-        state.samurai_blade_readiness.insert(
+        state.combat.samurai_blade_readiness.insert(
             equipment.into(),
             pcgen_core::samurai::SamuraiBladeReadiness {
                 drawn,
@@ -115,12 +118,16 @@ impl Engine {
             || event.len() > 200
             || source.trim().is_empty()
             || source.len() > 2000
-            || d.class_play.samurai_native_draw_events.contains(event)
+            || d.class_play
+                .combat
+                .samurai_native_draw_events
+                .contains(event)
         {
             return Err("Identify a unique blade draw with an actual free hand and source".into());
         }
         if !d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -128,7 +135,12 @@ impl Engine {
         {
             return Err("Track the actual own turn before drawing a blade".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register Samurai")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register Samurai")?;
         if actor.dead
             || actor.unconscious
             || [
@@ -145,6 +157,7 @@ impl Engine {
         }
         let readiness = d
             .class_play
+            .combat
             .samurai_blade_readiness
             .get(equipment)
             .ok_or("Initialize actual blade readiness first")?;
@@ -193,6 +206,7 @@ impl Engine {
         }
         if crate::painful_strike::require_both_hands(&state, "self").is_err() {
             let hand = state
+                .martial_stealth
                 .lacerate_hands
                 .get("self")
                 .and_then(|profile| {
@@ -207,14 +221,15 @@ impl Engine {
                 })
                 .ok_or("No usable empty hand remains for the drawn blade")?;
             state
+                .martial_stealth
                 .lacerate_hands
                 .get_mut("self")
                 .ok_or("Hand profile disappeared")?
                 .hands
                 .insert(hand, Some(equipment.into()));
         }
-        state.samurai_native_draw_events.insert(event.into());
-        state.samurai_blade_readiness.insert(
+        state.combat.samurai_native_draw_events.insert(event.into());
+        state.combat.samurai_blade_readiness.insert(
             equipment.into(),
             pcgen_core::samurai::SamuraiBladeReadiness {
                 drawn: true,
@@ -240,6 +255,7 @@ impl Engine {
         crate::monk_actions::require_action_available(d)?;
         if !d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -247,7 +263,12 @@ impl Engine {
         {
             return Err("Track the actual own turn before sheathing a blade".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register Samurai")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register Samurai")?;
         if actor.dead || actor.unconscious {
             return Err("A conscious acting Samurai is required to sheathe the blade".into());
         }
@@ -262,6 +283,7 @@ impl Engine {
         }
         if !d
             .class_play
+            .combat
             .samurai_blade_readiness
             .get(equipment)
             .is_some_and(|blade| blade.drawn)
@@ -276,12 +298,13 @@ impl Engine {
         }
         let daisho_confirmed = d
             .class_play
+            .combat
             .samurai_blade_readiness
             .get(equipment)
             .is_some_and(|blade| blade.daisho_confirmed);
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_move_action(&mut state)?;
-        state.samurai_blade_readiness.insert(
+        state.combat.samurai_blade_readiness.insert(
             equipment.into(),
             pcgen_core::samurai::SamuraiBladeReadiness {
                 drawn: false,
@@ -309,6 +332,7 @@ impl Engine {
         let wakizashi = self.validated_melee_weapon_setup(d, wakizashi.clone())?;
         if [&katana.equipment, &wakizashi.equipment].iter().any(|id| {
             d.class_play
+                .combat
                 .samurai_blade_readiness
                 .get(*id)
                 .is_some_and(|blade| !blade.drawn)
@@ -458,6 +482,7 @@ impl Engine {
             return Err("The original Samurai rule already exempts this prestige class".into());
         }
         if d.class_play
+            .combat
             .samurai_prestige_permissions
             .keys()
             .any(|id| id.eq_ignore_ascii_case(&class.id))
@@ -465,11 +490,11 @@ impl Engine {
             return Err("Permission for this prestige class is already recorded".into());
         }
         let mut state = d.class_play.clone();
-        state.samurai_prestige_permissions.insert(
+        state.combat.samurai_prestige_permissions.insert(
             class.id.clone(),
             pcgen_core::samurai::SamuraiPrestigePermission {
                 source: source.into(),
-                recorded_at: state.encounter.seconds,
+                recorded_at: state.scene.encounter.seconds,
             },
         );
         crate::feature_resolution::finish(state,true,vec![format!("DM permission recorded for future Samurai-compatible {} advancement: {source}. This does not waive that class's prerequisites or remove any already acquired permanent multiclass lock.",class.id)])
@@ -492,15 +517,17 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         let dishonor = state
+            .combat
             .samurai_dishonor
             .take()
             .ok_or("No recorded Samurai dishonor awaits atonement")?;
         state
+            .combat
             .samurai_atonements
             .push(pcgen_core::samurai::SamuraiAtonement {
                 dishonor,
                 source: source.into(),
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
             });
         crate::feature_resolution::finish(state,true,vec!["Completed Samurai atonement recorded; Charisma-dependent features restored. Daily uses and the independent permanent multiclass advancement lock are unchanged. This records an externally completed ritual, not a free Atonement casting.".into()])
     }
@@ -513,28 +540,36 @@ impl Engine {
         if before.level_in_class("Samurai") == 0 {
             return Ok(result);
         }
-        result.class_play.samurai_prestige_permissions =
-            before.class_play.samurai_prestige_permissions.clone();
+        result.class_play.combat.samurai_prestige_permissions = before
+            .class_play
+            .combat
+            .samurai_prestige_permissions
+            .clone();
         if after.level_in_class("Samurai") > before.level_in_class("Samurai")
-            && (before.class_play.samurai_advancement_lock.is_some()
-                || before.class_play.samurai_dishonor.is_some()
+            && (before.class_play.combat.samurai_advancement_lock.is_some()
+                || before.class_play.combat.samurai_dishonor.is_some()
                 || !crate::knight_defense::lawful(before)
                 || !crate::knight_defense::lawful(after))
         {
             return Err("Samurai advancement is unavailable while disgraced, nonlawful or permanently locked by multiclass advancement".into());
         }
-        if before.class_play.samurai_advancement_lock.is_some() {
-            result.class_play.samurai_advancement_lock =
-                before.class_play.samurai_advancement_lock.clone();
+        if before.class_play.combat.samurai_advancement_lock.is_some() {
+            result.class_play.combat.samurai_advancement_lock =
+                before.class_play.combat.samurai_advancement_lock.clone();
         }
-        if before.class_play.samurai_dishonor.is_some() {
-            result.class_play.samurai_dishonor = before.class_play.samurai_dishonor.clone();
+        if before.class_play.combat.samurai_dishonor.is_some() {
+            result.class_play.combat.samurai_dishonor =
+                before.class_play.combat.samurai_dishonor.clone();
         }
         if crate::knight_defense::lawful(before) && !crate::knight_defense::lawful(after) {
-            result.class_play.samurai_dishonor.get_or_insert_with(|| {
-                "Samurai ceased to be lawful during a recorded character edit".into()
-            });
-            result.class_play.samurai_kiai_bonus = None;
+            result
+                .class_play
+                .combat
+                .samurai_dishonor
+                .get_or_insert_with(|| {
+                    "Samurai ceased to be lawful during a recorded character edit".into()
+                });
+            result.class_play.combat.samurai_kiai_bonus = None;
         }
         for class in self.pack().classes.values() {
             if class.id.eq_ignore_ascii_case("Samurai")
@@ -547,6 +582,7 @@ impl Engine {
             if class.is_prestige
                 && before
                     .class_play
+                    .combat
                     .samurai_prestige_permissions
                     .keys()
                     .any(|id| id.eq_ignore_ascii_case(&class.id))
@@ -559,6 +595,7 @@ impl Engine {
                 }
                 result
                     .class_play
+                    .combat
                     .samurai_advancement_lock
                     .get_or_insert_with(|| {
                         format!("Advanced {} after acquiring Samurai", class.id)
@@ -584,8 +621,11 @@ impl Engine {
             || event.len() > 200
             || source.trim().is_empty()
             || source.len() > 2000
-            || d.class_play.samurai_blade_draws.contains_key(event)
-            || d.class_play.frightful_presence_events.contains_key(event)
+            || d.class_play.combat.samurai_blade_draws.contains_key(event)
+            || d.class_play
+                .scene
+                .frightful_presence_events
+                .contains_key(event)
         {
             return Err("Identify a unique actual completed blade draw and its source/action resolution; drawing is not granted by this operation".into());
         }
@@ -602,7 +642,12 @@ impl Engine {
         }) {
             return Err("The drawn blade must be a current native equipment weapon; blade identity and completed drawing are source facts".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register Samurai")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register Samurai")?;
         if actor.dead
             || actor.unconscious
             || crate::combat::condition(&d.class_play, "self", "paralyzed")
@@ -612,7 +657,7 @@ impl Engine {
         let charisma =
             (*snapshot.stats.get("CHA").ok_or("Charisma unavailable")? - 10).div_euclid(2);
         let mut recipients = std::collections::BTreeMap::new();
-        for (id, target) in &d.class_play.actors {
+        for (id, target) in &d.class_play.scene.actors {
             if id == "self"
                 || target.allied
                 || target.dead
@@ -624,6 +669,7 @@ impl Engine {
             }
             let hd = d
                 .class_play
+                .scene
                 .encounter
                 .combat
                 .get(id)
@@ -633,12 +679,12 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         let dc = 20 + charisma;
-        state.samurai_blade_draws.insert(
+        state.combat.samurai_blade_draws.insert(
             event.into(),
             pcgen_core::samurai::SamuraiBladeDraw {
                 equipment: equipment.into(),
                 source: source.into(),
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 dc,
                 next_resolution_revision: Some(
                     state
@@ -661,10 +707,11 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let draw = d
             .class_play
+            .combat
             .samurai_blade_draws
             .get(event)
             .ok_or("Record the actual Samurai blade-draw trigger first")?;
-        if draw.seconds != d.class_play.encounter.seconds
+        if draw.seconds != d.class_play.scene.encounter.seconds
             || draw.next_resolution_revision != Some(d.class_play.revision)
         {
             return Err("Resolve this draw's recipients consecutively in its encounter second, before another committed action; old triggers cannot be banked".into());
@@ -676,6 +723,7 @@ impl Engine {
         if hd >= 20 {
             let mut state = d.class_play.clone();
             let entry = state
+                .scene
                 .frightful_presence_events
                 .entry(event.into())
                 .or_insert_with(|| pcgen_core::fear::FrightfulPresenceEvent {
@@ -686,7 +734,7 @@ impl Engine {
                 return Err("This draw already resolved the recipient".into());
             }
             let mut result=crate::feature_resolution::finish(state,true,vec![format!("{target}: {hd} HD; immune to Samurai Frightful Presence at 20+ HD. No save or duration dice used.")])?;
-            if let Some(draw) = result.state.samurai_blade_draws.get_mut(event) {
+            if let Some(draw) = result.state.combat.samurai_blade_draws.get_mut(event) {
                 draw.next_resolution_revision = Some(result.state.revision);
             }
             return Ok(result);
@@ -707,7 +755,7 @@ impl Engine {
             duration_rounds: duration_dice.iter().sum(),
         };
         let mut result = self.resolve_external_frightful_presence(d, &request)?;
-        if let Some(draw) = result.state.samurai_blade_draws.get_mut(event) {
+        if let Some(draw) = result.state.combat.samurai_blade_draws.get_mut(event) {
             draw.next_resolution_revision = Some(result.state.revision);
         }
         if let Some(first) = result.facts.first_mut() {
@@ -733,7 +781,12 @@ impl Engine {
         if opponents.is_empty() || opponents.len() > 100 || !mass && opponents.len() != 1 {
             return Err("Supply one opponent, or all opponents for a bounded mass attempt".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register Samurai")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register Samurai")?;
         if actor.dead
             || actor.unconscious
             || crate::bard::fascinated(d, "self")
@@ -762,6 +815,7 @@ impl Engine {
             }
             let target = d
                 .class_play
+                .scene
                 .actors
                 .get(&opponent.target)
                 .ok_or("Register each opponent")?;
@@ -794,6 +848,7 @@ impl Engine {
             crate::monk_actions::require_same_plane(&d.class_play, "self", &opponent.target)?;
             let combat = d
                 .class_play
+                .scene
                 .encounter
                 .combat
                 .get(&opponent.target)
@@ -815,6 +870,7 @@ impl Engine {
             }
             let size = *d
                 .class_play
+                .combat
                 .tactics
                 .actor_size_categories
                 .get(&opponent.target)
@@ -838,7 +894,7 @@ impl Engine {
             facts.push(format!("{}: Intimidate {intimidate_die}+{modifier}={total}, opposed level check {}+{opposing_modifier}={opposing}; demoralized {won}. Fear-specific modifiers from {}",opponent.target,opponent.level_die,opponent.source));
         }
         if mass
-            && d.class_play.actors.iter().any(|(id, target)| {
+            && d.class_play.scene.actors.iter().any(|(id, target)| {
                 id != "self"
                     && !target.allied
                     && !target.dead
@@ -883,6 +939,7 @@ impl Engine {
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register self before shouting")?;
@@ -894,13 +951,14 @@ impl Engine {
         {
             return Err("A conscious Samurai must be able to give the great cry".into());
         }
-        if d.class_play.samurai_kiai_bonus.is_some() {
+        if d.class_play.combat.samurai_kiai_bonus.is_some() {
             return Err(
                 "Resolve the existing Kiai-empowered next attack before shouting again".into(),
             );
         }
         if !d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -912,12 +970,13 @@ impl Engine {
         }
         let turn = d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
             .ok_or("Restore actual own-turn tracking")?
             .turn;
-        if d.class_play.samurai_kiai_turn == Some(turn) {
+        if d.class_play.combat.samurai_kiai_turn == Some(turn) {
             return Err("Complete Warrior errata permits at most one Kiai Smite in any given round; consuming the next-attack bonus does not refresh that limit".into());
         }
         let level = d.level_in_class("Samurai");
@@ -932,6 +991,7 @@ impl Engine {
         };
         let used = d
             .class_play
+            .scene
             .resources
             .daily
             .get("samurai_kiai_smite")
@@ -947,9 +1007,10 @@ impl Engine {
         let bonus =
             ((*snapshot.stats.get("CHA").ok_or("Charisma unavailable")? - 10).div_euclid(2)).max(1);
         let mut state = d.class_play.clone();
-        state.samurai_kiai_bonus = Some(bonus);
-        state.samurai_kiai_turn = Some(turn);
+        state.combat.samurai_kiai_bonus = Some(bonus);
+        state.combat.samurai_kiai_turn = Some(turn);
         state
+            .scene
             .resources
             .daily
             .insert("samurai_kiai_smite".into(), used + 1);
@@ -963,11 +1024,11 @@ impl Engine {
         if d.level_in_class("Samurai") == 0 || source.trim().is_empty() || source.len() > 2000 {
             return Err("Identify a Samurai's actual grave breach of bushido; minor embarrassment is insufficient".into());
         }
-        if d.class_play.samurai_dishonor.is_some() {
+        if d.class_play.combat.samurai_dishonor.is_some() {
             return Err("An unresolved grave dishonor is already recorded".into());
         }
         let mut state = d.class_play.clone();
-        state.samurai_dishonor = Some(source.into());
+        state.combat.samurai_dishonor = Some(source.into());
         crate::feature_resolution::finish(state,true,vec![format!("Grave Samurai dishonor recorded: {source}. Charisma-dependent class features are unavailable; other Samurai features are retained. Atonement and advancement eligibility require their own implementation.")])
     }
 }

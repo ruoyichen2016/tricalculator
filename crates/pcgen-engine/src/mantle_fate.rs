@@ -12,10 +12,11 @@ fn source_text(source: &str) -> Result<(), String> {
 
 fn current_day(state: &ClassPlay) -> Result<&str, String> {
     let day = state
+        .psionics
         .fate_aura_days
         .last()
         .ok_or("Record the actual current campaign day before choosing the Fate aura bonus")?;
-    if day.seconds > state.encounter.seconds {
+    if day.seconds > state.scene.encounter.seconds {
         return Err("The Fate campaign-day record lies after the current native timeline".into());
     }
     Ok(&day.id)
@@ -24,6 +25,7 @@ fn current_day(state: &ClassPlay) -> Result<&str, String> {
 fn require_available(d: &CharacterDraft, recipient: &str) -> Result<i32, String> {
     let day = current_day(&d.class_play)?;
     if d.class_play
+        .psionics
         .fate_aura_uses
         .iter()
         .any(|used| used.recipient == recipient && used.day == day)
@@ -32,6 +34,7 @@ fn require_available(d: &CharacterDraft, recipient: &str) -> Result<i32, String>
     }
     let actor = d
         .class_play
+        .scene
         .actors
         .get(recipient)
         .ok_or("Register the actual Fate aura recipient")?;
@@ -61,12 +64,13 @@ fn reroll_conflict(d: &CharacterDraft, recipient: &str, roll: FateAuraRoll, subj
     match roll {
         FateAuraRoll::MeleeAttack | FateAuraRoll::MeleeConfirmation => d
             .class_play
+            .combat
             .tactics
             .next_lucky_attack
             .as_ref()
             .is_some_and(|queued| {
                 queued.target == subject
-                    && queued.seconds == d.class_play.encounter.seconds
+                    && queued.seconds == d.class_play.scene.encounter.seconds
                     && match roll {
                         FateAuraRoll::MeleeAttack => {
                             queued.phase == pcgen_core::tactics::LuckyAttackPhase::Attack
@@ -76,23 +80,27 @@ fn reroll_conflict(d: &CharacterDraft, recipient: &str, roll: FateAuraRoll, subj
             }),
         FateAuraRoll::SpellSave => {
             d.class_play
+                .combat
                 .tactics
                 .next_lucky_save
                 .as_ref()
                 .is_some_and(|queued| {
-                    queued.source == subject && queued.seconds == d.class_play.encounter.seconds
+                    queued.source == subject
+                        && queued.seconds == d.class_play.scene.encounter.seconds
                 })
                 || d.class_play
+                    .arcane
                     .guardian_spirit_save
                     .as_ref()
                     .is_some_and(|queued| {
                         queued.casting == subject
-                            && queued.seconds == d.class_play.encounter.seconds
+                            && queued.seconds == d.class_play.scene.encounter.seconds
                             && queued.kind == pcgen_core::magic::GuardianSpiritSaveKind::Spell
                     })
         }
         FateAuraRoll::Initiative => d
             .class_play
+            .arcane
             .watchful_spirit_initiative
             .contains_key(subject),
         FateAuraRoll::PsionicFocus
@@ -128,6 +136,7 @@ impl Engine {
             return Err("Identify the actual campaign calendar day and its boundary evidence; resting or switching an aura is not a new day".into());
         }
         if d.class_play
+            .psionics
             .fate_aura_days
             .iter()
             .any(|day| day.id == day_id)
@@ -138,21 +147,25 @@ impl Engine {
             );
         }
         if d.class_play
+            .psionics
             .fate_aura_days
             .last()
-            .is_some_and(|day| d.class_play.encounter.seconds <= day.seconds)
+            .is_some_and(|day| d.class_play.scene.encounter.seconds <= day.seconds)
         {
             return Err("Advance the native timeline to the actual later calendar boundary before recording another campaign day".into());
         }
         let mut state = d.class_play.clone();
-        state.fate_aura_days.push(pcgen_core::magic::FateAuraDay {
-            id: day_id.into(),
-            seconds: state.encounter.seconds,
-            source: source.trim().into(),
-        });
-        state.fate_aura_pending.clear();
-        state.fate_mantle_melee = None;
-        state.fate_mantle_concentration = None;
+        state
+            .psionics
+            .fate_aura_days
+            .push(pcgen_core::magic::FateAuraDay {
+                id: day_id.into(),
+                seconds: state.scene.encounter.seconds,
+                source: source.trim().into(),
+            });
+        state.psionics.fate_aura_pending.clear();
+        state.psionics.fate_mantle_melee = None;
+        state.psionics.fate_mantle_concentration = None;
         crate::feature_resolution::finish(state,true,vec![format!("Fate campaign day {day_id} recorded from calendar evidence. All prior recipient expenditures remain; unconsumed declarations from the old day ended. This does not refresh class resources or spells. Source: {source}")])
     }
 
@@ -169,7 +182,10 @@ impl Engine {
         let bonus = require_available(d, recipient)?;
         if subject.trim().is_empty()
             || subject.len() > 200
-            || d.class_play.fate_aura_pending.contains_key(recipient)
+            || d.class_play
+                .psionics
+                .fate_aura_pending
+                .contains_key(recipient)
         {
             return Err("Supply the next native event's subject and cancel any previous Fate declaration for this recipient first".into());
         }
@@ -181,7 +197,7 @@ impl Engine {
             roll,
             subject: subject.into(),
             day: current_day(&d.class_play)?.into(),
-            seconds: d.class_play.encounter.seconds,
+            seconds: d.class_play.scene.encounter.seconds,
             included_insight,
             save: None,
             defense: None,
@@ -193,8 +209,12 @@ impl Engine {
             FateAuraRoll::Initiative => {
                 if recipient != "self"
                     || included_insight.is_some()
-                    || d.class_play.native_initiative_checks.contains_key(subject)
                     || d.class_play
+                        .scene
+                        .native_initiative_checks
+                        .contains_key(subject)
+                    || d.class_play
+                        .arcane
                         .watchful_spirit_initiative
                         .contains_key(subject)
                 {
@@ -217,14 +237,18 @@ impl Engine {
                 {
                     return Err("Fate on Bardic Knowledge requires self with Bard levels and the sourced other insight bonus, including zero; Obscure Lore is derived separately".into());
                 }
-                if d.class_play.bardic_knowledge_events.contains_key(subject) {
+                if d.class_play
+                    .bard
+                    .bardic_knowledge_events
+                    .contains_key(subject)
+                {
                     return Err("This actual Bardic Knowledge check already resolved; Fate cannot be added retroactively".into());
                 }
             }
             FateAuraRoll::MeleeAttack | FateAuraRoll::MeleeConfirmation => {
                 if recipient != "self"
                     || included_insight.is_some()
-                    || !d.class_play.actors.contains_key(subject)
+                    || !d.class_play.scene.actors.contains_key(subject)
                 {
                     return Err("Native Fate melee rolls use self, a registered target and derived insight; do not supply an entered insight component".into());
                 }
@@ -236,8 +260,9 @@ impl Engine {
                             .into(),
                     );
                 }
-                if d.class_play.psionic_focus.is_some()
+                if d.class_play.psionics.psionic_focus.is_some()
                     || d.class_play
+                        .psionics
                         .psionic_reserve
                         .as_ref()
                         .is_none_or(|reserve| reserve.available == 0)
@@ -249,6 +274,7 @@ impl Engine {
                 let included=included_insight.filter(|value|*value<=500).ok_or("Record the positive competing insight already included in the current entered save total, including zero")?;
                 let cast = d
                     .class_play
+                    .scene
                     .cast_effects
                     .get(subject)
                     .filter(|cast| !cast.ended && cast.round < cast.rounds)
@@ -272,6 +298,7 @@ impl Engine {
                 declaration.contact_sequence = Some(cast.contact_sequence);
                 declaration.defense = Some(
                     d.class_play
+                        .scene
                         .defenses
                         .get(recipient)
                         .cloned()
@@ -290,6 +317,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .psionics
             .fate_aura_pending
             .insert(recipient.into(), declaration);
         crate::feature_resolution::finish(state,true,vec![format!("{recipient} chose Fate for the next native {roll:?} involving {subject} at this scene time: +{bonus} insight before same-type competition. No d20, action or daily use is spent by this declaration; an actual matching roll consumes it on either success or failure. Source: {source}")])
@@ -303,7 +331,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         source_text(source)?;
         let mut state = d.class_play.clone();
-        if state.fate_aura_pending.remove(recipient).is_none() {
+        if state.psionics.fate_aura_pending.remove(recipient).is_none() {
             return Err("No unconsumed Fate declaration exists for this recipient".into());
         }
         crate::feature_resolution::finish(state,true,vec![format!("Cancelled {recipient}'s unconsumed Fate declaration. Previous daily expenditures remain. Source: {source}")])
@@ -324,6 +352,7 @@ impl Engine {
         facts: &mut Vec<String>,
     ) -> Result<i32, String> {
         let Some(declaration) = state
+            .psionics
             .fate_aura_pending
             .get(recipient)
             .filter(|queued| queued.roll == roll && queued.subject == subject)
@@ -334,7 +363,8 @@ impl Engine {
         if !(1..=20).contains(&die) || event.trim().is_empty() {
             return Err("Fate requires an actual identified d20 event".into());
         }
-        if declaration.seconds != state.encounter.seconds || declaration.day != current_day(state)?
+        if declaration.seconds != state.scene.encounter.seconds
+            || declaration.day != current_day(state)?
         {
             return Err("The Fate declaration is stale after scene-time or campaign-day changes; cancel it and declare the actual next roll".into());
         }
@@ -394,11 +424,12 @@ impl Engine {
             }
             FateAuraRoll::SpellSave => {
                 if save != declaration.save
-                    || declaration.defense.as_ref() != state.defenses.get(recipient)
+                    || declaration.defense.as_ref() != state.scene.defenses.get(recipient)
                 {
                     return Err("The save kind or entered defenses changed after Fate was declared; reconcile and redeclare it".into());
                 }
                 let cast = state
+                    .scene
                     .cast_effects
                     .get(subject)
                     .ok_or("The bound Fate casting disappeared")?;
@@ -430,20 +461,23 @@ impl Engine {
             }
         };
         let applied = (bonus - included).max(0);
-        state.fate_aura_pending.remove(recipient);
-        state.fate_aura_uses.push(pcgen_core::magic::FateAuraUse {
-            recipient: recipient.into(),
-            roll,
-            subject: subject.into(),
-            day: declaration.day,
-            seconds: state.encounter.seconds,
-            die,
-            bonus,
-            included_insight: included,
-            applied,
-            event: event.into(),
-            source: declaration.source.clone(),
-        });
+        state.psionics.fate_aura_pending.remove(recipient);
+        state
+            .psionics
+            .fate_aura_uses
+            .push(pcgen_core::magic::FateAuraUse {
+                recipient: recipient.into(),
+                roll,
+                subject: subject.into(),
+                day: declaration.day,
+                seconds: state.scene.encounter.seconds,
+                die,
+                bonus,
+                included_insight: included,
+                applied,
+                event: event.into(),
+                source: declaration.source.clone(),
+            });
         facts.push(format!("Fate aura: {recipient} uses the day's single benefit on {roll:?} d20 {die}; +{bonus} insight competes with existing +{included}, adding {applied}. The use is consumed even on a failed roll or when a stronger insight source makes the increase zero. Other recipients remain eligible. Source: {}",declaration.source));
         Ok(applied)
     }

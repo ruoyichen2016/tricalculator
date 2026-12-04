@@ -13,7 +13,7 @@ fn require_source(source: &str, actual: bool) -> Result<(), String> {
 }
 
 fn external_actor(d: &CharacterDraft, actor: &str) -> Result<(), String> {
-    if actor == "self" || !d.class_play.actors.contains_key(actor) {
+    if actor == "self" || !d.class_play.scene.actors.contains_key(actor) {
         return Err("Register an external manifester; self manifestation and stealing from one's own reserve need a separate native workflow".into());
     }
     Ok(())
@@ -40,10 +40,15 @@ impl Engine {
                     .into(),
             );
         }
-        if d.class_play.power_manifester_resources.contains_key(actor) {
+        if d.class_play
+            .psionics
+            .power_manifester_resources
+            .contains_key(actor)
+        {
             return Err("This manifester's reserve is already registered; re-registration cannot replenish power points or replace the original profile".into());
         }
         if d.class_play
+            .psionics
             .external_psionic_focus
             .get(actor)
             .and_then(|focus| focus.available)
@@ -52,13 +57,13 @@ impl Engine {
             return Err("Actual reserve registration must agree with the existing external focus reserve evidence".into());
         }
         let mut state = d.class_play.clone();
-        state.power_manifester_resources.insert(
+        state.psionics.power_manifester_resources.insert(
             actor.into(),
             PowerManifesterResources {
                 available,
                 maximum,
                 manifester_level,
-                registered: state.encounter.seconds,
+                registered: state.scene.encounter.seconds,
                 source: source.trim().into(),
                 known: Default::default(),
             },
@@ -81,6 +86,7 @@ impl Engine {
         external_actor(d, actor)?;
         let ledger = d
             .class_play
+            .psionics
             .power_manifester_resources
             .get(actor)
             .ok_or("Register the actual manifester reserve first")?;
@@ -100,6 +106,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .psionics
             .power_manifester_resources
             .get_mut(actor)
             .ok_or("Original manifester ledger unavailable")?
@@ -153,18 +160,30 @@ impl Engine {
         crate::rogue_strike::require_synaptic_access(&d.class_play, actor)?;
         if attempt.trim().is_empty()
             || attempt.len() > 200
-            || d.class_play.paid_power_attempts.contains_key(attempt)
-            || d.class_play.corruption_aura_outcomes.contains_key(attempt)
             || d.class_play
+                .psionics
+                .paid_power_attempts
+                .contains_key(attempt)
+            || d.class_play
+                .psionics
+                .corruption_aura_outcomes
+                .contains_key(attempt)
+            || d.class_play
+                .combat
                 .tactics
                 .spelltheft_external_casts
                 .contains_key(attempt)
-            || d.class_play.tactics.source_sla_attempts.contains(attempt)
+            || d.class_play
+                .combat
+                .tactics
+                .source_sla_attempts
+                .contains(attempt)
         {
             return Err("Use one new actual committed manifestation identity; a paid, prevented or failed attempt cannot be replayed".into());
         }
         let creature = d
             .class_play
+            .scene
             .actors
             .get(actor)
             .ok_or("Register the manifester")?;
@@ -188,6 +207,7 @@ impl Engine {
         }
         let ledger = d
             .class_play
+            .psionics
             .power_manifester_resources
             .get(actor)
             .ok_or("Register the actual original manifester reserve")?;
@@ -247,6 +267,7 @@ impl Engine {
             if crate::mantle_confusion::confused(d, "self")
                 && !d
                     .class_play
+                    .combat
                     .tactics
                     .confusion_turn
                     .is_some_and(|(_, behavior)| {
@@ -269,6 +290,7 @@ impl Engine {
                 .try_fold(0u32, |sum, value| sum.checked_add((*value).max(0) as u32))
                 .ok_or("Psionic capacity overflow")?;
             let own = state
+                .psionics
                 .psionic_reserve
                 .as_ref()
                 .ok_or("Record the emitter's actual native power-point reserve")?
@@ -285,12 +307,14 @@ impl Engine {
                 return Err("The emitter has less room than the printed theft amount; partial-capacity withdrawal ordering requires an explicit ruling and is not silently inferred".into());
             }
             let aura = state
+                .psionics
                 .divine_mind_auras
                 .as_ref()
                 .ok_or("Current Consumption activation unavailable")?;
             let aura_started = aura.seconds;
             let aura_source = aura.source.clone();
             let focus_source = state
+                .psionics
                 .psionic_focus
                 .as_ref()
                 .ok_or("Actual focus unavailable")?
@@ -301,7 +325,7 @@ impl Engine {
                 &mut state,
                 "Consumption reaction interrupted aura meditation",
             );
-            state.psionic_focus = None;
+            state.psionics.psionic_focus = None;
             // The power was affordable before the reaction. The printed
             // prevention clause rolls back both PP debits, not the reaction.
             let prevented = before - cost < amount;
@@ -314,8 +338,9 @@ impl Engine {
             }
             let own_after = own.checked_add(gained).ok_or("Psionic reserve overflow")?;
             if gained > 0 {
-                let now = state.encounter.seconds;
+                let now = state.scene.encounter.seconds;
                 let reserve = state
+                    .psionics
                     .psionic_reserve
                     .as_mut()
                     .ok_or("Actual emitter reserve unavailable")?;
@@ -346,13 +371,14 @@ impl Engine {
             .and_then(|value| value.checked_sub(stolen))
             .ok_or("Original manifester reserve is insufficient")?;
         state
+            .psionics
             .power_manifester_resources
             .get_mut(actor)
             .ok_or("Original manifester ledger unavailable")?
             .available = after;
-        if let Some(focus) = state.external_psionic_focus.get_mut(actor) {
+        if let Some(focus) = state.psionics.external_psionic_focus.get_mut(actor) {
             focus.available = Some(after);
-            focus.seconds = state.encounter.seconds;
+            focus.seconds = state.scene.encounter.seconds;
             focus.source = format!(
                 "Paid native power attempt {attempt}; previous evidence: {}",
                 focus.source
@@ -366,7 +392,7 @@ impl Engine {
             resource: resource.into(),
             power,
             manifester_level,
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             cost,
             paid,
             reserve_before: before,
@@ -378,7 +404,10 @@ impl Engine {
             status,
             source: source.trim().into(),
         };
-        state.paid_power_attempts.insert(attempt.into(), outcome);
+        state
+            .psionics
+            .paid_power_attempts
+            .insert(attempt.into(), outcome);
         facts.push(format!("Power attempt {attempt}: {status:?}; original manifester {actor}, baseline ML {baseline_manifester_level} - {negative_level_penalty} negative levels = effective ML {manifester_level}, chosen cost {cost}, paid {paid}, reserve {before} -> {after}. The attempt identity cannot be reused. External action timing, known-power eligibility, chosen augmentation and other interruption resolution are sourced inputs: {source}. PaidEffectsPending is payment and aura resolution only; no power effect, attack, save, resistance result or target change was materialized."));
         crate::feature_resolution::finish(
             state,

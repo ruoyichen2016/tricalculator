@@ -8,14 +8,20 @@ fn require_sight(d: &CharacterDraft, suppressed: bool) -> Result<(), String> {
     if suppressed
         || !d
             .class_play
+            .combat
             .tactics
             .spellthief_arcane_sight
             .as_ref()
-            .is_some_and(|effect| effect.expires > d.class_play.encounter.seconds)
+            .is_some_and(|effect| effect.expires > d.class_play.scene.encounter.seconds)
     {
         return Err("No active unsuppressed Arcane Sight".into());
     }
-    let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+    let actor = d
+        .class_play
+        .scene
+        .actors
+        .get("self")
+        .ok_or("Register self")?;
     if actor.dead
         || actor.unconscious
         || ["blind", "blinded"]
@@ -40,7 +46,7 @@ impl Engine {
         crate::monk_actions::require_action_available(d)?;
         crate::native_charge::require_ordinary_action(d)?;
         crate::combat::require_attention(d)?;
-        if d.class_play.encounter.rage.is_some() {
+        if d.class_play.scene.encounter.rage.is_some() {
             return Err(
                 "Rage prevents the concentration required to focus Arcane Sight on a creature"
                     .into(),
@@ -49,9 +55,15 @@ impl Engine {
         if !standard_available || !actually_visible || crate::bard::fascinated(d, "self") {
             return Err("Creature focus requires an available standard action and a creature actually visible to the observer's current senses".into());
         }
-        let observer = d.class_play.actors.get("self").ok_or("Register self")?;
+        let observer = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let actor = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Register the observed creature")?;
@@ -115,26 +127,36 @@ impl Engine {
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
         crate::combat::require_confusion_spell_allowed(d)?;
-        if d.class_play.encounter.rage.is_some() {
+        if d.class_play.scene.encounter.rage.is_some() {
             return Err("Rage prevents the concentration required to activate Arcane Sight".into());
         }
         let level = d.level_in_class("Spellthief");
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         if level < 9
             || !own_action
             || !swift_available
             || suppressed
-            || d.class_play.tactics.reactive_actions.is_none()
-                && (d.class_play.tactics.spellthief_next_swift > now
-                    || d.class_play.tactics.ninja_next_swift > now)
+            || d.class_play.combat.tactics.reactive_actions.is_none()
+                && (d.class_play.combat.tactics.spellthief_next_swift > now
+                    || d.class_play.combat.tactics.ninja_next_swift > now)
         {
             return Err("Arcane Sight requires Spellthief 9, an available own-turn swift action and unsuppressed SLA".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead || actor.unconscious || crate::bard::fascinated(d, "self") {
             return Err("The spellthief cannot activate Arcane Sight".into());
         }
-        if d.class_play.tactics.spellthief_arcane_sight.is_some() {
+        if d.class_play
+            .combat
+            .tactics
+            .spellthief_arcane_sight
+            .is_some()
+        {
             return Err("End the previous Arcane Sight first".into());
         }
         let snapshot = self.evaluate(d);
@@ -146,6 +168,7 @@ impl Engine {
             .max(1) as u32;
         let spent = d
             .class_play
+            .scene
             .resources
             .daily
             .get("spellthief_arcane_sight")
@@ -162,13 +185,14 @@ impl Engine {
         .map_err(|_| "Invalid Arcane Sight caster level")?;
         let mut state = d.class_play.clone();
         state
+            .scene
             .resources
             .daily
             .insert("spellthief_arcane_sight".into(), spent + 1);
-        if state.tactics.reactive_actions.is_some() {
+        if state.combat.tactics.reactive_actions.is_some() {
             crate::reactive_actions::spend_swift(&mut state)?;
         }
-        state.tactics.spellthief_next_swift = now.checked_add(6).ok_or("Time overflow")?;
+        state.combat.tactics.spellthief_next_swift = now.checked_add(6).ok_or("Time overflow")?;
         crate::concentration::end_detection_concentration(&mut state);
         let mut facts = vec![format!(
             "Arcane Sight swift-action attempt: daily use {}/{cap} spent.",
@@ -177,7 +201,7 @@ impl Engine {
         if !self.resolve_grappled_casting_check(d, &mut state, 3, &mut facts)? {
             return crate::feature_resolution::finish(state, false, facts);
         }
-        state.tactics.spellthief_arcane_sight = Some(SpellthiefArcaneSight {
+        state.combat.tactics.spellthief_arcane_sight = Some(SpellthiefArcaneSight {
             caster_level,
             expires: now
                 .checked_add(u64::from(caster_level) * 60)
@@ -207,14 +231,15 @@ impl Engine {
             if aura.distance_feet > 120 || !aura.in_line_of_sight {
                 continue;
             }
-            let power = if let Some(residual) = state.tactics.lingering_magic_auras.get(&aura.id) {
-                if residual.expires <= state.encounter.seconds {
-                    continue;
-                }
-                0
-            } else {
-                crate::spellthief_detection::strength(aura)?
-            };
+            let power =
+                if let Some(residual) = state.combat.tactics.lingering_magic_auras.get(&aura.id) {
+                    if residual.expires <= state.scene.encounter.seconds {
+                        continue;
+                    }
+                    0
+                } else {
+                    crate::spellthief_detection::strength(aura)?
+                };
             facts.push(format!(
                 "Aura {} at {}: {}.",
                 aura.id,
@@ -222,6 +247,7 @@ impl Engine {
                 crate::spellthief_detection::name(power)
             ));
             let effect = state
+                .combat
                 .tactics
                 .spellthief_arcane_sight
                 .as_mut()
@@ -277,11 +303,12 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let effect = d
             .class_play
+            .combat
             .tactics
             .spellthief_arcane_sight
             .as_ref()
             .ok_or("No Arcane Sight")?;
-        let active = effect.expires > d.class_play.encounter.seconds;
+        let active = effect.expires > d.class_play.scene.encounter.seconds;
         if active {
             crate::monk_actions::require_action_available(d)?;
             crate::combat::require_attention(d)?;
@@ -296,7 +323,7 @@ impl Engine {
         if active {
             crate::reactive_actions::spend_standard_action(&mut state)?;
         }
-        state.tactics.spellthief_arcane_sight = None;
+        state.combat.tactics.spellthief_arcane_sight = None;
         crate::feature_resolution::finish(
             state,
             true,

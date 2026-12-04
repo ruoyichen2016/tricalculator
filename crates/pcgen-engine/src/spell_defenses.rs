@@ -32,6 +32,7 @@ impl Engine {
         let still_mind = if has("monk_~_still_mind") { 2 } else { 0 };
         let indomitable = if save == SaveKind::Will
             && d.class_play
+                .scene
                 .encounter
                 .rage
                 .as_ref()
@@ -95,6 +96,7 @@ impl Engine {
             return Err("An enemy inside Corruption and Madness must commit its actual source SLA attempt and Concentration check before effect creation; use its source-bound successful-attempt materializer".into());
         }
         let actor = state
+            .scene
             .actors
             .get(actor_id)
             .ok_or("Unknown SLA source actor")?;
@@ -111,7 +113,7 @@ impl Engine {
         let caster_incorporeal = Some(crate::spirit_form::incorporeal(state, actor_id));
         let key =
             self.record_spell_effect(d, state, spell, caster_level, save_dc, None, false, &[])?;
-        let event = state.cast_effects.get_mut(&key).expect("new effect");
+        let event = state.scene.cast_effects.get_mut(&key).expect("new effect");
         event.origin = origin;
         event.caster_actor = Some(actor_id.into());
         event.caster_spirit = caster_spirit;
@@ -119,7 +121,7 @@ impl Engine {
         if event.spell.eq_ignore_ascii_case("Shield") {
             event.bound_target = Some(actor_id.into());
         }
-        state.casting_planes.insert(
+        state.scene.casting_planes.insert(
             key.clone(),
             crate::monk_actions::actor_plane(state, actor_id),
         );
@@ -178,14 +180,15 @@ impl Engine {
         } else {
             1
         };
-        let key = format!("cast-{}-{}", state.revision, state.cast_effects.len());
+        let key = format!("cast-{}-{}", state.revision, state.scene.cast_effects.len());
         let plane = crate::monk_actions::actor_plane(state, "self");
-        state.casting_planes.insert(key.clone(), plane);
+        state.scene.casting_planes.insert(key.clone(), plane);
         let caster_incorporeal = state
+            .scene
             .actors
             .contains_key("self")
             .then(|| crate::spirit_form::incorporeal(state, "self"));
-        state.cast_effects.insert(
+        state.scene.cast_effects.insert(
             key.clone(),
             CastEffect {
                 cloaked_casting: None,
@@ -270,15 +273,17 @@ impl Engine {
         );
         if def.profile.ranged_touch {
             state
+                .combat
                 .tactics
                 .pending_single_rays
-                .insert(key.clone(), state.encounter.seconds);
+                .insert(key.clone(), state.scene.encounter.seconds);
         }
         if def.name.eq_ignore_ascii_case("Magic Missile") {
             state
+                .combat
                 .tactics
                 .pending_magic_missiles
-                .insert(key.clone(), state.encounter.seconds);
+                .insert(key.clone(), state.scene.encounter.seconds);
         }
         Ok(key)
     }
@@ -291,6 +296,7 @@ impl Engine {
     ) -> Result<SpellDefenses, String> {
         let mut defense = d
             .class_play
+            .scene
             .defenses
             .get(target)
             .cloned()
@@ -301,6 +307,7 @@ impl Engine {
             if let Some(effective) = self.warlock_luck_save_context(input, target)? {
                 let adjusted = effective
                     .class_play
+                    .scene
                     .defenses
                     .get(target)
                     .ok_or("Adjusted self saves unavailable")?;
@@ -310,7 +317,12 @@ impl Engine {
             }
             defense.fortitude = defense
                 .fortitude
-                .checked_add(input.class_play.scout_battle_save_adjustment)
+                .checked_add(
+                    input
+                        .class_play
+                        .martial_stealth
+                        .scout_battle_save_adjustment,
+                )
                 .ok_or("Scout spell-defense Fortitude adjustment overflow")?;
             defense.fortitude = defense
                 .fortitude
@@ -364,7 +376,7 @@ impl Engine {
         id: &str,
         defense: SpellDefenses,
     ) -> Result<PlayResult, String> {
-        if !d.class_play.actors.contains_key(id) {
+        if !d.class_play.scene.actors.contains_key(id) {
             return Err("Register this scene actor first".into());
         }
         if [defense.fortitude, defense.reflex, defense.will]
@@ -375,9 +387,9 @@ impl Engine {
             return Err("Defense values outside supported range".into());
         }
         let mut state = d.class_play.clone();
-        state.defenses.insert(id.into(), defense);
+        state.scene.defenses.insert(id.into(), defense);
         if id == "self" {
-            state.tactics.warlock_luck_saves_included = None;
+            state.combat.tactics.warlock_luck_saves_included = None;
         }
         state.revision = state.revision.checked_add(1).ok_or("Revision overflow")?;
         Ok(PlayResult {
@@ -392,15 +404,21 @@ impl Engine {
         casting: &str,
         r: &DefenseRequest,
     ) -> Result<PlayResult, String> {
-        if d.class_play.encounter.combat.contains_key(&r.target)
-            && d.class_play.cast_effects.get(casting).is_some_and(|cast| {
-                cast.native_ranged_attack_required
-                    && !(cast.round > 0 && crate::single_ray::attached_recurring(cast, &r.target))
-            })
+        if d.class_play.scene.encounter.combat.contains_key(&r.target)
+            && d.class_play
+                .scene
+                .cast_effects
+                .get(casting)
+                .is_some_and(|cast| {
+                    cast.native_ranged_attack_required
+                        && !(cast.round > 0
+                            && crate::single_ray::attached_recurring(cast, &r.target))
+                })
         {
             return Err("This native ray requires its attack delivery before target defenses; direct defense resolution cannot bypass the attack roll".into());
         }
         if d.class_play
+            .scene
             .cast_effects
             .get(casting)
             .is_some_and(|c| c.requires_touch)
@@ -428,6 +446,7 @@ impl Engine {
             .unwrap_or(&d.class_play);
         let mut cast = d
             .class_play
+            .scene
             .cast_effects
             .get(casting)
             .ok_or("Unknown casting")?
@@ -444,10 +463,11 @@ impl Engine {
         if cast.spell.eq_ignore_ascii_case("Hail of Stone") {
             let area = d
                 .class_play
+                .arcane
                 .hail_of_stone_areas
                 .get(casting)
                 .ok_or("Freeze Hail of Stone's affected cylinder recipients before defenses")?;
-            if area.seconds != d.class_play.encounter.seconds
+            if area.seconds != d.class_play.scene.encounter.seconds
                 || !area.recipients.contains(&r.target)
             {
                 return Err(
@@ -462,6 +482,7 @@ impl Engine {
         self.require_familiar_spell_target(d, &cast.spell, source, &r.target)?;
         let touch_origin = d
             .class_play
+            .companions
             .familiar_touch_designation
             .as_ref()
             .filter(|designation| cast.requires_touch && designation.casting == casting)
@@ -469,6 +490,7 @@ impl Engine {
         if let Some(origin) = touch_origin {
             if !crate::hexblade_familiar::ordinary_profile_active(&d.class_play, origin)
                 || d.class_play
+                    .scene
                     .actors
                     .get(origin)
                     .is_none_or(|actor| actor.dead)
@@ -483,6 +505,7 @@ impl Engine {
             crate::monk_actions::actor_plane(&d.class_play, origin)
         } else {
             d.class_play
+                .scene
                 .casting_planes
                 .get(casting)
                 .copied()
@@ -527,12 +550,14 @@ impl Engine {
         };
         let ward_key = format!("{casting}:{event_key}");
         if d.class_play
+            .combat
             .tactics
             .external_ranged_spell_wards
             .get(&ward_key)
             == Some(&true)
             && !d
                 .class_play
+                .combat
                 .tactics
                 .entropic_ranged_spell_checks
                 .contains_key(&ward_key)
@@ -542,14 +567,15 @@ impl Engine {
         if cast.resolved.contains_key(&event_key) {
             return Err("This target already resolved this round; advance the effect before its next damage tick".into());
         }
-        if !d.class_play.actors.contains_key(&r.target) {
+        if !d.class_play.scene.actors.contains_key(&r.target) {
             return Err("Unknown scene actor".into());
         }
-        let actor = &d.class_play.actors[&r.target];
+        let actor = &d.class_play.scene.actors[&r.target];
         if missile_shielded {
             let mut state = d.class_play.clone();
             let mut facts=vec![format!("{casting}: the recorded Shield effect blocks every Magic Missile assigned to {}; no SR check or damage is required",r.target)];
             state
+                .scene
                 .cast_effects
                 .get_mut(casting)
                 .ok_or("Casting disappeared")?
@@ -573,12 +599,13 @@ impl Engine {
                 &mut facts,
             );
             state
+                .scene
                 .spell_defense_times
                 .entry(casting.into())
                 .or_default()
                 .insert(
                     format!("{}:{}", cast.round, r.target),
-                    state.encounter.seconds,
+                    state.scene.encounter.seconds,
                 );
             return crate::feature_resolution::finish(state, true, facts);
         }
@@ -628,7 +655,7 @@ impl Engine {
         let resolved_protections = self.encounter_protections(d, &r.target)?;
         let protections = &resolved_protections;
         crate::necromancy::require_actor(&d.class_play, &r.target)?;
-        let actor = &d.class_play.actors[&r.target];
+        let actor = &d.class_play.scene.actors[&r.target];
         let undead_immune = if actor.body == TargetBody::Undead {
             cast.undead_immunity.ok_or("Undead immunity unavailable: classify whether this Fortitude effect affects objects before resolving it")?
         } else {
@@ -648,16 +675,17 @@ impl Engine {
                     .as_deref()
                     .is_some_and(|school| school.eq_ignore_ascii_case("Scrying"))
             });
-        let ghost_mind_check =
-            d.class_play
-                .tactics
-                .ghost_mind_checks
-                .get(casting)
-                .filter(|check| {
-                    check.spell == cast.spell
-                        && check.caster_level == cast.caster_level
-                        && check.caster_actor == cast.caster_actor
-                });
+        let ghost_mind_check = d
+            .class_play
+            .combat
+            .tactics
+            .ghost_mind_checks
+            .get(casting)
+            .filter(|check| {
+                check.spell == cast.spell
+                    && check.caster_level == cast.caster_level
+                    && check.caster_actor == cast.caster_actor
+            });
         if r.target == "self"
             && is_scrying
             && crate::ninja::ghost_mind_active(d)
@@ -756,6 +784,7 @@ impl Engine {
                 )
             ) && (crate::combat::immune(&d.class_play, &r.target, BodyImmunity::MindAffecting)
                 || d.class_play
+                    .scene
                     .encounter
                     .combat
                     .get(&r.target)
@@ -1078,6 +1107,7 @@ impl Engine {
                 }
                 pcgen_core::combat::DamageKind::NegativeEnergy
                     if effective_state
+                        .scene
                         .actors
                         .get(&r.target)
                         .is_some_and(|actor| actor.body == TargetBody::Undead) =>
@@ -1093,7 +1123,7 @@ impl Engine {
                 | pcgen_core::combat::DamageKind::NegativeEnergy => n,
             };
             let contact = if cast.requires_touch {
-                d.class_play.touch_incorporeal_defenses.get(&format!(
+                d.class_play.scene.touch_incorporeal_defenses.get(&format!(
                     "{casting}:touch-{}:{}",
                     cast.contact_sequence, r.target
                 ))
@@ -1104,7 +1134,7 @@ impl Engine {
                 if contact.casting != casting
                     || contact.contact != cast.contact_sequence
                     || contact.target != r.target
-                    || contact.seconds != d.class_play.encounter.seconds
+                    || contact.seconds != d.class_play.scene.encounter.seconds
                 {
                     return Err("Touch incorporeal defense belongs to a different contact/time; resolve the original impact in order".into());
                 }
@@ -1129,7 +1159,7 @@ impl Engine {
             None
         };
         let mut state = absorption.unwrap_or(saving_context.class_play);
-        if let Some(event) = state.cast_effects.get_mut(casting) {
+        if let Some(event) = state.scene.cast_effects.get_mut(casting) {
             event.attack_damage_bonus = 0;
         }
         if negative_healing > 0 {
@@ -1146,6 +1176,7 @@ impl Engine {
             Some(pcgen_core::combat::TouchImpact::Vampiric { .. })
         ) {
             state
+                .scene
                 .health
                 .get(&r.target)
                 .ok_or("Target HP unavailable for Vampiric Touch")?
@@ -1154,16 +1185,16 @@ impl Engine {
             0
         };
         if let Some(n) = damage.filter(|n| *n > 0) {
-            let continuous =
-                cast.recurring_damage && (cast.round > 0 || d.class_play.encounter.seconds == 0);
+            let continuous = cast.recurring_damage
+                && (cast.round > 0 || d.class_play.scene.encounter.seconds == 0);
             if r.target == "self" {
                 crate::loyal_death::trigger_spell(
                     self, d, &mut state, casting, &event_key, source, &cast, n, &mut facts,
                 )?;
             }
-            let injury_start = state.native_damage_events.len();
+            let injury_start = state.combat.native_damage_events.len();
             let knight_hp = if r.target == "self" {
-                let hp = state.health.get("self").ok_or("Self HP missing")?;
+                let hp = state.scene.health.get("self").ok_or("Self HP missing")?;
                 Some((
                     hp.current,
                     hp.current
@@ -1186,6 +1217,7 @@ impl Engine {
             )?;
             if r.target == "self" {
                 for event in state
+                    .combat
                     .native_damage_events
                     .iter_mut()
                     .skip(injury_start)
@@ -1207,12 +1239,13 @@ impl Engine {
                 )?;
             }
             if r.target == "self" && n > 0 {
-                for (id, spell) in &mut state.spells {
+                for (id, spell) in &mut state.arcane.spells {
                     if spell.ended.is_none()
                         && spell.concentration
                         && spell.controller == SpellController::Incantatrix
                     {
-                        if state.actors["self"].unconscious || state.actors["self"].dead {
+                        if state.scene.actors["self"].unconscious || state.scene.actors["self"].dead
+                        {
                             spell.controller = SpellController::None;
                             spell.awaiting_reassertion = true;
                             facts.push(format!("{id}: incapacitated; concentration lapsed, original caster may reassert"));
@@ -1220,7 +1253,7 @@ impl Engine {
                             let damage_dc = if continuous { n / 2 } else { n };
                             let dc = 10 + damage_dc + i64::from(spell.spell_level);
                             let key = format!("{casting}:{}:{id}", cast.round);
-                            state.concentration_checks.insert(
+                            state.scene.concentration_checks.insert(
                                 key.clone(),
                                 ConcentrationCheck {
                                     spell: id.clone(),
@@ -1262,10 +1295,10 @@ impl Engine {
             && saved == Some(false)
             && !r.waive_save
             && !matches!(effect, "resisted" | "negated" | "immune" | "evaded")
-            && state.combat_state.effects.values().any(|effect| {
+            && state.combat.combat_state.effects.values().any(|effect| {
                 effect.casting == casting
                     && effect.target == "self"
-                    && effect.expires > state.encounter.seconds
+                    && effect.expires > state.scene.encounter.seconds
             })
             && self.pack().spells.values().any(|s| {
                 (s.name.eq_ignore_ascii_case(&cast.spell) || s.id.eq_ignore_ascii_case(&cast.spell))
@@ -1276,17 +1309,19 @@ impl Engine {
             if d.level_in_class("Spirit Shaman") >= 5
                 && crate::spellthief::require_supernatural_use(d, "self").is_ok()
                 && !state
+                    .spirit
                     .follow_guide_retries
                     .values()
                     .any(|retry| retry.casting == casting)
             {
-                state.follow_guide_retries.insert(
+                state.spirit.follow_guide_retries.insert(
                     format!("guide:self:{casting}"),
                     pcgen_core::rogue::SlipperyMindRetry {
                         casting: casting.into(),
                         save: rule.save,
                         dc: cast.save_dc,
                         due_seconds: state
+                            .scene
                             .encounter
                             .seconds
                             .checked_add(6)
@@ -1298,25 +1333,26 @@ impl Engine {
             }
             if crate::swashbuckler::slippery_mind(d, &snapshot.active_abilities)
                 && !state
+                    .martial_stealth
                     .slippery_mind
                     .values()
                     .any(|retry| retry.casting == casting)
             {
                 let key = format!("slippery:self:{casting}");
-                state
-                    .slippery_mind
-                    .entry(key)
-                    .or_insert(pcgen_core::rogue::SlipperyMindRetry {
+                state.martial_stealth.slippery_mind.entry(key).or_insert(
+                    pcgen_core::rogue::SlipperyMindRetry {
                         casting: casting.into(),
                         save: rule.save,
                         dc: cast.save_dc,
                         due_seconds: state
+                            .scene
                             .encounter
                             .seconds
                             .checked_add(6)
                             .ok_or("Time overflow")?,
                         resolved: false,
-                    });
+                    },
+                );
                 facts.push("Slippery Mind: one extra save at the original DC is available one round later.".into());
             }
         }
@@ -1330,11 +1366,13 @@ impl Engine {
         };
         if lowered && sr_applies && cached_sr.is_none() {
             state
+                .combat
                 .tactics
                 .lowered_sr_exposures
                 .insert((casting.into(), r.target.clone()));
         }
         let changed = state
+            .scene
             .cast_effects
             .get_mut(casting)
             .ok_or("Casting disappeared")?;
@@ -1346,12 +1384,14 @@ impl Engine {
         }
         if cast.shared_damage {
             state
+                .scene
                 .cast_effects
                 .get_mut(casting)
                 .ok_or("Casting disappeared")?
                 .shared_damage_roll = rolled;
         }
         state
+            .scene
             .cast_effects
             .get_mut(casting)
             .ok_or("Casting disappeared")?
@@ -1359,10 +1399,11 @@ impl Engine {
             .insert(event_key.clone(), outcome);
         crate::loyal_death::close_untriggered_spell(&mut state,casting,&event_key,"Original spell target resolution completed without triggering this survival declaration",&mut facts);
         state
+            .scene
             .spell_defense_times
             .entry(casting.into())
             .or_default()
-            .insert(event_key, state.encounter.seconds);
+            .insert(event_key, state.scene.encounter.seconds);
         if cast.spell.eq_ignore_ascii_case("Magic Missile") {
             crate::magic_missile::finish_if_resolved(&mut state, casting);
         }
@@ -1387,21 +1428,22 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
         let c = state
+            .scene
             .cast_effects
             .get_mut(casting)
             .ok_or("Unknown casting")?;
         if c.ended || c.rounds <= 1 {
             return Err("No active recurring effect".into());
         }
-        if !end && c.recurring_damage && state.encounter.seconds > 0 {
+        if !end && c.recurring_damage && state.scene.encounter.seconds > 0 {
             let prefix = format!("{}:", c.round);
-            let resolved_at=d.class_play.spell_defense_times.get(casting)
+            let resolved_at=d.class_play.scene.spell_defense_times.get(casting)
                 .and_then(|times|times.iter().filter(|(key,_)|key.starts_with(&prefix)).map(|(_,seconds)|*seconds).min())
                 .ok_or("Resolve the current recurring damage round with an actual timestamp before advancing it")?;
             let due = resolved_at
                 .checked_add(6)
                 .ok_or("Recurring damage round time overflow")?;
-            if state.encounter.seconds < due {
+            if state.scene.encounter.seconds < due {
                 return Err(format!("The next recurring damage round is not due until encounter second {due}; advancing it cannot repeat damage or Warmage Edge in the same round"));
             }
         }
@@ -1443,6 +1485,7 @@ impl Engine {
         }
         let check = d
             .class_play
+            .scene
             .concentration_checks
             .get(id)
             .ok_or("Unknown concentration check")?;
@@ -1451,6 +1494,7 @@ impl Engine {
         }
         let spell = d
             .class_play
+            .arcane
             .spells
             .get(&check.spell)
             .ok_or("Controlled spell unavailable")?;
@@ -1475,7 +1519,7 @@ impl Engine {
                 "concentration lapsed"
             }
         );
-        let c = state.concentration_checks.get_mut(id).unwrap();
+        let c = state.scene.concentration_checks.get_mut(id).unwrap();
         c.success = Some(success);
         c.fact = fact.clone();
         if success {

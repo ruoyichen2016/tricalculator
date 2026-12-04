@@ -4,14 +4,14 @@ use crate::ui::escape;
 use pcgen_engine::CharacterDraft;
 
 pub(super) fn render_psionic_negative_levels(out: &mut String, id: &str, d: &CharacterDraft) {
-    if !d.class_play.power_manifester_resources.is_empty()
-        || !d.class_play.lurk_powers.is_empty()
+    if !d.class_play.psionics.power_manifester_resources.is_empty()
+        || !d.class_play.psionics.lurk_powers.is_empty()
         || !d.ardent_powers.is_empty()
         || !d.divine_mind_powers.is_empty()
-        || !d.class_play.psionic_level_losses.is_empty()
+        || !d.class_play.psionics.psionic_level_losses.is_empty()
     {
         out.push_str("<details><summary>Psionic negative-level power losses</summary><p>Current native timed drain consumes ordered highest-level accessible power choices. Expiry restores access without returning lost PP.</p>");
-        if !d.class_play.lurk_powers.is_empty() {
+        if !d.class_play.psionics.lurk_powers.is_empty() {
             begin(out, id, d.class_play.revision, "lurk_power_cost");
             input(
                 out,
@@ -50,19 +50,25 @@ pub(super) fn render_psionic_negative_levels(out: &mut String, id: &str, d: &Cha
         out.push_str("<button>Record power-loss choices</button></form>");
         for known in d
             .class_play
+            .psionics
             .lurk_powers
             .values()
             .filter(|known| known.class_level <= d.level_in_class("Lurk"))
         {
-            let unavailable = d.class_play.psionic_level_losses.iter().any(|loss| {
-                loss.target == "self"
-                    && loss.resource == known.power
-                    && loss.ended.is_none()
-                    && loss.expires > d.class_play.encounter.seconds
-            });
+            let unavailable = d
+                .class_play
+                .psionics
+                .psionic_level_losses
+                .iter()
+                .any(|loss| {
+                    loss.target == "self"
+                        && loss.resource == known.power
+                        && loss.ended.is_none()
+                        && loss.expires > d.class_play.scene.encounter.seconds
+                });
             out.push_str(&format!("<p>Learned Lurk power {}: {}. Learning history retained.</p>",escape(&known.power),if unavailable {"temporarily inaccessible through recorded negative-level loss"} else {"no recorded negative-level access block; other manifestation prerequisites still apply"}));
         }
-        for loss in &d.class_play.psionic_level_losses {
+        for loss in &d.class_play.psionics.psionic_level_losses {
             out.push_str(&format!("<p>{}: power resource {}, level {}, {} PP lost, expiration {}. Source: {}. Choice: {}. End reason: {}</p>",escape(&loss.target),escape(&loss.resource),loss.power_level,loss.points_lost,loss.expires,escape(&loss.source),escape(&loss.choice_source),escape(loss.ended.as_deref().unwrap_or("Timed access block until expiration"))));
         }
         out.push_str("</details>");
@@ -75,7 +81,7 @@ pub(super) fn render_lurk_early(out: &mut String, id: &str, d: &CharacterDraft) 
 }
 
 fn render_lurk_stygian(out: &mut String, id: &str, d: &CharacterDraft) {
-    if d.level_in_class("Lurk") >= 12 || d.class_play.lurk_stygian.is_some() {
+    if d.level_in_class("Lurk") >= 12 || d.class_play.psionics.lurk_stygian.is_some() {
         out.push_str("<details><summary>Lurk Stygian Weapon</summary><p>Complete Psionic pp.15–16, 101–102. Standalone or combined augment; effective selection level 14. Resistance handling is externally resolved with a source.</p>");
         begin(out, id, d.class_play.revision, "lurk_stygian_activate");
         input(
@@ -87,7 +93,7 @@ fn render_lurk_stygian(out: &mut String, id: &str, d: &CharacterDraft) {
         );
         input(out, "Activation source", "source", "", "text");
         out.push_str("<button>Activate Stygian Weapon</button></form>");
-        if let Some(pending) = &d.class_play.lurk_stygian {
+        if let Some(pending) = &d.class_play.psionics.lurk_stygian {
             out.push_str(&format!(
                 "<p>Pending through second {}; {} PP paid. Source: {}</p>",
                 pending.expires,
@@ -146,8 +152,8 @@ fn render_lurk_stygian(out: &mut String, id: &str, d: &CharacterDraft) {
 
 fn render_lurk_power_drain(out: &mut String, id: &str, d: &CharacterDraft) {
     if d.level_in_class("Lurk") >= 9
-        || d.class_play.lurk_power_drain.is_some()
-        || !d.class_play.lurk_drained_points.is_empty()
+        || d.class_play.psionics.lurk_power_drain.is_some()
+        || !d.class_play.psionics.lurk_drained_points.is_empty()
     {
         out.push_str("<details><summary>Lurk Power Drain</summary><p>Complete Psionic pp.15–16. Standalone or combined activation; melee weapon delivery. Record current target PP through the external psionic evidence form, including zero.</p>");
         begin(out, id, d.class_play.revision, "lurk_power_drain_activate");
@@ -159,7 +165,7 @@ fn render_lurk_power_drain(out: &mut String, id: &str, d: &CharacterDraft) {
         );
         input(out, "Activation source", "source", "", "text");
         out.push_str("<button>Activate Power Drain</button></form>");
-        if let Some(pending) = &d.class_play.lurk_power_drain {
+        if let Some(pending) = &d.class_play.psionics.lurk_power_drain {
             out.push_str(&format!(
                 "<p>Pending greater {} through second {}. Source: {}</p>",
                 pending.greater,
@@ -170,10 +176,10 @@ fn render_lurk_power_drain(out: &mut String, id: &str, d: &CharacterDraft) {
             input(out, "Reason/source", "source", "", "text");
             out.push_str("<button>End pending Power Drain</button></form>");
         }
-        for payment in &d.class_play.lurk_point_payments {
+        for payment in &d.class_play.psionics.lurk_point_payments {
             out.push_str(&format!("<p>Second {}, turn {:?}: {} temporary PP and {} ordinary PP paid. Purpose/source: {}</p>",payment.seconds,payment.turn,payment.temporary_paid,payment.ordinary_paid,escape(&payment.purpose)));
         }
-        for pool in &d.class_play.lurk_drained_points {
+        for pool in &d.class_play.psionics.lurk_drained_points {
             out.push_str(&format!("<p>Target {}: drained {}, remaining {}, usable only during own turn {}; expires at its end. Source: {}</p>",escape(&pool.target),pool.drained,pool.remaining,pool.usable_turn,escape(&pool.source)));
         }
         out.push_str("</details>");
@@ -188,7 +194,7 @@ pub(super) fn render_lurk_augments(out: &mut String, id: &str, d: &CharacterDraf
 }
 
 fn render_lurk_weapon_augments(out: &mut String, id: &str, d: &CharacterDraft) {
-    if let Some(augment) = &d.class_play.lurk_aligned_attack {
+    if let Some(augment) = &d.class_play.psionics.lurk_aligned_attack {
         out.push_str(&format!("<details><summary>Pending Lurk Aligned Attack</summary><p>Aspect {}; owner alignment at activation {}; expires at second {}; activation turn {:?}. Source: {}</p>",escape(&augment.alignment),escape(&augment.owner_alignment),augment.expires,augment.activated_turn,escape(&augment.source)));
         begin(out, id, d.class_play.revision, "lurk_aligned_end");
         input(
@@ -200,9 +206,9 @@ fn render_lurk_weapon_augments(out: &mut String, id: &str, d: &CharacterDraft) {
         );
         out.push_str("<button>End without refund</button></form></details>");
     }
-    if d.level_in_class("Lurk") >= 11 || d.class_play.lurk_ghost_touch.is_some() {
+    if d.level_in_class("Lurk") >= 11 || d.class_play.psionics.lurk_ghost_touch.is_some() {
         out.push_str("<details><summary>Lurk Ghost Touch augment</summary><p>One swift action and daily augment use, no PP. The next supported melee weapon attack gains ghost touch. Concealment and precision/critical immunity remain separate; no weapon enhancement or unrelated DR bypass is granted.</p>");
-        if let Some(augment) = &d.class_play.lurk_ghost_touch {
+        if let Some(augment) = &d.class_play.psionics.lurk_ghost_touch {
             out.push_str(&format!(
                 "<p>Pending through second {}; activation turn {:?}. Source: {}</p>",
                 augment.expires,
@@ -234,6 +240,7 @@ fn render_lurk_weapon_augments(out: &mut String, id: &str, d: &CharacterDraft) {
             "Sneak Attack Undead",
             "lurk_undead_end",
             d.class_play
+                .psionics
                 .lurk_sneak_undead
                 .as_ref()
                 .map(|a| (a.expires, a.activated_turn, a.source.as_str())),
@@ -242,6 +249,7 @@ fn render_lurk_weapon_augments(out: &mut String, id: &str, d: &CharacterDraft) {
             "Sneak Attack Constructs",
             "lurk_constructs_end",
             d.class_play
+                .psionics
                 .lurk_sneak_constructs
                 .as_ref()
                 .map(|a| (a.expires, a.activated_turn, a.source.as_str())),
@@ -260,7 +268,7 @@ fn render_lurk_weapon_augments(out: &mut String, id: &str, d: &CharacterDraft) {
             out.push_str("<button>End without refund</button></form></details>");
         }
     }
-    if let Some(augment) = &d.class_play.lurk_ignore_concealment {
+    if let Some(augment) = &d.class_play.psionics.lurk_ignore_concealment {
         out.push_str(&format!("<details><summary>Lurk Ignore Concealment</summary><p>Expiry {}, activation turn {:?}; expired records provide no benefit. Source: {}</p><p>Native visual miss chance is ignored on the next melee weapon attack. Nonvisual wards, incorporeality and Sneak Attack concealment restrictions remain.</p>",augment.expires,augment.activated_turn,escape(&augment.source)));
         begin(
             out,
@@ -277,9 +285,9 @@ fn render_lurk_weapon_augments(out: &mut String, id: &str, d: &CharacterDraft) {
         );
         out.push_str("<button>End without refund</button></form></details>");
     }
-    if d.level_in_class("Lurk") >= 8 || d.class_play.lurk_deceptive_strike.is_some() {
+    if d.level_in_class("Lurk") >= 8 || d.class_play.psionics.lurk_deceptive_strike.is_some() {
         out.push_str("<details><summary>Lurk Deceptive Strike</summary><p>Record current defenses before the attack. Uncanny Dodge requires Lurk level at least four higher than the target's effective Rogue level. This augment grants no automatic hit or precision dice.</p>");
-        if let Some(a) = &d.class_play.lurk_deceptive_strike {
+        if let Some(a) = &d.class_play.psionics.lurk_deceptive_strike {
             out.push_str(&format!(
                 "<p>Expiry {}, activation turn {:?}. Source: {}</p>",
                 a.expires,
@@ -316,7 +324,7 @@ fn render_lurk_weapon_augments(out: &mut String, id: &str, d: &CharacterDraft) {
         input(out, "Current target defense source", "source", "", "text");
         out.push_str("<button>Record current defenses without attacking</button></form></details>");
     }
-    if let Some(a) = &d.class_play.lurk_planar_attack {
+    if let Some(a) = &d.class_play.psionics.lurk_planar_attack {
         out.push_str(&format!("<details><summary>Lurk Planar Attack</summary><p>Selected {} creatures; {} PP; expiry {}. Source: {}</p><p>Record current target alignment and one result per extra d6 before delivery. A matching target requires two dice plus one per PP; a nonmatching target requires no dice. A miss consumes the effect.</p>",escape(&a.alignment),a.power_points,a.expires,escape(&a.source)));
         begin(out, id, d.class_play.revision, "lurk_planar_roll");
         input(out, "Target actor ID", "target", "", "text");
@@ -349,7 +357,7 @@ fn render_lurk_weapon_augments(out: &mut String, id: &str, d: &CharacterDraft) {
 }
 
 fn render_lurk_focus_and_status(out: &mut String, id: &str, d: &CharacterDraft) {
-    if let Some(a) = &d.class_play.lurk_unfocusing {
+    if let Some(a) = &d.class_play.psionics.lurk_unfocusing {
         out.push_str(&format!("<details><summary>Lurk Unfocusing Strike</summary><p>{} PP paid; expiry {}. Source: {}</p><p>Prepare current target focus evidence and an actual Will d20. The next supported melee hit resolves DC 10 + current Intelligence modifier + one per two PP. Ranged Lurk Augment does not include this ability.</p>",a.power_points,a.expires,escape(&a.source)));
         begin(out, id, d.class_play.revision, "lurk_unfocusing_prepare");
         input(out, "Target actor ID", "target", "", "text");
@@ -378,9 +386,9 @@ fn render_lurk_focus_and_status(out: &mut String, id: &str, d: &CharacterDraft) 
         );
         out.push_str("<button>End without refund</button></form></details>");
     }
-    if d.level_in_class("Lurk") > 0 || !d.class_play.external_psionic_focus.is_empty() {
+    if d.level_in_class("Lurk") > 0 || !d.class_play.psionics.external_psionic_focus.is_empty() {
         out.push_str("<details><summary>External psionic reserve and focus evidence</summary><p>Reconcile actual external state before Unfocusing Strike. This does not grant PP, a native meditation or an action. A recorded lost focus requires an actually resolved new acquisition.</p>");
-        for (target, record) in &d.class_play.external_psionic_focus {
+        for (target, record) in &d.class_play.psionics.external_psionic_focus {
             out.push_str(&format!(
                 "<p>{}: focus {}, actual PP {:?}, second {}. Source: {}</p>",
                 escape(target),
@@ -420,7 +428,7 @@ fn render_lurk_focus_and_status(out: &mut String, id: &str, d: &CharacterDraft) 
         );
         out.push_str("<button>Reconcile actual external psionic state</button></form></details>");
     }
-    if let Some(a) = &d.class_play.lurk_stunning {
+    if let Some(a) = &d.class_play.psionics.lurk_stunning {
         out.push_str(&format!("<details><summary>Lurk Stunning Attack</summary><p>{} PP paid; expiry {}. Source: {}</p><p>Next melee hit: Fortitude DC 10 + Intelligence modifier + one per two PP, or stunned for one round. Dire Stun, when acquired with its prerequisite, adds two to DC and one round to duration. This is distinct from Stunning Fist.</p>",a.power_points,a.expires,escape(&a.source)));
         begin(out, id, d.class_play.revision, "lurk_stunning_prepare");
         input(out, "Target actor ID", "target", "", "text");
@@ -437,12 +445,13 @@ fn render_lurk_focus_and_status(out: &mut String, id: &str, d: &CharacterDraft) 
         );
         out.push_str("<button>End without refund</button></form></details>");
     }
-    if !d.class_play.synaptic_blocks.is_empty() {
+    if !d.class_play.psionics.synaptic_blocks.is_empty() {
         out.push_str("<details><summary>Synaptic Disconnect target effects</summary><p>Active effects block hooked spell, power, spell-like and psi-like activations. They do not suppress existing effects or supernatural abilities. Expired source records remain as history.</p>");
-        for effect in &d.class_play.synaptic_blocks {
+        for effect in &d.class_play.psionics.synaptic_blocks {
             let active = effect.active(
-                d.class_play.encounter.seconds,
+                d.class_play.scene.encounter.seconds,
                 d.class_play
+                    .combat
                     .tactics
                     .reactive_actions
                     .as_ref()
@@ -459,7 +468,7 @@ fn render_lurk_focus_and_status(out: &mut String, id: &str, d: &CharacterDraft) 
         }
         out.push_str("</details>");
     }
-    if let Some(a) = &d.class_play.lurk_synaptic {
+    if let Some(a) = &d.class_play.psionics.lurk_synaptic {
         out.push_str(&format!("<details><summary>Lurk Synaptic Disconnect</summary><p>{} PP paid; expiry {}. Source: {}</p><p>Failed Will blocks new spells, powers, spell-like and psi-like abilities for one round; supernatural abilities remain separate.</p>",a.power_points,a.expires,escape(&a.source)));
         begin(out, id, d.class_play.revision, "lurk_synaptic_prepare");
         input(out, "Target actor ID", "target", "", "text");
@@ -480,7 +489,7 @@ fn render_lurk_focus_and_status(out: &mut String, id: &str, d: &CharacterDraft) 
 
 fn render_lurk_combined_augments(out: &mut String, id: &str, d: &CharacterDraft) {
     if d.level_in_class("Lurk") >= 1 {
-        if let Some(augment) = &d.class_play.lurk_extra_sneak {
+        if let Some(augment) = &d.class_play.psionics.lurk_extra_sneak {
             out.push_str(&format!("<details><summary>Lurk Additional Sneak Attack</summary><p>Recorded +{}d6; {} PP paid; expires at second {}, activation turn {:?}. Expired records provide no dice. Source: {}</p><p>Queue combined Sneak Attack dice after activation. Augment dice do not require focus; class Psionic Sneak Attack dice do. Native melee weapon delivery requires a qualifying precision attack.</p>",augment.dice,augment.power_points,augment.expires,augment.activated_turn,escape(&augment.source)));
             begin(out, id, d.class_play.revision, "lurk_extra_sneak_end");
             input(
@@ -638,9 +647,9 @@ fn render_lurk_combined_augments(out: &mut String, id: &str, d: &CharacterDraft)
 }
 
 fn render_lurk_mental_and_solid(out: &mut String, id: &str, d: &CharacterDraft) {
-    if d.level_in_class("Lurk") >= 5 || d.class_play.lurk_mental_assault.is_some() {
+    if d.level_in_class("Lurk") >= 5 || d.class_play.psionics.lurk_mental_assault.is_some() {
         out.push_str("<details><summary>Lurk Mental Assault</summary><p>Choose Intelligence or Wisdom damage now. One swift action and daily augment use; two ability damage plus one per two actual PP. A miss or one-round expiration wastes the effect. Native melee weapon delivery is supported.</p>");
-        if let Some(augment) = &d.class_play.lurk_mental_assault {
+        if let Some(augment) = &d.class_play.psionics.lurk_mental_assault {
             out.push_str(&format!(
                 "<p>Pending {} {} damage; {} PP paid; expires at second {}. Source: {}</p>",
                 augment.damage,
@@ -671,9 +680,9 @@ fn render_lurk_mental_and_solid(out: &mut String, id: &str, d: &CharacterDraft) 
         input(out, "Actual activation source", "lurk_source", "", "text");
         out.push_str("<button>Activate Mental Assault</button></form></details>");
     }
-    if d.level_in_class("Lurk") > 0 || !d.class_play.lurk_powers.is_empty() {
+    if d.level_in_class("Lurk") > 0 || !d.class_play.psionics.lurk_powers.is_empty() {
         out.push_str("<details><summary>Lurk powers learned by level</summary><p>Choose one power at each acquired Lurk level. Earlier learning requires sourced Intelligence from that acquisition; listing a power does not execute its effect.</p>");
-        for (slot, record) in &d.class_play.lurk_powers {
+        for (slot, record) in &d.class_play.psionics.lurk_powers {
             out.push_str(&format!(
                 "<p>Lurk {} / character {}: {} (level {}), Intelligence {}. Source: {}</p>",
                 slot,
@@ -724,18 +733,19 @@ fn render_lurk_mental_and_solid(out: &mut String, id: &str, d: &CharacterDraft) 
         );
         out.push_str("<button>Learn Lurk power</button></form></details>");
     }
-    if d.level_in_class("Lurk") >= 3 || d.class_play.lurk_solid_strike.is_some() {
+    if d.level_in_class("Lurk") >= 3 || d.class_play.psionics.lurk_solid_strike.is_some() {
         out.push_str("<details><summary>Lurk Solid Strike</summary><p>One swift action and daily augment use; +2 flat melee damage, plus one per actual PP spent. The next attack or one-round expiration consumes the benefit. No focus is spent directly; spending the last PP can end focus.</p>");
         out.push_str(&format!(
             "<p>Augment uses spent today: {}.</p>",
             d.class_play
+                .scene
                 .resources
                 .daily
                 .get("lurk_augments")
                 .copied()
                 .unwrap_or(0)
         ));
-        if let Some(augment) = &d.class_play.lurk_solid_strike {
+        if let Some(augment) = &d.class_play.psionics.lurk_solid_strike {
             out.push_str(&format!(
                 "<p>Pending +{} damage; {} PP spent; expires at second {}. Source: {}</p>",
                 augment.damage,
@@ -767,8 +777,8 @@ fn render_lurk_mental_and_solid(out: &mut String, id: &str, d: &CharacterDraft) 
 }
 
 pub(super) fn render_psionic_reserve(out: &mut String, id: &str, d: &CharacterDraft) {
-    let has_psionics = d.class_play.psionic_reserve.is_some()
-        || d.class_play.psionic_focus.is_some()
+    let has_psionics = d.class_play.psionics.psionic_reserve.is_some()
+        || d.class_play.psionics.psionic_focus.is_some()
         || d.class_levels().iter().any(|c| {
             [
                 "Psion",
@@ -788,7 +798,7 @@ pub(super) fn render_psionic_reserve(out: &mut String, id: &str, d: &CharacterDr
             .any(|(_, f)| f.contains("Talent") || f.contains("Psionic"));
     if has_psionics {
         out.push_str("<details><summary>Actual psionic reserve and focus</summary>");
-        if let Some(reserve) = &d.class_play.psionic_reserve {
+        if let Some(reserve) = &d.class_play.psionics.psionic_reserve {
             out.push_str(&format!(
                 "<p>Actual shared reserve: {} power points, recorded at {}. {}</p>",
                 reserve.available,
@@ -798,9 +808,9 @@ pub(super) fn render_psionic_reserve(out: &mut String, id: &str, d: &CharacterDr
         }
         out.push_str(&format!(
             "<p>Native psionic focus recorded: {}.</p>",
-            d.class_play.psionic_focus.is_some()
+            d.class_play.psionics.psionic_focus.is_some()
         ));
-        if let Some(focus) = &d.class_play.psionic_focus {
+        if let Some(focus) = &d.class_play.psionics.psionic_focus {
             out.push_str(&format!(
                 "<p>Elements mantle choice for this focus: {:?}.</p>",
                 focus.element

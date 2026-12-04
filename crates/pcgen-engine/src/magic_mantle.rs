@@ -18,6 +18,7 @@ impl Engine {
             return Err("Require acquired Magic mantle and complete actual prior UMD cross-class purchase evidence, reconciled once with a source".into());
         }
         if d.class_play
+            .scene
             .encounter
             .combat
             .get("self")

@@ -34,16 +34,18 @@ pub(crate) fn end_source_target_effects(state: &mut ClassPlay, casting: &str, ta
     // A shared delivery is a source-bound recipient copy. Terminating this
     // recipient must not re-arm it or erase the master's/other recipients' copy.
     if let Some(link) = state
+        .companions
         .companion_shared_spells
         .get_mut(casting)
         .filter(|link| link.companion == target)
     {
         link.ended = true;
-        if let Some(event) = state.cast_effects.get_mut(casting) {
+        if let Some(event) = state.scene.cast_effects.get_mut(casting) {
             event.ended = true;
         }
     }
     let thefts: Vec<_> = state
+        .combat
         .tactics
         .stolen_spell_effects
         .iter()
@@ -51,27 +53,30 @@ pub(crate) fn end_source_target_effects(state: &mut ClassPlay, casting: &str, ta
         .map(|(id, _)| id.clone())
         .collect();
     for id in thefts {
-        if let Some(effect) = state.tactics.stolen_spell_effects.remove(&id) {
+        if let Some(effect) = state.combat.tactics.stolen_spell_effects.remove(&id) {
             for borrowed in effect.borrowed_keys.values() {
-                state.combat_state.effects.remove(borrowed);
+                state.combat.combat_state.effects.remove(borrowed);
             }
             for key in effect.original_stench.keys() {
-                state.combat_state.stench.remove(key);
+                state.combat.combat_state.stench.remove(key);
             }
         }
     }
     state
+        .combat
         .combat_state
         .effects
         .retain(|_, effect| effect.casting != casting || effect.target != target);
     state
+        .combat
         .combat_state
         .stench
         .retain(|_, aura| aura.casting != casting || aura.target != target);
 }
 pub(crate) fn return_expired_effects(state: &mut ClassPlay, facts: &mut Vec<String>) {
-    let now = state.encounter.seconds;
+    let now = state.scene.encounter.seconds;
     let finished: Vec<_> = state
+        .combat
         .tactics
         .stolen_spell_effects
         .iter()
@@ -85,7 +90,7 @@ pub(crate) fn return_expired_effects(state: &mut ClassPlay, facts: &mut Vec<Stri
         .map(|(id, _)| id.clone())
         .collect();
     for id in finished {
-        let Some(effect) = state.tactics.stolen_spell_effects.remove(&id) else {
+        let Some(effect) = state.combat.tactics.stolen_spell_effects.remove(&id) else {
             continue;
         };
         for (key, original) in effect.original {
@@ -93,18 +98,24 @@ pub(crate) fn return_expired_effects(state: &mut ClassPlay, facts: &mut Vec<Stri
                 effect
                     .borrowed_keys
                     .get(&key)
-                    .and_then(|borrowed| state.combat_state.effects.remove(borrowed))
+                    .and_then(|borrowed| state.combat.combat_state.effects.remove(borrowed))
                     .is_some()
             } else {
                 true
             };
             if still_exists && original.expires > now {
-                state.combat_state.effects.entry(key).or_insert(original);
+                state
+                    .combat
+                    .combat_state
+                    .effects
+                    .entry(key)
+                    .or_insert(original);
             }
         }
         for (key, original) in effect.original_stench {
-            let survived = !effect.gained || state.combat_state.stench.remove(&key).is_some();
-            let restored_condition = state.combat_state.effects.values().any(|condition| {
+            let survived =
+                !effect.gained || state.combat.combat_state.stench.remove(&key).is_some();
+            let restored_condition = state.combat.combat_state.effects.values().any(|condition| {
                 condition.casting == original.casting
                     && condition.target == original.target
                     && condition.expires > now
@@ -114,12 +125,27 @@ pub(crate) fn return_expired_effects(state: &mut ClassPlay, facts: &mut Vec<Stri
                     )
             });
             if survived && original.expires > now && restored_condition {
-                state.combat_state.stench.entry(key).or_insert(original);
+                state
+                    .combat
+                    .combat_state
+                    .stench
+                    .entry(key)
+                    .or_insert(original);
             }
         }
         for (key, exposure) in effect.stench_exposures {
-            if state.combat_state.stench.contains_key(&exposure.aura) {
-                state.combat_state.exposures.entry(key).or_insert(exposure);
+            if state
+                .combat
+                .combat_state
+                .stench
+                .contains_key(&exposure.aura)
+            {
+                state
+                    .combat
+                    .combat_state
+                    .exposures
+                    .entry(key)
+                    .or_insert(exposure);
             }
         }
         facts.push(format!("Spell-effect theft {id} ends: surviving unexpired conditions return; expired or removed borrowed conditions do not revive."));
@@ -174,13 +200,17 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         crate::spellthief::require_supernatural_use(d, "self")?;
         if d.level_in_class("Spellthief") < 2
-            || d.class_play.tactics.spellthief_supernatural_suppressed
-            || d.class_play.tactics.steal_effect_attack.is_some()
+            || d.class_play
+                .combat
+                .tactics
+                .spellthief_supernatural_suppressed
+            || d.class_play.combat.tactics.steal_effect_attack.is_some()
         {
             return Err("Require unsuppressed Spellthief 2 and no pending effect theft".into());
         }
         let sneak = d
             .class_play
+            .combat
             .tactics
             .rogue_sneak_attack
             .as_ref()
@@ -189,24 +219,28 @@ impl Engine {
         let required =
             1 + usize::from(
                 d.class_play
+                    .combat
                     .tactics
                     .steal_spell_attack
                     .as_ref()
                     .is_some_and(|effect| effect.target == request.target),
             ) + usize::from(
                 d.class_play
+                    .combat
                     .tactics
                     .steal_energy_attack
                     .as_ref()
                     .is_some_and(|effect| effect.target == request.target),
             ) + 3 * usize::from(
                 d.class_play
+                    .combat
                     .tactics
                     .steal_sr_attack
                     .as_ref()
                     .is_some_and(|effect| effect.target == request.target),
             ) + usize::from(
                 d.class_play
+                    .combat
                     .tactics
                     .steal_sla_attack
                     .as_ref()
@@ -219,12 +253,12 @@ impl Engine {
             );
         }
         let mut state = d.class_play.clone();
-        state.tactics.steal_effect_attack = Some(request);
+        state.combat.tactics.steal_effect_attack = Some(request);
         crate::feature_resolution::finish(state,true,vec!["Spell-effect theft declared for the next native melee Sneak Attack; one distinct d6 is forgone on a qualified hit, with source-level and dispel/target legality checks at resolution.".into()])
     }
     pub fn clear_steal_effect_attack(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
-        state.tactics.steal_effect_attack = None;
+        state.combat.tactics.steal_effect_attack = None;
         crate::feature_resolution::finish(
             state,
             true,
@@ -245,18 +279,31 @@ impl Engine {
         crate::spellthief::require_supernatural_use(d, "self")?;
         crate::monk_actions::require_action_available(d)?;
         let level = d.level_in_class("Spellthief");
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         if level < 2
             || !hostile && !standard_available
-            || d.class_play.tactics.spellthief_supernatural_suppressed
+            || d.class_play
+                .combat
+                .tactics
+                .spellthief_supernatural_suppressed
         {
             return Err(
                 "Effect theft requires Spellthief 2, the appropriate action and unsuppressed power"
                     .into(),
             );
         }
-        let thief = d.class_play.actors.get("self").ok_or("Register self")?;
-        let actor = d.class_play.actors.get(target).ok_or("Register target")?;
+        let thief = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get(target)
+            .ok_or("Register target")?;
         if target == "self"
             || actor.dead
             || !hostile && !actor.willing()
@@ -283,6 +330,7 @@ impl Engine {
         // selected spell (CL and dispel immunity) is resolved as an attempt below.
         let candidates: std::collections::BTreeSet<_> = d
             .class_play
+            .combat
             .combat_state
             .effects
             .values()
@@ -290,6 +338,7 @@ impl Engine {
                 condition.target == target
                     && condition.expires > now
                     && d.class_play
+                        .scene
                         .cast_effects
                         .get(&condition.casting)
                         .is_some_and(|cast| matches!(cast.origin, EffectOrigin::Spell))
@@ -315,6 +364,7 @@ impl Engine {
         };
         let cast = d
             .class_play
+            .scene
             .cast_effects
             .get(&casting)
             .ok_or("Original source casting unavailable")?;
@@ -367,9 +417,10 @@ impl Engine {
         let id = format!(
             "effect-theft-{}-{}",
             state.revision,
-            state.tactics.stolen_spell_effects.len()
+            state.combat.tactics.stolen_spell_effects.len()
         );
         let original: std::collections::BTreeMap<_, _> = state
+            .combat
             .combat_state
             .effects
             .iter()
@@ -385,6 +436,7 @@ impl Engine {
             .ok_or("Time overflow")?;
         let mut borrowed_keys = std::collections::BTreeMap::new();
         let original_stench: std::collections::BTreeMap<_, _> = state
+            .combat
             .combat_state
             .stench
             .iter()
@@ -394,6 +446,7 @@ impl Engine {
             .map(|(key, aura)| (key.clone(), aura.clone()))
             .collect();
         let stench_exposures = state
+            .combat
             .combat_state
             .exposures
             .iter()
@@ -401,13 +454,14 @@ impl Engine {
             .map(|(key, exposure)| (key.clone(), exposure.clone()))
             .collect();
         for (key, condition) in &original {
-            state.combat_state.effects.remove(key);
+            state.combat.combat_state.effects.remove(key);
             if gained {
                 let borrowed = format!("{id}:{key}");
                 let mut condition = condition.clone();
                 condition.target = "self".into();
                 condition.expires = condition.expires.min(returns_at);
                 state
+                    .combat
                     .combat_state
                     .effects
                     .insert(borrowed.clone(), condition);
@@ -415,17 +469,21 @@ impl Engine {
             }
         }
         for (key, aura) in &original_stench {
-            state.combat_state.stench.remove(key);
+            state.combat.combat_state.stench.remove(key);
             if gained {
                 let mut borrowed = aura.clone();
                 borrowed.target = "self".into();
                 borrowed.expires = borrowed.expires.min(returns_at);
                 // Retain the source aura identity so prior successful exposure
                 // saves are not rerolled merely because its carrier changes.
-                state.combat_state.stench.insert(key.clone(), borrowed);
+                state
+                    .combat
+                    .combat_state
+                    .stench
+                    .insert(key.clone(), borrowed);
             }
         }
-        state.tactics.stolen_spell_effects.insert(
+        state.combat.tactics.stolen_spell_effects.insert(
             id.clone(),
             StolenSpellEffect {
                 target: target.into(),

@@ -16,34 +16,36 @@ pub(crate) fn ordinary_profile_active(
     state: &pcgen_core::class_play::ClassPlay,
     target: &str,
 ) -> bool {
-    let Some(profile) = state.ordinary_familiar_health.get(target) else {
+    let Some(profile) = state.companions.ordinary_familiar_health.get(target) else {
         return false;
     };
     !profile.source.trim().is_empty()
         && state
+            .combat
             .tactics
             .encounter_familiars
             .get(target)
             .is_some_and(|(master, source)| {
                 master == &profile.master && master != target && !source.trim().is_empty()
             })
-        && state.actors.get(target).is_some_and(|actor| {
+        && state.scene.actors.get(target).is_some_and(|actor| {
             actor.body == pcgen_core::class_play::TargetBody::Living
                 && actor.creature_type.eq_ignore_ascii_case("magical beast")
         })
 }
 pub(crate) fn alertness_active(state: &pcgen_core::class_play::ClassPlay, master: &str) -> bool {
-    let Some(owner) = state.actors.get(master) else {
+    let Some(owner) = state.scene.actors.get(master) else {
         return false;
     };
     state
+        .combat
         .tactics
         .encounter_familiars
         .iter()
         .any(|(target, (recorded_master, _))| {
             recorded_master == master
                 && ordinary_profile_active(state, target)
-                && state.actors.get(target).is_some_and(|familiar| {
+                && state.scene.actors.get(target).is_some_and(|familiar| {
                     !familiar.dead
                         && matches!(
                             familiar.path,
@@ -58,6 +60,7 @@ pub(crate) fn alertness_active(state: &pcgen_core::class_play::ClassPlay, master
 }
 pub(crate) fn capture_bound_death(state: &mut pcgen_core::class_play::ClassPlay) {
     let Some(binding) = state
+        .companions
         .hexblade_familiar_binding
         .as_mut()
         .filter(|binding| !binding.retired)
@@ -65,13 +68,14 @@ pub(crate) fn capture_bound_death(state: &mut pcgen_core::class_play::ClassPlay)
         return;
     };
     if state
+        .scene
         .actors
         .get(&binding.actor)
         .is_some_and(|actor| actor.dead)
     {
         if binding.death_pending.is_none() {
             binding.death_pending = Some(pcgen_core::hexblade::HexbladeFamiliarDeath {
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 class_level: binding.class_level,
                 source: format!("Resolved death of native familiar actor {}", binding.actor),
             });
@@ -96,28 +100,29 @@ fn revise(mut d: CharacterDraft) -> Result<CharacterDraft, String> {
     Ok(d)
 }
 pub(crate) fn refresh_touch_designation(state: &mut pcgen_core::class_play::ClassPlay) {
-    let Some(designation) = state.familiar_touch_designation.as_ref() else {
+    let Some(designation) = state.companions.familiar_touch_designation.as_ref() else {
         return;
     };
-    let held = state.tactics.channel.as_ref().is_some_and(|charge| {
+    let held = state.combat.tactics.channel.as_ref().is_some_and(|charge| {
         charge.casting == designation.casting
             && charge.mode == pcgen_core::tactics::ChargeMode::Touch
             && charge.remaining > 0
     }) && state
+        .scene
         .cast_effects
         .get(&designation.casting)
         .is_some_and(|cast| !cast.ended);
     if !held {
-        state.familiar_touch_designation = None;
+        state.companions.familiar_touch_designation = None;
         return;
     }
-    let reason=match state.actors.get(&designation.familiar) {
+    let reason=match state.scene.actors.get(&designation.familiar) {
         None=>Some("Designated familiar actor is unavailable; identity reconciliation is required"),
         Some(actor) if actor.dead=>Some("Designated familiar is dead; resurrection/loss resolution is required"),
         Some(_) if !ordinary_profile_active(state,&designation.familiar)=>Some("Ordinary familiar identity or relationship is unavailable; no delivery or master reassignment is inferred"),
         _=>None,
     };
-    if let Some(designation) = state.familiar_touch_designation.as_mut() {
+    if let Some(designation) = state.companions.familiar_touch_designation.as_mut() {
         designation.unavailable = reason.map(str::to_string);
     }
 }
@@ -128,6 +133,7 @@ fn capable(d: &CharacterDraft) -> Result<(), String> {
     }
     let actor = d
         .class_play
+        .scene
         .actors
         .get("self")
         .ok_or("Register the master")?;
@@ -160,6 +166,7 @@ impl Engine {
         }
         let master = d
             .class_play
+            .combat
             .tactics
             .encounter_familiars
             .get(target)
@@ -168,6 +175,7 @@ impl Engine {
             .clone();
         let old_intelligence = *d
             .class_play
+            .divine
             .necromancy
             .actors
             .get(target)
@@ -175,6 +183,7 @@ impl Engine {
             .ok_or("Record the familiar's raw Intelligence score separately from damage/drain")?;
         let old_ac = d
             .class_play
+            .combat
             .tactics
             .actors
             .get(target)
@@ -184,7 +193,7 @@ impl Engine {
             Some((intelligence,armor)) if (1..=1000).contains(&intelligence) && (0..=1000).contains(&armor)=>(intelligence,armor),
             Some(_)=>return Err("Included Intelligence base must be 1–1000 and familiar natural-armor adjustment 0–1000; species armor and enhancement bonuses are separate components".into()),
             None=>{
-                let binding=d.class_play.familiar_growth_bindings.get(target).ok_or("First growth synchronization requires both actually included components")?;
+                let binding=d.class_play.companions.familiar_growth_bindings.get(target).ok_or("First growth synchronization requires both actually included components")?;
                 if binding.master!=master || binding.registered_intelligence!=old_intelligence || binding.registered_armor_class!=old_ac || binding.source.trim().is_empty() {return Err("Familiar registered growth components changed; provide both current components with a new source instead of reusing a stale binding".into());}
                 (binding.intelligence_base,binding.natural_armor_adjustment)
             },
@@ -204,6 +213,7 @@ impl Engine {
             .ok_or("Familiar natural armor overflow")?;
         let current_before = crate::necromancy::score(&d.class_play, target, "INT")?;
         if d.class_play
+            .scene
             .encounter
             .combat
             .get(target)
@@ -213,6 +223,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .divine
             .necromancy
             .actors
             .get_mut(target)
@@ -220,17 +231,18 @@ impl Engine {
             .scores
             .insert("INT".into(), new_intelligence);
         state
+            .combat
             .tactics
             .actors
             .get_mut(target)
             .ok_or("Familiar AC disappeared")?
             .armor_class = new_ac;
         let current_after = crate::necromancy::score(&state, target, "INT")?;
-        if let Some(facts) = state.encounter.combat.get_mut(target) {
+        if let Some(facts) = state.scene.encounter.combat.get_mut(target) {
             facts.intelligence = u32::try_from(current_after)
                 .map_err(|_| "Negative current familiar Intelligence")?;
         }
-        state.familiar_growth_bindings.insert(
+        state.companions.familiar_growth_bindings.insert(
             target.into(),
             pcgen_core::hexblade::FamiliarGrowthBinding {
                 master,
@@ -258,7 +270,7 @@ impl Engine {
             return Err("Record a current ordinary familiar's actual Weapon Finesse possession and its source; this does not grant a feat".into());
         }
         let mut state = d.class_play.clone();
-        state.familiar_finesse_facts.insert(
+        state.companions.familiar_finesse_facts.insert(
             target.into(),
             pcgen_core::hexblade::FamiliarFinesseFact {
                 has_weapon_finesse,
@@ -277,6 +289,7 @@ impl Engine {
         if use_finesse
             && !d
                 .class_play
+                .companions
                 .familiar_finesse_facts
                 .get(target)
                 .is_some_and(|fact| fact.has_weapon_finesse && !fact.source.trim().is_empty())
@@ -327,6 +340,7 @@ impl Engine {
             || source.trim().is_empty()
             || source.len() > 1000
             || d.class_play
+                .companions
                 .familiar_touch_contacts
                 .contains_key(event.trim())
         {
@@ -334,6 +348,7 @@ impl Engine {
         }
         let designation = d
             .class_play
+            .companions
             .familiar_touch_designation
             .as_ref()
             .ok_or("No familiar holds the touch charge")?;
@@ -345,11 +360,13 @@ impl Engine {
         crate::spellthief::require_supernatural_use(d, &designation.familiar)?;
         let actor = d
             .class_play
+            .scene
             .actors
             .get(&designation.familiar)
             .ok_or("Designated familiar unavailable")?;
         let recipient = d
             .class_play
+            .scene
             .actors
             .get(object)
             .ok_or("Register the contacted object")?;
@@ -367,6 +384,7 @@ impl Engine {
         crate::monk_actions::require_same_plane(&d.class_play, &designation.familiar, object)?;
         let mut charge = d
             .class_play
+            .combat
             .tactics
             .channel
             .clone()
@@ -378,6 +396,7 @@ impl Engine {
             .ok_or("The designated charge is no longer held")?;
         let cast = d
             .class_play
+            .scene
             .cast_effects
             .get(&designation.casting)
             .filter(|cast| !cast.ended)
@@ -397,14 +416,14 @@ impl Engine {
         charge.remaining -= 1;
         let remaining = charge.remaining;
         let mut state = d.class_play.clone();
-        state.tactics.channel = Some(charge);
-        state.familiar_touch_contacts.insert(
+        state.combat.tactics.channel = Some(charge);
+        state.companions.familiar_touch_contacts.insert(
             event.trim().into(),
             pcgen_core::hexblade::FamiliarTouchContact {
                 familiar: designation.familiar.clone(),
                 object: object.into(),
                 casting: designation.casting.clone(),
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 source: source.trim().into(),
             },
         );
@@ -469,6 +488,7 @@ impl Engine {
             || source.trim().is_empty()
             || source.len() > 1000
             || d.class_play
+                .companions
                 .familiar_touch_actions
                 .contains_key(event.trim())
         {
@@ -476,11 +496,13 @@ impl Engine {
         }
         let designation = d
             .class_play
+            .companions
             .familiar_touch_designation
             .as_ref()
             .ok_or("Designate the familiar during the original touch casting")?;
         let mut charge = d
             .class_play
+            .combat
             .tactics
             .channel
             .clone()
@@ -492,6 +514,7 @@ impl Engine {
             .ok_or("The designated ordinary touch charge is no longer held")?;
         if !d
             .class_play
+            .combat
             .tactics
             .encounter_familiars
             .get(&designation.familiar)
@@ -503,11 +526,13 @@ impl Engine {
         crate::spellthief::require_supernatural_use(d, &designation.familiar)?;
         let origin = d
             .class_play
+            .scene
             .actors
             .get(&designation.familiar)
             .ok_or("Familiar actor unavailable")?;
         let target = d
             .class_play
+            .scene
             .actors
             .get(&request.target)
             .ok_or("Register the touch recipient")?;
@@ -556,6 +581,7 @@ impl Engine {
         }
         let cast = d
             .class_play
+            .scene
             .cast_effects
             .get(&designation.casting)
             .ok_or("Original casting unavailable")?;
@@ -623,6 +649,7 @@ impl Engine {
                 ));
             let touch_ac = i64::from(
                 d.class_play
+                    .scene
                     .encounter
                     .combat
                     .get(&request.target)
@@ -714,12 +741,12 @@ impl Engine {
             );
         }
         let hit = attack_outcome.as_ref().is_none_or(|outcome| outcome.hit);
-        current.class_play.familiar_touch_actions.insert(
+        current.class_play.companions.familiar_touch_actions.insert(
             event.trim().into(),
             pcgen_core::hexblade::FamiliarTouchAction {
                 familiar: designation.familiar.clone(),
                 target: request.target.clone(),
-                seconds: d.class_play.encounter.seconds,
+                seconds: d.class_play.scene.encounter.seconds,
                 source: source.trim().into(),
                 attack: attack_outcome,
             },
@@ -758,6 +785,7 @@ impl Engine {
             );
             if current
                 .class_play
+                .scene
                 .touch_incorporeal_defenses
                 .contains_key(&key)
             {
@@ -765,13 +793,13 @@ impl Engine {
                     "This familiar touch contact already has an incorporeal defense result".into(),
                 );
             }
-            current.class_play.touch_incorporeal_defenses.insert(
+            current.class_play.scene.touch_incorporeal_defenses.insert(
                 key,
                 pcgen_core::magic::TouchIncorporealDefense {
                     casting: designation.casting.clone(),
                     contact: cast.contact_sequence,
                     target: request.target.clone(),
-                    seconds: d.class_play.encounter.seconds,
+                    seconds: d.class_play.scene.encounter.seconds,
                     force_aura,
                     die,
                     ignored,
@@ -784,6 +812,7 @@ impl Engine {
         result.facts.extend(facts);
         let cast = result
             .state
+            .scene
             .cast_effects
             .get_mut(&designation.casting)
             .ok_or("Delivered casting disappeared")?;
@@ -792,7 +821,7 @@ impl Engine {
             .checked_add(1)
             .ok_or("Touch sequence overflow")?;
         charge.remaining -= 1;
-        result.state.tactics.channel = Some(charge.clone());
+        result.state.combat.tactics.channel = Some(charge.clone());
         if charge.remaining == 0 {
             if let Some(fact) = crate::touch_charges::discharge(
                 &mut result.state,
@@ -816,6 +845,7 @@ impl Engine {
         use pcgen_core::druid::CompanionSpellMode;
         let targets = d
             .class_play
+            .combat
             .tactics
             .encounter_familiars
             .iter()
@@ -834,9 +864,15 @@ impl Engine {
         let mut result = if !with_animal && !with_mount {
             self.cast_bound_shared_spell(d, request, mode, target, "familiar")?
         } else {
-            let master = d.class_play.actors.get("self").ok_or("Register self")?;
+            let master = d
+                .class_play
+                .scene
+                .actors
+                .get("self")
+                .ok_or("Register self")?;
             let familiar = d
                 .class_play
+                .scene
                 .actors
                 .get(target)
                 .ok_or("Register the familiar")?;
@@ -859,6 +895,7 @@ impl Engine {
                     == Some(target)
                 || with_mount
                     && d.class_play
+                        .companions
                         .paladin_mount
                         .as_ref()
                         .is_some_and(|mount| mount.actor_id == target)
@@ -880,10 +917,11 @@ impl Engine {
             }
             let original = result
                 .state
+                .scene
                 .cast_effects
                 .iter()
                 .find(|(key, cast)| {
-                    !d.class_play.cast_effects.contains_key(*key)
+                    !d.class_play.scene.cast_effects.contains_key(*key)
                         && cast.bound_target.as_deref() == Some("self")
                 })
                 .map(|(key, _)| key.clone())
@@ -891,6 +929,7 @@ impl Engine {
             let key = format!("{original}:familiar");
             let mut copy = result
                 .state
+                .scene
                 .cast_effects
                 .get(&original)
                 .ok_or("Shared casting unavailable")?
@@ -901,9 +940,9 @@ impl Engine {
             if let Some(targeting) = &mut copy.targeting {
                 targeting.creature_types.clear();
             }
-            result.state.cast_effects.insert(key.clone(), copy);
-            if let Some(plane) = result.state.casting_planes.get(&original).copied() {
-                result.state.casting_planes.insert(key.clone(), plane);
+            result.state.scene.cast_effects.insert(key.clone(), copy);
+            if let Some(plane) = result.state.scene.casting_planes.get(&original).copied() {
+                result.state.scene.casting_planes.insert(key.clone(), plane);
             }
             let duration = self
                 .pack()
@@ -915,7 +954,7 @@ impl Engine {
                 })
                 .and_then(|spell| spell.profile.duration.as_deref())
                 .ok_or("Shared duration unavailable")?;
-            result.state.companion_shared_spells.insert(
+            result.state.companions.companion_shared_spells.insert(
                 key,
                 pcgen_core::druid::CompanionSharedSpell {
                     familiar: true,
@@ -930,8 +969,14 @@ impl Engine {
         if !result.success {
             return Ok(result);
         }
-        for (key, link) in &mut result.state.companion_shared_spells {
-            if !d.class_play.companion_shared_spells.contains_key(key) && link.companion == target {
+        for (key, link) in &mut result.state.companions.companion_shared_spells {
+            if !d
+                .class_play
+                .companions
+                .companion_shared_spells
+                .contains_key(key)
+                && link.companion == target
+            {
                 link.familiar = true;
             }
         }
@@ -946,7 +991,7 @@ impl Engine {
         source: &str,
     ) -> Result<crate::class_play::PlayResult, String> {
         if master == "self"
-            || !d.class_play.actors.contains_key(master)
+            || !d.class_play.scene.actors.contains_key(master)
             || !(1..=1000).contains(&level)
             || source.trim().is_empty()
             || source.len() > 1000
@@ -954,7 +999,7 @@ impl Engine {
             return Err("Record a registered external master's effective familiar progression level (1–1000) and its source; character level or caster level is not a substitute".into());
         }
         let mut state = d.class_play.clone();
-        state.familiar_master_levels.insert(
+        state.companions.familiar_master_levels.insert(
             master.into(),
             pcgen_core::hexblade::FamiliarMasterLevel {
                 effective_level: level,
@@ -973,6 +1018,7 @@ impl Engine {
         }
         let (master, _) = d
             .class_play
+            .combat
             .tactics
             .encounter_familiars
             .get(target)
@@ -992,7 +1038,7 @@ impl Engine {
             }
             familiars[0].master_level
         } else {
-            let facts=d.class_play.familiar_master_levels.get(master).ok_or("Record the external master's effective familiar level before deriving ordinary familiar SR")?;
+            let facts=d.class_play.companions.familiar_master_levels.get(master).ok_or("Record the external master's effective familiar level before deriving ordinary familiar SR")?;
             if facts.source.trim().is_empty() {
                 return Err("Effective familiar level requires a source".into());
             }
@@ -1007,6 +1053,7 @@ impl Engine {
     ) -> Result<u32, String> {
         if !ordinary_profile_active(&d.class_play, target)
             || d.class_play
+                .scene
                 .actors
                 .get(target)
                 .is_some_and(|actor| actor.dead)
@@ -1032,6 +1079,7 @@ impl Engine {
         if !actual_contact
             || !d
                 .class_play
+                .combat
                 .tactics
                 .encounter_familiars
                 .get(target)
@@ -1044,11 +1092,13 @@ impl Engine {
         crate::monk_actions::require_same_plane(&d.class_play, "self", target)?;
         let master = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register the master")?;
         let familiar = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Register the familiar")?;
@@ -1086,16 +1136,17 @@ impl Engine {
         }
         let charge = result
             .state
+            .combat
             .tactics
             .channel
             .as_ref()
             .filter(|charge| charge.mode == pcgen_core::tactics::ChargeMode::Touch)
             .ok_or("The completed casting did not create an ordinary touch charge")?;
-        result.state.familiar_touch_designation =
+        result.state.companions.familiar_touch_designation =
             Some(pcgen_core::hexblade::FamiliarTouchDesignation {
                 casting: charge.casting.clone(),
                 familiar: target.into(),
-                seconds: result.state.encounter.seconds,
+                seconds: result.state.scene.encounter.seconds,
                 unavailable: None,
             });
         result.facts.push(format!("Familiar {target} designated as toucher during casting. One existing charge is held, not duplicated. Master delivery is blocked; another master spell dissipates it. Willing and ordinary corporeal unwilling delivery use actual external familiar standard-action evidence; exceptional attack defenses and full turn tracking remain unfinished."));
@@ -1115,6 +1166,7 @@ impl Engine {
         let terms = self.familiar_save_terms(d, target)?;
         let saves = d
             .class_play
+            .scene
             .defenses
             .get(target)
             .ok_or("Record actual familiar defense totals first")?;
@@ -1125,7 +1177,7 @@ impl Engine {
                 return Err("Included base save components must be between 0 and 1000".into())
             }
             None => {
-                let binding=d.class_play.familiar_base_save_bindings.get(target).ok_or("First synchronization requires all three actually included base-save components")?;
+                let binding=d.class_play.companions.familiar_base_save_bindings.get(target).ok_or("First synchronization requires all three actually included base-save components")?;
                 if binding.master != terms.master
                     || binding.save_totals != before
                     || binding.source.trim().is_empty()
@@ -1144,6 +1196,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         let saves = state
+            .scene
             .defenses
             .get_mut(target)
             .ok_or("Familiar defenses disappeared")?;
@@ -1153,13 +1206,14 @@ impl Engine {
         // This transaction changes base saves only. An already-current typed
         // resistance baseline retains its components and follows the totals.
         if let Some(resistance) = state
+            .companions
             .familiar_resistance_baselines
             .get_mut(target)
             .filter(|baseline| baseline.save_totals == before)
         {
             resistance.save_totals = after;
         }
-        state.familiar_base_save_bindings.insert(
+        state.companions.familiar_base_save_bindings.insert(
             target.into(),
             pcgen_core::hexblade::FamiliarBaseSaveBinding {
                 master: terms.master,
@@ -1179,7 +1233,7 @@ impl Engine {
         base_only: bool,
     ) -> Result<crate::class_play::PlayResult, String> {
         if master == "self"
-            || !d.class_play.actors.contains_key(master)
+            || !d.class_play.scene.actors.contains_key(master)
             || base.iter().any(|value| !(0..=1000).contains(value))
             || source.trim().is_empty()
             || source.len() > 1000
@@ -1188,7 +1242,7 @@ impl Engine {
             return Err("Record a separate registered master's actual base saves (0–1000), excluding ability and all other modifiers, with their source; self uses native class progression".into());
         }
         let mut state = d.class_play.clone();
-        state.familiar_master_base_saves.insert(
+        state.companions.familiar_master_base_saves.insert(
             master.into(),
             pcgen_core::hexblade::FamiliarMasterBaseSaves {
                 base,
@@ -1205,11 +1259,12 @@ impl Engine {
         use pcgen_core::SaveKind;
         let (master, relationship) = d
             .class_play
+            .combat
             .tactics
             .encounter_familiars
             .get(target)
             .ok_or("Record the familiar relationship first")?;
-        let ordinary = d.class_play.ordinary_familiar_health.get(target).ok_or(
+        let ordinary = d.class_play.companions.ordinary_familiar_health.get(target).ok_or(
             "Establish the sourced ordinary-familiar profile before using its normal base saves",
         )?;
         if master == target
@@ -1232,9 +1287,14 @@ impl Engine {
                 values.get(&SaveKind::Will).copied().unwrap_or(0),
             ]
         } else {
-            let facts = d.class_play.familiar_master_base_saves.get(master).ok_or(
-                "Record the external master's base saves; save totals cannot replace them",
-            )?;
+            let facts = d
+                .class_play
+                .companions
+                .familiar_master_base_saves
+                .get(master)
+                .ok_or(
+                    "Record the external master's base saves; save totals cannot replace them",
+                )?;
             if facts.source.trim().is_empty() {
                 return Err("External master base-save facts require a source".into());
             }
@@ -1283,6 +1343,7 @@ impl Engine {
     ) -> Result<pcgen_core::hexblade::FamiliarNaturalAttackTerms, String> {
         let (master, source) = d
             .class_play
+            .combat
             .tactics
             .encounter_familiars
             .get(target)
@@ -1292,6 +1353,7 @@ impl Engine {
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Register the familiar actor")?;
@@ -1307,7 +1369,7 @@ impl Engine {
             }
             snapshot.base_attack_bonus
         } else {
-            d.class_play.encounter.combat.get(master).ok_or("Record the external master's actual base attack bonus, not a total attack modifier")?.base_attack_bonus
+            d.class_play.scene.encounter.combat.get(master).ok_or("Record the external master's actual base attack bonus, not a total attack modifier")?.base_attack_bonus
         };
         if master_base_attack < 0 {
             return Err("The master's recorded base attack bonus cannot be negative".into());
@@ -1318,6 +1380,7 @@ impl Engine {
             (crate::necromancy::score_for_character(d, target, "DEX")? - 10).div_euclid(2);
         let rank = *d
             .class_play
+            .combat
             .tactics
             .actor_size_categories
             .get(target)
@@ -1394,6 +1457,7 @@ impl Engine {
             return Err("The native acquired familiar is not currently selected".into());
         }
         if d.class_play
+            .companions
             .hexblade_familiar_binding
             .as_ref()
             .is_some_and(|binding| !binding.retired || binding.ritual_index == index)
@@ -1402,6 +1466,7 @@ impl Engine {
         }
         let creature = d
             .class_play
+            .scene
             .actors
             .get(actor)
             .ok_or("Register the actual familiar actor")?;
@@ -1412,6 +1477,7 @@ impl Engine {
             return Err("Bind a living magical-beast familiar; this operation does not convert a creature or resurrect one".into());
         }
         if d.class_play
+            .combat
             .tactics
             .encounter_familiars
             .iter()
@@ -1420,7 +1486,7 @@ impl Engine {
             return Err("Another self-owned encounter familiar is already recorded".into());
         }
         let mut result = self.record_encounter_familiar(d, "self", actor, source)?;
-        result.state.hexblade_familiar_binding =
+        result.state.companions.hexblade_familiar_binding =
             Some(pcgen_core::hexblade::HexbladeFamiliarBinding {
                 ritual_index: index,
                 actor: actor.into(),
@@ -1445,6 +1511,7 @@ impl Engine {
         }
         let (master, relationship) = d
             .class_play
+            .combat
             .tactics
             .encounter_familiars
             .get(target)
@@ -1454,6 +1521,7 @@ impl Engine {
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Register the familiar")?;
@@ -1465,6 +1533,7 @@ impl Engine {
         }
         let master_hp = d
             .class_play
+            .scene
             .health
             .get(master)
             .ok_or("Record the master's actual non-temporary maximum HP")?;
@@ -1472,7 +1541,7 @@ impl Engine {
         if maximum < 1 {
             return Err("The derived familiar maximum is below one; the current HP model cannot represent this case without a source-specific rule".into());
         }
-        let mut hp=d.class_play.health.get(target).cloned().ok_or("Initialize actual familiar HP before synchronizing; do not infer that an injured familiar starts at full HP")?;
+        let mut hp=d.class_play.scene.health.get(target).cloned().ok_or("Initialize actual familiar HP before synchronizing; do not infer that an injured familiar starts at full HP")?;
         let delta = maximum
             .checked_sub(hp.maximum)
             .ok_or("Familiar HP change overflow")?;
@@ -1483,12 +1552,13 @@ impl Engine {
         hp.maximum = maximum;
         let protections = d
             .class_play
+            .scene
             .protections
             .get(target)
             .cloned()
             .ok_or("Record the familiar's actual protections")?;
         let mut result = self.save_encounter_health(d, target, hp, protections)?;
-        result.state.ordinary_familiar_health.insert(
+        result.state.companions.ordinary_familiar_health.insert(
             target.into(),
             pcgen_core::hexblade::OrdinaryFamiliarHealth {
                 master: master.clone(),
@@ -1505,7 +1575,7 @@ impl Engine {
         source: &str,
         actually_departed: bool,
     ) -> Result<CharacterDraft, String> {
-        if crate::hexblade::active(d) || d.class_play.hexblade_fall.is_none() {
+        if crate::hexblade::active(d) || d.class_play.arcane.hexblade_fall.is_none() {
             return Err(
                 "Record ex-Hexblade conversion before the ordinary animal's departure".into(),
             );
@@ -1518,7 +1588,7 @@ impl Engine {
         if departure.departed.is_some() {
             return Err("This animal's departure is already recorded".into());
         }
-        departure.departed = Some((d.class_play.encounter.seconds, source.trim().into()));
+        departure.departed = Some((d.class_play.scene.encounter.seconds, source.trim().into()));
         // This is not death/dismissal: no Fortitude roll, XP loss or new
         // year-and-day deadline. The ex-Hexblade still cannot gain a familiar.
         revise(result)
@@ -1530,7 +1600,7 @@ impl Engine {
         payment_source: &str,
         materials_paid: bool,
     ) -> Result<CharacterDraft, String> {
-        if d.class_play.dark_companion.is_some() {
+        if d.class_play.companions.dark_companion.is_some() {
             return Err("Dark Companion replaces the Hexblade familiar grant".into());
         }
         capable(d)?;
@@ -1553,7 +1623,7 @@ impl Engine {
                 .rev()
                 .find(|loss| loss.ritual_index == index && loss.restored.is_none())
                 .ok_or("Record the previous familiar's death or dismissal before replacement")?;
-            if d.class_play.encounter.seconds < loss.replacement_not_before {
+            if d.class_play.scene.encounter.seconds < loss.replacement_not_before {
                 return Err(format!("The year-and-day familiar replacement waiting period ends at encounter second {}",loss.replacement_not_before));
             }
         }
@@ -1576,7 +1646,7 @@ impl Engine {
                     .into(),
             );
         }
-        let started = d.class_play.encounter.seconds;
+        let started = d.class_play.scene.encounter.seconds;
         let mut result = d.clone();
         result
             .hexblade_familiar_rituals
@@ -1608,6 +1678,7 @@ impl Engine {
         }
         let bound = d
             .class_play
+            .companions
             .hexblade_familiar_binding
             .as_ref()
             .filter(|binding| !binding.retired);
@@ -1621,6 +1692,7 @@ impl Engine {
         if let Some(binding) = bound {
             let actor = d
                 .class_play
+                .scene
                 .actors
                 .get(&binding.actor)
                 .ok_or("Bound familiar actor unavailable")?;
@@ -1633,7 +1705,7 @@ impl Engine {
             }
         }
         if let Some(death) = pending {
-            if death.seconds != d.class_play.encounter.seconds
+            if death.seconds != d.class_play.scene.encounter.seconds
                 || death.class_level != d.level_in_class("Hexblade")
             {
                 return Err("Resolve the captured familiar-death save before advancing time or class level; historical modifier replay is not yet implemented".into());
@@ -1719,7 +1791,7 @@ impl Engine {
         let wait = (u64::from(days_per_year) + 1)
             .checked_mul(86400)
             .ok_or("Waiting period overflow")?;
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         let mut result = d.clone();
         let lane = result
             .advancement
@@ -1734,6 +1806,7 @@ impl Engine {
         result.companions.remove(familiar_index);
         if let Some(binding) = result
             .class_play
+            .companions
             .hexblade_familiar_binding
             .as_mut()
             .filter(|binding| binding.ritual_index == index)
@@ -1741,11 +1814,13 @@ impl Engine {
             binding.retired = true;
             result
                 .class_play
+                .combat
                 .tactics
                 .encounter_familiars
                 .remove(&binding.actor);
             result
                 .class_play
+                .companions
                 .ordinary_familiar_health
                 .remove(&binding.actor);
         }
@@ -1770,6 +1845,7 @@ impl Engine {
             });
         if let Some(actor) = result
             .class_play
+            .companions
             .hexblade_familiar_binding
             .as_ref()
             .filter(|binding| binding.ritual_index == index && binding.retired)
@@ -1835,16 +1911,19 @@ impl Engine {
         }
         if let Some(binding) = d
             .class_play
+            .companions
             .hexblade_familiar_binding
             .as_ref()
             .filter(|binding| binding.ritual_index == ritual_index)
         {
             let actor = d
                 .class_play
+                .scene
                 .actors
                 .get(&binding.actor)
                 .ok_or("Restore the original bound familiar actor first")?;
             if d.class_play
+                .combat
                 .tactics
                 .encounter_familiars
                 .get(&binding.actor)
@@ -1854,6 +1933,7 @@ impl Engine {
             }
             if actor.dead
                 || d.class_play
+                    .scene
                     .health
                     .get(&binding.actor)
                     .is_none_or(|hp| hp.current <= 0)
@@ -1870,9 +1950,10 @@ impl Engine {
                 race_id: Some(ritual.species.clone()),
             });
         result.hexblade_familiar_losses[loss_index].restored =
-            Some((d.class_play.encounter.seconds, source.trim().into()));
+            Some((d.class_play.scene.encounter.seconds, source.trim().into()));
         if let Some(binding) = result
             .class_play
+            .companions
             .hexblade_familiar_binding
             .as_mut()
             .filter(|binding| binding.ritual_index == ritual_index)
@@ -1880,7 +1961,7 @@ impl Engine {
             binding.retired = false;
             binding.death_pending = None;
             binding.class_level = d.level_in_class("Hexblade");
-            result.class_play.tactics.encounter_familiars.insert(
+            result.class_play.combat.tactics.encounter_familiars.insert(
                 binding.actor.clone(),
                 (
                     "self".into(),
@@ -1901,7 +1982,7 @@ impl Engine {
             .last_mut()
             .filter(|ritual| ritual.ended.is_none() && !ritual.completed)
             .ok_or("No familiar ritual is in progress")?;
-        ritual.ended = Some(d.class_play.encounter.seconds);
+        ritual.ended = Some(d.class_play.scene.encounter.seconds);
         // No automatic material refund or reuse of the consumed transaction.
         revise(result)
     }
@@ -1916,7 +1997,7 @@ impl Engine {
             .last()
             .filter(|ritual| ritual.ended.is_none() && !ritual.completed)
             .ok_or("Begin a familiar ritual first")?;
-        if !uninterrupted || d.class_play.encounter.seconds < ritual.completes_at {
+        if !uninterrupted || d.class_play.scene.encounter.seconds < ritual.completes_at {
             return Err("Confirm 24 elapsed uninterrupted hours of ritual work".into());
         }
         if d.companions
@@ -1940,7 +2021,7 @@ impl Engine {
             .last_mut()
             .ok_or("Ritual disappeared")?;
         ritual.completed = true;
-        ritual.ended = Some(d.class_play.encounter.seconds);
+        ritual.ended = Some(d.class_play.scene.encounter.seconds);
         revise(result)
     }
 }

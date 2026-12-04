@@ -9,13 +9,15 @@ pub(crate) fn stunning_fist_stunned(
     target: &str,
 ) -> bool {
     state
+        .martial_stealth
         .stunning_fist_stuns
         .iter()
-        .chain(state.lurk_stuns.iter())
+        .chain(state.psionics.lurk_stuns.iter())
         .any(|stun| {
             stun.target == target
                 && stun.ended.is_none()
                 && state
+                    .combat
                     .tactics
                     .reactive_actions
                     .as_ref()
@@ -28,12 +30,13 @@ pub(crate) fn end_stunning_fist_stuns(
     source: &str,
 ) {
     for stun in state
+        .martial_stealth
         .stunning_fist_stuns
         .iter_mut()
-        .chain(state.lurk_stuns.iter_mut())
+        .chain(state.psionics.lurk_stuns.iter_mut())
         .filter(|stun| stun.target == target && stun.ended.is_none())
     {
-        stun.ended = Some(state.encounter.seconds);
+        stun.ended = Some(state.scene.encounter.seconds);
         stun.source.push_str(&format!("; ended: {source}"));
     }
 }
@@ -42,6 +45,7 @@ pub(crate) fn expire_stunning_fist_stuns(
     facts: &mut Vec<String>,
 ) {
     let Some(turn) = state
+        .combat
         .tactics
         .reactive_actions
         .as_ref()
@@ -50,12 +54,13 @@ pub(crate) fn expire_stunning_fist_stuns(
         return;
     };
     for stun in state
+        .martial_stealth
         .stunning_fist_stuns
         .iter_mut()
-        .chain(state.lurk_stuns.iter_mut())
+        .chain(state.psionics.lurk_stuns.iter_mut())
         .filter(|stun| stun.ended.is_none() && turn >= stun.ends_on_turn)
     {
-        stun.ended = Some(state.encounter.seconds);
+        stun.ended = Some(state.scene.encounter.seconds);
         facts.push(format!("Stun on {} ended before actual own turn {turn}; its source and dropped-item history remain.",stun.target));
     }
 }
@@ -66,7 +71,7 @@ pub(crate) fn drop_stunned_objects(
     record_unresolved: bool,
     facts: &mut Vec<String>,
 ) {
-    let Some(actor) = state.actors.get(target) else {
+    let Some(actor) = state.scene.actors.get(target) else {
         return;
     };
     let body = actor.body;
@@ -74,6 +79,7 @@ pub(crate) fn drop_stunned_objects(
     let mut items = std::collections::BTreeMap::new();
     let mut unresolved_hands = true;
     if let Some(profile) = state
+        .martial_stealth
         .lacerate_hands
         .get_mut(target)
         .filter(|profile| profile.body == body && profile.creature_type == creature_type)
@@ -90,10 +96,11 @@ pub(crate) fn drop_stunned_objects(
     }
     facts.push(format!("Stunned held items dropped {items:?} for {target}; unresolved or changed hand profile {unresolved_hands}. Unknown held identities are not invented."));
     state
+        .martial_stealth
         .stunned_held_drops
         .push(pcgen_core::class_play::StunnedHeldDrop {
             target: target.into(),
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             items,
             unresolved_hands,
             source: source.into(),
@@ -104,16 +111,22 @@ pub(crate) fn refresh_stunned_held_objects(
     facts: &mut Vec<String>,
 ) {
     let targets = state
+        .martial_stealth
         .lacerate_hands
         .keys()
         .filter(|target| {
-            state.actors.get(*target).is_some_and(|actor| !actor.dead)
+            state
+                .scene
+                .actors
+                .get(*target)
+                .is_some_and(|actor| !actor.dead)
                 && crate::combat::condition(state, target, "stunned")
         })
         .cloned()
         .collect::<Vec<_>>();
     for target in targets {
         let sources = state
+            .scene
             .encounter
             .conditions
             .iter()
@@ -139,12 +152,12 @@ pub(crate) fn refresh_stunned_held_objects(
 }
 pub(crate) fn stunning_fist_declaration_active(state: &pcgen_core::class_play::ClassPlay) -> bool {
     match (
-        state.stunning_fist_used_turn,
-        state.tactics.reactive_actions.as_ref(),
+        state.martial_stealth.stunning_fist_used_turn,
+        state.combat.tactics.reactive_actions.as_ref(),
     ) {
         (Some(used), Some(turn)) => used == turn.turn,
         (Some(_), None) => false,
-        (None, _) => state.tactics.stunning_fist_next_use > state.encounter.seconds,
+        (None, _) => state.combat.tactics.stunning_fist_next_use > state.scene.encounter.seconds,
     }
 }
 
@@ -208,13 +221,14 @@ pub(crate) fn require_teleport_action_available(
         return Err("Resolve actual Spirit Form materialization from solid terrain before taking another action; no ejection or open-space destination is assumed".into());
     }
     let locked = match (
-        state.dimension_door_action_turn,
-        state.tactics.reactive_actions.as_ref(),
+        state.martial_stealth.dimension_door_action_turn,
+        state.combat.tactics.reactive_actions.as_ref(),
     ) {
         (Some(turn), Some(ledger)) => turn == ledger.turn,
         _ => state
+            .martial_stealth
             .dimension_door_actions_until
-            .is_some_and(|until| until > state.encounter.seconds),
+            .is_some_and(|until| until > state.scene.encounter.seconds),
     };
     if locked {
         Err("Dimension Door prevents further actions until the next actual own turn; elapsed seconds do not discharge a tracked lock".into())
@@ -232,6 +246,7 @@ pub(crate) fn require_action_available(d: &CharacterDraft) -> Result<(), String>
         }
         let ledger = d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -239,6 +254,7 @@ pub(crate) fn require_action_available(d: &CharacterDraft) -> Result<(), String>
             .ok_or("Track the confused actor's actual own turn before taking an action")?;
         let (_, behavior) = d
             .class_play
+            .combat
             .tactics
             .confusion_turn
             .filter(|(turn, _)| *turn == ledger.turn)
@@ -248,13 +264,14 @@ pub(crate) fn require_action_available(d: &CharacterDraft) -> Result<(), String>
         }
     }
     if d.class_play
+        .combat
         .tactics
         .ninja_ghost_effect
         .as_ref()
         .is_some_and(|effect| {
             effect.mode != pcgen_core::tactics::NinjaGhostMode::InvisibleStep
-                && (effect.expires <= d.class_play.encounter.seconds
-                    || d.class_play.tactics.ninja_ki_suppressed)
+                && (effect.expires <= d.class_play.scene.encounter.seconds
+                    || d.class_play.combat.tactics.ninja_ki_suppressed)
         })
     {
         return Err("Resolve Ninja ethereal materialization before taking another action".into());
@@ -266,9 +283,10 @@ pub(crate) fn require_action_available(d: &CharacterDraft) -> Result<(), String>
         return Err("A stunned creature cannot take actions".into());
     }
     if d.class_play
+        .martial_stealth
         .empty_body
         .as_ref()
-        .is_some_and(|effect| effect.expires <= d.class_play.encounter.seconds)
+        .is_some_and(|effect| effect.expires <= d.class_play.scene.encounter.seconds)
     {
         return Err("Resolve Empty Body materialization before taking another action".into());
     }
@@ -282,6 +300,7 @@ pub(crate) fn actor_plane(
     // Retain the ethereal return pending state until open-space/shunting resolution.
     if target == "self"
         && state
+            .combat
             .tactics
             .ninja_ghost_effect
             .as_ref()
@@ -291,13 +310,15 @@ pub(crate) fn actor_plane(
     }
     if target == "self"
         && state
+            .martial_stealth
             .empty_body
             .as_ref()
-            .is_some_and(|effect| effect.expires > state.encounter.seconds)
+            .is_some_and(|effect| effect.expires > state.scene.encounter.seconds)
     {
         pcgen_core::class_play::EncounterPlane::Ethereal
     } else {
         state
+            .scene
             .actor_planes
             .get(target)
             .copied()
@@ -326,7 +347,7 @@ pub(crate) fn material_space_occupied(
     y: i32,
     space: u32,
 ) -> bool {
-    state.actors.iter().any(|(id, actor)| {
+    state.scene.actors.iter().any(|(id, actor)| {
         id != "self"
             && actor_plane(state, id) == pcgen_core::class_play::EncounterPlane::Material
             && i64::from(x) < i64::from(actor.x) + i64::from(actor.space)
@@ -344,7 +365,7 @@ pub(crate) fn resolve_declared_blow(
     dealt_damage: bool,
     facts: &mut Vec<String>,
 ) -> Result<bool, String> {
-    let Some(declared_target) = state.pending_quivering_palm.take() else {
+    let Some(declared_target) = state.martial_stealth.pending_quivering_palm.take() else {
         return Ok(false);
     };
     if crate::spellthief::supernatural_use_blocked(state, "self") {
@@ -356,6 +377,7 @@ pub(crate) fn resolve_declared_blow(
         return Ok(false);
     }
     let actor = state
+        .scene
         .actors
         .get(target)
         .ok_or("Unknown Quivering Palm victim")?;
@@ -364,7 +386,7 @@ pub(crate) fn resolve_declared_blow(
         || ["ooze", "plant", "construct", "undead"]
             .iter()
             .any(|kind| actor.creature_type.eq_ignore_ascii_case(kind))
-        || state.actor_subtypes.get(target).is_some_and(|types| {
+        || state.scene.actor_subtypes.get(target).is_some_and(|types| {
             types
                 .iter()
                 .any(|kind| kind.eq_ignore_ascii_case("incorporeal"))
@@ -373,11 +395,15 @@ pub(crate) fn resolve_declared_blow(
     let success = dealt_damage && !immune;
     if success {
         let until = state
+            .scene
             .encounter
             .seconds
             .checked_add(u64::from(level) * 86400)
             .ok_or("Time overflow")?;
-        state.quivering_palms.insert(target.into(), until);
+        state
+            .martial_stealth
+            .quivering_palms
+            .insert(target.into(), until);
     }
     facts.push(format!(
         "{target}: declared Quivering Palm established {success}; weekly use spent"
@@ -424,7 +450,7 @@ impl Engine {
         if event.id.trim().is_empty()
             || event.id.len() > 200
             || event.opponent == "self"
-            || !d.class_play.actors.contains_key(&event.opponent)
+            || !d.class_play.scene.actors.contains_key(&event.opponent)
         {
             return Err("Supply a provoking event ID and a registered opponent".into());
         }
@@ -443,6 +469,7 @@ impl Engine {
         }
         let setup = d
             .class_play
+            .combat
             .combat_state
             .weapon
             .as_ref()
@@ -474,38 +501,49 @@ impl Engine {
             .max(0) as u32;
         let limit = 1 + if reflexes { dex } else { 0 };
         let mut state = d.class_play.clone();
-        let round = state.encounter.seconds / 6;
+        let round = state.scene.encounter.seconds / 6;
         let tracked_turn = state
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
             .map(|ledger| ledger.turn);
-        let refresh = match (tracked_turn, state.tactics.opportunity_turn) {
+        let refresh = match (tracked_turn, state.combat.tactics.opportunity_turn) {
             (Some(current), Some(previous)) => current != previous,
-            _ => state.tactics.opportunity_round != round,
+            _ => state.combat.tactics.opportunity_round != round,
         };
-        state.tactics.opportunity_turn = tracked_turn;
+        state.combat.tactics.opportunity_turn = tracked_turn;
         if refresh {
-            state.tactics.opportunity_round = round;
-            state.tactics.opportunities_used = 0;
-            state.tactics.opportunity_events.clear();
-            state.tactics.opportunity_movers.clear();
+            state.combat.tactics.opportunity_round = round;
+            state.combat.tactics.opportunities_used = 0;
+            state.combat.tactics.opportunity_events.clear();
+            state.combat.tactics.opportunity_movers.clear();
         }
-        if state.tactics.opportunity_events.contains(&event.id)
-            || event.movement && state.tactics.opportunity_movers.contains(&event.opponent)
+        if state.combat.tactics.opportunity_events.contains(&event.id)
+            || event.movement
+                && state
+                    .combat
+                    .tactics
+                    .opportunity_movers
+                    .contains(&event.opponent)
         {
             return Err("This provocation or this opponent's movement opportunity was already used this round".into());
         }
-        if state.tactics.opportunities_used >= limit {
+        if state.combat.tactics.opportunities_used >= limit {
             return Err("Opportunity attack budget exhausted for this round".into());
         }
         if crate::mantle_confusion::confused(d, "self") {
-            state.tactics.confusion_opportunity_target = Some(event.opponent.clone());
+            state.combat.tactics.confusion_opportunity_target = Some(event.opponent.clone());
         }
-        state.tactics.opportunities_used += 1;
-        state.tactics.opportunity_events.insert(event.id.clone());
+        state.combat.tactics.opportunities_used += 1;
+        state
+            .combat
+            .tactics
+            .opportunity_events
+            .insert(event.id.clone());
         if event.movement {
             state
+                .combat
                 .tactics
                 .opportunity_movers
                 .insert(event.opponent.clone());
@@ -542,6 +580,7 @@ impl Engine {
         crate::painful_strike::require_lacerate_free_hand(&d.class_play)?;
         let hit = d
             .class_play
+            .combat
             .tactics
             .incoming_weapon_hits
             .get(&r.attack_id)
@@ -566,7 +605,12 @@ impl Engine {
         {
             return Err("Deflect Arrows is not active".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead
             || actor.unconscious
             || ["stunned", "paralyzed", "helpless", "flat-footed"]
@@ -578,7 +622,7 @@ impl Engine {
         if r.attack_id.trim().is_empty()
             || r.attack_id.len() > 200
             || r.attacker == "self"
-            || !d.class_play.actors.contains_key(&r.attacker)
+            || !d.class_play.scene.actors.contains_key(&r.attacker)
         {
             return Err("Supply a unique ranged attack ID and a registered attacker".into());
         }
@@ -593,6 +637,7 @@ impl Engine {
             return Err("Deflection requires a normal ranged weapon hit, awareness, an empty hand and a defender who is not flat-footed; massive or spell-generated attacks are excluded".into());
         }
         if d.class_play
+            .combat
             .tactics
             .deflected_attacks
             .contains(&r.attack_id)
@@ -601,26 +646,39 @@ impl Engine {
         }
         let tracked_turn = d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
             .map(|ledger| ledger.turn);
-        let already_used = match (tracked_turn, d.class_play.tactics.deflect_arrows_used_turn) {
+        let already_used = match (
+            tracked_turn,
+            d.class_play.combat.tactics.deflect_arrows_used_turn,
+        ) {
             (Some(current), Some(used)) => current == used,
-            _ => d.class_play.tactics.deflect_arrows_next_use > d.class_play.encounter.seconds,
+            _ => {
+                d.class_play.combat.tactics.deflect_arrows_next_use
+                    > d.class_play.scene.encounter.seconds
+            }
         };
         if already_used {
             return Err("Deflect Arrows has already been used this round; advancing seconds does not refresh a tracked use".into());
         }
         let mut state = d.class_play.clone();
-        state.tactics.deflect_arrows_used_turn = tracked_turn;
-        state.tactics.deflect_arrows_next_use = state
+        state.combat.tactics.deflect_arrows_used_turn = tracked_turn;
+        state.combat.tactics.deflect_arrows_next_use = state
+            .scene
             .encounter
             .seconds
             .checked_add(6)
             .ok_or("Time overflow")?;
-        state.tactics.deflected_attacks.insert(r.attack_id.clone());
         state
+            .combat
+            .tactics
+            .deflected_attacks
+            .insert(r.attack_id.clone());
+        state
+            .combat
             .tactics
             .incoming_weapon_hits
             .get_mut(&r.attack_id)
@@ -654,28 +712,42 @@ impl Engine {
         {
             return Err("Stunning Fist is not active".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead || actor.unconscious {
             return Err("A conscious attacker is required".into());
         }
         if target == "self"
-            || !d.class_play.actors.contains_key(target)
+            || !d.class_play.scene.actors.contains_key(target)
             || !(1..=20).contains(&fortitude_roll)
         {
             return Err("Choose another registered target and a Fortitude d20 from 1 to 20".into());
         }
-        if d.class_play.stunning_fist_used_turn.is_some()
-            && d.class_play.tactics.reactive_actions.is_none()
+        if d.class_play
+            .martial_stealth
+            .stunning_fist_used_turn
+            .is_some()
+            && d.class_play.combat.tactics.reactive_actions.is_none()
         {
             return Err("Restore actual turn tracking before declaring another turn-bound Stunning Fist attempt".into());
         }
-        let used_this_round = if let Some(turn) = d.class_play.tactics.reactive_actions.as_ref() {
-            d.class_play.stunning_fist_used_turn == Some(turn.turn)
-                || d.class_play.stunning_fist_used_turn.is_none()
-                    && d.class_play.tactics.stunning_fist_next_use > d.class_play.encounter.seconds
-        } else {
-            d.class_play.tactics.stunning_fist_next_use > d.class_play.encounter.seconds
-        };
+        let used_this_round =
+            if let Some(turn) = d.class_play.combat.tactics.reactive_actions.as_ref() {
+                d.class_play.martial_stealth.stunning_fist_used_turn == Some(turn.turn)
+                    || d.class_play
+                        .martial_stealth
+                        .stunning_fist_used_turn
+                        .is_none()
+                        && d.class_play.combat.tactics.stunning_fist_next_use
+                            > d.class_play.scene.encounter.seconds
+            } else {
+                d.class_play.combat.tactics.stunning_fist_next_use
+                    > d.class_play.scene.encounter.seconds
+            };
         if used_this_round {
             return Err("Stunning Fist can be attempted only once per round".into());
         }
@@ -683,6 +755,7 @@ impl Engine {
         let limit = monk + d.total_level().saturating_sub(monk) / 4;
         let mut state = d.class_play.clone();
         let spent = state
+            .scene
             .resources
             .daily
             .entry("stunning_fist".into())
@@ -691,16 +764,18 @@ impl Engine {
             return Err("No Stunning Fist uses remain today".into());
         }
         *spent += 1;
-        state.tactics.stunning_fist = Some(pcgen_core::tactics::StunningFistDeclaration {
+        state.combat.tactics.stunning_fist = Some(pcgen_core::tactics::StunningFistDeclaration {
             target: target.into(),
             fortitude_roll,
         });
-        state.stunning_fist_used_turn = state
+        state.martial_stealth.stunning_fist_used_turn = state
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
             .map(|turn| turn.turn);
-        state.tactics.stunning_fist_next_use = state
+        state.combat.tactics.stunning_fist_next_use = state
+            .scene
             .encounter
             .seconds
             .checked_add(6)
@@ -723,10 +798,10 @@ impl Engine {
         facts: &mut Vec<String>,
     ) -> Result<(), String> {
         if !stunning_fist_declaration_active(state) {
-            state.tactics.stunning_fist = None;
+            state.combat.tactics.stunning_fist = None;
             return Ok(());
         }
-        let Some(pending) = state.tactics.stunning_fist.take() else {
+        let Some(pending) = state.combat.tactics.stunning_fist.take() else {
             return Ok(());
         };
         if pending.target != target {
@@ -737,7 +812,7 @@ impl Engine {
             facts.push("Stunning Fist failed to deliver damage; use remains spent.".into());
             return Ok(());
         }
-        let actor = state.actors.get(target).ok_or("Unknown victim")?;
+        let actor = state.scene.actors.get(target).ok_or("Unknown victim")?;
         if actor.dead {
             facts.push("Stunning Fist target died from the attack; no additional stun save or live-hand drop event is created. The attempt remains spent.".into());
             return Ok(());
@@ -757,6 +832,7 @@ impl Engine {
             let enemy = pcgen_core::favored_enemy::EnemyIdentity {
                 creature_type: actor.creature_type.clone(),
                 subtypes: state
+                    .scene
                     .actor_subtypes
                     .get(target)
                     .cloned()
@@ -784,31 +860,34 @@ impl Engine {
         facts.push(format!("{target}: Stunning Fist Fortitude {} + {bonus} vs DC {dc}; Ascetic Hunter +{hunter}, Ascetic Rogue +{rogue}; saved {saved}",pending.fortitude_roll));
         if !saved {
             if let Some(turn) = state
+                .combat
                 .tactics
                 .reactive_actions
                 .as_ref()
                 .filter(|turn| turn.own_turn_open)
                 .map(|turn| turn.turn)
             {
-                state
-                    .stunning_fist_stuns
-                    .push(pcgen_core::class_play::StunningFistStun {
+                state.martial_stealth.stunning_fist_stuns.push(
+                    pcgen_core::class_play::StunningFistStun {
                         target: target.into(),
                         applied_turn: turn,
                         ends_on_turn: turn.checked_add(1).ok_or("Stun turn overflow")?,
-                        started: state.encounter.seconds,
+                        started: state.scene.encounter.seconds,
                         ended: None,
                         source: format!(
                             "Native Stunning Fist failed Fortitude save against DC {dc}"
                         ),
-                    });
+                    },
+                );
             } else {
                 let until = state
+                    .scene
                     .encounter
                     .seconds
                     .checked_add(6)
                     .ok_or("Time overflow")?;
                 state
+                    .combat
                     .tactics
                     .stunned_until
                     .entry(target.into())
@@ -874,6 +953,7 @@ impl Engine {
     ) -> Result<crate::class_play::PlayResult, String> {
         let weapon = d
             .class_play
+            .combat
             .combat_state
             .weapon
             .as_ref()
@@ -909,6 +989,7 @@ impl Engine {
         }
         if !light_load_confirmed
             || d.class_play
+                .combat
                 .land_movement
                 .as_ref()
                 .is_some_and(|context| context.load != pcgen_core::movement::LoadCategory::Light)
@@ -922,6 +1003,7 @@ impl Engine {
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register self first")?;
@@ -929,10 +1011,11 @@ impl Engine {
             return Err("A conscious attacker is required".into());
         }
         if d.class_play
+            .combat
             .tactics
             .flurry
             .as_ref()
-            .is_some_and(|round| round.expires > d.class_play.encounter.seconds)
+            .is_some_and(|round| round.expires > d.class_play.scene.encounter.seconds)
         {
             return Err("A flurry has already been used during this turn interval".into());
         }
@@ -968,7 +1051,7 @@ impl Engine {
             ));
         }
         let mut working = d.clone();
-        working.class_play.tactics.flurry = Some(pcgen_core::tactics::FlurryRound {
+        working.class_play.combat.tactics.flurry = Some(pcgen_core::tactics::FlurryRound {
             penalty: if level >= 9 {
                 0
             } else if level >= 5 {
@@ -978,6 +1061,7 @@ impl Engine {
             },
             expires: d
                 .class_play
+                .scene
                 .encounter
                 .seconds
                 .checked_add(6)
@@ -987,7 +1071,7 @@ impl Engine {
         let mut facts=vec!["Flurry consumes a full attack; remaining attacks omitted from this action are forfeited.".into()];
         let mut any_hit = false;
         for ((strike, weapon), penalty) in strikes.iter().zip(weapons).zip(penalties) {
-            working.class_play.combat_state.weapon = Some(weapon);
+            working.class_play.combat.combat_state.weapon = Some(weapon);
             if let Some(save) = strike.stunning_fist_save {
                 let declaration =
                     self.declare_stunning_fist(&working, &strike.attack.target, save)?;
@@ -1007,7 +1091,8 @@ impl Engine {
                 &mut facts,
             );
         }
-        working.class_play.combat_state.weapon = d.class_play.combat_state.weapon.clone();
+        working.class_play.combat.combat_state.weapon =
+            d.class_play.combat.combat_state.weapon.clone();
         crate::feature_resolution::finish(working.class_play, any_hit, facts)
     }
 
@@ -1048,7 +1133,11 @@ impl Engine {
         use pcgen_core::combat::WeaponTrait;
         let level = d.level_in_class("Monk");
         let mut traits = std::collections::BTreeSet::new();
-        if !d.class_play.monk_ki_strike_suppressions.is_empty()
+        if !d
+            .class_play
+            .martial_stealth
+            .monk_ki_strike_suppressions
+            .is_empty()
             || crate::spellthief::supernatural_use_blocked(&d.class_play, "self")
         {
             return traits;
@@ -1070,100 +1159,143 @@ impl Engine {
         before: &CharacterDraft,
         after: &CharacterDraft,
     ) -> Result<(), String> {
-        if before.class_play.external_attack_wards != after.class_play.external_attack_wards {
+        if before.class_play.combat.external_attack_wards
+            != after.class_play.combat.external_attack_wards
+        {
             return Err(
                 "Use source-bound external attack ward operations instead of ordinary editing"
                     .into(),
             );
         }
-        if before.class_play.samurai_kiai_turn != after.class_play.samurai_kiai_turn {
+        if before.class_play.combat.samurai_kiai_turn != after.class_play.combat.samurai_kiai_turn {
             return Err("Use native Kiai Smite activation and actual turns instead of rewriting its per-round limit".into());
         }
-        if before.class_play.hexblade_curse_turn != after.class_play.hexblade_curse_turn {
+        if before.class_play.arcane.hexblade_curse_turn
+            != after.class_play.arcane.hexblade_curse_turn
+        {
             return Err("Use native Hexblade's Curse and actual turns instead of rewriting its per-round limit".into());
         }
-        if before.class_play.hexblade_curse_endings != after.class_play.hexblade_curse_endings {
+        if before.class_play.arcane.hexblade_curse_endings
+            != after.class_play.arcane.hexblade_curse_endings
+        {
             return Err("Use source-bound curse removal instead of rewriting Hexblade curse termination history".into());
         }
-        if before.class_play.stunning_fist_used_turn != after.class_play.stunning_fist_used_turn {
+        if before.class_play.martial_stealth.stunning_fist_used_turn
+            != after.class_play.martial_stealth.stunning_fist_used_turn
+        {
             return Err("Use native Stunning Fist declarations and actual turn boundaries instead of rewriting its round allowance".into());
         }
-        if before.class_play.stunned_held_drops != after.class_play.stunned_held_drops {
+        if before.class_play.martial_stealth.stunned_held_drops
+            != after.class_play.martial_stealth.stunned_held_drops
+        {
             return Err("Use native stunned-object drop and pickup transitions instead of rewriting held-drop history".into());
         }
-        if before.class_play.stunning_fist_stuns != after.class_play.stunning_fist_stuns {
+        if before.class_play.martial_stealth.stunning_fist_stuns
+            != after.class_play.martial_stealth.stunning_fist_stuns
+        {
             return Err("Use native Stunning Fist duration, cure and actual turn boundaries instead of editing stun history".into());
         }
-        if before.class_play.devoted_inquisitor_dazes != after.class_play.devoted_inquisitor_dazes {
+        if before.class_play.martial_stealth.devoted_inquisitor_dazes
+            != after.class_play.martial_stealth.devoted_inquisitor_dazes
+        {
             return Err("Use native Devoted Inquisitor delivery, cures and actual turns instead of editing daze history".into());
         }
-        if before.class_play.mounted_combat_used_turn != after.class_play.mounted_combat_used_turn {
+        if before.class_play.combat.mounted_combat_used_turn
+            != after.class_play.combat.mounted_combat_used_turn
+        {
             return Err("Use actual Mounted Combat reactions and turn boundaries instead of rewriting their round allowance".into());
         }
-        if before.class_play.loyal_death_closed_declarations
-            != after.class_play.loyal_death_closed_declarations
+        if before.class_play.combat.loyal_death_closed_declarations
+            != after.class_play.combat.loyal_death_closed_declarations
         {
             return Err("Use actual injury resolution instead of editing untriggered Loyal Beyond Death declaration history".into());
         }
-        if before.class_play.tactics.shield_ally_full_turn
-            != after.class_play.tactics.shield_ally_full_turn
-            || before.class_play.tactics.shield_ally_next_full
-                != after.class_play.tactics.shield_ally_next_full
-            || before.class_play.tactics.shield_ally != after.class_play.tactics.shield_ally
+        if before.class_play.combat.tactics.shield_ally_full_turn
+            != after.class_play.combat.tactics.shield_ally_full_turn
+            || before.class_play.combat.tactics.shield_ally_next_full
+                != after.class_play.combat.tactics.shield_ally_next_full
+            || before.class_play.combat.tactics.shield_ally
+                != after.class_play.combat.tactics.shield_ally
         {
             return Err("Use native Shield Ally activation, absorption and actual turn boundaries instead of editing protection or its full-absorption allowance".into());
         }
-        if before.class_play.five_foot_steps != after.class_play.five_foot_steps
-            || before.class_play.ordinary_movement_turn != after.class_play.ordinary_movement_turn
+        if before.class_play.combat.five_foot_steps != after.class_play.combat.five_foot_steps
+            || before.class_play.combat.ordinary_movement_turn
+                != after.class_play.combat.ordinary_movement_turn
         {
             return Err("Use actual five-foot-step movement instead of ordinary editing".into());
         }
-        if before.class_play.shuriken_stocks != after.class_play.shuriken_stocks
-            || before.class_play.throws_rounds != after.class_play.throws_rounds
+        if before.class_play.martial_stealth.shuriken_stocks
+            != after.class_play.martial_stealth.shuriken_stocks
+            || before.class_play.martial_stealth.throws_rounds
+                != after.class_play.martial_stealth.throws_rounds
         {
             return Err("Use sourced shuriken stock, Flurry of Throws, actual throw and recovery operations instead of ordinary editing".into());
         }
-        if before.class_play.burning_link_connections != after.class_play.burning_link_connections {
+        if before.class_play.martial_stealth.burning_link_connections
+            != after.class_play.martial_stealth.burning_link_connections
+        {
             return Err(
                 "Use sourced Burning Link connection operations instead of ordinary editing".into(),
             );
         }
-        if before.class_play.burning_link_attack != after.class_play.burning_link_attack
-            || before.class_play.burning_link_outcomes != after.class_play.burning_link_outcomes
+        if before.class_play.martial_stealth.burning_link_attack
+            != after.class_play.martial_stealth.burning_link_attack
+            || before.class_play.martial_stealth.burning_link_outcomes
+                != after.class_play.martial_stealth.burning_link_outcomes
         {
             return Err(
                 "Use actual native Burning Link attack operations instead of ordinary editing"
                     .into(),
             );
         }
-        if before.class_play.lacerate_hands != after.class_play.lacerate_hands
-            || before.class_play.lacerate_attack != after.class_play.lacerate_attack
-            || before.class_play.lacerate_outcomes != after.class_play.lacerate_outcomes
+        if before.class_play.martial_stealth.lacerate_hands
+            != after.class_play.martial_stealth.lacerate_hands
+            || before.class_play.martial_stealth.lacerate_attack
+                != after.class_play.martial_stealth.lacerate_attack
+            || before.class_play.martial_stealth.lacerate_outcomes
+                != after.class_play.martial_stealth.lacerate_outcomes
         {
             return Err("Use native Lacerate anatomy, declaration and effect operations instead of ordinary editing".into());
         }
-        if before.class_play.power_attack_round != after.class_play.power_attack_round {
+        if before.class_play.combat.power_attack_round != after.class_play.combat.power_attack_round
+        {
             return Err("Record Power Attack through its actual own-turn operation instead of ordinary editing".into());
         }
-        if before.class_play.native_attack_roll_turn != after.class_play.native_attack_roll_turn {
+        if before.class_play.combat.native_attack_roll_turn
+            != after.class_play.combat.native_attack_roll_turn
+        {
             return Err("Native attack timing cannot be rewritten through ordinary editing".into());
         }
-        if before.class_play.power_attack_history != after.class_play.power_attack_history {
+        if before.class_play.combat.power_attack_history
+            != after.class_play.combat.power_attack_history
+        {
             return Err(
                 "Retain completed Power Attack round history through ordinary editing".into(),
             );
         }
-        if before.class_play.monk_diamond_body_suppressions
-            != after.class_play.monk_diamond_body_suppressions
+        if before
+            .class_play
+            .martial_stealth
+            .monk_diamond_body_suppressions
+            != after
+                .class_play
+                .martial_stealth
+                .monk_diamond_body_suppressions
         {
             return Err("Use source-specific Diamond Body suppression operations instead of rewriting poison-immunity availability".into());
         }
-        if before.class_play.monk_ki_strike_suppressions
-            != after.class_play.monk_ki_strike_suppressions
+        if before
+            .class_play
+            .martial_stealth
+            .monk_ki_strike_suppressions
+            != after.class_play.martial_stealth.monk_ki_strike_suppressions
         {
             return Err("Use actual source-specific Ki Strike suppression operations instead of rewriting current suppression facts".into());
         }
-        if before.class_play.magical_type_precedence != after.class_play.magical_type_precedence {
+        if before.class_play.scene.magical_type_precedence
+            != after.class_play.scene.magical_type_precedence
+        {
             return Err("Use the sourced magical-type precedence operation instead of rewriting capstone ruling history".into());
         }
         Ok(())
@@ -1182,11 +1314,18 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         if present {
-            state.monk_ki_strike_suppressions.insert(source.into());
-        } else if !state.monk_ki_strike_suppressions.remove(source) {
+            state
+                .martial_stealth
+                .monk_ki_strike_suppressions
+                .insert(source.into());
+        } else if !state
+            .martial_stealth
+            .monk_ki_strike_suppressions
+            .remove(source)
+        {
             return Err("No matching Ki Strike suppression source is recorded".into());
         }
-        let remaining = state.monk_ki_strike_suppressions.len();
+        let remaining = state.martial_stealth.monk_ki_strike_suppressions.len();
         crate::feature_resolution::finish(state,true,vec![format!("Ki Strike suppression source {source}: present {present}, {remaining} independent sources remain. Future unarmed DR-bypass traits follow current supernatural availability; ordinary unarmed damage and other independent weapon enhancements remain separate. Actual area geometry is externally adjudicated.")])
     }
     pub fn record_monk_diamond_body_suppression(
@@ -1203,11 +1342,18 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         if present {
-            state.monk_diamond_body_suppressions.insert(source.into());
-        } else if !state.monk_diamond_body_suppressions.remove(source) {
+            state
+                .martial_stealth
+                .monk_diamond_body_suppressions
+                .insert(source.into());
+        } else if !state
+            .martial_stealth
+            .monk_diamond_body_suppressions
+            .remove(source)
+        {
             return Err("No matching Diamond Body suppression source is recorded".into());
         }
-        let remaining = state.monk_diamond_body_suppressions.len();
+        let remaining = state.martial_stealth.monk_diamond_body_suppressions.len();
         self.reopen_class_immune_stench(d, &mut state)?;
         crate::feature_resolution::finish(state,true,vec![format!("Diamond Body suppression source {source}: present {present}; {remaining} independent sources remain. Current class poison-immunity checks follow this source set and supernatural availability. Immunity-only Ghoul Touch stench closures reopen while actually exposed if no class poison immunity remains; independent immunities and rolled saves remain separate. Other area effects remain outside this operation.")])
     }
@@ -1220,6 +1366,7 @@ impl Engine {
     ) -> Result<crate::class_play::PlayResult, String> {
         let actor = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register self's actual original creature type")?;
@@ -1234,13 +1381,14 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .scene
             .magical_type_precedence
             .push(pcgen_core::class_play::MagicalTypePrecedence {
                 priority,
                 original_type: actor.creature_type.clone(),
                 monk_level: d.level_in_class("Monk"),
                 spirit_shaman_level: d.level_in_class("Spirit Shaman"),
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 source: source.trim().into(),
             });
         crate::feature_resolution::finish(state,true,vec![format!("Actual magical-type precedence recorded: {priority:?}, original type {}, source {source}. This is an explicit table ruling, not inferred official errata or a new class acquisition. Original body, physical type and prior effect parameters are retained.",actor.creature_type)])
@@ -1254,6 +1402,7 @@ impl Engine {
     ) -> Result<String, String> {
         let actor = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Unknown scene actor")?;
@@ -1262,7 +1411,7 @@ impl Engine {
             && actor.creature_type.eq_ignore_ascii_case("humanoid")
         {
             if d.level_in_class("Monk") >= 20 {
-                let ruling=d.class_play.magical_type_precedence.iter().rev().find(|ruling|ruling.original_type.eq_ignore_ascii_case(&actor.creature_type))
+                let ruling=d.class_play.scene.magical_type_precedence.iter().rev().find(|ruling|ruling.original_type.eq_ignore_ascii_case(&actor.creature_type))
                     .ok_or("Spirit Who Walks and Perfect Self conflict; record their actual sourced table precedence before resolving a type-restricted effect")?;
                 return Ok(match ruling.priority {
                     pcgen_core::class_play::MagicalTypePriority::PerfectSelf => "outsider",
@@ -1327,19 +1476,19 @@ impl Engine {
         target: &str,
         plane: pcgen_core::class_play::EncounterPlane,
     ) -> Result<crate::class_play::PlayResult, String> {
-        if !d.class_play.actors.contains_key(target) {
+        if !d.class_play.scene.actors.contains_key(target) {
             return Err("Unknown scene actor".into());
         }
-        if target == "self" && d.class_play.empty_body.is_some() {
+        if target == "self" && d.class_play.martial_stealth.empty_body.is_some() {
             return Err("End Empty Body before changing the monk's underlying plane".into());
         }
-        if target == "self" && d.class_play.tactics.ninja_ghost_effect.is_some() {
+        if target == "self" && d.class_play.combat.tactics.ninja_ghost_effect.is_some() {
             return Err(
                 "Resolve the Ninja ghost effect before editing the underlying plane".into(),
             );
         }
         let mut state = d.class_play.clone();
-        state.actor_planes.insert(target.into(), plane);
+        state.scene.actor_planes.insert(target.into(), plane);
         crate::feature_resolution::refresh_aura_conditions(&mut state);
         crate::feature_resolution::finish(
             state,
@@ -1361,18 +1510,24 @@ impl Engine {
         if level < 19 || rounds == 0 {
             return Err("Empty Body requires Monk 19 and a positive number of rounds".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead || actor.unconscious || crate::bard::fascinated(d, "self") {
             return Err("The monk cannot act".into());
         }
-        if d.class_play.empty_body.is_some() {
+        if d.class_play.martial_stealth.empty_body.is_some() {
             return Err("End the current Empty Body use first".into());
         }
-        if d.class_play.tactics.ninja_ghost_effect.is_some() {
+        if d.class_play.combat.tactics.ninja_ghost_effect.is_some() {
             return Err("Resolve the Ninja ghost effect before Empty Body".into());
         }
         let spent = d
             .class_play
+            .scene
             .resources
             .daily
             .get("monk_empty_body_rounds")
@@ -1386,13 +1541,14 @@ impl Engine {
             return Err("Dimensional Anchor prevents ethereal travel".into());
         }
         let mut state = d.class_play.clone();
-        let now = state.encounter.seconds;
+        let now = state.scene.encounter.seconds;
         crate::reactive_actions::spend_standard_action(&mut state)?;
         state
+            .scene
             .resources
             .daily
             .insert("monk_empty_body_rounds".into(), total);
-        state.empty_body = Some(pcgen_core::class_play::EmptyBodyState {
+        state.martial_stealth.empty_body = Some(pcgen_core::class_play::EmptyBodyState {
             started: now,
             expires: now
                 .checked_add(u64::from(rounds) * 6)
@@ -1409,15 +1565,21 @@ impl Engine {
     ) -> Result<crate::class_play::PlayResult, String> {
         let voluntary = d
             .class_play
+            .martial_stealth
             .empty_body
             .as_ref()
-            .is_some_and(|effect| effect.expires > d.class_play.encounter.seconds);
+            .is_some_and(|effect| effect.expires > d.class_play.scene.encounter.seconds);
         if voluntary {
             require_action_available(d)?;
             crate::combat::require_attention(d)?;
             crate::native_charge::require_ordinary_action(d)?;
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if voluntary && (actor.dead || actor.unconscious || crate::bard::fascinated(d, "self")) {
             return Err(
                 "A capable conscious Monk is required to end Empty Body voluntarily".into(),
@@ -1433,14 +1595,23 @@ impl Engine {
         if voluntary {
             crate::reactive_actions::spend_standard_action(&mut state)?;
         }
-        let effect = state.empty_body.take().ok_or("No active Empty Body use")?;
-        let elapsed = state.encounter.seconds.saturating_sub(effect.started);
+        let effect = state
+            .martial_stealth
+            .empty_body
+            .take()
+            .ok_or("No active Empty Body use")?;
+        let elapsed = state.scene.encounter.seconds.saturating_sub(effect.started);
         let used = elapsed
             .div_ceil(6)
             .max(1)
             .min(u64::from(effect.reserved_rounds)) as u32;
         let refund = effect.reserved_rounds - used;
-        if let Some(spent) = state.resources.daily.get_mut("monk_empty_body_rounds") {
+        if let Some(spent) = state
+            .scene
+            .resources
+            .daily
+            .get_mut("monk_empty_body_rounds")
+        {
             *spent = spent.saturating_sub(refund);
         }
         crate::feature_resolution::refresh_aura_conditions(&mut state);
@@ -1461,7 +1632,12 @@ impl Engine {
         if !nearest_open_confirmed {
             return Err("Confirm an obstructed return and the nearest open space".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let distance = step_distance(actor.x, actor.y, x, y);
         if distance == 0
             || dice.len() as u64 != distance / 5
@@ -1480,6 +1656,7 @@ impl Engine {
         let mut moved = d.clone();
         let destination = moved
             .class_play
+            .scene
             .actors
             .get_mut("self")
             .ok_or("Register self")?;
@@ -1515,10 +1692,16 @@ impl Engine {
     ) -> Result<pcgen_core::social::SpokenCommunication, String> {
         let actor = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Unknown interlocutor")?;
-        let speaker = d.class_play.actors.get("self").ok_or("Register self")?;
+        let speaker = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
             return Err(snapshot.diagnostics.join("; "));
@@ -1596,6 +1779,7 @@ impl Engine {
         let mut destinations = std::collections::BTreeMap::new();
         let mut monk = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register self")?
@@ -1615,7 +1799,12 @@ impl Engine {
         }
         destinations.insert("self".to_string(), monk);
         for (id, input) in passengers {
-            let actor = d.class_play.actors.get(id).ok_or("Unknown passenger")?;
+            let actor = d
+                .class_play
+                .scene
+                .actors
+                .get(id)
+                .ok_or("Unknown passenger")?;
             require_same_plane(&d.class_play, "self", id)?;
             if id == "self"
                 || actor.dead
@@ -1648,11 +1837,13 @@ impl Engine {
                     .ok_or("Contact chain includes an unselected passenger")?;
                 let from = d
                     .class_play
+                    .scene
                     .actors
                     .get(current)
                     .ok_or("Unknown contact participant")?;
                 let to = d
                     .class_play
+                    .scene
                     .actors
                     .get(&edge.touching)
                     .ok_or("Unknown contact participant")?;
@@ -1706,7 +1897,7 @@ impl Engine {
             if destinations
                 .iter()
                 .any(|(other, a)| other != id && overlaps(destination, a))
-                || d.class_play.actors.iter().any(|(other, a)| {
+                || d.class_play.scene.actors.iter().any(|(other, a)| {
                     !destinations.contains_key(other) && !a.dead && overlaps(destination, a)
                 })
             {
@@ -1794,7 +1985,12 @@ impl Engine {
         if level < 12 {
             return Err("Abundant Step requires Monk 12".into());
         }
-        let origin = d.class_play.actors.get("self").ok_or("Register self")?;
+        let origin = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if origin.dead || origin.unconscious || crate::bard::fascinated(d, "self") {
             return Err("The monk cannot act".into());
         }
@@ -1803,6 +1999,7 @@ impl Engine {
             return Err("Carried objects must be within maximum load".into());
         }
         if d.class_play
+            .scene
             .resources
             .daily
             .get("monk_abundant_step")
@@ -1873,7 +2070,7 @@ impl Engine {
             return Err("Arrival is outside the scene bounds".into());
         }
         if arrived
-            && d.class_play.actors.iter().any(|(id, actor)| {
+            && d.class_play.scene.actors.iter().any(|(id, actor)| {
                 id != "self"
                     && !passengers.contains_key(id)
                     && !actor.dead
@@ -1887,25 +2084,31 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_standard_action(&mut state)?;
-        state.resources.daily.insert("monk_abundant_step".into(), 1);
+        state
+            .scene
+            .resources
+            .daily
+            .insert("monk_abundant_step".into(), 1);
         let blocked = crate::combat::condition(&state, "self", "dimensional_anchor");
-        state.dimension_door_actions_until = Some(
+        state.martial_stealth.dimension_door_actions_until = Some(
             state
+                .scene
                 .encounter
                 .seconds
                 .checked_add(6)
                 .ok_or("Time overflow")?,
         );
-        state.dimension_door_action_turn = state
+        state.martial_stealth.dimension_door_action_turn = state
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
             .map(|ledger| ledger.turn);
         if !blocked && arrived {
             destination.path = pcgen_core::class_play::TargetPath::Clear;
-            state.actors.insert("self".into(), destination);
+            state.scene.actors.insert("self".into(), destination);
             for (id, actor) in passengers {
-                state.actors.insert(id.clone(), actor.clone());
+                state.scene.actors.insert(id.clone(), actor.clone());
             }
         }
         let mut facts = Vec::new();
@@ -1936,17 +2139,27 @@ impl Engine {
         if d.level_in_class("Monk") < 15 {
             return Err("Quivering Palm requires Monk 15".into());
         }
-        let monk = d.class_play.actors.get("self").ok_or("Register self")?;
+        let monk = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if monk.dead || monk.unconscious {
             return Err("A conscious monk is required".into());
         }
-        if !d.class_play.actors.contains_key(target) || target == "self" {
+        if !d.class_play.scene.actors.contains_key(target) || target == "self" {
             return Err("Choose another creature".into());
         }
-        if d.class_play.pending_quivering_palm.is_some() {
+        if d.class_play
+            .martial_stealth
+            .pending_quivering_palm
+            .is_some()
+        {
             return Err("Resolve the previously declared strike first".into());
         }
         if d.class_play
+            .scene
             .resources
             .weekly
             .get("monk_quivering_palm")
@@ -1958,10 +2171,11 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .scene
             .resources
             .weekly
             .insert("monk_quivering_palm".into(), 1);
-        state.pending_quivering_palm = Some(target.into());
+        state.martial_stealth.pending_quivering_palm = Some(target.into());
         crate::feature_resolution::finish(
             state,
             true,
@@ -1979,6 +2193,7 @@ impl Engine {
     ) -> Result<crate::class_play::PlayResult, String> {
         let target = d
             .class_play
+            .martial_stealth
             .pending_quivering_palm
             .as_ref()
             .ok_or("Declare Quivering Palm before rolling the attack")?;
@@ -2004,16 +2219,22 @@ impl Engine {
         require_action_available(d)?;
         let until = d
             .class_play
+            .martial_stealth
             .quivering_palms
             .get(target)
             .ok_or("No Quivering Palm on this victim")?;
-        if *until <= d.class_play.encounter.seconds {
+        if *until <= d.class_play.scene.encounter.seconds {
             return Err("Quivering Palm expired".into());
         }
         if !(1..=20).contains(&roll) {
             return Err("Supply a Fortitude d20".into());
         }
-        let monk = d.class_play.actors.get("self").ok_or("Register self")?;
+        let monk = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if monk.dead || monk.unconscious {
             return Err("A conscious monk must will the victim to die".into());
         }
@@ -2025,8 +2246,8 @@ impl Engine {
         let bonus = self.effective_save_bonus(d, target, SaveKind::Fortitude)?;
         let saved = crate::feature_resolution::saving_throw_succeeds(d, target, roll, bonus, dc);
         let mut state = d.class_play.clone();
-        state.quivering_palms.remove(target);
-        let victim = state.actors.get_mut(target).ok_or("Unknown victim")?;
+        state.martial_stealth.quivering_palms.remove(target);
+        let victim = state.scene.actors.get_mut(target).ok_or("Unknown victim")?;
         if victim.dead {
             return Err("Victim is already dead".into());
         }

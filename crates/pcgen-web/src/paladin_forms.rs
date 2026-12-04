@@ -8,8 +8,14 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &pcgen_e
     let level = d.level_in_class("Paladin");
     if level >= 3 {
         out.push_str("<details><summary>Aura of Courage suppression</summary>");
-        let mut sources = d.class_play.paladin_courage_suppressions.clone();
-        sources.extend(d.class_play.paladin_courage_suppression.iter().cloned());
+        let mut sources = d.class_play.divine.paladin_courage_suppressions.clone();
+        sources.extend(
+            d.class_play
+                .divine
+                .paladin_courage_suppression
+                .iter()
+                .cloned(),
+        );
         for source in sources {
             begin(
                 out,
@@ -31,7 +37,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &pcgen_e
     }
     if level >= 5 {
         out.push_str("<details><summary>Special mount calling</summary><p>Use a sourced scene profile with the mount's already resolved derived statistics and HP. Binding reserves that actor outside the scene. Calling restores current maximum HP and costs one daily use and a full round; it does not automatically mount the rider. Called mounts count as magical beasts for type-dependent effects, gain native Improved Evasion and gain native spell resistance at Paladin 15. Their HD/BAB/save progression remains based on the sourced animal profile.</p>");
-        if let Some(mount) = &d.class_play.paladin_mount {
+        if let Some(mount) = &d.class_play.companions.paladin_mount {
             out.push_str(&format!(
                 "<p>Mount {}; source {}; called until {:?}; recorded gear {}.</p>",
                 escape(&mount.actor_id),
@@ -110,7 +116,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &pcgen_e
             );
             out.push_str("<label>Recorded gear, one item per line<textarea name=mount_gear></textarea></label><button>Bind sourced mount in celestial reserve</button></form>");
         }
-        for death in &d.class_play.paladin_mount_deaths {
+        for death in &d.class_play.companions.paladin_mount_deaths {
             out.push_str(&format!(
                 "<p>Death {} at second {}, Paladin level {}; dropped gear: {}. Source: {}.</p>",
                 escape(&death.actor_id),
@@ -124,7 +130,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &pcgen_e
     }
     if level > 0 {
         out.push_str("<details><summary>Paladin standing and atonement</summary><p>Record GM-adjudicated willful evil, gross code violations or loss of lawful-good alignment. A recorded fall persists until appropriate atonement is completed; changing alignment back alone is insufficient.</p>");
-        if let Some(fall) = &d.class_play.paladin_fall {
+        if let Some(fall) = &d.class_play.divine.paladin_fall {
             out.push_str(&format!(
                 "<p>Unresolved fall: {:?}; {}.</p>",
                 fall.reason,
@@ -161,6 +167,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &pcgen_e
         out.push_str("<details><summary>Smite Evil</summary><p>Declare before the melee attack. A miss or a non-evil target still spends one daily use when the attack is resolved.</p>");
         for target in d
             .class_play
+            .scene
             .actors
             .keys()
             .filter(|id| id.as_str() != "self")
@@ -176,6 +183,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &pcgen_e
                 "Target is evil (GM fact)",
                 "evil",
                 d.class_play
+                    .scene
                     .actor_evil
                     .get(target)
                     .copied()
@@ -184,8 +192,8 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &pcgen_e
             out.push_str("<button>Declare smite</button></form>");
         }
         out.push_str("</details>");
-        if d.class_play.pending_smite_target.is_some() && e.devoted_inquisitor_available(d) {
-            for effect in &d.class_play.devoted_inquisitor_dazes {
+        if d.class_play.divine.pending_smite_target.is_some() && e.devoted_inquisitor_available(d) {
+            for effect in &d.class_play.martial_stealth.devoted_inquisitor_dazes {
                 out.push_str(&format!("<p>Devoted Inquisitor daze on {}: Will {} + {} vs DC {}, ends before own turn {}, ended {:?}; source {}.</p>",super::ui::escape(&effect.target),effect.die,effect.save_bonus,effect.dc,effect.ends_on_turn,effect.ended,super::ui::escape(&effect.source)));
             }
             begin(out, id, d.class_play.revision, "devoted_inquisitor_save");
@@ -205,12 +213,13 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &pcgen_e
     out.push_str("<details><summary>Paladin: Remove Disease</summary><p>One willing creature touched; recorded diseases are cured unless their source has an unresolved cure restriction. Magical origin alone does not prevent removal. Existing ability damage and drain remain. A successful recorded cure clears the generic diseased marker only when no disease cases remain. Parasites, source-less condition flags, unregistered spell-caused distractions and source-specific save rerolls remain unsupported here. Use the weekly resource reset only after a new week begins.</p>");
     let spent = d
         .class_play
+        .scene
         .resources
         .weekly
         .get("paladin_remove_disease")
         .copied()
         .unwrap_or(0);
-    for (index, case) in d.class_play.necromancy.diseases.iter().enumerate() {
+    for (index, case) in d.class_play.divine.necromancy.diseases.iter().enumerate() {
         begin(out, id, d.class_play.revision, "disease_cure_minimum");
         out.push_str(&format!(
             "<input type=hidden name=disease_index value=\"{index}\"><p>{}: {}</p>",
@@ -236,7 +245,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &pcgen_e
         out.push_str("<button>Record disease cure prerequisite</button></form>");
     }
     out.push_str(&format!("<p>Weekly uses: {spent}/{}</p>", level / 3 - 1));
-    for target in d.class_play.actors.keys() {
+    for target in d.class_play.scene.actors.keys() {
         begin(out, id, d.class_play.revision, "paladin_remove_disease");
         out.push_str(&format!(
             "<input type=hidden name=target value=\"{}\"><p>{}</p>",
@@ -347,30 +356,32 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &pcgen_e
         out.push_str("</details>");
         for slot in 0..4 {
             out.push_str(&format!("<label>Activation injury {}<select name=disease_injury_{slot}_id><option value=\"\">None</option>",slot+1));
-            for (index, event) in
-                d.class_play
-                    .native_damage_events
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, event)| {
-                        event.target == "self"
-                            && event.seconds == d.class_play.encounter.seconds
-                            && event.damage > 0
-                    })
+            for (index, event) in d
+                .class_play
+                .combat
+                .native_damage_events
+                .iter()
+                .enumerate()
+                .filter(|(_, event)| {
+                    event.target == "self"
+                        && event.seconds == d.class_play.scene.encounter.seconds
+                        && event.damage > 0
+                })
             {
                 out.push_str(&format!("<option value=\"damage:{index}\">Damage event {index}: {} HP; continuous {}</option>",event.damage,event.continuous));
             }
-            for (hit_id, _hit) in
-                d.class_play
-                    .tactics
-                    .incoming_weapon_hits
-                    .iter()
-                    .filter(|(_, hit)| {
-                        hit.target == "self"
-                            && !hit.cancelled
-                            && hit.resolved_at == Some(d.class_play.encounter.seconds)
-                            && hit.resolved_damage.is_some_and(|damage| damage > 0)
-                    })
+            for (hit_id, _hit) in d
+                .class_play
+                .combat
+                .tactics
+                .incoming_weapon_hits
+                .iter()
+                .filter(|(_, hit)| {
+                    hit.target == "self"
+                        && !hit.cancelled
+                        && hit.resolved_at == Some(d.class_play.scene.encounter.seconds)
+                        && hit.resolved_damage.is_some_and(|damage| damage > 0)
+                })
             {
                 out.push_str(&format!(
                     "<option value=\"{}\">Resolved weapon hit {}</option>",
@@ -401,6 +412,7 @@ pub(super) fn smite(
     let mut updated = d.clone();
     updated
         .class_play
+        .scene
         .actor_evil
         .insert(target.into(), f.contains_key("evil"));
     e.declare_smite_evil(&updated, target)

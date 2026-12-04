@@ -15,11 +15,11 @@ fn render_cleric_war_weapon(out: &mut String, id: &str, d: &CharacterDraft) {
     if d.domains
         .iter()
         .any(|domain| domain.eq_ignore_ascii_case("War"))
-        || d.class_play.cleric_war_weapon.is_some()
-        || !d.class_play.cleric_war_history.is_empty()
+        || d.class_play.divine.cleric_war_weapon.is_some()
+        || !d.class_play.divine.cleric_war_history.is_empty()
     {
         out.push_str("<details><summary>Cleric War-domain favored weapon</summary>");
-        if let Some(record) = &d.class_play.cleric_war_weapon {
+        if let Some(record) = &d.class_play.divine.cleric_war_weapon {
             out.push_str(&format!("<p>Recorded deity {}, weapon {}. Source: {}. Requires current faith, War domain and the same deity.</p>",escape(&record.deity),escape(&record.weapon),escape(&record.source)));
         } else {
             begin(out, id, d.class_play.revision, "cleric_war_weapon");
@@ -38,7 +38,7 @@ fn render_cleric_war_weapon(out: &mut String, id: &str, d: &CharacterDraft) {
             );
             out.push_str("<button>Bind catalog deity's favored-weapon grants</button></form>");
         }
-        if d.class_play.cleric_war_weapon.is_some() {
+        if d.class_play.divine.cleric_war_weapon.is_some() {
             begin(out, id, d.class_play.revision, "cleric_war_retire");
             out.push_str("<label>Actual source-ending cause<select name=retirement_reason><option value=deity_change>Deity changed</option><option value=domain_loss>War domain lost</option><option value=source_ended>Other actual source ended</option></select></label>");
             input(
@@ -58,7 +58,7 @@ fn render_cleric_war_weapon(out: &mut String, id: &str, d: &CharacterDraft) {
                 "<button>Archive inactive source without granting another weapon</button></form>",
             );
         }
-        for event in &d.class_play.cleric_war_history {
+        for event in &d.class_play.divine.cleric_war_history {
             out.push_str(&format!(
                 "<p>Retired {} ({}) at {}: {}. Source: {}</p>",
                 escape(&event.grant.weapon),
@@ -95,7 +95,7 @@ fn render_cleric_faith(out: &mut String, id: &str, d: &CharacterDraft) {
         false,
     );
     out.push_str("<button>Record faith transition without resource recovery</button></form>");
-    for event in &d.class_play.cleric_faith_events {
+    for event in &d.class_play.divine.cleric_faith_events {
         out.push_str(&format!(
             "<p>At {}: restored {}. Source: {}</p>",
             event.seconds,
@@ -108,7 +108,7 @@ fn render_cleric_faith(out: &mut String, id: &str, d: &CharacterDraft) {
 
 fn render_cleric_spontaneous_domain(out: &mut String, id: &str, d: &CharacterDraft) {
     out.push_str("<details><summary>Spontaneous Domain Casting — PHB II p.37</summary><p>Ordinary-preparation conversion is available in the Cleric casting form. One additional domain copy can be prepared through the spellcasting page; cure/inflict alternatives require original polarity. Additional payment/delivery combinations remain unfinished.</p>");
-    if let Some(choice) = &d.class_play.spontaneous_domain_casting {
+    if let Some(choice) = &d.class_play.divine.spontaneous_domain_casting {
         out.push_str(&format!(
             "<p>Permanent selected domain: {}. Source: {}</p>",
             escape(&choice.domain),
@@ -139,7 +139,7 @@ fn render_cleric_spontaneous_domain(out: &mut String, id: &str, d: &CharacterDra
         );
         out.push_str("<button>Record permanent replacement choice</button></form>");
     }
-    if d.class_play.spontaneous_domain_casting.is_some() {
+    if d.class_play.divine.spontaneous_domain_casting.is_some() {
         begin(out, id, d.class_play.revision, "spontaneous_domain_replace");
         input(
             out,
@@ -164,7 +164,7 @@ fn render_cleric_spontaneous_domain(out: &mut String, id: &str, d: &CharacterDra
         );
         out.push_str("<button>Record exception after domain-access loss</button></form>");
     }
-    for event in &d.class_play.spontaneous_domain_changes {
+    for event in &d.class_play.divine.spontaneous_domain_changes {
         out.push_str(&format!(
             "<p>Domain change at {}: {} to {}, cause {}. Source: {}</p>",
             event.seconds,
@@ -261,7 +261,7 @@ fn render_cleric_spontaneous_domain(out: &mut String, id: &str, d: &CharacterDra
         false,
     );
     out.push_str("<button>Classify existing expenditure without refund</button></form>");
-    for record in d.class_play.cleric_preparation_kinds.values() {
+    for record in d.class_play.divine.cleric_preparation_kinds.values() {
         out.push_str(&format!(
             "<p>{}: {} ordinary, {} domain, {} total. Source: {}</p>",
             escape(&record.spell),
@@ -281,9 +281,11 @@ pub(super) fn render_favored_soul(out: &mut String, id: &str, d: &CharacterDraft
 }
 
 fn render_favored_soul_deitys_favor(out: &mut String, id: &str, d: &CharacterDraft) {
-    if d.level_in_class("Favored Soul") >= 3 || d.class_play.favored_soul_deitys_favor.is_some() {
+    if d.level_in_class("Favored Soul") >= 3
+        || d.class_play.divine.favored_soul_deitys_favor.is_some()
+    {
         out.push_str("<details><summary>Favored Soul Deity's Favor replacement</summary><p>PHB II p.43: replaces deity weapon focus and specialization; favored-weapon proficiency remains. The benefit operation uses actual initial spell outcomes and records one recipient selection per casting. Unresolved temporary HP overlap requires a separate source-bound decision.</p>");
-        if let Some(source) = &d.class_play.favored_soul_deitys_favor {
+        if let Some(source) = &d.class_play.divine.favored_soul_deitys_favor {
             out.push_str(&format!("<p>Selected. Source: {}</p>", escape(source)));
             begin(out, id, d.class_play.revision, "deitys_favor_apply");
             input(out, "Actual Favored Soul casting ID", "casting", "", "text");
@@ -306,7 +308,7 @@ fn render_favored_soul_deitys_favor(out: &mut String, id: &str, d: &CharacterDra
             out.push_str(
                 "<button>Apply Deity's Favor to resolved spell recipients</button></form>",
             );
-            for (casting, record) in &d.class_play.deity_favor_uses {
+            for (casting, record) in &d.class_play.divine.deity_favor_uses {
                 if let Some(ruling) = &record.equal_duration_ruling {
                     out.push_str(&format!(
                         "<p>Equal-value duration ruling: {}. Source: {}</p>",
@@ -342,8 +344,12 @@ fn render_favored_soul_weapon_feats(
     let deity_weapon_levels = engine.favored_soul_deity_weapon_levels();
     let min_deity_weapon_level = deity_weapon_levels.first().copied();
     if min_deity_weapon_level.is_some_and(|min| d.level_in_class("Favored Soul") >= min)
-        || !d.class_play.favored_soul_weapon_feats.is_empty()
-        || !d.class_play.favored_soul_alternative_feats.is_empty()
+        || !d.class_play.divine.favored_soul_weapon_feats.is_empty()
+        || !d
+            .class_play
+            .divine
+            .favored_soul_alternative_feats
+            .is_empty()
     {
         let levels_and = pcgen_engine::bonus_feats::format_level_list(&deity_weapon_levels, "and");
         let levels_or = pcgen_engine::bonus_feats::format_level_list(&deity_weapon_levels, "or");
@@ -351,7 +357,7 @@ fn render_favored_soul_weapon_feats(
             .map(|level| level.to_string())
             .unwrap_or_default();
         out.push_str(&format!("<details><summary>Favored Soul deity weapon feats</summary><p>Class levels {levels_and} grant Weapon Focus and Weapon Specialization for the actual deity favored weapon. Already possessing the matching feat permits the conditional alternative branch below. It supports the current acquisition frame, untargeted feats and Skill Focus with a catalog skill. Repeated native Skill Focus can select different skills. Mixed-source targeted acquisitions, other targets and historical alternatives remain incomplete.</p>"));
-        for (level, record) in &d.class_play.favored_soul_weapon_feats {
+        for (level, record) in &d.class_play.divine.favored_soul_weapon_feats {
             out.push_str(&format!(
                 "<p>Class level {level}: {} ({}). Source: {}</p>",
                 escape(&record.feat_name),
@@ -381,7 +387,7 @@ fn render_favored_soul_weapon_feats(
             false,
         );
         out.push_str("<button>Acquire original deity weapon feat</button></form>");
-        for (level, record) in &d.class_play.favored_soul_alternative_feats {
+        for (level, record) in &d.class_play.divine.favored_soul_alternative_feats {
             out.push_str(&format!(
                 "<p>Class level {level} alternative: {}, instead of {} ({}). Source: {}</p>",
                 escape(&format!(
@@ -432,9 +438,11 @@ fn render_favored_soul_weapon_feats(
 }
 
 fn render_favored_soul_wings_dr_resist(out: &mut String, id: &str, d: &CharacterDraft) {
-    if d.level_in_class("Favored Soul") >= 17 || d.class_play.favored_soul_wing_choice.is_some() {
+    if d.level_in_class("Favored Soul") >= 17
+        || d.class_play.divine.favored_soul_wing_choice.is_some()
+    {
         out.push_str("<details><summary>Favored Soul permanent wings</summary><p>Actual class level 17 grants extraordinary flight 60 feet with good maneuverability, while carrying no more than a light load. Record current carried load. Good alignment gives feathered wings; evil gives batlike wings. A character neither good nor evil chooses appearance. No timed activation or supernatural suppression applies.</p>");
-        if let Some(choice) = &d.class_play.favored_soul_wing_choice {
+        if let Some(choice) = &d.class_play.divine.favored_soul_wing_choice {
             out.push_str(&format!(
                 "<p>Recorded neutral appearance: {}. Source: {}</p>",
                 escape(&choice.appearance),
@@ -448,9 +456,11 @@ fn render_favored_soul_wings_dr_resist(out: &mut String, id: &str, d: &Character
         }
         out.push_str("</details>");
     }
-    if d.level_in_class("Favored Soul") >= 20 || d.class_play.favored_soul_dr_choice.is_some() {
+    if d.level_in_class("Favored Soul") >= 20
+        || d.class_play.divine.favored_soul_dr_choice.is_some()
+    {
         out.push_str("<details><summary>Favored Soul capstone damage reduction</summary><p>Actual class level 20: lawful alignment gives 10/silver; chaotic gives 10/cold iron. A character neither lawful nor chaotic chooses one. Supernatural suppression removes this DR, not extraordinary energy resistance.</p>");
-        if let Some(choice) = &d.class_play.favored_soul_dr_choice {
+        if let Some(choice) = &d.class_play.divine.favored_soul_dr_choice {
             out.push_str(&format!(
                 "<p>Recorded neutral-axis choice: {}. Source: {}</p>",
                 escape(&choice.bypass),
@@ -467,7 +477,7 @@ fn render_favored_soul_wings_dr_resist(out: &mut String, id: &str, d: &Character
             out,
             "Supernatural DR is actually suppressed",
             "suppressed",
-            d.class_play.favored_soul_suppression.is_some(),
+            d.class_play.divine.favored_soul_suppression.is_some(),
         );
         input(
             out,
@@ -478,9 +488,11 @@ fn render_favored_soul_wings_dr_resist(out: &mut String, id: &str, d: &Character
         );
         out.push_str("<button>Record current supernatural suppression</button></form></details>");
     }
-    if d.level_in_class("Favored Soul") >= 5 || !d.class_play.favored_soul_resistances.is_empty() {
+    if d.level_in_class("Favored Soul") >= 5
+        || !d.class_play.divine.favored_soul_resistances.is_empty()
+    {
         out.push_str("<details><summary>Favored Soul energy resistance choices</summary><p>Select a different energy at actual class levels 5, 10 and 15. Each selected type has resistance 10, combined by maximum with other resistance sources. This extraordinary benefit is not a spell-like activation.</p>");
-        for (at, choice) in &d.class_play.favored_soul_resistances {
+        for (at, choice) in &d.class_play.divine.favored_soul_resistances {
             out.push_str(&format!(
                 "<p>Class level {at}: {:?}, {}. Source: {}</p>",
                 choice.energy,

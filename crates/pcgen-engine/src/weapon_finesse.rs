@@ -32,13 +32,19 @@ pub(crate) fn attack_delta(
 ) -> Result<i32, String> {
     let choice = match d
         .class_play
+        .combat
         .tactics
         .weapon_finesse_sequences
         .get(&weapon.id)
         .and_then(|sequence| sequence.first())
     {
         Some(choice) => choice.as_ref(),
-        None => d.class_play.tactics.next_weapon_finesse.get(&weapon.id),
+        None => d
+            .class_play
+            .combat
+            .tactics
+            .next_weapon_finesse
+            .get(&weapon.id),
     };
     let Some(choice) = choice else {
         return Ok(0);
@@ -59,7 +65,12 @@ pub(crate) fn close_sequence(
     equipment: &str,
     facts: &mut Vec<String>,
 ) {
-    if let Some(sequence) = state.tactics.weapon_finesse_sequences.remove(equipment) {
+    if let Some(sequence) = state
+        .combat
+        .tactics
+        .weapon_finesse_sequences
+        .remove(equipment)
+    {
         if !sequence.is_empty() {
             facts.push(format!("Weapon {equipment}: {} unused ordered ability choices cleared at the end of the attack routine; omitted attacks were not granted or rolled.",sequence.len()));
         }
@@ -90,11 +101,12 @@ impl Engine {
         )?;
         let choice = result
             .state
+            .combat
             .tactics
             .next_weapon_finesse
             .remove(equipment)
             .ok_or("Validated finesse choice disappeared")?;
-        result.state.tactics.weapon_finesse_sequences.insert(
+        result.state.combat.tactics.weapon_finesse_sequences.insert(
             equipment.into(),
             modes
                 .iter()
@@ -114,9 +126,13 @@ impl Engine {
         actual_context: bool,
     ) -> Result<crate::class_play::PlayResult, String> {
         let mut state = d.class_play.clone();
-        state.tactics.weapon_finesse_sequences.remove(equipment);
+        state
+            .combat
+            .tactics
+            .weapon_finesse_sequences
+            .remove(equipment);
         if !use_finesse {
-            state.tactics.next_weapon_finesse.remove(equipment);
+            state.combat.tactics.next_weapon_finesse.remove(equipment);
             return crate::feature_resolution::finish(state,true,vec![format!("Pending Weapon Finesse cleared for {equipment}; ordinary Strength remains in use.")]);
         }
         if !actual_context
@@ -141,7 +157,7 @@ impl Engine {
         {
             return Err("Require active Weapon Finesse and an available eligible light weapon, unarmed strike, rapier, whip or spiked chain".into());
         }
-        state.tactics.next_weapon_finesse.insert(
+        state.combat.tactics.next_weapon_finesse.insert(
             equipment.into(),
             pcgen_core::tactics::WeaponFinesseChoice {
                 shield_check_penalty,

@@ -20,12 +20,14 @@ pub(crate) fn native_sneak_dice(d: &CharacterDraft) -> u32 {
 }
 pub(crate) fn extra_sneak_dice(state: &ClassPlay) -> u32 {
     state
+        .psionics
         .lurk_extra_sneak
         .as_ref()
         .filter(|augment| {
-            augment.expires > state.encounter.seconds
+            augment.expires > state.scene.encounter.seconds
                 && augment.activated_turn.is_none_or(|turn| {
                     state
+                        .combat
                         .tactics
                         .reactive_actions
                         .as_ref()
@@ -46,7 +48,7 @@ fn lurk_sneak_dice(d: &CharacterDraft) -> u32 {
 pub(crate) fn lurk_learning_errors(d: &CharacterDraft) -> Vec<String> {
     let mut errors = Vec::new();
     let mut names = std::collections::BTreeSet::new();
-    for (slot, record) in &d.class_play.lurk_powers {
+    for (slot, record) in &d.class_play.psionics.lurk_powers {
         let frame = d.advancement.iter().find(|frame| {
             frame
                 .lanes
@@ -96,35 +98,46 @@ pub(crate) fn require_supported_lurk_delivery(d: &CharacterDraft) -> Result<(), 
     Ok(())
 }
 pub(crate) fn solid_strike_active(state: &ClassPlay) -> bool {
-    state.lurk_solid_strike.as_ref().is_some_and(|augment| {
-        augment.expires > state.encounter.seconds
-            && augment.activated_turn.is_none_or(|turn| {
-                state
-                    .tactics
-                    .reactive_actions
-                    .as_ref()
-                    .is_some_and(|ledger| ledger.turn == turn)
-            })
-    })
+    state
+        .psionics
+        .lurk_solid_strike
+        .as_ref()
+        .is_some_and(|augment| {
+            augment.expires > state.scene.encounter.seconds
+                && augment.activated_turn.is_none_or(|turn| {
+                    state
+                        .combat
+                        .tactics
+                        .reactive_actions
+                        .as_ref()
+                        .is_some_and(|ledger| ledger.turn == turn)
+                })
+        })
 }
 pub(crate) fn mental_assault_active(state: &ClassPlay) -> bool {
-    state.lurk_mental_assault.as_ref().is_some_and(|augment| {
-        augment.expires > state.encounter.seconds
-            && augment.activated_turn.is_none_or(|turn| {
-                state
-                    .tactics
-                    .reactive_actions
-                    .as_ref()
-                    .is_some_and(|ledger| ledger.turn == turn)
-            })
-    })
+    state
+        .psionics
+        .lurk_mental_assault
+        .as_ref()
+        .is_some_and(|augment| {
+            augment.expires > state.scene.encounter.seconds
+                && augment.activated_turn.is_none_or(|turn| {
+                    state
+                        .combat
+                        .tactics
+                        .reactive_actions
+                        .as_ref()
+                        .is_some_and(|ledger| ledger.turn == turn)
+                })
+        })
 }
 pub(crate) fn require_synaptic_access(state: &ClassPlay, target: &str) -> Result<(), String> {
-    if state.synaptic_blocks.iter().any(|effect| {
+    if state.psionics.synaptic_blocks.iter().any(|effect| {
         effect.target == target
             && effect.active(
-                state.encounter.seconds,
+                state.scene.encounter.seconds,
                 state
+                    .combat
                     .tactics
                     .reactive_actions
                     .as_ref()
@@ -136,10 +149,11 @@ pub(crate) fn require_synaptic_access(state: &ClassPlay, target: &str) -> Result
     Ok(())
 }
 pub(crate) fn lurk_synaptic_active(state: &ClassPlay) -> bool {
-    state.lurk_synaptic.as_ref().is_some_and(|a| {
-        a.expires > state.encounter.seconds
+    state.psionics.lurk_synaptic.as_ref().is_some_and(|a| {
+        a.expires > state.scene.encounter.seconds
             && a.activated_turn.is_none_or(|turn| {
                 state
+                    .combat
                     .tactics
                     .reactive_actions
                     .as_ref()
@@ -148,10 +162,11 @@ pub(crate) fn lurk_synaptic_active(state: &ClassPlay) -> bool {
     })
 }
 pub(crate) fn lurk_stunning_active(state: &ClassPlay) -> bool {
-    state.lurk_stunning.as_ref().is_some_and(|a| {
-        a.expires > state.encounter.seconds
+    state.psionics.lurk_stunning.as_ref().is_some_and(|a| {
+        a.expires > state.scene.encounter.seconds
             && a.activated_turn.is_none_or(|turn| {
                 state
+                    .combat
                     .tactics
                     .reactive_actions
                     .as_ref()
@@ -160,10 +175,11 @@ pub(crate) fn lurk_stunning_active(state: &ClassPlay) -> bool {
     })
 }
 pub(crate) fn lurk_unfocusing_active(state: &ClassPlay) -> bool {
-    state.lurk_unfocusing.as_ref().is_some_and(|a| {
-        a.expires > state.encounter.seconds
+    state.psionics.lurk_unfocusing.as_ref().is_some_and(|a| {
+        a.expires > state.scene.encounter.seconds
             && a.activated_turn.is_none_or(|turn| {
                 state
+                    .combat
                     .tactics
                     .reactive_actions
                     .as_ref()
@@ -172,10 +188,11 @@ pub(crate) fn lurk_unfocusing_active(state: &ClassPlay) -> bool {
     })
 }
 pub(crate) fn lurk_planar_active(state: &ClassPlay) -> bool {
-    state.lurk_planar_attack.as_ref().is_some_and(|a| {
-        a.expires > state.encounter.seconds
+    state.psionics.lurk_planar_attack.as_ref().is_some_and(|a| {
+        a.expires > state.scene.encounter.seconds
             && a.activated_turn.is_none_or(|turn| {
                 state
+                    .combat
                     .tactics
                     .reactive_actions
                     .as_ref()
@@ -184,32 +201,43 @@ pub(crate) fn lurk_planar_active(state: &ClassPlay) -> bool {
     })
 }
 pub(crate) fn lurk_deceptive_active(state: &ClassPlay) -> bool {
-    state.lurk_deceptive_strike.as_ref().is_some_and(|a| {
-        a.expires > state.encounter.seconds
-            && a.activated_turn.is_none_or(|turn| {
-                state
-                    .tactics
-                    .reactive_actions
-                    .as_ref()
-                    .is_some_and(|ledger| ledger.turn == turn)
-            })
-    })
+    state
+        .psionics
+        .lurk_deceptive_strike
+        .as_ref()
+        .is_some_and(|a| {
+            a.expires > state.scene.encounter.seconds
+                && a.activated_turn.is_none_or(|turn| {
+                    state
+                        .combat
+                        .tactics
+                        .reactive_actions
+                        .as_ref()
+                        .is_some_and(|ledger| ledger.turn == turn)
+                })
+        })
 }
 pub(crate) fn lurk_deceptive_denies(d: &CharacterDraft, target: &str) -> Result<bool, String> {
     if !lurk_deceptive_active(&d.class_play) {
         return Ok(false);
     }
-    let defense = d.class_play.lurk_deceptive_defenses.get(target).ok_or(
+    let defense = d
+        .class_play
+        .psionics
+        .lurk_deceptive_defenses
+        .get(target)
+        .ok_or(
         "Record current target AC, dodge and effective Rogue-level evidence for Deceptive Strike",
     )?;
     let normal = d
         .class_play
+        .combat
         .tactics
         .actors
         .get(target)
         .ok_or("Register target normal AC")?
         .armor_class;
-    if defense.seconds != d.class_play.encounter.seconds
+    if defense.seconds != d.class_play.scene.encounter.seconds
         || defense.normal_ac != normal
         || defense.source.trim().is_empty()
     {
@@ -234,7 +262,7 @@ pub(crate) fn lurk_deceptive_ac_delta(
     {
         return Ok(0);
     }
-    let defense = &d.class_play.lurk_deceptive_defenses[target];
+    let defense = &d.class_play.psionics.lurk_deceptive_defenses[target];
     let dex = (crate::necromancy::score(&d.class_play, target, "DEX")? - 10)
         .div_euclid(2)
         .max(0);
@@ -242,12 +270,14 @@ pub(crate) fn lurk_deceptive_ac_delta(
 }
 pub(crate) fn lurk_ignore_concealment_active(state: &ClassPlay) -> bool {
     state
+        .psionics
         .lurk_ignore_concealment
         .as_ref()
         .is_some_and(|augment| {
-            augment.expires > state.encounter.seconds
+            augment.expires > state.scene.encounter.seconds
                 && augment.activated_turn.is_none_or(|turn| {
                     state
+                        .combat
                         .tactics
                         .reactive_actions
                         .as_ref()
@@ -256,52 +286,72 @@ pub(crate) fn lurk_ignore_concealment_active(state: &ClassPlay) -> bool {
         })
 }
 pub(crate) fn lurk_ghost_touch_active(state: &ClassPlay) -> bool {
-    state.lurk_ghost_touch.as_ref().is_some_and(|augment| {
-        augment.expires > state.encounter.seconds
-            && augment.activated_turn.is_none_or(|turn| {
-                state
-                    .tactics
-                    .reactive_actions
-                    .as_ref()
-                    .is_some_and(|ledger| ledger.turn == turn)
-            })
-    })
+    state
+        .psionics
+        .lurk_ghost_touch
+        .as_ref()
+        .is_some_and(|augment| {
+            augment.expires > state.scene.encounter.seconds
+                && augment.activated_turn.is_none_or(|turn| {
+                    state
+                        .combat
+                        .tactics
+                        .reactive_actions
+                        .as_ref()
+                        .is_some_and(|ledger| ledger.turn == turn)
+                })
+        })
 }
 pub(crate) fn lurk_aligned_attack_active(state: &ClassPlay) -> bool {
-    state.lurk_aligned_attack.as_ref().is_some_and(|augment| {
-        augment.expires > state.encounter.seconds
-            && augment.activated_turn.is_none_or(|turn| {
-                state
-                    .tactics
-                    .reactive_actions
-                    .as_ref()
-                    .is_some_and(|ledger| ledger.turn == turn)
-            })
-    })
+    state
+        .psionics
+        .lurk_aligned_attack
+        .as_ref()
+        .is_some_and(|augment| {
+            augment.expires > state.scene.encounter.seconds
+                && augment.activated_turn.is_none_or(|turn| {
+                    state
+                        .combat
+                        .tactics
+                        .reactive_actions
+                        .as_ref()
+                        .is_some_and(|ledger| ledger.turn == turn)
+                })
+        })
 }
 pub(crate) fn lurk_sneak_constructs_active(state: &ClassPlay) -> bool {
-    state.lurk_sneak_constructs.as_ref().is_some_and(|augment| {
-        augment.expires > state.encounter.seconds
-            && augment.activated_turn.is_none_or(|turn| {
-                state
-                    .tactics
-                    .reactive_actions
-                    .as_ref()
-                    .is_some_and(|ledger| ledger.turn == turn)
-            })
-    })
+    state
+        .psionics
+        .lurk_sneak_constructs
+        .as_ref()
+        .is_some_and(|augment| {
+            augment.expires > state.scene.encounter.seconds
+                && augment.activated_turn.is_none_or(|turn| {
+                    state
+                        .combat
+                        .tactics
+                        .reactive_actions
+                        .as_ref()
+                        .is_some_and(|ledger| ledger.turn == turn)
+                })
+        })
 }
 pub(crate) fn lurk_sneak_undead_active(state: &ClassPlay) -> bool {
-    state.lurk_sneak_undead.as_ref().is_some_and(|augment| {
-        augment.expires > state.encounter.seconds
-            && augment.activated_turn.is_none_or(|turn| {
-                state
-                    .tactics
-                    .reactive_actions
-                    .as_ref()
-                    .is_some_and(|ledger| ledger.turn == turn)
-            })
-    })
+    state
+        .psionics
+        .lurk_sneak_undead
+        .as_ref()
+        .is_some_and(|augment| {
+            augment.expires > state.scene.encounter.seconds
+                && augment.activated_turn.is_none_or(|turn| {
+                    state
+                        .combat
+                        .tactics
+                        .reactive_actions
+                        .as_ref()
+                        .is_some_and(|ledger| ledger.turn == turn)
+                })
+        })
 }
 pub(crate) fn sneak_damage(d: &CharacterDraft, r: &RogueSneakAttack) -> Result<i64, String> {
     sneak_damage_for_delivery(d, r, false)
@@ -312,9 +362,15 @@ pub(crate) fn sneak_damage_for_delivery(
     ranged: bool,
 ) -> Result<i64, String> {
     if ranged {
-        let origin = d.class_play.actors.get("self").ok_or("Register self")?;
+        let origin = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let target = d
             .class_play
+            .scene
             .actors
             .get(&r.target)
             .ok_or("Register precision target")?;
@@ -344,6 +400,7 @@ pub(crate) fn sneak_damage_for_delivery(
     }
     let target = d
         .class_play
+        .scene
         .actors
         .get(&r.target)
         .ok_or("Register the Sneak Attack target")?;
@@ -375,6 +432,7 @@ pub(crate) fn sneak_damage_for_delivery(
         && !target.dead;
     let immune = if undead_exception || construct_exception {
         d.class_play
+            .combat
             .combat_state
             .immunities
             .get(&r.target)
@@ -390,6 +448,7 @@ pub(crate) fn sneak_damage_for_delivery(
     let blindsight = crate::scout::attack_blindsight(d, &r.target);
     let phantom_flank = !ranged
         && d.class_play
+            .combat
             .tactics
             .next_melee_flank
             .as_ref()
@@ -433,18 +492,24 @@ impl Engine {
                     .into(),
             );
         }
-        let actor = d.class_play.actors.get(target).ok_or("Register target")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get(target)
+            .ok_or("Register target")?;
         if actor.dead || actor.body == pcgen_core::class_play::TargetBody::Object {
             return Err("Synaptic Disconnect targets a surviving creature".into());
         }
         let mut state = d.class_play.clone();
         state
+            .psionics
             .lurk_synaptic
             .as_mut()
             .ok_or("No pending Synaptic Disconnect")?
             .save = Some(pcgen_core::class_play::LurkUnfocusingSave {
             target: target.into(),
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             die,
             source: source.trim().into(),
         });
@@ -460,6 +525,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .psionics
             .lurk_synaptic
             .take()
             .ok_or("No pending Synaptic Disconnect")?;
@@ -483,18 +549,24 @@ impl Engine {
                     .into(),
             );
         }
-        let actor = d.class_play.actors.get(target).ok_or("Register target")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get(target)
+            .ok_or("Register target")?;
         if actor.dead || actor.body == pcgen_core::class_play::TargetBody::Object {
             return Err("Stunning Attack targets a surviving creature".into());
         }
         let mut state = d.class_play.clone();
         state
+            .psionics
             .lurk_stunning
             .as_mut()
             .ok_or("No pending Stunning Attack")?
             .save = Some(pcgen_core::class_play::LurkStunningSave {
             target: target.into(),
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             die,
             source: source.trim().into(),
         });
@@ -510,6 +582,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .psionics
             .lurk_stunning
             .take()
             .ok_or("No pending Stunning Attack")?;
@@ -537,7 +610,12 @@ impl Engine {
         {
             return Err("Activate Unfocusing Strike and record an actual target Will d20 and current focus evidence source".into());
         }
-        let actor = d.class_play.actors.get(target).ok_or("Register target")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get(target)
+            .ok_or("Register target")?;
         if actor.dead || actor.body == pcgen_core::class_play::TargetBody::Object {
             return Err("Unfocusing Strike targets a surviving creature".into());
         }
@@ -547,8 +625,8 @@ impl Engine {
         let mut state = d.class_play.clone();
         crate::psionic_focus::refresh(&mut state);
         if target != "self" {
-            let record=state.external_psionic_focus.get(target).ok_or("Reconcile the actual external target PP reserve and focus before preparing Unfocusing Strike")?;
-            if record.seconds != state.encounter.seconds
+            let record=state.psionics.external_psionic_focus.get(target).ok_or("Reconcile the actual external target PP reserve and focus before preparing Unfocusing Strike")?;
+            if record.seconds != state.scene.encounter.seconds
                 || record.focused != focused
                 || record.available.is_none()
                 || focused && record.available == Some(0)
@@ -557,12 +635,13 @@ impl Engine {
             }
         }
         state
+            .psionics
             .lurk_unfocusing
             .as_mut()
             .ok_or("No pending Unfocusing Strike")?
             .save = Some(pcgen_core::class_play::LurkUnfocusingSave {
             target: target.into(),
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             die,
             source: source.trim().into(),
         });
@@ -578,6 +657,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .psionics
             .lurk_unfocusing
             .take()
             .ok_or("No pending Unfocusing Strike")?;
@@ -603,6 +683,7 @@ impl Engine {
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Register the Planar Attack target")?;
@@ -617,6 +698,7 @@ impl Engine {
             );
         }
         if d.class_play
+            .scene
             .actor_evil
             .get(target)
             .is_some_and(|evil| *evil != (alignment == "evil"))
@@ -625,6 +707,7 @@ impl Engine {
         }
         let augment = d
             .class_play
+            .psionics
             .lurk_planar_attack
             .as_ref()
             .ok_or("Planar Attack unavailable")?;
@@ -640,12 +723,13 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .psionics
             .lurk_planar_attack
             .as_mut()
             .ok_or("Planar Attack unavailable")?
             .roll = Some(pcgen_core::class_play::LurkPlanarRoll {
             target: target.into(),
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             alignment: alignment.into(),
             dice,
             source: source.trim().into(),
@@ -658,6 +742,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .psionics
             .lurk_planar_attack
             .take()
             .ok_or("No pending Planar Attack")?;
@@ -673,9 +758,10 @@ impl Engine {
     pub(crate) fn lurk_ranged_delivery(&self, d: &CharacterDraft, target: &str) -> bool {
         self.lurk_feat_active(d, "Lurk Augment, Ranged")
             && d.class_play
+                .scene
                 .actors
                 .get("self")
-                .zip(d.class_play.actors.get(target))
+                .zip(d.class_play.scene.actors.get(target))
                 .is_some_and(|(origin, target)| crate::targeting::distance(origin, target) <= 30)
     }
     pub(crate) fn lurk_dire_stun(&self, d: &CharacterDraft) -> bool {
@@ -708,7 +794,7 @@ impl Engine {
         source: &str,
     ) -> Result<PlayResult, String> {
         if target == "self"
-            || !d.class_play.actors.contains_key(target)
+            || !d.class_play.scene.actors.contains_key(target)
             || !(0..=100).contains(&dodge)
             || rogue > 1000
             || (!uncanny && rogue != 0)
@@ -719,16 +805,17 @@ impl Engine {
         }
         let normal_ac = d
             .class_play
+            .combat
             .tactics
             .actors
             .get(target)
             .ok_or("Register target normal AC")?
             .armor_class;
         let mut state = d.class_play.clone();
-        state.lurk_deceptive_defenses.insert(
+        state.psionics.lurk_deceptive_defenses.insert(
             target.into(),
             pcgen_core::class_play::LurkDeceptiveDefense {
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 normal_ac,
                 included_dodge: dodge,
                 uncanny_dodge: uncanny,
@@ -748,6 +835,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .psionics
             .lurk_deceptive_strike
             .take()
             .ok_or("No pending Deceptive Strike")?;
@@ -769,6 +857,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .psionics
             .lurk_ignore_concealment
             .take()
             .ok_or("No pending Ignore Concealment")?;
@@ -792,12 +881,14 @@ impl Engine {
         let mut state = d.class_play.clone();
         let name = if constructs {
             state
+                .psionics
                 .lurk_sneak_constructs
                 .take()
                 .ok_or("No pending Sneak Attack Constructs")?;
             "Sneak Attack Constructs"
         } else {
             state
+                .psionics
                 .lurk_sneak_undead
                 .take()
                 .ok_or("No pending Sneak Attack Undead")?;
@@ -815,6 +906,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         let augment = state
+            .psionics
             .lurk_extra_sneak
             .take()
             .ok_or("No pending Additional Sneak Attack")?;
@@ -830,6 +922,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         let augment = state
+            .psionics
             .lurk_aligned_attack
             .take()
             .ok_or("No pending Aligned Attack")?;
@@ -985,17 +1078,19 @@ impl Engine {
         }
         let mut state = self.pay_lurk_augment(d, points, minimum, count, source)?;
         let expires = state
+            .scene
             .encounter
             .seconds
             .checked_add(6)
             .ok_or("Augment expiry overflow")?;
         let activated_turn = state
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
             .map(|turn| turn.turn);
         if let Some(spent) = selection.stygian_points {
-            state.lurk_stygian = Some(pcgen_core::class_play::LurkStygian {
+            state.psionics.lurk_stygian = Some(pcgen_core::class_play::LurkStygian {
                 activated_turn: activated_turn
                     .ok_or("Stygian Weapon requires actual turn tracking")?,
                 expires,
@@ -1005,7 +1100,7 @@ impl Engine {
             });
         }
         if let Some(greater) = selection.power_drain {
-            state.lurk_power_drain = Some(pcgen_core::class_play::LurkPowerDrain {
+            state.psionics.lurk_power_drain = Some(pcgen_core::class_play::LurkPowerDrain {
                 activated_turn: activated_turn
                     .ok_or("Power Drain requires actual turn tracking")?,
                 expires,
@@ -1014,7 +1109,7 @@ impl Engine {
             });
         }
         if let Some(spent) = selection.synaptic_points {
-            state.lurk_synaptic = Some(pcgen_core::class_play::LurkSynaptic {
+            state.psionics.lurk_synaptic = Some(pcgen_core::class_play::LurkSynaptic {
                 activated_turn,
                 expires,
                 power_points: spent,
@@ -1023,7 +1118,7 @@ impl Engine {
             });
         }
         if let Some(spent) = selection.stunning_points {
-            state.lurk_stunning = Some(pcgen_core::class_play::LurkStunning {
+            state.psionics.lurk_stunning = Some(pcgen_core::class_play::LurkStunning {
                 activated_turn,
                 expires,
                 power_points: spent,
@@ -1032,7 +1127,7 @@ impl Engine {
             });
         }
         if let Some(spent) = selection.unfocusing_points {
-            state.lurk_unfocusing = Some(pcgen_core::class_play::LurkUnfocusing {
+            state.psionics.lurk_unfocusing = Some(pcgen_core::class_play::LurkUnfocusing {
                 activated_turn,
                 expires,
                 power_points: spent,
@@ -1041,7 +1136,7 @@ impl Engine {
             });
         }
         if let Some(spent) = selection.additional_sneak_points {
-            state.lurk_extra_sneak = Some(pcgen_core::class_play::LurkExtraSneak {
+            state.psionics.lurk_extra_sneak = Some(pcgen_core::class_play::LurkExtraSneak {
                 activated_turn,
                 expires,
                 power_points: spent,
@@ -1053,9 +1148,9 @@ impl Engine {
             let damage = 2i32
                 .checked_add(i32::try_from(spent).map_err(|_| "Solid Strike PP overflow")?)
                 .ok_or("Solid Strike damage overflow")?;
-            state.lurk_solid_strike = Some(pcgen_core::class_play::LurkSolidStrike {
+            state.psionics.lurk_solid_strike = Some(pcgen_core::class_play::LurkSolidStrike {
                 activated_turn,
-                started: state.encounter.seconds,
+                started: state.scene.encounter.seconds,
                 expires,
                 power_points: spent,
                 damage,
@@ -1063,7 +1158,7 @@ impl Engine {
             });
         }
         if let Some((spent, ability)) = mental {
-            state.lurk_mental_assault = Some(pcgen_core::class_play::LurkMentalAssault {
+            state.psionics.lurk_mental_assault = Some(pcgen_core::class_play::LurkMentalAssault {
                 activated_turn,
                 expires,
                 power_points: spent,
@@ -1073,7 +1168,7 @@ impl Engine {
             });
         }
         if let Some((spent, alignment)) = &selection.planar_attack {
-            state.lurk_planar_attack = Some(pcgen_core::class_play::LurkPlanarAttack {
+            state.psionics.lurk_planar_attack = Some(pcgen_core::class_play::LurkPlanarAttack {
                 activated_turn,
                 expires,
                 power_points: *spent,
@@ -1083,28 +1178,30 @@ impl Engine {
             });
         }
         if selection.deceptive_strike {
-            state.lurk_deceptive_strike = Some(pcgen_core::class_play::LurkDeceptiveStrike {
-                activated_turn,
-                expires,
-                source: source.trim().into(),
-            });
+            state.psionics.lurk_deceptive_strike =
+                Some(pcgen_core::class_play::LurkDeceptiveStrike {
+                    activated_turn,
+                    expires,
+                    source: source.trim().into(),
+                });
         }
         if selection.ignore_concealment {
-            state.lurk_ignore_concealment = Some(pcgen_core::class_play::LurkIgnoreConcealment {
-                activated_turn,
-                expires,
-                source: source.trim().into(),
-            });
+            state.psionics.lurk_ignore_concealment =
+                Some(pcgen_core::class_play::LurkIgnoreConcealment {
+                    activated_turn,
+                    expires,
+                    source: source.trim().into(),
+                });
         }
         if selection.ghost_touch {
-            state.lurk_ghost_touch = Some(pcgen_core::class_play::LurkGhostTouch {
+            state.psionics.lurk_ghost_touch = Some(pcgen_core::class_play::LurkGhostTouch {
                 activated_turn,
                 expires,
                 source: source.trim().into(),
             });
         }
         if let Some(alignment) = aligned {
-            state.lurk_aligned_attack = Some(pcgen_core::class_play::LurkAlignedAttack {
+            state.psionics.lurk_aligned_attack = Some(pcgen_core::class_play::LurkAlignedAttack {
                 activated_turn,
                 expires,
                 alignment,
@@ -1113,14 +1210,15 @@ impl Engine {
             });
         }
         if selection.sneak_attack_constructs {
-            state.lurk_sneak_constructs = Some(pcgen_core::class_play::LurkSneakConstructs {
-                activated_turn,
-                expires,
-                source: source.trim().into(),
-            });
+            state.psionics.lurk_sneak_constructs =
+                Some(pcgen_core::class_play::LurkSneakConstructs {
+                    activated_turn,
+                    expires,
+                    source: source.trim().into(),
+                });
         }
         if selection.sneak_attack_undead {
-            state.lurk_sneak_undead = Some(pcgen_core::class_play::LurkSneakUndead {
+            state.psionics.lurk_sneak_undead = Some(pcgen_core::class_play::LurkSneakUndead {
                 activated_turn,
                 expires,
                 source: source.trim().into(),
@@ -1138,6 +1236,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .psionics
             .lurk_ghost_touch
             .take()
             .ok_or("No pending Lurk Ghost Touch")?;
@@ -1150,12 +1249,14 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let mut state = self.pay_lurk_augment(d, 0, 11, 1, source)?;
         let expires = state
+            .scene
             .encounter
             .seconds
             .checked_add(6)
             .ok_or("Ghost Touch expiration overflow")?;
-        state.lurk_ghost_touch = Some(pcgen_core::class_play::LurkGhostTouch {
+        state.psionics.lurk_ghost_touch = Some(pcgen_core::class_play::LurkGhostTouch {
             activated_turn: state
+                .combat
                 .tactics
                 .reactive_actions
                 .as_ref()
@@ -1185,11 +1286,13 @@ impl Engine {
             .ok_or("Combined augment PP overflow")?;
         let mut state = self.pay_lurk_augment(d, points, 10, 2, source)?;
         let expires = state
+            .scene
             .encounter
             .seconds
             .checked_add(6)
             .ok_or("Augment expiration overflow")?;
         let activated_turn = state
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -1197,15 +1300,15 @@ impl Engine {
         let solid_damage = 2i32
             .checked_add(i32::try_from(solid_points).map_err(|_| "Solid Strike PP overflow")?)
             .ok_or("Solid Strike damage overflow")?;
-        state.lurk_solid_strike = Some(pcgen_core::class_play::LurkSolidStrike {
+        state.psionics.lurk_solid_strike = Some(pcgen_core::class_play::LurkSolidStrike {
             activated_turn,
-            started: state.encounter.seconds,
+            started: state.scene.encounter.seconds,
             expires,
             power_points: solid_points,
             damage: solid_damage,
             source: source.trim().into(),
         });
-        state.lurk_mental_assault = Some(pcgen_core::class_play::LurkMentalAssault {
+        state.psionics.lurk_mental_assault = Some(pcgen_core::class_play::LurkMentalAssault {
             activated_turn,
             expires,
             power_points: mental_points,
@@ -1225,6 +1328,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         let augment = state
+            .psionics
             .lurk_mental_assault
             .take()
             .ok_or("No pending Mental Assault")?;
@@ -1243,13 +1347,15 @@ impl Engine {
         }
         let mut state = self.pay_lurk_augment(d, points, 5, 1, source)?;
         let expires = state
+            .scene
             .encounter
             .seconds
             .checked_add(6)
             .ok_or("Mental Assault expiration overflow")?;
         let damage = 2 + points / 2;
-        state.lurk_mental_assault = Some(pcgen_core::class_play::LurkMentalAssault {
+        state.psionics.lurk_mental_assault = Some(pcgen_core::class_play::LurkMentalAssault {
             activated_turn: state
+                .combat
                 .tactics
                 .reactive_actions
                 .as_ref()
@@ -1278,7 +1384,7 @@ impl Engine {
         if slot == 0
             || slot > 20
             || slot > d.level_in_class("Lurk")
-            || d.class_play.lurk_powers.contains_key(&slot)
+            || d.class_play.psionics.lurk_powers.contains_key(&slot)
             || source.trim().is_empty()
             || source.len() > 1000
             || !(1..=1000).contains(&intelligence)
@@ -1297,6 +1403,7 @@ impl Engine {
             );
         }
         if d.class_play
+            .psionics
             .lurk_powers
             .values()
             .any(|record| record.power.eq_ignore_ascii_case(name))
@@ -1330,7 +1437,7 @@ impl Engine {
             return Err("Confirm sourced acquisition-time Intelligence for an earlier Lurk level; current higher Intelligence cannot replace it".into());
         }
         let mut state = d.class_play.clone();
-        state.lurk_powers.insert(
+        state.psionics.lurk_powers.insert(
             slot,
             pcgen_core::lurk::PowerAcquisition {
                 power: name.into(),
@@ -1348,64 +1455,97 @@ impl Engine {
         before: &CharacterDraft,
         after: &CharacterDraft,
     ) -> Result<(), String> {
-        if before.class_play.lurk_powers != after.class_play.lurk_powers {
+        if before.class_play.psionics.lurk_powers != after.class_play.psionics.lurk_powers {
             return Err("Ordinary editing cannot rewrite acquired Lurk powers; use native learning or a sourced historical correction".into());
         }
-        if before.class_play.lurk_solid_strike != after.class_play.lurk_solid_strike
-            || before.class_play.lurk_mental_assault != after.class_play.lurk_mental_assault
-            || before.class_play.lurk_stygian != after.class_play.lurk_stygian
-            || before.class_play.lurk_power_drain != after.class_play.lurk_power_drain
-            || before.class_play.divine_mind_power_costs != after.class_play.divine_mind_power_costs
-            || before.class_play.lurk_power_costs != after.class_play.lurk_power_costs
-            || before.class_play.read_magic_ward_checks != after.class_play.read_magic_ward_checks
-            || before.class_play.magical_inscriptions != after.class_play.magical_inscriptions
-            || before.class_play.read_magic_readings != after.class_play.read_magic_readings
-            || before.class_play.ghost_sound_listen_checks
-                != after.class_play.ghost_sound_listen_checks
-            || before.class_play.dark_companion != after.class_play.dark_companion
-            || before.class_play.bardic_knack_source != after.class_play.bardic_knack_source
-            || before.class_play.spontaneous_domain_casting
-                != after.class_play.spontaneous_domain_casting
-            || before.class_play.spontaneous_domain_changes
-                != after.class_play.spontaneous_domain_changes
-            || before.class_play.cleric_faith_events != after.class_play.cleric_faith_events
-            || before.class_play.cleric_war_weapon != after.class_play.cleric_war_weapon
-            || before.class_play.cleric_war_history != after.class_play.cleric_war_history
-            || before.class_play.magic_domain_scrolls != after.class_play.magic_domain_scrolls
-            || before.class_play.scroll_decipher_attempts
-                != after.class_play.scroll_decipher_attempts
-            || before.class_play.scroll_creator_readings != after.class_play.scroll_creator_readings
-            || before.class_play.barbarian_literacy != after.class_play.barbarian_literacy
-            || before.class_play.ordinary_readings != after.class_play.ordinary_readings
-            || before.class_play.cleric_polarity != after.class_play.cleric_polarity
-            || before.class_play.cleric_preparation_kinds
-                != after.class_play.cleric_preparation_kinds
-            || before.class_play.cleric_domain_slots_spent
-                != after.class_play.cleric_domain_slots_spent
-            || before.class_play.ghost_sounds != after.class_play.ghost_sounds
-            || before.class_play.dancing_lights != after.class_play.dancing_lights
-            || before.class_play.read_magic_sessions != after.class_play.read_magic_sessions
-            || before.class_play.psionic_drain_choices != after.class_play.psionic_drain_choices
-            || before.class_play.psionic_level_losses != after.class_play.psionic_level_losses
-            || before.class_play.lurk_point_payments != after.class_play.lurk_point_payments
-            || before.class_play.lurk_drained_points != after.class_play.lurk_drained_points
-            || before.class_play.lurk_synaptic != after.class_play.lurk_synaptic
-            || before.class_play.synaptic_blocks != after.class_play.synaptic_blocks
-            || before.class_play.lurk_stunning != after.class_play.lurk_stunning
-            || before.class_play.lurk_stuns != after.class_play.lurk_stuns
-            || before.class_play.lurk_unfocusing != after.class_play.lurk_unfocusing
-            || before.class_play.external_psionic_focus != after.class_play.external_psionic_focus
-            || before.class_play.lurk_planar_attack != after.class_play.lurk_planar_attack
-            || before.class_play.lurk_deceptive_strike != after.class_play.lurk_deceptive_strike
-            || before.class_play.lurk_deceptive_defenses != after.class_play.lurk_deceptive_defenses
-            || before.class_play.lurk_ignore_concealment != after.class_play.lurk_ignore_concealment
-            || before.class_play.lurk_ghost_touch != after.class_play.lurk_ghost_touch
-            || before.class_play.lurk_aligned_attack != after.class_play.lurk_aligned_attack
-            || before.class_play.lurk_sneak_constructs != after.class_play.lurk_sneak_constructs
-            || before.class_play.lurk_sneak_undead != after.class_play.lurk_sneak_undead
-            || before.class_play.lurk_extra_sneak != after.class_play.lurk_extra_sneak
-            || before.class_play.resources.daily.get("lurk_augments")
-                != after.class_play.resources.daily.get("lurk_augments")
+        if before.class_play.psionics.lurk_solid_strike
+            != after.class_play.psionics.lurk_solid_strike
+            || before.class_play.psionics.lurk_mental_assault
+                != after.class_play.psionics.lurk_mental_assault
+            || before.class_play.psionics.lurk_stygian != after.class_play.psionics.lurk_stygian
+            || before.class_play.psionics.lurk_power_drain
+                != after.class_play.psionics.lurk_power_drain
+            || before.class_play.psionics.divine_mind_power_costs
+                != after.class_play.psionics.divine_mind_power_costs
+            || before.class_play.psionics.lurk_power_costs
+                != after.class_play.psionics.lurk_power_costs
+            || before.class_play.arcane.read_magic_ward_checks
+                != after.class_play.arcane.read_magic_ward_checks
+            || before.class_play.arcane.magical_inscriptions
+                != after.class_play.arcane.magical_inscriptions
+            || before.class_play.arcane.read_magic_readings
+                != after.class_play.arcane.read_magic_readings
+            || before.class_play.arcane.ghost_sound_listen_checks
+                != after.class_play.arcane.ghost_sound_listen_checks
+            || before.class_play.companions.dark_companion
+                != after.class_play.companions.dark_companion
+            || before.class_play.bard.bardic_knack_source
+                != after.class_play.bard.bardic_knack_source
+            || before.class_play.divine.spontaneous_domain_casting
+                != after.class_play.divine.spontaneous_domain_casting
+            || before.class_play.divine.spontaneous_domain_changes
+                != after.class_play.divine.spontaneous_domain_changes
+            || before.class_play.divine.cleric_faith_events
+                != after.class_play.divine.cleric_faith_events
+            || before.class_play.divine.cleric_war_weapon
+                != after.class_play.divine.cleric_war_weapon
+            || before.class_play.divine.cleric_war_history
+                != after.class_play.divine.cleric_war_history
+            || before.class_play.arcane.magic_domain_scrolls
+                != after.class_play.arcane.magic_domain_scrolls
+            || before.class_play.arcane.scroll_decipher_attempts
+                != after.class_play.arcane.scroll_decipher_attempts
+            || before.class_play.arcane.scroll_creator_readings
+                != after.class_play.arcane.scroll_creator_readings
+            || before.class_play.scene.barbarian_literacy
+                != after.class_play.scene.barbarian_literacy
+            || before.class_play.scene.ordinary_readings != after.class_play.scene.ordinary_readings
+            || before.class_play.divine.cleric_polarity != after.class_play.divine.cleric_polarity
+            || before.class_play.divine.cleric_preparation_kinds
+                != after.class_play.divine.cleric_preparation_kinds
+            || before.class_play.divine.cleric_domain_slots_spent
+                != after.class_play.divine.cleric_domain_slots_spent
+            || before.class_play.arcane.ghost_sounds != after.class_play.arcane.ghost_sounds
+            || before.class_play.arcane.dancing_lights != after.class_play.arcane.dancing_lights
+            || before.class_play.arcane.read_magic_sessions
+                != after.class_play.arcane.read_magic_sessions
+            || before.class_play.psionics.psionic_drain_choices
+                != after.class_play.psionics.psionic_drain_choices
+            || before.class_play.psionics.psionic_level_losses
+                != after.class_play.psionics.psionic_level_losses
+            || before.class_play.psionics.lurk_point_payments
+                != after.class_play.psionics.lurk_point_payments
+            || before.class_play.psionics.lurk_drained_points
+                != after.class_play.psionics.lurk_drained_points
+            || before.class_play.psionics.lurk_synaptic != after.class_play.psionics.lurk_synaptic
+            || before.class_play.psionics.synaptic_blocks
+                != after.class_play.psionics.synaptic_blocks
+            || before.class_play.psionics.lurk_stunning != after.class_play.psionics.lurk_stunning
+            || before.class_play.psionics.lurk_stuns != after.class_play.psionics.lurk_stuns
+            || before.class_play.psionics.lurk_unfocusing
+                != after.class_play.psionics.lurk_unfocusing
+            || before.class_play.psionics.external_psionic_focus
+                != after.class_play.psionics.external_psionic_focus
+            || before.class_play.psionics.lurk_planar_attack
+                != after.class_play.psionics.lurk_planar_attack
+            || before.class_play.psionics.lurk_deceptive_strike
+                != after.class_play.psionics.lurk_deceptive_strike
+            || before.class_play.psionics.lurk_deceptive_defenses
+                != after.class_play.psionics.lurk_deceptive_defenses
+            || before.class_play.psionics.lurk_ignore_concealment
+                != after.class_play.psionics.lurk_ignore_concealment
+            || before.class_play.psionics.lurk_ghost_touch
+                != after.class_play.psionics.lurk_ghost_touch
+            || before.class_play.psionics.lurk_aligned_attack
+                != after.class_play.psionics.lurk_aligned_attack
+            || before.class_play.psionics.lurk_sneak_constructs
+                != after.class_play.psionics.lurk_sneak_constructs
+            || before.class_play.psionics.lurk_sneak_undead
+                != after.class_play.psionics.lurk_sneak_undead
+            || before.class_play.psionics.lurk_extra_sneak
+                != after.class_play.psionics.lurk_extra_sneak
+            || before.class_play.scene.resources.daily.get("lurk_augments")
+                != after.class_play.scene.resources.daily.get("lurk_augments")
         {
             return Err("Ordinary editing cannot rewrite paid Lurk Augments or their daily expenditure; use native activation, next-attack consumption, ending or daily refresh".into());
         }
@@ -1421,6 +1561,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         let augment = state
+            .psionics
             .lurk_solid_strike
             .take()
             .ok_or("No pending Solid Strike")?;
@@ -1501,6 +1642,7 @@ impl Engine {
             (i64::from(level) + i64::from((intellect - 10).div_euclid(2)) + extra).max(0) as u64;
         let used = d
             .class_play
+            .scene
             .resources
             .daily
             .get("lurk_augments")
@@ -1523,6 +1665,7 @@ impl Engine {
                 .try_fold(0u32, |sum, value| sum.checked_add((*value).max(0) as u32))
                 .ok_or("PP capacity overflow")?;
             let reserve = state
+                .psionics
                 .psionic_reserve
                 .as_ref()
                 .ok_or("Record the actual shared PP reserve before powering a Lurk augment")?;
@@ -1536,7 +1679,11 @@ impl Engine {
             )?;
         }
         crate::psionic_focus::refresh(&mut state);
-        state.resources.daily.insert("lurk_augments".into(), after);
+        state
+            .scene
+            .resources
+            .daily
+            .insert("lurk_augments".into(), after);
         Ok(state)
     }
     pub fn activate_lurk_solid_strike(
@@ -1550,18 +1697,20 @@ impl Engine {
             .checked_add(i32::try_from(points).map_err(|_| "Solid Strike PP overflow")?)
             .ok_or("Solid Strike damage overflow")?;
         let expires = state
+            .scene
             .encounter
             .seconds
             .checked_add(6)
             .ok_or("Solid Strike expiration overflow")?;
         let activated_turn = state
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
             .map(|ledger| ledger.turn);
-        state.lurk_solid_strike = Some(pcgen_core::class_play::LurkSolidStrike {
+        state.psionics.lurk_solid_strike = Some(pcgen_core::class_play::LurkSolidStrike {
             activated_turn,
-            started: state.encounter.seconds,
+            started: state.scene.encounter.seconds,
             expires,
             power_points: points,
             damage,
@@ -1591,32 +1740,42 @@ impl Engine {
         }
         let hit = d
             .class_play
+            .combat
             .tactics
             .incoming_weapon_hits
             .get(hit_id)
             .ok_or("Resolve the triggering melee hit's damage first")?;
-        let round = d.class_play.encounter.seconds / 6;
+        let round = d.class_play.scene.encounter.seconds / 6;
         if !immediate
-            || d.class_play.tactics.last_other_melee_damage.as_deref() != Some(hit_id)
+            || d.class_play
+                .combat
+                .tactics
+                .last_other_melee_damage
+                .as_deref()
+                != Some(hit_id)
             || hit.attacker == "self"
             || hit.target != strike.target
             || strike.target == "self"
             || hit.source != pcgen_core::tactics::PhysicalWeaponSource::Melee
             || hit.cancelled
             || !hit.resolved_damage.is_some_and(|damage| damage > 0)
-            || hit.resolved_at != Some(d.class_play.encounter.seconds)
+            || hit.resolved_at != Some(d.class_play.scene.encounter.seconds)
         {
             return Err("Opportunist requires an immediate response to the latest damaging melee hit by another character against this opponent".into());
         }
         let tracked_turn = d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
             .map(|ledger| ledger.turn);
-        let already_used = match (tracked_turn, d.class_play.tactics.rogue_opportunist_turn) {
+        let already_used = match (
+            tracked_turn,
+            d.class_play.combat.tactics.rogue_opportunist_turn,
+        ) {
             (Some(current), Some(previous)) => current == previous,
-            _ => d.class_play.tactics.rogue_opportunist_round == Some(round),
+            _ => d.class_play.combat.tactics.rogue_opportunist_round == Some(round),
         };
         if already_used {
             return Err("Opportunist has already been used this round, regardless of Combat Reflexes; advancing seconds does not refresh a tracked use".into());
@@ -1631,9 +1790,9 @@ impl Engine {
         };
         let mut working = d.clone();
         working.class_play = self.spend_opportunity(d, &event)?;
-        working.class_play.tactics.rogue_opportunist_round = Some(round);
-        working.class_play.tactics.rogue_opportunist_turn = tracked_turn;
-        working.class_play.tactics.last_other_melee_damage = None;
+        working.class_play.combat.tactics.rogue_opportunist_round = Some(round);
+        working.class_play.combat.tactics.rogue_opportunist_turn = tracked_turn;
+        working.class_play.combat.tactics.last_other_melee_damage = None;
         let mut result = self.resolve_melee_attack_without_action(&working, strike)?;
         result.facts.push("Opportunist consumed once this round and one shared opportunity attack; full melee bonus used. Combat Reflexes does not grant a second Opportunist use.".into());
         Ok(result)
@@ -1653,28 +1812,28 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let mut context = d.clone();
         if ranged && !self.lurk_ranged_delivery(d, &r.target) {
-            context.class_play.lurk_extra_sneak = None;
-            context.class_play.lurk_sneak_undead = None;
-            context.class_play.lurk_sneak_constructs = None;
-            context.class_play.lurk_deceptive_strike = None;
+            context.class_play.psionics.lurk_extra_sneak = None;
+            context.class_play.psionics.lurk_sneak_undead = None;
+            context.class_play.psionics.lurk_sneak_constructs = None;
+            context.class_play.psionics.lurk_deceptive_strike = None;
         }
         let count = native_sneak_dice(&context);
         if r.dice.len() != count as usize {
             return Err(format!("Supply exactly {count} currently available Sneak Attack d6 results: ordinary Rogue/Spellthief first, focused Lurk last"));
         }
-        if d.class_play.tactics.rogue_sneak_attack.is_some() {
+        if d.class_play.combat.tactics.rogue_sneak_attack.is_some() {
             return Err("Resolve or clear the pending Rogue Sneak Attack".into());
         }
         if sneak_damage_for_delivery(&context, &r, ranged)? == 0 {
             return Err("Sneak Attack requires denied Dexterity or a qualifying flank, visible reachable vitals, and a susceptible target without concealment".into());
         }
         let mut state = d.class_play.clone();
-        state.tactics.rogue_sneak_attack = Some(r);
+        state.combat.tactics.rogue_sneak_attack = Some(r);
         crate::feature_resolution::finish(state,true,vec!["Sneak Attack queued for the next native weapon attack, consumed on a miss or a different target. Actual delivery rechecks its qualifications; ranged precision requires a target within 30 feet and cannot qualify from flanking alone.".into()])
     }
     pub fn clear_rogue_sneak_attack(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
-        state.tactics.rogue_sneak_attack = None;
+        state.combat.tactics.rogue_sneak_attack = None;
         crate::feature_resolution::finish(
             state,
             true,

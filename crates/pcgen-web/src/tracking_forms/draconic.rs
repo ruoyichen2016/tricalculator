@@ -14,7 +14,7 @@ fn render_ventriloquism(out: &mut String, id: &str, d: &CharacterDraft) {
     if d.choices
         .get("Dragon Shaman.Totem")
         .is_some_and(|totem| totem.eq_ignore_ascii_case("Blue"))
-        || !d.class_play.draconic_ventriloquism.is_empty()
+        || !d.class_play.draconic.draconic_ventriloquism.is_empty()
     {
         out.push_str("<details><summary>Blue adaptation: Ventriloquism</summary><p>Relocate only sounds you can normally make vocally. Known-language speech remains required. Disbelieving listeners still hear the sound.</p>");
         begin(out, id, d.class_play.revision, "dragon_voice_activate");
@@ -49,6 +49,7 @@ fn render_ventriloquism(out: &mut String, id: &str, d: &CharacterDraft) {
             out.push_str("<p>Share at activation: also spends one swift action. Original sound-origin point and expiry are retained. Shared ally speech is pending native language records; nonspeech vocal sounds are supported.</p>");
             for (index, (target, _)) in d
                 .class_play
+                .scene
                 .actors
                 .iter()
                 .filter(|(target, actor)| {
@@ -60,17 +61,19 @@ fn render_ventriloquism(out: &mut String, id: &str, d: &CharacterDraft) {
             }
         }
         out.push_str("<button>Activate projection (standard; sharing adds swift)</button></form>");
-        for (key, effect) in d
-            .class_play
-            .draconic_ventriloquism
-            .iter()
-            .filter(|(key, effect)| {
-                effect.expires > d.class_play.encounter.seconds
-                    && d.class_play
-                        .cast_effects
-                        .get(*key)
-                        .is_some_and(|cast| !cast.ended)
-            })
+        for (key, effect) in
+            d.class_play
+                .draconic
+                .draconic_ventriloquism
+                .iter()
+                .filter(|(key, effect)| {
+                    effect.expires > d.class_play.scene.encounter.seconds
+                        && d.class_play
+                            .scene
+                            .cast_effects
+                            .get(*key)
+                            .is_some_and(|cast| !cast.ended)
+                })
         {
             let hidden = format!(
                 "<input type=hidden name=projection_id value=\"{}\">",
@@ -81,7 +84,7 @@ fn render_ventriloquism(out: &mut String, id: &str, d: &CharacterDraft) {
                 escape(key),
                 effect.x,
                 effect.y,
-                effect.expires - d.class_play.encounter.seconds
+                effect.expires - d.class_play.scene.encounter.seconds
             ));
             begin(out, id, d.class_play.revision, "dragon_voice_emit");
             out.push_str(&hidden);
@@ -105,7 +108,7 @@ fn render_ventriloquism(out: &mut String, id: &str, d: &CharacterDraft) {
                 "voice_vocalizable",
                 false,
             );
-            for (index, listener) in d.class_play.actors.keys().enumerate() {
+            for (index, listener) in d.class_play.scene.actors.keys().enumerate() {
                 let escaped = escape(listener);
                 out.push_str(&format!("<label><input type=checkbox name=voice_listener_{index} value=\"{escaped}\">{escaped} actually heard the sound</label>"));
             }
@@ -228,7 +231,7 @@ fn render_ventriloquism(out: &mut String, id: &str, d: &CharacterDraft) {
             begin(out, id, d.class_play.revision, "dragon_voice_dispel");
             out.push_str(&hidden);
             out.push_str("<label>Already cast, unused dispel<select name=voice_dispel_casting>");
-            for (casting, cast) in &d.class_play.cast_effects {
+            for (casting, cast) in &d.class_play.scene.cast_effects {
                 if !cast.ended
                     && cast.resolved.is_empty()
                     && matches!(
@@ -265,7 +268,7 @@ fn render_ventriloquism(out: &mut String, id: &str, d: &CharacterDraft) {
 }
 
 fn render_frightful_presence(out: &mut String, id: &str, d: &CharacterDraft) {
-    if d.class_play.actors.len() >= 2 {
+    if d.class_play.scene.actors.len() >= 2 {
         out.push_str("<details><summary>NPC Frightful Presence</summary><p>Record an actual Frightful Presence trigger. Source creature type determines Draconic Resolve eligibility. This does not resolve ordinary fear spells. Use the NPC ability's actual radius, DC and failed-save effect.</p>");
         begin(
             out,
@@ -278,7 +281,7 @@ fn render_frightful_presence(out: &mut String, id: &str, d: &CharacterDraft) {
             ("presence_target", "Recipient"),
         ] {
             out.push_str(&format!("<label>{label}<select name={key}>"));
-            for actor in d.class_play.actors.keys() {
+            for actor in d.class_play.scene.actors.keys() {
                 let escaped = escape(actor);
                 out.push_str(&format!("<option value=\"{escaped}\">{escaped}</option>"));
             }
@@ -359,10 +362,11 @@ fn render_feather_fall_and_adaptations(out: &mut String, id: &str, d: &Character
         crate::forms::native_activation_injury_inputs(out, d, "fall_native_injury_");
         out.push_str("<label>Actual activation environment checks (JSON)<textarea name=fall_environment rows=3>[]</textarea></label><button>Activate Feather Fall (immediate)</button></form></details>");
     }
-    if d.level_in_class("Dragon Shaman") >= 3 || !d.class_play.draconic_feather_descents.is_empty()
+    if d.level_in_class("Dragon Shaman") >= 3
+        || !d.class_play.draconic.draconic_feather_descents.is_empty()
     {
         out.push_str("<details><summary>Feather Fall descent and landing</summary><p>Begin at the actual successful activation time using its casting identity and remaining height. Explicit advancement settles elapsed descent and the encounter clock together. Landings coinciding with expiry require an external ordering ruling.</p>");
-        for descent in &d.class_play.draconic_feather_descents {
+        for descent in &d.class_play.draconic.draconic_feather_descents {
             out.push_str(&format!("<p>Source {}: started {}, settled {}, original height {} feet, remaining {} feet; {}.</p>",escape(&descent.casting),descent.started,descent.settled_at,descent.height_feet,descent.remaining_feet,escape(descent.ended.as_deref().unwrap_or("Active descent"))));
         }
         begin(out, id, d.class_play.revision, "feather_descent_begin");
@@ -402,9 +406,14 @@ fn render_feather_fall_and_adaptations(out: &mut String, id: &str, d: &Character
             "<button>Record interruption; retain remaining height</button></form></details>",
         );
     }
-    if !d.class_play.draconic_adaptation_activations.is_empty() {
+    if !d
+        .class_play
+        .draconic
+        .draconic_adaptation_activations
+        .is_empty()
+    {
         out.push_str("<details><summary>Draconic Adaptation activation history</summary>");
-        for attempt in &d.class_play.draconic_adaptation_activations {
+        for attempt in &d.class_play.draconic.draconic_adaptation_activations {
             out.push_str(&format!("<p>{:?}, second {}: passed {}; class level {}, caster level {}, save DC {}; standard action spent {}, swift action spent {}.</p>",attempt.adaptation,attempt.seconds,attempt.passed,attempt.class_level,attempt.caster_level,attempt.save_dc,attempt.standard_action_spent,attempt.swift_action_spent));
             out.push_str(&format!(
                 "<p>Immediate action spent: {}.</p>",
@@ -420,10 +429,14 @@ fn render_feather_fall_and_adaptations(out: &mut String, id: &str, d: &Character
         out.push_str("</details>");
     }
     if d.level_in_class("Dragon Shaman") >= 3
-        || !d.class_play.draconic_adaptation_effects.is_empty()
+        || !d.class_play.draconic.draconic_adaptation_effects.is_empty()
     {
         out.push_str("<details><summary>Adaptation magic: recipient suppression</summary><p>Record the actual source affecting one recipient. Removing one source preserves others. Suppression does not pause duration or restore a dispelled effect.</p>");
-        for (target, sources) in &d.class_play.draconic_adaptation_suppression_sources {
+        for (target, sources) in &d
+            .class_play
+            .draconic
+            .draconic_adaptation_suppression_sources
+        {
             out.push_str(&format!(
                 "<p>{}: {}</p>",
                 escape(target),
@@ -437,7 +450,7 @@ fn render_feather_fall_and_adaptations(out: &mut String, id: &str, d: &Character
             "draconic_adaptation_suppression_source",
         );
         out.push_str("<label>Recipient<select name=suppression_target>");
-        for target in d.class_play.actors.keys() {
+        for target in d.class_play.scene.actors.keys() {
             let escaped = escape(target);
             out.push_str(&format!("<option value=\"{escaped}\">{escaped}</option>"));
         }
@@ -486,7 +499,7 @@ fn render_dragon_shaman(out: &mut String, id: &str, d: &CharacterDraft, engine: 
             .last()
             .filter(|ritual| !ritual.completed && ritual.ended.is_none())
         {
-            out.push_str(&format!("<p>{} to {}; mentor {}, Dragon Shaman {}; {}/7 daily expenditures recorded; {} elapsed days.</p>",escape(&ritual.old_totem),escape(&ritual.new_totem),escape(&ritual.mentor),ritual.mentor_level,ritual.days.len(),d.class_play.encounter.seconds.saturating_sub(ritual.started)/86400));
+            out.push_str(&format!("<p>{} to {}; mentor {}, Dragon Shaman {}; {}/7 daily expenditures recorded; {} elapsed days.</p>",escape(&ritual.old_totem),escape(&ritual.new_totem),escape(&ritual.mentor),ritual.mentor_level,ritual.days.len(),d.class_play.scene.encounter.seconds.saturating_sub(ritual.started)/86400));
             begin(out, id, d.class_play.revision, "dragon_totem_day");
             checked(
                 out,
@@ -577,7 +590,7 @@ fn render_dragon_shaman(out: &mut String, id: &str, d: &CharacterDraft, engine: 
             out.push_str("<label>Actual environmental Concentration inputs (JSON array)<textarea name=adaptation_environment>[]</textarea></label><p>Each entry records kind, die, source and actual_during_activation. A nondamaging_spell entry additionally identifies its actual source casting and round in spell. Current entanglement requires one entangled entry at fixed DC 15 under equivalent-spell casting treatment. Other distractions retain their separate shared DC rules; no missing distraction is silently waived.</p>");
             if d.level_in_class("Dragon Shaman") >= 13 {
                 out.push_str("<fieldset><legend>Optional sharing at activation (also spends a swift action)</legend>");
-                for (index, (target, actor)) in d.class_play.actors.iter().enumerate() {
+                for (index, (target, actor)) in d.class_play.scene.actors.iter().enumerate() {
                     if target != "self" && actor.allied && !actor.dead {
                         let escaped = escape(target);
                         out.push_str(&format!("<label><input type=checkbox name=adaptation_spell_recipient_{index} value=\"{escaped}\">{escaped}</label>"));
@@ -587,6 +600,7 @@ fn render_dragon_shaman(out: &mut String, id: &str, d: &CharacterDraft, engine: 
             }
             out.push_str("<button>Activate adaptation (standard)</button></form>");
             if d.class_play
+                .draconic
                 .draconic_adaptation_effects
                 .values()
                 .any(|effect| effect.shared_from.is_some() && !effect.sharing_rescinded)
@@ -609,21 +623,21 @@ fn render_dragon_shaman(out: &mut String, id: &str, d: &CharacterDraft, engine: 
                 out,
                 "Additional self-only magic suppression",
                 "suppressed",
-                d.class_play.draconic_adaptation_magic_suppressed,
+                d.class_play.draconic.draconic_adaptation_magic_suppressed,
             );
             out.push_str("<button>Record magic suppression state</button></form></details>");
         }
         if d.level_in_class("Dragon Shaman") >= 13 {
             out.push_str("<details><summary>Share extraordinary Draconic Adaptation</summary><p>Select allies within 30 feet. Sharing uses a swift action. Spell-like adaptation sharing must instead be selected when activating that ability.</p>");
             begin(out, id, d.class_play.revision, "draconic_adaptation_share");
-            for (index, (target, actor)) in d.class_play.actors.iter().enumerate() {
+            for (index, (target, actor)) in d.class_play.scene.actors.iter().enumerate() {
                 if target != "self" && actor.allied && !actor.dead {
                     let escaped = escape(target);
                     out.push_str(&format!("<label><input type=checkbox name=adaptation_recipient_{index} value=\"{escaped}\">{escaped}</label>"));
                 }
             }
             out.push_str("<button>Share extraordinary adaptation (swift)</button></form>");
-            if let Some(shared) = &d.class_play.shared_draconic_adaptation {
+            if let Some(shared) = &d.class_play.draconic.shared_draconic_adaptation {
                 out.push_str(&format!(
                     "<p>Shared {:?} with {}.</p>",
                     shared.adaptation,
@@ -706,7 +720,7 @@ fn render_dragon_shaman(out: &mut String, id: &str, d: &CharacterDraft, engine: 
             }
         }
         out.push_str("</select></label><button>Activate or switch aura (swift)</button></form>");
-        if let Some(aura) = d.class_play.draconic_aura {
+        if let Some(aura) = d.class_play.draconic.draconic_aura {
             out.push_str(&format!("<p>Selected aura: {aura:?}.</p>"));
             begin(out, id, d.class_play.revision, "draconic_aura_dismiss");
             out.push_str("<button>Dismiss aura (free)</button></form>");

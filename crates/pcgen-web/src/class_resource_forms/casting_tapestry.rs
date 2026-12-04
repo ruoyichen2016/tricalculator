@@ -250,10 +250,10 @@ pub(super) fn render_core_casting(
         .into_iter()
         .filter(|track| engine.spell_catalog(d, track).is_ok())
         .collect();
-    let has_cast_history = !d.class_play.native_illumination.is_empty()
-        || !d.class_play.resources.slots_spent.is_empty()
-        || !d.class_play.resources.sudden_spent.is_empty()
-        || d.class_play.resources.instant_spent > 0;
+    let has_cast_history = !d.class_play.scene.native_illumination.is_empty()
+        || !d.class_play.scene.resources.slots_spent.is_empty()
+        || !d.class_play.scene.resources.sudden_spent.is_empty()
+        || d.class_play.scene.resources.instant_spent > 0;
     if !castable_tracks.is_empty() || has_cast_history || !show_all {
         out.push_str("<section id=\"cast\"><h2>Cast & record</h2><p>Spell slots, Sudden feats and Instant Metamagic are spent from saved resources. Workbench previews do not spend resources.</p>");
         if castable_tracks.is_empty() {
@@ -296,7 +296,7 @@ pub(super) fn render_core_casting(
                 false,
             );
             if track.eq_ignore_ascii_case("Cleric")
-                && !d.class_play.cleric_preparation_kinds.is_empty()
+                && !d.class_play.divine.cleric_preparation_kinds.is_empty()
             {
                 out.push_str("<label>Prepared slot origin<select name=cleric_prepared_origin><option value=''>Ordinary casting (uses recorded ordinary origin when available)</option><option value=ordinary>Recorded ordinary slot</option><option value=domain>Recorded domain slot</option></select></label>");
                 input(
@@ -335,13 +335,19 @@ pub(super) fn render_core_casting(
                 out.push_str("</details>");
             }
 
-            if d.class_play.ordinary_familiar_health.keys().any(|target| {
-                d.class_play
-                    .tactics
-                    .encounter_familiars
-                    .get(target)
-                    .is_some_and(|(master, _)| master == "self")
-            }) {
+            if d.class_play
+                .companions
+                .ordinary_familiar_health
+                .keys()
+                .any(|target| {
+                    d.class_play
+                        .combat
+                        .tactics
+                        .encounter_familiars
+                        .get(target)
+                        .is_some_and(|(master, _)| master == "self")
+                })
+            {
                 input(
                     out,
                     "Designate familiar as toucher at casting (optional actor ID)",
@@ -357,12 +363,13 @@ pub(super) fn render_core_casting(
                 out.push_str("<p>Familiar touch delivery uses the held-touch form with actual external standard-action evidence. Ordinary corporeal unwilling targets use the familiar attack fields; exceptional defenses remain incomplete. Do not combine designation with Share Spells modes. Another master spell dissipates the assigned charge.</p>");
                 out.push_str("<label>Ordinary familiar spell delivery<select name=familiar_spell><option value=''>Ordinary casting</option><option value=share_self>Cast on self and share within five feet</option><option value=personal_instead>Cast Personal spell on familiar by touch instead</option></select></label><p>Share Self can include distinct animal companion and mount recipients in the same casting. Personal Instead selects one recipient.</p>");
             }
-            if d.animal_companion.is_some() && !d.class_play.animal_companion_retired {
+            if d.animal_companion.is_some() && !d.class_play.companions.animal_companion_retired {
                 out.push_str("<label>Animal companion spell delivery<select name=companion_spell><option value=''>Ordinary casting</option><option value=share_self>Cast on self and share within five feet</option><option value=personal_instead>Cast Personal spell on companion by touch instead</option></select></label>");
             }
-            if d.class_play.paladin_mount.is_some() {
+            if d.class_play.companions.paladin_mount.is_some() {
                 out.push_str("<label>Special mount spell delivery<select name=mount_spell><option value=''>Ordinary casting</option><option value=share_self>Cast on self and share with called mount within five feet</option><option value=personal_instead>Cast Personal spell on called mount by touch instead</option></select></label>");
-                if d.animal_companion.is_some() && !d.class_play.animal_companion_retired {
+                if d.animal_companion.is_some() && !d.class_play.companions.animal_companion_retired
+                {
                     out.push_str("<p>Select Share Self for both recipients to pay for one casting and share independently with each. Personal Instead selects one recipient.</p>");
                 }
             }
@@ -384,6 +391,7 @@ pub(super) fn render_core_casting(
             if track.eq_ignore_ascii_case("Cleric") {
                 for record in d
                     .class_play
+                    .divine
                     .cleric_preparation_kinds
                     .values()
                     .filter(|record| {
@@ -405,7 +413,7 @@ pub(super) fn render_core_casting(
                 }
             }
             out.push_str("</select></label><label>Target for Surprise Casting<select name=cast_target><option value=\"\">No specific target</option>");
-            for target in d.class_play.actors.keys() {
+            for target in d.class_play.scene.actors.keys() {
                 let _ = write!(out, "<option>{}</option>", escape(target));
             }
             out.push_str(
@@ -464,11 +472,11 @@ pub(super) fn render_core_casting(
             }
             out.push_str("<button>Cast &amp; spend resources</button></form>");
         }
-        if !d.class_play.native_illumination.is_empty() {
+        if !d.class_play.scene.native_illumination.is_empty() {
             out.push_str("<details><summary>Illumination sources and dispel outcomes</summary>");
-            for record in d.class_play.native_illumination.values() {
+            for record in d.class_play.scene.native_illumination.values() {
                 let active =
-                    record.ended.is_none() && record.expires > d.class_play.encounter.seconds;
+                    record.ended.is_none() && record.expires > d.class_play.scene.encounter.seconds;
                 let _ = write!(
                     out,
                     "<p>{}: object {}, active {}, seconds {} through {}. {}</p>",
@@ -495,7 +503,7 @@ pub(super) fn render_core_casting(
                     out.push_str("<button>Dismiss illumination · standard action</button></form>");
                 }
             }
-            for record in d.class_play.light_dispels.values() {
+            for record in d.class_play.scene.light_dispels.values() {
                 let _ = write!(
                     out,
                     "<p>{} against {}: spell level {} + aura {} versus {}; dispelled {}. {}</p>",
@@ -511,7 +519,7 @@ pub(super) fn render_core_casting(
             out.push_str("</details>");
         }
         out.push_str("<details><summary>Saved spell expenditure</summary><ul>");
-        for (track, slots) in &d.class_play.resources.slots_spent {
+        for (track, slots) in &d.class_play.scene.resources.slots_spent {
             for (level, spent) in slots {
                 let _ = write!(
                     out,
@@ -522,7 +530,7 @@ pub(super) fn render_core_casting(
                 );
             }
         }
-        for (feat, spent) in &d.class_play.resources.sudden_spent {
+        for (feat, spent) in &d.class_play.scene.resources.sudden_spent {
             let _ = write!(
                 out,
                 "<li>Sudden {}: {} uses spent today</li>",
@@ -533,7 +541,7 @@ pub(super) fn render_core_casting(
         let _ = write!(
             out,
             "<li>Instant Metamagic: {} uses spent today</li></ul></details></section>",
-            d.class_play.resources.instant_spent
+            d.class_play.scene.resources.instant_spent
         );
     }
     if d.level_in_class("Sacred Exorcist") > 0 {
@@ -552,7 +560,7 @@ pub(super) fn render_core_casting(
             input(out, label, name, val, kind);
         }
         out.push_str("</div><button>Resolve full-round exorcism</button></form><h3>Protected victims</h3><ul>");
-        for (victim, possessors) in &d.class_play.resources.exorcised {
+        for (victim, possessors) in &d.class_play.scene.resources.exorcised {
             for (possessor, time) in possessors {
                 let _ = write!(
                     out,
@@ -666,6 +674,7 @@ pub(super) fn render_tapestry(out: &mut String, id: &str, d: &CharacterDraft) {
         "Arcane casting track",
         "track",
         d.class_play
+            .scene
             .resources
             .tapestry
             .as_ref()
@@ -685,7 +694,7 @@ pub(super) fn render_tapestry(out: &mut String, id: &str, d: &CharacterDraft) {
         check(out, label, key);
     }
     out.push_str("<button>Weave tapestry · 10 minutes</button></form>");
-    if let Some(t) = &d.class_play.resources.tapestry {
+    if let Some(t) = &d.class_play.scene.resources.tapestry {
         let _ = write!(
             out,
             "<p>{} allies connected; {} seconds remain; {} dormant spells.</p>",
@@ -929,7 +938,7 @@ fn execute_cast_record(
             "delay" => Some((false, value(f, "domain_sudden_source")?)),
             _ => return Err("Invalid Sudden conversion timing ruling".into()),
         };
-        if d.class_play.spontaneous_domain_casting.is_some() {
+        if d.class_play.divine.spontaneous_domain_casting.is_some() {
             engine.cast_spontaneous_domain_with_sudden_timing(
                 d,
                 &request,
@@ -1080,6 +1089,7 @@ pub(super) fn execute(
                 spellguard_touch: f.contains_key("spellguard_touch"),
                 class_id: d
                     .class_play
+                    .scene
                     .resources
                     .tapestry
                     .as_ref()
@@ -1094,6 +1104,7 @@ pub(super) fn execute(
         Op::ReleaseWeaving => {
             let n = d
                 .class_play
+                .scene
                 .resources
                 .tapestry
                 .as_ref()

@@ -18,7 +18,7 @@ fn canonical(name: &str) -> Result<String, String> {
         .ok_or("Choose one of the eight actual schools; Universal is not a specialty".into())
 }
 pub(crate) fn choices(d: &CharacterDraft) -> Result<(Option<String>, Vec<String>), String> {
-    let Some(record) = &d.class_play.wizard_specialization else {
+    let Some(record) = &d.class_play.arcane.wizard_specialization else {
         return Ok((None, Vec::new()));
     };
     if record.source.trim().is_empty() || record.source.len() > 1000 {
@@ -59,8 +59,8 @@ impl Engine {
         d.build_history = input.build_history.clone();
         if !actual
             || d.level_in_class("Wizard") != 1
-            || d.class_play.wizard_specialization.is_some()
-            || d.class_play.wizard_initial_book.is_some()
+            || d.class_play.arcane.wizard_specialization.is_some()
+            || d.class_play.arcane.wizard_initial_book.is_some()
             || d.spells.iter().any(|spell| {
                 spell
                     .class_id
@@ -87,9 +87,9 @@ impl Engine {
                 .map(|name| canonical(name))
                 .collect::<Result<Vec<_>, _>>()?,
             source: source.trim().into(),
-            seconds: d.class_play.encounter.seconds,
+            seconds: d.class_play.scene.encounter.seconds,
         };
-        d.class_play.wizard_specialization = Some(record.clone());
+        d.class_play.arcane.wizard_specialization = Some(record.clone());
         choices(&d)?;
         let level = d.total_level();
         if let Some(history) = d.build_history.as_mut() {
@@ -125,7 +125,7 @@ impl Engine {
     ) -> Result<i32, String> {
         crate::magic_domain::require_specialist_check_modifier(d, legacy)?;
         let modifier = if d.level_in_class("Wizard") > 0
-            && d.class_play.wizard_specialization.is_some()
+            && d.class_play.arcane.wizard_specialization.is_some()
         {
             let (specialty, bans) = choices(d)?;
             let definition = self

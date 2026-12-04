@@ -99,7 +99,7 @@ pub(crate) fn scene(d: &mut CharacterDraft) {
         ("foe", TargetBody::Living, 1, false),
         ("undead", TargetBody::Undead, -1, true),
     ] {
-        d.class_play.actors.insert(
+        d.class_play.scene.actors.insert(
             id.into(),
             SceneActor {
                 body,
@@ -120,7 +120,7 @@ pub(crate) fn scene(d: &mut CharacterDraft) {
                 path: TargetPath::Clear,
             },
         );
-        d.class_play.health.insert(
+        d.class_play.scene.health.insert(
             id.into(),
             HitPoints {
                 maximum: 100,
@@ -129,7 +129,7 @@ pub(crate) fn scene(d: &mut CharacterDraft) {
                 stable: true,
             },
         );
-        d.class_play.defenses.insert(
+        d.class_play.scene.defenses.insert(
             id.into(),
             SpellDefenses {
                 fortitude: 0,
@@ -138,7 +138,7 @@ pub(crate) fn scene(d: &mut CharacterDraft) {
                 spell_resistance: 0,
             },
         );
-        d.class_play.encounter.combat.insert(
+        d.class_play.scene.encounter.combat.insert(
             id.into(),
             CombatFacts {
                 fear_immune: false,

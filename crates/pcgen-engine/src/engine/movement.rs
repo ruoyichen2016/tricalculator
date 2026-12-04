@@ -58,13 +58,15 @@ impl Engine {
             .copied()
             .filter(|_| crate::ambush_hinder::active(&draft.class_play, "self"))
             .map(|speed| crate::ambush_hinder::land_speed(&draft.class_play, "self", speed));
-        if let (Some(speed), Some(context)) = (hindered_walk, &draft.class_play.land_movement) {
+        if let (Some(speed), Some(context)) =
+            (hindered_walk, &draft.class_play.combat.land_movement)
+        {
             match crate::knight_defense::land_movement(draft, equipment, speed, context, has_run) {
                 Ok(result) => hindered_walk = Some(result.speed),
                 Err(error) => diagnostics.push(format!("Hinder land movement: {error}")),
             }
         }
-        if let Some(context) = &draft.class_play.land_movement {
+        if let Some(context) = &draft.class_play.combat.land_movement {
             let normal = movement.get("walk").copied().unwrap_or(0);
             match crate::knight_defense::land_movement(draft, equipment, normal, context, has_run) {
                 Ok(result) => {
@@ -87,7 +89,7 @@ impl Engine {
     ) {
         if draft.level_in_class("Dragon Shaman") >= 19
             && crate::dragon_aura::compatible_totem(&self.pack, draft)
-            && draft.class_play.land_movement.is_some()
+            && draft.class_play.combat.land_movement.is_some()
         {
             match crate::class_features::resolve_feature_values(&self.pack, draft, stats)
                 .and_then(|features| crate::dragon_vitality::flight_from_features(draft, &features))
@@ -100,8 +102,8 @@ impl Engine {
                 Err(error) => diagnostics.push(format!("Draconic Wings movement: {error}")),
             }
         }
-        if draft.class_play.land_movement.is_some()
-            || draft.class_play.favored_soul_wing_choice.is_some()
+        if draft.class_play.combat.land_movement.is_some()
+            || draft.class_play.divine.favored_soul_wing_choice.is_some()
         {
             match crate::favored_soul::flight(draft) {
                 Ok(Some(flight)) if flight.speed_feet > 0 => {
@@ -191,6 +193,7 @@ pub(super) fn practiced_movement(
     }
     let light_load = draft
         .class_play
+        .combat
         .land_movement
         .as_ref()
         .is_none_or(|context| context.load == pcgen_core::movement::LoadCategory::Light);
@@ -214,6 +217,7 @@ pub(super) fn practiced_movement(
     }
     let heavy_load = draft
         .class_play
+        .combat
         .land_movement
         .as_ref()
         .is_some_and(|context| {
@@ -225,6 +229,7 @@ pub(super) fn practiced_movement(
         });
     let heavy_armor = if let Some(weight) = draft
         .class_play
+        .combat
         .land_movement
         .as_ref()
         .and_then(|context| context.effective_armor_override)

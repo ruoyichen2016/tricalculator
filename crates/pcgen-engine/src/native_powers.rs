@@ -31,6 +31,7 @@ fn definitions() -> EngineResult<&'static NativePowerDatabase> {
 
 pub(crate) fn suppressed(state: &ClassPlay) -> bool {
     state
+        .psionics
         .native_power_suppressions
         .values()
         .any(|source| source.ended.is_none())
@@ -42,12 +43,13 @@ pub(crate) fn force_screen_bonus(state: &ClassPlay, target: &str) -> i32 {
         return 0;
     }
     state
+        .psionics
         .native_power_effects
         .values()
         .filter(|effect| {
             effect.power == NativePower::ForceScreen
                 && effect.ended.is_none()
-                && effect.expires > state.encounter.seconds
+                && effect.expires > state.scene.encounter.seconds
         })
         .map(|effect| effect.amount as i32)
         .max()
@@ -58,19 +60,25 @@ pub(crate) fn burst_speed(state: &ClassPlay) -> i32 {
         return 0;
     }
     state
+        .psionics
         .native_power_effects
         .iter()
         .filter(|(id, effect)| {
             effect.power == NativePower::Burst
                 && effect.ended.is_none()
-                && effect.expires > state.encounter.seconds
-                && state.native_power_turns.get(*id).is_none_or(|turn| {
-                    state
-                        .tactics
-                        .reactive_actions
-                        .as_ref()
-                        .is_some_and(|ledger| ledger.turn == *turn)
-                })
+                && effect.expires > state.scene.encounter.seconds
+                && state
+                    .psionics
+                    .native_power_turns
+                    .get(*id)
+                    .is_none_or(|turn| {
+                        state
+                            .combat
+                            .tactics
+                            .reactive_actions
+                            .as_ref()
+                            .is_some_and(|ledger| ledger.turn == *turn)
+                    })
         })
         .map(|(_, effect)| effect.amount as i32)
         .max()
@@ -81,12 +89,13 @@ pub(crate) fn skill_bonuses(state: &ClassPlay) -> Vec<crate::effects::TypedBonus
         return Vec::new();
     }
     state
+        .psionics
         .native_power_effects
         .values()
         .filter(|effect| {
             effect.power == NativePower::Chameleon
                 && effect.ended.is_none()
-                && effect.expires > state.encounter.seconds
+                && effect.expires > state.scene.encounter.seconds
         })
         .map(|effect| crate::effects::TypedBonus {
             target: "SKILL.Hide".into(),
@@ -101,12 +110,13 @@ pub(crate) fn attack_bonuses(state: &ClassPlay) -> Vec<crate::effects::TypedBonu
         return Vec::new();
     }
     state
+        .psionics
         .native_power_effects
         .values()
         .filter(|effect| {
             effect.power == NativePower::OffensivePrecognition
                 && effect.ended.is_none()
-                && effect.expires > state.encounter.seconds
+                && effect.expires > state.scene.encounter.seconds
         })
         .map(|effect| crate::effects::TypedBonus {
             target: "TOHIT".into(),
@@ -119,12 +129,13 @@ pub(crate) fn attack_bonuses(state: &ClassPlay) -> Vec<crate::effects::TypedBonu
 
 fn remove_vigor_pool(state: &mut ClassPlay) -> i64 {
     let removed = state
+        .combat
         .combat_state
         .temporary
         .get_mut("self")
         .and_then(|entries| entries.remove(VIGOR_POOL))
         .map_or(0, |entry| entry.remaining);
-    if let Some(hp) = state.health.get_mut("self") {
+    if let Some(hp) = state.scene.health.get_mut("self") {
         hp.temporary = (hp.temporary - removed).max(0);
     }
     removed
@@ -133,15 +144,17 @@ fn remove_vigor_pool(state: &mut ClassPlay) -> i64 {
 /// Source suppression withholds only remaining HP; it never heals spent HP or
 /// pauses expiry. This also follows the existing sourced magic-suppression API.
 pub(crate) fn refresh(state: &mut ClassPlay, facts: &mut Vec<String>) -> Result<(), String> {
-    let now = state.encounter.seconds;
+    let now = state.scene.encounter.seconds;
     let suppressed = suppressed(state);
     let keys = state
+        .psionics
         .native_power_effects
         .keys()
         .cloned()
         .collect::<Vec<_>>();
     for key in keys {
         let effect = state
+            .psionics
             .native_power_effects
             .get(&key)
             .ok_or("Native power effect unavailable")?
@@ -154,6 +167,7 @@ pub(crate) fn refresh(state: &mut ClassPlay, facts: &mut Vec<String>) -> Result<
                 remove_vigor_pool(state);
             }
             let stored = state
+                .psionics
                 .native_power_effects
                 .get_mut(&key)
                 .ok_or("Native power effect unavailable")?;
@@ -166,6 +180,7 @@ pub(crate) fn refresh(state: &mut ClassPlay, facts: &mut Vec<String>) -> Result<
             if suppressed && effect.suppressed_temporary_hp.is_none() {
                 let remaining = remove_vigor_pool(state);
                 state
+                    .psionics
                     .native_power_effects
                     .get_mut(&key)
                     .ok_or("Native Vigor unavailable")?
@@ -182,6 +197,7 @@ pub(crate) fn refresh(state: &mut ClassPlay, facts: &mut Vec<String>) -> Result<
                         facts,
                     )?;
                     state
+                        .psionics
                         .native_power_effects
                         .get_mut(&key)
                         .ok_or("Native Vigor unavailable")?
@@ -199,34 +215,39 @@ pub(crate) fn dispel_candidates(state: &ClassPlay, target: &str) -> Vec<(i32, St
         return Vec::new();
     }
     state
+        .psionics
         .native_power_effects
         .iter()
-        .filter(|(_, effect)| effect.ended.is_none() && effect.expires > state.encounter.seconds)
+        .filter(|(_, effect)| {
+            effect.ended.is_none() && effect.expires > state.scene.encounter.seconds
+        })
         .map(|(id, effect)| (effect.manifester_level as i32, id.clone()))
         .collect()
 }
 
 pub(crate) fn own_dispel_candidate(state: &ClassPlay, target: &str, id: &str) -> bool {
-    target == "self" && id.starts_with(EFFECT_PREFIX) && state.native_power_effects.contains_key(id)
+    target == "self"
+        && id.starts_with(EFFECT_PREFIX)
+        && state.psionics.native_power_effects.contains_key(id)
 }
 
 pub(crate) fn remove_dispelled(state: &mut ClassPlay, target: &str, id: &str) -> bool {
     if target != "self" {
         return false;
     }
-    let Some(effect) = state.native_power_effects.get(id) else {
+    let Some(effect) = state.psionics.native_power_effects.get(id) else {
         return false;
     };
-    if effect.ended.is_some() || effect.expires <= state.encounter.seconds {
+    if effect.ended.is_some() || effect.expires <= state.scene.encounter.seconds {
         return false;
     }
     let vigor = effect.power == NativePower::Vigor;
     if vigor {
         remove_vigor_pool(state);
     }
-    if let Some(effect) = state.native_power_effects.get_mut(id) {
+    if let Some(effect) = state.psionics.native_power_effects.get_mut(id) {
         effect.ended = Some((
-            state.encounter.seconds,
+            state.scene.encounter.seconds,
             "Native targeted dispel succeeded".into(),
         ));
         effect.suppressed_temporary_hp = None;
@@ -246,10 +267,11 @@ impl Engine {
         }
         let effect = d
             .class_play
+            .psionics
             .native_power_effects
             .get(effect_id)
             .filter(|effect| {
-                effect.ended.is_none() && effect.expires > d.class_play.encounter.seconds
+                effect.ended.is_none() && effect.expires > d.class_play.scene.encounter.seconds
             })
             .ok_or("Select an unexpired ongoing native power")?;
         if !matches!(
@@ -262,6 +284,7 @@ impl Engine {
         crate::combat::require_attention(d)?;
         if !d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -277,11 +300,12 @@ impl Engine {
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_standard_action(&mut state)?;
         state
+            .psionics
             .native_power_effects
             .get_mut(effect_id)
             .ok_or("Native power unavailable")?
             .ended = Some((
-            state.encounter.seconds,
+            state.scene.encounter.seconds,
             format!("Dismissed by manifester: {}", source.trim()),
         ));
         crate::feature_resolution::finish(state,true,vec![format!("Native power {effect_id} dismissed with one actual standard action and its ordinary source-defined display; no opportunity attack, additional PP, focus expenditure or refund. Independent effects remain. Source: {source}")])
@@ -310,7 +334,7 @@ impl Engine {
                 let level = d.level_in_class("Lurk");
                 let listed=pcgen_core::lurk::power_level(&definition.name).filter(|listed|*listed==definition.level)
                     .ok_or("This native effect is not on the transcribed Lurk class list at the required level")?;
-                let (slot,learned)=d.class_play.lurk_powers.iter().find(|(_,record)|record.power.eq_ignore_ascii_case(&definition.name)
+                let (slot,learned)=d.class_play.psionics.lurk_powers.iter().find(|(_,record)|record.power.eq_ignore_ascii_case(&definition.name)
                     && record.power_level==listed && record.class_level<=level && record.character_level<=d.total_level())
                     .ok_or("Actually learn this power through the Lurk class; another class's knowledge does not grant Lurk manifestation")?;
                 Ok((
@@ -445,12 +469,12 @@ impl Engine {
             return Err("Identify the actual psionic suppression source and its current start or end; this records an established field, not a free dispel".into());
         }
         let mut state = d.class_play.clone();
-        let now = state.encounter.seconds;
+        let now = state.scene.encounter.seconds;
         if suppressed {
-            if state.native_power_suppressions.contains_key(event) {
+            if state.psionics.native_power_suppressions.contains_key(event) {
                 return Err("This suppression event already exists; use its actual ending or a new actual source event".into());
             }
-            state.native_power_suppressions.insert(
+            state.psionics.native_power_suppressions.insert(
                 event.into(),
                 NativePowerSuppression {
                     started: now,
@@ -460,6 +484,7 @@ impl Engine {
             );
         } else {
             let existing = state
+                .psionics
                 .native_power_suppressions
                 .get_mut(event)
                 .filter(|entry| entry.ended.is_none())
@@ -517,9 +542,11 @@ impl Engine {
             return Err("Supply a unique actual power attempt, native check inputs and source-confirmed opportunity attacks and other manifestation circumstances".into());
         }
         if d.class_play
+            .psionics
             .native_power_attempts
             .contains_key(&request.attempt)
             || d.class_play
+                .psionics
                 .paid_power_attempts
                 .contains_key(&request.attempt)
         {
@@ -528,13 +555,14 @@ impl Engine {
         crate::native_charge::require_ordinary_action(d)?;
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
-        if suppressed(&d.class_play) || d.class_play.encounter.rage.is_some() {
+        if suppressed(&d.class_play) || d.class_play.scene.encounter.rage.is_some() {
             return Err(
                 "Require unsuppressed psionics with concentration possible outside Rage".into(),
             );
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register the actual manifester")?;
@@ -550,6 +578,7 @@ impl Engine {
         if crate::mantle_confusion::confused(d, "self")
             && !d
                 .class_play
+                .combat
                 .tactics
                 .confusion_turn
                 .is_some_and(|(_, behavior)| {
@@ -560,6 +589,7 @@ impl Engine {
         }
         if !d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -599,6 +629,7 @@ impl Engine {
         if class == NativePowerClass::Lurk {
             let learned = d
                 .class_play
+                .psionics
                 .lurk_powers
                 .values()
                 .find(|known| known.power.eq_ignore_ascii_case(&definition.name))
@@ -623,12 +654,13 @@ impl Engine {
         if negative > 0 {
             let reconciled = d
                 .class_play
+                .psionics
                 .psionic_level_losses
                 .iter()
                 .filter(|loss| {
                     loss.target == "self"
                         && loss.ended.is_none()
-                        && loss.expires > d.class_play.encounter.seconds
+                        && loss.expires > d.class_play.scene.encounter.seconds
                 })
                 .count();
             if !matches!(
@@ -717,6 +749,7 @@ impl Engine {
             .ok_or("Shared PP capacity overflow")?;
         let ordinary = d
             .class_play
+            .psionics
             .psionic_reserve
             .as_ref()
             .ok_or("Record the actual native shared power-point reserve first")?
@@ -727,7 +760,7 @@ impl Engine {
         if ordinary > maximum || before < cost {
             return Err("Reconcile an ordinary reserve above its current native maximum, or provide enough actual ordinary/drained PP; no recovery is granted".into());
         }
-        if request.power == NativePower::Vigor && !d.class_play.health.contains_key("self") {
+        if request.power == NativePower::Vigor && !d.class_play.scene.health.contains_key("self") {
             return Err("Register actual self HP before Vigor can supply its temporary HP".into());
         }
         let grappled = crate::concentration::grappled(&d.class_play);
@@ -779,11 +812,12 @@ impl Engine {
                 PowerDistraction::BlindingWindRain => 5,
                 PowerDistraction::Injury { damage_event } => {
                     let event = state
+                        .combat
                         .native_damage_events
                         .get(*damage_event)
                         .filter(|event| {
                             event.target == "self"
-                                && event.seconds == state.encounter.seconds
+                                && event.seconds == state.scene.encounter.seconds
                                 && event.damage > 0
                         })
                         .ok_or(
@@ -807,6 +841,7 @@ impl Engine {
                 }
                 PowerDistraction::NondamagingSpell { casting, round } => {
                     let cast = state
+                        .scene
                         .cast_effects
                         .get(casting)
                         .ok_or("Unknown distracting source effect")?;
@@ -819,11 +854,12 @@ impl Engine {
                         || outcome.resisted
                         || outcome.effect != "full"
                         || state
+                            .scene
                             .spell_defense_times
                             .get(casting)
                             .and_then(|events| events.get(&key))
                             .copied()
-                            != Some(state.encounter.seconds)
+                            != Some(state.scene.encounter.seconds)
                     {
                         return Err("Only an actual current nonresisted nondamaging effect supplies this distraction DC".into());
                     }
@@ -848,7 +884,7 @@ impl Engine {
                     if !crate::psionic_focus::focused(&state) {
                         return Err("This Concentration check cannot expend an absent or already spent focus".into());
                     }
-                    state.psionic_focus = None;
+                    state.psionics.psionic_focus = None;
                     15
                 }
             };
@@ -908,7 +944,7 @@ impl Engine {
             &mut state,
             "Manifesting a power interrupted aura meditation",
         );
-        let now = state.encounter.seconds;
+        let now = state.scene.encounter.seconds;
         let after = before - cost;
         crate::lurk_drain::spend(
             &mut state,
@@ -919,6 +955,7 @@ impl Engine {
             ),
         )?;
         let reserve = state
+            .psionics
             .psionic_reserve
             .as_mut()
             .ok_or("Actual shared PP reserve unavailable")?;
@@ -944,17 +981,19 @@ impl Engine {
             let id = format!("{EFFECT_PREFIX}{}", request.attempt);
             if request.power == NativePower::Burst {
                 let turn = state
+                    .combat
                     .tactics
                     .reactive_actions
                     .as_ref()
                     .ok_or("Burst requires actual own-turn tracking")?
                     .turn;
-                state.native_power_turns.insert(id.clone(), turn);
+                state.psionics.native_power_turns.insert(id.clone(), turn);
             }
             if request.power == NativePower::Vigor {
                 // Vigor explicitly replaces even a larger remaining pool.
                 remove_vigor_pool(&mut state);
                 for effect in state
+                    .psionics
                     .native_power_effects
                     .values_mut()
                     .filter(|effect| effect.power == NativePower::Vigor && effect.ended.is_none())
@@ -971,7 +1010,7 @@ impl Engine {
                     &mut facts,
                 )?;
             }
-            state.native_power_effects.insert(
+            state.psionics.native_power_effects.insert(
                 id.clone(),
                 NativePowerEffect {
                     class,
@@ -991,7 +1030,7 @@ impl Engine {
             effect_id = Some(id);
         }
         let save_dc = 10 + definition.level as i32 + (wisdom - 10).div_euclid(2);
-        state.native_power_attempts.insert(
+        state.psionics.native_power_attempts.insert(
             request.attempt.clone(),
             NativePowerAttempt {
                 swift_action: request.power == NativePower::Burst || swift_augmentation,

@@ -11,7 +11,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     }
     out.push_str("<details><summary>Inspire Greatness</summary><p>Choose willing allies who hear the bard within 30 feet. Record two d10 rolls per selected target; leave both blank to exclude a creature.</p>");
     begin(out, id, d.class_play.revision, "greatness_start");
-    for target in d.class_play.actors.keys() {
+    for target in d.class_play.scene.actors.keys() {
         out.push_str(&format!("<fieldset><legend>{}</legend>", escape(target)));
         input(
             out,
@@ -37,7 +37,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         "number",
     );
     out.push_str("<button>Start Inspire Greatness</button></form>");
-    for performance in &d.class_play.greatness {
+    for performance in &d.class_play.bard.greatness {
         for (target, expiry) in &performance.listeners {
             out.push_str(&format!(
                 "<p>{}: Inspire Greatness expires {}</p>",
@@ -52,11 +52,11 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             }
         }
     }
-    if d.class_play.greatness.iter().any(|p| p.performing) {
+    if d.class_play.bard.greatness.iter().any(|p| p.performing) {
         begin(out, id, d.class_play.revision, "greatness_stop");
         out.push_str("<button>Stop Inspire Greatness</button></form>");
     }
-    for target in d.class_play.actors.keys() {
+    for target in d.class_play.scene.actors.keys() {
         begin(out, id, d.class_play.revision, "greatness_competence");
         out.push_str(&format!(
             "<p>{}: existing competence components</p><input type=hidden name=target value=\"{}\">",
@@ -68,6 +68,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             "Competence already included in attack total",
             "attack",
             &d.class_play
+                .bard
                 .attack_competence_included
                 .get(target)
                 .copied()
@@ -80,6 +81,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             "Competence already included in Fortitude total",
             "fortitude",
             &d.class_play
+                .bard
                 .fortitude_competence_included
                 .get(target)
                 .copied()
@@ -90,12 +92,12 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         out.push_str("<button>Record included components</button></form>");
     }
     out.push_str("</details>");
-    if d.class_play.song_of_freedom.is_some()
-        || d.class_play.fascinate.is_some()
-        || d.class_play.competence.is_some()
+    if d.class_play.bard.song_of_freedom.is_some()
+        || d.class_play.bard.fascinate.is_some()
+        || d.class_play.bard.competence.is_some()
     {
         out.push_str("<details><summary>Performance concentration</summary><p>To use a chosen Fate aura die, first declare the Performance Concentration roll for self with that exact subject. The actual distraction check spends the chosen daily use whether the performance continues or ends.</p>");
-        if let Some(injury) = d.class_play.performance_injuries.first() {
+        if let Some(injury) = d.class_play.bard.performance_injuries.first() {
             out.push_str(&format!("<p>Next pending injury: {} damage; continuous: {}. Include any applicable equivalent spell level in the DC. Resolve injuries in order.</p>",injury.damage,injury.continuous));
         }
         begin(out, id, d.class_play.revision, "bard_concentration");
@@ -111,24 +113,31 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         out.push_str("<button>Resolve distraction</button></form></details>");
     }
     out.push_str("<details><summary>Song of Freedom</summary><p>Choose another creature within 30 feet. Maintain concentration for one minute; interruption spends the performance without releasing the target.</p>");
-    if let Some(performance) = &d.class_play.song_of_freedom {
+    if let Some(performance) = &d.class_play.bard.song_of_freedom {
         out.push_str(&format!(
             "<p>Target: {}. Next round boundary: {}. Minute completes at: {}.</p>",
             escape(&performance.target),
             performance.concentration_until,
             performance.completes_at
         ));
-        if d.class_play.encounter.seconds < performance.completes_at {
+        if d.class_play.scene.encounter.seconds < performance.completes_at {
             begin(out, id, d.class_play.revision, "freedom_maintain");
             out.push_str("<button>Maintain concentration at round boundary</button></form>");
         } else {
             begin(out, id, d.class_play.revision, "freedom_release");
             out.push_str("<p>Roll separately for each selected effect. Leave a roll blank to exclude it. Confirm spell level and dispelling exceptions from the original effect.</p>");
             let mut shown = std::collections::BTreeSet::new();
-            for effect in d.class_play.combat_state.effects.values().filter(|effect| {
-                effect.target == performance.target
-                    && effect.expires > d.class_play.encounter.seconds
-            }) {
+            for effect in d
+                .class_play
+                .combat
+                .combat_state
+                .effects
+                .values()
+                .filter(|effect| {
+                    effect.target == performance.target
+                        && effect.expires > d.class_play.scene.encounter.seconds
+                })
+            {
                 if !shown.insert(&effect.casting) {
                     continue;
                 }
@@ -161,11 +170,17 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
                 }
                 out.push_str("</fieldset>");
             }
-            for (key, task) in d.class_play.bard_suggestions.iter().filter(|(_, task)| {
-                task.target == performance.target
-                    && !task.completed
-                    && task.expires > d.class_play.encounter.seconds
-            }) {
+            for (key, task) in d
+                .class_play
+                .bard
+                .bard_suggestions
+                .iter()
+                .filter(|(_, task)| {
+                    task.target == performance.target
+                        && !task.completed
+                        && task.expires > d.class_play.scene.encounter.seconds
+                })
+            {
                 out.push_str(&format!(
                     "<fieldset><legend>Bard Suggestion: {}</legend><p>{}</p>",
                     escape(key),
@@ -199,7 +214,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     out.push_str("</details>");
     out.push_str("<details><summary>Inspire Heroics</summary><p>Select willing allies within 30 feet who hear the bard. Benefits require one full round of hearing.</p>");
     begin(out, id, d.class_play.revision, "heroics_start");
-    for target in d.class_play.actors.keys() {
+    for target in d.class_play.scene.actors.keys() {
         out.push_str(&format!(
             "<label><input type=checkbox name=\"listener_{}\">{}</label>",
             escape(target),
@@ -214,11 +229,11 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         "number",
     );
     out.push_str("<button>Start Inspire Heroics</button></form>");
-    if d.class_play.heroics.iter().any(|p| p.performing) {
+    if d.class_play.bard.heroics.iter().any(|p| p.performing) {
         begin(out, id, d.class_play.revision, "heroics_stop");
         out.push_str("<button>Stop Inspire Heroics</button></form>");
     }
-    for performance in &d.class_play.heroics {
+    for performance in &d.class_play.bard.heroics {
         for (target, listener) in &performance.listeners {
             out.push_str(&format!(
                 "<p>{}: benefits ready at {}; expiration {}</p>",
@@ -239,7 +254,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     }
     out.push_str("</details>");
     out.push_str("<details><summary>Suggestion and Mass Suggestion</summary>");
-    if let Some(p) = &d.class_play.fascinate {
+    if let Some(p) = &d.class_play.bard.fascinate {
         begin(out, id, d.class_play.revision, "bard_suggestion");
         out.push_str("<label>Suggested activity<textarea name=instruction></textarea></label>");
         checked(
@@ -293,18 +308,19 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         }
         out.push_str("<button>Make suggestion</button></form>");
     }
-    if !d.class_play.bard_suggestion_sources.is_empty() {
+    if !d.class_play.bard.bard_suggestion_sources.is_empty() {
         out.push_str("<details><summary>Original Bard Suggestion parameters</summary>");
-        for (key, source) in &d.class_play.bard_suggestion_sources {
+        for (key, source) in &d.class_play.bard.bard_suggestion_sources {
             out.push_str(&format!("<p>{}: recipient {}, started {}, Bard level {}, native HD {}, baseline CL {}, effective CL {}, DC {}, mass {}, original duration {} seconds, original expiry {}. Hamper source captured: {}.</p>",escape(key),escape(&source.target),source.started,source.bard_level,source.native_hit_dice,source.baseline_caster_level,source.caster_level,source.save_dc,source.mass,source.duration_seconds,source.expires,source.hamper.is_some()));
         }
         out.push_str("</details>");
     }
     for (key, effect) in d
         .class_play
+        .bard
         .bard_suggestions
         .iter()
-        .filter(|(_, s)| !s.completed && s.expires > d.class_play.encounter.seconds)
+        .filter(|(_, s)| !s.completed && s.expires > d.class_play.scene.encounter.seconds)
     {
         out.push_str(&format!(
             "<p>{}: {} (expires at encounter second {})</p>",
@@ -314,11 +330,12 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         ));
         let suppressed = d
             .class_play
+            .bard
             .bard_suggestion_suppressions
             .get(key)
             .is_some_and(|sources| !sources.is_empty());
         out.push_str(&format!("<p>Magic suppressed: {suppressed}. Suppressed instructions impose no current magical influence; original expiration continues.</p>"));
-        if let Some(sources) = d.class_play.bard_suggestion_suppressions.get(key) {
+        if let Some(sources) = d.class_play.bard.bard_suggestion_suppressions.get(key) {
             for source in sources {
                 out.push_str(&format!("<p>Suppression source: {}</p>", escape(source)));
             }
@@ -429,7 +446,13 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         "",
         "number",
     );
-    for target in d.class_play.actors.keys().filter(|t| t.as_str() != "self") {
+    for target in d
+        .class_play
+        .scene
+        .actors
+        .keys()
+        .filter(|t| t.as_str() != "self")
+    {
         input(
             out,
             &format!("{} Will d20 (blank excludes target)", target),
@@ -446,7 +469,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         );
     }
     out.push_str("<button>Start Fascinate</button></form>");
-    if let Some(p) = &d.class_play.fascinate {
+    if let Some(p) = &d.class_play.bard.fascinate {
         out.push_str(&format!(
             "<p>Fascinated: {}</p>",
             escape(&p.targets.join(", "))
@@ -491,7 +514,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         out,
         "Start a new performance",
         "start",
-        d.class_play.countersong.is_none(),
+        d.class_play.bard.countersong.is_none(),
     );
     input(
         out,
@@ -500,7 +523,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         "",
         "number",
     );
-    for target in d.class_play.actors.keys() {
+    for target in d.class_play.scene.actors.keys() {
         out.push_str(&format!(
             "<label><input type=checkbox name=\"listener_{}\">{}</label>",
             escape(target),
@@ -508,16 +531,17 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         ));
     }
     out.push_str("<button>Perform countersong round</button></form>");
-    if d.class_play.countersong.is_some() {
+    if d.class_play.bard.countersong.is_some() {
         begin(out, id, d.class_play.revision, "countersong_stop");
         out.push_str("<button>Stop countersong</button></form>");
         let mut shown = std::collections::BTreeSet::new();
         for effect in d
             .class_play
+            .combat
             .combat_state
             .effects
             .values()
-            .filter(|e| e.expires > d.class_play.encounter.seconds)
+            .filter(|e| e.expires > d.class_play.scene.encounter.seconds)
         {
             if !shown.insert((&effect.casting, &effect.target)) {
                 continue;
@@ -546,7 +570,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         "number",
     );
     out.push_str("<button>Start performance</button></form>");
-    if let Some(p) = &d.class_play.competence {
+    if let Some(p) = &d.class_play.bard.competence {
         out.push_str(&format!(
             "<p>{}: {}; concentration until {}, maximum {}</p>",
             escape(&p.target),
@@ -580,7 +604,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
 
     out.push_str("<details><summary>Inspire Courage</summary><p>Starting spends one daily bardic music use. Select allies who can hear the performance. Update listeners when hearing changes; benefits normally linger for five rounds after hearing stops, or one minute with Lingering Song.</p>");
     begin(out, id, d.class_play.revision, "courage_start");
-    for target in d.class_play.actors.keys() {
+    for target in d.class_play.scene.actors.keys() {
         let name = format!("listener_{target}");
         out.push_str(&format!(
             "<label><input type=checkbox name=\"{}\">{}</label>",
@@ -596,7 +620,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         "number",
     );
     out.push_str("<button>Start Inspire Courage</button></form>");
-    if let Some(p) = &d.class_play.courage {
+    if let Some(p) = &d.class_play.bard.courage {
         out.push_str(&format!(
             "<p>Morale bonus +{}; performing: {}</p>",
             p.bonus, p.performing
@@ -605,7 +629,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             begin(out, id, d.class_play.revision, "courage_stop");
             out.push_str("<button>Stop performance</button></form>");
         }
-        for target in d.class_play.actors.keys() {
+        for target in d.class_play.scene.actors.keys() {
             begin(out, id, d.class_play.revision, "courage_listener");
             out.push_str(&format!(
                 "<input type=hidden name=target value=\"{}\"><p>{}</p>",
@@ -622,7 +646,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         }
     }
     out.push_str("<p>Record positive morale bonuses already included in each listener's saved defense totals, excluding this Inspire Courage effect.</p>");
-    for target in d.class_play.actors.keys() {
+    for target in d.class_play.scene.actors.keys() {
         begin(out, id, d.class_play.revision, "save_morale_included");
         out.push_str(&format!(
             "<input type=hidden name=target value=\"{}\"><p>{}</p>",
@@ -632,6 +656,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         for kind in ["Fortitude", "Reflex", "Will"] {
             let amount = d
                 .class_play
+                .bard
                 .save_morale_included
                 .get(target)
                 .and_then(|m| m.get(kind))
@@ -651,7 +676,7 @@ pub(super) fn execute(
     match value(f, "op")? {
         "greatness_start" => {
             let mut targets = BTreeMap::new();
-            for target in d.class_play.actors.keys() {
+            for target in d.class_play.scene.actors.keys() {
                 let first = f
                     .get(&format!("greatness_first_{target}"))
                     .filter(|s| !s.trim().is_empty());
@@ -717,14 +742,22 @@ pub(super) fn execute(
         "freedom_release" => {
             let performance = d
                 .class_play
+                .bard
                 .song_of_freedom
                 .as_ref()
                 .ok_or("No Song of Freedom performance")?;
             let mut requests = BTreeMap::new();
-            for effect in d.class_play.combat_state.effects.values().filter(|effect| {
-                effect.target == performance.target
-                    && effect.expires > d.class_play.encounter.seconds
-            }) {
+            for effect in d
+                .class_play
+                .combat
+                .combat_state
+                .effects
+                .values()
+                .filter(|effect| {
+                    effect.target == performance.target
+                        && effect.expires > d.class_play.scene.encounter.seconds
+                })
+            {
                 let key = &effect.casting;
                 let Some(roll) = f
                     .get(&format!("freedom_roll_{key}"))
@@ -767,6 +800,7 @@ pub(super) fn execute(
         "heroics_start" => {
             let targets = d
                 .class_play
+                .scene
                 .actors
                 .keys()
                 .filter(|id| f.contains_key(&format!("listener_{id}")))
@@ -784,7 +818,7 @@ pub(super) fn execute(
         "heroics_hearing_resumed" => e.resume_hearing_heroics(d, value(f, "target")?),
         "save_morale_included" => {
             let target = value(f, "target")?;
-            if !d.class_play.actors.contains_key(target) {
+            if !d.class_play.scene.actors.contains_key(target) {
                 return Err("Unknown target".into());
             }
             let mut amounts = BTreeMap::new();
@@ -798,7 +832,10 @@ pub(super) fn execute(
                 amounts.insert(kind.into(), amount);
             }
             let mut state = d.class_play.clone();
-            state.save_morale_included.insert(target.into(), amounts);
+            state
+                .bard
+                .save_morale_included
+                .insert(target.into(), amounts);
             state.revision = state.revision.checked_add(1).ok_or("Revision overflow")?;
             Ok(PlayResult {
                 state,
@@ -1018,6 +1055,7 @@ pub(super) fn execute(
         "competence_check" => {
             let p = d
                 .class_play
+                .bard
                 .competence
                 .as_ref()
                 .ok_or("No competence performance")?;

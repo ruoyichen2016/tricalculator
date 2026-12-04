@@ -5,11 +5,13 @@ use pcgen_core::combat::{ConfusionApproach, ConfusionBehavior, ConfusionFlight};
 pub(crate) fn running_denies_dex(state: &pcgen_core::class_play::ClassPlay, target: &str) -> bool {
     target == "self"
         && state
+            .combat
             .tactics
             .running_defense
             .is_some_and(|(turn, retained)| {
                 !retained
                     && state
+                        .combat
                         .tactics
                         .reactive_actions
                         .as_ref()
@@ -32,12 +34,15 @@ impl Engine {
         }
         let turn = d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
             .filter(|turn| turn.own_turn_open)
             .ok_or("Open the actual own turn")?;
-        if d.class_play.tactics.confusion_turn != Some((turn.turn, ConfusionBehavior::FleeCaster)) {
+        if d.class_play.combat.tactics.confusion_turn
+            != Some((turn.turn, ConfusionBehavior::FleeCaster))
+        {
             return Err("Running away requires this turn's Flee Caster behavior".into());
         }
         if !r.full_round_available
@@ -49,13 +54,15 @@ impl Engine {
             return Err("Confirm a full round with no five-foot step, a visible clear straight land route at ordinary cost, the fastest available escape, resolved running endurance and resolved/absent opportunities".into());
         }
         if d.class_play
+            .combat
             .tactics
             .own_move_actions
             .is_some_and(|(id, count)| id == turn.turn && count > 0)
-            || d.class_play.tactics.own_standard_action_turn == Some(turn.turn)
+            || d.class_play.combat.tactics.own_standard_action_turn == Some(turn.turn)
             || crate::native_charge::active(&d.class_play)
-            || d.class_play.tactics.lowered_spell_resistance_turn == Some(turn.turn)
+            || d.class_play.combat.tactics.lowered_spell_resistance_turn == Some(turn.turn)
             || d.class_play
+                .combat
                 .tactics
                 .running_defense
                 .is_some_and(|(id, _)| id == turn.turn)
@@ -70,9 +77,15 @@ impl Engine {
             return Err("Cannot flee from self through this movement operation".into());
         }
         crate::monk_actions::require_same_plane(&d.class_play, "self", &caster)?;
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let source = d
             .class_play
+            .scene
             .actors
             .get(&caster)
             .ok_or("Register the confusion caster")?;
@@ -97,7 +110,7 @@ impl Engine {
         {
             return Err("Recorded conditions prevent this unrestricted straight-line run; use the applicable restricted movement path".into());
         }
-        if d.class_play.tactics.riding_mount.is_some() {
+        if d.class_play.combat.tactics.riding_mount.is_some() {
             return Err("Mounted escape requires the mount's own movement and action path".into());
         }
         let snapshot = self.evaluate(d);
@@ -111,6 +124,7 @@ impl Engine {
             .ok_or("Derived land speed unavailable")?;
         let mut context = d
             .class_play
+            .combat
             .land_movement
             .clone()
             .ok_or("Record current armor/load movement facts before running")?;
@@ -155,11 +169,11 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_full_round_action(&mut state)?;
-        state.tactics.running_defense = Some((turn.turn, run_feat));
+        state.combat.tactics.running_defense = Some((turn.turn, run_feat));
         crate::five_foot_step::note_movement(&mut state);
-        state.tactics.own_move_actions = Some((turn.turn, 2));
+        state.combat.tactics.own_move_actions = Some((turn.turn, 2));
         crate::targeting::end_turning_on_approach(&mut state, "self", actor, &destination);
-        let actor = state.actors.get_mut("self").ok_or("Register self")?;
+        let actor = state.scene.actors.get_mut("self").ok_or("Register self")?;
         actor.x = r.x;
         actor.y = r.y;
         crate::feature_resolution::refresh_aura_conditions(&mut state);
@@ -179,12 +193,14 @@ impl Engine {
         }
         let turn = d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
             .filter(|turn| turn.own_turn_open)
             .ok_or("Open the actual own turn")?;
-        if d.class_play.tactics.confusion_turn != Some((turn.turn, ConfusionBehavior::AttackCaster))
+        if d.class_play.combat.tactics.confusion_turn
+            != Some((turn.turn, ConfusionBehavior::AttackCaster))
         {
             return Err(
                 "Closing with the caster requires this turn's Attack Caster behavior".into(),
@@ -202,9 +218,15 @@ impl Engine {
             return Err("Cannot close with self; resolve the impossible behavior instead".into());
         }
         crate::monk_actions::require_same_plane(&d.class_play, "self", &caster)?;
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let source = d
             .class_play
+            .scene
             .actors
             .get(&caster)
             .ok_or("Register the confusion caster")?;
@@ -255,6 +277,7 @@ impl Engine {
         }
         let used = d
             .class_play
+            .combat
             .tactics
             .own_move_actions
             .filter(|(id, _)| *id == turn.turn)
@@ -266,7 +289,7 @@ impl Engine {
         crate::reactive_actions::spend_move_action(&mut state)?;
         crate::five_foot_step::note_movement(&mut state);
         crate::targeting::end_turning_on_approach(&mut state, "self", actor, &destination);
-        let actor = state.actors.get_mut("self").ok_or("Register self")?;
+        let actor = state.scene.actors.get_mut("self").ok_or("Register self")?;
         actor.x = r.x;
         actor.y = r.y;
         crate::feature_resolution::refresh_aura_conditions(&mut state);

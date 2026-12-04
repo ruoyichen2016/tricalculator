@@ -16,9 +16,9 @@ const ATTITUDES: [(&str, Attitude); 5] = [
 ];
 
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
-    if !d.class_play.wild_empathy_outcomes.is_empty() {
+    if !d.class_play.scene.wild_empathy_outcomes.is_empty() {
         out.push_str("<details><summary>Recorded Wild Empathy outcomes</summary>");
-        for outcome in &d.class_play.wild_empathy_outcomes {
+        for outcome in &d.class_play.scene.wild_empathy_outcomes {
             if !outcome.level_components.is_empty() {
                 let _ = write!(
                     out,
@@ -41,7 +41,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         .filter(|c| {
             d.level_in_class(c) > 0
                 && (*c != "Divine Mind"
-                    || d.class_play.divine_mind_fall.is_none()
+                    || d.class_play.psionics.divine_mind_fall.is_none()
                         && d.divine_mind_mantles
                             .values()
                             .any(|mantle| mantle.mantle.eq_ignore_ascii_case("Natural World")))
@@ -58,7 +58,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         return;
     }
     out.push_str("<section><h2>Wild empathy</h2><p>Resolve an ordinary completed interaction within 30 feet. Account for the elapsed time before submitting. The GM decides whether another attempt is appropriate. Attitude does not grant control.</p>");
-    for (target, actor) in &d.class_play.actors {
+    for (target, actor) in &d.class_play.scene.actors {
         let creature_type = actor
             .creature_type
             .trim()
@@ -100,6 +100,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         out.push_str("</select></label><label>Initial attitude<select name=attitude>");
         let initial = d
             .class_play
+            .scene
             .social_attitudes
             .get(target)
             .copied()
@@ -225,7 +226,7 @@ mod tests {
         let mut d = CharacterDraft::default();
         d.advancement
             .push(AdvancementFrame::single(1, "Ranger", 1, 0, 0));
-        d.class_play.actors.insert(
+        d.class_play.scene.actors.insert(
             "wolf<&>".into(),
             SceneActor {
                 body: TargetBody::Living,
@@ -242,6 +243,7 @@ mod tests {
             },
         );
         d.class_play
+            .scene
             .social_attitudes
             .insert("wolf<&>".into(), Attitude::Friendly);
         let mut html = String::new();

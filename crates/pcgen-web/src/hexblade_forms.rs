@@ -9,7 +9,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
     }
     out.push_str("<details><summary>Complete Warrior: Hexblade</summary><p>Arcane Resistance applies only to actual spell/SLA saves. Mettle applies to successful Fortitude/Will half or partial saves while awake and conscious. Native spell acquisition enforces known capacity and the 12/15/18 exchange limits. The primary-book spell list is registered; full spell effects, historical acquisition, familiar, bonus feat history and full miss-chance/suppression coverage remain incomplete.</p>");
     if level >= 4 {
-        if let Some(binding) = &d.class_play.hexblade_familiar_binding {
+        if let Some(binding) = &d.class_play.companions.hexblade_familiar_binding {
             out.push_str(&format!(
                 "<p>Native familiar actor {}: ritual {}, retired {}. Source: {}.</p>",
                 super::ui::escape(&binding.actor),
@@ -189,7 +189,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
             out.push_str(&format!("<input type=hidden name=slot value={slot}><label>Level {slot} bonus feat<select name=feat><option>Combat Casting</option><option>Spell Penetration</option><option>Greater Spell Penetration</option><option>Spell Focus</option><option>Greater Spell Focus</option></select></label><label>School for focus feats<select name=school><option value=\"\">No school</option><option>Enchantment</option><option>Necromancy</option><option>Transmutation</option></select></label><p>Normal prerequisites apply. Greater Spell Focus requires Spell Focus in the same school; other feats use No school.</p><button>Acquire class bonus feat</button></form>"));
         }
     }
-    if let Some(source) = &d.class_play.hexblade_fall {
+    if let Some(source) = &d.class_play.arcane.hexblade_fall {
         out.push_str(&format!("<p>Ex-Hexblade: {}. Spells and supernatural powers are unavailable; extraordinary benefits remain.</p>",super::ui::escape(source)));
     }
     if let Some(departure) = &d.hexblade_familiar_departure {
@@ -224,13 +224,15 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
     }
     let used = d
         .class_play
+        .scene
         .resources
         .daily
         .get("hexblade_curse")
         .copied()
         .unwrap_or(0);
-    let turn = d.class_play.tactics.reactive_actions.as_ref();
-    let round_used = turn.is_some_and(|turn| d.class_play.hexblade_curse_turn == Some(turn.turn));
+    let turn = d.class_play.combat.tactics.reactive_actions.as_ref();
+    let round_used =
+        turn.is_some_and(|turn| d.class_play.arcane.hexblade_curse_turn == Some(turn.turn));
     let curse_available = turn.is_some_and(|turn| turn.own_turn_open)
         && !round_used
         && used < 1 + (level.min(20) - 1) / 4;
@@ -272,7 +274,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
         false,
     );
     out.push_str("<button>Record completed external curse removal</button></form>");
-    for ending in &d.class_play.hexblade_curse_endings {
+    for ending in &d.class_play.arcane.hexblade_curse_endings {
         out.push_str(&format!(
             "<p>Curse removal on {} at second {}: {} native records; source {}.</p>",
             super::ui::escape(&ending.target),
@@ -286,17 +288,19 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
         out.push_str("<button>Activate Aura of Unluck as a free action</button></form>");
         if let Some(until) = d
             .class_play
+            .arcane
             .hexblade_unluck_until
-            .filter(|until| *until > d.class_play.encounter.seconds)
+            .filter(|until| *until > d.class_play.scene.encounter.seconds)
         {
             out.push_str(&format!("<p>Aura of Unluck expires at {until}; resolve recorded incoming attack miss chances before damage.</p>"));
         }
     }
     for curse in d
         .class_play
+        .arcane
         .hexblade_curses
         .iter()
-        .filter(|curse| curse.expires > d.class_play.encounter.seconds)
+        .filter(|curse| curse.expires > d.class_play.scene.encounter.seconds)
     {
         out.push_str(&format!(
             "<p>{}: Hexblade curse -{}, expires at {}.</p>",
@@ -307,9 +311,10 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
     }
     for (target, until) in d
         .class_play
+        .arcane
         .hexblade_curse_save_immunity
         .iter()
-        .filter(|(_, until)| **until > d.class_play.encounter.seconds)
+        .filter(|(_, until)| **until > d.class_play.scene.encounter.seconds)
     {
         out.push_str(&format!(
             "<p>{}: immune to this Hexblade's curse until {} after a successful save.</p>",

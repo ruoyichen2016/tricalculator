@@ -422,7 +422,7 @@ fn mutating_favored_soul_deity_weapon_tables_changes_slots_grants_and_alternativ
     let mut after_4 = draft_lvl_14.clone();
     after_4.class_play = res_4.state;
     assert_eq!(
-        after_4.class_play.favored_soul_weapon_feats[&4].feat_name,
+        after_4.class_play.divine.favored_soul_weapon_feats[&4].feat_name,
         "Weapon Focus"
     );
     let snap_4 = engine.evaluate(&after_4);
@@ -445,7 +445,7 @@ fn mutating_favored_soul_deity_weapon_tables_changes_slots_grants_and_alternativ
     let mut after_14 = after_4.clone();
     after_14.class_play = res_14.state;
     assert_eq!(
-        after_14.class_play.favored_soul_weapon_feats[&14].feat_name,
+        after_14.class_play.divine.favored_soul_weapon_feats[&14].feat_name,
         "Weapon Specialization"
     );
     assert!(

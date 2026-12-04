@@ -84,7 +84,7 @@ impl Engine {
         if crate::bard::music_performing(d) {
             return Err("Cannot cast or activate this item while performing bardic music".into());
         }
-        if d.class_play.encounter.rage.is_some() {
+        if d.class_play.scene.encounter.rage.is_some() {
             return Err("Cannot activate spell-trigger items while raging".into());
         }
         let power = item.powers.get(power_id).ok_or("Unknown item power")?;

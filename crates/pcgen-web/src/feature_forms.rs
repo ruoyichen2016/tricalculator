@@ -8,7 +8,7 @@ use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::{collections::BTreeMap, fmt::Write};
 fn actor_select(out: &mut String, d: &CharacterDraft) {
     out.push_str("<label>Target<select name=target>");
-    for id in d.class_play.actors.keys() {
+    for id in d.class_play.scene.actors.keys() {
         let _ = write!(out, "<option>{}</option>", escape(id));
     }
     out.push_str("</select></label>");
@@ -19,6 +19,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
     if d.level_in_class("Bard") > 0 {
         let spent = d
             .class_play
+            .scene
             .resources
             .daily
             .get("bardic_music")
@@ -51,7 +52,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
         out.push_str("<details><summary>Commune with Dragon Spirit</summary><p>Ten minutes of uninterrupted casting; seven-day recovery. No material, focus or XP cost. Answers depend on the spirit's knowledge and GM adjudication. Pausing, discussing answers or other activity ends questioning.</p>");
         begin(out, id, d.class_play.revision, "dragon_commune_begin");
         out.push_str("<button>Begin commune</button></form>");
-        if let Some(session) = &d.class_play.dragon_commune {
+        if let Some(session) = &d.class_play.draconic.dragon_commune {
             let _=write!(out,"<p>Continuous casting maintained through time {}. Continue at each six-second boundary until the ten-minute casting interval is covered.</p>",session.casting_maintained_until);
             if !session.ended && session.casting_maintained_until < session.ready_at {
                 begin(out, id, d.class_play.revision, "dragon_commune_maintain");
@@ -99,7 +100,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
                     event.passed
                 );
             }
-            if !session.ended && d.class_play.encounter.seconds < session.ready_at {
+            if !session.ended && d.class_play.scene.encounter.seconds < session.ready_at {
                 begin(out, id, d.class_play.revision, "dragon_commune_distraction");
                 out.push_str("<label>Casting distraction<select name=distraction_kind><option value=vigorous>Vigorous motion</option><option value=violent>Violent motion</option><option value=rain>Wind with rain or sleet</option><option value=debris>Wind with hail, dust or debris</option><option value=grapple>Grappling or pinned</option><option value=entangled>Entangled</option><option value=spell>Noninjury distracting spell</option></select></label><p>Magically caused weather uses the distracting spell's save DC. Record a separate event for each required check.</p>");
                 input(
@@ -188,7 +189,14 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
                 "number",
             );
             out.push_str("<p>For explicit source selection, select records below; their count replaces the count field. Select records belonging to the chosen recipient only.</p>");
-            for (index, level) in d.class_play.necromancy.negative_levels.iter().enumerate() {
+            for (index, level) in d
+                .class_play
+                .divine
+                .necromancy
+                .negative_levels
+                .iter()
+                .enumerate()
+            {
                 checked(
                     out,
                     &format!(
@@ -201,11 +209,12 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
             }
             for (index, level) in d
                 .class_play
+                .divine
                 .necromancy
                 .timed_negative_levels
                 .iter()
                 .enumerate()
-                .filter(|(_, level)| level.expires > d.class_play.encounter.seconds)
+                .filter(|(_, level)| level.expires > d.class_play.scene.encounter.seconds)
             {
                 checked(
                     out,
@@ -284,7 +293,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
         );
         out.push_str("<label>Optional Fate granted ability (daily use and actual focus)<select name=fate_mantle_class><option value=\"\">Do not expend</option><option value=Ardent>Ardent Fate mantle</option><option value=\"Divine Mind\">Divine Mind Fate mantle</option></select></label><p>Choose granted Fate before this actual roll and include the choice in the source. Requires the actual current campaign day. This is separate from declaring the Fate aura below.</p>");
         out.push_str("<p>For a selected Fate aura die, first declare Bardic Knowledge using this exact event ID and the same other insight bonus. Obscure Lore is derived separately; insight bonuses do not stack.</p><button>Resolve actual knowledge check</button></form>");
-        for (event, check) in &d.class_play.bardic_knowledge_events {
+        for (event, check) in &d.class_play.bard.bardic_knowledge_events {
             if check.fate_mantle_increase > 0 {
                 out.push_str(&format!("<p>Event {}: Fate granted-ability increase +{}; final total below includes it.</p>",escape(event),check.fate_mantle_increase));
             }
@@ -292,7 +301,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
         }
         out.push_str("</details>");
     }
-    for (target, a) in &d.class_play.actors {
+    for (target, a) in &d.class_play.scene.actors {
         let _ = write!(
             out,
             "<details><summary>{} · combat facts</summary>",
@@ -304,7 +313,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
             "<input type=hidden name=target value=\"{}\">",
             escape(target)
         );
-        let c = d.class_play.encounter.combat.get(target);
+        let c = d.class_play.scene.encounter.combat.get(target);
         checked(
             out,
             "Immune to fear / mind-affecting fear",
@@ -376,7 +385,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
                         if mode == pcgen_core::tactics::ChallengeMode::Fighting {
                             actor_select(out, d);
                         } else {
-                            for (i, target) in d.class_play.actors.keys().enumerate() {
+                            for (i, target) in d.class_play.scene.actors.keys().enumerate() {
                                 let _ = write!(
                                     out,
                                     "<input type=hidden name=target_{i} value=\"{}\">",
@@ -402,7 +411,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
                             "number",
                         );
                         input(out, "Recharge d4", "opposed_roll", "", "number");
-                        for (i, target) in d.class_play.actors.keys().enumerate() {
+                        for (i, target) in d.class_play.scene.actors.keys().enumerate() {
                             let _ = write!(
                                 out,
                                 "<input type=hidden name=target_{i} value=\"{}\">",
@@ -465,7 +474,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
                         if radius_feet.is_some() {
                             out.push_str("<p>Living targets make the listed save; undead are healed by negative energy.</p>");
                         }
-                        for (i, target) in d.class_play.actors.keys().enumerate() {
+                        for (i, target) in d.class_play.scene.actors.keys().enumerate() {
                             let _ = write!(
                                 out,
                                 "<input type=hidden name=target_{i} value=\"{}\">",
@@ -488,7 +497,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
                         }
                     }
                     FeatureResolution::FearAura { .. } => {
-                        for (i, target) in d.class_play.actors.keys().enumerate() {
+                        for (i, target) in d.class_play.scene.actors.keys().enumerate() {
                             let _ = write!(
                                 out,
                                 "<input type=hidden name=target_{i} value=\"{}\">",
@@ -538,7 +547,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
             let _ = write!(out, "<p class=error>{}</p>", escape(&e));
         }
     }
-    for c in &d.class_play.encounter.conditions {
+    for c in &d.class_play.scene.encounter.conditions {
         let _ = write!(
             out,
             "<p><strong>{}</strong>: {} ({})</p>",
@@ -547,14 +556,14 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
             escape(&c.source)
         );
     }
-    for (target, until) in &d.class_play.encounter.feints {
+    for (target, until) in &d.class_play.scene.encounter.feints {
         let _ = write!(
             out,
             "<p>{}: Surprise Casting until ability clock {until}; remain in melee.</p>",
             escape(target)
         );
     }
-    if let Some(r) = &d.class_play.encounter.rage {
+    if let Some(r) = &d.class_play.scene.encounter.rage {
         let _ = write!(
             out,
             "<p>Raging: {} seconds remain.</p>",
@@ -563,7 +572,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
         begin(out, id, d.class_play.revision, "end_rage");
         out.push_str("<button>End rage</button></form>");
     }
-    if d.class_play.encounter.fatigued {
+    if d.class_play.scene.encounter.fatigued {
         out.push_str("<p>Fatigued: STR -2, DEX -2; cannot run or charge.</p>");
     }
     out.push_str("<details><summary>Encounter clock &amp; fatigue reset</summary>");

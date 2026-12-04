@@ -15,6 +15,7 @@ pub(crate) fn lawful(d: &CharacterDraft) -> bool {
 pub(crate) fn bulwark_active(d: &CharacterDraft) -> bool {
     d.level_in_class("Knight") >= 3
         && d.class_play
+            .scene
             .actors
             .get("self")
             .is_some_and(|actor| !actor.dead && !actor.unconscious)
@@ -131,7 +132,11 @@ impl Engine {
         if d.level_in_class("Knight") == 0
             || event.trim().is_empty()
             || event.len() > 200
-            || d.class_play.tactics.knight_code_events.contains(event)
+            || d.class_play
+                .combat
+                .tactics
+                .knight_code_events
+                .contains(event)
         {
             return Err(
                 "Record a unique code-violation event for a character with Knight levels".into(),
@@ -143,29 +148,31 @@ impl Engine {
             .find(|feature| feature.class_id == "Knight" && feature.name == "Knight's Challenge")
             .and_then(|feature| feature.daily_uses)
             .unwrap_or(0)
-            .checked_add(d.class_play.tactics.extra_challenge)
+            .checked_add(d.class_play.combat.tactics.extra_challenge)
             .ok_or("Challenge budget overflow")?;
         let mut state = d.class_play.clone();
         let spent = state
+            .scene
             .resources
             .daily
             .get("Knight: Knight's Challenge")
             .copied()
             .unwrap_or(0);
         let consequence = if spent < cap {
-            state.resources.daily.insert(
+            state.scene.resources.daily.insert(
                 "Knight: Knight's Challenge".into(),
                 spent.checked_add(1).ok_or("Challenge use overflow")?,
             );
             "one Knight's Challenge use lost"
         } else {
             state
+                .scene
                 .resources
                 .daily
                 .insert("knight_code_penalty".into(), 1);
             "-2 on attack rolls and saving throws for the rest of the day; repeated violations do not multiply this fixed penalty"
         };
-        state.tactics.knight_code_events.insert(event.into());
+        state.combat.tactics.knight_code_events.insert(event.into());
         crate::feature_resolution::finish(
             state,
             true,
@@ -272,7 +279,7 @@ impl Engine {
 
     pub fn clear_land_movement(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
-        state.land_movement = None;
+        state.combat.land_movement = None;
         crate::feature_resolution::finish(
             state,
             true,
@@ -290,7 +297,7 @@ impl Engine {
         // Derive with the new load already present: Monk/Barbarian class
         // movement eligibility depends on that load before armor/load slowing.
         let mut working = d.clone();
-        working.class_play.land_movement = Some(context.clone());
+        working.class_play.combat.land_movement = Some(context.clone());
         let snapshot = self.evaluate(&working);
         if !snapshot.is_available() {
             return Err(snapshot.diagnostics.join("; "));
@@ -298,7 +305,7 @@ impl Engine {
         let speed = snapshot.movement.get("walk").copied().unwrap_or(0);
         let load = context.load;
         let mut state = d.class_play.clone();
-        state.land_movement = Some(context);
+        state.combat.land_movement = Some(context);
         crate::feature_resolution::finish(state,true,vec![format!("Recorded {load:?} load; derived land speed {speed} feet after current class eligibility and armor/load constraints. Other speed restrictions and armor classifications remain as recorded.")])
     }
 
@@ -312,17 +319,22 @@ impl Engine {
         if d.level_in_class("Knight") < 2 || !during_own_action {
             return Err("Designate a Shield Block opponent during the knight's own action at Knight level 2 or higher".into());
         }
-        let turn=d.class_play.tactics.reactive_actions.as_ref().filter(|ledger|ledger.own_turn_open).ok_or("Open the actual own turn before choosing a Shield Block opponent; the action-context checkbox does not create an own turn")?.turn;
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let turn=d.class_play.combat.tactics.reactive_actions.as_ref().filter(|ledger|ledger.own_turn_open).ok_or("Open the actual own turn before choosing a Shield Block opponent; the action-context checkbox does not create an own turn")?.turn;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead || actor.unconscious || crate::bard::fascinated(d, "self") {
             return Err("A conscious, unfascinated knight is required".into());
         }
-        if opponent == "self" || !d.class_play.actors.contains_key(opponent) {
+        if opponent == "self" || !d.class_play.scene.actors.contains_key(opponent) {
             return Err("Choose a separate registered opponent".into());
         }
         let mut state = d.class_play.clone();
-        state.tactics.shield_block_target = Some(opponent.into());
-        state.tactics.shield_block_designated_turn = Some(turn);
+        state.combat.tactics.shield_block_target = Some(opponent.into());
+        state.combat.tactics.shield_block_designated_turn = Some(turn);
         crate::feature_resolution::finish(state,true,vec![format!("Shield Block opponent designated: {opponent}, during actual own turn {turn}. A usable shield is required for the AC benefit. Designation spends no additional action and persists until changed; it does not grant a free attack or shield.")])
     }
 
@@ -338,7 +350,7 @@ impl Engine {
         let level = d.level_in_class("Knight");
         if level < 2
             || touch_attack
-            || d.class_play.tactics.shield_block_target.as_deref() != Some(attacker)
+            || d.class_play.combat.tactics.shield_block_target.as_deref() != Some(attacker)
         {
             return Ok(0);
         }
@@ -374,7 +386,7 @@ impl Engine {
         attacker: &str,
         touch_attack: bool,
     ) -> Result<i32, String> {
-        if !d.class_play.actors.contains_key(attacker) {
+        if !d.class_play.scene.actors.contains_key(attacker) {
             return Err("Unknown attacker".into());
         }
         let snapshot = self.evaluate(d);
@@ -427,16 +439,18 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         if d.level_in_class("Knight") < 3
             || opponent == "self"
-            || !d.class_play.actors.contains_key(opponent)
+            || !d.class_play.scene.actors.contains_key(opponent)
             || turn_id.trim().is_empty()
             || turn_id.len() > 200
         {
             return Err("Record a distinct opponent turn for a Knight of level 3 or higher".into());
         }
         if d.class_play
+            .combat
             .knight_foe_turn_history
             .contains(&(opponent.into(), turn_id.into()))
             || d.class_play
+                .combat
                 .tactics
                 .knight_foe_turns
                 .get(opponent)
@@ -446,18 +460,20 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .combat
             .knight_foe_turn_history
             .insert((opponent.into(), turn_id.into()));
-        if let Some(previous) = state.tactics.knight_foe_turns.get(opponent) {
+        if let Some(previous) = state.combat.tactics.knight_foe_turns.get(opponent) {
             state
+                .combat
                 .knight_foe_turn_history
                 .insert((opponent.into(), previous.turn_id.clone()));
         }
-        state.tactics.knight_foe_turns.insert(
+        state.combat.tactics.knight_foe_turns.insert(
             opponent.into(),
             pcgen_core::tactics::KnightFoeTurn {
                 ended: false,
-                started_seconds: Some(state.encounter.seconds),
+                started_seconds: Some(state.scene.encounter.seconds),
                 turn_id: turn_id.into(),
                 started_threatened,
             },
@@ -479,12 +495,18 @@ impl Engine {
         }
         let turn = d
             .class_play
+            .combat
             .tactics
             .knight_foe_turns
             .get(opponent)
             .filter(|turn| turn.turn_id == turn_id && !turn.ended)
             .ok_or("Record this opponent's current open turn start")?;
-        let _knight = d.class_play.actors.get("self").ok_or("Register self")?;
+        let _knight = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let active = bulwark_active(d);
         let difficult = already_difficult || active && turn.started_threatened && square_threatened;
         Ok(pcgen_core::tactics::KnightTerrainCost {
@@ -518,6 +540,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
         let turn = state
+            .combat
             .tactics
             .knight_foe_turns
             .get_mut(opponent)
@@ -643,7 +666,7 @@ impl Engine {
             || !ranks.is_finite()
             || !(1.0..=1000.0).contains(&ranks)
             || !(15..=10000).contains(&base_dc)
-            || d.class_play.knight_tumble_checks.contains_key(event)
+            || d.class_play.combat.knight_tumble_checks.contains_key(event)
         {
             return Err("Identify one new actual trained Tumble movement event, valid native DC/die, complete modifier and rank/action/threat source evidence".into());
         }
@@ -655,6 +678,7 @@ impl Engine {
         }
         let turn = d
             .class_play
+            .combat
             .tactics
             .knight_foe_turns
             .get(opponent)
@@ -663,9 +687,15 @@ impl Engine {
         if turn.started_seconds.is_none() {
             return Err("Legacy turn lacks actual start evidence; record a subsequent actual turn instead of inventing one".into());
         }
-        let knight = d.class_play.actors.get("self").ok_or("Register self")?;
+        let knight = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let mover = d
             .class_play
+            .scene
             .actors
             .get(opponent)
             .ok_or("Register the actual moving opponent")?;
@@ -690,9 +720,10 @@ impl Engine {
         } else {
             0
         };
-        if let Some(plan) = d.class_play.knight_path_plans.get(event) {
+        if let Some(plan) = d.class_play.combat.knight_path_plans.get(event) {
             let diagonal = d
                 .class_play
+                .combat
                 .knight_land_moves
                 .values()
                 .filter(|record| record.opponent == opponent && record.turn_id == turn_id)
@@ -702,7 +733,7 @@ impl Engine {
                 })?;
             if plan.opponent != opponent
                 || plan.turn_id != turn_id
-                || plan.seconds != d.class_play.encounter.seconds
+                || plan.seconds != d.class_play.scene.encounter.seconds
                 || plan.from != [mover.x, mover.y]
                 || plan.knight_position != [knight.x, knight.y]
                 || plan.plane != crate::monk_actions::actor_plane(&d.class_play, opponent)
@@ -722,7 +753,7 @@ impl Engine {
             speed_penalty,
             opponent: opponent.into(),
             turn_id: turn_id.into(),
-            seconds: d.class_play.encounter.seconds,
+            seconds: d.class_play.scene.encounter.seconds,
             base_dc,
             knight_level: d.level_in_class("Knight"),
             dc,
@@ -737,7 +768,10 @@ impl Engine {
             source: source.trim().into(),
         };
         let mut state = d.class_play.clone();
-        state.knight_tumble_checks.insert(event.into(), record);
+        state
+            .combat
+            .knight_tumble_checks
+            .insert(event.into(), record);
         crate::feature_resolution::finish(state,passed,vec![format!("Actual Tumble event {event}: {die} + {modifier} - speed penalty {speed_penalty} = {total} vs base DC {base_dc} + Knight {} = {dc}, passed {passed}, selected speed {speed:?}. Entered modifier excludes this separately applied accelerated penalty. Result binds this opponent/turn/movement opportunity; no movement, free action or attack is executed.",d.level_in_class("Knight"))])
     }
     pub(crate) fn knight_tumble_protects(
@@ -745,7 +779,7 @@ impl Engine {
         d: &CharacterDraft,
         event: &pcgen_core::tactics::OpportunityEvent,
     ) -> Result<bool, String> {
-        let Some(record) = d.class_play.knight_tumble_checks.get(&event.id) else {
+        let Some(record) = d.class_play.combat.knight_tumble_checks.get(&event.id) else {
             return Ok(false);
         };
         if !event.movement || record.opponent != event.opponent {
@@ -756,21 +790,24 @@ impl Engine {
         }
         let knight = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Original knight missing")?;
         let mover = d
             .class_play
+            .scene
             .actors
             .get(&event.opponent)
             .ok_or("Original Tumble participant missing")?;
-        if record.seconds != d.class_play.encounter.seconds
+        if record.seconds != d.class_play.scene.encounter.seconds
             || record.knight_position != [knight.x, knight.y]
             || record.opponent_position != [mover.x, mover.y]
             || record.plane != crate::monk_actions::actor_plane(&d.class_play, "self")
             || record.plane != crate::monk_actions::actor_plane(&d.class_play, &event.opponent)
             || !d
                 .class_play
+                .combat
                 .tactics
                 .knight_foe_turns
                 .get(&event.opponent)
@@ -796,7 +833,7 @@ impl Engine {
             || opponent == "self"
             || steps.is_empty()
             || steps.len() > 200
-            || d.class_play.knight_land_moves.contains_key(event)
+            || d.class_play.combat.knight_land_moves.contains_key(event)
         {
             return Err(
                 "Supply one new actual Knight-opponent land route of 1-200 adjacent grid steps"
@@ -808,6 +845,7 @@ impl Engine {
         }
         let _turn = d
             .class_play
+            .combat
             .tactics
             .knight_foe_turns
             .get(opponent)
@@ -816,21 +854,24 @@ impl Engine {
         crate::monk_actions::require_same_plane(&d.class_play, "self", opponent)?;
         let mover = d
             .class_play
+            .scene
             .actors
             .get(opponent)
             .ok_or("Register the moving opponent")?;
         let knight = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register the knight")?;
         let from = [mover.x, mover.y];
         let knight_position = [knight.x, knight.y];
         let mut previous = from;
-        let tumble_speed = if let Some(check) = d.class_play.knight_tumble_checks.get(event) {
+        let tumble_speed = if let Some(check) = d.class_play.combat.knight_tumble_checks.get(event)
+        {
             if check.opponent != opponent
                 || check.turn_id != turn_id
-                || check.seconds != d.class_play.encounter.seconds
+                || check.seconds != d.class_play.scene.encounter.seconds
                 || check.opponent_position != from
                 || check.knight_position != knight_position
                 || check.plane != crate::monk_actions::actor_plane(&d.class_play, opponent)
@@ -841,11 +882,11 @@ impl Engine {
         } else {
             None
         };
-        let plan = d.class_play.knight_path_plans.get(event);
+        let plan = d.class_play.combat.knight_path_plans.get(event);
         if let Some(plan) = plan {
             if plan.opponent != opponent
                 || plan.turn_id != turn_id
-                || plan.seconds != d.class_play.encounter.seconds
+                || plan.seconds != d.class_play.scene.encounter.seconds
                 || plan.from != from
                 || plan.knight_position != knight_position
                 || plan.plane != crate::monk_actions::actor_plane(&d.class_play, opponent)
@@ -853,6 +894,7 @@ impl Engine {
                 || tumble_speed != Some(plan.speed)
                 || !d
                     .class_play
+                    .combat
                     .knight_tumble_checks
                     .get(event)
                     .is_some_and(|check| check.task == Some(plan.task))
@@ -863,6 +905,7 @@ impl Engine {
             return Err("Explicit walking/Tumble segments require a recorded pre-roll path plan before the actual check".into());
         }
         if d.class_play
+            .combat
             .knight_tumble_checks
             .get(event)
             .is_some_and(|check| {
@@ -874,6 +917,7 @@ impl Engine {
         }
         let diagonal_before = d
             .class_play
+            .combat
             .knight_land_moves
             .values()
             .filter(|record| record.opponent == opponent && record.turn_id == turn_id)
@@ -908,6 +952,7 @@ impl Engine {
             }
             let occupants = d
                 .class_play
+                .scene
                 .actors
                 .iter()
                 .filter(|(id, actor)| {
@@ -922,7 +967,7 @@ impl Engine {
                 if occupants.len() != 1 || occupants[0] != "self" {
                     return Err("Other occupied actors require their separate Tumble/space eligibility and checks".into());
                 }
-                let check=d.class_play.knight_tumble_checks.get(event).filter(|check|check.task==Some(pcgen_core::knight_tumble::KnightTumbleTask::ThroughKnightSpace)).ok_or("An ordinary avoidance or legacy Tumble result cannot authorize passage through the knight's occupied space")?;
+                let check=d.class_play.combat.knight_tumble_checks.get(event).filter(|check|check.task==Some(pcgen_core::knight_tumble::KnightTumbleTask::ThroughKnightSpace)).ok_or("An ordinary avoidance or legacy Tumble result cannot authorize passage through the knight's occupied space")?;
                 if !check.passed {
                     stopped_before_occupied = Some([step.x, step.y]);
                     break;
@@ -1000,7 +1045,7 @@ impl Engine {
         if lost_feints > 0 {
             result.facts.push(format!("{lost_feints} feints ended when an executed intermediate route square left melee reach; unexecuted planned squares do not affect continuity"));
         }
-        result.state.knight_land_moves.insert(
+        result.state.combat.knight_land_moves.insert(
             event.into(),
             pcgen_core::knight_tumble::KnightLandMove {
                 plan_source: plan.map(|plan| plan.source.clone()),
@@ -1018,7 +1063,7 @@ impl Engine {
                 movement_cost,
                 diagonal_steps: diagonals,
                 diagonal_before,
-                seconds: result.state.encounter.seconds,
+                seconds: result.state.scene.encounter.seconds,
                 source: source.trim().into(),
             },
         );
@@ -1054,14 +1099,18 @@ impl Engine {
             || steps.len() > 200
             || steps.iter().any(|step| step.tumble.is_none())
             || !steps.iter().any(|step| step.tumble == Some(true))
-            || d.class_play.knight_path_plans.contains_key(event)
-            || d.class_play.knight_tumble_checks.contains_key(event)
-            || d.class_play.hinder_moves.contains_key(event)
+            || d.class_play.combat.knight_path_plans.contains_key(event)
+            || d.class_play.combat.knight_tumble_checks.contains_key(event)
+            || d.class_play
+                .martial_stealth
+                .hinder_moves
+                .contains_key(event)
         {
             return Err("Record one new actual mixed route before rolling, with explicit per-step walking/Tumble choices, original speed/task and source".into());
         }
         if !d
             .class_play
+            .combat
             .tactics
             .knight_foe_turns
             .get(opponent)
@@ -1072,8 +1121,18 @@ impl Engine {
             return Err("Record the actual current opponent turn first".into());
         }
         crate::monk_actions::require_same_plane(&d.class_play, "self", opponent)?;
-        let mover = d.class_play.actors.get(opponent).ok_or("Register mover")?;
-        let knight = d.class_play.actors.get("self").ok_or("Register knight")?;
+        let mover = d
+            .class_play
+            .scene
+            .actors
+            .get(opponent)
+            .ok_or("Register mover")?;
+        let knight = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register knight")?;
         if mover.dead
             || mover.unconscious
             || mover.body == pcgen_core::class_play::TargetBody::Object
@@ -1089,6 +1148,7 @@ impl Engine {
         let mut previous_threatened = start_threatened;
         let diagonal_before = d
             .class_play
+            .combat
             .knight_land_moves
             .values()
             .filter(|record| record.opponent == opponent && record.turn_id == turn_id)
@@ -1114,7 +1174,7 @@ impl Engine {
             if !tumbling && previous_threatened {
                 return Err("A walking segment leaving this knight's threat needs separately ordered unprotected opportunity handling; do not borrow another segment's Tumble protection".into());
             }
-            for (id, actor) in &d.class_play.actors {
+            for (id, actor) in &d.class_play.scene.actors {
                 if id != opponent && actor.x == step.x && actor.y == step.y {
                     if id != "self"
                         || task != KnightTumbleTask::ThroughKnightSpace
@@ -1166,7 +1226,7 @@ impl Engine {
         let plan = KnightPathPlan {
             opponent: opponent.into(),
             turn_id: turn_id.into(),
-            seconds: d.class_play.encounter.seconds,
+            seconds: d.class_play.scene.encounter.seconds,
             from,
             knight_position,
             plane: crate::monk_actions::actor_plane(&d.class_play, opponent),
@@ -1180,7 +1240,7 @@ impl Engine {
             speed_at_declaration: current_speed,
         };
         let mut state = d.class_play.clone();
-        state.knight_path_plans.insert(event.into(), plan);
+        state.combat.knight_path_plans.insert(event.into(), plan);
         crate::feature_resolution::finish(state,true,vec![format!("Pre-roll mixed route {event} fixed at planned budget {cost}/{current_speed}. No die, movement or action spent by planning. Actual check and route must retain original step choices, speed, task and context.")])
     }
 }

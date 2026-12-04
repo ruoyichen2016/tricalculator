@@ -13,12 +13,13 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         || d.divine_mind_mantles
             .values()
             .any(|record| record.mantle.eq_ignore_ascii_case("Consumption"));
-    if !acquired && d.class_play.consumption_wound_uses.is_empty() {
+    if !acquired && d.class_play.psionics.consumption_wound_uses.is_empty() {
         return;
     }
     out.push_str("<details><summary>Consumption mantle: nearby wound reaction</summary><p>When an eligible nearby creature is actually wounded, spend an immediate action and actual psionic focus for five temporary HP lasting up to one minute. This is the mantle's granted ability. It does not steal power points.</p>");
     if let Some((index, event)) = d
         .class_play
+        .combat
         .native_damage_events
         .iter()
         .enumerate()
@@ -58,7 +59,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         false,
     );
     out.push_str("<button>Spend focus and immediate action for temporary HP</button></form>");
-    for record in &d.class_play.consumption_wound_uses {
+    for record in &d.class_play.psionics.consumption_wound_uses {
         out.push_str(&format!("<p>Damage event {}, wounded {}; five temporary HP granted at {}, original expiry {}, ended {:?}, suppressed remaining HP {:?}. {}</p>",record.damage_event,escape(&record.wounded),record.started,record.expires,record.ended,record.suppressed_hp,escape(&record.source)));
         for source in &record.sources {
             out.push_str(&format!(

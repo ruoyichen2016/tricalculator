@@ -41,19 +41,21 @@ fn phb2_source_rules_and_daunting_duration_ruling() {
     d.skills.insert("Ride".into(), 1.0);
     scene(&mut d);
     // Daunting affects eligible creatures, including allies; Mettle says enemies.
-    let mut ally = d.class_play.actors["foe"].clone();
+    let mut ally = d.class_play.scene.actors["foe"].clone();
     ally.allied = true;
-    d.class_play.actors.insert("ally".into(), ally);
+    d.class_play.scene.actors.insert("ally".into(), ally);
+    d.class_play.scene.encounter.combat.insert(
+        "ally".into(),
+        d.class_play.scene.encounter.combat["foe"].clone(),
+    );
     d.class_play
-        .encounter
-        .combat
-        .insert("ally".into(), d.class_play.encounter.combat["foe"].clone());
-    d.class_play
+        .scene
         .defenses
-        .insert("ally".into(), d.class_play.defenses["foe"].clone());
+        .insert("ally".into(), d.class_play.scene.defenses["foe"].clone());
     d.class_play
+        .scene
         .health
-        .insert("ally".into(), d.class_play.health["foe"].clone());
+        .insert("ally".into(), d.class_play.scene.health["foe"].clone());
     for target in ["foe", "ally", "undead"] {
         d.class_play = e
             .save_tactical_facts(
@@ -99,6 +101,7 @@ fn phb2_source_rules_and_daunting_duration_ruling() {
     let result = e.resolve_class_feature(&d, &r).unwrap();
     let shaken = result
         .state
+        .scene
         .encounter
         .conditions
         .iter()
@@ -107,18 +110,20 @@ fn phb2_source_rules_and_daunting_duration_ruling() {
     assert_eq!(shaken.remaining_seconds, Some(18));
     assert!(result
         .state
+        .scene
         .encounter
         .conditions
         .iter()
         .any(|c| c.target == "ally"));
     assert!(!result
         .state
+        .scene
         .encounter
         .conditions
         .iter()
         .any(|c| c.target == "undead"));
     assert_eq!(
-        result.state.resources.daily["Knight: Knight's Challenge"],
+        result.state.scene.resources.daily["Knight: Knight's Challenge"],
         1
     );
 }
@@ -140,9 +145,9 @@ fn executable_single_class_actions_are_atomic() {
     burst.saves.insert("foe".into(), 1);
     burst.saves.insert("self".into(), 20);
     dn.class_play = e.resolve_class_feature(&dn, &burst).unwrap().state;
-    assert_eq!(dn.class_play.health["foe"].current, 51);
-    assert_eq!(dn.class_play.health["undead"].current, 69);
-    assert_eq!(dn.class_play.health["self"].current, 56);
+    assert_eq!(dn.class_play.scene.health["foe"].current, 51);
+    assert_eq!(dn.class_play.scene.health["undead"].current, 69);
+    assert_eq!(dn.class_play.scene.health["self"].current, 56);
     assert!(e.resolve_class_feature(&dn, &burst).is_err());
     let mut dn = character("Dread Necromancer", 4);
     scene(&mut dn);
@@ -153,14 +158,14 @@ fn executable_single_class_actions_are_atomic() {
         ..Default::default()
     };
     dn.class_play = e.resolve_class_feature(&dn, &touch).unwrap().state;
-    assert_eq!(dn.class_play.health["undead"].current, 62);
+    assert_eq!(dn.class_play.scene.health["undead"].current, 62);
     assert!(e.resolve_class_feature(&dn, &touch).is_err());
     dn.class_play = e.advance_ability_time(&dn, 6).unwrap().state;
     touch.target = "foe".into();
     touch.roll = Some(20);
     touch.damage_roll = Some(9);
     dn.class_play = e.resolve_class_feature(&dn, &touch).unwrap().state;
-    assert_eq!(dn.class_play.health["foe"].current, 51);
+    assert_eq!(dn.class_play.scene.health["foe"].current, 51);
     let mut dn = character("Dread Necromancer", 5);
     scene(&mut dn);
     let mut aura = FeatureRequest {
@@ -177,6 +182,7 @@ fn executable_single_class_actions_are_atomic() {
     dn.class_play = e.resolve_class_feature(&dn, &aura).unwrap().state;
     assert!(dn
         .class_play
+        .scene
         .encounter
         .conditions
         .iter()
@@ -202,7 +208,7 @@ fn executable_single_class_actions_are_atomic() {
         };
         d.class_play = e.resolve_class_feature(&d, &r).unwrap().state;
         assert_eq!(
-            d.class_play.health["self"].current,
+            d.class_play.scene.health["self"].current,
             100.min(60 + i64::from(budget))
         );
         assert!(e.resolve_class_feature(&d, &r).is_err());
@@ -223,9 +229,9 @@ fn executable_single_class_actions_are_atomic() {
     assert_eq!(active.hit_points, base.hit_points + 33);
     assert_eq!(active.armor_class, base.armor_class - 2);
     assert_eq!(active.saves["Will"], base.saves["Will"] + 3);
-    assert_eq!(rage.class_play.health["self"].current, 93);
+    assert_eq!(rage.class_play.scene.health["self"].current, 93);
     rage.class_play = e.end_rage(&rage).unwrap().state;
-    assert_eq!(rage.class_play.health["self"].current, 60);
+    assert_eq!(rage.class_play.scene.health["self"].current, 60);
     assert_eq!(e.evaluate(&rage).stats["STR"], 18);
     assert!(e.resolve_class_feature(&rage, &r).is_err());
     rage.class_play = e.end_ability_encounter(&rage).unwrap().state;
@@ -245,7 +251,7 @@ fn executable_single_class_actions_are_atomic() {
     cast.target = Some("foe".into());
     assert_eq!(e.cast_preview(&beg, &cast).unwrap().save_dc, 17);
     beg.class_play = e.cast_and_record(&beg, &cast).unwrap().state;
-    assert!(beg.class_play.encounter.feints.is_empty());
+    assert!(beg.class_play.scene.encounter.feints.is_empty());
 }
 #[test]
 fn phb2_classes_and_prestige_entry_use_shared_rules() {
@@ -396,6 +402,7 @@ fn single_class_raw_necromancy_persistent_afflictions_and_atomic_touch() {
     d.class_play = e.arm_necromantic_touch(&d, None, 2).unwrap().state;
     assert_eq!(
         d.class_play
+            .scene
             .resources
             .daily
             .get("Dread Necromancer: Enervating Touch")
@@ -417,7 +424,7 @@ fn single_class_raw_necromancy_persistent_afflictions_and_atomic_touch() {
         ..Default::default()
     };
     d.class_play = e.resolve_class_feature(&d, &r).unwrap().state;
-    assert!(d.class_play.necromancy.armed_disease.is_some());
+    assert!(d.class_play.divine.necromancy.armed_disease.is_some());
     d.class_play = e.advance_ability_time(&d, 6).unwrap().state;
     r.roll = Some(20);
     let before = d.clone();
@@ -426,19 +433,19 @@ fn single_class_raw_necromancy_persistent_afflictions_and_atomic_touch() {
     assert_eq!(d, before, "failed transition is atomic");
     r.affliction.damage.insert("CON".into(), 3);
     d.class_play = e.resolve_class_feature(&d, &r).unwrap().state;
-    assert_eq!(d.class_play.necromancy.diseases.len(), 1);
-    assert_eq!(d.class_play.necromancy.diseases[0].rule.dc, 12);
-    assert_eq!(d.class_play.necromancy.negative_levels.len(), 2);
+    assert_eq!(d.class_play.divine.necromancy.diseases.len(), 1);
+    assert_eq!(d.class_play.divine.necromancy.diseases[0].rule.dc, 12);
+    assert_eq!(d.class_play.divine.necromancy.negative_levels.len(), 2);
     assert_eq!(
-        d.class_play.resources.daily["Dread Necromancer: Enervating Touch"],
+        d.class_play.scene.resources.daily["Dread Necromancer: Enervating Touch"],
         2
     );
     assert_eq!(
-        d.class_play.health["foe"].maximum, 50,
+        d.class_play.scene.health["foe"].maximum, 50,
         "CON modifier loss: 40 HP; negative levels: 10 HP"
     );
     d.class_play = e.end_ability_encounter(&d).unwrap().state;
-    assert_eq!(d.class_play.necromancy.diseases.len(), 1);
+    assert_eq!(d.class_play.divine.necromancy.diseases.len(), 1);
     assert!(e
         .resolve_disease_day(
             &d,
@@ -463,17 +470,17 @@ fn single_class_raw_necromancy_persistent_afflictions_and_atomic_touch() {
             .unwrap()
             .state;
     }
-    assert!(d.class_play.necromancy.diseases.is_empty());
+    assert!(d.class_play.divine.necromancy.diseases.is_empty());
     assert_eq!(
-        d.class_play.necromancy.actors["foe"].damage["CON"], 3,
+        d.class_play.divine.necromancy.actors["foe"].damage["CON"], 3,
         "cure does not heal ability damage"
     );
     let (next, _) = e
         .resolve_negative_level(&d, 0, 20, &Default::default(), None, None, None)
         .unwrap();
     d = next;
-    assert_eq!(d.class_play.necromancy.negative_levels.len(), 1);
-    assert_eq!(d.class_play.health["foe"].maximum, 55);
+    assert_eq!(d.class_play.divine.necromancy.negative_levels.len(), 1);
+    assert_eq!(d.class_play.scene.health["foe"].maximum, 55);
 }
 #[test]
 fn single_class_raw_necromancy_control_pools_creation_and_lich_rerolls() {
@@ -495,14 +502,15 @@ fn single_class_raw_necromancy_control_pools_creation_and_lich_rerolls() {
             .state;
     }
     d.class_play
+        .scene
         .encounter
         .combat
         .get_mut("undead")
         .unwrap()
         .hit_dice = 2;
     d.class_play = e.rebuke_undead(&d, 20, [6, 6], &[]).unwrap().state;
-    assert_eq!(d.class_play.necromancy.commands["undead"], 2);
-    assert_eq!(d.class_play.resources.turning_spent, 1);
+    assert_eq!(d.class_play.divine.necromancy.commands["undead"], 2);
+    assert_eq!(d.class_play.scene.resources.turning_spent, 1);
     let r = UndeadSpellRequest {
         cast: request("Dread Necromancer", "Control Undead"),
         targets: vec!["undead".into()],
@@ -511,10 +519,10 @@ fn single_class_raw_necromancy_control_pools_creation_and_lich_rerolls() {
     };
     d.class_play = e.resolve_undead_spell(&d, &r).unwrap().state;
     assert_eq!(
-        d.class_play.necromancy.spell_bonds["undead"].expires,
+        d.class_play.divine.necromancy.spell_bonds["undead"].expires,
         Some(1200)
     );
-    d.class_play.actors.get_mut("foe").unwrap().dead = true;
+    d.class_play.scene.actors.get_mut("foe").unwrap().dead = true;
     let r = UndeadSpellRequest {
         cast: request("Dread Necromancer", "Animate Dead"),
         targets: vec!["foe".into()],
@@ -525,19 +533,27 @@ fn single_class_raw_necromancy_control_pools_creation_and_lich_rerolls() {
         ..Default::default()
     };
     d.class_play = e.resolve_undead_spell(&d, &r).unwrap().state;
-    assert_eq!(d.class_play.health["foe"].maximum, 9);
-    assert_eq!(d.class_play.necromancy.actors["foe"].scores["DEX"], 26);
-    assert_eq!(d.class_play.necromancy.animated["foe"].hit_dice, 1);
+    assert_eq!(d.class_play.scene.health["foe"].maximum, 9);
+    assert_eq!(
+        d.class_play.divine.necromancy.actors["foe"].scores["DEX"],
+        26
+    );
+    assert_eq!(d.class_play.divine.necromancy.animated["foe"].hit_dice, 1);
     d.class_play = e.advance_ability_time(&d, 1200).unwrap().state;
-    assert!(d.class_play.necromancy.spell_bonds.is_empty());
-    assert!(d.class_play.necromancy.animated.contains_key("foe"));
-    assert!(d.class_play.necromancy.commands.contains_key("undead"));
+    assert!(d.class_play.divine.necromancy.spell_bonds.is_empty());
+    assert!(d.class_play.divine.necromancy.animated.contains_key("foe"));
+    assert!(d
+        .class_play
+        .divine
+        .necromancy
+        .commands
+        .contains_key("undead"));
     let (d, _) = e.transform_dread_lich(&d, &vec![7; 20]).unwrap();
     let snap = e.evaluate(&d);
     assert!(snap.is_available(), "{:?}", snap.diagnostics);
     assert!(!snap.stats.contains_key("CON"));
     assert_eq!(snap.hit_points, 140);
-    assert_eq!(d.class_play.actors["self"].body, TargetBody::Undead);
+    assert_eq!(d.class_play.scene.actors["self"].body, TargetBody::Undead);
 }
 
 #[test]
@@ -550,7 +566,7 @@ fn single_class_raw_breath_mitigation_and_negative_level_loss() {
         .insert("Dragon Shaman.Totem".into(), "Gold".into());
     scene(&mut d);
     for target in ["self", "foe", "undead"] {
-        d.class_play.protections.insert(
+        d.class_play.scene.protections.insert(
             target.into(),
             Protections {
                 resistance: [(Energy::Fire, 3)].into(),
@@ -574,16 +590,19 @@ fn single_class_raw_breath_mitigation_and_negative_level_loss() {
     };
     d.class_play = e.resolve_class_feature(&d, &r).unwrap().state;
     assert_eq!(
-        d.class_play.health["foe"].current, 57,
+        d.class_play.scene.health["foe"].current, 57,
         "Reflex half then fire resistance"
     );
-    assert_eq!(d.class_play.health["undead"].current, 60, "behind origin");
+    assert_eq!(
+        d.class_play.scene.health["undead"].current, 60,
+        "behind origin"
+    );
     assert!(e.resolve_class_feature(&d, &r).is_err());
     d.class_play = e.advance_ability_time(&d, 12).unwrap().state;
     assert!(e.resolve_class_feature(&d, &r).is_ok());
     let mut d = character("Dread Necromancer", 12);
     scene(&mut d);
-    d.class_play.necromancy.actors.insert(
+    d.class_play.divine.necromancy.actors.insert(
         "self".into(),
         AfflictedActor {
             scores: d.stats.clone(),
@@ -592,15 +611,19 @@ fn single_class_raw_breath_mitigation_and_negative_level_loss() {
     );
     let original = e.evaluate(&d);
     let key = "Dread Necromancer|6".to_string();
-    d.class_play.necromancy.negative_levels.push(NegativeLevel {
-        psionic_loss_index: None,
-        target: "self".into(),
-        dc: 21,
-        due: 86400,
-        lost_slot: Some(key.clone()),
-    });
-    d.class_play.health.get_mut("self").unwrap().maximum -= 5;
-    d.class_play.health.get_mut("self").unwrap().current -= 5;
+    d.class_play
+        .divine
+        .necromancy
+        .negative_levels
+        .push(NegativeLevel {
+            psionic_loss_index: None,
+            target: "self".into(),
+            dc: 21,
+            due: 86400,
+            lost_slot: Some(key.clone()),
+        });
+    d.class_play.scene.health.get_mut("self").unwrap().maximum -= 5;
+    d.class_play.scene.health.get_mut("self").unwrap().current -= 5;
     let drained = e.evaluate(&d);
     assert_eq!(drained.caster_levels["Dread Necromancer"], 11);
     assert_eq!(drained.spell_slots[&key] + 1, original.spell_slots[&key]);
@@ -610,7 +633,7 @@ fn single_class_raw_breath_mitigation_and_negative_level_loss() {
         .resolve_negative_level(&d, 0, 1, &Default::default(), None, None, None)
         .unwrap();
     assert_eq!(d.total_level(), 11);
-    assert!(d.class_play.necromancy.negative_levels.is_empty());
+    assert!(d.class_play.divine.necromancy.negative_levels.is_empty());
     assert_eq!(e.evaluate(&d).caster_levels["Dread Necromancer"], 11);
     assert_eq!(
         d.advancement
@@ -674,12 +697,12 @@ fn single_class_raw_channeling_and_knight_challenges() {
         ..Default::default()
     };
     knight.class_play = e.resolve_class_feature(&knight, &mettle).unwrap().state;
-    assert!(knight.class_play.tactics.mettle.contains_key("foe"));
+    assert!(knight.class_play.combat.tactics.mettle.contains_key("foe"));
     knight.class_play = e
         .record_challenge_attack(&knight, "undead", "foe")
         .unwrap()
         .state;
-    assert!(!knight.class_play.tactics.mettle.contains_key("foe"));
+    assert!(!knight.class_play.combat.tactics.mettle.contains_key("foe"));
     let mut d = character("Duskblade", 13);
     scene(&mut d);
     prepared(&mut d, "Duskblade", "Shocking Grasp", 0);
@@ -698,7 +721,7 @@ fn single_class_raw_channeling_and_knight_challenges() {
             )
             .unwrap()
             .state;
-        d.class_play.protections.insert(
+        d.class_play.scene.protections.insert(
             target.into(),
             Protections {
                 resistance: Default::default(),
@@ -756,26 +779,26 @@ fn single_class_raw_channeling_and_knight_challenges() {
     };
     d.class_play = e.arcane_channel(&d, &r).unwrap().state;
     assert_eq!(
-        d.class_play.health["foe"].current, 29,
+        d.class_play.scene.health["foe"].current, 29,
         "weapon damage three times, spell once per distinct target"
     );
-    assert_eq!(d.class_play.resources.slots_spent["duskblade"][&1], 1);
+    assert_eq!(d.class_play.scene.resources.slots_spent["duskblade"][&1], 1);
     d.class_play = e.advance_ability_time(&d, 6).unwrap().state;
-    assert!(d.class_play.tactics.channel.is_none());
+    assert!(d.class_play.combat.tactics.channel.is_none());
     r.full_attack = false;
     r.strikes = vec![MeleeStrike {
         roll: 1,
         ..strike.clone()
     }];
     d.class_play = e.arcane_channel(&d, &r).unwrap().state;
-    assert!(d.class_play.tactics.channel.is_some());
-    let spent = d.class_play.resources.slots_spent.clone();
+    assert!(d.class_play.combat.tactics.channel.is_some());
+    let spent = d.class_play.scene.resources.slots_spent.clone();
     r.resume = true;
     r.strikes = vec![strike];
     d.class_play = e.arcane_channel(&d, &r).unwrap().state;
-    assert!(d.class_play.tactics.channel.is_none());
+    assert!(d.class_play.combat.tactics.channel.is_none());
     assert_eq!(
-        d.class_play.resources.slots_spent, spent,
+        d.class_play.scene.resources.slots_spent, spent,
         "held charge delivery does not cast or pay again"
     );
 }
@@ -807,16 +830,17 @@ fn duskblade_nonenergy_and_physical_dr() {
         }
         for target in ["self", "foe", "undead"] {
             d.class_play
+                .scene
                 .protections
                 .insert(target.into(), Protections::default());
-            d.class_play.necromancy.actors.insert(
+            d.class_play.divine.necromancy.actors.insert(
                 target.into(),
                 pcgen_core::necromancy::AfflictedActor {
                     scores: d.stats.clone(),
                     ..Default::default()
                 },
             );
-            d.class_play.tactics.actors.insert(
+            d.class_play.combat.tactics.actors.insert(
                 target.into(),
                 TacticalFacts {
                     armor_class: 10,
@@ -869,14 +893,15 @@ fn duskblade_nonenergy_and_physical_dr() {
         .unwrap()
         .state;
     assert_eq!(
-        d.class_play.health["foe"].current, 40,
+        d.class_play.scene.health["foe"].current, 40,
         "DR prevents weapon damage, not the spell"
     );
-    assert_eq!(d.class_play.health["self"].temporary, 20);
+    assert_eq!(d.class_play.scene.health["self"].temporary, 20);
     d.class_play = e.advance_ability_time(&d, 3600).unwrap().state;
-    assert_eq!(d.class_play.health["self"].temporary, 0);
+    assert_eq!(d.class_play.scene.health["self"].temporary, 0);
     let mut d = fresh();
     d.class_play
+        .scene
         .protections
         .get_mut("foe")
         .unwrap()
@@ -890,10 +915,12 @@ fn duskblade_nonenergy_and_physical_dr() {
         .unwrap()
         .state;
     assert_eq!(
-        d.class_play.health["foe"].current, 56,
+        d.class_play.scene.health["foe"].current, 56,
         "Chill Touch is negative energy, and Fort only prevents STR damage"
     );
-    assert!(d.class_play.necromancy.actors["foe"].damage.is_empty());
+    assert!(d.class_play.divine.necromancy.actors["foe"]
+        .damage
+        .is_empty());
     let mut d = fresh();
     d.class_play = e
         .arcane_channel(
@@ -902,7 +929,10 @@ fn duskblade_nonenergy_and_physical_dr() {
         )
         .unwrap()
         .state;
-    assert_eq!(d.class_play.necromancy.actors["foe"].damage["STR"], 1);
+    assert_eq!(
+        d.class_play.divine.necromancy.actors["foe"].damage["STR"],
+        1
+    );
     let mut d = fresh();
     d.class_play = e
         .save_physical_reduction(
@@ -922,9 +952,10 @@ fn duskblade_nonenergy_and_physical_dr() {
         )
         .unwrap()
         .state;
-    assert_eq!(d.class_play.health["undead"].current, 60);
+    assert_eq!(d.class_play.scene.health["undead"].current, 60);
     assert!(d
         .class_play
+        .combat
         .combat_state
         .effects
         .values()
@@ -966,7 +997,7 @@ fn duskblade_nonenergy_and_physical_dr() {
         .unwrap()
         .state;
     assert_eq!(
-        d.class_play.health["foe"].current, 53,
+        d.class_play.scene.health["foe"].current, 53,
         "silver+magic bypasses DR10, remaining DR5 reduces weapon8 to3; spell4"
     );
     let mut d = fresh();
@@ -977,20 +1008,26 @@ fn duskblade_nonenergy_and_physical_dr() {
         )
         .unwrap()
         .state;
-    assert_eq!(d.class_play.health["foe"].current, 60);
-    assert!(d.class_play.combat_state.effects.values().any(|e| matches!(
-        e.condition,
-        SpellCondition::AbilityPenalty { amount: 6, .. }
-    ) && e.expires == 7800));
+    assert_eq!(d.class_play.scene.health["foe"].current, 60);
+    assert!(d
+        .class_play
+        .combat
+        .combat_state
+        .effects
+        .values()
+        .any(|e| matches!(
+            e.condition,
+            SpellCondition::AbilityPenalty { amount: 6, .. }
+        ) && e.expires == 7800));
     let mut dispel = channel("Dispelling Touch", strike("foe", None, None, None));
-    for effect in d.class_play.combat_state.effects.values() {
+    for effect in d.class_play.combat.combat_state.effects.values() {
         dispel.strikes[0]
             .spell
             .dispel_rolls
             .insert(effect.casting.clone(), 20);
     }
     d.class_play = e.arcane_channel(&d, &dispel).unwrap().state;
-    assert!(d.class_play.combat_state.effects.is_empty());
+    assert!(d.class_play.combat.combat_state.effects.is_empty());
     let mut d = fresh();
     d.class_play = e
         .arcane_channel(
@@ -1001,6 +1038,7 @@ fn duskblade_nonenergy_and_physical_dr() {
         .state;
     assert!(d
         .class_play
+        .combat
         .combat_state
         .effects
         .values()
@@ -1013,12 +1051,12 @@ fn duskblade_nonenergy_and_physical_dr() {
         .unwrap()
         .state;
     assert_eq!(
-        d.class_play.combat_state.effects.len(),
+        d.class_play.combat.combat_state.effects.len(),
         1,
         "Already fatigued: no escalation, duration refresh or extra save"
     );
     d.class_play = e.advance_ability_time(&d, 78).unwrap().state;
-    assert!(d.class_play.combat_state.effects.is_empty());
+    assert!(d.class_play.combat.combat_state.effects.is_empty());
     let mut d = fresh();
     d.class_play = e
         .arcane_channel(
@@ -1029,12 +1067,14 @@ fn duskblade_nonenergy_and_physical_dr() {
         .state;
     assert!(d
         .class_play
+        .combat
         .combat_state
         .effects
         .values()
         .any(|e| matches!(e.condition, SpellCondition::Paralyzed) && e.expires == 24));
     let exposure = d
         .class_play
+        .combat
         .combat_state
         .exposures
         .keys()
@@ -1044,13 +1084,14 @@ fn duskblade_nonenergy_and_physical_dr() {
     d.class_play = e.resolve_stench_exposure(&d, &exposure, 1).unwrap().state;
     assert!(d
         .class_play
+        .combat
         .combat_state
         .effects
         .values()
         .any(|e| matches!(e.condition, SpellCondition::Sickened)));
     d.class_play = e.advance_ability_time(&d, 24).unwrap().state;
-    assert!(d.class_play.combat_state.effects.is_empty());
-    assert!(d.class_play.combat_state.exposures.is_empty());
+    assert!(d.class_play.combat.combat_state.effects.is_empty());
+    assert!(d.class_play.combat.combat_state.exposures.is_empty());
 }
 
 #[test]
@@ -1065,16 +1106,17 @@ fn duskblade_charge_lifecycle() {
         }
         for target in ["self", "foe", "undead"] {
             d.class_play
+                .scene
                 .protections
                 .insert(target.into(), Protections::default());
-            d.class_play.necromancy.actors.insert(
+            d.class_play.divine.necromancy.actors.insert(
                 target.into(),
                 pcgen_core::necromancy::AfflictedActor {
                     scores: d.stats.clone(),
                     ..Default::default()
                 },
             );
-            d.class_play.tactics.actors.insert(
+            d.class_play.combat.tactics.actors.insert(
                 target.into(),
                 TacticalFacts {
                     armor_class: 10,
@@ -1084,7 +1126,7 @@ fn duskblade_charge_lifecycle() {
                     fled: false,
                 },
             );
-            d.class_play.combat_state.reductions.insert(
+            d.class_play.combat.combat_state.reductions.insert(
                 target.into(),
                 vec![PhysicalReduction {
                     amount: 20,
@@ -1131,6 +1173,7 @@ fn duskblade_charge_lifecycle() {
     d.class_play = e.arcane_channel(&d, &r).unwrap().state;
     let key = d
         .class_play
+        .combat
         .tactics
         .channel
         .as_ref()
@@ -1138,19 +1181,25 @@ fn duskblade_charge_lifecycle() {
         .casting
         .clone();
     assert_eq!(
-        d.class_play.tactics.channel.as_ref().unwrap().remaining,
+        d.class_play
+            .combat
+            .tactics
+            .channel
+            .as_ref()
+            .unwrap()
+            .remaining,
         1,
         "Channeling does not inherit Chill Touch's CL uses"
     );
-    let spent = d.class_play.resources.slots_spent.clone();
+    let spent = d.class_play.scene.resources.slots_spent.clone();
     d.class_play = e.advance_ability_time(&d, 12).unwrap().state;
-    assert!(d.class_play.tactics.channel.is_some());
+    assert!(d.class_play.combat.tactics.channel.is_some());
     r.resume = true;
     r.strikes = vec![strike("foe", 15, Some(3), Some(20), None)];
     d.class_play = e.arcane_channel(&d, &r).unwrap().state;
-    assert!(d.class_play.tactics.channel.is_none());
-    assert!(d.class_play.cast_effects[&key].ended);
-    assert_eq!(d.class_play.resources.slots_spent, spent);
+    assert!(d.class_play.combat.tactics.channel.is_none());
+    assert!(d.class_play.scene.cast_effects[&key].ended);
+    assert_eq!(d.class_play.scene.resources.slots_spent, spent);
     assert!(
         e.resolve_spell_defenses(&d, &key, &r.strikes[0].spell)
             .is_err(),
@@ -1162,7 +1211,16 @@ fn duskblade_charge_lifecycle() {
         .cast_and_record(&d, &request("Duskblade", "Chill Touch"))
         .unwrap()
         .state;
-    assert_eq!(d.class_play.tactics.channel.as_ref().unwrap().remaining, 3);
+    assert_eq!(
+        d.class_play
+            .combat
+            .tactics
+            .channel
+            .as_ref()
+            .unwrap()
+            .remaining,
+        3
+    );
     let mut touch = TouchRequest {
         roll: Some(1),
         defense: DefenseRequest {
@@ -1172,29 +1230,45 @@ fn duskblade_charge_lifecycle() {
         ..Default::default()
     };
     d.class_play = e.deliver_held_touch(&d, &touch).unwrap().state;
-    assert_eq!(d.class_play.tactics.channel.as_ref().unwrap().remaining, 3);
+    assert_eq!(
+        d.class_play
+            .combat
+            .tactics
+            .channel
+            .as_ref()
+            .unwrap()
+            .remaining,
+        3
+    );
     touch.roll = Some(15);
     touch.defense.damage_roll = Some(3);
     touch.defense.save_roll = Some(20);
     for remaining in [2, 1] {
         d.class_play = e.deliver_held_touch(&d, &touch).unwrap().state;
         assert_eq!(
-            d.class_play.tactics.channel.as_ref().unwrap().remaining,
+            d.class_play
+                .combat
+                .tactics
+                .channel
+                .as_ref()
+                .unwrap()
+                .remaining,
             remaining
         );
     }
     assert_eq!(
-        d.class_play.health["foe"].current, 54,
+        d.class_play.scene.health["foe"].current, 54,
         "Ordinary multi-touch may hit the same target again"
     );
     d.class_play = e.record_charge_object_contact(&d).unwrap().state;
-    assert!(d.class_play.tactics.channel.is_none());
+    assert!(d.class_play.combat.tactics.channel.is_none());
     d.class_play = e
         .cast_and_record(&d, &request("Duskblade", "Chill Touch"))
         .unwrap()
         .state;
     let replaced = d
         .class_play
+        .combat
         .tactics
         .channel
         .as_ref()
@@ -1205,9 +1279,15 @@ fn duskblade_charge_lifecycle() {
         .cast_and_record(&d, &request("Duskblade", "Touch of Fatigue"))
         .unwrap()
         .state;
-    assert!(d.class_play.cast_effects[&replaced].ended);
+    assert!(d.class_play.scene.cast_effects[&replaced].ended);
     assert_ne!(
-        d.class_play.tactics.channel.as_ref().unwrap().casting,
+        d.class_play
+            .combat
+            .tactics
+            .channel
+            .as_ref()
+            .unwrap()
+            .casting,
         replaced
     );
 
@@ -1221,6 +1301,7 @@ fn duskblade_charge_lifecycle() {
     d.class_play = e.arcane_channel(&d, &r).unwrap().state;
     let key = d
         .class_play
+        .combat
         .tactics
         .channel
         .as_ref()
@@ -1239,11 +1320,12 @@ fn duskblade_charge_lifecycle() {
     r.strikes = vec![strike("foe", 15, None, None, None)];
     d.class_play = e.arcane_channel(&d, &r).unwrap().state;
     assert_eq!(
-        d.class_play.health["foe"].current, 57,
+        d.class_play.scene.health["foe"].current, 57,
         "Same full-channel target receives only one spell effect"
     );
     assert!(
         d.class_play
+            .combat
             .tactics
             .channel
             .as_ref()
@@ -1258,11 +1340,24 @@ fn duskblade_charge_lifecycle() {
     r.strikes = vec![strike("undead", 15, None, Some(1), Some(1))];
     d.class_play = e.arcane_channel(&d, &r).unwrap().state;
     assert_eq!(
-        d.class_play.tactics.channel.as_ref().unwrap().attacks_used,
+        d.class_play
+            .combat
+            .tactics
+            .channel
+            .as_ref()
+            .unwrap()
+            .attacks_used,
         3
     );
     assert_eq!(
-        d.class_play.tactics.channel.as_ref().unwrap().targets.len(),
+        d.class_play
+            .combat
+            .tactics
+            .channel
+            .as_ref()
+            .unwrap()
+            .targets
+            .len(),
         2
     );
     assert!(
@@ -1270,8 +1365,8 @@ fn duskblade_charge_lifecycle() {
         "One opportunity per round without Combat Reflexes"
     );
     d.class_play = e.advance_ability_time(&d, 6).unwrap().state;
-    assert!(d.class_play.tactics.channel.is_none());
-    assert!(d.class_play.cast_effects[&key].ended);
+    assert!(d.class_play.combat.tactics.channel.is_none());
+    assert!(d.class_play.scene.cast_effects[&key].ended);
     assert!(e.arcane_channel(&d, &r).is_err());
 
     let mut d = fresh(13);
@@ -1288,6 +1383,7 @@ fn duskblade_charge_lifecycle() {
     d.class_play = e.arcane_channel(&d, &r).unwrap().state;
     assert!(
         d.class_play
+            .combat
             .tactics
             .channel
             .as_ref()
@@ -1295,14 +1391,23 @@ fn duskblade_charge_lifecycle() {
             .attacks_closed
     );
     assert!(
-        !d.class_play.cast_effects[&d.class_play.tactics.channel.as_ref().unwrap().casting].ended,
+        !d.class_play.scene.cast_effects[&d
+            .class_play
+            .combat
+            .tactics
+            .channel
+            .as_ref()
+            .unwrap()
+            .casting]
+            .ended,
         "Ending the attack sequence does not prematurely end the round rider"
     );
     d.class_play = e.advance_ability_time(&d, 6).unwrap().state;
-    assert!(d.class_play.tactics.channel.is_none());
+    assert!(d.class_play.combat.tactics.channel.is_none());
 
     let mut d = fresh(13);
     d.class_play
+        .scene
         .defenses
         .get_mut("foe")
         .unwrap()
@@ -1316,11 +1421,11 @@ fn duskblade_charge_lifecycle() {
     };
     d.class_play = e.arcane_channel(&d, &r).unwrap().state;
     assert_eq!(
-        d.class_play.health["foe"].current, 60,
+        d.class_play.scene.health["foe"].current, 60,
         "DR absorbs the weapon; Spell Power does not activate and SR resists the touch"
     );
     assert!(
-        d.class_play.tactics.channel.is_none(),
+        d.class_play.combat.tactics.channel.is_none(),
         "SR still discharges a standard channel hit"
     );
     d.class_play = e.save_physical_reduction(&d, "foe", vec![]).unwrap().state;
@@ -1328,9 +1433,9 @@ fn duskblade_charge_lifecycle() {
     assert!(result.facts.iter().any(|s| s.contains("Spell Power +3")));
     d.class_play = result.state;
     assert_eq!(
-        d.class_play.health["foe"].current, 49,
+        d.class_play.scene.health["foe"].current, 49,
         "Weapon8 then spell3: injury grants Spell Power before SR"
     );
     d.class_play = e.end_ability_encounter(&d).unwrap().state;
-    assert!(d.class_play.tactics.wounded_in_melee.is_empty());
+    assert!(d.class_play.combat.tactics.wounded_in_melee.is_empty());
 }

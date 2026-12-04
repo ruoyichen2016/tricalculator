@@ -4,22 +4,31 @@ use crate::ui::escape;
 use pcgen_engine::CharacterDraft;
 
 pub(super) fn render_detection_concentration(out: &mut String, id: &str, d: &CharacterDraft) {
-    if d.class_play.tactics.spellthief_detect_magic.is_some()
-        || d.class_play.tactics.paladin_evil_detection.is_some()
-        || d.class_play.spirit_detection.is_some()
+    if d.class_play
+        .combat
+        .tactics
+        .spellthief_detect_magic
+        .is_some()
+        || d.class_play.combat.tactics.paladin_evil_detection.is_some()
+        || d.class_play.spirit.spirit_detection.is_some()
     {
         out.push_str(
             "<details><summary>Detection concentration: environmental distraction</summary>",
         );
         begin(out, id, d.class_play.revision, "detection_environment");
         out.push_str("<label>Active detection<select name=detection>");
-        if d.class_play.tactics.spellthief_detect_magic.is_some() {
+        if d.class_play
+            .combat
+            .tactics
+            .spellthief_detect_magic
+            .is_some()
+        {
             out.push_str("<option value=detect_magic>Detect Magic</option>");
         }
-        if d.class_play.tactics.paladin_evil_detection.is_some() {
+        if d.class_play.combat.tactics.paladin_evil_detection.is_some() {
             out.push_str("<option value=detect_evil>Detect Evil</option>");
         }
-        if d.class_play.spirit_detection.is_some() {
+        if d.class_play.spirit.spirit_detection.is_some() {
             out.push_str("<option value=detect_spirits>Detect Spirits</option>");
         }
         out.push_str("</select></label><label>Distraction<select name=environment><option value=vigorous_motion>Vigorous motion</option><option value=violent_motion>Violent motion</option><option value=extraordinary_motion>Extraordinarily violent motion</option><option value=entangled>Entangled</option><option value=blinding_wind_rain>Blinding wind with rain/sleet</option><option value=wind_driven_debris>Wind-driven hail/dust/debris</option></select></label>");
@@ -35,13 +44,18 @@ pub(super) fn render_detection_concentration(out: &mut String, id: &str, d: &Cha
             "detection_spell_distraction",
         );
         out.push_str("<label>Active detection<select name=detection>");
-        if d.class_play.tactics.spellthief_detect_magic.is_some() {
+        if d.class_play
+            .combat
+            .tactics
+            .spellthief_detect_magic
+            .is_some()
+        {
             out.push_str("<option value=detect_magic>Detect Magic</option>");
         }
-        if d.class_play.tactics.paladin_evil_detection.is_some() {
+        if d.class_play.combat.tactics.paladin_evil_detection.is_some() {
             out.push_str("<option value=detect_evil>Detect Evil</option>");
         }
-        if d.class_play.spirit_detection.is_some() {
+        if d.class_play.spirit.spirit_detection.is_some() {
             out.push_str("<option value=detect_spirits>Detect Spirits</option>");
         }
         out.push_str("</select></label>");
@@ -322,9 +336,9 @@ fn render_movement_acid_and_sr(out: &mut String, id: &str, d: &CharacterDraft) {
         false,
     );
     out.push_str("<button>Lower own spell resistance</button></form>");
-    if !d.class_play.tactics.pending_restored_sr.is_empty() {
+    if !d.class_play.combat.tactics.pending_restored_sr.is_empty() {
         out.push_str("<p>Pending restored-SR checks from actual turn start:</p><ul>");
-        for (casting, target) in &d.class_play.tactics.pending_restored_sr {
+        for (casting, target) in &d.class_play.combat.tactics.pending_restored_sr {
             out.push_str("<li>");
             out.push_str(&escape(casting));
             out.push_str(" on ");
@@ -360,14 +374,19 @@ fn render_movement_acid_and_sr(out: &mut String, id: &str, d: &CharacterDraft) {
 
 pub(super) fn render_casting_checks(out: &mut String, id: &str, d: &CharacterDraft) {
     if d.class_play
+        .scene
         .encounter
         .conditions
         .iter()
         .any(|condition| condition.target == "self" && condition.name == "deafened")
-        || d.class_play.tactics.next_cast_deafness_roll.is_some()
+        || d.class_play
+            .combat
+            .tactics
+            .next_cast_deafness_roll
+            .is_some()
     {
         out.push_str("<details><summary>Ordinary casting while deafened</summary><p>Verbal casting fails on percentile 1–20. A failed attempt spends its action, slots and preparation without creating an effect. Preview retains the roll; the next committed ordinary casting consumes it.</p>");
-        if let Some(die) = d.class_play.tactics.next_cast_deafness_roll {
+        if let Some(die) = d.class_play.combat.tactics.next_cast_deafness_roll {
             out.push_str(&format!("<p>Queued percentile: {die}.</p>"));
         } else {
             begin(out, id, d.class_play.revision, "cast_deafness_roll");
@@ -377,7 +396,7 @@ pub(super) fn render_casting_checks(out: &mut String, id: &str, d: &CharacterDra
         out.push_str("</details>");
     }
     out.push_str("<details><summary>Grappled ordinary casting</summary><p>Only spells without somatic components and requiring at most one standard action are eligible. Required components must already be in hand. Concentration DC is 20 + effective spell level; Combat Casting applies.</p>");
-    if let Some(check) = &d.class_play.tactics.next_grappled_casting_check {
+    if let Some(check) = &d.class_play.combat.tactics.next_grappled_casting_check {
         out.push_str(&format!(
             "<p>Queued Concentration d20: {}; expend Repose focus on resolution: {}.</p>",
             check.die, check.spend_repose_focus
@@ -402,7 +421,7 @@ pub(super) fn render_casting_checks(out: &mut String, id: &str, d: &CharacterDra
     }
     out.push_str("</details>");
     out.push_str("<details><summary>Ordinary casting arcane failure roll</summary><p>Queue a percentile when the casting preview reports a positive armor/shield failure chance. A failed attempt spends casting resources and creates no effect. One-round casting uses its own completion roll.</p>");
-    if let Some(die) = d.class_play.tactics.next_cast_arcane_failure_roll {
+    if let Some(die) = d.class_play.combat.tactics.next_cast_arcane_failure_roll {
         out.push_str(&format!("<p>Queued percentile: {die}.</p>"));
     } else {
         begin(out, id, d.class_play.revision, "cast_arcane_failure_roll");
@@ -419,11 +438,19 @@ pub(super) fn render_casting_checks(out: &mut String, id: &str, d: &CharacterDra
 }
 
 pub(super) fn render_poison_exposures(out: &mut String, id: &str, d: &CharacterDraft) {
-    if !d.class_play.tactics.poison_exposures.is_empty() {
+    if !d.class_play.combat.tactics.poison_exposures.is_empty() {
         out.push_str("<details><summary>Poison exposure stages</summary><p>Resolve initial Fortitude saves, then secondary saves one minute after exposure even when the initial save succeeded. Native profiles cover named contact or injury ability-damage poisons and Blue Whinnis / Drow Poison unconsciousness. For Bloodroot secondary damage, enter the Constitution d4 followed by the Wisdom d3; both components share one save. For a failed Blue Whinnis secondary save, enter one d3 for hours of unconsciousness. Drow Poison uses DC 13: initial failure causes unconsciousness until the one-minute secondary save; secondary failure uses two d4 for hours. Enter no effect dice for its initial stage. Temporary durations run from their actual stage onset, so late recording does not restart them. This temporary condition expires or ends when its poison is neutralized; unrelated unconsciousness remains independent.</p>");
-        for (index, exposure) in d.class_play.tactics.poison_exposures.iter().enumerate() {
+        for (index, exposure) in d
+            .class_play
+            .combat
+            .tactics
+            .poison_exposures
+            .iter()
+            .enumerate()
+        {
             let progress = d
                 .class_play
+                .combat
                 .tactics
                 .poison_progress
                 .get(&index)

@@ -27,6 +27,7 @@ impl Engine {
         !requires_familiar
             || caster != target
                 && d.class_play
+                    .combat
                     .tactics
                     .encounter_familiars
                     .get(target)
@@ -65,12 +66,14 @@ pub(crate) fn end_turning_on_approach(
     after: &SceneActor,
 ) {
     let ended: Vec<String> = state
+        .scene
         .encounter
         .conditions
         .iter()
         .filter(|effect| effect.source == "Turn Undead" && effect.name == "turned")
         .filter(|effect| {
             state
+                .divine
                 .necromancy
                 .turning_sources
                 .get(&effect.target)
@@ -84,6 +87,7 @@ pub(crate) fn end_turning_on_approach(
         })
         .filter_map(|effect| {
             state
+                .scene
                 .actors
                 .get(&effect.target)
                 .filter(|target| {
@@ -93,14 +97,14 @@ pub(crate) fn end_turning_on_approach(
                 .map(|_| effect.target.clone())
         })
         .collect();
-    state.encounter.conditions.retain(|effect| {
+    state.scene.encounter.conditions.retain(|effect| {
         !(effect.source == "Turn Undead"
             && effect.name == "turned"
             && ended.contains(&effect.target))
     });
     for target in ended {
-        state.necromancy.turning_sources.remove(&target);
-        state.necromancy.turning_checks.remove(&target);
+        state.divine.necromancy.turning_sources.remove(&target);
+        state.divine.necromancy.turning_checks.remove(&target);
     }
 }
 
@@ -148,7 +152,7 @@ impl Engine {
             }
             snapshot.size_rank
         } else {
-            *d.class_play.tactics.actor_size_categories.get(target).ok_or("Record the recipient's actual size category before resolving this size-limited spell")? as usize
+            *d.class_play.combat.tactics.actor_size_categories.get(target).ok_or("Record the recipient's actual size category before resolving this size-limited spell")? as usize
         };
         Ok(rank > maximum as usize)
     }
@@ -201,17 +205,17 @@ impl Engine {
         let mut state = d.class_play.clone();
         // An undead approaching its turner does not end the effect.
         crate::dragon_aura::refresh(&mut state);
-        if let Some(previous) = state.actors.get(id).cloned() {
+        if let Some(previous) = state.scene.actors.get(id).cloned() {
             end_turning_on_approach(&mut state, id, &previous, &actor);
         }
-        if state.actors.get(id).is_some_and(|previous| {
+        if state.scene.actors.get(id).is_some_and(|previous| {
             previous.body != actor.body
                 || previous.creature_type != actor.creature_type
                 || previous.space != actor.space
         }) {
-            state.tactics.actor_size_categories.remove(id);
+            state.combat.tactics.actor_size_categories.remove(id);
         }
-        state.actors.insert(id.into(), actor);
+        state.scene.actors.insert(id.into(), actor);
         crate::feature_resolution::refresh_aura_conditions(&mut state);
         state.revision = state.revision.checked_add(1).ok_or("Revision overflow")?;
         Ok(crate::class_play::PlayResult {
@@ -224,7 +228,7 @@ impl Engine {
     }
     pub fn weave_members(&self, d: &CharacterDraft, ids: &[String]) -> Result<(), String> {
         unique(ids)?;
-        if !d.class_play.actors.contains_key("self") {
+        if !d.class_play.scene.actors.contains_key("self") {
             return Err("Register caster scene actor with ID self".into());
         }
         for id in ids {
@@ -233,6 +237,7 @@ impl Engine {
             }
             let a = d
                 .class_play
+                .scene
                 .actors
                 .get(id)
                 .ok_or_else(|| format!("Unknown scene actor {id}"))?;
@@ -262,6 +267,7 @@ impl Engine {
         unique(&selection.recipients)?;
         let t = d
             .class_play
+            .scene
             .resources
             .tapestry
             .as_ref()
@@ -293,6 +299,7 @@ impl Engine {
         }
         let caster = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Caster scene actor unavailable")?;
@@ -306,6 +313,7 @@ impl Engine {
             }
             let a = d
                 .class_play
+                .scene
                 .actors
                 .get(id)
                 .ok_or_else(|| format!("Scene actor {id} unavailable"))?;
@@ -361,7 +369,11 @@ impl Engine {
             if let Some(max) = rule.max_pair_distance_feet {
                 for (i, id) in result.eligible.iter().enumerate() {
                     for other in &result.eligible[i + 1..] {
-                        if distance(&d.class_play.actors[id], &d.class_play.actors[other]) > max {
+                        if distance(
+                            &d.class_play.scene.actors[id],
+                            &d.class_play.scene.actors[other],
+                        ) > max
+                        {
                             return Err(format!("{id} and {other} exceed the spell's {max}-foot separation limit; select a smaller group"));
                         }
                     }

@@ -468,7 +468,7 @@ impl Engine {
         before: &CharacterDraft,
         after: &CharacterDraft,
     ) -> Result<(), String> {
-        if before.class_play.ardent_sense != after.class_play.ardent_sense {
+        if before.class_play.psionics.ardent_sense != after.class_play.psionics.ardent_sense {
             return Err("Use the sourced Ardent Light and Darkness acquisition operation instead of rewriting its fixed sense choice through ordinary editing".into());
         }
         if before.ardent_learning != after.ardent_learning

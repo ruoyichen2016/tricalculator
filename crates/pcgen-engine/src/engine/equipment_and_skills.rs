@@ -155,7 +155,7 @@ impl Engine {
                         diagnostics.push(format!("Skill key ability unavailable: {name}"));
                         0
                     });
-                let mod_val = if draft.class_play.necromancy.lich
+                let mod_val = if draft.class_play.divine.necromancy.lich
                     && name.eq_ignore_ascii_case("Concentration")
                 {
                     stat_mods.get("CHA").copied().unwrap_or(0)

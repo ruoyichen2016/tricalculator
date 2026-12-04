@@ -9,8 +9,9 @@ pub(crate) fn capacity(d: &CharacterDraft, wisdom: i32) -> u32 {
     }
 }
 pub(crate) fn will_bonus(d: &CharacterDraft, wisdom: i32) -> i32 {
-    if !d.class_play.tactics.ninja_ki_suppressed
+    if !d.class_play.combat.tactics.ninja_ki_suppressed
         && d.class_play
+            .scene
             .resources
             .daily
             .get("ninja_ki")
@@ -30,7 +31,7 @@ impl Engine {
         suppressed: bool,
     ) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
-        state.tactics.ninja_ki_suppressed = suppressed;
+        state.combat.tactics.ninja_ki_suppressed = suppressed;
         crate::feature_resolution::finish(state,true,vec![format!("Ninja supernatural suppression recorded: {suppressed}. Spent daily uses and expiration times are unchanged.")])
     }
     pub fn activate_ninja_ki_dodge(
@@ -43,16 +44,23 @@ impl Engine {
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
         if d.level_in_class("Ninja") < 6
-            || d.class_play.tactics.ninja_ki_suppressed
+            || d.class_play.combat.tactics.ninja_ki_suppressed
             || !own_action
             || !swift_available
-            || d.class_play.tactics.reactive_actions.is_none()
-                && (d.class_play.tactics.ninja_next_swift > d.class_play.encounter.seconds
-                    || d.class_play.tactics.spellthief_next_swift > d.class_play.encounter.seconds)
+            || d.class_play.combat.tactics.reactive_actions.is_none()
+                && (d.class_play.combat.tactics.ninja_next_swift
+                    > d.class_play.scene.encounter.seconds
+                    || d.class_play.combat.tactics.spellthief_next_swift
+                        > d.class_play.scene.encounter.seconds)
         {
             return Err("Ki Dodge requires Ninja 6, unsuppressed power and an available swift action during the ninja's own action".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead || actor.unconscious {
             return Err("A conscious ninja is required".into());
         }
@@ -66,6 +74,7 @@ impl Engine {
         let cap = capacity(d, *snapshot.stats.get("WIS").ok_or("Wisdom unavailable")?);
         let spent = d
             .class_play
+            .scene
             .resources
             .daily
             .get("ninja_ki")
@@ -75,11 +84,12 @@ impl Engine {
             return Err("No daily Ninja ki uses remain".into());
         }
         let mut state = d.class_play.clone();
-        state.resources.daily.insert(
+        state.scene.resources.daily.insert(
             "ninja_ki".into(),
             spent.checked_add(1).ok_or("Ki use overflow")?,
         );
         let expires = state
+            .scene
             .encounter
             .seconds
             .checked_add(6)
@@ -89,14 +99,14 @@ impl Engine {
         } else {
             20
         };
-        state.tactics.ninja_ki_dodge = Some(pcgen_core::tactics::NinjaKiDodge {
+        state.combat.tactics.ninja_ki_dodge = Some(pcgen_core::tactics::NinjaKiDodge {
             expires,
             miss_chance,
         });
-        if state.tactics.reactive_actions.is_some() {
+        if state.combat.tactics.reactive_actions.is_some() {
             crate::reactive_actions::spend_swift(&mut state)?;
         }
-        state.tactics.ninja_next_swift = expires;
+        state.combat.tactics.ninja_next_swift = expires;
         crate::feature_resolution::finish(state,true,vec![format!("Ki Dodge: swift action, no opportunity attack; one ki use spent ({}/{cap}); {miss_chance}% miss chance for six seconds. Does not stack with other concealment.",spent+1)])
     }
     pub fn ninja_ki_dodge_reaction(
@@ -136,6 +146,7 @@ impl Engine {
         }
         let hit = d
             .class_play
+            .combat
             .tactics
             .incoming_weapon_hits
             .get(hit_id)
@@ -188,6 +199,7 @@ impl Engine {
         let ward_sources = hit.attack_ward_sources.clone();
         let mut state = d.class_play.clone();
         let hit = state
+            .combat
             .tactics
             .incoming_weapon_hits
             .get_mut(hit_id)

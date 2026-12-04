@@ -5,28 +5,34 @@ pub(crate) fn knight_context_matches(
     state: &pcgen_core::class_play::ClassPlay,
     original: &pcgen_core::magic::TimeMantleAttackSource,
 ) -> bool {
-    let now = state.encounter.seconds;
+    let now = state.scene.encounter.seconds;
     original.knight_level == d.level_in_class("Knight")
         && original.lawful_knight == crate::knight_defense::lawful(d)
         && original.fighting_challenge
-            == state.tactics.fighting.as_ref().is_some_and(|challenge| {
-                challenge.target == original.attacker && challenge.expires > now
-            })
+            == state
+                .combat
+                .tactics
+                .fighting
+                .as_ref()
+                .is_some_and(|challenge| {
+                    challenge.target == original.attacker && challenge.expires > now
+                })
         && original.test_of_mettle
             == state
+                .combat
                 .tactics
                 .mettle
                 .get(&original.attacker)
                 .is_some_and(|until| *until > now)
-        && original.mettle_reward_used == state.tactics.mettle_reward
+        && original.mettle_reward_used == state.combat.tactics.mettle_reward
 }
 pub(crate) fn require_no_due_damage(
     state: &pcgen_core::class_play::ClassPlay,
 ) -> Result<(), String> {
-    if state.time_mantle_damage.values().any(|record| {
+    if state.psionics.time_mantle_damage.values().any(|record| {
         record.resolved.is_none()
             && record.damage.is_some()
-            && record.due <= state.encounter.seconds
+            && record.due <= state.scene.encounter.seconds
     }) {
         return Err("Resolve due Time-mantle delayed damage before taking another action; a later defense cannot cancel the recorded impact".into());
     }
@@ -37,6 +43,7 @@ pub(crate) fn require_clock_boundary(
     next: u64,
 ) -> Result<(), String> {
     for record in state
+        .psionics
         .time_mantle_damage
         .values()
         .filter(|record| record.resolved.is_none())
@@ -44,7 +51,7 @@ pub(crate) fn require_clock_boundary(
         if record.damage.is_none() {
             return Err("Resolve the original Time-bound hit's final damage before advancing the encounter clock".into());
         }
-        if record.due < next || record.due <= state.encounter.seconds {
+        if record.due < next || record.due <= state.scene.encounter.seconds {
             return Err(format!(
                 "Advance only to Time delayed damage deadline {} and settle it before continuing",
                 record.due
@@ -62,12 +69,12 @@ pub(crate) fn capture(
     massive: Option<u32>,
     facts: &mut Vec<String>,
 ) -> Result<bool, String> {
-    let Some(record) = state.time_mantle_damage.get_mut(hit) else {
+    let Some(record) = state.psionics.time_mantle_damage.get_mut(hit) else {
         return Ok(false);
     };
     if record.damage.is_some()
         || record.resolved.is_some()
-        || record.activated != state.encounter.seconds
+        || record.activated != state.scene.encounter.seconds
     {
         return Err("Resolve the bound Time-mantle weapon damage once in its activation second before advancing time".into());
     }
@@ -92,7 +99,7 @@ pub(crate) fn capture(
         None
     };
     if amount == 0 {
-        record.resolved = Some(state.encounter.seconds);
+        record.resolved = Some(state.scene.encounter.seconds);
     }
     facts.push(format!("Time mantle captured {amount} final weapon damage after original defenses; HP loss and damage injury events delayed until {}. Original Fortitude {fort} and massive-damage die {massive:?} frozen. No second mitigation or new immunity is applied later.",record.due));
     Ok(true)
@@ -109,6 +116,7 @@ impl Engine {
         use pcgen_core::magic::{TimeKnightContextChoice, TimeKnightSettlementStatus};
         let record = d
             .class_play
+            .psionics
             .time_mantle_damage
             .get(hit)
             .ok_or("Unknown original delayed hit")?;
@@ -131,8 +139,8 @@ impl Engine {
             || record.resolved.is_none()
             || settlement.status != TimeKnightSettlementStatus::ChangedContext
             || settlement.resolution.is_some()
-            || settlement.seconds != d.class_play.encounter.seconds
-            || d.class_play.knight_defeats.contains_key(&event)
+            || settlement.seconds != d.class_play.scene.encounter.seconds
+            || d.class_play.combat.knight_defeats.contains_key(&event)
             || original.attacker != current.attacker
             || original.target != current.target
             || original.attacker == "self"
@@ -149,41 +157,44 @@ impl Engine {
             && selected.target == "self"
             && selected.test_of_mettle
             && !selected.mettle_reward_used;
-        if gained && d.class_play.tactics.mettle_reward {
+        if gained && d.class_play.combat.tactics.mettle_reward {
             return Err("The daily Test of Mettle reward was already consumed; historical reward reordering needs separate resolution".into());
         }
         let mut state = d.class_play.clone();
         if lost {
             let used = state
+                .scene
                 .resources
                 .daily
                 .get("Knight: Knight's Challenge")
                 .copied()
                 .unwrap_or(0);
-            state.resources.daily.insert(
+            state.scene.resources.daily.insert(
                 "Knight: Knight's Challenge".into(),
                 used.checked_add(2)
                     .ok_or("Challenge expenditure overflow")?,
             );
             if state
+                .combat
                 .tactics
                 .fighting
                 .as_ref()
                 .is_some_and(|challenge| challenge.target == original.attacker)
             {
-                state.tactics.fighting = None;
+                state.combat.tactics.fighting = None;
             }
         }
         if gained {
-            state.tactics.mettle_reward = true;
-            state.tactics.extra_challenge = state
+            state.combat.tactics.mettle_reward = true;
+            state.combat.tactics.extra_challenge = state
+                .combat
                 .tactics
                 .extra_challenge
                 .checked_add(1)
                 .ok_or("Mettle reward overflow")?;
         }
-        let seconds = state.encounter.seconds;
-        state.knight_defeats.insert(
+        let seconds = state.scene.encounter.seconds;
+        state.combat.knight_defeats.insert(
             event,
             pcgen_core::knight_defeat::KnightDefeat {
                 original_target: Some(original.target.clone()),
@@ -200,6 +211,7 @@ impl Engine {
             },
         );
         state
+            .psionics
             .time_mantle_damage
             .get_mut(hit)
             .and_then(|record| record.knight_settlement.as_mut())
@@ -221,6 +233,7 @@ impl Engine {
         actual_unsuppressed_trigger: bool,
     ) -> Result<PlayResult, String> {
         if d.class_play
+            .psionics
             .pain_mantle_uses
             .iter()
             .any(|record| record.resolved.is_none())
@@ -232,18 +245,20 @@ impl Engine {
             || source.trim().is_empty()
             || source.len() > 4000
             || d.class_play
+                .scene
                 .resources
                 .daily
                 .get("time_mantle_delay")
                 .copied()
                 .unwrap_or(0)
                 > 0
-            || d.class_play.time_mantle_damage.contains_key(hit)
+            || d.class_play.psionics.time_mantle_damage.contains_key(hit)
         {
             return Err("Require an eligible unsuppressed acquired Time mantle, its unused daily delay and an actual damaging trigger with source evidence".into());
         }
         let incoming = d
             .class_play
+            .combat
             .tactics
             .incoming_weapon_hits
             .get(hit)
@@ -252,17 +267,18 @@ impl Engine {
             || incoming.cancelled
             || incoming.resolved_damage.is_some()
             || incoming.shield_ally_absorption.is_some()
-            || incoming.registered_seconds != Some(d.class_play.encounter.seconds)
+            || incoming.registered_seconds != Some(d.class_play.scene.encounter.seconds)
         {
             return Err("Time delay currently supports one current uncancelled direct weapon hit on self, before damage and without Shield Ally splitting".into());
         }
         crate::mounted_combat::require_resolved_weapon_miss_chance(incoming)?;
-        if d.class_play.actors.get("self").is_none_or(|actor| {
+        if d.class_play.scene.actors.get("self").is_none_or(|actor| {
             actor.dead
                 || actor.unconscious
                 || actor.body != pcgen_core::class_play::TargetBody::Living
         }) || d
             .class_play
+            .scene
             .health
             .get("self")
             .is_none_or(|hp| hp.temporary != 0)
@@ -271,13 +287,17 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         crate::psionic_focus::refresh(&mut state);
-        if state.psionic_focus.is_none() {
+        if state.psionics.psionic_focus.is_none() {
             return Err("Acquire actual native psionic focus before expending it for Time".into());
         }
         crate::spellthief::require_supernatural_use(d, "self")?;
         crate::reactive_actions::spend_immediate(&mut state)?;
-        state.psionic_focus = None;
-        state.resources.daily.insert("time_mantle_delay".into(), 1);
+        state.psionics.psionic_focus = None;
+        state
+            .scene
+            .resources
+            .daily
+            .insert("time_mantle_delay".into(), 1);
         let mut mantle_sources = Vec::new();
         if crate::ardent::mantle_granted(d, "Time") {
             if let Some(record) = crate::ardent::granted_mantle(d, "Time") {
@@ -295,12 +315,13 @@ impl Engine {
                 });
             }
         }
-        let activated = state.encounter.seconds;
+        let activated = state.scene.encounter.seconds;
         let due = activated
             .checked_add(6)
             .ok_or("Delayed damage time overflow")?;
         let deferred_survival =
             if state
+                .combat
                 .loyal_death_declaration
                 .as_ref()
                 .is_some_and(|declaration| {
@@ -309,31 +330,29 @@ impl Engine {
                         && declaration.redirect.is_none()
                 })
             {
-                state.loyal_death_declaration.take()
+                state.combat.loyal_death_declaration.take()
             } else {
                 None
             };
-        let original_attack =
-            Some(pcgen_core::magic::TimeMantleAttackSource {
-                attacker: incoming.attacker.clone(),
-                target: incoming.target.clone(),
-                registered_seconds: incoming.registered_seconds,
-                knight_level: d.level_in_class("Knight"),
-                lawful_knight: crate::knight_defense::lawful(d),
-                fighting_challenge: d.class_play.tactics.fighting.as_ref().is_some_and(
-                    |challenge| {
-                        challenge.target == incoming.attacker && challenge.expires > activated
-                    },
-                ),
-                test_of_mettle: d
-                    .class_play
-                    .tactics
-                    .mettle
-                    .get(&incoming.attacker)
-                    .is_some_and(|until| *until > activated),
-                mettle_reward_used: d.class_play.tactics.mettle_reward,
-            });
-        state.time_mantle_damage.insert(
+        let original_attack = Some(pcgen_core::magic::TimeMantleAttackSource {
+            attacker: incoming.attacker.clone(),
+            target: incoming.target.clone(),
+            registered_seconds: incoming.registered_seconds,
+            knight_level: d.level_in_class("Knight"),
+            lawful_knight: crate::knight_defense::lawful(d),
+            fighting_challenge: d.class_play.combat.tactics.fighting.as_ref().is_some_and(
+                |challenge| challenge.target == incoming.attacker && challenge.expires > activated,
+            ),
+            test_of_mettle: d
+                .class_play
+                .combat
+                .tactics
+                .mettle
+                .get(&incoming.attacker)
+                .is_some_and(|until| *until > activated),
+            mettle_reward_used: d.class_play.combat.tactics.mettle_reward,
+        });
+        state.psionics.time_mantle_damage.insert(
             hit.into(),
             pcgen_core::magic::TimeMantleDelayedDamage {
                 deferred_survival,
@@ -360,19 +379,21 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let record = d
             .class_play
+            .psionics
             .time_mantle_damage
             .get(hit)
             .ok_or("Unknown Time delayed hit")?;
         let damage = record
             .damage
             .ok_or("Resolve the original bound hit damage before delayed settlement")?;
-        if record.resolved.is_some() || d.class_play.encounter.seconds < record.due {
+        if record.resolved.is_some() || d.class_play.scene.encounter.seconds < record.due {
             return Err(
                 "Resolve one unsettled delayed damage event after its original one-round deadline"
                     .into(),
             );
         }
         if d.class_play
+            .scene
             .actors
             .get("self")
             .is_none_or(|actor| actor.body != pcgen_core::class_play::TargetBody::Living)
@@ -386,8 +407,14 @@ impl Engine {
         }
         // The supported original impact had no temporary HP. Newly gained
         // temporary HP are retained but cannot retroactively mitigate it.
-        let temporary = state.health.get("self").ok_or("Self HP missing")?.temporary;
+        let temporary = state
+            .scene
+            .health
+            .get("self")
+            .ok_or("Self HP missing")?
+            .temporary;
         state
+            .scene
             .health
             .get_mut("self")
             .ok_or("Self HP missing")?
@@ -395,31 +422,40 @@ impl Engine {
         // Mark locally before native damage reactions so the due-debt action
         // gate does not block a legitimate reaction to this very settlement.
         state
+            .psionics
             .time_mantle_damage
             .get_mut(hit)
             .ok_or("Delayed record disappeared")?
-            .resolved = Some(state.encounter.seconds);
+            .resolved = Some(state.scene.encounter.seconds);
         let settlement_context = record.original_attack.as_ref().map(|original| {
             pcgen_core::magic::TimeMantleAttackSource {
                 attacker: original.attacker.clone(),
                 target: original.target.clone(),
-                registered_seconds: Some(state.encounter.seconds),
+                registered_seconds: Some(state.scene.encounter.seconds),
                 knight_level: d.level_in_class("Knight"),
                 lawful_knight: crate::knight_defense::lawful(d),
-                fighting_challenge: state.tactics.fighting.as_ref().is_some_and(|challenge| {
-                    challenge.target == original.attacker
-                        && challenge.expires > state.encounter.seconds
-                }),
+                fighting_challenge: state.combat.tactics.fighting.as_ref().is_some_and(
+                    |challenge| {
+                        challenge.target == original.attacker
+                            && challenge.expires > state.scene.encounter.seconds
+                    },
+                ),
                 test_of_mettle: state
+                    .combat
                     .tactics
                     .mettle
                     .get(&original.attacker)
-                    .is_some_and(|until| *until > state.encounter.seconds),
-                mettle_reward_used: state.tactics.mettle_reward,
+                    .is_some_and(|until| *until > state.scene.encounter.seconds),
+                mettle_reward_used: state.combat.tactics.mettle_reward,
             }
         });
-        let event_start = state.native_damage_events.len();
-        let defeat_before = state.health.get("self").ok_or("Self HP missing")?.current;
+        let event_start = state.combat.native_damage_events.len();
+        let defeat_before = state
+            .scene
+            .health
+            .get("self")
+            .ok_or("Self HP missing")?
+            .current;
         let defeat_after = defeat_before
             .checked_sub(damage)
             .ok_or("Delayed Knight defeat HP overflow")?;
@@ -484,8 +520,9 @@ impl Engine {
             }
         }
         if let Some(status) = knight_status {
-            let seconds = state.encounter.seconds;
+            let seconds = state.scene.encounter.seconds;
             state
+                .psionics
                 .time_mantle_damage
                 .get_mut(hit)
                 .ok_or("Delayed record disappeared")?
@@ -499,6 +536,7 @@ impl Engine {
             });
         }
         for event in state
+            .combat
             .native_damage_events
             .iter_mut()
             .skip(event_start)
@@ -509,15 +547,17 @@ impl Engine {
         }
         crate::psionic_focus::refresh(&mut state);
         state
+            .scene
             .health
             .get_mut("self")
             .ok_or("Self HP missing")?
             .temporary = temporary;
         state
+            .psionics
             .time_mantle_damage
             .get_mut(hit)
             .ok_or("Delayed record disappeared")?
-            .resolved = Some(state.encounter.seconds);
+            .resolved = Some(state.scene.encounter.seconds);
         facts.push(format!("Time mantle delayed hit {hit}: original final {damage} damage applied once without new DR/resistance/immunity or temporary-HP absorption. Later temporary HP {temporary} retained. Loss of mantle eligibility does not cancel an already delayed impact."));
         crate::feature_resolution::finish(state, true, facts)
     }

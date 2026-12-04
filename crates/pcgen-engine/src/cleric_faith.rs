@@ -2,6 +2,7 @@
 use crate::{CharacterDraft, Engine};
 pub(crate) fn active(d: &CharacterDraft) -> bool {
     d.class_play
+        .divine
         .cleric_faith_events
         .last()
         .is_none_or(|event| event.restored)
@@ -31,6 +32,7 @@ impl Engine {
         }
         if restored
             && d.class_play
+                .divine
                 .cleric_faith_events
                 .last()
                 .is_some_and(|event| {
@@ -42,10 +44,11 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .divine
             .cleric_faith_events
             .push(pcgen_core::class_play::ClericFaithEvent {
                 restored,
-                seconds: d.class_play.encounter.seconds,
+                seconds: d.class_play.scene.encounter.seconds,
                 deity: d.deity.clone(),
                 alignment: d.alignment.clone(),
                 source: source.trim().into(),
@@ -60,7 +63,9 @@ impl Engine {
         before: &CharacterDraft,
         after: &CharacterDraft,
     ) -> Result<(), String> {
-        if before.class_play.cleric_faith_events != after.class_play.cleric_faith_events {
+        if before.class_play.divine.cleric_faith_events
+            != after.class_play.divine.cleric_faith_events
+        {
             return Err("Use the sourced Cleric faith-loss/atonement operation; ordinary editing cannot change its event history")?;
         }
         if !active(before) && after.level_in_class("Cleric") > before.level_in_class("Cleric") {

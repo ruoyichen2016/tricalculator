@@ -130,7 +130,7 @@ impl Engine {
             }
         }
         let favored_soul_slots = crate::bonus_feats::favored_soul_deity_weapon_levels(self.pack());
-        for (level, record) in &draft.class_play.favored_soul_alternative_feats {
+        for (level, record) in &draft.class_play.divine.favored_soul_alternative_feats {
             if favored_soul_slots.contains(level)
                 && draft.level_in_class("Favored Soul") >= *level
                 && record
@@ -257,7 +257,13 @@ fn push_spell_save_and_prepared_bonuses(
     all_typed_bonuses: &mut Vec<TypedBonus>,
 ) {
     let draft = ctx.draft;
-    if ctx.against_spell && !draft.class_play.tactics.spellthief_supernatural_suppressed {
+    if ctx.against_spell
+        && !draft
+            .class_play
+            .combat
+            .tactics
+            .spellthief_supernatural_suppressed
+    {
         let bonus = match draft.level_in_class("Spellthief") {
             0..=1 => 0,
             2..=10 => 1,
@@ -317,7 +323,7 @@ fn apply_form_and_encounter_bonus_overrides(
             stack_key: None,
         });
     }
-    if let Some(rage) = &draft.class_play.encounter.rage {
+    if let Some(rage) = &draft.class_play.scene.encounter.rage {
         all_typed_bonuses.push(TypedBonus {
             target: "SAVE.Will".into(),
             value: rage.will_bonus,
@@ -325,9 +331,17 @@ fn apply_form_and_encounter_bonus_overrides(
             stack_key: None,
         });
     }
-    if let Some(c) = draft.class_play.tactics.fighting.as_ref().filter(|c| {
-        crate::knight_defense::lawful(draft) && c.expires > draft.class_play.encounter.seconds
-    }) {
+    if let Some(c) = draft
+        .class_play
+        .combat
+        .tactics
+        .fighting
+        .as_ref()
+        .filter(|c| {
+            crate::knight_defense::lawful(draft)
+                && c.expires > draft.class_play.scene.encounter.seconds
+        })
+    {
         all_typed_bonuses.push(TypedBonus {
             target: "SAVE.Will".into(),
             value: c.bonus,
@@ -389,11 +403,13 @@ pub(super) fn can_retain_dex_flat_footed(
         });
     let unable_to_retain_dex = draft
         .class_play
+        .scene
         .actors
         .get("self")
         .is_some_and(|actor| actor.dead || actor.unconscious)
         || draft
             .class_play
+            .scene
             .protections
             .get("self")
             .is_some_and(|protection| protection.helpless)
@@ -431,7 +447,7 @@ pub(super) fn compute_armor_class(
         effect_touch -= 2;
         effect_flat -= 2;
     }
-    if draft.class_play.encounter.rage.is_some() {
+    if draft.class_play.scene.encounter.rage.is_some() {
         effect_ac -= 2;
         effect_touch -= 2;
         effect_flat -= 2;
@@ -486,6 +502,7 @@ fn unarmored_class_armor_class_bonus(
     if level == 0
         || draft
             .class_play
+            .combat
             .land_movement
             .as_ref()
             .is_some_and(|context| context.load != pcgen_core::movement::LoadCategory::Light)
@@ -500,11 +517,13 @@ fn unarmored_class_armor_class_bonus(
         })
         || draft
             .class_play
+            .scene
             .actors
             .get("self")
             .is_some_and(|actor| actor.dead || actor.unconscious)
         || draft
             .class_play
+            .scene
             .protections
             .get("self")
             .is_some_and(|protection| protection.helpless)

@@ -27,7 +27,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
         "actual_reading",
     );
     out.push_str("<button>Record ordinary reading</button></form></details>");
-    if d.level_in_class("Wizard") == 1 && d.class_play.wizard_specialization.is_none() {
+    if d.level_in_class("Wizard") == 1 && d.class_play.arcane.wizard_specialization.is_none() {
         begin(out, id, d.class_play.revision, "wizard_specialization");
         input(
             out,
@@ -60,6 +60,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
     if d.level_in_class("Wizard") >= 2
         && !d
             .class_play
+            .arcane
             .wizard_level_books
             .contains_key(&d.level_in_class("Wizard"))
     {
@@ -92,7 +93,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
         );
         out.push_str("<button>Acquire two Wizard-level book spells</button></form>");
     }
-    if d.level_in_class("Wizard") == 1 && d.class_play.wizard_initial_book.is_none() {
+    if d.level_in_class("Wizard") == 1 && d.class_play.arcane.wizard_initial_book.is_none() {
         begin(out, id, d.class_play.revision, "wizard_initial_book");
         input(out, "Actual initial physical spellbook", "book", "", "text");
         input(
@@ -148,11 +149,11 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
             escape(class)
         );
     }
-    if !d.class_play.core_spontaneous_acquisitions.is_empty() {
+    if !d.class_play.arcane.core_spontaneous_acquisitions.is_empty() {
         out.push_str(
             "<details><summary>Bard and Sorcerer known-spell acquisition history</summary>",
         );
-        for record in &d.class_play.core_spontaneous_acquisitions {
+        for record in &d.class_play.arcane.core_spontaneous_acquisitions {
             let old = record
                 .replaced
                 .as_deref()
@@ -173,7 +174,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
         }
         out.push_str("<p>Missing historical values remain unknown. These records do not refresh daily slots or grant another exchange.</p></details>");
     }
-    if d.level_in_class("Cleric") > 0 && d.class_play.cleric_polarity.is_none() {
+    if d.level_in_class("Cleric") > 0 && d.class_play.divine.cleric_polarity.is_none() {
         begin(out, id, d.class_play.revision, "cleric_conversion_polarity");
         out.push_str("<label>Original permanent Cleric polarity<select name=conversion_polarity><option value=cure>Cure / turn</option><option value=inflict>Inflict / rebuke</option></select></label>");
         input(
@@ -237,7 +238,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
         "actual_scroll",
     );
     out.push_str("<button>Register one physical scroll spell</button></form>");
-    for (scroll_id, scroll) in &d.class_play.magic_domain_scrolls {
+    for (scroll_id, scroll) in &d.class_play.arcane.magic_domain_scrolls {
         let status=match engine.magic_domain_scroll_eligibility(d,scroll_id) {Ok(check)=>format!("effective Wizard level {}, required Intelligence {}, activation caster-level check DC {:?}",check.effective_wizard_level,check.required_intelligence,check.caster_level_check_dc),Err(error)=>error};
         let _ = write!(
             out,
@@ -359,7 +360,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
         out.push_str("</fieldset>");
     }
     out.push_str("<button>Register item</button></form></details>");
-    for (key, item) in &d.class_play.resources.trigger_items {
+    for (key, item) in &d.class_play.scene.resources.trigger_items {
         begin(out, id, d.class_play.revision, "use_trigger");
         let _=write!(out,"<div class=\"effect-card\"><h3>{}</h3><p>{:?} · CL {} · <strong>{} shared charges</strong></p><input type=\"hidden\" name=\"item\" value=\"{}\"><label>Power<select name=\"power\">",escape(key),item.kind,item.caster_level,item.charges,escape(key));
         for (power, p) in &item.powers {

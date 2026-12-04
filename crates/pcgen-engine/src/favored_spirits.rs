@@ -8,9 +8,9 @@ fn capable(d: &CharacterDraft) -> Result<(), String> {
     crate::monk_actions::require_action_available(d)?;
     crate::combat::require_attention(d)?;
     if d.level_in_class("Spirit Shaman") < 19
-        || d.class_play.encounter.rage.is_some()
+        || d.class_play.scene.encounter.rage.is_some()
         || crate::concentration::grappled(&d.class_play)
-        || d.class_play.actors.get("self").is_none_or(|actor| {
+        || d.class_play.scene.actors.get("self").is_none_or(|actor| {
             actor.dead
                 || actor.unconscious
                 || actor.body != TargetBody::Living
@@ -31,6 +31,7 @@ fn capable(d: &CharacterDraft) -> Result<(), String> {
         }
     }
     if d.class_play
+        .scene
         .health
         .get("self")
         .is_none_or(|hp| hp.current <= 0)
@@ -50,6 +51,7 @@ pub(crate) fn try_trigger(
 ) -> Result<bool, String> {
     if target != "self"
         || state
+            .spirit
             .favored_spirit_protections
             .last()
             .is_none_or(|protection| {
@@ -59,6 +61,7 @@ pub(crate) fn try_trigger(
         return Ok(false);
     }
     let hp = state
+        .scene
         .health
         .get(target)
         .ok_or("Favored protection requires actual self HP")?
@@ -76,9 +79,10 @@ pub(crate) fn try_trigger(
     if level == 0 {
         return Err("Favored protection's current explicit Spirit Shaman Heal caster level is unavailable after class loss".into());
     }
-    let now = state.encounter.seconds;
+    let now = state.scene.encounter.seconds;
     // Consume before healing so no dependent restoration can trigger twice.
     state
+        .spirit
         .favored_spirit_protections
         .last_mut()
         .ok_or("Protection disappeared")?
@@ -92,11 +96,13 @@ pub(crate) fn try_trigger(
     });
     crate::heal::apply(state, target, level, facts)?;
     let after = state
+        .scene
         .health
         .get(target)
         .ok_or("Healed HP disappeared")?
         .current;
     state
+        .spirit
         .favored_spirit_protections
         .last_mut()
         .and_then(|protection| protection.trigger.as_mut())
@@ -122,10 +128,12 @@ impl Engine {
             || source.trim().is_empty()
             || source.len() > 1000
             || d.class_play
+                .spirit
                 .favored_spirit_rites
                 .iter()
                 .any(|record| record.rite.ended.is_none() && !record.rite.completed)
             || d.class_play
+                .spirit
                 .favored_spirit_protections
                 .last()
                 .is_some_and(|protection| {
@@ -157,11 +165,11 @@ impl Engine {
             })
             .transpose()?
             .unwrap_or(true);
-        let now = state.encounter.seconds;
+        let now = state.scene.encounter.seconds;
         let event = format!(
             "favored-rite:{}:{}",
             state.revision,
-            state.favored_spirit_rites.len()
+            state.spirit.favored_spirit_rites.len()
         );
         crate::native_experience::spend(
             d,
@@ -171,7 +179,7 @@ impl Engine {
             "Favored of the Spirits explicit rite cost",
         )?;
         crate::reactive_actions::spend_full_round_action(&mut state)?;
-        state.favored_spirit_rites.push(FavoredSpiritRite {
+        state.spirit.favored_spirit_rites.push(FavoredSpiritRite {
             xp_event: event,
             rite: SpiritBlessingRite {
                 started: now,
@@ -199,6 +207,7 @@ impl Engine {
         capable(d)?;
         let record = d
             .class_play
+            .spirit
             .favored_spirit_rites
             .last()
             .filter(|record| record.rite.ended.is_none() && !record.rite.completed)
@@ -206,7 +215,7 @@ impl Engine {
         if !uninterrupted
             || source.trim().is_empty()
             || source.len() > 1000
-            || d.class_play.encounter.seconds < record.rite.ready_at
+            || d.class_play.scene.encounter.seconds < record.rite.ready_at
             || record
                 .rite
                 .injuries
@@ -216,22 +225,29 @@ impl Engine {
         {
             return Err("Complete eight actual uninterrupted hours with unchanged class level and resolved injuries/source evidence".into());
         }
-        if !d.class_play.experience.as_ref().is_some_and(|ledger| {
-            ledger
-                .entries
-                .iter()
-                .any(|entry| entry.event == record.xp_event && entry.change == -1000)
-        }) {
+        if !d
+            .class_play
+            .scene
+            .experience
+            .as_ref()
+            .is_some_and(|ledger| {
+                ledger
+                    .entries
+                    .iter()
+                    .any(|entry| entry.event == record.xp_event && entry.change == -1000)
+            })
+        {
             return Err("This rite's actual 1,000-XP payment event is missing; completion cannot invent a paid component".into());
         }
         let mut state = d.class_play.clone();
-        let index = state.favored_spirit_rites.len() - 1;
-        state.favored_spirit_rites[index].rite.completed = true;
+        let index = state.spirit.favored_spirit_rites.len() - 1;
+        state.spirit.favored_spirit_rites[index].rite.completed = true;
         state
+            .spirit
             .favored_spirit_protections
             .push(FavoredSpiritProtection {
                 rite_index: index,
-                created: state.encounter.seconds,
+                created: state.scene.encounter.seconds,
                 source: format!("{}; completion: {}", record.rite.source, source.trim()),
                 ended: None,
                 suppressed: false,
@@ -247,6 +263,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let record = d
             .class_play
+            .spirit
             .favored_spirit_rites
             .last()
             .filter(|record| record.rite.ended.is_none() && !record.rite.completed)
@@ -257,7 +274,7 @@ impl Engine {
             .get(index)
             .filter(|injury| injury.passed.is_none())
             .ok_or("Choose an unresolved actual rite injury")?;
-        if injury.seconds != d.class_play.encounter.seconds {
+        if injury.seconds != d.class_play.scene.encounter.seconds {
             return Err("Resolve the injury at its actual time; historical Concentration requires ordered replay".into());
         }
         let mut state = d.class_play.clone();
@@ -280,6 +297,7 @@ impl Engine {
         .ok_or("Favored injury DC overflow")?;
         let passed = total >= dc;
         let rite = &mut state
+            .spirit
             .favored_spirit_rites
             .last_mut()
             .ok_or("Rite disappeared")?
@@ -290,7 +308,7 @@ impl Engine {
         injury.passed = Some(passed);
         if !passed {
             rite.ended = Some((
-                state.encounter.seconds,
+                state.scene.encounter.seconds,
                 "Failed Favored rite Concentration".into(),
             ));
         }
@@ -314,9 +332,10 @@ impl Engine {
             );
         }
         let mut state = d.class_play.clone();
-        let now = state.encounter.seconds;
+        let now = state.scene.encounter.seconds;
         if operation == "interrupt" {
             let rite = &mut state
+                .spirit
                 .favored_spirit_rites
                 .last_mut()
                 .filter(|record| record.rite.ended.is_none() && !record.rite.completed)
@@ -325,6 +344,7 @@ impl Engine {
             rite.ended = Some((now, source.trim().into()));
         } else {
             let protection = state
+                .spirit
                 .favored_spirit_protections
                 .last()
                 .filter(|protection| protection.ended.is_none() && protection.trigger.is_none())
@@ -337,13 +357,14 @@ impl Engine {
             if operation == "dismiss" {
                 crate::monk_actions::require_action_available(d)?;
                 crate::combat::require_attention(d)?;
-                let actor = state.actors.get("self").ok_or("Register self")?;
+                let actor = state.scene.actors.get("self").ok_or("Register self")?;
                 if actor.dead || actor.unconscious {
                     return Err("A dead/unconscious caster cannot dismiss protection".into());
                 }
                 crate::reactive_actions::spend_standard_action(&mut state)?;
             }
             let protection = state
+                .spirit
                 .favored_spirit_protections
                 .last_mut()
                 .ok_or("Protection disappeared")?;

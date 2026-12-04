@@ -43,12 +43,16 @@ impl Engine {
         if !crate::concentration::grappled(&d.class_play)
             || !(1..=20).contains(&die)
             || !components_in_hand
-            || d.class_play.tactics.next_grappled_casting_check.is_some()
+            || d.class_play
+                .combat
+                .tactics
+                .next_grappled_casting_check
+                .is_some()
         {
             return Err("Queue one grapple casting d20 while grappled, with any required components already in hand".into());
         }
         let mut state = d.class_play.clone();
-        state.tactics.next_grappled_casting_check =
+        state.combat.tactics.next_grappled_casting_check =
             Some(pcgen_core::tactics::GrappledCastingCheck {
                 spend_repose_focus,
                 die,
@@ -71,7 +75,7 @@ impl Engine {
         cast: &crate::magic::CastResolution,
         facts: &mut Vec<String>,
     ) -> Result<bool, String> {
-        let die = state.tactics.next_cast_arcane_failure_roll.take();
+        let die = state.combat.tactics.next_cast_arcane_failure_roll.take();
         let chance=cast.arcane_failure_percent.ok_or("Verify armor/shield context before committing a casting with unknown arcane failure chance")?;
         if chance == 0 {
             return Ok(true);
@@ -87,12 +91,17 @@ impl Engine {
         d: &CharacterDraft,
         die: u32,
     ) -> Result<PlayResult, String> {
-        if !(1..=100).contains(&die) || d.class_play.tactics.next_cast_arcane_failure_roll.is_some()
+        if !(1..=100).contains(&die)
+            || d.class_play
+                .combat
+                .tactics
+                .next_cast_arcane_failure_roll
+                .is_some()
         {
             return Err("Supply a percentile from 1 to 100 with no previous ordinary arcane failure roll pending".into());
         }
         let mut state = d.class_play.clone();
-        state.tactics.next_cast_arcane_failure_roll = Some(die);
+        state.combat.tactics.next_cast_arcane_failure_roll = Some(die);
         finish(state,true,vec!["Arcane failure percentile queued for the next ordinary casting or quiescent storage attempt. One-round casting retains its separate completion check.".into()])
     }
     fn committed_deafness_check(
@@ -102,7 +111,7 @@ impl Engine {
         cast: &crate::magic::CastResolution,
         facts: &mut Vec<String>,
     ) -> Result<bool, String> {
-        let die = state.tactics.next_cast_deafness_roll.take();
+        let die = state.combat.tactics.next_cast_deafness_roll.take();
         let verbal = cast.class_id.eq_ignore_ascii_case("Bard")
             || self
                 .pack()
@@ -130,11 +139,16 @@ impl Engine {
         if !(1..=100).contains(&die) {
             return Err("Supply a deafness casting percentile from 1 to 100".into());
         }
-        if d.class_play.tactics.next_cast_deafness_roll.is_some() {
+        if d.class_play
+            .combat
+            .tactics
+            .next_cast_deafness_roll
+            .is_some()
+        {
             return Err("A deafness casting roll is already queued".into());
         }
         let mut state = d.class_play.clone();
-        state.tactics.next_cast_deafness_roll = Some(die);
+        state.combat.tactics.next_cast_deafness_roll = Some(die);
         finish(state,true,vec!["Deafness percentile queued for the next committed ordinary casting attempt; preview does not consume it.".into()])
     }
     pub fn class_resources(&self, d: &CharacterDraft) -> Result<Vec<ResourceAllowance>, String> {
@@ -164,7 +178,7 @@ impl Engine {
                         .checked_mul(w.minutes_per_level)
                         .and_then(|v| v.checked_mul(60))
                         .ok_or("Wing allowance overflow")?,
-                    d.class_play.resources.wings_seconds,
+                    d.class_play.scene.resources.wings_seconds,
                 );
             }
             for f in &m.sacred_spells {
@@ -175,9 +189,9 @@ impl Engine {
                     .max_by_key(|t| t.level)
                 {
                     let ledger = if f.period == "week" {
-                        &d.class_play.resources.weekly
+                        &d.class_play.scene.resources.weekly
                     } else {
-                        &d.class_play.resources.daily
+                        &d.class_play.scene.resources.daily
                     };
                     add(
                         f.spell.clone(),
@@ -206,14 +220,14 @@ impl Engine {
                     key.into(),
                     "day",
                     u32::try_from(allowance).map_err(|_| "Resource allowance overflow")?,
-                    *d.class_play.resources.daily.get(key).unwrap_or(&0),
+                    *d.class_play.scene.resources.daily.get(key).unwrap_or(&0),
                 );
             }
         }
         for feature in crate::class_features::resolve_feature_values(self.pack(), d, &s.stats)? {
             if let Some(allowance) = feature.daily_uses {
                 let key = format!("{}: {}", feature.class_id, feature.name);
-                let spent = *d.class_play.resources.daily.get(&key).unwrap_or(&0);
+                let spent = *d.class_play.scene.resources.daily.get(&key).unwrap_or(&0);
                 add(key, "day", allowance, spent);
             }
         }
@@ -239,13 +253,14 @@ impl Engine {
                 *spent = allowance.spent;
             }
             ClassActionRequest::GrowWings { spent_seconds, .. } => {
-                *spent_seconds = state.resources.wings_seconds
+                *spent_seconds = state.scene.resources.wings_seconds
             }
             ClassActionRequest::Exorcism { .. } => {
                 if victim.trim().is_empty() || possessor.trim().is_empty() {
                     return Err("Victim and possessor IDs are required".into());
                 }
                 if state
+                    .scene
                     .resources
                     .exorcised
                     .get(victim)
@@ -268,9 +283,9 @@ impl Engine {
                     .find(|r| &r.key == spell)
                     .ok_or("Ability unavailable")?;
                 let ledger = if allowance.period == "week" {
-                    &mut state.resources.weekly
+                    &mut state.scene.resources.weekly
                 } else {
-                    &mut state.resources.daily
+                    &mut state.scene.resources.daily
                 };
                 ledger.insert(
                     spell.clone(),
@@ -278,7 +293,8 @@ impl Engine {
                 );
             }
             ClassActionRequest::GrowWings { use_seconds, .. } => {
-                state.resources.wings_seconds = state
+                state.scene.resources.wings_seconds = state
+                    .scene
                     .resources
                     .wings_seconds
                     .checked_add(*use_seconds)
@@ -286,6 +302,7 @@ impl Engine {
             }
             ClassActionRequest::Exorcism { .. } if result.success => {
                 state
+                    .scene
                     .resources
                     .exorcised
                     .entry(victim.into())
@@ -295,7 +312,7 @@ impl Engine {
             ClassActionRequest::WeaveTapestry {
                 class_id, members, ..
             } if result.success => {
-                state.resources.tapestry = Some(TapestryState {
+                state.scene.resources.tapestry = Some(TapestryState {
                     casting_track: class_id.clone(),
                     members: members.clone(),
                     remaining_seconds: 86400,
@@ -320,10 +337,10 @@ impl Engine {
             MetamagicMode::Cooperative => "Cooperative Metamagic",
             MetamagicMode::Effect => "Metamagic Effect",
         };
-        request.spent = *d.class_play.resources.daily.get(key).unwrap_or(&0);
+        request.spent = *d.class_play.scene.resources.daily.get(key).unwrap_or(&0);
         let r = self.metamagic_preview(d, &request)?;
         let mut state = d.class_play.clone();
-        state.resources.daily.insert(
+        state.scene.resources.daily.insert(
             key.into(),
             request.spent.checked_add(1).ok_or("Resource overflow")?,
         );
@@ -359,30 +376,31 @@ impl Engine {
         let mut state = d.class_play.clone();
         match period {
             "day" => {
-                state.guardian_spirit_save = None;
+                state.arcane.guardian_spirit_save = None;
                 for breach in state
+                    .arcane
                     .wu_jen_taboo_breaches
                     .values_mut()
                     .filter(|breach| breach.cleared_at.is_none())
                 {
-                    breach.cleared_at = Some(state.encounter.seconds);
+                    breach.cleared_at = Some(state.scene.encounter.seconds);
                 }
-                state.resources.daily.clear();
-                state.tactics.knight_code_events.clear();
-                state.tactics.mettle_used.clear();
-                state.tactics.daunting_used.clear();
-                state.tactics.mettle_reward = false;
-                state.tactics.extra_challenge = 0;
-                state.resources.wings_seconds = 0;
-                state.air_spent = 0;
-                state.resources.turning_spent = 0;
-                state.resources.instant_spent = 0;
-                state.resources.sudden_spent.clear();
+                state.scene.resources.daily.clear();
+                state.combat.tactics.knight_code_events.clear();
+                state.combat.tactics.mettle_used.clear();
+                state.combat.tactics.daunting_used.clear();
+                state.combat.tactics.mettle_reward = false;
+                state.combat.tactics.extra_challenge = 0;
+                state.scene.resources.wings_seconds = 0;
+                state.divine.air_spent = 0;
+                state.scene.resources.turning_spent = 0;
+                state.scene.resources.instant_spent = 0;
+                state.scene.resources.sudden_spent.clear();
             }
-            "week" => state.resources.weekly.clear(),
+            "week" => state.scene.resources.weekly.clear(),
             "spells" => {
                 let mut recovery = d.clone();
-                for loss in &mut recovery.class_play.necromancy.timed_negative_levels {
+                for loss in &mut recovery.class_play.divine.necromancy.timed_negative_levels {
                     loss.slot_loss_after_refresh = false;
                 }
                 let snapshot = self.evaluate(&recovery);
@@ -406,12 +424,15 @@ impl Engine {
                     .map(|(_, key)| key.clone())
                     .collect::<Vec<_>>();
                 let mut choices =
-                    std::mem::take(&mut state.tactics.drain_recovery_choices).into_iter();
+                    std::mem::take(&mut state.combat.tactics.drain_recovery_choices).into_iter();
                 for loss in state
+                    .divine
                     .necromancy
                     .timed_negative_levels
                     .iter_mut()
-                    .filter(|loss| loss.target == "self" && loss.expires > state.encounter.seconds)
+                    .filter(|loss| {
+                        loss.target == "self" && loss.expires > state.scene.encounter.seconds
+                    })
                 {
                     let chosen = if tracks.is_empty() {
                         None
@@ -432,12 +453,13 @@ impl Engine {
                     );
                 }
                 state
+                    .scene
                     .resources
                     .slots_spent
                     .retain(|class, _| class.eq_ignore_ascii_case("Spirit Shaman"));
-                state.resources.prepared_spent.clear();
-                state.cleric_preparation_kinds.clear();
-                state.cleric_domain_slots_spent.clear();
+                state.scene.resources.prepared_spent.clear();
+                state.divine.cleric_preparation_kinds.clear();
+                state.divine.cleric_domain_slots_spent.clear();
             }
             _ => {
                 return Err(
@@ -456,17 +478,17 @@ impl Engine {
             return Err("Elapsed time must be positive".into());
         }
         let mut state = d.class_play.clone();
-        for victims in state.resources.exorcised.values_mut() {
+        for victims in state.scene.resources.exorcised.values_mut() {
             for remaining in victims.values_mut() {
                 *remaining = remaining.saturating_sub(seconds);
             }
             victims.retain(|_, v| *v > 0);
         }
-        state.resources.exorcised.retain(|_, v| !v.is_empty());
-        if let Some(t) = &mut state.resources.tapestry {
+        state.scene.resources.exorcised.retain(|_, v| !v.is_empty());
+        if let Some(t) = &mut state.scene.resources.tapestry {
             t.remaining_seconds = t.remaining_seconds.saturating_sub(seconds);
             if t.remaining_seconds == 0 {
-                state.resources.tapestry = None;
+                state.scene.resources.tapestry = None;
             }
         }
         finish(state, true, vec![format!("Advanced tapestry and exorcism protections by {seconds} seconds. Spell control and Air effects retain their own encounter clock.")])
@@ -481,6 +503,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let t = d
             .class_play
+            .scene
             .resources
             .tapestry
             .as_ref()
@@ -513,6 +536,7 @@ impl Engine {
                 cast.spell.to_ascii_lowercase()
             );
             let aggregate = state
+                .scene
                 .resources
                 .prepared_spent
                 .entry(key.clone())
@@ -521,7 +545,7 @@ impl Engine {
                 .checked_add(1)
                 .ok_or("Prepared expenditure overflow")?;
             let aggregate = *aggregate;
-            if let Some(record) = state.cleric_preparation_kinds.get_mut(&key) {
+            if let Some(record) = state.divine.cleric_preparation_kinds.get_mut(&key) {
                 record.ordinary_spent = record
                     .ordinary_spent
                     .checked_add(1)
@@ -529,7 +553,7 @@ impl Engine {
                 record
                     .spending_history
                     .push(pcgen_core::class_play::ClericPreparationSpending {
-                    seconds: state.encounter.seconds,
+                    seconds: state.scene.encounter.seconds,
                     ordinary: record.ordinary_spent,
                     domain: record.domain_spent,
                     aggregate,
@@ -582,6 +606,7 @@ impl Engine {
         let mut facts = vec![format!("Stored {}. Paid {} slot(s) of level {}, {} gp in components and {} XP for the planned recipients. Duration remains dormant.", stored.spell, cast.paid_slots, cast.paid_slot_level, stored.material_cost_gp, stored.xp_cost)];
         facts.extend(failure_facts);
         state
+            .scene
             .resources
             .tapestry
             .as_mut()
@@ -597,6 +622,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let t = d
             .class_play
+            .scene
             .resources
             .tapestry
             .as_ref()
@@ -659,6 +685,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .scene
             .resources
             .tapestry
             .as_mut()
@@ -676,12 +703,12 @@ impl Engine {
         id: &str,
         item: TriggerItem,
     ) -> Result<PlayResult, String> {
-        if id.trim().is_empty() || d.class_play.resources.trigger_items.contains_key(id) {
+        if id.trim().is_empty() || d.class_play.scene.resources.trigger_items.contains_key(id) {
             return Err("Choose a new item ID".into());
         }
         self.validate_trigger_item(&item)?;
         let mut state = d.class_play.clone();
-        state.resources.trigger_items.insert(id.into(), item);
+        state.scene.resources.trigger_items.insert(id.into(), item);
         finish(
             state,
             true,
@@ -699,6 +726,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let item = d
             .class_play
+            .scene
             .resources
             .trigger_items
             .get(id)
@@ -707,6 +735,7 @@ impl Engine {
         let cost = r.charges_spent;
         let mut state = d.class_play.clone();
         state
+            .scene
             .resources
             .trigger_items
             .get_mut(id)
@@ -734,6 +763,7 @@ pub(crate) fn fund_request(d: &CharacterDraft, request: &mut CastRequest) {
     let key = request.class_id.to_ascii_lowercase();
     request.slots_spent = d
         .class_play
+        .scene
         .resources
         .slots_spent
         .get(&key)
@@ -741,14 +771,15 @@ pub(crate) fn fund_request(d: &CharacterDraft, request: &mut CastRequest) {
         .unwrap_or_default();
     request.stored_spells = d
         .class_play
+        .scene
         .resources
         .tapestry
         .as_ref()
         .map(|t| t.stored.len() as u32)
         .unwrap_or(0);
-    request.turning_spent = d.class_play.resources.turning_spent;
-    request.instant_spent = d.class_play.resources.instant_spent;
-    request.sudden_spent = d.class_play.resources.sudden_spent.clone();
+    request.turning_spent = d.class_play.scene.resources.turning_spent;
+    request.instant_spent = d.class_play.scene.resources.instant_spent;
+    request.sudden_spent = d.class_play.scene.resources.sudden_spent.clone();
 }
 fn record_cast_costs(
     d: &CharacterDraft,
@@ -772,7 +803,7 @@ fn record_cast_costs(
     if cast.immediate_action {
         crate::reactive_actions::spend_immediate(state)?;
     } else if cast.action_cost == Some(pcgen_core::actions::ActionCost::Swift)
-        && state.tactics.reactive_actions.is_some()
+        && state.combat.tactics.reactive_actions.is_some()
     {
         crate::reactive_actions::spend_swift(state)?;
     } else if cast.action_cost == Some(pcgen_core::actions::ActionCost::Standard) {
@@ -781,17 +812,18 @@ fn record_cast_costs(
         crate::reactive_actions::spend_full_round_action(state)?;
     }
     if !crate::spirit_detection::detection_is_guided(&state, "detect_magic") {
-        state.tactics.spellthief_detect_magic = None;
+        state.combat.tactics.spellthief_detect_magic = None;
     }
     if !crate::spirit_detection::detection_is_guided(&state, "detect_evil") {
-        state.tactics.paladin_evil_detection = None;
+        state.combat.tactics.paladin_evil_detection = None;
     }
     if state
+        .spirit
         .spirit_detection
         .as_ref()
         .is_none_or(|session| session.guide_source.is_none())
     {
-        state.spirit_detection = None;
+        state.spirit.spirit_detection = None;
     }
     crate::spirit_shaman::interrupt_meditation(
         state,
@@ -804,16 +836,18 @@ fn record_cast_costs(
     crate::augment_familiar::end_self_concentration(state);
     crate::touch_charges::discharge(state, "Another spell was cast");
     for (key, cost) in &cast.feature_costs {
-        let n = state.resources.daily.entry(key.clone()).or_default();
+        let n = state.scene.resources.daily.entry(key.clone()).or_default();
         *n = n.checked_add(*cost).ok_or("Feature resource overflow")?;
     }
     let slots = if domain_slot {
         state
+            .divine
             .cleric_domain_slots_spent
             .entry(cast.paid_slot_level)
             .or_default()
     } else {
         state
+            .scene
             .resources
             .slots_spent
             .entry(request.class_id.to_ascii_lowercase())
@@ -826,28 +860,30 @@ fn record_cast_costs(
         .ok_or("Slot expenditure overflow")?;
     if request.class_id.eq_ignore_ascii_case("Spirit Shaman") {
         let record = state
+            .spirit
             .spirit_meditation
             .as_mut()
             .ok_or("Spirit Shaman casting requires native meditation/retrieval records")?;
         record
             .expenditures
             .push(pcgen_core::spirit_shaman::SpiritSlotExpenditure {
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 level: cast.paid_slot_level,
                 count: cast.paid_slots,
             });
     }
-    state.resources.turning_spent = state
+    state.scene.resources.turning_spent = state
+        .scene
         .resources
         .turning_spent
         .checked_add(cast.turning_cost)
         .ok_or("Turning expenditure overflow")?;
     if request.instant_metamagic.is_some() {
-        state.resources.instant_spent += 1;
+        state.scene.resources.instant_spent += 1;
     }
     for rule in &request.sudden {
         let key = crate::magic::serde_rule_name(*rule).to_owned();
-        *state.resources.sudden_spent.entry(key).or_default() += 1;
+        *state.scene.resources.sudden_spent.entry(key).or_default() += 1;
     }
     Ok(())
 }
@@ -893,9 +929,9 @@ impl Engine {
         preparation_origin: Option<(bool, &str)>,
     ) -> Result<PlayResult, String> {
         if action_override.is_some()
-            && (d.class_play.ordinary_defensive_casting.is_some()
-                || !d.class_play.ordinary_casting_injuries.is_empty()
-                || !d.class_play.ordinary_distractions.is_empty())
+            && (d.class_play.arcane.ordinary_defensive_casting.is_some()
+                || !d.class_play.arcane.ordinary_casting_injuries.is_empty()
+                || !d.class_play.arcane.ordinary_distractions.is_empty())
         {
             return Err("This alternate casting workflow has its own checks; clear the ordinary casting declarations first".into());
         }
@@ -937,6 +973,7 @@ impl Engine {
                     .to_ascii_lowercase()
             );
             let aggregate = state
+                .scene
                 .resources
                 .prepared_spent
                 .entry(key.clone())
@@ -947,6 +984,7 @@ impl Engine {
             let aggregate = *aggregate;
             if let Some(payment) = domain_payment {
                 let record = state
+                    .divine
                     .cleric_preparation_kinds
                     .get_mut(&key)
                     .ok_or("Domain payment preparation provenance disappeared")?;
@@ -957,7 +995,7 @@ impl Engine {
                 record
                     .spending_history
                     .push(pcgen_core::class_play::ClericPreparationSpending {
-                        seconds: state.encounter.seconds,
+                        seconds: state.scene.encounter.seconds,
                         ordinary: record.ordinary_spent,
                         domain: record.domain_spent,
                         aggregate,
@@ -971,6 +1009,7 @@ impl Engine {
                     });
             } else if let Some((domain, source)) = preparation_origin {
                 let record = state
+                    .divine
                     .cleric_preparation_kinds
                     .get_mut(&key)
                     .ok_or("Prepared origin disappeared")?;
@@ -985,18 +1024,18 @@ impl Engine {
                 record
                     .spending_history
                     .push(pcgen_core::class_play::ClericPreparationSpending {
-                        seconds: state.encounter.seconds,
+                        seconds: state.scene.encounter.seconds,
                         ordinary: record.ordinary_spent,
                         domain: record.domain_spent,
                         aggregate,
                         source: format!("Native prepared Cleric casting: {source}"),
                     });
-            } else if let Some(record) = state.cleric_preparation_kinds.get_mut(&key) {
+            } else if let Some(record) = state.divine.cleric_preparation_kinds.get_mut(&key) {
                 record.ordinary_spent = record
                     .ordinary_spent
                     .checked_add(1)
                     .ok_or("Ordinary preparation spending overflow")?;
-                record.spending_history.push(pcgen_core::class_play::ClericPreparationSpending {seconds:state.encounter.seconds,ordinary:record.ordinary_spent,domain:record.domain_spent,aggregate,source:"Native ordinary Cleric casting; current preparation provenance and shared preview established ordinary-copy payment".into()});
+                record.spending_history.push(pcgen_core::class_play::ClericPreparationSpending {seconds:state.scene.encounter.seconds,ordinary:record.ordinary_spent,domain:record.domain_spent,aggregate,source:"Native ordinary Cleric casting; current preparation provenance and shared preview established ordinary-copy payment".into()});
             }
         }
         let mut facts = vec![format!(
@@ -1049,6 +1088,7 @@ impl Engine {
         )?;
         self.arm_touch_charge(&mut state, &effect)?;
         let recorded = state
+            .scene
             .cast_effects
             .get_mut(&effect)
             .ok_or("Casting record unavailable")?;
@@ -1131,7 +1171,7 @@ impl Engine {
             );
         }
         let mut state = d.class_play.clone();
-        state.tactics.drain_recovery_choices = choices;
+        state.combat.tactics.drain_recovery_choices = choices;
         finish(state,true,vec!["Negative-level spell recovery track choices queued in order. Highest-level eligibility is checked during actual spell recovery; no resources have refreshed yet.".into()])
     }
 }

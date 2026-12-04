@@ -6,7 +6,7 @@ use pcgen_engine::CharacterDraft;
 pub(super) fn render_bard(out: &mut String, id: &str, d: &CharacterDraft) {
     if d.level_in_class("Bard") > 0 {
         out.push_str("<details><summary>Bardic Knack — PHB II p.35</summary><p>Replaces Bardic Knowledge at Bard 1. Shared rolled skill checks can use rounded-up half Bard level instead of actual ranks. Training still requires actual ranks; take 10 uses actual ranks.</p>");
-        if let Some(source) = &d.class_play.bardic_knack_source {
+        if let Some(source) = &d.class_play.bard.bardic_knack_source {
             out.push_str(&format!(
                 "<p>Selected. Acquisition source: {}</p>",
                 escape(source)
@@ -40,7 +40,7 @@ pub(super) fn render_duskblade(out: &mut String, id: &str, d: &CharacterDraft) {
 }
 
 fn render_duskblade_ghost_sound(out: &mut String, id: &str, d: &CharacterDraft) {
-    if d.level_in_class("Duskblade") >= 1 || !d.class_play.ghost_sounds.is_empty() {
+    if d.level_in_class("Duskblade") >= 1 || !d.class_play.arcane.ghost_sounds.is_empty() {
         out.push_str("<details><summary>Arcane Attunement: Ghost Sound</summary>");
         begin(out, id, d.class_play.revision, "duskblade_ghost_sound");
         input(out, "Actual sound origin x", "sound_x", "0", "number");
@@ -81,7 +81,7 @@ fn render_duskblade_ghost_sound(out: &mut String, id: &str, d: &CharacterDraft) 
             false,
         );
         out.push_str("<button>Create sound and spend one shared use</button></form>");
-        for (casting, sound) in &d.class_play.ghost_sounds {
+        for (casting, sound) in &d.class_play.arcane.ghost_sounds {
             out.push_str(&format!(
                 "<p>{}: {}, volume {}, expires {}, ended {}. Source: {}</p>",
                 escape(casting),
@@ -134,7 +134,7 @@ fn render_duskblade_ghost_sound(out: &mut String, id: &str, d: &CharacterDraft) 
             false,
         );
         out.push_str("<button>Resolve native Listen discovery</button></form>");
-        for (event, check) in &d.class_play.ghost_sound_listen_checks {
+        for (event, check) in &d.class_play.arcane.ghost_sound_listen_checks {
             out.push_str(&format!(
                 "<p>{}: listener {}, Listen {} vs {}, heard {}, retry {}. Source: {}</p>",
                 escape(event),
@@ -217,7 +217,7 @@ fn render_duskblade_ghost_sound(out: &mut String, id: &str, d: &CharacterDraft) 
             false,
         );
         out.push_str("<button>Record one +4 warning-save entitlement</button></form>");
-        for (casting, sound) in &d.class_play.ghost_sounds {
+        for (casting, sound) in &d.class_play.arcane.ghost_sounds {
             for (listener, save) in &sound.disbelief {
                 out.push_str(&format!(
                     "<p>{}: {} ordinary disbelief d20 {}, bonus {}, passed {}. Source: {}</p>",
@@ -263,7 +263,7 @@ fn render_duskblade_ghost_sound(out: &mut String, id: &str, d: &CharacterDraft) 
 }
 
 fn render_duskblade_dancing_lights(out: &mut String, id: &str, d: &CharacterDraft) {
-    if d.level_in_class("Duskblade") >= 1 || !d.class_play.dancing_lights.is_empty() {
+    if d.level_in_class("Duskblade") >= 1 || !d.class_play.arcane.dancing_lights.is_empty() {
         out.push_str("<details><summary>Arcane Attunement: Dancing Lights (torch mode)</summary>");
         begin(out, id, d.class_play.revision, "duskblade_dancing_lights");
         input(
@@ -356,7 +356,7 @@ fn render_duskblade_dancing_lights(out: &mut String, id: &str, d: &CharacterDraf
             false,
         );
         out.push_str("<button>Dismiss lights with one standard action</button></form>");
-        for (id, lights) in &d.class_play.dancing_lights {
+        for (id, lights) in &d.class_play.arcane.dancing_lights {
             out.push_str(&format!(
                 "<p>{}: expires {}, range {}, ended {}. Source: {}</p>",
                 escape(id),
@@ -380,7 +380,7 @@ fn render_duskblade_dancing_lights(out: &mut String, id: &str, d: &CharacterDraf
 }
 
 fn render_duskblade_read_magic(out: &mut String, id: &str, d: &CharacterDraft) {
-    if d.level_in_class("Duskblade") >= 1 || !d.class_play.read_magic_sessions.is_empty() {
+    if d.level_in_class("Duskblade") >= 1 || !d.class_play.arcane.read_magic_sessions.is_empty() {
         out.push_str("<details><summary>Arcane Attunement: Read Magic</summary>");
         begin(out, id, d.class_play.revision, "duskblade_read_magic");
         input(out, "Actual activation source", "source", "", "text");
@@ -404,7 +404,7 @@ fn render_duskblade_read_magic(out: &mut String, id: &str, d: &CharacterDraft) {
             false,
         );
         out.push_str("<button>Activate Read Magic and spend one shared use</button></form>");
-        for (session, record) in &d.class_play.read_magic_sessions {
+        for (session, record) in &d.class_play.arcane.read_magic_sessions {
             out.push_str(&format!(
                 "<p>Session {}: seconds {}–{}, CL {}, ended {}. Source: {}</p>",
                 escape(session),
@@ -439,7 +439,7 @@ fn render_duskblade_read_magic(out: &mut String, id: &str, d: &CharacterDraft) {
             "number",
         );
         out.push_str("<button>Register magical inscription without deciphering</button></form>");
-        for (writing, inscription) in &d.class_play.magical_inscriptions {
+        for (writing, inscription) in &d.class_play.arcane.magical_inscriptions {
             out.push_str(&format!(
                 "<p>{}: {} pages, deciphered {}. Physical identity: {}. Source: {}</p>",
                 escape(writing),
@@ -504,7 +504,7 @@ fn render_duskblade_read_magic(out: &mut String, id: &str, d: &CharacterDraft) {
             false,
         );
         out.push_str("<button>Identify ward without disarming it</button></form>");
-        for (event, check) in &d.class_play.read_magic_ward_checks {
+        for (event, check) in &d.class_play.arcane.read_magic_ward_checks {
             out.push_str(&format!(
                 "<p>{}: {} Spellcraft {} vs DC {}, identified {}. Source: {}</p>",
                 escape(event),

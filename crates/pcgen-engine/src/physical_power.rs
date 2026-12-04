@@ -7,9 +7,10 @@ use pcgen_core::{
 
 fn current(state: &ClassPlay, effect: &PhysicalPowerBoost) -> bool {
     effect.ended.is_none()
-        && effect.started <= state.encounter.seconds
-        && effect.expires > state.encounter.seconds
+        && effect.started <= state.scene.encounter.seconds
+        && effect.expires > state.scene.encounter.seconds
         && state
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -21,6 +22,7 @@ fn current(state: &ClassPlay, effect: &PhysicalPowerBoost) -> bool {
 pub(crate) fn ability_bonus(state: &ClassPlay, target: &str, key: &str) -> i32 {
     if target == "self"
         && state
+            .psionics
             .physical_power_boosts
             .iter()
             .any(|effect| effect.ability.key() == key && current(state, effect))
@@ -35,6 +37,7 @@ pub(crate) fn ability_bonus(state: &ClassPlay, target: &str, key: &str) -> i32 {
 /// A removed increase is not damage and cannot trigger damage reactions.
 pub(crate) fn expire(state: &mut ClassPlay, facts: &mut Vec<String>) -> Result<(), String> {
     let due = state
+        .psionics
         .physical_power_boosts
         .iter()
         .enumerate()
@@ -44,10 +47,10 @@ pub(crate) fn expire(state: &mut ClassPlay, facts: &mut Vec<String>) -> Result<(
     for (index, ability, amount) in due {
         if amount > 0 {
             let loyal = crate::loyal_death::active(state, "self");
-            let hp = state
-                .health
-                .get_mut("self")
-                .ok_or("Physical Power Constitution expiry requires the original self HP record")?;
+            let hp =
+                state.scene.health.get_mut("self").ok_or(
+                    "Physical Power Constitution expiry requires the original self HP record",
+                )?;
             hp.maximum = hp
                 .maximum
                 .checked_sub(amount)
@@ -57,6 +60,7 @@ pub(crate) fn expire(state: &mut ClassPlay, facts: &mut Vec<String>) -> Result<(
                 .checked_sub(amount)
                 .ok_or("Constitution HP overflow")?;
             let actor = state
+                .scene
                 .actors
                 .get_mut("self")
                 .ok_or("Physical Power Constitution expiry requires the original self actor")?;
@@ -70,7 +74,7 @@ pub(crate) fn expire(state: &mut ClassPlay, facts: &mut Vec<String>) -> Result<(
                 facts.push("Paid Loyal Beyond Death period retains HP-threshold survival while the actual Constitution HP increase is removed. This loss creates no new injury trigger, challenge payment or extra survival round.".into());
             }
         }
-        state.physical_power_boosts[index].ended = Some(state.encounter.seconds);
+        state.psionics.physical_power_boosts[index].ended = Some(state.scene.encounter.seconds);
         facts.push(format!(
             "Physical Power {} +2 ended; its spent psionic focus is not restored.",
             ability.key()
@@ -100,6 +104,7 @@ impl Engine {
         }
         let turn = d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -107,6 +112,7 @@ impl Engine {
             .ok_or("Use Physical Power during an actual tracked own turn")?;
         let actor = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register self before activating Physical Power")?;
@@ -121,7 +127,7 @@ impl Engine {
             );
         }
         if ability == MantlePhysicalAbility::Constitution
-            && (actor.body != TargetBody::Living || d.class_play.necromancy.lich)
+            && (actor.body != TargetBody::Living || d.class_play.divine.necromancy.lich)
         {
             return Err("The Constitution option requires native living Constitution and HP; it cannot give a nonability a score".into());
         }
@@ -135,6 +141,7 @@ impl Engine {
         }
         let expires = d
             .class_play
+            .scene
             .encounter
             .seconds
             .checked_add(6)
@@ -161,6 +168,7 @@ impl Engine {
         // already-applied Constitution HP instead of paying it twice.
         let mut inherited_hp = 0i64;
         for effect in state
+            .psionics
             .physical_power_boosts
             .iter_mut()
             .filter(|effect| effect.ability == ability && effect.ended.is_none())
@@ -168,18 +176,21 @@ impl Engine {
             inherited_hp = inherited_hp
                 .checked_add(effect.hp_bonus)
                 .ok_or("Constitution HP overflow")?;
-            effect.ended = Some(state.encounter.seconds);
+            effect.ended = Some(state.scene.encounter.seconds);
         }
-        state.psionic_focus = None;
-        state.physical_power_boosts.push(PhysicalPowerBoost {
-            ability,
-            started: state.encounter.seconds,
-            expires,
-            expires_before_turn,
-            hp_bonus: inherited_hp,
-            ended: None,
-            source: source.trim().into(),
-        });
+        state.psionics.psionic_focus = None;
+        state
+            .psionics
+            .physical_power_boosts
+            .push(PhysicalPowerBoost {
+                ability,
+                started: state.scene.encounter.seconds,
+                expires,
+                expires_before_turn,
+                hp_bonus: inherited_hp,
+                ended: None,
+                source: source.trim().into(),
+            });
         if ability == MantlePhysicalAbility::Constitution {
             let mut after = d.clone();
             after.class_play = state.clone();
@@ -192,6 +203,7 @@ impl Engine {
                 return Err("Physical Power unexpectedly reduced derived HP; resolve the conflicting Constitution data before committing".into());
             }
             let hp = state
+                .scene
                 .health
                 .get_mut("self")
                 .ok_or("Initialize actual self HP before choosing Constitution")?;
@@ -204,6 +216,7 @@ impl Engine {
                 .checked_add(added)
                 .ok_or("Constitution HP overflow")?;
             state
+                .psionics
                 .physical_power_boosts
                 .last_mut()
                 .ok_or("Physical Power activation disappeared")?

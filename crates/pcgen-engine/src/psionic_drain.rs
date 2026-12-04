@@ -3,15 +3,16 @@ use crate::{class_play::PlayResult, CharacterDraft, Engine};
 use pcgen_core::class_play::{ClassPlay, PsionicDrainChoices, PsionicLevelLoss};
 pub(crate) fn blocked(state: &ClassPlay, target: &str, resource: &str) -> bool {
     let power = state
+        .psionics
         .power_manifester_resources
         .get(target)
         .and_then(|ledger| ledger.known.get(resource))
         .map(|entry| entry.power.as_str());
-    state.psionic_level_losses.iter().any(|loss| {
+    state.psionics.psionic_level_losses.iter().any(|loss| {
         loss.target == target
             && (loss.resource == resource || power == Some(loss.power.as_str()))
             && loss.ended.is_none()
-            && loss.expires > state.encounter.seconds
+            && loss.expires > state.scene.encounter.seconds
     })
 }
 fn apply_self_track(
@@ -34,7 +35,7 @@ fn apply_self_track(
     }
     let mut accessible = std::collections::BTreeMap::new();
     if lurk {
-        for known in state.lurk_powers.values().filter(|known| {
+        for known in state.psionics.lurk_powers.values().filter(|known| {
             known.class_level <= d.level_in_class("Lurk") && !blocked(state, "self", &known.power)
         }) {
             accessible.insert(
@@ -42,6 +43,7 @@ fn apply_self_track(
                 (
                     known.power_level,
                     state
+                        .psionics
                         .lurk_power_costs
                         .get(&known.power)
                         .map(|cost| cost.points),
@@ -79,6 +81,7 @@ fn apply_self_track(
                 .map(|definition| definition.base_cost)
                 .or_else(|| {
                     state
+                        .psionics
                         .divine_mind_power_costs
                         .get(&known.power)
                         .map(|cost| cost.points)
@@ -88,7 +91,7 @@ fn apply_self_track(
     }
     let highest = accessible.values().map(|(level, _)| *level).max();
     let Some(highest) = highest else {
-        state.psionic_level_losses.push(PsionicLevelLoss {
+        state.psionics.psionic_level_losses.push(PsionicLevelLoss {
             target: "self".into(),
             resource: String::new(),
             power: String::new(),
@@ -106,8 +109,9 @@ fn apply_self_track(
         .filter(|(_, entry)| entry.0 == highest)
         .map(|(key, _)| key.clone())
         .collect::<std::collections::BTreeSet<_>>();
-    let now = state.encounter.seconds;
+    let now = state.scene.encounter.seconds;
     let queued = state
+        .psionics
         .psionic_drain_choices
         .get_mut("self")
         .map(|choices| {
@@ -143,13 +147,14 @@ fn apply_self_track(
     }
     let cost=accessible.get(&power).and_then(|(_,cost)|*cost).ok_or("Record the selected learned power's actual base cost and source before negative-level resource loss")?;
     let reserve = state
+        .psionics
         .psionic_reserve
         .as_mut()
         .ok_or("Record actual shared PP before self energy drain")?;
     let lost = reserve.available.min(cost);
     reserve.available -= lost;
     reserve.seconds = now;
-    state.psionic_level_losses.push(PsionicLevelLoss {
+    state.psionics.psionic_level_losses.push(PsionicLevelLoss {
         target: "self".into(),
         resource: power.clone(),
         power: power.clone(),
@@ -176,10 +181,15 @@ pub(crate) fn apply_one(
     if target == "self" {
         return apply_self_track(engine, d, state, source, expires, facts);
     }
-    if !state.power_manifester_resources.contains_key(target) {
+    if !state
+        .psionics
+        .power_manifester_resources
+        .contains_key(target)
+    {
         return Ok(());
     }
     let ledger = state
+        .psionics
         .power_manifester_resources
         .get(target)
         .ok_or("Actual manifester unavailable")?;
@@ -202,10 +212,11 @@ pub(crate) fn apply_one(
         .map(|(key, _)| key.clone())
         .collect::<Vec<_>>();
     let queued = state
+        .psionics
         .psionic_drain_choices
         .get_mut(target)
         .map(|choices| {
-            if choices.seconds != state.encounter.seconds {
+            if choices.seconds != state.scene.encounter.seconds {
                 return Err("Psionic drain choice is stale".to_owned());
             }
             if choices.resources.is_empty() {
@@ -230,6 +241,7 @@ pub(crate) fn apply_one(
         return Err("Negative-level power choice must be a currently accessible highest-level registered power".into());
     }
     let ledger = state
+        .psionics
         .power_manifester_resources
         .get_mut(target)
         .ok_or("Actual manifester unavailable")?;
@@ -241,7 +253,7 @@ pub(crate) fn apply_one(
     let lost = ledger.available.min(power.base_cost);
     ledger.available -= lost;
     let after = ledger.available;
-    state.psionic_level_losses.push(PsionicLevelLoss {
+    state.psionics.psionic_level_losses.push(PsionicLevelLoss {
         target: target.into(),
         resource: resource.clone(),
         power: power.power,
@@ -252,9 +264,9 @@ pub(crate) fn apply_one(
         choice_source,
         ended: None,
     });
-    if let Some(focus) = state.external_psionic_focus.get_mut(target) {
+    if let Some(focus) = state.psionics.external_psionic_focus.get_mut(target) {
         focus.available = Some(after);
-        focus.seconds = state.encounter.seconds;
+        focus.seconds = state.scene.encounter.seconds;
     }
     crate::psionic_focus::refresh(state);
     facts.push(format!("{target}: negative level blocks power resource {resource} until second {expires}; {lost} actual PP lost, reserve now {after}. Expiry/restoration restores access without refunding points"));
@@ -288,14 +300,18 @@ impl Engine {
         {
             return Err("Recorded cost contradicts the existing native power definition".into());
         }
-        if d.class_play.divine_mind_power_costs.contains_key(power) {
+        if d.class_play
+            .psionics
+            .divine_mind_power_costs
+            .contains_key(power)
+        {
             return Err(
                 "Cost already recorded; source corrections require separate history handling"
                     .into(),
             );
         }
         let mut state = d.class_play.clone();
-        state.divine_mind_power_costs.insert(
+        state.psionics.divine_mind_power_costs.insert(
             power.into(),
             pcgen_core::class_play::LurkPowerCost {
                 points,
@@ -316,6 +332,7 @@ impl Engine {
             || source.len() > 1000
             || !d
                 .class_play
+                .psionics
                 .lurk_powers
                 .values()
                 .any(|known| known.power == power)
@@ -330,13 +347,13 @@ impl Engine {
             );
         }
         let mut state = d.class_play.clone();
-        if state.lurk_power_costs.contains_key(power) {
+        if state.psionics.lurk_power_costs.contains_key(power) {
             return Err(
                 "Power cost already recorded; corrections need a separate source-history operation"
                     .into(),
             );
         }
-        state.lurk_power_costs.insert(
+        state.psionics.lurk_power_costs.insert(
             power.into(),
             pcgen_core::class_play::LurkPowerCost {
                 points,
@@ -352,7 +369,12 @@ impl Engine {
         resources: Vec<String>,
         source: &str,
     ) -> Result<PlayResult, String> {
-        if (target != "self" && !d.class_play.power_manifester_resources.contains_key(target))
+        if (target != "self"
+            && !d
+                .class_play
+                .psionics
+                .power_manifester_resources
+                .contains_key(target))
             || resources.is_empty()
             || resources.len() > 20
             || source.trim().is_empty()
@@ -364,6 +386,7 @@ impl Engine {
         let known = |resource: &String| {
             if target == "self" {
                 d.class_play
+                    .psionics
                     .lurk_powers
                     .values()
                     .any(|power| &power.power == resource)
@@ -375,6 +398,7 @@ impl Engine {
                         .any(|power| &power.power == resource)
             } else {
                 d.class_play
+                    .psionics
                     .power_manifester_resources
                     .get(target)
                     .is_some_and(|ledger| ledger.known.contains_key(resource))
@@ -388,11 +412,11 @@ impl Engine {
             return Err("Choose distinct known currently accessible power resources".into());
         }
         let mut state = d.class_play.clone();
-        state.psionic_drain_choices.insert(
+        state.psionics.psionic_drain_choices.insert(
             target.into(),
             PsionicDrainChoices {
                 resources,
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 source: source.trim().into(),
             },
         );

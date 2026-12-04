@@ -23,8 +23,8 @@ fn visible_auras<'a>(
         {
             return Err("Use distinct bounded evil aura identities, a source and applicable aura categories".into());
         }
-        if let Some(residual) = state.tactics.lingering_evil_auras.get(&aura.id) {
-            if residual.expires > state.encounter.seconds
+        if let Some(residual) = state.combat.tactics.lingering_evil_auras.get(&aura.id) {
+            if residual.expires > state.scene.encounter.seconds
                 && aura.within_cone
                 && aura.distance_feet <= 60
                 && aura.stone_inches < 12
@@ -99,8 +99,12 @@ impl Engine {
             || source.len() > 4000
             || !(1..=4).contains(&original_power)
             || !(1..=6).contains(&die)
-            || ended_at > d.class_play.encounter.seconds
-            || d.class_play.tactics.lingering_evil_auras.contains_key(id)
+            || ended_at > d.class_play.scene.encounter.seconds
+            || d.class_play
+                .combat
+                .tactics
+                .lingering_evil_auras
+                .contains_key(id)
         {
             return Err("Record a unique ended evil source, original power 1–4, past/current end time and one d6".into());
         }
@@ -115,7 +119,7 @@ impl Engine {
             .checked_add(u64::from(die) * unit)
             .ok_or("Residual evil duration overflow")?;
         let mut state = d.class_play.clone();
-        state.tactics.lingering_evil_auras.insert(
+        state.combat.tactics.lingering_evil_auras.insert(
             id.into(),
             pcgen_core::tactics::LingeringEvilAura {
                 source: source.into(),
@@ -135,6 +139,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let session = d
             .class_play
+            .combat
             .tactics
             .paladin_evil_detection
             .as_ref()
@@ -145,8 +150,8 @@ impl Engine {
             .filter(|injury| injury.passed.is_none())
             .ok_or("Choose an unresolved detection injury")?;
         if !(1..=20).contains(&die)
-            || session.expires <= d.class_play.encounter.seconds
-            || session.concentration_until < d.class_play.encounter.seconds
+            || session.expires <= d.class_play.scene.encounter.seconds
+            || session.concentration_until < d.class_play.scene.encounter.seconds
         {
             return Err("Supply a valid Concentration die during the ongoing detection".into());
         }
@@ -170,6 +175,7 @@ impl Engine {
         let passed = total >= dc;
         if passed {
             let injury = state
+                .combat
                 .tactics
                 .paladin_evil_detection
                 .as_mut()
@@ -180,7 +186,7 @@ impl Engine {
             injury.die = Some(die);
             injury.passed = Some(true);
         } else {
-            state.tactics.paladin_evil_detection = None;
+            state.combat.tactics.paladin_evil_detection = None;
         }
         facts.push(format!("Detect Evil injury {index}: Concentration {total} vs DC {dc}; maintained {passed}. Existing damage is not applied again; Combat Casting does not apply to injury checks."));
         crate::feature_resolution::finish(state, passed, facts)
@@ -224,10 +230,10 @@ impl Engine {
         if !crate::paladin::active(d)
             || suppressed
             || !crate::dragon_aura::conscious_source(&d.class_play)
-            || d.class_play.encounter.rage.is_some()
+            || d.class_play.scene.encounter.rage.is_some()
             || area.trim().is_empty()
             || area.len() > 1000
-            || d.class_play.tactics.paladin_evil_detection.is_some()
+            || d.class_play.combat.tactics.paladin_evil_detection.is_some()
         {
             return Err("Detect Evil requires an active Paladin, unsuppressed SLA, concentration, a bounded area and no prior detection session".into());
         }
@@ -261,12 +267,12 @@ impl Engine {
         passed &= self.resolve_sla_environment_checks(d, &mut state, 1, environment, &mut facts)?;
         passed &= self.resolve_grappled_casting_check(d, &mut state, 1, &mut facts)?;
         if !crate::spirit_detection::detection_is_guided(&state, "detect_magic") {
-            state.tactics.spellthief_detect_magic = None;
+            state.combat.tactics.spellthief_detect_magic = None;
         }
         if passed {
-            let now = state.encounter.seconds;
+            let now = state.scene.encounter.seconds;
             let next = now.checked_add(6).ok_or("Detection time overflow")?;
-            state.tactics.paladin_evil_detection = Some(EvilDetection {
+            state.combat.tactics.paladin_evil_detection = Some(EvilDetection {
                 guide_source: None,
                 injuries: vec![],
                 area: area.into(),
@@ -316,6 +322,7 @@ impl Engine {
         crate::combat::require_attention(d)?;
         let session = d
             .class_play
+            .combat
             .tactics
             .paladin_evil_detection
             .as_ref()
@@ -333,11 +340,11 @@ impl Engine {
                 "Resolve pending Detect Evil concentration injuries before further study".into(),
             );
         }
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         if !crate::paladin::active(d)
             || suppressed
             || !crate::dragon_aura::conscious_source(&d.class_play)
-            || d.class_play.encounter.rage.is_some()
+            || d.class_play.scene.encounter.rage.is_some()
             || now >= session.expires
             || session.guide_source.is_none() && now > session.concentration_until
             || now < session.next_study
@@ -369,7 +376,7 @@ impl Engine {
             )?
         {
             crate::reactive_actions::spend_detection_standard_action(&mut state, false)?;
-            state.tactics.paladin_evil_detection = None;
+            state.combat.tactics.paladin_evil_detection = None;
             check_facts.push("Environmental distraction ended Detect Evil; maintenance action spent without new aura information.".into());
             return crate::feature_resolution::finish(state, false, check_facts);
         }
@@ -392,7 +399,7 @@ impl Engine {
             let fact=format!("Grappled/pinned Detect Evil maintenance: Concentration {total} vs DC 21; passed {passed}. Includes spell level one; Combat Casting does not apply to maintaining an existing effect.");
             if !passed {
                 crate::reactive_actions::spend_standard_action(&mut state)?;
-                state.tactics.paladin_evil_detection = None;
+                state.combat.tactics.paladin_evil_detection = None;
                 check_facts.extend([fact,"Concentration standard action spent; detection ends without new aura information.".into()]);
                 return crate::feature_resolution::finish(state, false, check_facts);
             }
@@ -432,8 +439,8 @@ impl Engine {
             if visible.iter().any(|(_, power, level)| {
                 *power == 4 && u64::from(*level) >= u64::from(d.total_level()) * 2
             }) {
-                state.tactics.paladin_evil_detection = None;
-                state.encounter.conditions.push(EncounterCondition {
+                state.combat.tactics.paladin_evil_detection = None;
+                state.scene.encounter.conditions.push(EncounterCondition {
                     source: "Detect Evil overwhelming aura".into(),
                     target: "self".into(),
                     name: "stunned".into(),
@@ -460,6 +467,7 @@ impl Engine {
             }
         }
         let session = state
+            .combat
             .tactics
             .paladin_evil_detection
             .as_mut()
@@ -472,7 +480,7 @@ impl Engine {
     }
     pub fn end_paladin_detect_evil(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
-        state.tactics.paladin_evil_detection = None;
+        state.combat.tactics.paladin_evil_detection = None;
         crate::feature_resolution::finish(
             state,
             true,

@@ -301,16 +301,19 @@ fn has_only_class_slot_skill_focus(pack: &CompiledRulePack, draft: &CharacterDra
             && record.feat_name.eq_ignore_ascii_case("Skill Focus")
     }) || draft.dragon_skill_focus.iter().any(|(level, _)| {
         dragon_slots.contains(level) && draft.level_in_class("Dragon Shaman") >= *level
-    }) || draft.class_play.favored_soul_alternative_feats.iter().any(
-        |(level, record)| {
+    }) || draft
+        .class_play
+        .divine
+        .favored_soul_alternative_feats
+        .iter()
+        .any(|(level, record)| {
             favored_soul_slots.contains(level)
                 && draft.level_in_class("Favored Soul") >= *level
                 && record
                     .acquisition
                     .feat_name
                     .eq_ignore_ascii_case("Skill Focus")
-        },
-    );
+        });
     let has_general_feat = draft.abilities.iter().any(|(_, id)| {
         id.eq_ignore_ascii_case("skill_focus") || id.eq_ignore_ascii_case("Skill Focus")
     });
@@ -621,13 +624,13 @@ pub(crate) static CHOICE_SLOT_PROVIDERS: &[ChoiceSlotProvider] = &[
         rationale: "Favored Soul deity weapon feats bind the recorded deity weapon unless replaced by Deity's Favor.",
         mode: ChoiceSlotMode::Additive,
         collect: |pack, draft, entity| {
-            if draft.class_play.favored_soul_deitys_favor.is_some() {
+            if draft.class_play.divine.favored_soul_deitys_favor.is_some() {
                 return Vec::new();
             }
             let favored_soul_slots = crate::bonus_feats::favored_soul_deity_weapon_levels(pack);
             draft
                 .class_play
-                .favored_soul_weapon_feats
+                .divine.favored_soul_weapon_feats
                 .iter()
                 .filter(|(level, record)| {
                     favored_soul_slots.contains(level)
@@ -664,7 +667,7 @@ pub(crate) fn seed_skill_focus_bindings(
         }
     }
     let favored_soul_slots = crate::bonus_feats::favored_soul_deity_weapon_levels(pack);
-    for (level, record) in &draft.class_play.favored_soul_alternative_feats {
+    for (level, record) in &draft.class_play.divine.favored_soul_alternative_feats {
         if favored_soul_slots.contains(level)
             && draft.level_in_class("Favored Soul") >= *level
             && record

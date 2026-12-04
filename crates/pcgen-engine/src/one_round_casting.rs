@@ -16,6 +16,7 @@ pub(crate) fn refresh(state: &mut pcgen_core::class_play::ClassPlay) {
     };
     if let Some(reason) = reason {
         for casting in state
+            .arcane
             .one_round_castings
             .values_mut()
             .filter(|casting| !casting.completed && casting.ended.is_none())
@@ -25,15 +26,19 @@ pub(crate) fn refresh(state: &mut pcgen_core::class_play::ClassPlay) {
     }
 }
 pub(crate) fn finish_hail_if_resolved(state: &mut pcgen_core::class_play::ClassPlay, key: &str) {
-    let complete = state.hail_of_stone_areas.get(key).is_some_and(|area| {
-        state.cast_effects.get(key).is_some_and(|cast| {
-            area.recipients
-                .iter()
-                .all(|target| cast.resolved.contains_key(&format!("0:{target}")))
-        })
-    });
+    let complete = state
+        .arcane
+        .hail_of_stone_areas
+        .get(key)
+        .is_some_and(|area| {
+            state.scene.cast_effects.get(key).is_some_and(|cast| {
+                area.recipients
+                    .iter()
+                    .all(|target| cast.resolved.contains_key(&format!("0:{target}")))
+            })
+        });
     if complete {
-        if let Some(cast) = state.cast_effects.get_mut(key) {
+        if let Some(cast) = state.scene.cast_effects.get_mut(key) {
             cast.ended = true;
         }
     }
@@ -50,12 +55,14 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let pending = d
             .class_play
+            .arcane
             .one_round_castings
             .get(key)
             .filter(|casting| !casting.completed && casting.ended.is_none())
             .ok_or("No active one-round casting")?;
         let source = d
             .class_play
+            .scene
             .cast_effects
             .get(source_casting)
             .ok_or("Unknown distracting spell event")?;
@@ -66,6 +73,7 @@ impl Engine {
             .ok_or("Resolve the distracting spell's effect on self first")?;
         let seconds = d
             .class_play
+            .scene
             .spell_defense_times
             .get(source_casting)
             .and_then(|events| events.get(&outcome_key))
@@ -78,7 +86,7 @@ impl Engine {
             || outcome.effect != "full"
             || outcome.resisted
             || seconds < pending.ready_at.saturating_sub(6)
-            || seconds > d.class_play.encounter.seconds
+            || seconds > d.class_play.scene.encounter.seconds
             || pending.distractions.contains_key(&event)
         {
             return Err("Confirm a new actual nondamaging spell distraction that affected self during this casting; resisted, negated, damaging or untimed events do not qualify".into());
@@ -99,6 +107,7 @@ impl Engine {
         )?;
         let passed = total >= dc;
         let casting = state
+            .arcane
             .one_round_castings
             .get_mut(key)
             .ok_or("Casting unavailable")?;
@@ -113,7 +122,7 @@ impl Engine {
                 total,
                 dc,
                 passed,
-                seconds: d.class_play.encounter.seconds,
+                seconds: d.class_play.scene.encounter.seconds,
             },
         );
         if !passed {
@@ -134,6 +143,7 @@ impl Engine {
         use pcgen_core::magic::OneRoundDistraction::*;
         let casting = d
             .class_play
+            .arcane
             .one_round_castings
             .get(key)
             .filter(|casting| !casting.completed && casting.ended.is_none())
@@ -175,8 +185,9 @@ impl Engine {
             &mut facts,
         )?;
         let passed = total >= dc;
-        let seconds = state.encounter.seconds;
+        let seconds = state.scene.encounter.seconds;
         let casting = state
+            .arcane
             .one_round_castings
             .get_mut(key)
             .ok_or("Casting unavailable")?;
@@ -211,6 +222,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let cast = d
             .class_play
+            .scene
             .cast_effects
             .get(key)
             .filter(|cast| {
@@ -221,12 +233,14 @@ impl Engine {
             .ok_or("Allocate the completed Hail of Stone before any defenses")?;
         if !d
             .class_play
+            .arcane
             .one_round_castings
             .get(key)
             .is_some_and(|casting| {
-                casting.completed && casting.completed_at == Some(d.class_play.encounter.seconds)
+                casting.completed
+                    && casting.completed_at == Some(d.class_play.scene.encounter.seconds)
             })
-            || d.class_play.hail_of_stone_areas.contains_key(key)
+            || d.class_play.arcane.hail_of_stone_areas.contains_key(key)
             || !complete_footprint_confirmed
             || !origin_line_of_effect
             || geometry_source.trim().is_empty()
@@ -237,6 +251,7 @@ impl Engine {
         let source = cast.caster_actor.as_deref().unwrap_or("self");
         let caster = d
             .class_play
+            .scene
             .actors
             .get(source)
             .ok_or("Register the actual caster")?;
@@ -262,6 +277,7 @@ impl Engine {
         for target in &recipients {
             let actor = d
                 .class_play
+                .scene
                 .actors
                 .get(target)
                 .ok_or("Register each affected creature")?;
@@ -274,18 +290,19 @@ impl Engine {
             crate::monk_actions::require_same_plane(&d.class_play, source, target)?;
         }
         let mut state = d.class_play.clone();
-        state.hail_of_stone_areas.insert(
+        state.arcane.hail_of_stone_areas.insert(
             key.into(),
             pcgen_core::magic::HailOfStoneArea {
                 x,
                 y,
                 recipients,
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 geometry_source: geometry_source.into(),
             },
         );
-        if state.hail_of_stone_areas[key].recipients.is_empty() {
+        if state.arcane.hail_of_stone_areas[key].recipients.is_empty() {
             state
+                .scene
                 .cast_effects
                 .get_mut(key)
                 .ok_or("Casting unavailable")?
@@ -358,6 +375,7 @@ impl Engine {
         }
         let turn = d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -366,6 +384,7 @@ impl Engine {
             .turn;
         let ready_at = d
             .class_play
+            .scene
             .encounter
             .seconds
             .checked_add(6)
@@ -394,6 +413,7 @@ impl Engine {
             }
             let hit = d
                 .class_play
+                .combat
                 .tactics
                 .incoming_weapon_hits
                 .get(&injury.hit_id)
@@ -404,7 +424,7 @@ impl Engine {
                 .ok_or("Initial casting injury requires positive resolved damage")?;
             if hit.cancelled
                 || hit.target != "self"
-                || hit.resolved_at != Some(d.class_play.encounter.seconds)
+                || hit.resolved_at != Some(d.class_play.scene.encounter.seconds)
             {
                 return Err("Select only current resolved injuries against self that actually interrupted this casting".into());
             }
@@ -455,7 +475,7 @@ impl Engine {
                 total,
                 dc,
                 passed: total >= dc,
-                seconds: d.class_play.encounter.seconds,
+                seconds: d.class_play.scene.encounter.seconds,
             })
         } else {
             None
@@ -472,13 +492,15 @@ impl Engine {
         }
         let key = result
             .state
+            .scene
             .cast_effects
             .keys()
-            .find(|key| !d.class_play.cast_effects.contains_key(*key))
+            .find(|key| !d.class_play.scene.cast_effects.contains_key(*key))
             .cloned()
             .ok_or("Frozen casting event unavailable")?;
         let effect = result
             .state
+            .scene
             .cast_effects
             .remove(&key)
             .ok_or("Frozen casting event unavailable")?;
@@ -501,7 +523,7 @@ impl Engine {
             distractions.insert("initial-defensive-casting".into(), check);
         }
         let failed = ended.is_some();
-        result.state.one_round_castings.insert(
+        result.state.arcane.one_round_castings.insert(
             key.clone(),
             OneRoundCasting {
                 spell_level,
@@ -535,6 +557,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let casting = d
             .class_play
+            .arcane
             .one_round_castings
             .get(key)
             .filter(|casting| !casting.completed && casting.ended.is_none())
@@ -568,6 +591,7 @@ impl Engine {
         )?;
         let passed = total >= dc;
         let casting = state
+            .arcane
             .one_round_castings
             .get_mut(key)
             .ok_or("Casting unavailable")?;
@@ -595,6 +619,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         let casting = state
+            .arcane
             .one_round_castings
             .get_mut(key)
             .filter(|casting| !casting.completed && casting.ended.is_none())
@@ -620,12 +645,14 @@ impl Engine {
         self.require_wu_jen_taboo_spellcasting(d)?;
         let casting = d
             .class_play
+            .arcane
             .one_round_castings
             .get(key)
             .filter(|casting| !casting.completed && casting.ended.is_none())
             .ok_or("No active one-round casting")?;
         let turn = d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -633,10 +660,11 @@ impl Engine {
             .ok_or("Complete at the next actual own-turn boundary")?;
         if !other_interruptions_resolved
             || turn.turn != casting.started_turn.checked_add(1).ok_or("Turn overflow")?
-            || d.class_play.encounter.seconds < casting.ready_at
+            || d.class_play.scene.encounter.seconds < casting.ready_at
             || turn.swift_used
-            || d.class_play.tactics.own_standard_action_turn == Some(turn.turn)
+            || d.class_play.combat.tactics.own_standard_action_turn == Some(turn.turn)
             || d.class_play
+                .combat
                 .tactics
                 .own_move_actions
                 .is_some_and(|(id, count)| id == turn.turn && count > 0)
@@ -662,7 +690,7 @@ impl Engine {
         {
             return Err("The caster's current condition prevents completion of this one-round spell; record its interruption".into());
         }
-        if d.class_play.cast_effects.contains_key(key) {
+        if d.class_play.scene.cast_effects.contains_key(key) {
             return Err("Casting event identity already exists".into());
         }
         if casting.arcane_failure_percent > 100 {
@@ -681,10 +709,12 @@ impl Engine {
         let mut state = d.class_play.clone();
         if !failed {
             state
+                .scene
                 .cast_effects
                 .insert(key.into(), casting.effect.clone());
         }
         let pending = state
+            .arcane
             .one_round_castings
             .get_mut(key)
             .ok_or("Casting unavailable")?;
@@ -697,7 +727,7 @@ impl Engine {
             ));
         } else {
             pending.completed = true;
-            pending.completed_at = Some(state.encounter.seconds);
+            pending.completed_at = Some(state.scene.encounter.seconds);
         }
         crate::feature_resolution::finish(
             state,

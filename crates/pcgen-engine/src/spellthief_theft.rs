@@ -15,6 +15,7 @@ impl Engine {
             || recovery_id.trim().is_empty()
             || recovery_id.len() > 200
             || d.class_play
+                .combat
                 .tactics
                 .external_spell_recoveries
                 .contains(recovery_id)
@@ -23,12 +24,18 @@ impl Engine {
         }
         let old = d
             .class_play
+            .combat
             .tactics
             .spelltheft_casters
             .get(target)
             .ok_or("Register the external caster before recovering its resources")?;
         let mut context = d.clone();
-        context.class_play.tactics.spelltheft_casters.remove(target);
+        context
+            .class_play
+            .combat
+            .tactics
+            .spelltheft_casters
+            .remove(target);
         // Reuse initial ledger validation before applying continuing drain losses.
         let validated = self.register_spelltheft_caster(&context, target, ledger.clone())?;
         let count = crate::necromancy::negative_levels(&d.class_play, target).max(0) as u32;
@@ -70,7 +77,7 @@ impl Engine {
                 }
                 *new_blocks = blocked_until
                     .iter()
-                    .filter(|(_, until)| **until > d.class_play.encounter.seconds)
+                    .filter(|(_, until)| **until > d.class_play.scene.encounter.seconds)
                     .map(|(key, until)| (key.clone(), *until))
                     .collect();
                 if let Some(highest) = slots
@@ -98,10 +105,12 @@ impl Engine {
         }
         let mut state = validated.state;
         state
+            .combat
             .tactics
             .spelltheft_casters
             .insert(target.into(), ledger);
         state
+            .combat
             .tactics
             .external_spell_recoveries
             .insert(recovery_id.into());
@@ -115,22 +124,24 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let attempt = d
             .class_play
+            .combat
             .tactics
             .spelltheft_external_casts
             .get(attempt_id)
             .ok_or("Record the source's committed external casting attempt first")?;
-        if attempt.seconds != d.class_play.encounter.seconds {
+        if attempt.seconds != d.class_play.scene.encounter.seconds {
             return Err("Materialize the external spell in its committed casting second; it cannot be banked".into());
         }
         if !attempt.succeeded
             || d.class_play
+                .combat
                 .tactics
                 .external_spell_effects
                 .contains_key(attempt_id)
         {
             return Err("Only a successful, not-yet-materialized external attempt can create one native effect".into());
         }
-        if !d.class_play.actors.contains_key(&attempt.actor) {
+        if !d.class_play.scene.actors.contains_key(&attempt.actor) {
             return Err("Register the original external caster".into());
         }
         let definition = self
@@ -176,6 +187,7 @@ impl Engine {
             &metamagic,
         )?;
         let caster_incorporeal = state
+            .scene
             .actors
             .contains_key(&attempt.actor)
             .then(|| crate::spirit_form::incorporeal(&state, &attempt.actor));
@@ -183,6 +195,7 @@ impl Engine {
             .spirit_shaman_target_eligibility(d, &attempt.actor, None)
             .ok();
         let original_source = state
+            .scene
             .cast_effects
             .get_mut(&casting)
             .ok_or("External spell event unavailable")?;
@@ -190,11 +203,13 @@ impl Engine {
         original_source.caster_incorporeal = caster_incorporeal;
         original_source.caster_spirit = caster_spirit;
         state
+            .scene
             .cast_effects
             .get_mut(&casting)
             .ok_or("External spell event unavailable")?
             .donor_source_class = attempt.spell.source_class.clone();
         let event = state
+            .scene
             .cast_effects
             .get_mut(&casting)
             .ok_or("External spell event unavailable")?;
@@ -203,12 +218,13 @@ impl Engine {
         event.original_resource_spell_level = Some(attempt.spell.level);
         if definition.name.eq_ignore_ascii_case("Shield") {
             state
+                .scene
                 .cast_effects
                 .get_mut(&casting)
                 .ok_or("External spell event unavailable")?
                 .bound_target = Some(attempt.actor.clone());
         }
-        state.casting_planes.insert(
+        state.scene.casting_planes.insert(
             casting.clone(),
             crate::monk_actions::actor_plane(&d.class_play, &attempt.actor),
         );
@@ -216,10 +232,12 @@ impl Engine {
             let target = delivery.target.as_str();
             let hit = delivery.hit;
             let origin = state
+                .scene
                 .actors
                 .get(&attempt.actor)
                 .ok_or("Register the external spell source")?;
             let victim = state
+                .scene
                 .actors
                 .get(target)
                 .ok_or("Register the external ranged target")?;
@@ -251,7 +269,7 @@ impl Engine {
             )? {
                 return Err("External ray cannot reach across these source/target planes".into());
             }
-            if !state.actors.contains_key(target)
+            if !state.scene.actors.contains_key(target)
                 || definition
                     .profile
                     .damage
@@ -264,13 +282,14 @@ impl Engine {
                 );
             }
             let event = state
+                .scene
                 .cast_effects
                 .get_mut(&casting)
                 .ok_or("External spell event unavailable")?;
             event.native_ranged_attack_required = false;
             event.bound_target = Some(target.into());
             let key = format!("{}:{target}", event.round);
-            state.tactics.external_ranged_spell_wards.insert(
+            state.combat.tactics.external_ranged_spell_wards.insert(
                 format!("{casting}:{key}"),
                 target == "self"
                     && (crate::warlock_skill_invocations::entropic_shield_active(d)
@@ -289,11 +308,12 @@ impl Engine {
                 );
             }
         }
-        state.tactics.pending_single_rays.remove(&casting);
+        state.combat.tactics.pending_single_rays.remove(&casting);
         if let Some(delivery) = ranged_delivery {
             crate::combat::note_confusion_attack(d, &mut state, &attempt.actor, &delivery.target);
         }
         state
+            .combat
             .tactics
             .external_spell_effects
             .insert(attempt_id.into(), casting.clone());
@@ -314,6 +334,7 @@ impl Engine {
             || attempt_id.trim().is_empty()
             || attempt_id.len() > 200
             || d.class_play
+                .combat
                 .tactics
                 .spelltheft_external_casts
                 .contains_key(attempt_id)
@@ -322,11 +343,12 @@ impl Engine {
         }
         let ledger = d
             .class_play
+            .combat
             .tactics
             .spelltheft_casters
             .get(target)
             .ok_or("Register the source caster's resources first")?;
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         let mut spell = match &ledger.resources {
             SpellResources::Prepared { spells } => spells
                 .get(resource)
@@ -368,6 +390,7 @@ impl Engine {
         )?;
         let succeeded = succeeded && aura_passed;
         match &mut state
+            .combat
             .tactics
             .spelltheft_casters
             .get_mut(target)
@@ -382,7 +405,7 @@ impl Engine {
                 *count = count.checked_sub(1).ok_or("Slot unavailable")?;
             }
         }
-        state.tactics.spelltheft_external_casts.insert(
+        state.combat.tactics.spelltheft_external_casts.insert(
             attempt_id.into(),
             pcgen_core::spelltheft::ExternalSpellAttempt {
                 actor: target.into(),
@@ -402,10 +425,14 @@ impl Engine {
         ledger: CasterLedger,
     ) -> Result<PlayResult, String> {
         if target == "self"
-            || !d.class_play.actors.contains_key(target)
+            || !d.class_play.scene.actors.contains_key(target)
             || ledger.source.trim().is_empty()
             || ledger.source.len() > 4000
-            || d.class_play.tactics.spelltheft_casters.contains_key(target)
+            || d.class_play
+                .combat
+                .tactics
+                .spelltheft_casters
+                .contains_key(target)
         {
             return Err("Register a separate caster and a source once; existing resources cannot be silently replenished".into());
         }
@@ -513,6 +540,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .combat
             .tactics
             .spelltheft_casters
             .insert(target.into(), ledger);
@@ -585,8 +613,11 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         crate::spellthief::require_supernatural_use(d, "self")?;
         if d.level_in_class("Spellthief") == 0
-            || d.class_play.tactics.spellthief_supernatural_suppressed
-            || d.class_play.tactics.steal_spell_attack.is_some()
+            || d.class_play
+                .combat
+                .tactics
+                .spellthief_supernatural_suppressed
+            || d.class_play.combat.tactics.steal_spell_attack.is_some()
         {
             return Err(
                 "Acquire unsuppressed Steal Spell and resolve the pending theft first".into(),
@@ -597,6 +628,7 @@ impl Engine {
                 return Err("Immediate Spelleater consumption leaves stored spells intact; do not supply storage discards".into());
             }
             if d.class_play
+                .combat
                 .tactics
                 .steal_sla_attack
                 .as_ref()
@@ -608,6 +640,7 @@ impl Engine {
         }
         let sneak = d
             .class_play
+            .combat
             .tactics
             .rogue_sneak_attack
             .as_ref()
@@ -616,6 +649,7 @@ impl Engine {
         if crate::rogue_strike::sneak_damage(d, sneak)? <= 0
             || !d
                 .class_play
+                .combat
                 .tactics
                 .spelltheft_casters
                 .contains_key(&request.target)
@@ -624,7 +658,7 @@ impl Engine {
         }
         let immediate = request.consume.is_some();
         let mut state = d.class_play.clone();
-        state.tactics.steal_spell_attack = Some(request);
+        state.combat.tactics.steal_spell_attack = Some(request);
         let mut facts=vec!["Steal Spell declared for the next melee attack: forgo the first individual Sneak Attack d6, then steal on a qualifying hit. A miss or different target consumes the declaration; Sudden Strike alone does not substitute.".into()];
         if immediate {
             facts.push("Immediate Spelleater consumption is elected for successfully stolen energy. The declaration spends no swift action; a successful theft rechecks and spends it once. A miss or a target with no eligible energy grants no healing and spends no consumption action.".into());
@@ -633,7 +667,7 @@ impl Engine {
     }
     pub fn clear_steal_spell_attack(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
-        state.tactics.steal_spell_attack = None;
+        state.combat.tactics.steal_spell_attack = None;
         crate::feature_resolution::finish(
             state,
             true,
@@ -656,7 +690,10 @@ impl Engine {
         let level = d.level_in_class("Spellthief");
         if level == 0
             || !hostile && !standard_available
-            || d.class_play.tactics.spellthief_supernatural_suppressed
+            || d.class_play
+                .combat
+                .tactics
+                .spellthief_supernatural_suppressed
         {
             return Err(
                 "Steal Spell requires unsuppressed Spellthief power and the appropriate action"
@@ -673,10 +710,16 @@ impl Engine {
         }
         let caster = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Register the target")?;
-        let thief = d.class_play.actors.get("self").ok_or("Register self")?;
+        let thief = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if target == "self"
             || !hostile && !caster.willing()
             || caster.dead
@@ -700,11 +743,12 @@ impl Engine {
         }
         let ledger = d
             .class_play
+            .combat
             .tactics
             .spelltheft_casters
             .get(target)
             .ok_or("Register source spell resources first")?;
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         let maximum = (level / 2).clamp(1, 9);
         let eligible: Vec<_> = match &ledger.resources {
             SpellResources::Prepared { spells } => spells
@@ -733,17 +777,19 @@ impl Engine {
         let spell = spell.clone();
         let mut state = d.class_play.clone();
         state
+            .combat
             .tactics
             .stolen_spells
             .retain(|_, spell| spell.expires > now);
         let mut seen = std::collections::BTreeSet::new();
         for id in discard {
-            if !seen.insert(id) || state.tactics.stolen_spells.remove(id).is_none() {
+            if !seen.insert(id) || state.combat.tactics.stolen_spells.remove(id).is_none() {
                 return Err("Discard each existing unexpired stolen spell at most once".into());
             }
         }
         let cost = |level: u32| if level == 0 { 1 } else { level * 2 };
         let total = state
+            .combat
             .tactics
             .stolen_spells
             .values()
@@ -754,6 +800,7 @@ impl Engine {
             return Err("Choose enough stored spells to lose; zero-level spells cost half a level and total storage cannot exceed class level".into());
         }
         match &mut state
+            .combat
             .tactics
             .spelltheft_casters
             .get_mut(target)
@@ -781,12 +828,12 @@ impl Engine {
         let id = format!(
             "stolen-{}-{}",
             state.revision,
-            state.tactics.stolen_spells.len()
+            state.combat.tactics.stolen_spells.len()
         );
-        if state.tactics.stolen_spells.contains_key(&id) {
+        if state.combat.tactics.stolen_spells.contains_key(&id) {
             return Err("Stolen spell identity collision".into());
         }
-        state.tactics.stolen_spells.insert(
+        state.combat.tactics.stolen_spells.insert(
             id.clone(),
             StolenSpell {
                 owner: target.into(),

@@ -83,6 +83,7 @@ impl Engine {
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get(mentor)
             .ok_or("Register the mentor")?;
@@ -90,6 +91,7 @@ impl Engine {
             return Err("The mentor must be alive, conscious and explicitly willing".into());
         }
         if d.class_play
+            .scene
             .encounter
             .combat
             .get(mentor)
@@ -137,7 +139,7 @@ impl Engine {
             mentor: mentor.into(),
             mentor_level,
             mentor_source: source.into(),
-            started: d.class_play.encounter.seconds,
+            started: d.class_play.scene.encounter.seconds,
             days: Vec::new(),
             ended: None,
             completed: false,
@@ -168,6 +170,7 @@ impl Engine {
         }
         let elapsed = d
             .class_play
+            .scene
             .encounter
             .seconds
             .checked_sub(ritual.started)
@@ -177,6 +180,7 @@ impl Engine {
         }
         let mentor = d
             .class_play
+            .scene
             .actors
             .get(&ritual.mentor)
             .ok_or("Register the recorded mentor")?;
@@ -196,7 +200,7 @@ impl Engine {
             .ok_or("Ritual unavailable")?
             .days
             .push(TotemRitualDay {
-                seconds: d.class_play.encounter.seconds,
+                seconds: d.class_play.scene.encounter.seconds,
                 source: source.into(),
             });
         revise(updated)
@@ -231,6 +235,7 @@ impl Engine {
         let ritual = active(d)?;
         if ritual.days.len() != 7
             || d.class_play
+                .scene
                 .encounter
                 .seconds
                 .checked_sub(ritual.started)
@@ -295,7 +300,7 @@ impl Engine {
         }
         // Ex sharing was granted by the old adaptation; existing cast spells
         // keep their own durations rather than receiving a free recast.
-        updated.class_play.shared_draconic_adaptation = None;
+        updated.class_play.draconic.shared_draconic_adaptation = None;
         let completed = updated
             .dragon_totem_rituals
             .last_mut()

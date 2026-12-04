@@ -40,16 +40,18 @@ fn supported(name: &str) -> bool {
     equivalent_level(name).is_some()
 }
 pub(crate) fn active(d: &CharacterDraft, name: &str) -> bool {
-    !d.class_play.tactics.warlock_invocations_suppressed
+    !d.class_play.combat.tactics.warlock_invocations_suppressed
         && d.class_play
+            .combat
             .tactics
             .warlock_skill_invocations
             .get(name)
-            .is_some_and(|effect| effect.expires > d.class_play.encounter.seconds)
+            .is_some_and(|effect| effect.expires > d.class_play.scene.encounter.seconds)
 }
 pub(crate) fn entropic_shield_active(d: &CharacterDraft) -> bool {
     active(d, "Entropic Warding")
         && d.class_play
+            .combat
             .tactics
             .warlock_skill_invocations
             .get("Entropic Warding")
@@ -57,22 +59,24 @@ pub(crate) fn entropic_shield_active(d: &CharacterDraft) -> bool {
                 effect
                     .expires
                     .saturating_sub(u64::from(effect.caster_level) * 3540)
-                    > d.class_play.encounter.seconds
+                    > d.class_play.scene.encounter.seconds
             })
 }
 pub(crate) fn walk_unseen_active(state: &pcgen_core::class_play::ClassPlay) -> bool {
-    !state.tactics.warlock_invocations_suppressed
+    !state.combat.tactics.warlock_invocations_suppressed
         && state
+            .combat
             .tactics
             .warlock_skill_invocations
             .get("Walk Unseen")
-            .is_some_and(|effect| effect.expires > state.encounter.seconds)
+            .is_some_and(|effect| effect.expires > state.scene.encounter.seconds)
 }
 pub(crate) fn break_walk_unseen(
     state: &mut pcgen_core::class_play::ClassPlay,
     facts: &mut Vec<String>,
 ) {
     if state
+        .combat
         .tactics
         .warlock_skill_invocations
         .remove("Walk Unseen")
@@ -105,11 +109,12 @@ pub(crate) fn dispel_candidates(
     if target == "self" {
         candidates.extend(
             state
+                .combat
                 .tactics
                 .warlock_skill_invocations
                 .iter()
                 .filter(|(name, effect)| {
-                    supported(name) && effect.expires > state.encounter.seconds
+                    supported(name) && effect.expires > state.scene.encounter.seconds
                 })
                 .map(|(name, effect)| {
                     (
@@ -121,12 +126,16 @@ pub(crate) fn dispel_candidates(
     }
     candidates.extend(
         state
+            .combat
             .tactics
             .brimstone_burns
             .iter()
-            .filter(|(_, burn)| burn.target == target && burn.expires >= state.encounter.seconds)
+            .filter(|(_, burn)| {
+                burn.target == target && burn.expires >= state.scene.encounter.seconds
+            })
             .filter_map(|(key, _)| {
                 state
+                    .scene
                     .cast_effects
                     .get(key)
                     .map(|cast| (cast.caster_level, key.clone()))
@@ -134,12 +143,16 @@ pub(crate) fn dispel_candidates(
     );
     candidates.extend(
         state
+            .combat
             .tactics
             .vitriolic_acid
             .iter()
-            .filter(|(_, acid)| acid.target == target && acid.expires >= state.encounter.seconds)
+            .filter(|(_, acid)| {
+                acid.target == target && acid.expires >= state.scene.encounter.seconds
+            })
             .filter_map(|(key, _)| {
                 state
+                    .scene
                     .cast_effects
                     .get(key)
                     .map(|cast| (cast.caster_level, key.clone()))
@@ -153,22 +166,24 @@ pub(crate) fn remove_dispelled(
     id: &str,
 ) -> bool {
     if state
+        .combat
         .tactics
         .vitriolic_acid
         .get(id)
         .is_some_and(|acid| acid.target == target)
     {
-        state.tactics.vitriolic_acid.remove(id);
+        state.combat.tactics.vitriolic_acid.remove(id);
         return true;
     }
     if state
+        .combat
         .tactics
         .brimstone_burns
         .get(id)
         .is_some_and(|burn| burn.target == target)
     {
-        state.tactics.brimstone_burns.remove(id);
-        state.tactics.suppressed_brimstone.remove(id);
+        state.combat.tactics.brimstone_burns.remove(id);
+        state.combat.tactics.suppressed_brimstone.remove(id);
         return true;
     }
     if target != "self" {
@@ -176,6 +191,7 @@ pub(crate) fn remove_dispelled(
     }
     id.strip_prefix("warlock-invocation:").is_some_and(|name| {
         state
+            .combat
             .tactics
             .warlock_skill_invocations
             .remove(name)
@@ -183,12 +199,12 @@ pub(crate) fn remove_dispelled(
     })
 }
 pub(crate) fn bonuses(d: &CharacterDraft, charisma: i32) -> Vec<crate::effects::TypedBonus> {
-    if d.class_play.tactics.warlock_invocations_suppressed {
+    if d.class_play.combat.tactics.warlock_invocations_suppressed {
         return vec![];
     }
     let mut result = vec![];
-    for (name, effect) in &d.class_play.tactics.warlock_skill_invocations {
-        if effect.expires <= d.class_play.encounter.seconds {
+    for (name, effect) in &d.class_play.combat.tactics.warlock_skill_invocations {
+        if effect.expires <= d.class_play.scene.encounter.seconds {
             continue;
         }
         if name == "Spiderwalk" {
@@ -251,7 +267,12 @@ impl Engine {
         hands_free: bool,
     ) -> Result<PlayResult, String> {
         let active = active(d, "Spiderwalk");
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let capable = !actor.dead
             && !actor.unconscious
             && !crate::combat::condition(&d.class_play, "self", "unconscious")
@@ -282,9 +303,15 @@ impl Engine {
         target: &str,
         nonvisual_conditions_allow: bool,
     ) -> Result<PlayResult, String> {
-        let observer = d.class_play.actors.get("self").ok_or("Register self")?;
+        let observer = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let actor = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Register the observed target")?;
@@ -318,9 +345,15 @@ impl Engine {
         r: &InvocationVisionRequest,
     ) -> Result<PlayResult, String> {
         use pcgen_core::class_play::{EncounterPlane, TargetPath};
-        let observer = d.class_play.actors.get("self").ok_or("Register self")?;
+        let observer = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let target = d
             .class_play
+            .scene
             .actors
             .get(&r.target)
             .ok_or("Register the observed target")?;
@@ -377,7 +410,7 @@ impl Engine {
         d: &CharacterDraft,
         initial_values_exclude_invocation: bool,
     ) -> Result<pcgen_core::class_play::ClassPlay, String> {
-        let included=match d.class_play.tactics.warlock_luck_saves_included {
+        let included=match d.class_play.combat.tactics.warlock_luck_saves_included {
             Some(included)=>included,
             None if initial_values_exclude_invocation=>[0;3],
             None=>return Err("For the first synchronization, confirm registered self saves exclude Dark One's Own Luck and other Luck sources are represented in the character".into()),
@@ -386,6 +419,7 @@ impl Engine {
         let mut without = d.clone();
         without
             .class_play
+            .combat
             .tactics
             .warlock_skill_invocations
             .remove("Dark One's Own Luck");
@@ -411,6 +445,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         let saves = state
+            .scene
             .defenses
             .get_mut("self")
             .ok_or("Register self saving throws first")?;
@@ -426,7 +461,7 @@ impl Engine {
                 return Err("Synchronized encounter saves exceed supported range".into());
             }
         }
-        state.tactics.warlock_luck_saves_included = Some(applied);
+        state.combat.tactics.warlock_luck_saves_included = Some(applied);
         Ok(state)
     }
     pub fn synchronize_warlock_luck_saves(
@@ -435,7 +470,7 @@ impl Engine {
         initial_values_exclude_invocation: bool,
     ) -> Result<PlayResult, String> {
         let state = self.adjusted_warlock_luck_saves(d, initial_values_exclude_invocation)?;
-        let applied = state.tactics.warlock_luck_saves_included;
+        let applied = state.combat.tactics.warlock_luck_saves_included;
         crate::feature_resolution::finish(state,true,vec![format!("Dark One's Own Luck synchronized into registered self saves: current increments {applied:?} in Fortitude/Reflex/Will order. Only this invocation's stacked contribution changed; no repeated addition. Supported live save consumers now refresh this contribution without modifying stored totals. Re-entered manual saves reset the required initial provenance.")])
     }
     pub(crate) fn warlock_luck_save_context(
@@ -446,12 +481,18 @@ impl Engine {
         if target != "self" {
             return Ok(None);
         }
-        if d.class_play.tactics.warlock_luck_saves_included.is_none() {
+        if d.class_play
+            .combat
+            .tactics
+            .warlock_luck_saves_included
+            .is_none()
+        {
             if d.class_play
+                .combat
                 .tactics
                 .warlock_skill_invocations
                 .get("Dark One's Own Luck")
-                .is_some_and(|effect| effect.expires > d.class_play.encounter.seconds)
+                .is_some_and(|effect| effect.expires > d.class_play.scene.encounter.seconds)
             {
                 return Err("Initialize Dark One's Own Luck encounter-save provenance before resolving self saves".into());
             }
@@ -474,7 +515,7 @@ impl Engine {
         suppressed: bool,
     ) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
-        state.tactics.warlock_invocations_suppressed = suppressed;
+        state.combat.tactics.warlock_invocations_suppressed = suppressed;
         crate::feature_resolution::finish(state,true,vec![format!("Warlock invocation suppression: {suppressed}; durations continue. This spell-like suppression is independent of supernatural-only feature suppression.")])
     }
     pub fn activate_warlock_skill_invocation(
@@ -647,8 +688,8 @@ impl Engine {
         }
         if !r.standard_available
             || !r.somatic_available
-            || d.class_play.tactics.warlock_invocations_suppressed
-            || d.class_play.encounter.rage.is_some()
+            || d.class_play.combat.tactics.warlock_invocations_suppressed
+            || d.class_play.scene.encounter.rage.is_some()
         {
             return Err("Require an available standard action, somatic components, unsuppressed invocation and concentration".into());
         }
@@ -668,7 +709,12 @@ impl Engine {
                 return Err("The current Wild Shape cannot supply the invocation's somatic component; Natural Spell's spellcasting exception does not remove invocation components".into());
             }
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead
             || actor.unconscious
             || crate::bard::fascinated(d, "self")
@@ -726,6 +772,7 @@ impl Engine {
             }
             let hit = d
                 .class_play
+                .combat
                 .tactics
                 .incoming_weapon_hits
                 .get(&injury.hit_id)
@@ -736,7 +783,7 @@ impl Engine {
                 .ok_or("Invocation injury requires resolved positive damage")?;
             if hit.target != "self"
                 || hit.cancelled
-                || hit.resolved_at != Some(d.class_play.encounter.seconds)
+                || hit.resolved_at != Some(d.class_play.scene.encounter.seconds)
             {
                 return Err("Use a current resolved activation injury on self".into());
             }
@@ -803,6 +850,7 @@ impl Engine {
                     10 + spell_level as i32 + charisma,
                 )?;
                 let event = state
+                    .scene
                     .cast_effects
                     .get_mut(&key)
                     .ok_or("Eldritch Blast event unavailable")?;
@@ -858,13 +906,15 @@ impl Engine {
                     })
                     .count() as i32;
                 state
+                    .combat
                     .tactics
                     .pending_eldritch_blasts
-                    .retain(|_, at| *at == state.encounter.seconds);
+                    .retain(|_, at| *at == state.scene.encounter.seconds);
                 state
+                    .combat
                     .tactics
                     .pending_eldritch_blasts
-                    .insert(key.clone(), state.encounter.seconds);
+                    .insert(key.clone(), state.scene.encounter.seconds);
                 let damage_kind = if r.blast_essence == Some(BlastEssence::HellrimeBlast) {
                     "cold"
                 } else if r.blast_essence == Some(BlastEssence::BrimstoneBlast) {
@@ -886,11 +936,12 @@ impl Engine {
                 86400
             };
             let expires = state
+                .scene
                 .encounter
                 .seconds
                 .checked_add(duration)
                 .ok_or("Invocation duration overflow")?;
-            state.tactics.warlock_skill_invocations.insert(
+            state.combat.tactics.warlock_skill_invocations.insert(
                 name.clone(),
                 ActiveSkillInvocation {
                     caster_level: effective_level,
@@ -912,7 +963,12 @@ impl Engine {
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
         crate::combat::require_confusion_spell_allowed(d)?;
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if !standard_available
             || actor.dead
             || actor.unconscious
@@ -924,6 +980,7 @@ impl Engine {
         }
         let key = d
             .class_play
+            .combat
             .tactics
             .warlock_skill_invocations
             .keys()
@@ -932,7 +989,7 @@ impl Engine {
             .ok_or("No matching invocation effect")?;
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_standard_action(&mut state)?;
-        state.tactics.warlock_skill_invocations.remove(&key);
+        state.combat.tactics.warlock_skill_invocations.remove(&key);
         crate::feature_resolution::finish(
             state,
             true,

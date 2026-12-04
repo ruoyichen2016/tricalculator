@@ -13,6 +13,7 @@ fn source(value: &str) -> Result<(), String> {
 }
 fn open(state: &ClassPlay) -> Option<usize> {
     state
+        .combat
         .loyal_death_uses
         .iter()
         .position(|record| record.ended.is_none())
@@ -24,6 +25,7 @@ pub(crate) fn close_untriggered_weapon(
     facts: &mut Vec<String>,
 ) {
     if !state
+        .combat
         .loyal_death_declaration
         .as_ref()
         .is_some_and(|declaration| {
@@ -37,12 +39,13 @@ pub(crate) fn close_untriggered_weapon(
     {
         return;
     }
-    if let Some(declaration) = state.loyal_death_declaration.take() {
+    if let Some(declaration) = state.combat.loyal_death_declaration.take() {
         state
+            .combat
             .loyal_death_closed_declarations
             .push(LoyalDeathClosedDeclaration {
                 declaration,
-                closed: state.encounter.seconds,
+                closed: state.scene.encounter.seconds,
                 reason: reason.into(),
             });
         facts.push(format!("Unused Loyal Beyond Death declaration closed for {hit}: {reason}. No survival challenge use spent or refunded."));
@@ -56,6 +59,7 @@ pub(crate) fn close_untriggered_spell(
     facts: &mut Vec<String>,
 ) {
     if !state
+        .combat
         .loyal_death_declaration
         .as_ref()
         .is_some_and(|declaration| {
@@ -67,12 +71,13 @@ pub(crate) fn close_untriggered_spell(
     {
         return;
     }
-    if let Some(declaration) = state.loyal_death_declaration.take() {
+    if let Some(declaration) = state.combat.loyal_death_declaration.take() {
         state
+            .combat
             .loyal_death_closed_declarations
             .push(LoyalDeathClosedDeclaration {
                 declaration,
-                closed: state.encounter.seconds,
+                closed: state.scene.encounter.seconds,
                 reason: reason.into(),
             });
         facts.push(format!("Unused Loyal Beyond Death spell declaration closed for {casting}/{event}: {reason}. No survival use spent or refunded."));
@@ -85,6 +90,7 @@ pub(crate) fn close_ended_spell_source(state: &mut ClassPlay, casting: &str, tar
         return;
     }
     let event = state
+        .combat
         .loyal_death_declaration
         .as_ref()
         .and_then(|declaration| declaration.spell.as_ref())
@@ -102,17 +108,19 @@ pub(crate) fn close_ended_spell_source(state: &mut ClassPlay, casting: &str, tar
 }
 pub(crate) fn active(state: &ClassPlay, target: &str) -> bool {
     target == "self"
-        && open(state)
-            .is_some_and(|index| state.loyal_death_uses[index].expires >= state.encounter.seconds)
+        && open(state).is_some_and(|index| {
+            state.combat.loyal_death_uses[index].expires >= state.scene.encounter.seconds
+        })
         && state
+            .scene
             .actors
             .get("self")
             .is_some_and(|actor| !actor.dead && actor.body == TargetBody::Living)
 }
 pub(crate) fn require_no_due(state: &ClassPlay) -> Result<(), String> {
-    if open(state)
-        .is_some_and(|index| state.loyal_death_uses[index].expires <= state.encounter.seconds)
-    {
+    if open(state).is_some_and(|index| {
+        state.combat.loyal_death_uses[index].expires <= state.scene.encounter.seconds
+    }) {
         return Err(
             "Continue or settle due Loyal Beyond Death survival before taking another action"
                 .into(),
@@ -121,20 +129,21 @@ pub(crate) fn require_no_due(state: &ClassPlay) -> Result<(), String> {
     Ok(())
 }
 pub(crate) fn require_clock(state: &ClassPlay, next: u64) -> Result<(), String> {
-    if open(state).is_some_and(|index| next > state.loyal_death_uses[index].expires) {
+    if open(state).is_some_and(|index| next > state.combat.loyal_death_uses[index].expires) {
         return Err("Advance only to the Loyal Beyond Death deadline, then continue or settle it before advancing further".into());
     }
     Ok(())
 }
 pub(crate) fn end_if_dead(state: &mut ClassPlay) {
     if state
+        .scene
         .actors
         .get("self")
         .is_some_and(|actor| actor.dead || actor.body != TargetBody::Living)
     {
         if let Some(index) = open(state) {
-            state.loyal_death_uses[index].ended = Some((
-                state.encounter.seconds,
+            state.combat.loyal_death_uses[index].ended = Some((
+                state.scene.encounter.seconds,
                 "Independent death or changed body ended supported survival".into(),
             ));
         }
@@ -152,9 +161,10 @@ fn pay(engine: &Engine, d: &CharacterDraft, state: &mut ClassPlay) -> Result<(),
         .find(|feature| feature.class_id == "Knight" && feature.name == "Knight's Challenge")
         .and_then(|feature| feature.daily_uses)
         .ok_or("Challenge capacity unavailable")?
-        .checked_add(state.tactics.extra_challenge)
+        .checked_add(state.combat.tactics.extra_challenge)
         .ok_or("Challenge capacity overflow")?;
     let used = state
+        .scene
         .resources
         .daily
         .get("Knight: Knight's Challenge")
@@ -165,7 +175,7 @@ fn pay(engine: &Engine, d: &CharacterDraft, state: &mut ClassPlay) -> Result<(),
             "No Knight's Challenge use remains; settle survival instead of continuing".into(),
         );
     }
-    state.resources.daily.insert(
+    state.scene.resources.daily.insert(
         "Knight: Knight's Challenge".into(),
         used.checked_add(1).ok_or("Challenge use overflow")?,
     );
@@ -183,6 +193,7 @@ fn trigger_inner(
     facts: &mut Vec<String>,
 ) -> Result<(), String> {
     let Some(declaration) = state
+        .combat
         .loyal_death_declaration
         .as_ref()
         .filter(|record| record.hit == hit)
@@ -190,13 +201,14 @@ fn trigger_inner(
     else {
         return Ok(());
     };
-    if declaration.seconds != state.encounter.seconds {
+    if declaration.seconds != state.scene.encounter.seconds {
         return Err(
             "Renew the actual intact-body Loyal Beyond Death declaration for this current impact"
                 .into(),
         );
     }
     if state
+        .scene
         .actors
         .get("self")
         .is_none_or(|actor| actor.dead || actor.unconscious || actor.body != TargetBody::Living)
@@ -204,6 +216,7 @@ fn trigger_inner(
         return Err("The original conscious living-body survival context changed before this injury; reconcile that change before spending a challenge use".into());
     }
     let hp = state
+        .scene
         .health
         .get("self")
         .ok_or("Initialize actual self HP")?;
@@ -212,13 +225,14 @@ fn trigger_inner(
         .checked_sub(damage - hp.temporary.min(damage))
         .ok_or("Survival HP overflow")?;
     let before = hp.current;
-    state.loyal_death_declaration = None;
+    state.combat.loyal_death_declaration = None;
     if final_hp > 0 {
         state
+            .combat
             .loyal_death_closed_declarations
             .push(LoyalDeathClosedDeclaration {
                 declaration,
-                closed: state.encounter.seconds,
+                closed: state.scene.encounter.seconds,
                 reason: "Actual damage did not reduce HP to zero or less".into(),
             });
         facts.push(
@@ -232,15 +246,22 @@ fn trigger_inner(
     let defeat = attacker != "self"
         && before >= 0
         && final_hp < before
-        && (state.tactics.fighting.as_ref().is_some_and(|challenge| {
-            challenge.target == attacker && challenge.expires > state.encounter.seconds
-        }) || original_target == "self"
-            && state
-                .tactics
-                .mettle
-                .get(attacker)
-                .is_some_and(|until| *until > state.encounter.seconds)
-            && !state.tactics.mettle_reward);
+        && (state
+            .combat
+            .tactics
+            .fighting
+            .as_ref()
+            .is_some_and(|challenge| {
+                challenge.target == attacker && challenge.expires > state.scene.encounter.seconds
+            })
+            || original_target == "self"
+                && state
+                    .combat
+                    .tactics
+                    .mettle
+                    .get(attacker)
+                    .is_some_and(|until| *until > state.scene.encounter.seconds)
+                && !state.combat.tactics.mettle_reward);
     if defeat {
         let order=declaration.challenge_order.ok_or("Record the actual pre-damage ruling for simultaneous challenge defeat and survival payment before resolving this injury")?;
         let ruling = declaration
@@ -259,16 +280,16 @@ fn trigger_inner(
                 final_hp,
                 facts,
             )?;
-            if let Some(record) = state.knight_defeats.get_mut(event) {
+            if let Some(record) = state.combat.knight_defeats.get_mut(event) {
                 record.source=format!("Actual native HP defeat; challenge consequences settled before survival by explicit ruling: {ruling}");
             }
         }
         facts.push(format!("Simultaneous Knight defeat/survival order {order:?}, explicitly sourced before damage: {ruling}"));
     }
     pay(engine, d, state)?;
-    let now = state.encounter.seconds;
+    let now = state.scene.encounter.seconds;
     let expires = now.checked_add(6).ok_or("Survival expiry overflow")?;
-    state.loyal_death_uses.push(LoyalDeathUse {
+    state.combat.loyal_death_uses.push(LoyalDeathUse {
         redirect: declaration.redirect.clone(),
         challenge_order: declaration.challenge_order,
         order_source: declaration.order_source.clone(),
@@ -292,6 +313,7 @@ pub(crate) fn trigger(
     facts: &mut Vec<String>,
 ) -> Result<(), String> {
     if state
+        .combat
         .loyal_death_declaration
         .as_ref()
         .is_some_and(|record| {
@@ -301,6 +323,7 @@ pub(crate) fn trigger(
         return Err("A spell/redirect-bound survival choice cannot be consumed by a same-named direct weapon hit".into());
     }
     let attacker = state
+        .combat
         .tactics
         .incoming_weapon_hits
         .get(hit)
@@ -334,6 +357,7 @@ pub(crate) fn trigger_spell(
         return Err("Resolve disintegration's actual body-destruction ordering before applying damage during Loyal Beyond Death; paid HP survival does not establish body preservation".into());
     }
     let Some(declaration) = state
+        .combat
         .loyal_death_declaration
         .as_ref()
         .filter(|record| {
@@ -381,6 +405,7 @@ pub(crate) fn trigger_shield_ally(
     facts: &mut Vec<String>,
 ) -> Result<(), String> {
     let Some(declaration) = state
+        .combat
         .loyal_death_declaration
         .as_ref()
         .filter(|record| {
@@ -398,6 +423,7 @@ pub(crate) fn trigger_shield_ally(
         .as_ref()
         .ok_or("Absorbed survival identity missing")?;
     let incoming = state
+        .combat
         .tactics
         .incoming_weapon_hits
         .get(hit)
@@ -432,6 +458,7 @@ pub(crate) fn trigger_time(
 ) -> Result<(), String> {
     let identity = format!("time:{hit}");
     if !state
+        .combat
         .loyal_death_declaration
         .as_ref()
         .is_some_and(|declaration| declaration.hit == identity)
@@ -440,6 +467,7 @@ pub(crate) fn trigger_time(
     }
     let record = d
         .class_play
+        .psionics
         .time_mantle_damage
         .get(hit)
         .ok_or("Original delayed hit missing")?;
@@ -448,7 +476,7 @@ pub(crate) fn trigger_time(
         .as_ref()
         .ok_or("Delayed survival needs original attacker/target evidence")?;
     if record.resolved.is_some()
-        || record.due != state.encounter.seconds
+        || record.due != state.scene.encounter.seconds
         || record.damage != Some(damage)
         || original.target != "self"
         || !crate::time_mantle::knight_context_matches(d, state, original)
@@ -476,9 +504,15 @@ impl Engine {
         body_intact: bool,
     ) -> Result<PlayResult, String> {
         source(evidence)?;
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let record = d
             .class_play
+            .psionics
             .time_mantle_damage
             .get(hit)
             .ok_or("Select the original delayed damage")?;
@@ -493,21 +527,21 @@ impl Engine {
             || actor.unconscious
             || actor.body != TargetBody::Living
             || open(&d.class_play).is_some()
-            || d.class_play.loyal_death_declaration.is_some()
+            || d.class_play.combat.loyal_death_declaration.is_some()
             || record.resolved.is_some()
             || record.damage.is_none_or(|damage| damage <= 0)
-            || record.due != d.class_play.encounter.seconds
+            || record.due != d.class_play.scene.encounter.seconds
             || original.target != "self"
             || !crate::time_mantle::knight_context_matches(d, &d.class_play, original)
         {
             return Err("Declare intact-body survival for eligible conscious Knight 20 at this unsettled delayed hit's exact deadline, with matching original/current Knight context and no other survival declaration".into());
         }
         let mut state = d.class_play.clone();
-        state.loyal_death_declaration = Some(LoyalDeathDeclaration {
+        state.combat.loyal_death_declaration = Some(LoyalDeathDeclaration {
             redirect: None,
             spell: None,
             hit: format!("time:{hit}"),
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             source: evidence.trim().into(),
             challenge_order: None,
             order_source: None,
@@ -526,13 +560,19 @@ impl Engine {
             || d.level_in_class("Knight") < 20
             || !crate::knight_defense::lawful(d)
             || open(&d.class_play).is_some()
-            || d.class_play.loyal_death_declaration.is_some()
+            || d.class_play.combat.loyal_death_declaration.is_some()
         {
             return Err("Declare one actual intact-body absorbed injury for eligible Knight 20 without another pending survival choice".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let incoming = d
             .class_play
+            .combat
             .tactics
             .incoming_weapon_hits
             .get(hit)
@@ -546,7 +586,7 @@ impl Engine {
             || incoming.target == "self"
             || incoming.cancelled
             || incoming.resolved_damage.is_some()
-            || incoming.registered_seconds != Some(d.class_play.encounter.seconds)
+            || incoming.registered_seconds != Some(d.class_play.scene.encounter.seconds)
         {
             return Err("Require current unresolved committed Shield Ally damage to conscious living self, with an intact body and separate original ally target".into());
         }
@@ -557,10 +597,10 @@ impl Engine {
             absorption,
         };
         let mut state = d.class_play.clone();
-        state.loyal_death_declaration = Some(LoyalDeathDeclaration {
+        state.combat.loyal_death_declaration = Some(LoyalDeathDeclaration {
             redirect: Some(redirect),
             hit: format!("shield-ally:{hit}:self"),
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             source: evidence.trim().into(),
             spell: None,
             challenge_order: None,
@@ -577,8 +617,9 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         source(evidence)?;
         let mut state = d.class_play.clone();
-        let now = state.encounter.seconds;
+        let now = state.scene.encounter.seconds;
         let declaration = state
+            .combat
             .loyal_death_declaration
             .as_mut()
             .ok_or("Declare the actual injury first")?;
@@ -601,13 +642,19 @@ impl Engine {
             || d.level_in_class("Knight") < 20
             || !crate::knight_defense::lawful(d)
             || open(&d.class_play).is_some()
-            || d.class_play.loyal_death_declaration.is_some()
+            || d.class_play.combat.loyal_death_declaration.is_some()
         {
             return Err("Declare one actual intact-body spell injury for eligible Knight 20 without an existing survival period or declaration".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let cast = d
             .class_play
+            .scene
             .cast_effects
             .get(casting)
             .ok_or("Select the actual native casting")?;
@@ -644,10 +691,10 @@ impl Engine {
             save_dc: cast.save_dc,
         };
         let mut state = d.class_play.clone();
-        state.loyal_death_declaration = Some(LoyalDeathDeclaration {
+        state.combat.loyal_death_declaration = Some(LoyalDeathDeclaration {
             redirect: None,
             hit: format!("spell:{casting}:{event}"),
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             source: evidence.trim().into(),
             challenge_order: None,
             order_source: None,
@@ -667,13 +714,19 @@ impl Engine {
             || d.level_in_class("Knight") < 20
             || !crate::knight_defense::lawful(d)
             || open(&d.class_play).is_some()
-            || d.class_play.loyal_death_declaration.is_some()
+            || d.class_play.combat.loyal_death_declaration.is_some()
         {
             return Err("Declare one actual intact-body incoming injury for an eligible Knight 20, with no pending declaration or survival period".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let incoming = d
             .class_play
+            .combat
             .tactics
             .incoming_weapon_hits
             .get(hit)
@@ -685,16 +738,16 @@ impl Engine {
             || incoming.cancelled
             || incoming.resolved_damage.is_some()
             || incoming.shield_ally_absorption.is_some()
-            || incoming.registered_seconds != Some(d.class_play.encounter.seconds)
-            || d.class_play.time_mantle_damage.contains_key(hit)
+            || incoming.registered_seconds != Some(d.class_play.scene.encounter.seconds)
+            || d.class_play.psionics.time_mantle_damage.contains_key(hit)
         {
             return Err("This route supports a current direct weapon hit on conscious living self, before damage, without delayed/split injury or destroyed body".into());
         }
         let mut state = d.class_play.clone();
-        state.loyal_death_declaration = Some(LoyalDeathDeclaration {
+        state.combat.loyal_death_declaration = Some(LoyalDeathDeclaration {
             redirect: None,
             hit: hit.into(),
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             source: evidence.trim().into(),
             challenge_order: None,
             order_source: None,
@@ -712,30 +765,42 @@ impl Engine {
         source(evidence)?;
         let index = open(&d.class_play).ok_or("No open Loyal Beyond Death period")?;
         let mut state = d.class_play.clone();
-        let now = state.encounter.seconds;
-        let actor = state.actors.get("self").ok_or("Register self")?;
+        let now = state.scene.encounter.seconds;
+        let actor = state.scene.actors.get("self").ok_or("Register self")?;
         if continue_round {
             if !body_intact
                 || actor.dead
                 || actor.body != TargetBody::Living
-                || now != state.loyal_death_uses[index].expires
-                || state.health.get("self").is_none_or(|hp| hp.current > 0)
+                || now != state.combat.loyal_death_uses[index].expires
+                || state
+                    .scene
+                    .health
+                    .get("self")
+                    .is_none_or(|hp| hp.current > 0)
             {
                 return Err("Continue at the exact next-round deadline with an intact living body and HP zero or below; otherwise settle the period".into());
             }
             pay(self, d, &mut state)?;
-            let record = &mut state.loyal_death_uses[index];
+            let record = &mut state.combat.loyal_death_uses[index];
             record.expires = now.checked_add(6).ok_or("Survival expiry overflow")?;
             record.payments.push((now, evidence.trim().into()));
         } else {
-            let hp = state.health.get("self").ok_or("Actual self HP missing")?;
+            let hp = state
+                .scene
+                .health
+                .get("self")
+                .ok_or("Actual self HP missing")?;
             let dead =
                 !body_intact || actor.dead || actor.body != TargetBody::Living || hp.current <= -10;
             let unconscious = dead || hp.current < 0 || actor.unconscious;
-            let actor = state.actors.get_mut("self").ok_or("Self disappeared")?;
+            let actor = state
+                .scene
+                .actors
+                .get_mut("self")
+                .ok_or("Self disappeared")?;
             actor.dead = dead;
             actor.unconscious = unconscious;
-            state.loyal_death_uses[index].ended = Some((now, evidence.trim().into()));
+            state.combat.loyal_death_uses[index].ended = Some((now, evidence.trim().into()));
         }
         crate::feature_resolution::finish(
             state,
@@ -749,12 +814,13 @@ impl Engine {
     }
     pub fn clear_loyal_death_declaration(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
-        if let Some(declaration) = state.loyal_death_declaration.take() {
+        if let Some(declaration) = state.combat.loyal_death_declaration.take() {
             state
+                .combat
                 .loyal_death_closed_declarations
                 .push(LoyalDeathClosedDeclaration {
                     declaration,
-                    closed: state.encounter.seconds,
+                    closed: state.scene.encounter.seconds,
                     reason: "Explicit withdrawal of unused survival declaration".into(),
                 });
         }
@@ -765,27 +831,33 @@ impl Engine {
         before: &CharacterDraft,
         after: &CharacterDraft,
     ) -> Result<(), String> {
-        if before.class_play.knight_path_plans != after.class_play.knight_path_plans
-            || before.class_play.knight_land_moves != after.class_play.knight_land_moves
-            || before.class_play.knight_tumble_checks != after.class_play.knight_tumble_checks
-            || before.class_play.knight_foe_turn_history != after.class_play.knight_foe_turn_history
-            || before.class_play.tactics.knight_foe_turns
-                != after.class_play.tactics.knight_foe_turns
+        if before.class_play.combat.knight_path_plans != after.class_play.combat.knight_path_plans
+            || before.class_play.combat.knight_land_moves
+                != after.class_play.combat.knight_land_moves
+            || before.class_play.combat.knight_tumble_checks
+                != after.class_play.combat.knight_tumble_checks
+            || before.class_play.combat.knight_foe_turn_history
+                != after.class_play.combat.knight_foe_turn_history
+            || before.class_play.combat.tactics.knight_foe_turns
+                != after.class_play.combat.tactics.knight_foe_turns
         {
             return Err("Use actual Knight opponent-turn and Tumble operations instead of rewriting movement-protection evidence".into());
         }
-        if before.class_play.knight_defeats != after.class_play.knight_defeats {
+        if before.class_play.combat.knight_defeats != after.class_play.combat.knight_defeats {
             return Err("Use actual source-bound native damage instead of rewriting Knight defeat consequences".into());
         }
         if active(&before.class_play, "self")
-            && (before.class_play.health.get("self") != after.class_play.health.get("self")
+            && (before.class_play.scene.health.get("self")
+                != after.class_play.scene.health.get("self")
                 || before
                     .class_play
+                    .scene
                     .actors
                     .get("self")
                     .map(|actor| (&actor.body, actor.dead, actor.unconscious))
                     != after
                         .class_play
+                        .scene
                         .actors
                         .get("self")
                         .map(|actor| (&actor.body, actor.dead, actor.unconscious))
@@ -793,8 +865,9 @@ impl Engine {
         {
             return Err("Use actual HP/healing/body transitions or settle Loyal Beyond Death before ordinary edits change its protected HP, body, consciousness or Constitution context".into());
         }
-        if before.class_play.loyal_death_declaration != after.class_play.loyal_death_declaration
-            || before.class_play.loyal_death_uses != after.class_play.loyal_death_uses
+        if before.class_play.combat.loyal_death_declaration
+            != after.class_play.combat.loyal_death_declaration
+            || before.class_play.combat.loyal_death_uses != after.class_play.combat.loyal_death_uses
         {
             return Err("Use actual Loyal Beyond Death declaration, continuation and settlement operations instead of rewriting survival evidence".into());
         }

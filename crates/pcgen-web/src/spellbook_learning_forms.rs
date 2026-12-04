@@ -50,7 +50,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         return;
     }
     out.push_str("<details><summary>Wu Jen magical writing and study</summary><p>Decipher the source, then spend a study day before comprehension. A separate inscription reserves materials and physical book pages for 24 hours. Understanding or beginning inscription does not add a spellbook entry.</p>");
-    let available = d.class_play.spellbook_ink.available_value_cp();
+    let available = d.class_play.arcane.spellbook_ink.available_value_cp();
     out.push_str(&format!("<p>Actual writing materials available: {}.{:02} gp in usable materials. Each ordinary new-spell page requires materials worth 100 gp. This is not your coin balance.</p>",available/100,available%100));
     begin(out, id, d.class_play.revision, "writing_ink_supply");
     input(out, "Unique actual supply event", "event", "", "text");
@@ -89,7 +89,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         false,
     );
     out.push_str("<button>Register source writing</button></form>");
-    for (key, writing) in &d.class_play.wu_jen_writings {
+    for (key, writing) in &d.class_play.arcane.wu_jen_writings {
         out.push_str(&format!(
             "<p>{}: {} (level {}), document {}; deciphered {}. Source: {}</p>",
             escape(key),
@@ -147,7 +147,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             let study = writing.studies.last().unwrap();
             out.push_str(&format!(
                 "<p>Study began at {}; ready at {}; current encounter second {}.</p>",
-                study.started, study.ready, d.class_play.encounter.seconds
+                study.started, study.ready, d.class_play.scene.encounter.seconds
             ));
             writing_form(out, id, d, "writing_study_complete", key);
             input(
@@ -294,7 +294,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             }
         }
     }
-    for attempt in &d.class_play.wu_jen_borrowed_preparations {
+    for attempt in &d.class_play.arcane.wu_jen_borrowed_preparations {
         out.push_str(&format!(
             "<p>Borrowed preparation: {} from {}, at {}; Spellcraft {} vs DC {}, passed {}. {}</p>",
             escape(&attempt.spell),
@@ -332,7 +332,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         false,
     );
     out.push_str("<button>Begin reconstruction and reserve materials/pages</button></form>");
-    for (key, work) in &d.class_play.wu_jen_book_reconstructions {
+    for (key, work) in &d.class_play.arcane.wu_jen_book_reconstructions {
         let mode = match &work.mode {
             pcgen_core::magic::SpellbookReconstructionMode::PreparedMemory => {
                 "Prepared memory".to_owned()

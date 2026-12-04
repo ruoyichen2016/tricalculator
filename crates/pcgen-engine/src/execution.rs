@@ -107,6 +107,7 @@ impl Engine {
         }
         if current
             .class_play
+            .scene
             .resources
             .slots_spent
             .get(&track.to_ascii_lowercase())
@@ -120,11 +121,13 @@ impl Engine {
         if class.id.eq_ignore_ascii_case("Cleric")
             && (current
                 .class_play
+                .divine
                 .cleric_domain_slots_spent
                 .values()
                 .any(|spent| *spent > 0)
                 || current
                     .class_play
+                    .scene
                     .resources
                     .prepared_spent
                     .iter()
@@ -133,7 +136,11 @@ impl Engine {
             return Err("Recover Cleric spells before changing preparations after ordinary or domain expenditure")?;
         }
         if class.id.eq_ignore_ascii_case("Cleric")
-            && !current.class_play.cleric_preparation_kinds.is_empty()
+            && !current
+                .class_play
+                .divine
+                .cleric_preparation_kinds
+                .is_empty()
         {
             return Err("Current preparation origins are already bound; ordinary preparation edits cannot invalidate their recorded slot identities. Complete spell recovery before a new preparation cycle")?;
         }
@@ -164,6 +171,7 @@ impl Engine {
                     && entry.book.as_deref().is_some_and(|book| {
                         current
                             .class_play
+                            .arcane
                             .wu_jen_book_access
                             .get(&book.trim().to_ascii_lowercase())
                             .is_some_and(|access| access.available)

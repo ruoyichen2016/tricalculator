@@ -52,7 +52,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         "text",
     );
     out.push_str("<button>End recorded ward</button></form>");
-    for ward in &d.class_play.external_attack_wards {
+    for ward in &d.class_play.combat.external_attack_wards {
         out.push_str(&format!(
             "<p>Ward {}: {:?} on {}, expires {}, ended {:?}; source {}.</p>",
             escape(&ward.id),
@@ -174,7 +174,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         false,
     );
     out.push_str("<button>Retrieve surviving projectile (move action)</button></form>");
-    for round in &d.class_play.throws_rounds {
+    for round in &d.class_play.martial_stealth.throws_rounds {
         let forfeited = round
             .forfeited_slots
             .iter()
@@ -182,7 +182,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             .collect::<Vec<_>>();
         out.push_str(&format!("<p>Flurry of Throws {}: own turn {}, attack penalty -{}, forfeited attack slots {:?}, sacrificed dice {:?}, penalty reading {:?}, Rapid Shot precision {:?}, Rapid Shot distinct {:?}; source {}.</p>",escape(&round.sequence),round.turn,round.penalty,forfeited,round.sacrificed,round.penalty_reading,round.rapid_shot_precision,round.rapid_shot_distinct,escape(&round.source)));
     }
-    for (stock, record) in &d.class_play.shuriken_stocks {
+    for (stock, record) in &d.class_play.martial_stealth.shuriken_stocks {
         out.push_str(&format!(
             "<p>Stock {}: {} available; equipment {}; source {}.</p>",
             escape(stock),
@@ -323,7 +323,7 @@ pub(super) fn execute(
                     loss_die,
                     destroyed_or_lost: hit || loss_die.is_some_and(|die| die <= 50),
                     recovered: false,
-                    seconds: d.class_play.encounter.seconds,
+                    seconds: d.class_play.scene.encounter.seconds,
                     source: value(f, "source")?.into(),
                 },
                 f.contains_key("resolved"),

@@ -343,6 +343,7 @@ impl Engine {
     ) -> Result<EnemyIdentity, String> {
         let actor = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Unknown scene target")?;
@@ -350,6 +351,7 @@ impl Engine {
             creature_type: actor.creature_type.clone(),
             subtypes: d
                 .class_play
+                .scene
                 .actor_subtypes
                 .get(target)
                 .cloned()

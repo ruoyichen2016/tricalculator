@@ -3,12 +3,13 @@ use super::forms::{begin, checked, input, number, value};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
-    if d.level_in_class("Spirit Shaman") < 7 && d.class_play.spirit_wardings.is_empty() {
+    if d.level_in_class("Spirit Shaman") < 7 && d.class_play.spirit.spirit_wardings.is_empty() {
         return;
     }
     out.push_str("<details><summary>Warding of the Spirits — partial native execution</summary><p>One-minute rite, once daily. Outward ten-foot emanation around the actual touched creature; ten minutes per captured SLA caster level. All creatures in the area receive supported spirit protection. New spirit possession uses the shared source/host/onset boundary. Other mental-control and summoned-entry/contact rules, inward binding, other attack paths and automatic source geometry remain unfinished. Supported native melee/touch/ray attacks apply recipient deflection protection from a sourced AC baseline.</p>");
     if let Some(record) = d
         .class_play
+        .spirit
         .spirit_warding_rites
         .last()
         .filter(|record| record.rite.ended.is_none() && !record.rite.completed)
@@ -77,10 +78,13 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     }
     for (index, ward) in d
         .class_play
+        .spirit
         .spirit_wardings
         .iter()
         .enumerate()
-        .filter(|(_, ward)| ward.ended.is_none() && ward.expires > d.class_play.encounter.seconds)
+        .filter(|(_, ward)| {
+            ward.ended.is_none() && ward.expires > d.class_play.scene.encounter.seconds
+        })
     {
         out.push_str(&format!(
             "<p>Warding {}: center {}; CL {}; expires {}; suppressed {}.</p>",

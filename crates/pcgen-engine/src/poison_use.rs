@@ -9,11 +9,11 @@ pub(crate) fn has_temporary_effect(
     state: &pcgen_core::class_play::ClassPlay,
     index: usize,
 ) -> bool {
-    let Some(exposure) = state.tactics.poison_exposures.get(index) else {
+    let Some(exposure) = state.combat.tactics.poison_exposures.get(index) else {
         return false;
     };
     let source = temporary_effect_source(index);
-    state.encounter.conditions.iter().any(|condition| {
+    state.scene.encounter.conditions.iter().any(|condition| {
         condition.target == exposure.target
             && condition
                 .remaining_seconds
@@ -35,6 +35,7 @@ pub(crate) fn end_temporary_effects_by_origin(
     origin: Option<pcgen_core::necromancy::AfflictionOrigin>,
 ) -> usize {
     let sources = state
+        .combat
         .tactics
         .poison_exposures
         .iter()
@@ -44,15 +45,15 @@ pub(crate) fn end_temporary_effects_by_origin(
         })
         .map(|(index, _)| temporary_effect_source(index))
         .collect::<Vec<_>>();
-    let before = state.encounter.conditions.len();
-    state.encounter.conditions.retain(|condition| {
+    let before = state.scene.encounter.conditions.len();
+    state.scene.encounter.conditions.retain(|condition| {
         condition.target != target
             || condition.remaining_seconds.is_none()
             || !sources
                 .iter()
                 .any(|source| condition.source.starts_with(source))
     });
-    before - state.encounter.conditions.len()
+    before - state.scene.encounter.conditions.len()
 }
 pub(crate) fn neutralized_at(
     state: &pcgen_core::class_play::ClassPlay,
@@ -60,6 +61,7 @@ pub(crate) fn neutralized_at(
     seconds: u64,
 ) -> bool {
     state
+        .combat
         .tactics
         .neutralized_poison_protections
         .iter()
@@ -75,18 +77,18 @@ pub(crate) fn expose(
     target: &str,
     why: &str,
 ) {
-    let index = state.tactics.poison_exposures.len();
-    let neutralized = neutralized_at(state, target, state.encounter.seconds);
-    state.tactics.poison_exposures.push(PoisonExposure {
+    let index = state.combat.tactics.poison_exposures.len();
+    let neutralized = neutralized_at(state, target, state.scene.encounter.seconds);
+    state.combat.tactics.poison_exposures.push(PoisonExposure {
         origin: pcgen_core::necromancy::AfflictionOrigin::Unknown,
         origin_source: String::new(),
         poison,
         target: target.into(),
-        seconds: state.encounter.seconds,
+        seconds: state.scene.encounter.seconds,
         circumstance: why.into(),
     });
     if neutralized {
-        state.tactics.poison_progress.insert(
+        state.combat.tactics.poison_progress.insert(
             index,
             pcgen_core::tactics::PoisonProgress {
                 initial_resolved: true,
@@ -109,6 +111,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let exposure = d
             .class_play
+            .combat
             .tactics
             .poison_exposures
             .get(index)
@@ -136,16 +139,17 @@ impl Engine {
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get(&exposure.target)
             .ok_or("Register the poison recipient")?;
         if actor.dead
-            || exposure.seconds > d.class_play.encounter.seconds
+            || exposure.seconds > d.class_play.scene.encounter.seconds
             || neutralized_at(&d.class_play, &exposure.target, exposure.seconds)
             || neutralized_at(
                 &d.class_play,
                 &exposure.target,
-                d.class_play.encounter.seconds,
+                d.class_play.scene.encounter.seconds,
             )
         {
             return Err("The poison exposure is no longer eligible for additional effects".into());
@@ -154,15 +158,22 @@ impl Engine {
             return Err("Focused Corruption and Madness prevents this new confusion condition; resolve any independent poison effects separately".into());
         }
         let bound_source = format!("{}{}", temporary_effect_source(index), source);
-        if d.class_play.encounter.conditions.iter().any(|condition| {
-            condition.target == exposure.target
-                && condition.name == name
-                && condition.source == bound_source
-        }) {
+        if d.class_play
+            .scene
+            .encounter
+            .conditions
+            .iter()
+            .any(|condition| {
+                condition.target == exposure.target
+                    && condition.name == name
+                    && condition.source == bound_source
+            })
+        {
             return Err("This source-bound poison condition is already recorded".into());
         }
         let mut state = d.class_play.clone();
         state
+            .scene
             .encounter
             .conditions
             .push(pcgen_core::class_play::EncounterCondition {
@@ -186,6 +197,7 @@ impl Engine {
         crate::combat::require_attention(d)?;
         if !d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -200,10 +212,15 @@ impl Engine {
             || poison.source.trim().is_empty()
             || poison.source.len() > 4000
             || d.class_play
+                .combat
                 .tactics
                 .applied_poison_doses
                 .contains(&poison.dose_id)
-            || d.class_play.tactics.weapon_poisons.contains_key(weapon)
+            || d.class_play
+                .combat
+                .tactics
+                .weapon_poisons
+                .contains_key(weapon)
         {
             return Err(
                 "Use a unique complete poison dose with a source and an uncoated owned weapon"
@@ -230,7 +247,12 @@ impl Engine {
         {
             return Err("Choose an actual weapon".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead
             || actor.unconscious
             || crate::combat::condition(&d.class_play, "self", "paralyzed")
@@ -258,6 +280,7 @@ impl Engine {
             crate::reactive_actions::spend_standard_action(&mut state)?;
         }
         state
+            .combat
             .tactics
             .applied_poison_doses
             .insert(poison.dose_id.clone());
@@ -269,7 +292,11 @@ impl Engine {
                 "Accidental exposure while applying poison; dose assigned to self",
             );
         } else {
-            state.tactics.weapon_poisons.insert(weapon.into(), poison);
+            state
+                .combat
+                .tactics
+                .weapon_poisons
+                .insert(weapon.into(), poison);
         }
         crate::feature_resolution::finish(state,!accidental,vec![format!("One full poison dose spent; {action} action; weapon {weapon} coated {}. Ninja Poison Use removes application accident risk: {safe}; accidental exposure {accidental}. This is not general poison immunity.",!accidental),
             "The coated dose is consumed on the first successful hit. Contact poison can expose through DR; injury poison requires damage. Exposure events still require source-specific initial/secondary toxin resolution.".into()])
@@ -283,7 +310,7 @@ impl Engine {
             return Err("Supply the next poisoned attack's Reflex d20".into());
         }
         let mut state = d.class_play.clone();
-        state.tactics.next_poison_attack_reflex = Some(die);
+        state.combat.tactics.next_poison_attack_reflex = Some(die);
         crate::feature_resolution::finish(state,true,vec!["Reflex die queued for the next native weapon attack only. A poisoned natural-1 attack requires DC 15 even with Ninja Poison Use.".into()])
     }
     pub(crate) fn resolve_poisoned_hit(
@@ -294,9 +321,9 @@ impl Engine {
         damage: i64,
         facts: &mut Vec<String>,
     ) {
-        if let Some(poison) = state.tactics.weapon_poisons.remove(weapon) {
+        if let Some(poison) = state.combat.tactics.weapon_poisons.remove(weapon) {
             if poison.kind == WeaponPoisonKind::Contact || damage > 0 {
-                let protected = neutralized_at(state, target, state.encounter.seconds);
+                let protected = neutralized_at(state, target, state.scene.encounter.seconds);
                 facts.push(format!("{target}: exposure to {} recorded; {}.",poison.name,if protected {"Neutralize Poison protection makes this exposure ineffective; both stages closed without saves"} else {"source-specific poison saves/effects remain required"}));
                 expose(state, poison, target, "Successful poisoned weapon hit");
             } else {

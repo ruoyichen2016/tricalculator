@@ -58,7 +58,7 @@ impl Engine {
         if adjudication.trim().is_empty() || adjudication.len() > 2000 {
             return Err("Record adjudication accepting the literal equal penalty on either save result, level-round duration, ability classification and free-action timing".into());
         }
-        let opportunity=d.class_play.cursed_blow_opportunity.as_ref().filter(|event|event.available_revision==d.class_play.revision && event.seconds==d.class_play.encounter.seconds && event.sneak_damage>0 && event.physical_damage>0).ok_or("Complete Cursed Blow immediately after its native damaging Sneak Attack, before another committed transition")?;
+        let opportunity=d.class_play.martial_stealth.cursed_blow_opportunity.as_ref().filter(|event|event.available_revision==d.class_play.revision && event.seconds==d.class_play.scene.encounter.seconds && event.sneak_damage>0 && event.physical_damage>0).ok_or("Complete Cursed Blow immediately after its native damaging Sneak Attack, before another committed transition")?;
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
             return Err(snapshot.diagnostics.join("; "));
@@ -103,6 +103,7 @@ impl Engine {
             );
             let used = d
                 .class_play
+                .scene
                 .resources
                 .prepared_spent
                 .get(&key)
@@ -150,6 +151,7 @@ impl Engine {
             .ok_or("Slot capacity overflow")?;
         let spent = d
             .class_play
+            .scene
             .resources
             .slots_spent
             .get(&spent_key)
@@ -178,19 +180,21 @@ impl Engine {
         );
         let expires = d
             .class_play
+            .scene
             .encounter
             .seconds
             .checked_add(u64::from(level) * 6)
             .ok_or("Curse duration overflow")?;
         let mut state = d.class_play.clone();
-        state.cursed_blow_opportunity = None;
+        state.martial_stealth.cursed_blow_opportunity = None;
         if let Some((key, used)) = prepared_key {
-            state.resources.prepared_spent.insert(
+            state.scene.resources.prepared_spent.insert(
                 key,
                 used.checked_add(1).ok_or("Prepared expenditure overflow")?,
             );
         }
         state
+            .scene
             .resources
             .slots_spent
             .entry(spent_key)
@@ -200,16 +204,20 @@ impl Engine {
                 spent.checked_add(1).ok_or("Slot expenditure overflow")?,
             );
         state
+            .martial_stealth
             .cursed_blow_effects
-            .retain(|effect| effect.expires > state.encounter.seconds);
-        state.cursed_blow_effects.push(CursedBlowEffect {
-            target: opportunity.target.clone(),
-            penalty: slot_level,
-            expires,
-            saved,
-            dc,
-            adjudication: adjudication.into(),
-        });
+            .retain(|effect| effect.expires > state.scene.encounter.seconds);
+        state
+            .martial_stealth
+            .cursed_blow_effects
+            .push(CursedBlowEffect {
+                target: opportunity.target.clone(),
+                penalty: slot_level,
+                expires,
+                saved,
+                dc,
+                adjudication: adjudication.into(),
+            });
         crate::feature_resolution::finish(state,true,vec![format!("Cursed Blow on {}: one level-{slot_level} {} slot spent as a free-action rider; Will {will_die}+{save} vs DC {dc}, saved {saved}. Literal printed penalty -{slot_level} on attacks, saves and skills on either save result, until second {expires}; only the highest Cursed Blow penalty applies. SR bypassed. Adjudication: {adjudication}",opportunity.target,class.id)])
     }
 }

@@ -85,7 +85,7 @@ fn render_steal_effect_and_sla(out: &mut String, id: &str, d: &CharacterDraft) {
         );
         begin(out, id, d.class_play.revision, "spelltheft_effect_clear");
         out.push_str("<button>Clear spell-effect theft declaration</button></form>");
-        for (key, effect) in &d.class_play.tactics.stolen_spell_effects {
+        for (key, effect) in &d.class_play.combat.tactics.stolen_spell_effects {
             out.push_str(&format!("<p>Effect theft {}; source {}; original target {}; gained {}; returns by second {}.</p>",escape(key),escape(&effect.casting),escape(&effect.target),effect.gained,effect.returns_at));
         }
         out.push_str("</details>");
@@ -178,7 +178,7 @@ fn render_steal_effect_and_sla(out: &mut String, id: &str, d: &CharacterDraft) {
         );
         out.push_str("<button>Attempt one stolen SLA use</button></form>");
         crate::source_resource_forms::sla_attempt(out, id, d);
-        for (key, ability) in &d.class_play.tactics.stolen_spell_like {
+        for (key, ability) in &d.class_play.combat.tactics.stolen_spell_like {
             out.push_str(&format!(
                 "<p>Stored {}: {}; original owner {}; expires {}.</p>",
                 escape(key),
@@ -241,7 +241,7 @@ fn render_steal_resistances(out: &mut String, id: &str, d: &CharacterDraft) {
         out.push_str("<button>Declare next-attack SR theft: forgo three distinct Sneak Attack d6</button></form>");
         begin(out, id, d.class_play.revision, "spelltheft_sr_clear");
         out.push_str("<button>Clear SR-theft attack declaration</button></form>");
-        for effect in &d.class_play.tactics.stolen_spell_resistance {
+        for effect in &d.class_play.combat.tactics.stolen_spell_resistance {
             out.push_str(&format!(
                 "<p>Target {}; original SR {}; gained SR {}; returns/expires at second {}.</p>",
                 escape(&effect.target),
@@ -306,7 +306,7 @@ fn render_steal_resistances(out: &mut String, id: &str, d: &CharacterDraft) {
         out.push_str("<button>Declare next-attack energy theft: forgo one distinct Sneak Attack d6</button></form>");
         begin(out, id, d.class_play.revision, "spelltheft_energy_clear");
         out.push_str("<button>Clear next-attack energy theft</button></form>");
-        for effect in &d.class_play.tactics.stolen_energy_resistance {
+        for effect in &d.class_play.combat.tactics.stolen_energy_resistance {
             out.push_str(&format!(
                 "<p>{:?} resistance {} from {}; expires at second {}.</p>",
                 effect.energy,
@@ -424,7 +424,7 @@ fn render_own_spells_and_steal_spell(out: &mut String, id: &str, d: &CharacterDr
     input(out, "Stored stolen spell ID", "stored_id", "", "text");
     if d.level_in_class("Spellthief") >= 20 {
         checked(out,"Immediately reuse just-absorbed energy (requires unchanged reaction window and available immediate action)","immediate_absorption",false);
-        if let Some(window) = &d.class_play.tactics.immediate_absorption {
+        if let Some(window) = &d.class_play.combat.tactics.immediate_absorption {
             out.push_str(&format!(
                 "<p>Absorption reaction: {}, valid only at revision {} (current {}).</p>",
                 escape(&window.spell_id),
@@ -475,7 +475,7 @@ fn render_own_spells_and_steal_spell(out: &mut String, id: &str, d: &CharacterDr
         input(out, label, key, default, "number");
     }
     out.push_str("<button>Attempt stored spell casting; consume energy even on casting failure</button></form>");
-    for (id, spell) in &d.class_play.tactics.stolen_spells {
+    for (id, spell) in &d.class_play.combat.tactics.stolen_spells {
         out.push_str(&format!(
             "<p>Stored {}: {}; level {}; owner {}; expires at {}.</p>",
             escape(id),
@@ -501,7 +501,7 @@ fn render_arcane_sight(out: &mut String, id: &str, d: &CharacterDraft) {
             false,
         );
         out.push_str("<button>Activate Arcane Sight (one daily use)</button></form>");
-        if let Some(effect) = &d.class_play.tactics.spellthief_arcane_sight {
+        if let Some(effect) = &d.class_play.combat.tactics.spellthief_arcane_sight {
             out.push_str(&format!(
                 "<p>Caster level {}; expires at encounter second {}.</p>",
                 effect.caster_level, effect.expires
@@ -637,12 +637,12 @@ fn render_detect_magic(out: &mut String, id: &str, d: &CharacterDraft) {
             render_magic_aura_inputs(out);
             out.push_str("<button>Attempt class Detect Magic</button></form>");
         }
-        if let Some(session) = &d.class_play.tactics.spellthief_detect_magic {
+        if let Some(session) = &d.class_play.combat.tactics.spellthief_detect_magic {
             if session.guide_source.is_some() {
                 out.push_str("<p>Guide Magic maintains Detect Magic. Study reports use no shaman standard action or grapple/injury check; original maximum duration and staged information apply. Ownership handover is in the Spirit Shaman controls.</p>");
             }
             if session.rounds == 0
-                && session.next_study.checked_sub(6) == Some(d.class_play.encounter.seconds)
+                && session.next_study.checked_sub(6) == Some(d.class_play.scene.encounter.seconds)
             {
                 begin(out, id, d.class_play.revision, "spellthief_detect_initial");
                 checked(
@@ -721,7 +721,10 @@ fn render_spellgrace(out: &mut String, id: &str, d: &CharacterDraft) {
             out,
             "Spellthief supernatural abilities suppressed",
             "suppressed",
-            d.class_play.tactics.spellthief_supernatural_suppressed,
+            d.class_play
+                .combat
+                .tactics
+                .spellthief_supernatural_suppressed,
         );
         out.push_str("<button>Record supernatural suppression</button></form>");
         begin(out, id, d.class_play.revision, "spellthief_spellgrace");

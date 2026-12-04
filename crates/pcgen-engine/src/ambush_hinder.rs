@@ -9,10 +9,10 @@ use pcgen_core::{
 };
 
 pub(crate) fn active(state: &ClassPlay, target: &str) -> bool {
-    state.hinder_effects.iter().any(|effect| {
+    state.martial_stealth.hinder_effects.iter().any(|effect| {
         effect.target == target
-            && effect.started <= state.encounter.seconds
-            && effect.expires > state.encounter.seconds
+            && effect.started <= state.scene.encounter.seconds
+            && effect.expires > state.scene.encounter.seconds
     })
 }
 
@@ -23,12 +23,13 @@ pub(crate) fn land_speed(state: &ClassPlay, target: &str, base: u32) -> u32 {
         return base;
     }
     let reduction = state
+        .martial_stealth
         .hinder_effects
         .iter()
         .filter(|effect| {
             effect.target == target
-                && effect.started <= state.encounter.seconds
-                && effect.expires > state.encounter.seconds
+                && effect.started <= state.scene.encounter.seconds
+                && effect.expires > state.scene.encounter.seconds
         })
         .fold(0u32, |sum, effect| {
             sum.saturating_add(effect.reduction_feet)
@@ -45,14 +46,16 @@ fn source_text(source: &str) -> Result<(), String> {
 
 fn target_profile<'a>(state: &'a ClassPlay, target: &str) -> Result<&'a HinderLandProfile, String> {
     let actor = state
+        .scene
         .actors
         .get(target)
         .ok_or("Register the actual Hinder target")?;
     let profile = state
+        .martial_stealth
         .hinder_land_profiles
         .get(target)
         .ok_or("Record this actor's sourced unhindered base land speed first")?;
-    if profile.seconds > state.encounter.seconds
+    if profile.seconds > state.scene.encounter.seconds
         || profile.body != actor.body
         || profile.creature_type != actor.creature_type
     {
@@ -97,6 +100,7 @@ impl Engine {
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Register the actual creature")?;
@@ -109,13 +113,13 @@ impl Engine {
             return Err("An active Hinder reduction retains its original land-speed profile; registering an actor or speed again cannot reset or replace that baseline".into());
         }
         let mut state = d.class_play.clone();
-        state.hinder_land_profiles.insert(
+        state.martial_stealth.hinder_land_profiles.insert(
             target.into(),
             HinderLandProfile {
                 base_land_speed,
                 body: actor.body,
                 creature_type: actor.creature_type.clone(),
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 source: source.trim().into(),
             },
         );
@@ -141,7 +145,7 @@ impl Engine {
         if !declared_before_attack_roll || !(1..=10).contains(&reduction_feet) {
             return Err("Declare Hinder before the attack roll and choose a positive land-speed reduction no greater than ten feet".into());
         }
-        if d.class_play.hinder_attack.is_some() {
+        if d.class_play.martial_stealth.hinder_attack.is_some() {
             return Err("Resolve or clear the pending Hinder declaration".into());
         }
         if target == "self" {
@@ -150,6 +154,7 @@ impl Engine {
         target_profile(&d.class_play, target)?;
         let queued = d
             .class_play
+            .combat
             .tactics
             .skirmish_strike
             .as_ref()
@@ -170,11 +175,11 @@ impl Engine {
             return Err("Hinder must spend one distinct qualified Skirmish die and leave at least one after all declared Skirmish ambush costs".into());
         }
         let mut state = d.class_play.clone();
-        state.hinder_attack = Some(HinderAttack {
+        state.martial_stealth.hinder_attack = Some(HinderAttack {
             target: target.into(),
             precision,
             reduction_feet,
-            declared: state.encounter.seconds,
+            declared: state.scene.encounter.seconds,
             source: source.trim().into(),
         });
         crate::feature_resolution::finish(state,true,vec![format!("Dragon 344 Hinder declared against {target}: sacrifice one Skirmish d6 on a qualified hit to reduce base land speed by {reduction_feet} feet for one minute, stacking with other Hinder hits to a five-foot minimum. The next native melee attack consumes this declaration, including a miss or different target. Source: {source}.")])
@@ -182,7 +187,7 @@ impl Engine {
 
     pub fn clear_hinder_attack(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
-        state.hinder_attack = None;
+        state.martial_stealth.hinder_attack = None;
         crate::feature_resolution::finish(
             state,
             true,
@@ -211,7 +216,7 @@ impl Engine {
         if !self.hinder_available(d)
             || declaration.precision != AmbushPrecisionPool::Skirmish
             || !(1..=10).contains(&declaration.reduction_feet)
-            || declaration.declared > state.encounter.seconds
+            || declaration.declared > state.scene.encounter.seconds
         {
             return Err("Hinder requires the acquired source-specific feat, its current Skirmish prerequisite and a preceding valid declaration".into());
         }
@@ -226,15 +231,16 @@ impl Engine {
         let before = land_speed(state, target, base);
         let forgone_die = remaining_skirmish_dice[0];
         let expires = state
+            .scene
             .encounter
             .seconds
             .checked_add(60)
             .ok_or("Hinder duration overflow")?;
-        state.hinder_effects.push(HinderEffect {
+        state.martial_stealth.hinder_effects.push(HinderEffect {
             target: target.into(),
             precision: declaration.precision,
             reduction_feet: declaration.reduction_feet,
-            started: state.encounter.seconds,
+            started: state.scene.encounter.seconds,
             expires,
             forgone_die,
             source: declaration.source.clone(),
@@ -252,12 +258,17 @@ impl Engine {
         d: &CharacterDraft,
         r: &HinderLandMoveRequest,
     ) -> Result<PlayResult, String> {
-        if d.class_play.knight_tumble_checks.contains_key(&r.event) {
+        if d.class_play
+            .combat
+            .knight_tumble_checks
+            .contains_key(&r.event)
+        {
             return Err("This actual Tumble event has a half/full-speed choice; use its Knight land path so the ordinary move entry cannot bypass its movement budget".into());
         }
         if crate::knight_defense::bulwark_active(d)
             && !crate::spirit_form::incorporeal(&d.class_play, &r.target)
             && d.class_play
+                .combat
                 .tactics
                 .knight_foe_turns
                 .get(&r.target)
@@ -281,7 +292,10 @@ impl Engine {
         }
         if r.event.trim().is_empty()
             || r.event.len() > 200
-            || d.class_play.hinder_moves.contains_key(&r.event)
+            || d.class_play
+                .martial_stealth
+                .hinder_moves
+                .contains_key(&r.event)
         {
             return Err("Record a unique actual target move-action event".into());
         }
@@ -290,6 +304,7 @@ impl Engine {
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get(&r.target)
             .ok_or("Register the moving actor")?;
@@ -345,8 +360,8 @@ impl Engine {
         destination.y = r.y;
         let mut state = d.class_play.clone();
         crate::targeting::end_turning_on_approach(&mut state, &r.target, actor, &destination);
-        state.actors.insert(r.target.clone(), destination);
-        state.hinder_moves.insert(
+        state.scene.actors.insert(r.target.clone(), destination);
+        state.martial_stealth.hinder_moves.insert(
             r.event.clone(),
             HinderMove {
                 movement_cost,
@@ -356,7 +371,7 @@ impl Engine {
                 path_feet: r.path_feet,
                 base_land_speed: profile.base_land_speed,
                 effective_land_speed: speed,
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 source: r.source.trim().into(),
             },
         );

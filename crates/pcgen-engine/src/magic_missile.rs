@@ -10,18 +10,25 @@ pub(crate) fn target_damage(
     casting: &str,
     target: &str,
 ) -> Result<((i64, i64), bool), String> {
-    if state.tactics.pending_magic_missiles.get(casting) != Some(&state.encounter.seconds) {
+    if state.combat.tactics.pending_magic_missiles.get(casting)
+        != Some(&state.scene.encounter.seconds)
+    {
         return Err(
             "Resolve instantaneous Magic Missile in its casting second; missiles cannot be banked"
                 .into(),
         );
     }
     let allocation = state
+        .combat
         .tactics
         .magic_missile_allocations
         .get(casting)
         .ok_or("Allocate all Magic Missile targets before any SR check or damage roll")?;
-    let cast = state.cast_effects.get(casting).ok_or("Unknown casting")?;
+    let cast = state
+        .scene
+        .cast_effects
+        .get(casting)
+        .ok_or("Unknown casting")?;
     if cast.damage_packets.len() != allocation.targets.len()
         || !allocation.targets.iter().any(|id| id == target)
     {
@@ -49,11 +56,12 @@ pub(crate) fn target_damage(
 
 pub(crate) fn finish_if_resolved(state: &mut ClassPlay, casting: &str) {
     let complete = state
+        .combat
         .tactics
         .magic_missile_allocations
         .get(casting)
         .is_some_and(|allocation| {
-            state.cast_effects.get(casting).is_some_and(|cast| {
+            state.scene.cast_effects.get(casting).is_some_and(|cast| {
                 allocation
                     .targets
                     .iter()
@@ -61,10 +69,10 @@ pub(crate) fn finish_if_resolved(state: &mut ClassPlay, casting: &str) {
             })
         });
     if complete {
-        if let Some(cast) = state.cast_effects.get_mut(casting) {
+        if let Some(cast) = state.scene.cast_effects.get_mut(casting) {
             cast.ended = true;
         }
-        state.tactics.pending_magic_missiles.remove(casting);
+        state.combat.tactics.pending_magic_missiles.remove(casting);
     }
 }
 
@@ -79,6 +87,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let cast = d
             .class_play
+            .scene
             .cast_effects
             .get(casting)
             .ok_or("Unknown Magic Missile casting")?;
@@ -87,11 +96,16 @@ impl Engine {
             || cast.round != 0
             || !cast.resolved.is_empty()
             || d.class_play
+                .combat
                 .tactics
                 .magic_missile_allocations
                 .contains_key(casting)
-            || d.class_play.tactics.pending_magic_missiles.get(casting)
-                != Some(&d.class_play.encounter.seconds)
+            || d.class_play
+                .combat
+                .tactics
+                .pending_magic_missiles
+                .get(casting)
+                != Some(&d.class_play.scene.encounter.seconds)
         {
             return Err(
                 "Allocate this new Magic Missile casting once, before any target defenses".into(),
@@ -127,6 +141,7 @@ impl Engine {
         let source = cast.caster_actor.as_deref().unwrap_or("self");
         let origin = d
             .class_play
+            .scene
             .actors
             .get(source)
             .ok_or("Register the original caster")?;
@@ -154,6 +169,7 @@ impl Engine {
         for target in &targets {
             let actor = d
                 .class_play
+                .scene
                 .actors
                 .get(target.as_str())
                 .ok_or("Register every missile target")?;
@@ -192,6 +208,7 @@ impl Engine {
             for other in &targets {
                 let other = d
                     .class_play
+                    .scene
                     .actors
                     .get(other.as_str())
                     .ok_or("Register missile targets")?;
@@ -211,6 +228,7 @@ impl Engine {
             crate::warlock_skill_invocations::break_walk_unseen(&mut state, &mut facts);
         }
         state
+            .combat
             .tactics
             .magic_missile_allocations
             .insert(casting.into(), allocation);

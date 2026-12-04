@@ -20,11 +20,12 @@ impl Engine {
         }
         let energy = d
             .class_play
+            .combat
             .tactics
             .stolen_spells
             .get(id)
             .ok_or("Unknown stolen energy")?;
-        if energy.expires <= d.class_play.encounter.seconds {
+        if energy.expires <= d.class_play.scene.encounter.seconds {
             return Err("Stolen energy has expired".into());
         }
         let cast_request = pcgen_core::magic::CastRequest {
@@ -47,6 +48,7 @@ impl Engine {
         let mut working = d.clone();
         let stored = working
             .class_play
+            .combat
             .tactics
             .stolen_spells
             .get_mut(id)
@@ -71,9 +73,10 @@ impl Engine {
         // same reduction again through the transferred-spell execution path.
         let reduction = d
             .class_play
+            .martial_stealth
             .hampered_magic
             .get("self")
-            .filter(|effect| effect.expires > d.class_play.encounter.seconds)
+            .filter(|effect| effect.expires > d.class_play.scene.encounter.seconds)
             .map_or(0, |effect| effect.caster_level_reduction);
         let own_base = cast
             .caster_level
@@ -98,13 +101,15 @@ impl Engine {
         if result.success {
             let key = result
                 .state
+                .scene
                 .cast_effects
                 .keys()
-                .find(|key| !d.class_play.cast_effects.contains_key(*key))
+                .find(|key| !d.class_play.scene.cast_effects.contains_key(*key))
                 .cloned()
                 .ok_or("Converted spell casting record unavailable")?;
             let recorded = result
                 .state
+                .scene
                 .cast_effects
                 .get_mut(&key)
                 .ok_or("Converted casting unavailable")?;
@@ -125,6 +130,7 @@ impl Engine {
             recorded.bypass_sr = cast.bypass_sr;
             let provenance = result
                 .state
+                .combat
                 .tactics
                 .transferred_casting_levels
                 .get_mut(&key)
@@ -159,11 +165,12 @@ impl Engine {
         crate::combat::require_confusion_spell_allowed(d)?;
         let stored = d
             .class_play
+            .combat
             .tactics
             .stolen_spells
             .get(id)
             .ok_or("Unknown stored stolen spell")?;
-        if stored.expires <= d.class_play.encounter.seconds {
+        if stored.expires <= d.class_play.scene.encounter.seconds {
             return Err("This stolen spell's one-hour energy has expired".into());
         }
         let (base_caster_level, caster_level) = if let Some(level) = own_level {
@@ -188,6 +195,7 @@ impl Engine {
             if d.level_in_class("Spellthief") < 20
                 || !d
                     .class_play
+                    .combat
                     .tactics
                     .immediate_absorption
                     .as_ref()
@@ -203,11 +211,16 @@ impl Engine {
         if !request.action_available || !request.components_available {
             return Err("Required casting action and all components/foci must be available".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead || actor.unconscious || crate::bard::fascinated(d, "self") {
             return Err("The spellthief cannot cast".into());
         }
-        if d.class_play.encounter.rage.is_some() {
+        if d.class_play.scene.encounter.rage.is_some() {
             return Err("Rage prevents casting a stolen spell".into());
         }
         let definition = self
@@ -303,11 +316,12 @@ impl Engine {
             crate::native_charge::require_ordinary_action(d)?;
         }
         if swift
-            && d.class_play.tactics.reactive_actions.is_none()
+            && d.class_play.combat.tactics.reactive_actions.is_none()
             && !request.immediate_absorption
             && !matches!(time, SpellCastingTime::Immediate)
-            && (d.class_play.tactics.ninja_next_swift > d.class_play.encounter.seconds
-                || d.class_play.tactics.spellthief_next_swift > d.class_play.encounter.seconds)
+            && (d.class_play.combat.tactics.ninja_next_swift > d.class_play.scene.encounter.seconds
+                || d.class_play.combat.tactics.spellthief_next_swift
+                    > d.class_play.scene.encounter.seconds)
         {
             return Err("The recorded swift/immediate action window is unavailable".into());
         }
@@ -367,22 +381,24 @@ impl Engine {
                 "Deaf verbal casting percentile {die} vs 20% failure."
             ));
         }
-        state.tactics.stolen_spells.remove(id);
+        state.combat.tactics.stolen_spells.remove(id);
         if state
+            .combat
             .tactics
             .immediate_absorption
             .as_ref()
             .is_some_and(|window| window.spell_id == id)
         {
-            state.tactics.immediate_absorption = None;
+            state.combat.tactics.immediate_absorption = None;
         }
         if swift {
             if request.immediate_absorption || matches!(time, SpellCastingTime::Immediate) {
                 crate::reactive_actions::spend_immediate(&mut state)?;
-            } else if state.tactics.reactive_actions.is_some() {
+            } else if state.combat.tactics.reactive_actions.is_some() {
                 crate::reactive_actions::spend_swift(&mut state)?;
             }
-            state.tactics.spellthief_next_swift = state
+            state.combat.tactics.spellthief_next_swift = state
+                .scene
                 .encounter
                 .seconds
                 .checked_add(6)
@@ -392,7 +408,8 @@ impl Engine {
         } else {
             crate::reactive_actions::spend_standard_action(&mut state)?;
         }
-        state.tactics.stolen_spell_components_gp_spent = state
+        state.combat.tactics.stolen_spell_components_gp_spent = state
+            .combat
             .tactics
             .stolen_spell_components_gp_spent
             .checked_add(u64::from(material))
@@ -404,7 +421,8 @@ impl Engine {
             &format!("stolen-spell:{id}"),
             &format!("Original stolen spell {}", stored.spell.spell),
         )?;
-        state.tactics.stolen_spell_xp_spent = state
+        state.combat.tactics.stolen_spell_xp_spent = state
+            .combat
             .tactics
             .stolen_spell_xp_spent
             .checked_add(u64::from(xp))
@@ -431,18 +449,20 @@ impl Engine {
                 &metamagic,
             )?;
             state
+                .scene
                 .cast_effects
                 .get_mut(&casting)
                 .ok_or("Stolen casting event unavailable")?
                 .donor_source_class = stored.spell.source_class.clone();
             let event = state
+                .scene
                 .cast_effects
                 .get_mut(&casting)
                 .ok_or("Stolen casting event unavailable")?;
             event.original_arcane = Some(stored.spell.arcane);
             event.original_base_spell_level = Some(stored.spell.level);
             event.original_resource_spell_level = Some(stored.spell.level);
-            state.tactics.transferred_casting_levels.insert(
+            state.combat.tactics.transferred_casting_levels.insert(
                 casting.clone(),
                 pcgen_core::spelltheft::TransferredCastingLevel {
                     resource: id.into(),
@@ -452,12 +472,13 @@ impl Engine {
                     actor: "self".into(),
                     base_caster_level,
                     effective_caster_level: caster_level,
-                    seconds: state.encounter.seconds,
+                    seconds: state.scene.encounter.seconds,
                     hamper_magic: d
                         .class_play
+                        .martial_stealth
                         .hampered_magic
                         .get("self")
-                        .filter(|effect| effect.expires > d.class_play.encounter.seconds)
+                        .filter(|effect| effect.expires > d.class_play.scene.encounter.seconds)
                         .cloned(),
                     converted_own_spell: own_level.is_some(),
                 },

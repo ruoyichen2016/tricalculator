@@ -1,7 +1,7 @@
 //! SRD War domain: source-bound automatic favored-weapon feats.
 use crate::{CharacterDraft, Engine};
 pub(crate) fn active_grant(d: &CharacterDraft) -> Option<&pcgen_core::class_play::ClericWarWeapon> {
-    let record = d.class_play.cleric_war_weapon.as_ref()?;
+    let record = d.class_play.divine.cleric_war_weapon.as_ref()?;
     if let Some(alignment) = record.deity_alignment.as_deref() {
         let (law, good) = crate::spontaneous_domain::cleric_alignment_axes(&d.alignment).ok()?;
         let (deity_law, deity_good) =
@@ -37,7 +37,7 @@ impl Engine {
                 .domains
                 .iter()
                 .any(|domain| domain.eq_ignore_ascii_case("War"))
-            || d.class_play.cleric_war_weapon.is_some()
+            || d.class_play.divine.cleric_war_weapon.is_some()
             || source.trim().is_empty()
             || source.len() > 1000
         {
@@ -136,13 +136,13 @@ impl Engine {
             None
         };
         let mut state = d.class_play.clone();
-        state.cleric_war_weapon = Some(pcgen_core::class_play::ClericWarWeapon {
+        state.divine.cleric_war_weapon = Some(pcgen_core::class_play::ClericWarWeapon {
             deity: deity.into(),
             weapon: proficiency.name.clone(),
             focus_feat: focus.id.key.clone(),
             martial_feat,
             source: source.trim().into(),
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             deity_alignment: definition.alignment.clone(),
         });
         crate::feature_resolution::finish(state,true,vec![format!("Cleric War-domain Weapon Focus bound to {}; martial proficiency {}. No extra feat choice, weapon substitution or resource payment. Source: {source}",proficiency.name,martial)])
@@ -166,6 +166,7 @@ impl Engine {
         }
         let record = d
             .class_play
+            .divine
             .cleric_war_weapon
             .as_ref()
             .ok_or("No recorded War weapon source to retire")?;
@@ -188,14 +189,16 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         let previous = state
+            .divine
             .cleric_war_weapon
             .take()
             .ok_or("War source disappeared")?;
         state
+            .divine
             .cleric_war_history
             .push(pcgen_core::class_play::ClericWarRetirement {
                 grant: previous,
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 reason: reason.into(),
                 source: source.trim().into(),
             });

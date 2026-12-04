@@ -22,14 +22,15 @@ pub(crate) fn druid_alignment_allows_abilities(d: &CharacterDraft) -> bool {
     .contains(&d.alignment.trim().to_ascii_lowercase().as_str())
 }
 pub(crate) fn druid_abilities_available(d: &CharacterDraft) -> bool {
-    druid_alignment_allows_abilities(d) && d.class_play.druid_fall.is_none()
+    druid_alignment_allows_abilities(d) && d.class_play.divine.druid_fall.is_none()
 }
 pub(crate) fn require_druid_power(d: &CharacterDraft) -> Result<(), String> {
     if !druid_abilities_available(d) {
         return Err("Druid class abilities require an allowed neutral alignment; resolve ex-Druid standing and atonement before using them".into());
     }
-    if d.class_play.druid_prohibited_equipment_worn
+    if d.class_play.divine.druid_prohibited_equipment_worn
         || d.class_play
+            .divine
             .druid_equipment_uses
             .values()
             .any(|item| item.prohibited())
@@ -38,8 +39,9 @@ pub(crate) fn require_druid_power(d: &CharacterDraft) -> Result<(), String> {
     }
     if let Some(until) = d
         .class_play
+        .divine
         .druid_equipment_lockout_until
-        .filter(|until| *until > d.class_play.encounter.seconds)
+        .filter(|until| *until > d.class_play.scene.encounter.seconds)
     {
         return Err(format!(
             "Druid armor/shield violation lockout continues until encounter second {until}"
@@ -49,10 +51,11 @@ pub(crate) fn require_druid_power(d: &CharacterDraft) -> Result<(), String> {
 }
 
 pub(crate) fn active_shape(d: &CharacterDraft) -> Option<&WildShapeState> {
-    d.class_play.wild_shape.as_ref().filter(|shape| {
-        shape.expires > d.class_play.encounter.seconds
+    d.class_play.divine.wild_shape.as_ref().filter(|shape| {
+        shape.expires > d.class_play.scene.encounter.seconds
             && !d
                 .class_play
+                .scene
                 .actors
                 .get("self")
                 .is_some_and(|actor| actor.dead)
@@ -60,9 +63,14 @@ pub(crate) fn active_shape(d: &CharacterDraft) -> Option<&WildShapeState> {
 }
 pub(crate) fn thousand_faces_disguise_bonus(d: &CharacterDraft) -> i32 {
     if active_shape(d).is_none()
-        && d.class_play.thousand_faces.as_ref().is_some_and(|effect| {
-            effect.expires > d.class_play.encounter.seconds && effect.appearance.used_as_disguise
-        })
+        && d.class_play
+            .divine
+            .thousand_faces
+            .as_ref()
+            .is_some_and(|effect| {
+                effect.expires > d.class_play.scene.encounter.seconds
+                    && effect.appearance.used_as_disguise
+            })
     {
         10
     } else {
@@ -121,7 +129,7 @@ impl Engine {
         note: &str,
     ) -> Result<PlayResult, String> {
         if d.level_in_class("Druid") == 0
-            || d.class_play.druid_fall.is_some()
+            || d.class_play.divine.druid_fall.is_some()
             || note.trim().is_empty()
             || note.len() > 4000
         {
@@ -135,10 +143,10 @@ impl Engine {
             );
         }
         let mut state = d.class_play.clone();
-        state.druid_fall = Some(pcgen_core::druid::DruidFall {
+        state.divine.druid_fall = Some(pcgen_core::druid::DruidFall {
             reason,
             source_note: note.trim().into(),
-            recorded_at: state.encounter.seconds,
+            recorded_at: state.scene.encounter.seconds,
         });
         self.reopen_class_immune_stench(d, &mut state)?;
         crate::feature_resolution::finish(state,true,vec!["Druid loss recorded. Returning to an allowed alignment alone does not clear this record. Existing resources, gear, form and companion records are retained for explicit source-aware resolution.".into()])
@@ -158,15 +166,17 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         let fall = state
+            .divine
             .druid_fall
             .take()
             .ok_or("No Druid loss awaits atonement")?;
         state
+            .divine
             .druid_atonements
             .push(pcgen_core::druid::DruidAtonement {
                 fall,
                 resolution_note: note.trim().into(),
-                recorded_at: state.encounter.seconds,
+                recorded_at: state.scene.encounter.seconds,
             });
         crate::feature_resolution::finish(state,true,vec!["Completed Druid atonement recorded; native standing gates are restored without resetting resources or completing a companion ceremony. This imports the adjudicated ritual, not a free Atonement casting.".into()])
     }
@@ -186,33 +196,41 @@ impl Engine {
             return Err("Require Druid levels, an item identity and a bounded source for its actual material/use facts".into());
         }
         let key = item.trim().to_ascii_lowercase();
-        if d.class_play.druid_equipment_uses.len() >= 1000
-            && !d.class_play.druid_equipment_uses.contains_key(&key)
+        if d.class_play.divine.druid_equipment_uses.len() >= 1000
+            && !d.class_play.divine.druid_equipment_uses.contains_key(&key)
         {
             return Err("At most 1000 Druid equipment evidence records are supported".into());
         }
-        if d.class_play.druid_equipment_uses.get(&key) == Some(&evidence) {
+        if d.class_play.divine.druid_equipment_uses.get(&key) == Some(&evidence) {
             return Err("This exact equipment evidence is already recorded".into());
         }
         let before = d
             .class_play
+            .divine
             .druid_equipment_uses
             .values()
             .any(|item| item.prohibited());
         let mut state = d.class_play.clone();
-        state.druid_equipment_uses.insert(key, evidence);
+        state.divine.druid_equipment_uses.insert(key, evidence);
         let after = state
+            .divine
             .druid_equipment_uses
             .values()
             .any(|item| item.prohibited());
         if before && !after {
             let until = state
+                .scene
                 .encounter
                 .seconds
                 .checked_add(86400)
                 .ok_or("Druid equipment lockout time overflow")?;
-            state.druid_equipment_lockout_until =
-                Some(state.druid_equipment_lockout_until.unwrap_or(0).max(until));
+            state.divine.druid_equipment_lockout_until = Some(
+                state
+                    .divine
+                    .druid_equipment_lockout_until
+                    .unwrap_or(0)
+                    .max(until),
+            );
         }
         crate::feature_resolution::finish(state,true,vec![format!("Druid equipment evidence updated for {item}; prohibited use from recorded items {after}. Metal worn armor and nonwood shields trigger the core restriction. Ending the last recorded violation starts its 24-hour aftermath; any independent aggregate violation remains active. Inventory and don/doff actions are not changed.")])
     }
@@ -225,19 +243,25 @@ impl Engine {
         if d.level_in_class("Druid") == 0 {
             return Err("This equipment restriction requires Druid levels".into());
         }
-        if worn == d.class_play.druid_prohibited_equipment_worn {
+        if worn == d.class_play.divine.druid_prohibited_equipment_worn {
             return Err("Record an actual change in prohibited armor/shield use".into());
         }
         let mut state = d.class_play.clone();
-        state.druid_prohibited_equipment_worn = worn;
+        state.divine.druid_prohibited_equipment_worn = worn;
         if !worn {
             let until = state
+                .scene
                 .encounter
                 .seconds
                 .checked_add(86400)
                 .ok_or("Druid equipment lockout time overflow")?;
-            state.druid_equipment_lockout_until =
-                Some(state.druid_equipment_lockout_until.unwrap_or(0).max(until));
+            state.divine.druid_equipment_lockout_until = Some(
+                state
+                    .divine
+                    .druid_equipment_lockout_until
+                    .unwrap_or(0)
+                    .max(until),
+            );
         }
         crate::feature_resolution::finish(
             state,
@@ -262,7 +286,12 @@ impl Engine {
         if d.level_in_class("Druid") < 13 || active_shape(d).is_some() {
             return Err("A Thousand Faces requires Druid 13 and the natural form".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead || actor.unconscious || crate::bard::fascinated(d, "self") {
             return Err("A conscious, unfascinated druid is required".into());
         }
@@ -276,13 +305,14 @@ impl Engine {
         // Default effective caster level of a supernatural ability is total HD.
         let expires = d
             .class_play
+            .scene
             .encounter
             .seconds
             .checked_add(u64::from(d.total_level()) * 600)
             .ok_or("Time overflow")?;
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_standard_action(&mut state)?;
-        state.thousand_faces = Some(pcgen_core::druid::ThousandFacesState {
+        state.divine.thousand_faces = Some(pcgen_core::druid::ThousandFacesState {
             appearance,
             expires,
         });
@@ -301,7 +331,12 @@ impl Engine {
                 "Voluntary A Thousand Faces alteration requires Druid 13 in natural form".into(),
             );
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead || actor.unconscious || crate::bard::fascinated(d, "self") {
             return Err(
                 "A conscious, unfascinated druid is required for voluntary restoration".into(),
@@ -310,6 +345,7 @@ impl Engine {
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_standard_action(&mut state)?;
         state
+            .divine
             .thousand_faces
             .take()
             .ok_or("No A Thousand Faces alteration is recorded")?;
@@ -327,7 +363,12 @@ impl Engine {
         crate::native_charge::require_attack_action(d)?;
         crate::monk_actions::require_action_available(d)?;
         let shape = active_shape(d).ok_or("No active Wild Shape")?;
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead || actor.unconscious {
             return Err("A conscious attacker is required".into());
         }
@@ -501,6 +542,7 @@ impl Engine {
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register self first")?;
@@ -616,12 +658,17 @@ impl Engine {
         };
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_standard_action(&mut state)?;
-        let spent = state.resources.daily.entry(resource.into()).or_default();
+        let spent = state
+            .scene
+            .resources
+            .daily
+            .entry(resource.into())
+            .or_default();
         if *spent >= limit {
             return Err("No uses remain in this Wild Shape daily pool".into());
         }
         *spent += 1;
-        let started = state.encounter.seconds;
+        let started = state.scene.encounter.seconds;
         let expires = started
             .checked_add(u64::from(level) * 3600)
             .ok_or("Time overflow")?;
@@ -635,6 +682,7 @@ impl Engine {
             &mut facts,
         )?;
         let natural_geometry = state
+            .divine
             .wild_shape
             .as_ref()
             .and_then(|shape| shape.natural_geometry.clone())
@@ -643,15 +691,16 @@ impl Engine {
                 reach_feet: actor.touch_reach_feet,
             });
         if state
+            .divine
             .wild_shape
             .as_ref()
             .is_some_and(|shape| shape.added_aquatic)
         {
-            if let Some(subtypes) = state.actor_subtypes.get_mut("self") {
+            if let Some(subtypes) = state.scene.actor_subtypes.get_mut("self") {
                 subtypes.retain(|name| !name.eq_ignore_ascii_case("aquatic"));
             }
         }
-        let subtypes = state.actor_subtypes.entry("self".into()).or_default();
+        let subtypes = state.scene.actor_subtypes.entry("self".into()).or_default();
         let added_aquatic = anatomy.aquatic
             && !subtypes
                 .iter()
@@ -659,7 +708,11 @@ impl Engine {
         if added_aquatic {
             subtypes.push("aquatic".into());
         }
-        let scene = state.actors.get_mut("self").ok_or("Register self first")?;
+        let scene = state
+            .scene
+            .actors
+            .get_mut("self")
+            .ok_or("Register self first")?;
         scene.space = match form.size {
             ShapeSize::Large => 2,
             ShapeSize::Huge => 3,
@@ -667,6 +720,7 @@ impl Engine {
         };
         scene.touch_reach_feet = anatomy.reach_feet;
         let mut melded_equipment = state
+            .divine
             .wild_shape
             .as_ref()
             .map(|shape| shape.melded_equipment.clone())
@@ -679,8 +733,8 @@ impl Engine {
                 melded_equipment.push(item.clone());
             }
         }
-        state.wild_shape_end_source = None;
-        state.wild_shape = Some(WildShapeState {
+        state.divine.wild_shape_end_source = None;
+        state.divine.wild_shape = Some(WildShapeState {
             form,
             started,
             expires,
@@ -709,9 +763,13 @@ impl Engine {
             );
         }
         let mut state = d.class_play.clone();
-        let shape = state.wild_shape.take().ok_or("No Wild Shape is recorded")?;
+        let shape = state
+            .divine
+            .wild_shape
+            .take()
+            .ok_or("No Wild Shape is recorded")?;
         restore_geometry(&mut state, &shape);
-        state.wild_shape_end_source = Some(source.trim().into());
+        state.divine.wild_shape_end_source = Some(source.trim().into());
         crate::feature_resolution::finish(state,true,vec![format!("Forced Wild Shape return recorded: {source}. Natural geometry and previously melded equipment become available; no action, healing or use refund is granted. New equipment worn in the assumed form still requires its existing handling path.")])
     }
     pub fn end_wild_shape(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
@@ -721,6 +779,7 @@ impl Engine {
         crate::monk_actions::require_action_available(d)?;
         let actor = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register self first")?;
@@ -731,7 +790,11 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_standard_action(&mut state)?;
-        let shape = state.wild_shape.take().ok_or("No Wild Shape is recorded")?;
+        let shape = state
+            .divine
+            .wild_shape
+            .take()
+            .ok_or("No Wild Shape is recorded")?;
         restore_geometry(&mut state, &shape);
         crate::feature_resolution::finish(state,true,vec!["Returned to natural form as a standard action; no use refunded and no opportunity provoked.".into()])
     }
@@ -741,38 +804,45 @@ pub(crate) fn refresh(state: &mut pcgen_core::class_play::ClassPlay) {
     crate::hexblade_familiar::refresh_touch_designation(state);
     crate::animal_companion::refresh_shared_spells(state);
     if state
+        .scene
         .actors
         .get("self")
         .is_some_and(|actor| actor.dead || actor.unconscious)
     {
-        state.companion_ceremony = None;
+        state.companions.companion_ceremony = None;
     }
     if state
+        .divine
         .thousand_faces
         .as_ref()
-        .is_some_and(|effect| effect.expires <= state.encounter.seconds)
+        .is_some_and(|effect| effect.expires <= state.scene.encounter.seconds)
     {
-        state.thousand_faces = None;
+        state.divine.thousand_faces = None;
     }
     if state
+        .divine
         .wild_shape
         .as_ref()
-        .is_some_and(|shape| shape.expires <= state.encounter.seconds)
-        || state.actors.get("self").is_some_and(|actor| actor.dead)
+        .is_some_and(|shape| shape.expires <= state.scene.encounter.seconds)
+        || state
+            .scene
+            .actors
+            .get("self")
+            .is_some_and(|actor| actor.dead)
     {
-        if let Some(shape) = state.wild_shape.take() {
+        if let Some(shape) = state.divine.wild_shape.take() {
             restore_geometry(state, &shape);
         }
     }
 }
 fn restore_geometry(state: &mut pcgen_core::class_play::ClassPlay, shape: &WildShapeState) {
     if shape.added_aquatic {
-        if let Some(subtypes) = state.actor_subtypes.get_mut("self") {
+        if let Some(subtypes) = state.scene.actor_subtypes.get_mut("self") {
             subtypes.retain(|name| !name.eq_ignore_ascii_case("aquatic"));
         }
     }
     if let (Some(actor), Some(natural)) = (
-        state.actors.get_mut("self"),
+        state.scene.actors.get_mut("self"),
         shape.natural_geometry.as_ref(),
     ) {
         actor.space = natural.space;

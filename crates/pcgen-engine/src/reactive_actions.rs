@@ -13,6 +13,7 @@ pub(crate) fn spend_swift(state: &mut ClassPlay) -> Result<(), String> {
         );
     }
     let ledger = state
+        .combat
         .tactics
         .reactive_actions
         .as_mut()
@@ -52,6 +53,7 @@ pub(crate) fn spend_immediate(state: &mut ClassPlay) -> Result<(), String> {
         );
     }
     let ledger = state
+        .combat
         .tactics
         .reactive_actions
         .as_mut()
@@ -91,14 +93,14 @@ pub(crate) fn spend_detection_standard_action(
     magic: bool,
 ) -> Result<(), String> {
     if magic {
-        let session = state.tactics.spellthief_detect_magic.take();
+        let session = state.combat.tactics.spellthief_detect_magic.take();
         let result = spend_standard_action(state);
-        state.tactics.spellthief_detect_magic = session;
+        state.combat.tactics.spellthief_detect_magic = session;
         result
     } else {
-        let session = state.tactics.paladin_evil_detection.take();
+        let session = state.combat.tactics.paladin_evil_detection.take();
         let result = spend_standard_action(state);
-        state.tactics.paladin_evil_detection = session;
+        state.combat.tactics.paladin_evil_detection = session;
         result
     }
 }
@@ -121,7 +123,7 @@ fn spend_standard_action_with_music(
         return Err("A nauseated or dazed actor cannot take a standard action".into());
     }
     let staggered = crate::combat::condition(state, "self", "staggered");
-    let Some(ledger) = state.tactics.reactive_actions.as_ref() else {
+    let Some(ledger) = state.combat.tactics.reactive_actions.as_ref() else {
         if staggered {
             return Err("Track actual turns to enforce staggered action limits".into());
         }
@@ -150,27 +152,30 @@ fn spend_standard_action_with_music(
     let turn = ledger.turn;
     if staggered
         && state
+            .combat
             .tactics
             .own_move_actions
             .is_some_and(|(id, count)| id == turn && count > 0)
     {
         return Err("Staggered actors may take one standard or move action, not both".into());
     }
-    if state.tactics.own_standard_action_turn == Some(turn)
-        || state.tactics.lowered_spell_resistance_turn == Some(turn)
+    if state.combat.tactics.own_standard_action_turn == Some(turn)
+        || state.combat.tactics.lowered_spell_resistance_turn == Some(turn)
         || crate::native_charge::active(state)
         || state
+            .combat
             .tactics
             .running_defense
             .is_some_and(|(id, _)| id == turn)
         || state
+            .combat
             .tactics
             .own_move_actions
             .is_some_and(|(id, count)| id == turn && count >= 2)
     {
         return Err("The current own turn's standard action is already consumed".into());
     }
-    state.tactics.own_standard_action_turn = Some(turn);
+    state.combat.tactics.own_standard_action_turn = Some(turn);
     crate::concentration::end_detection_concentration(state);
     crate::augment_familiar::end_self_concentration(state);
     if !preserve_music {
@@ -193,11 +198,12 @@ pub(crate) fn spend_full_round_action(state: &mut ClassPlay) -> Result<(), Strin
     if crate::combat::condition(state, "self", "staggered") {
         return Err("A staggered actor cannot take a full-round action".into());
     }
-    let Some(ledger) = state.tactics.reactive_actions.as_ref() else {
+    let Some(ledger) = state.combat.tactics.reactive_actions.as_ref() else {
         return spend_standard_action(state);
     };
     let turn = ledger.turn;
     if state
+        .combat
         .tactics
         .own_move_actions
         .is_some_and(|(id, count)| id == turn && count > 0)
@@ -207,7 +213,7 @@ pub(crate) fn spend_full_round_action(state: &mut ClassPlay) -> Result<(), Strin
         );
     }
     spend_standard_action(state)?;
-    state.tactics.own_move_actions = Some((turn, 1));
+    state.combat.tactics.own_move_actions = Some((turn, 1));
     Ok(())
 }
 pub(crate) fn spend_move_action(state: &mut ClassPlay) -> Result<(), String> {
@@ -218,6 +224,7 @@ pub(crate) fn spend_move_action(state: &mut ClassPlay) -> Result<(), String> {
     let nauseated = crate::combat::condition(state, "self", "nauseated");
     let staggered = crate::combat::condition(state, "self", "staggered");
     let Some(ledger) = state
+        .combat
         .tactics
         .reactive_actions
         .as_ref()
@@ -242,6 +249,7 @@ pub(crate) fn spend_move_action(state: &mut ClassPlay) -> Result<(), String> {
         };
     };
     let used = state
+        .combat
         .tactics
         .own_move_actions
         .filter(|(turn, _)| *turn == ledger.turn)
@@ -249,8 +257,8 @@ pub(crate) fn spend_move_action(state: &mut ClassPlay) -> Result<(), String> {
         .unwrap_or(0);
     if staggered
         && (used > 0
-            || state.tactics.own_standard_action_turn == Some(ledger.turn)
-            || state.tactics.lowered_spell_resistance_turn == Some(ledger.turn))
+            || state.combat.tactics.own_standard_action_turn == Some(ledger.turn)
+            || state.combat.tactics.lowered_spell_resistance_turn == Some(ledger.turn))
     {
         return Err("Staggered actors may take one move or standard action, not both".into());
     }
@@ -261,6 +269,7 @@ pub(crate) fn spend_move_action(state: &mut ClassPlay) -> Result<(), String> {
         );
     }
     if state
+        .combat
         .tactics
         .running_defense
         .is_some_and(|(turn, _)| turn == ledger.turn)
@@ -270,10 +279,10 @@ pub(crate) fn spend_move_action(state: &mut ClassPlay) -> Result<(), String> {
     if crate::native_charge::active(state) {
         return Err("This turn's full-round charge already consumed movement".into());
     }
-    if state.tactics.lowered_spell_resistance_turn == Some(ledger.turn) && used >= 1 {
+    if state.combat.tactics.lowered_spell_resistance_turn == Some(ledger.turn) && used >= 1 {
         return Err("Lowering spell resistance spent this turn's standard action; only one move action remains".into());
     }
-    if state.tactics.own_standard_action_turn == Some(ledger.turn) && used >= 1 {
+    if state.combat.tactics.own_standard_action_turn == Some(ledger.turn) && used >= 1 {
         return Err(
             "A recorded standard action leaves only one move action on this own turn".into(),
         );
@@ -281,7 +290,7 @@ pub(crate) fn spend_move_action(state: &mut ClassPlay) -> Result<(), String> {
     if nauseated && used >= 1 {
         return Err("Nauseated actors may take only one move action on their own turn".into());
     }
-    state.tactics.own_move_actions = Some((
+    state.combat.tactics.own_move_actions = Some((
         ledger.turn,
         used.checked_add(1).ok_or("Move action count overflow")?,
     ));
@@ -300,7 +309,12 @@ impl Engine {
         actual_move_action: bool,
     ) -> Result<PlayResult, String> {
         crate::monk_actions::require_action_available(d)?;
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if !actual_move_action
             || actor.dead
             || actor.unconscious
@@ -312,6 +326,7 @@ impl Engine {
         }
         if !d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -324,33 +339,42 @@ impl Engine {
         crate::feature_resolution::finish(state,true,vec!["One externally resolved move action recorded for the actual own turn; nausea permits no second move action. This entry does not move positions or spend another native movement's action again.".into()])
     }
     pub fn initialize_reactive_actions(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
-        if d.class_play.tactics.reactive_actions.is_some() {
+        if d.class_play.combat.tactics.reactive_actions.is_some() {
             return Err(
                 "Reactive-action tracking already exists; do not reset spent actions or debt"
                     .into(),
             );
         }
-        if d.class_play.lurk_power_drain.is_some() || !d.class_play.lurk_drained_points.is_empty() {
+        if d.class_play.psionics.lurk_power_drain.is_some()
+            || !d.class_play.psionics.lurk_drained_points.is_empty()
+        {
             return Err("Restore the original turn ledger for pending Power Drain or recorded drained points".into());
         }
-        if d.class_play.power_attack_round.is_some()
-            || d.class_play.native_attack_roll_turn.is_some()
-            || !d.class_play.throws_rounds.is_empty()
-            || !d.class_play.five_foot_steps.is_empty()
-            || d.class_play.ordinary_movement_turn.is_some()
-            || d.class_play.samurai_kiai_turn.is_some()
-            || d.class_play.hexblade_curse_turn.is_some()
-            || d.class_play.stunning_fist_used_turn.is_some()
-            || !d.class_play.stunning_fist_stuns.is_empty()
-            || !d.class_play.devoted_inquisitor_dazes.is_empty()
-            || d.class_play.mounted_combat_used_turn.is_some()
-            || d.class_play.tactics.shield_ally_full_turn.is_some()
-            || d.class_play.tactics.shield_ally.is_some()
+        if d.class_play.combat.power_attack_round.is_some()
+            || d.class_play.combat.native_attack_roll_turn.is_some()
+            || !d.class_play.martial_stealth.throws_rounds.is_empty()
+            || !d.class_play.combat.five_foot_steps.is_empty()
+            || d.class_play.combat.ordinary_movement_turn.is_some()
+            || d.class_play.combat.samurai_kiai_turn.is_some()
+            || d.class_play.arcane.hexblade_curse_turn.is_some()
+            || d.class_play
+                .martial_stealth
+                .stunning_fist_used_turn
+                .is_some()
+            || !d.class_play.martial_stealth.stunning_fist_stuns.is_empty()
+            || !d
+                .class_play
+                .martial_stealth
+                .devoted_inquisitor_dazes
+                .is_empty()
+            || d.class_play.combat.mounted_combat_used_turn.is_some()
+            || d.class_play.combat.tactics.shield_ally_full_turn.is_some()
+            || d.class_play.combat.tactics.shield_ally.is_some()
         {
             return Err("Restore the original native turn ledger before reinitializing over recorded combat or movement intervals".into());
         }
         let mut state = d.class_play.clone();
-        state.tactics.reactive_actions = Some(Default::default());
+        state.combat.tactics.reactive_actions = Some(Default::default());
         crate::feature_resolution::finish(state,true,vec!["Swift/immediate tracking initialized outside an own turn. Record actual own-turn boundaries; elapsed seconds do not refresh these resources.".into()])
     }
     pub fn begin_reactive_turn(&self, d: &CharacterDraft, id: &str) -> Result<PlayResult, String> {
@@ -371,6 +395,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         let ledger = state
+            .combat
             .tactics
             .reactive_actions
             .as_mut()
@@ -391,21 +416,21 @@ impl Engine {
         let mut facts = vec![format!(
             "Own turn {id} begins. Prior off-turn immediate debt remains until this turn ends."
         )];
-        if let Some(choice) = state.power_attack_round.take() {
+        if let Some(choice) = state.combat.power_attack_round.take() {
             facts.push(format!("Prior Power Attack choice -{} expired at this own-turn boundary and was retained in history.",choice.penalty));
-            state.power_attack_history.push(choice);
+            state.combat.power_attack_history.push(choice);
         }
         crate::dark_companion::begin_owner_turn(&mut state, &mut facts);
-        state.native_attack_roll_turn = None;
+        state.combat.native_attack_roll_turn = None;
         crate::monk_actions::expire_stunning_fist_stuns(&mut state, &mut facts);
         crate::class_actions::expire_devoted_dazes(&mut state, &mut facts);
-        if state.stunning_fist_used_turn.is_some()
+        if state.martial_stealth.stunning_fist_used_turn.is_some()
             && !crate::monk_actions::stunning_fist_declaration_active(&state)
-            && state.tactics.stunning_fist.take().is_some()
+            && state.combat.tactics.stunning_fist.take().is_some()
         {
             facts.push("Unused prior-turn Stunning Fist declaration expired; its daily use remains spent. The new actual turn supplies the next round's allowance.".into());
         }
-        if state.tactics.shield_ally.take().is_some() {
+        if state.combat.tactics.shield_ally.take().is_some() {
             facts.push("Shield Ally ended at the start of this actual own turn; previously committed hit absorption choices remain attached to their hits.".into());
         }
         if keep_sr_lowered {
@@ -420,6 +445,7 @@ impl Engine {
     pub fn end_reactive_turn(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
         let ledger = state
+            .combat
             .tactics
             .reactive_actions
             .as_mut()
@@ -436,6 +462,7 @@ impl Engine {
         }
         let ended_turn = ledger.turn;
         let expired = state
+            .combat
             .feint_timing
             .iter()
             .filter(|(_, timing)| {
@@ -446,10 +473,10 @@ impl Engine {
             .map(|(target, _)| target.clone())
             .collect::<Vec<_>>();
         for target in expired {
-            state.encounter.feints.remove(&target);
-            state.feint_timing.remove(&target);
+            state.scene.encounter.feints.remove(&target);
+            state.combat.feint_timing.remove(&target);
         }
-        for pool in &mut state.lurk_drained_points {
+        for pool in &mut state.psionics.lurk_drained_points {
             if pool.usable_turn <= ended_turn {
                 pool.remaining = 0;
             }
@@ -457,6 +484,7 @@ impl Engine {
         crate::psionic_focus::refresh(&mut state);
         let mut facts=vec!["Own turn ends; immediate-action debt due through this turn is discharged. An off-turn immediate action may now consume the following turn's swift action.".into()];
         let weapons = state
+            .combat
             .tactics
             .weapon_finesse_sequences
             .keys()

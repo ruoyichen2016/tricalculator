@@ -16,10 +16,14 @@ fn render_eldritch_erosion_and_transfers(out: &mut String, id: &str, d: &Charact
         || d.level_in_class("Rogue") > 0
         || d.level_in_class("Ninja") > 0
         || d.level_in_class("Scout") > 0
-        || !d.class_play.eldritch_erosion_effects.is_empty()
+        || !d
+            .class_play
+            .martial_stealth
+            .eldritch_erosion_effects
+            .is_empty()
     {
         out.push_str("<details><summary>Dragon 344: Eldritch Erosion</summary><p>Requires the acquired Dragon 344 feat and a queued qualifying precision attack. Sacrifice two remaining damage dice from the chosen ability and retain at least one. A successful attack reduces spell resistance by 5, minimum 1, for one minute. Further applications refresh the duration. This is separate from the Complete Scoundrel version.</p>");
-        if let Some(declaration) = &d.class_play.eldritch_erosion_attack {
+        if let Some(declaration) = &d.class_play.martial_stealth.eldritch_erosion_attack {
             out.push_str(&format!(
                 "<p>Declared against {} at second {}, using {:?}. {}</p>",
                 escape(&declaration.target),
@@ -56,17 +60,24 @@ fn render_eldritch_erosion_and_transfers(out: &mut String, id: &str, d: &Charact
         }
         for (target, effect) in d
             .class_play
+            .martial_stealth
             .eldritch_erosion_effects
             .iter()
-            .filter(|(_, effect)| effect.expires > d.class_play.encounter.seconds)
+            .filter(|(_, effect)| effect.expires > d.class_play.scene.encounter.seconds)
         {
-            out.push_str(&format!("<p>{}: spell resistance -5, minimum 1; {} seconds remain. Forgone {:?} dice {:?}. {}</p>",escape(target),effect.expires-d.class_play.encounter.seconds,effect.precision,effect.forgone_dice,escape(&effect.source)));
+            out.push_str(&format!("<p>{}: spell resistance -5, minimum 1; {} seconds remain. Forgone {:?} dice {:?}. {}</p>",escape(target),effect.expires-d.class_play.scene.encounter.seconds,effect.precision,effect.forgone_dice,escape(&effect.source)));
         }
         out.push_str("<p>Payments mixing different precision abilities, ranged delivery and overlapping SR theft still require separate resolution.</p></details>");
     }
-    if !d.class_play.tactics.transferred_casting_levels.is_empty() {
+    if !d
+        .class_play
+        .combat
+        .tactics
+        .transferred_casting_levels
+        .is_empty()
+    {
         out.push_str("<details><summary>Transferred spell energy: casting levels</summary>");
-        for (casting, record) in &d.class_play.tactics.transferred_casting_levels {
+        for (casting, record) in &d.class_play.combat.tactics.transferred_casting_levels {
             out.push_str(&format!("<p>{}: {} from {}, original caster level {}. {} used {} at second {}: casting baseline {}, final caster level {}. Converted to an own spell: {}.</p>",escape(casting),escape(&record.donor_spell),escape(&record.owner),record.donor_caster_level,escape(&record.actor),escape(&record.resource),record.seconds,record.base_caster_level,record.effective_caster_level,record.converted_own_spell));
             if let Some(hamper) = &record.hamper_magic {
                 out.push_str(&format!(
@@ -180,6 +191,7 @@ fn render_spellskill(out: &mut String, id: &str, d: &CharacterDraft) {
         } else {
             let used = d
                 .class_play
+                .scene
                 .resources
                 .daily
                 .get("spellskill")
@@ -188,9 +200,10 @@ fn render_spellskill(out: &mut String, id: &str, d: &CharacterDraft) {
             out.push_str(&format!("<p>Daily uses: {used}/{}. Enhancement +{}; duration {} minutes. Only one skill pair can be active. Stolen-spell casting remains available.</p>",d.level_in_class("Spellthief")/2,d.level_in_class("Spellthief")/3,d.level_in_class("Spellthief")));
             if let Some(effect) = d
                 .class_play
+                .martial_stealth
                 .spellskill
                 .as_ref()
-                .filter(|effect| effect.expires > d.class_play.encounter.seconds)
+                .filter(|effect| effect.expires > d.class_play.scene.encounter.seconds)
             {
                 out.push_str(&format!(
                     "<p>{}: {}; enhancement +{}; {} seconds remaining. Action ruling: {:?}. {}</p>",
@@ -201,7 +214,7 @@ fn render_spellskill(out: &mut String, id: &str, d: &CharacterDraft) {
                     },
                     escape(&effect.pair.skills().join(" / ")),
                     effect.bonus,
-                    effect.expires - d.class_play.encounter.seconds,
+                    effect.expires - d.class_play.scene.encounter.seconds,
                     effect.activation_action,
                     escape(&effect.activation_source)
                 ));
@@ -283,11 +296,12 @@ fn render_cursed_blow(out: &mut String, id: &str, d: &CharacterDraft) {
         }
         out.push_str("<p>The printed successful-save penalty equals the failed-save penalty, and the level-7 duration example conflicts with the level-round rule. The native path uses the literal equal penalty and level-round duration with explicit adjudication. Domain-only/prepared metamagic payment and complete ability-type interactions remain incomplete.</p>");
         if d.class_play
+            .martial_stealth
             .cursed_blow_opportunity
             .as_ref()
             .is_some_and(|event| {
                 event.available_revision == d.class_play.revision
-                    && event.seconds == d.class_play.encounter.seconds
+                    && event.seconds == d.class_play.scene.encounter.seconds
             })
         {
             begin(out, id, d.class_play.revision, "cursed_blow_complete");
@@ -333,17 +347,19 @@ fn render_spelleater(out: &mut String, id: &str, d: &CharacterDraft) {
             out.push_str("<p>Absorb Spell is replaced. Consume stored spell/SLA energy to heal twice its level as a swift action. At level 12, level-5+ stolen spells can instead neutralize poison, remove diseases or resolve the supported Restoration recovery components below. Experience-level restoration remains incomplete.</p>");
             for (key, level, spell_like) in d
                 .class_play
+                .combat
                 .tactics
                 .stolen_spells
                 .iter()
-                .filter(|(_, stored)| stored.expires > d.class_play.encounter.seconds)
+                .filter(|(_, stored)| stored.expires > d.class_play.scene.encounter.seconds)
                 .map(|(key, stored)| (key, stored.spell.level, false))
                 .chain(
                     d.class_play
+                        .combat
                         .tactics
                         .stolen_spell_like
                         .iter()
-                        .filter(|(_, stored)| stored.expires > d.class_play.encounter.seconds)
+                        .filter(|(_, stored)| stored.expires > d.class_play.scene.encounter.seconds)
                         .map(|(key, stored)| (key, stored.ability.spell_level, true)),
                 )
             {

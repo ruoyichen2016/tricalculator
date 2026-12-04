@@ -3,9 +3,10 @@ use crate::{class_play::PlayResult, CharacterDraft, Engine};
 use pcgen_core::{class_play::EffectOrigin, magic::SaveKind};
 pub(crate) fn cursed_blow_penalty(state: &pcgen_core::class_play::ClassPlay, target: &str) -> i32 {
     state
+        .martial_stealth
         .cursed_blow_effects
         .iter()
-        .filter(|effect| effect.target == target && effect.expires > state.encounter.seconds)
+        .filter(|effect| effect.target == target && effect.expires > state.scene.encounter.seconds)
         .map(|effect| effect.penalty as i32)
         .max()
         .unwrap_or(0)
@@ -66,7 +67,7 @@ impl Engine {
         if d.skills.values().any(|ranks| *ranks != 0.0)
             || !d.spells.is_empty()
             || !d.preparations.is_empty()
-            || !d.class_play.cast_effects.is_empty()
+            || !d.class_play.scene.cast_effects.is_empty()
         {
             return Err("Select Trickster before assigning skill ranks, learning spells or recording casting".into());
         }
@@ -180,8 +181,8 @@ impl Engine {
         {
             return Err("Hamper Magic is already selected".into());
         }
-        updated.class_play.tactics.steal_energy_attack = None;
-        updated.class_play.tactics.steal_sla_attack = None;
+        updated.class_play.combat.tactics.steal_energy_attack = None;
+        updated.class_play.combat.tactics.steal_sla_attack = None;
         updated.class_play.revision = updated
             .class_play
             .revision
@@ -204,7 +205,7 @@ impl Engine {
         {
             return Err("Acquire the level-3 Hamper Magic substitution first".into());
         }
-        if d.class_play.hamper_magic_attack.is_some() {
+        if d.class_play.martial_stealth.hamper_magic_attack.is_some() {
             return Err("Resolve the previous Hamper Magic declaration".into());
         }
         self.effective_save_bonus(d, &request.target, pcgen_core::magic::SaveKind::Will)?;
@@ -216,14 +217,16 @@ impl Engine {
             return Err("Supply at least one forgone die, a Will d20, and externally resolved ability-type/SR interactions".into());
         }
         if d.class_play
+            .martial_stealth
             .hampered_magic
             .get(&request.target)
-            .is_some_and(|effect| effect.expires > d.class_play.encounter.seconds)
+            .is_some_and(|effect| effect.expires > d.class_play.scene.encounter.seconds)
         {
             return Err("Overlapping Hamper Magic applications require external adjudication; this path does not invent stacking".into());
         }
         let sneak = d
             .class_play
+            .combat
             .tactics
             .rogue_sneak_attack
             .as_ref()
@@ -235,7 +238,7 @@ impl Engine {
             return Err("Hamper Magic requires sufficient qualified Sneak Attack dice".into());
         }
         let mut state = d.class_play.clone();
-        state.hamper_magic_attack = Some(request);
+        state.martial_stealth.hamper_magic_attack = Some(request);
         crate::feature_resolution::finish(state,true,vec!["Hamper Magic declared for the next native weapon attack. A miss or another target consumes the declaration; qualifying hits forgo distinct Sneak Attack dice after other substitutions.".into()])
     }
     pub fn select_spellthief_spellskill(
@@ -385,7 +388,7 @@ impl Engine {
                 "Cursed Blow conflicts with Trickster's replacement of Sneak Attack growth".into(),
             );
         }
-        if d.class_play.tactics.rogue_sneak_attack.is_some() {
+        if d.class_play.combat.tactics.rogue_sneak_attack.is_some() {
             return Err(
                 "Resolve or clear the queued Sneak Attack before changing its available dice"
                     .into(),
@@ -425,7 +428,7 @@ impl Engine {
         {
             return Err("Spelleater is already selected".into());
         }
-        result.class_play.tactics.immediate_absorption = None;
+        result.class_play.combat.tactics.immediate_absorption = None;
         result.class_play.revision = result
             .class_play
             .revision
@@ -451,7 +454,12 @@ impl Engine {
                     .into(),
             );
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead
             || actor.unconscious
             || ["dazed", "fascinated"]
@@ -460,10 +468,11 @@ impl Engine {
         {
             return Err("The Spellthief cannot consume stolen energy".into());
         }
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         let level = if spell_like {
             let stored = d
                 .class_play
+                .combat
                 .tactics
                 .stolen_spell_like
                 .get(id)
@@ -475,6 +484,7 @@ impl Engine {
         } else {
             let stored = d
                 .class_play
+                .combat
                 .tactics
                 .stolen_spells
                 .get(id)
@@ -492,17 +502,18 @@ impl Engine {
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_swift(&mut state)?;
         if spell_like {
-            state.tactics.stolen_spell_like.remove(id);
+            state.combat.tactics.stolen_spell_like.remove(id);
         } else {
-            state.tactics.stolen_spells.remove(id);
+            state.combat.tactics.stolen_spells.remove(id);
         }
         if state
+            .combat
             .tactics
             .immediate_absorption
             .as_ref()
             .is_some_and(|window| window.spell_id == id)
         {
-            state.tactics.immediate_absorption = None;
+            state.combat.tactics.immediate_absorption = None;
         }
         Ok((state, level))
     }
@@ -534,6 +545,7 @@ impl Engine {
         }
         let actor = d
             .class_play
+            .divine
             .necromancy
             .actors
             .get("self")
@@ -565,15 +577,20 @@ impl Engine {
         let (mut state, level) = self.spend_spelleater_energy(d, id, false, true)?;
         let mut facts=vec![format!("Spelleater consumed level-{level} stolen spell {id} for Restoration on self: one swift action. Unrecognized magical penalties and experience-level recovery were resolved separately or absent; no HP-healing mode or second resource payment.")];
         let sources: std::collections::BTreeSet<String> = state
+            .combat
             .combat_state
             .effects
             .values()
             .filter(|effect| {
                 effect.target == "self"
-                    && effect.expires > state.encounter.seconds
-                    && state.cast_effects.get(&effect.casting).is_some_and(|cast| {
-                        !crate::spellthief_effect::ordinary_dispel_immune(&cast.spell)
-                    })
+                    && effect.expires > state.scene.encounter.seconds
+                    && state
+                        .scene
+                        .cast_effects
+                        .get(&effect.casting)
+                        .is_some_and(|cast| {
+                            !crate::spellthief_effect::ordinary_dispel_immune(&cast.spell)
+                        })
                     && match &effect.condition {
                         pcgen_core::combat::SpellCondition::RayStrengthPenalty { amount } => {
                             *amount > 0
@@ -606,15 +623,15 @@ impl Engine {
         crate::ability_damage::restore(&mut state, "self", &damage, &mut facts)?;
         crate::ability_damage::restore_drain(&mut state, "self", &drain, &mut facts)?;
         crate::necromancy::restore_negative_levels(&mut state, "self", &mut facts)?;
-        state.encounter.fatigued = false;
-        state.combat_state.effects.retain(|_, effect| {
+        state.scene.encounter.fatigued = false;
+        state.combat.combat_state.effects.retain(|_, effect| {
             effect.target != "self"
                 || !matches!(
                     effect.condition,
                     pcgen_core::combat::SpellCondition::Fatigued
                 )
         });
-        state.encounter.conditions.retain(|condition| {
+        state.scene.encounter.conditions.retain(|condition| {
             condition.target != "self"
                 || !matches!(condition.name.as_str(), "fatigued" | "exhausted")
         });
@@ -632,11 +649,11 @@ impl Engine {
         let mut facts=vec![format!("Spelleater consumed stolen spell {id}, level {level}, for {remedy:?} on self at Spellthief caster level {caster_level}. One swift action; no simultaneous HP-healing mode or second resource payment.")];
         match remedy {
             pcgen_core::spelltheft::SpelleaterRemedy::NeutralizePoison => {
-                let started = state.encounter.seconds;
+                let started = state.scene.encounter.seconds;
                 let expires = started
                     .checked_add(u64::from(caster_level) * 600)
                     .ok_or("Neutralize Poison duration overflow")?;
-                state.tactics.neutralized_poison_protections.push(
+                state.combat.tactics.neutralized_poison_protections.push(
                     pcgen_core::tactics::NeutralizedPoisonProtection {
                         target: "self".into(),
                         source: format!("Spelleater:{id}"),
@@ -645,29 +662,35 @@ impl Engine {
                     },
                 );
                 let mut closed = 0;
-                for (index, exposure) in state.tactics.poison_exposures.iter().enumerate() {
+                for (index, exposure) in state.combat.tactics.poison_exposures.iter().enumerate() {
                     if exposure.target != "self" {
                         continue;
                     }
-                    let progress = state.tactics.poison_progress.entry(index).or_default();
+                    let progress = state
+                        .combat
+                        .tactics
+                        .poison_progress
+                        .entry(index)
+                        .or_default();
                     if !progress.initial_resolved || !progress.secondary_resolved {
                         closed += 1;
                     }
                     progress.initial_resolved = true;
                     progress.secondary_resolved = true;
                 }
-                state.encounter.conditions.retain(|condition| {
+                state.scene.encounter.conditions.retain(|condition| {
                     !(condition.target == "self" && condition.name == "poisoned")
                 });
                 let ended = crate::poison_use::end_temporary_effects(&mut state, "self");
                 let stench_sources = state
+                    .combat
                     .combat_state
                     .stench
                     .values()
                     .map(|aura| aura.casting.clone())
                     .collect::<std::collections::BTreeSet<_>>();
-                let before = state.combat_state.effects.len();
-                state.combat_state.effects.retain(|_, effect| {
+                let before = state.combat.combat_state.effects.len();
+                state.combat.combat_state.effects.retain(|_, effect| {
                     !(effect.target == "self"
                         && effect.name == "Ghoul Touch stench"
                         && matches!(
@@ -676,19 +699,21 @@ impl Engine {
                         )
                         && stench_sources.contains(&effect.casting))
                 });
-                let stench_ended = before - state.combat_state.effects.len();
+                let stench_ended = before - state.combat.combat_state.effects.len();
                 facts.push(format!("Neutralize Poison removed {stench_ended} native Ghoul Touch stench sickening effects on self. Separate paralysis and unrelated sickening remain."));
                 facts.push(format!("Neutralize Poison ended {ended} source-bound temporary poison conditions; unrelated conditions and instantaneous losses remain."));
                 facts.push(format!("Neutralized {closed} current self poison exposures, preserving their record indices. Poison exposures from second {started} until {expires} are permanently ineffective, even if resolved later. Existing instantaneous damage is not restored."));
             }
             pcgen_core::spelltheft::SpelleaterRemedy::RemoveDisease => {
                 let blocked = state
+                    .scene
                     .disease_cure_blocks
                     .get("self")
                     .cloned()
                     .unwrap_or_default();
-                let before = state.necromancy.diseases.len();
+                let before = state.divine.necromancy.diseases.len();
                 for case in state
+                    .divine
                     .necromancy
                     .diseases
                     .iter()
@@ -701,7 +726,7 @@ impl Engine {
                         facts.push(format!("{}: Remove Disease requires CL {}; Spelleater CL {caster_level}; source {}",case.rule.name,minimum.caster_level,minimum.source));
                     }
                 }
-                state.necromancy.diseases.retain(|case| {
+                state.divine.necromancy.diseases.retain(|case| {
                     case.target != "self"
                         || blocked
                             .iter()
@@ -712,17 +737,18 @@ impl Engine {
                             .is_some_and(|minimum| caster_level < minimum.caster_level)
                 });
                 let remaining = state
+                    .divine
                     .necromancy
                     .diseases
                     .iter()
                     .filter(|case| case.target == "self")
                     .count();
                 if remaining == 0 {
-                    state.encounter.conditions.retain(|condition| {
+                    state.scene.encounter.conditions.retain(|condition| {
                         !(condition.target == "self" && condition.name == "diseased")
                     });
                 }
-                facts.push(format!("Removed {} self disease cases; {remaining} cure-restricted cases remain. Existing ability damage/drain and other actors' diseases are unchanged.",before-state.necromancy.diseases.len()));
+                facts.push(format!("Removed {} self disease cases; {remaining} cure-restricted cases remain. Existing ability damage/drain and other actors' diseases are unchanged.",before-state.divine.necromancy.diseases.len()));
             }
         }
         crate::feature_resolution::finish(state, true, facts)
@@ -734,6 +760,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let cast = d
             .class_play
+            .scene
             .cast_effects
             .get(casting)
             .ok_or("Register the actual casting first")?;
@@ -742,7 +769,12 @@ impl Engine {
         }
         let mut facts = vec![format!(
             "Spellgrace for casting {casting}: {}; source {:?}; supernatural suppression {}.",
-            cast.spell, cast.origin, d.class_play.tactics.spellthief_supernatural_suppressed
+            cast.spell,
+            cast.origin,
+            d.class_play
+                .combat
+                .tactics
+                .spellthief_supernatural_suppressed
         )];
         for save in [SaveKind::Fortitude, SaveKind::Reflex, SaveKind::Will] {
             let delta = self.spellgrace_save_delta(d, "self", &cast.origin, save)?;
@@ -756,7 +788,7 @@ impl Engine {
         suppressed: bool,
     ) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
-        state.tactics.spellthief_supernatural_suppressed = suppressed;
+        state.combat.tactics.spellthief_supernatural_suppressed = suppressed;
         crate::feature_resolution::finish(state,true,vec![format!("Spellthief supernatural suppression recorded: {suppressed}. Spell-like powers require their own suppression rules.")])
     }
     pub fn spellgrace_save_delta(
@@ -770,7 +802,10 @@ impl Engine {
             || save == SaveKind::None
             || !matches!(origin, EffectOrigin::Spell)
             || d.level_in_class("Spellthief") < 2
-            || d.class_play.tactics.spellthief_supernatural_suppressed
+            || d.class_play
+                .combat
+                .tactics
+                .spellthief_supernatural_suppressed
         {
             return Ok(0);
         }
@@ -812,11 +847,17 @@ pub(crate) fn spellskill_bonuses(d: &CharacterDraft) -> Vec<crate::effects::Type
     {
         return Vec::new();
     }
-    let Some(effect) = d.class_play.spellskill.as_ref().filter(|effect| {
-        effect.expires > d.class_play.encounter.seconds
-            && !effect.suppressed()
-            && d.level_in_class("Spellthief") >= effect.pair.minimum_level()
-    }) else {
+    let Some(effect) = d
+        .class_play
+        .martial_stealth
+        .spellskill
+        .as_ref()
+        .filter(|effect| {
+            effect.expires > d.class_play.scene.encounter.seconds
+                && !effect.suppressed()
+                && d.level_in_class("Spellthief") >= effect.pair.minimum_level()
+        })
+    else {
         return Vec::new();
     };
     effect
@@ -839,9 +880,10 @@ pub(crate) fn hampered_caster_level(
     base: i32,
 ) -> Result<i32, String> {
     let reduction = state
+        .martial_stealth
         .hampered_magic
         .get(target)
-        .filter(|effect| effect.expires > state.encounter.seconds)
+        .filter(|effect| effect.expires > state.scene.encounter.seconds)
         .map_or(0, |effect| effect.caster_level_reduction);
     let effective = base
         .saturating_sub(i32::try_from(reduction).map_err(|_| "Hamper Magic reduction overflow")?);
@@ -855,9 +897,13 @@ pub(crate) fn supernatural_use_blocked(
     state: &pcgen_core::class_play::ClassPlay,
     target: &str,
 ) -> bool {
-    state.hampered_magic.get(target).is_some_and(|effect| {
-        effect.expires > state.encounter.seconds && effect.supernatural_blocked
-    })
+    state
+        .martial_stealth
+        .hampered_magic
+        .get(target)
+        .is_some_and(|effect| {
+            effect.expires > state.scene.encounter.seconds && effect.supernatural_blocked
+        })
 }
 /// Prevents a new use, without treating Hamper Magic as antimagic or dispelling
 /// already established effects. Passive and ongoing abilities need specific rules.

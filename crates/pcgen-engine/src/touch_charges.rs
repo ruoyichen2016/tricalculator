@@ -2,17 +2,17 @@
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
 use pcgen_core::{class_play::*, tactics::*};
 pub(crate) fn discharge(s: &mut ClassPlay, reason: &str) -> Option<String> {
-    s.familiar_touch_designation = None;
-    let charge = s.tactics.channel.take()?;
-    s.tactics.channel_action_turn = None;
-    if let Some(c) = s.cast_effects.get_mut(&charge.casting) {
+    s.companions.familiar_touch_designation = None;
+    let charge = s.combat.tactics.channel.take()?;
+    s.combat.tactics.channel_action_turn = None;
+    if let Some(c) = s.scene.cast_effects.get_mut(&charge.casting) {
         c.ended = true;
     }
     Some(format!("{}: charge discharged ({reason})", charge.casting))
 }
 impl Engine {
     pub(crate) fn arm_touch_charge(&self, s: &mut ClassPlay, key: &str) -> Result<(), String> {
-        let cast = s.cast_effects.get(key).ok_or("Casting unavailable")?;
+        let cast = s.scene.cast_effects.get(key).ok_or("Casting unavailable")?;
 
         let profile = &self
             .pack()
@@ -24,7 +24,7 @@ impl Engine {
         if profile.range != pcgen_core::magic::SpellRange::Touch {
             return Ok(());
         }
-        s.familiar_touch_designation = None;
+        s.companions.familiar_touch_designation = None;
         let uses = profile
             .touch_uses
             .as_ref()
@@ -35,8 +35,8 @@ impl Engine {
             .ok()
             .filter(|n| *n > 0)
             .ok_or("Touch count unavailable")?;
-        s.cast_effects.get_mut(key).unwrap().requires_touch = true;
-        s.tactics.channel = Some(ChannelState {
+        s.scene.cast_effects.get_mut(key).unwrap().requires_touch = true;
+        s.combat.tactics.channel = Some(ChannelState {
             casting: key.into(),
             mode: ChargeMode::Touch,
             remaining,
@@ -75,6 +75,7 @@ impl Engine {
         crate::monk_actions::require_same_plane(&d.class_play, "self", &r.defense.target)?;
         let mut charge = d
             .class_play
+            .combat
             .tactics
             .channel
             .clone()
@@ -84,10 +85,12 @@ impl Engine {
         }
         let casting = d
             .class_play
+            .scene
             .cast_effects
             .get(&charge.casting)
             .ok_or("Casting unavailable")?;
         if d.class_play
+            .companions
             .familiar_touch_designation
             .as_ref()
             .is_some_and(|designation| designation.casting == charge.casting)
@@ -102,9 +105,15 @@ impl Engine {
         let force_aura = crate::divine_mind::force_attack_available(d, "self");
         crate::necromancy::require_actor(&d.class_play, "self")?;
         crate::necromancy::require_actor(&d.class_play, &r.defense.target)?;
-        let origin = d.class_play.actors.get("self").ok_or("Register self")?;
+        let origin = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let target = d
             .class_play
+            .scene
             .actors
             .get(&r.defense.target)
             .ok_or("Unknown touch target")?;
@@ -153,6 +162,7 @@ impl Engine {
                 .ok_or("Touch attack d20 required")?;
             let ac = d
                 .class_play
+                .scene
                 .encounter
                 .combat
                 .get(&r.defense.target)
@@ -208,7 +218,7 @@ impl Engine {
                 - crate::combat::attack_condition_penalty(&d.class_play, "self")
                 - crate::combat::prone_melee_penalty(&d.class_play, "self")
                 - power_penalty;
-            let lucky = current.class_play.tactics.next_lucky_attack.take();
+            let lucky = current.class_play.combat.tactics.next_lucky_attack.take();
             let die = crate::swashbuckler::lucky_attack_roll(
                 d,
                 &mut current.class_play,
@@ -230,14 +240,14 @@ impl Engine {
                 &r.defense.target,
                 &mut facts,
             );
-            let incorporeal_percentile = current.class_play.next_incorporeal_melee.take();
+            let incorporeal_percentile = current.class_play.spirit.next_incorporeal_melee.take();
             crate::combat::note_confusion_attack(
                 d,
                 &mut current.class_play,
                 "self",
                 &r.defense.target,
             );
-            if let Some(flank) = current.class_play.tactics.next_melee_flank.take() {
+            if let Some(flank) = current.class_play.combat.tactics.next_melee_flank.take() {
                 facts.push(format!("Queued melee flank {} consumed; touch attack/confirmation adjustment {flank_delta}",flank.target));
             }
             if target.body != TargetBody::Object {
@@ -284,7 +294,7 @@ impl Engine {
                 let die = if force_aura {
                     None
                 } else {
-                    Some(incorporeal_percentile.filter(|(target,seconds,_)|target==&r.defense.target && *seconds==d.class_play.encounter.seconds).map(|(_,_,die)|die).ok_or("Queue the actual current touch target's separate incorporeal damage-ignore percentile")?)
+                    Some(incorporeal_percentile.filter(|(target,seconds,_)|target==&r.defense.target && *seconds==d.class_play.scene.encounter.seconds).map(|(_,_,die)|die).ok_or("Queue the actual current touch target's separate incorporeal damage-ignore percentile")?)
                 };
                 let ignored = die.is_some_and(|die| die <= 50);
                 let key = format!(
@@ -293,6 +303,7 @@ impl Engine {
                 );
                 if current
                     .class_play
+                    .scene
                     .touch_incorporeal_defenses
                     .contains_key(&key)
                 {
@@ -300,13 +311,13 @@ impl Engine {
                         "This touch contact already has an incorporeal defense result".into(),
                     );
                 }
-                current.class_play.touch_incorporeal_defenses.insert(
+                current.class_play.scene.touch_incorporeal_defenses.insert(
                     key,
                     pcgen_core::magic::TouchIncorporealDefense {
                         casting: charge.casting.clone(),
                         contact: casting.contact_sequence,
                         target: r.defense.target.clone(),
-                        seconds: d.class_play.encounter.seconds,
+                        seconds: d.class_play.scene.encounter.seconds,
                         force_aura,
                         die,
                         ignored,
@@ -366,12 +377,13 @@ impl Engine {
         charge.remaining -= 1;
         current
             .class_play
+            .scene
             .cast_effects
             .get_mut(&charge.casting)
             .ok_or("Casting disappeared")?
             .contact_sequence += 1;
         if charge.remaining == 0 {
-            current.class_play.tactics.channel = Some(charge);
+            current.class_play.combat.tactics.channel = Some(charge);
             if let Some(f) = discharge(&mut current.class_play, "All touches delivered") {
                 facts.push(f);
             }
@@ -380,17 +392,18 @@ impl Engine {
                 "{} touches remaining; a save or SR still consumes the delivered touch",
                 charge.remaining
             ));
-            current.class_play.tactics.channel = Some(charge);
+            current.class_play.combat.tactics.channel = Some(charge);
         }
         crate::feature_resolution::finish(current.class_play, true, facts)
     }
     /// Physical contact with an object consumes the charge even if that object is ineligible.
     pub fn record_charge_object_contact(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
-        if d.class_play.familiar_touch_designation.is_some() {
+        if d.class_play.companions.familiar_touch_designation.is_some() {
             return Err("The familiar holds this charge; master object contact cannot discharge it. Familiar-specific accidental object contact remains unimplemented".into());
         }
         let mut state = d.class_play.clone();
         if state
+            .combat
             .tactics
             .channel
             .as_ref()
@@ -398,7 +411,12 @@ impl Engine {
         {
             return Err("Use full-attack weapon delivery or advance to round end".into());
         }
-        let charge = state.tactics.channel.as_mut().ok_or("No held charge")?;
+        let charge = state
+            .combat
+            .tactics
+            .channel
+            .as_mut()
+            .ok_or("No held charge")?;
         charge.remaining -= 1;
         let mut facts =
             vec!["Incidental object contact: one touch expended; no target effect inferred".into()];

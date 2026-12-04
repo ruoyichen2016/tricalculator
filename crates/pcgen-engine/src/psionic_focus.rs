@@ -1,13 +1,15 @@
 //! SRD psionic Concentration: an actual reserve and one native focus.
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
 pub(crate) fn focused(state: &pcgen_core::class_play::ClassPlay) -> bool {
-    state.psionic_focus.is_some()
+    state.psionics.psionic_focus.is_some()
         && (state
+            .psionics
             .psionic_reserve
             .as_ref()
             .is_some_and(|reserve| reserve.available > 0)
             || crate::lurk_drain::temporary_available(state).is_ok_and(|points| points > 0))
         && state
+            .scene
             .actors
             .get("self")
             .is_some_and(|actor| !actor.dead && !actor.unconscious)
@@ -17,15 +19,17 @@ pub(crate) fn focused(state: &pcgen_core::class_play::ClassPlay) -> bool {
 }
 pub(crate) fn refresh(state: &mut pcgen_core::class_play::ClassPlay) {
     if !focused(state) {
-        state.psionic_focus = None;
+        state.psionics.psionic_focus = None;
     }
     let lost: Vec<_> = state
+        .psionics
         .external_psionic_focus
         .iter()
         .filter(|(target, record)| {
             record.focused
                 && (record.available == Some(0)
                     || state
+                        .scene
                         .actors
                         .get(*target)
                         .is_none_or(|actor| actor.dead || actor.unconscious)
@@ -36,9 +40,9 @@ pub(crate) fn refresh(state: &mut pcgen_core::class_play::ClassPlay) {
         .map(|(target, _)| target.clone())
         .collect();
     for target in lost {
-        if let Some(record) = state.external_psionic_focus.get_mut(&target) {
+        if let Some(record) = state.psionics.external_psionic_focus.get_mut(&target) {
             record.focused = false;
-            record.seconds = state.encounter.seconds;
+            record.seconds = state.scene.encounter.seconds;
             record.source = format!(
                 "Focus lost through current consciousness/reserve state; previous evidence: {}",
                 record.source
@@ -62,10 +66,12 @@ impl Engine {
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Register the external psionic actor")?;
         if d.class_play
+            .psionics
             .power_manifester_resources
             .get(target)
             .is_some_and(|ledger| ledger.available != available)
@@ -87,6 +93,7 @@ impl Engine {
         }
         if is_focused
             && d.class_play
+                .psionics
                 .external_psionic_focus
                 .get(target)
                 .is_some_and(|prior| !prior.focused)
@@ -98,6 +105,7 @@ impl Engine {
         refresh(&mut state);
         if is_focused
             && state
+                .psionics
                 .external_psionic_focus
                 .get(target)
                 .is_some_and(|prior| !prior.focused)
@@ -105,12 +113,12 @@ impl Engine {
         {
             return Err("Reconcile the actual newly acquired focus after its previous loss".into());
         }
-        state.external_psionic_focus.insert(
+        state.psionics.external_psionic_focus.insert(
             target.into(),
             pcgen_core::class_play::ExternalPsionicFocus {
                 focused: is_focused,
                 available: Some(available),
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 source: source.trim().into(),
             },
         );
@@ -141,9 +149,9 @@ impl Engine {
             return Err("The actual reserve exceeds currently supported native class capacities; external bonus sources require separate implementation".into());
         }
         let mut state = d.class_play.clone();
-        state.psionic_reserve = Some(pcgen_core::magic::PsionicReserve {
+        state.psionics.psionic_reserve = Some(pcgen_core::magic::PsionicReserve {
             available,
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             source: source.trim().into(),
         });
         refresh(&mut state);
@@ -198,6 +206,7 @@ impl Engine {
         if crate::mantle_confusion::confused(d, "self")
             && !d
                 .class_play
+                .combat
                 .tactics
                 .confusion_turn
                 .is_some_and(|(_, behavior)| {
@@ -218,10 +227,10 @@ impl Engine {
         let mut facts = Vec::new();
         let fate_event = format!("psionic-focus:{}", d.class_play.revision);
         let granted_fate = if let Some(class) = fate_class {
-            if state.fate_mantle_concentration.is_some() {
+            if state.psionics.fate_mantle_concentration.is_some() {
                 return Err("Choose either the queued Fate Concentration declaration or this direct Fate option, not both".into());
             }
-            if state.repose_declaration.is_some() {
+            if state.psionics.repose_declaration.is_some() {
                 return Err("Clear the unused Repose declaration before spending the same focus on Fate for meditation".into());
             }
             crate::fate_granted::consume(d, &mut state, class, &fate_event, die, source)?
@@ -229,8 +238,9 @@ impl Engine {
             crate::fate_granted::consume_concentration(d, &mut state, &fate_event, die, &mut facts)?
         };
         let repose = crate::repose::consume(d, &mut state, &fate_event, &mut facts)?;
-        if state.psionic_focus.is_some()
+        if state.psionics.psionic_focus.is_some()
             || (state
+                .psionics
                 .psionic_reserve
                 .as_ref()
                 .is_none_or(|reserve| reserve.available == 0)
@@ -250,6 +260,7 @@ impl Engine {
             .try_fold(0u32, |sum, value| sum.checked_add((*value).max(0) as u32))
             .ok_or("Psionic capacity overflow")?;
         if state
+            .psionics
             .psionic_reserve
             .as_ref()
             .is_some_and(|reserve| reserve.available > capacity)
@@ -284,18 +295,19 @@ impl Engine {
         crate::reactive_actions::spend_full_round_action(&mut state)?;
         let passed = total >= 20;
         state
+            .psionics
             .psionic_focus_attempts
             .push(pcgen_core::magic::PsionicFocusAttempt {
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 die,
                 total,
                 passed,
                 source: source.trim().into(),
             });
         if passed {
-            state.psionic_focus = Some(pcgen_core::magic::PsionicFocus {
+            state.psionics.psionic_focus = Some(pcgen_core::magic::PsionicFocus {
                 element,
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 source: source.trim().into(),
             });
         }

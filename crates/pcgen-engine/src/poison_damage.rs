@@ -151,12 +151,14 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let exposure = d
             .class_play
+            .combat
             .tactics
             .poison_exposures
             .get(index)
             .ok_or("Unknown poison exposure")?;
         let progress = d
             .class_play
+            .combat
             .tactics
             .poison_progress
             .get(&index)
@@ -167,9 +169,10 @@ impl Engine {
             || !(1..=20).contains(&reroll)
             || exposure.target != "self"
             || profile(&exposure.poison.name).is_none()
-            || d.class_play.guardian_spirit_save.is_some()
-            || d.class_play.tactics.next_lucky_save.is_some()
+            || d.class_play.arcane.guardian_spirit_save.is_some()
+            || d.class_play.combat.tactics.next_lucky_save.is_some()
             || d.class_play
+                .scene
                 .resources
                 .daily
                 .get("guardian_spirit_save")
@@ -182,7 +185,7 @@ impl Engine {
             return Err("Guardian Spirit requires a due unresolved native poison save on self, its feat, immediate-use confirmation and one remaining daily save reroll".into());
         }
         if secondary
-            && d.class_play.encounter.seconds
+            && d.class_play.scene.encounter.seconds
                 < exposure
                     .seconds
                     .checked_add(60)
@@ -191,11 +194,11 @@ impl Engine {
             return Err("The secondary poison save is not due".into());
         }
         let mut state = d.class_play.clone();
-        state.guardian_spirit_save = Some(pcgen_core::magic::GuardianSpiritSave {
+        state.arcane.guardian_spirit_save = Some(pcgen_core::magic::GuardianSpiritSave {
             kind: pcgen_core::magic::GuardianSpiritSaveKind::Poison,
             casting: lucky_source(index, exposure, secondary),
             round: 0,
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             reroll,
         });
         crate::feature_resolution::finish(state,true,vec![format!("Guardian Spirit poison save replacement {reroll} queued for exposure {index}, secondary {secondary}; shared daily save use is charged only when an actual stage save occurs")])
@@ -214,6 +217,7 @@ impl Engine {
         }
         let exposure = d
             .class_play
+            .combat
             .tactics
             .poison_exposures
             .get(index)
@@ -225,6 +229,7 @@ impl Engine {
         }
         let progress = d
             .class_play
+            .combat
             .tactics
             .poison_progress
             .get(&index)
@@ -236,7 +241,7 @@ impl Engine {
             return Err("Resolve each stage once, initial before secondary".into());
         }
         if secondary
-            && d.class_play.encounter.seconds
+            && d.class_play.scene.encounter.seconds
                 < exposure.seconds.checked_add(60).ok_or("Time overflow")?
         {
             return Err("Secondary poison save is not due until one minute after exposure".into());
@@ -244,6 +249,7 @@ impl Engine {
         let target = &exposure.target;
         let actor = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Exposure target unavailable")?;
@@ -262,7 +268,12 @@ impl Engine {
         let mut state = d.class_play.clone();
         let mut facts = vec![];
         if immune {
-            let progress = state.tactics.poison_progress.entry(index).or_default();
+            let progress = state
+                .combat
+                .tactics
+                .poison_progress
+                .entry(index)
+                .or_default();
             progress.initial_resolved = true;
             progress.secondary_resolved = true;
             return crate::feature_resolution::finish(state,true,vec![format!("{target}: no active poison effect from this exposure (dead or poison immune); both stages closed.")]);
@@ -406,7 +417,7 @@ impl Engine {
                     .seconds
                     .checked_add(if secondary { 60 } else { 0 })
                     .ok_or("Poison onset overflow")?;
-                let elapsed = state.encounter.seconds.saturating_sub(onset);
+                let elapsed = state.scene.encounter.seconds.saturating_sub(onset);
                 let remaining = u64::from(seconds).saturating_sub(elapsed) as u32;
                 let source = format!(
                     "{}{}:{}",
@@ -415,22 +426,26 @@ impl Engine {
                     if secondary { "secondary" } else { "initial" }
                 );
                 if remaining > 0 {
-                    state
-                        .encounter
-                        .conditions
-                        .push(pcgen_core::class_play::EncounterCondition {
+                    state.scene.encounter.conditions.push(
+                        pcgen_core::class_play::EncounterCondition {
                             target: target.clone(),
                             name: effect.name.into(),
                             source,
                             remaining_seconds: Some(remaining),
                             aura_radius_feet: None,
-                        });
+                        },
+                    );
                 }
                 crate::spirit_shaman::refresh_blessing_rite(&mut state);
                 facts.push(format!("{target}: poison-induced {} for {seconds} seconds from onset {onset}; {remaining} seconds remain after {elapsed} elapsed. Duration dice {:?}. Late recording does not restart duration or reconstruct historical actions/interruptions. Source-bound temporary effect, not an irreversible actor unconsciousness flag.",effect.name,duration_dice));
             }
         }
-        let progress = state.tactics.poison_progress.entry(index).or_default();
+        let progress = state
+            .combat
+            .tactics
+            .poison_progress
+            .entry(index)
+            .or_default();
         if secondary {
             progress.secondary_resolved = true;
         } else {

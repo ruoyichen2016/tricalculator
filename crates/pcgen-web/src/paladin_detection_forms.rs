@@ -76,7 +76,9 @@ fn auras(f: &BTreeMap<String, String>) -> Result<Vec<EvilAura>, String> {
     Ok(result)
 }
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
-    if d.level_in_class("Paladin") == 0 && d.class_play.tactics.paladin_evil_detection.is_none() {
+    if d.level_in_class("Paladin") == 0
+        && d.class_play.combat.tactics.paladin_evil_detection.is_none()
+    {
         return;
     }
     out.push_str("<details><summary>Paladin Detect Evil</summary><p>At-will spell-like detection, 60-foot cone. Activation and each later concentration round spend a standard action. First round: presence; second: count and strongest power; third: power and location, or direction without sight. Overwhelming evil may stun the observer.</p>");
@@ -102,7 +104,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         input(out, label, key, default, kind);
     }
     out.push_str("<button>Record residual evil aura</button></form>");
-    if let Some(session) = &d.class_play.tactics.paladin_evil_detection {
+    if let Some(session) = &d.class_play.combat.tactics.paladin_evil_detection {
         if session.guide_source.is_some() {
             out.push_str("<p>Guide Magic maintains Detect Evil. Study reports use no shaman standard action or grapple/injury check; original duration, Paladin eligibility and staged aura consequences remain. Ownership handover is in Spirit Shaman controls.</p>");
         }

@@ -56,7 +56,7 @@ impl Engine {
         let selection = draft
             .animal_companion
             .as_ref()
-            .filter(|_| !draft.class_play.animal_companion_retired)?;
+            .filter(|_| !draft.class_play.companions.animal_companion_retired)?;
         match self.animal_companion_growth(draft, selection) {
             Ok(growth) => {
                 let mut abilities = vec!["Link".into(), "Share Spells".into()];
@@ -123,7 +123,8 @@ impl Engine {
             // by this legacy selection; do not silently retire another
             // class's familiar here.
             if draft.level_in_class("Hexblade") >= 4
-                && (!crate::hexblade::active(draft) || draft.class_play.dark_companion.is_some())
+                && (!crate::hexblade::active(draft)
+                    || draft.class_play.companions.dark_companion.is_some())
                 && draft.level_in_class("Sorcerer") == 0
                 && draft.level_in_class("Wizard") == 0
             {
@@ -131,7 +132,8 @@ impl Engine {
                 return None;
             }
         }
-        if (draft.animal_companion.is_some() || draft.class_play.animal_companion_retired)
+        if (draft.animal_companion.is_some()
+            || draft.class_play.companions.animal_companion_retired)
             && companion
                 .companion_type
                 .eq_ignore_ascii_case("Animal Companion")
@@ -191,7 +193,7 @@ impl Engine {
                 Some(level) if level >= 0 => level as u32,
                 None if companion.companion_type.eq_ignore_ascii_case("Familiar")
                     && crate::hexblade::active(draft)
-                    && draft.class_play.dark_companion.is_none()
+                    && draft.class_play.companions.dark_companion.is_none()
                     && draft.level_in_class("Hexblade") >= 4
                     && draft.level_in_class("Sorcerer") == 0
                     && draft.level_in_class("Wizard") == 0 =>
@@ -208,7 +210,7 @@ impl Engine {
         };
         if companion.companion_type.eq_ignore_ascii_case("Familiar")
             && crate::hexblade::active(draft)
-            && draft.class_play.dark_companion.is_none()
+            && draft.class_play.companions.dark_companion.is_none()
         {
             // CW p.7 treats this contribution as a sorcerer three levels
             // lower. It stacks with the existing Sorcerer/Wizard familiar

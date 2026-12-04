@@ -51,6 +51,7 @@ impl Engine {
         crate::combat::require_confused_spell_target(d, &r.defense.target)?;
         let cast = d
             .class_play
+            .scene
             .cast_effects
             .get(&r.casting)
             .ok_or("Unknown ray casting")?;
@@ -58,8 +59,12 @@ impl Engine {
             || !cast.native_ranged_attack_required
             || cast.native_blast.is_some()
             || cast.caster_actor.as_deref().unwrap_or("self") != "self"
-            || d.class_play.tactics.pending_single_rays.get(&r.casting)
-                != Some(&d.class_play.encounter.seconds)
+            || d.class_play
+                .combat
+                .tactics
+                .pending_single_rays
+                .get(&r.casting)
+                != Some(&d.class_play.scene.encounter.seconds)
         {
             return Err("Deliver a self-cast native single ray in its casting second".into());
         }
@@ -70,9 +75,15 @@ impl Engine {
         {
             return Err("Supply an attack d20 and concealment components 0-50".into());
         }
-        let observer = d.class_play.actors.get("self").ok_or("Register self")?;
+        let observer = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let target = d
             .class_play
+            .scene
             .actors
             .get(&r.defense.target)
             .ok_or("Register blast target")?;
@@ -152,6 +163,7 @@ impl Engine {
             - crate::combat::attack_condition_penalty(&d.class_play, "self");
         let ac = d
             .class_play
+            .scene
             .encounter
             .combat
             .get(&r.defense.target)
@@ -168,7 +180,7 @@ impl Engine {
         let mut current = d.clone();
         let mut facts = Vec::new();
         crate::samurai::consume_kiai(&mut current.class_play, kiai_bonus, &mut facts);
-        let lucky = current.class_play.tactics.next_lucky_attack.take();
+        let lucky = current.class_play.combat.tactics.next_lucky_attack.take();
         let attack_die = crate::swashbuckler::lucky_attack_roll(
             d,
             &mut current.class_play,
@@ -263,6 +275,7 @@ impl Engine {
         }
         current
             .class_play
+            .combat
             .tactics
             .pending_single_rays
             .remove(&r.casting);
@@ -271,6 +284,7 @@ impl Engine {
         if !hit || concealed || incorporeal_ignored {
             let event = current
                 .class_play
+                .scene
                 .cast_effects
                 .get_mut(&r.casting)
                 .ok_or("Blast event unavailable")?;
@@ -294,6 +308,7 @@ impl Engine {
         }
         current
             .class_play
+            .scene
             .cast_effects
             .get_mut(&r.casting)
             .ok_or("Blast event unavailable")?
@@ -311,6 +326,7 @@ impl Engine {
         )?;
         let event = result
             .state
+            .scene
             .cast_effects
             .get_mut(&r.casting)
             .ok_or("Ray event unavailable")?;

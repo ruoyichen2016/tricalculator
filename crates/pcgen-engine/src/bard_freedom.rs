@@ -8,9 +8,10 @@ pub(crate) fn eligible(state: &ClassPlay, target: &str) -> bool {
         && !crate::bard::performer_incapacitated(state)
         && target != "self"
         && state
+            .scene
             .actors
             .get("self")
-            .zip(state.actors.get(target))
+            .zip(state.scene.actors.get(target))
             .is_some_and(|(bard, subject)| {
                 !bard.dead
                     && !bard.unconscious
@@ -25,10 +26,10 @@ pub(crate) fn eligible(state: &ClassPlay, target: &str) -> bool {
 }
 
 pub(crate) fn refresh(state: &mut ClassPlay) {
-    if state.song_of_freedom.as_ref().is_some_and(|p| {
-        !eligible(state, &p.target) || state.encounter.seconds > p.concentration_until
+    if state.bard.song_of_freedom.as_ref().is_some_and(|p| {
+        !eligible(state, &p.target) || state.scene.encounter.seconds > p.concentration_until
     }) {
-        state.song_of_freedom = None;
+        state.bard.song_of_freedom = None;
     }
 }
 
@@ -55,6 +56,7 @@ impl Engine {
         crate::bard::require_injuries_resolved(&d.class_play)?;
         let target = d
             .class_play
+            .bard
             .song_of_freedom
             .as_ref()
             .ok_or("No Song of Freedom performance")?
@@ -64,14 +66,22 @@ impl Engine {
         for (casting, request) in requests {
             let original = d
                 .class_play
+                .scene
                 .cast_effects
                 .get(casting)
                 .ok_or("Unknown casting")?;
-            if !d.class_play.combat_state.effects.values().any(|effect| {
-                effect.casting == *casting
-                    && effect.target == target
-                    && effect.expires > d.class_play.encounter.seconds
-            }) {
+            if !d
+                .class_play
+                .combat
+                .combat_state
+                .effects
+                .values()
+                .any(|effect| {
+                    effect.casting == *casting
+                        && effect.target == target
+                        && effect.expires > d.class_play.scene.encounter.seconds
+                })
+            {
                 return Err(
                     "Selected casting has no active condition on the Song of Freedom target".into(),
                 );
@@ -101,13 +111,14 @@ impl Engine {
         for (key, roll) in suggestions {
             let effect = d
                 .class_play
+                .bard
                 .bard_suggestions
                 .get(key)
                 .ok_or("Select an actual Bard Suggestion task")?;
             if effect.target != target || !self.bard_suggestion_active(d, key) {
                 return Err("Selected Suggestion must currently influence this Song of Freedom recipient; resolve suppression or other source interactions separately".into());
             }
-            let caster_level=d.class_play.bard_suggestion_sources.get(key).map(|source|source.caster_level)
+            let caster_level=d.class_play.bard.bard_suggestion_sources.get(key).map(|source|source.caster_level)
                 .or_else(||effect.resistance.as_ref().map(|source|source.caster_level))
                 .ok_or("Original Suggestion caster level is not captured; externally sourced checks cannot silently delete this native task")?;
             let name = format!("bard-task:{key}");
@@ -133,6 +144,7 @@ impl Engine {
             if let Some(key) = suggestion_names.get(&release.effect_name) {
                 result
                     .state
+                    .bard
                     .bard_suggestions
                     .get_mut(key)
                     .ok_or("Suggestion task disappeared during release")?
@@ -140,9 +152,14 @@ impl Engine {
                 result.facts.push(format!("{target}: Song of Freedom ended Bard Suggestion task {key}; original parameters retained, no new save or task execution inferred. Other recipients and unrelated tasks remain."));
                 continue;
             }
-            result.state.combat_state.effects.retain(|_, effect| {
-                effect.casting != release.effect_name || effect.target != target
-            });
+            result
+                .state
+                .combat
+                .combat_state
+                .effects
+                .retain(|_, effect| {
+                    effect.casting != release.effect_name || effect.target != target
+                });
             result.facts.push(format!(
                 "{target}: removed ongoing conditions from casting {}",
                 release.effect_name
@@ -168,10 +185,11 @@ impl Engine {
         crate::bard::require_injuries_resolved(&d.class_play)?;
         let performance = d
             .class_play
+            .bard
             .song_of_freedom
             .as_ref()
             .ok_or("No Song of Freedom performance")?;
-        if d.class_play.encounter.seconds != performance.completes_at
+        if d.class_play.scene.encounter.seconds != performance.completes_at
             || performance.concentration_until < performance.completes_at
             || !eligible(&d.class_play, &performance.target)
         {
@@ -208,7 +226,7 @@ impl Engine {
             });
         }
         let mut state = d.class_play.clone();
-        state.song_of_freedom = None;
+        state.bard.song_of_freedom = None;
         let facts=results.iter().map(|r|format!(
             "{}: caster-level check {} vs {}; eligible {}; victim released {}. Item curses themselves remain.",
             r.effect_name,r.total,r.difficulty,r.eligible,r.released)).collect();
@@ -237,6 +255,7 @@ impl Engine {
         }
         let spent = d
             .class_play
+            .scene
             .resources
             .daily
             .get("bardic_music")
@@ -265,15 +284,16 @@ impl Engine {
         } else {
             false
         };
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         let mut state = d.class_play.clone();
         crate::bard::spend_music_start(d, &mut state)?;
         state
+            .scene
             .resources
             .daily
             .insert("bardic_music".into(), spent + 1);
         if !failed {
-            state.song_of_freedom = Some(pcgen_core::bard::FreedomPerformance {
+            state.bard.song_of_freedom = Some(pcgen_core::bard::FreedomPerformance {
                 target: target.into(),
                 caster_level,
                 completes_at: now.checked_add(60).ok_or("Time overflow")?,
@@ -302,7 +322,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         if !continue_performance {
-            state.song_of_freedom = None;
+            state.bard.song_of_freedom = None;
             return crate::feature_resolution::finish(
                 state,
                 true,
@@ -311,10 +331,11 @@ impl Engine {
         }
         crate::bard::spend_music_start(d, &mut state)?;
         let p = state
+            .bard
             .song_of_freedom
             .as_mut()
             .ok_or("No Song of Freedom performance")?;
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         if !eligible(&d.class_play, &p.target) {
             return Err("Target or performer is no longer eligible".into());
         }

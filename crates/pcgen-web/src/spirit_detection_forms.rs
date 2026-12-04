@@ -5,7 +5,7 @@ use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
 fn observation_inputs(out: &mut String, d: &CharacterDraft) {
     out.push_str("<p>Include every known spirit in the studied cone. Record actual geometry, barriers and sight; invisibility does not erase its aura, and detecting an aura does not grant vision or remove attack concealment. Additional spirit categories require their actual source.</p>");
-    for (index, (target, actor)) in d.class_play.actors.iter().enumerate() {
+    for (index, (target, actor)) in d.class_play.scene.actors.iter().enumerate() {
         if target == "self"
             || actor.dead
             || actor.body == pcgen_core::class_play::TargetBody::Object
@@ -47,8 +47,10 @@ fn observation_inputs(out: &mut String, d: &CharacterDraft) {
         );
         out.push_str("</details>");
     }
-    for (index, (identity, residual)) in d.class_play.spirit_residual_auras.iter().enumerate() {
-        if residual.expires <= d.class_play.encounter.seconds {
+    for (index, (identity, residual)) in
+        d.class_play.spirit.spirit_residual_auras.iter().enumerate()
+    {
+        if residual.expires <= d.class_play.scene.encounter.seconds {
             continue;
         }
         let key = |suffix: &str| format!("spirit_residual_observe_{index}_{suffix}");
@@ -88,7 +90,7 @@ fn observations(
     f: &BTreeMap<String, String>,
 ) -> Result<Vec<SpiritObservation>, String> {
     let mut result = Vec::new();
-    for (index, (target, actor)) in d.class_play.actors.iter().enumerate() {
+    for (index, (target, actor)) in d.class_play.scene.actors.iter().enumerate() {
         if target == "self"
             || actor.dead
             || actor.body == pcgen_core::class_play::TargetBody::Object
@@ -122,8 +124,10 @@ fn observations(
             additional,
         });
     }
-    for (index, (identity, residual)) in d.class_play.spirit_residual_auras.iter().enumerate() {
-        if residual.expires <= d.class_play.encounter.seconds {
+    for (index, (identity, residual)) in
+        d.class_play.spirit.spirit_residual_auras.iter().enumerate()
+    {
+        if residual.expires <= d.class_play.scene.encounter.seconds {
             continue;
         }
         let key = |suffix: &str| format!("spirit_residual_observe_{index}_{suffix}");
@@ -145,7 +149,7 @@ fn observations(
     Ok(result)
 }
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
-    if d.level_in_class("Spirit Shaman") < 3 && d.class_play.spirit_detection.is_none() {
+    if d.level_in_class("Spirit Shaman") < 3 && d.class_play.spirit.spirit_detection.is_none() {
         return;
     }
     if d.level_in_class("Spirit Shaman") >= 10 {
@@ -153,6 +157,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             (
                 "detect_magic",
                 d.class_play
+                    .combat
                     .tactics
                     .spellthief_detect_magic
                     .as_ref()
@@ -161,6 +166,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             (
                 "detect_evil",
                 d.class_play
+                    .combat
                     .tactics
                     .paladin_evil_detection
                     .as_ref()
@@ -212,7 +218,8 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             }
         }
     }
-    if d.level_in_class("Spirit Shaman") >= 10 || !d.class_play.guide_magic_suppressions.is_empty()
+    if d.level_in_class("Spirit Shaman") >= 10
+        || !d.class_play.spirit.guide_magic_suppressions.is_empty()
     {
         out.push_str("<details><summary>Guide Magic source suppression</summary><p>The supernatural ability can be suppressed; the internal guide is not a targetable creature. A lost concentration effect ends and does not return when suppression ends. Record each independent source separately.</p>");
         begin(out, id, d.class_play.revision, "spirit_guide_suppression");
@@ -243,7 +250,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             false,
         );
         out.push_str("<button>Record Guide Magic source event</button></form>");
-        for record in &d.class_play.guide_magic_suppressions {
+        for record in &d.class_play.spirit.guide_magic_suppressions {
             out.push_str(&format!("<p>Source {}; began {}; ended {:?}; interrupted spirit detections {}; interrupted Augment Familiar spells {}; interrupted Magic/Evil detections {}/{}; evidence {}.</p>",super::ui::escape(&record.event),record.started,record.ended.as_ref().map(|(seconds,_)|seconds),record.interrupted_detections.len(),record.interrupted_augments.len(),record.interrupted_magic.len(),record.interrupted_evil.len(),super::ui::escape(&record.source)));
         }
         out.push_str("</details>");
@@ -292,7 +299,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         false,
     );
     out.push_str("<button>Record one immutable residual</button></form></details>");
-    if let Some(session) = &d.class_play.spirit_detection {
+    if let Some(session) = &d.class_play.spirit.spirit_detection {
         out.push_str("<details><summary>External targeted dispel</summary><p>Ordinary or Greater Dispel Magic aimed at this SLA. Confirm its source casting succeeded and paid its action/resources. This does not dispel the supernatural Guide Magic ability.</p>");
         begin(out, id, d.class_play.revision, "spirit_detect_dispel");
         for (label, key, kind) in [

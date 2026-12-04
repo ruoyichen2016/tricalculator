@@ -249,7 +249,7 @@ pub(super) fn targets(
     choice: Option<&str>,
 ) {
     out.push_str("<fieldset><legend>Recipients</legend>");
-    for (i, (id, _)) in d.class_play.actors.iter().enumerate() {
+    for (i, (id, _)) in d.class_play.scene.actors.iter().enumerate() {
         if prefix == "members_" && id == "self" {
             continue;
         }
@@ -257,6 +257,7 @@ pub(super) fn targets(
             && id != "self"
             && !d
                 .class_play
+                .scene
                 .resources
                 .tapestry
                 .as_ref()

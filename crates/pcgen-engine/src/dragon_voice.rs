@@ -2,10 +2,11 @@
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
 use pcgen_core::dragon_aura::{DraconicAdaptation, VentriloquismProjection};
 fn projection<'a>(d: &'a CharacterDraft, key: &str) -> Result<&'a VentriloquismProjection, String> {
-    if let Some(delivery) = d.class_play.draconic_adaptation_effects.get(key) {
+    if let Some(delivery) = d.class_play.draconic.draconic_adaptation_effects.get(key) {
         if delivery.sharing_rescinded
             || delivery.shared_from.as_ref().is_some_and(|parent| {
                 d.class_play
+                    .scene
                     .cast_effects
                     .get(parent)
                     .is_none_or(|cast| cast.ended)
@@ -15,13 +16,15 @@ fn projection<'a>(d: &'a CharacterDraft, key: &str) -> Result<&'a VentriloquismP
         }
     }
     d.class_play
+        .draconic
         .draconic_ventriloquism
         .get(key)
         .filter(|effect| {
-            effect.expires > d.class_play.encounter.seconds
+            effect.expires > d.class_play.scene.encounter.seconds
                 && !effect.suppressed
                 && effect.suppression_sources.is_empty()
                 && d.class_play
+                    .scene
                     .cast_effects
                     .get(key)
                     .is_some_and(|cast| !cast.ended)
@@ -32,10 +35,11 @@ fn evidence_projection<'a>(
     d: &'a CharacterDraft,
     key: &str,
 ) -> Result<&'a VentriloquismProjection, String> {
-    if let Some(delivery) = d.class_play.draconic_adaptation_effects.get(key) {
+    if let Some(delivery) = d.class_play.draconic.draconic_adaptation_effects.get(key) {
         if delivery.sharing_rescinded
             || delivery.shared_from.as_ref().is_some_and(|parent| {
                 d.class_play
+                    .scene
                     .cast_effects
                     .get(parent)
                     .is_none_or(|cast| cast.ended)
@@ -45,11 +49,13 @@ fn evidence_projection<'a>(
         }
     }
     d.class_play
+        .draconic
         .draconic_ventriloquism
         .get(key)
         .filter(|effect| {
-            effect.expires > d.class_play.encounter.seconds
+            effect.expires > d.class_play.scene.encounter.seconds
                 && d.class_play
+                    .scene
                     .cast_effects
                     .get(key)
                     .is_some_and(|cast| !cast.ended)
@@ -71,11 +77,13 @@ impl Engine {
         }
         let original = d
             .class_play
+            .scene
             .cast_effects
             .get(projection_id)
             .ok_or("Projection source unavailable")?;
         let dispel = d
             .class_play
+            .scene
             .cast_effects
             .get(dispel_id)
             .ok_or("Cast and record Dispel Magic before resolving its target")?;
@@ -126,17 +134,20 @@ impl Engine {
         let actor_id = caster(dispel);
         let actor = d
             .class_play
+            .scene
             .actors
             .get(&actor_id)
             .ok_or("Register the dispeller's source actor")?;
         let source_plane = d
             .class_play
+            .scene
             .casting_planes
             .get(dispel_id)
             .copied()
             .unwrap_or_else(|| crate::monk_actions::actor_plane(&d.class_play, &actor_id));
         let effect_plane = d
             .class_play
+            .scene
             .casting_planes
             .get(projection_id)
             .copied()
@@ -179,6 +190,7 @@ impl Engine {
         let mut state = d.class_play.clone();
         if passed {
             state
+                .scene
                 .cast_effects
                 .get_mut(projection_id)
                 .ok_or("Projection source disappeared")?
@@ -186,6 +198,7 @@ impl Engine {
         }
         let facts=vec![format!("Targeted dispel {dispel_id} against projection {projection_id} at ({},{}): source caster {actor_id}, original-caster automatic success {own}, check {:?} + capped CL {} against DC {dc}, success {passed}. Natural 1/20 do not determine a dispel check. Existing casting delivery consumed once; no second action, slot, component or SR/save. Projection history retained.",effect.x,effect.y,die,dispel.caster_level.min(maximum))];
         let delivery = state
+            .scene
             .cast_effects
             .get_mut(dispel_id)
             .ok_or("Dispel source disappeared")?;
@@ -287,13 +300,18 @@ impl Engine {
         crate::native_charge::require_ordinary_action(d)?;
         if crate::dragon_aura::adaptation(self.pack(), d) != Some(DraconicAdaptation::Ventriloquism)
             || crate::dragon_adaptation::magic_suppressed(&d.class_play, "self")
-            || d.class_play.encounter.rage.is_some()
+            || d.class_play.scene.encounter.rage.is_some()
         {
             return Err(
                 "Require unsuppressed blue Draconic Adaptation and concentration capability".into(),
             );
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead
             || actor.unconscious
             || ["unconscious", "fascinated"]
@@ -312,6 +330,7 @@ impl Engine {
         for target in recipients {
             let ally = d
                 .class_play
+                .scene
                 .actors
                 .get(target)
                 .ok_or("Register every adaptation recipient")?;
@@ -388,6 +407,7 @@ impl Engine {
                 self.record_spell_effect(d, &mut state, "Ventriloquism", cl, dc, None, false, &[])?;
             castings.push(key.clone());
             let cast = state
+                .scene
                 .cast_effects
                 .get_mut(&key)
                 .ok_or("Projection casting unavailable")?;
@@ -401,6 +421,7 @@ impl Engine {
             cast.defense = None;
             cast.impact = None;
             let expires = state
+                .scene
                 .encounter
                 .seconds
                 .checked_add(
@@ -410,7 +431,7 @@ impl Engine {
                         .ok_or("Duration overflow")?,
                 )
                 .ok_or("Duration overflow")?;
-            state.draconic_ventriloquism.insert(
+            state.draconic.draconic_ventriloquism.insert(
                 key.clone(),
                 VentriloquismProjection {
                     x,
@@ -426,7 +447,7 @@ impl Engine {
                     warning_saves: Default::default(),
                 },
             );
-            state.draconic_adaptation_effects.insert(
+            state.draconic.draconic_adaptation_effects.insert(
                 key.clone(),
                 pcgen_core::dragon_aura::DraconicAdaptationEffect {
                     adaptation: DraconicAdaptation::Ventriloquism,
@@ -439,24 +460,27 @@ impl Engine {
             for (index, target) in recipients.iter().enumerate() {
                 let child = format!("{key}:adaptation-share:{index}");
                 let shared = state
+                    .scene
                     .cast_effects
                     .get(&key)
                     .ok_or("Original projection unavailable")?
                     .clone();
-                state.cast_effects.insert(child.clone(), shared);
-                state.casting_planes.insert(
+                state.scene.cast_effects.insert(child.clone(), shared);
+                state.scene.casting_planes.insert(
                     child.clone(),
                     crate::monk_actions::actor_plane(&state, "self"),
                 );
                 let projection = state
+                    .draconic
                     .draconic_ventriloquism
                     .get(&key)
                     .ok_or("Original projection unavailable")?
                     .clone();
                 state
+                    .draconic
                     .draconic_ventriloquism
                     .insert(child.clone(), projection);
-                state.draconic_adaptation_effects.insert(
+                state.draconic.draconic_adaptation_effects.insert(
                     child.clone(),
                     pcgen_core::dragon_aura::DraconicAdaptationEffect {
                         adaptation: DraconicAdaptation::Ventriloquism,
@@ -471,10 +495,10 @@ impl Engine {
             }
             facts.push(format!("Projection {key} at ({x},{y}), expires at second {expires}. Only ordinary vocal sounds can be relocated; no automatic speech, extra volume or known languages are granted."));
         }
-        state.draconic_adaptation_activations.push(
+        state.draconic.draconic_adaptation_activations.push(
             pcgen_core::dragon_aura::DraconicAdaptationActivation {
                 adaptation: DraconicAdaptation::Ventriloquism,
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 class_level: d.level_in_class("Dragon Shaman"),
                 caster_level: cl,
                 save_dc: dc,
@@ -515,6 +539,7 @@ impl Engine {
         }
         let speaker = d
             .class_play
+            .draconic
             .draconic_adaptation_effects
             .get(key)
             .map(|effect| effect.target.as_str())
@@ -527,6 +552,7 @@ impl Engine {
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get(speaker)
             .ok_or("Register the actual speaker")?;
@@ -554,6 +580,7 @@ impl Engine {
         }
         if heard.iter().any(|listener| {
             d.class_play
+                .scene
                 .actors
                 .get(listener)
                 .is_none_or(|actor| actor.dead)
@@ -567,6 +594,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         let effect = state
+            .draconic
             .draconic_ventriloquism
             .get_mut(key)
             .ok_or("Projection unavailable")?;
@@ -618,6 +646,7 @@ impl Engine {
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get(listener)
             .ok_or("Register the listener")?;
@@ -630,6 +659,7 @@ impl Engine {
         }
         let dc = d
             .class_play
+            .scene
             .cast_effects
             .get(key)
             .ok_or("Original projection source unavailable")?
@@ -648,6 +678,7 @@ impl Engine {
         );
         let mut state = d.class_play.clone();
         state
+            .draconic
             .draconic_ventriloquism
             .get_mut(key)
             .ok_or("Projection unavailable")?
@@ -655,6 +686,7 @@ impl Engine {
             .insert(listener.into(), saved);
         if use_warning {
             state
+                .draconic
                 .draconic_ventriloquism
                 .get_mut(key)
                 .ok_or("Projection unavailable")?
@@ -681,6 +713,7 @@ impl Engine {
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get(listener)
             .ok_or("Register the observer")?;
@@ -695,8 +728,9 @@ impl Engine {
             );
         }
         let mut state = d.class_play.clone();
-        let seconds = state.encounter.seconds;
+        let seconds = state.scene.encounter.seconds;
         let effect = state
+            .draconic
             .draconic_ventriloquism
             .get_mut(key)
             .ok_or("Projection unavailable")?;
@@ -735,6 +769,7 @@ impl Engine {
         }
         for actor in [from, listener] {
             if d.class_play
+                .scene
                 .actors
                 .get(actor)
                 .is_none_or(|actor| actor.dead || actor.unconscious)
@@ -744,8 +779,9 @@ impl Engine {
             }
         }
         let mut state = d.class_play.clone();
-        let seconds = state.encounter.seconds;
+        let seconds = state.scene.encounter.seconds;
         state
+            .draconic
             .draconic_ventriloquism
             .get_mut(key)
             .ok_or("Projection unavailable")?
@@ -774,6 +810,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         let effect = state
+            .draconic
             .draconic_ventriloquism
             .get_mut(key)
             .ok_or("Select a projection")?;
@@ -793,10 +830,12 @@ impl Engine {
         crate::combat::require_attention(d)?;
         crate::native_charge::require_ordinary_action(d)?;
         if d.class_play
+            .draconic
             .draconic_ventriloquism
             .get(key)
-            .is_none_or(|effect| effect.expires <= d.class_play.encounter.seconds)
+            .is_none_or(|effect| effect.expires <= d.class_play.scene.encounter.seconds)
             || d.class_play
+                .scene
                 .cast_effects
                 .get(key)
                 .is_none_or(|cast| cast.ended)
@@ -806,6 +845,7 @@ impl Engine {
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_standard_action(&mut state)?;
         state
+            .scene
             .cast_effects
             .get_mut(key)
             .ok_or("Projection source unavailable")?

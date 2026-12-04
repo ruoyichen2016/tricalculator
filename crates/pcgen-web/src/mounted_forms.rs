@@ -10,8 +10,8 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         && d.level_in_class("Knight") < 2
         && d.level_in_class("Monk") < 2
         && d.level_in_class("Ninja") < 6
-        && d.class_play.tactics.riding_mount.is_none()
-        && d.class_play.tactics.incoming_weapon_hits.is_empty()
+        && d.class_play.combat.tactics.riding_mount.is_none()
+        && d.class_play.combat.tactics.incoming_weapon_hits.is_empty()
         && !d.abilities.iter().any(|(_, name)| {
             [
                 "mounted_combat",
@@ -26,8 +26,8 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         return;
     }
     out.push_str("<details><summary>Incoming weapon hits and defensive reactions</summary><p>Record a confirmed hit before reactions and damage. Riding relationships apply only to Mounted Combat.</p>");
-    if let Some(turn) = d.class_play.tactics.reactive_actions.as_ref() {
-        out.push_str(&format!("<p>Mounted Combat attempt already spent in recorded round {}: {}. A failed Ride check also spends that round's attempt; passing seconds does not refresh it.</p>",turn.turn,d.class_play.mounted_combat_used_turn==Some(turn.turn)));
+    if let Some(turn) = d.class_play.combat.tactics.reactive_actions.as_ref() {
+        out.push_str(&format!("<p>Mounted Combat attempt already spent in recorded round {}: {}. A failed Ride check also spends that round's attempt; passing seconds does not refresh it.</p>",turn.turn,d.class_play.combat.mounted_combat_used_turn==Some(turn.turn)));
     }
     if d.level_in_class("Knight") >= 6 {
         out.push_str("<fieldset><legend>Shield Ally</legend><p>Requires native own-turn tracking. Activation spends an actual immediate action and its swift-action cost/debt. New protection ends when the knight's next actual own turn begins; advancing six seconds does not refresh the action or end this turn-bound effect.</p>");
@@ -37,6 +37,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             "Adjacent allied actor ID",
             "ally",
             d.class_play
+                .combat
                 .tactics
                 .shield_ally
                 .as_ref()
@@ -51,13 +52,13 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             false,
         );
         out.push_str("<label>Table ruling for damage reduction<select name=mitigation required><option value=\"\">Choose an agreed ruling</option><option value=after_ally_dr>Apply ally DR, then divide damage; no second DR</option><option value=before_recipient_dr>Divide raw damage, then apply each recipient's DR</option></select></label><button>Activate Shield Ally</button></form>");
-        if let Some(protection) = &d.class_play.tactics.shield_ally {
+        if let Some(protection) = &d.class_play.combat.tactics.shield_ally {
             out.push_str(&format!("<p>Protected ally: {}; ends at actual own turn {:?}; legacy-only expiration fallback: {} seconds; DR ruling: {:?}.</p>",escape(&protection.ally),protection.ends_on_own_turn,protection.expires,protection.mitigation));
             begin(out, id, d.class_play.revision, "shield_ally_end_turn");
             out.push_str("<button>End protection at knight's next turn</button></form>");
         }
         out.push_str("</fieldset>");
-        if let Some(turn) = d.class_play.tactics.shield_ally_full_turn {
+        if let Some(turn) = d.class_play.combat.tactics.shield_ally_full_turn {
             out.push_str(&format!("<p>Improved Shield Ally full absorption committed in tracked own-turn cycle {turn}. More half-absorption choices remain possible while protection is active.</p>"));
         }
     }
@@ -66,7 +67,12 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         out,
         "Current mount ID (blank to record dismount)",
         "mount",
-        d.class_play.tactics.riding_mount.as_deref().unwrap_or(""),
+        d.class_play
+            .combat
+            .tactics
+            .riding_mount
+            .as_deref()
+            .unwrap_or(""),
         "text",
     );
     out.push_str("<button>Record riding relationship</button></form>");
@@ -103,7 +109,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         checked(out, label, key, false);
     }
     out.push_str("<button>Record confirmed weapon hit before damage</button></form>");
-    for (hit_id, hit) in &d.class_play.tactics.incoming_weapon_hits {
+    for (hit_id, hit) in &d.class_play.combat.tactics.incoming_weapon_hits {
         if !hit.cancelled
             && hit.resolved_damage.is_some()
             && hit
@@ -246,7 +252,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         if !hit.cancelled
             && !miss_pending
             && !hit.mounted_combat_attempted
-            && d.class_play.tactics.riding_mount.as_deref() == Some(hit.target.as_str())
+            && d.class_play.combat.tactics.riding_mount.as_deref() == Some(hit.target.as_str())
         {
             begin(out, id, d.class_play.revision, "mounted_combat_reaction");
             out.push_str(&format!(
@@ -261,6 +267,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             && d.level_in_class("Knight") >= 6
             && hit.shield_ally_absorption.is_none()
             && d.class_play
+                .combat
                 .tactics
                 .shield_ally
                 .as_ref()
@@ -270,11 +277,15 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             out.push_str(&format!("<input type=hidden name=hit_id value=\"{}\"><label>Absorption before damage dice<select name=share><option value=half>Half</option>",escape(hit_id)));
             let full_available = d
                 .class_play
+                .combat
                 .tactics
                 .reactive_actions
                 .as_ref()
-                .is_some_and(|turn| d.class_play.tactics.shield_ally_full_turn != Some(turn.turn))
-                && d.class_play.tactics.shield_ally_next_full <= d.class_play.encounter.seconds;
+                .is_some_and(|turn| {
+                    d.class_play.combat.tactics.shield_ally_full_turn != Some(turn.turn)
+                })
+                && d.class_play.combat.tactics.shield_ally_next_full
+                    <= d.class_play.scene.encounter.seconds;
             if d.level_in_class("Knight") >= 14 && full_available {
                 out.push_str("<option value=all>All (once per round)</option>");
             }
@@ -416,6 +427,7 @@ pub(super) fn execute(
             let hit_id = value(f, "hit_id")?;
             if !d
                 .class_play
+                .combat
                 .tactics
                 .incoming_weapon_hits
                 .get(hit_id)
@@ -510,6 +522,7 @@ pub(super) fn execute(
             let hit_id = value(f, "hit_id")?;
             if !d
                 .class_play
+                .combat
                 .tactics
                 .incoming_weapon_hits
                 .get(hit_id)

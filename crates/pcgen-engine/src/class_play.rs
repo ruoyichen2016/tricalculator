@@ -57,10 +57,11 @@ fn no_reassert(s: &mut ControlledSpell) {
 }
 /// End original self concentration once; existing duration tails are preserved.
 pub(crate) fn end_incompatible_attention(state: &mut ClassPlay) {
-    if !crate::combat::condition(state, "self", "nauseated") && state.encounter.rage.is_none() {
+    if !crate::combat::condition(state, "self", "nauseated") && state.scene.encounter.rage.is_none()
+    {
         return;
     }
-    for spell in state.spells.values_mut().filter(|spell| {
+    for spell in state.arcane.spells.values_mut().filter(|spell| {
         spell.ended.is_none()
             && spell.concentration
             && spell.original_caster == "self"
@@ -70,10 +71,10 @@ pub(crate) fn end_incompatible_attention(state: &mut ClassPlay) {
         no_reassert(spell);
     }
     if !crate::spirit_detection::detection_is_guided(&state, "detect_magic") {
-        state.tactics.spellthief_detect_magic = None;
+        state.combat.tactics.spellthief_detect_magic = None;
     }
     if !crate::spirit_detection::detection_is_guided(&state, "detect_evil") {
-        state.tactics.paladin_evil_detection = None;
+        state.combat.tactics.paladin_evil_detection = None;
     }
     crate::bard::end_concentrating_music(state);
 }
@@ -127,8 +128,8 @@ impl Engine {
         };
         Ok(AirPool {
             total,
-            spent: draft.class_play.air_spent,
-            remaining: total.saturating_sub(draft.class_play.air_spent),
+            spent: draft.class_play.divine.air_spent,
+            remaining: total.saturating_sub(draft.class_play.divine.air_spent),
             effective_level: level,
             basis,
         })
@@ -184,6 +185,7 @@ impl Engine {
                 return Err("Targets need unique IDs and positive Hit Dice".into());
             }
             let boosted = state
+                .divine
                 .air_effects
                 .get(&t.id)
                 .and_then(|e| e.effective_hit_dice)
@@ -206,7 +208,7 @@ impl Engine {
             }
             if r.mode == AirMode::BolsterAir {
                 if max_hd > t.hit_dice {
-                    state.air_effects.insert(
+                    state.divine.air_effects.insert(
                         t.id.clone(),
                         AirEffect {
                             outcome: "Bolstered".into(),
@@ -244,6 +246,7 @@ impl Engine {
                 AirMode::RebukeAir => {
                     if level as u64 >= 2 * effective as u64 {
                         let commanded: u64 = state
+                            .divine
                             .air_commands
                             .iter()
                             .filter(|(id, _)| *id != &t.id)
@@ -253,7 +256,7 @@ impl Engine {
                             facts.push(format!("{}: command capacity exceeded; relinquish a commanded creature first",t.id));
                             continue;
                         }
-                        state.air_commands.insert(t.id.clone(), t.hit_dice);
+                        state.divine.air_commands.insert(t.id.clone(), t.hit_dice);
                         "Commanded"
                     } else {
                         "Rebuked"
@@ -265,7 +268,7 @@ impl Engine {
             success = true;
             facts.push(format!("{}: {outcome}", t.id));
             if ["Turned", "Rebuked"].contains(&outcome) {
-                state.air_effects.insert(
+                state.divine.air_effects.insert(
                     t.id,
                     AirEffect {
                         outcome: outcome.into(),
@@ -274,11 +277,11 @@ impl Engine {
                     },
                 );
             } else {
-                state.air_effects.remove(&t.id);
+                state.divine.air_effects.remove(&t.id);
             }
         }
         facts.push("Turned creatures flee or cower for 10 rounds; approaching within 10 feet breaks turning. Rebuked creatures cower for 10 rounds. Commands persist until relinquished; giving mental orders takes a standard action.".into());
-        state.air_spent += 1;
+        state.divine.air_spent += 1;
         revision(&mut state)?;
         Ok(PlayResult {
             state,
@@ -297,37 +300,38 @@ impl Engine {
         let mut state = draft.class_play.clone();
         let fact = match operation {
             "new_day" => {
-                state.air_spent = 0;
+                state.divine.air_spent = 0;
                 "Air daily uses renewed; commands and effects are not removed"
             }
             "release" => {
-                if state.air_commands.remove(target).is_none() {
+                if state.divine.air_commands.remove(target).is_none() {
                     return Err("That creature is not commanded".into());
                 }
                 "Command relinquished"
             }
             "order" => {
-                if !state.air_commands.contains_key(target) {
+                if !state.divine.air_commands.contains_key(target) {
                     return Err("That creature is not commanded".into());
                 }
                 "Mental order issued as a standard action; no turning use spent"
             }
             "approach" => {
                 if !state
+                    .divine
                     .air_effects
                     .get(target)
                     .is_some_and(|e| e.outcome == "Turned")
                 {
                     return Err("That creature is not turned".into());
                 }
-                state.air_effects.remove(target);
+                state.divine.air_effects.remove(target);
                 "Turning broken by approaching within 10 feet"
             }
             "advance" => {
                 if rounds == 0 {
                     return Err("Advance a positive number of rounds".into());
                 }
-                state.air_effects.retain(|_, e| {
+                state.divine.air_effects.retain(|_, e| {
                     e.rounds = e.rounds.saturating_sub(rounds);
                     e.rounds > 0
                 });
@@ -353,7 +357,7 @@ impl Engine {
         {
             return Err("Spell control applies to another caster's spell".into());
         }
-        if id.trim().is_empty() || draft.class_play.spells.contains_key(id) {
+        if id.trim().is_empty() || draft.class_play.arcane.spells.contains_key(id) {
             return Err("Use a new nonempty effect ID".into());
         }
         if spell.spell.trim().is_empty()
@@ -372,7 +376,7 @@ impl Engine {
             );
         }
         let mut state = draft.class_play.clone();
-        state.spells.insert(id.into(), spell);
+        state.arcane.spells.insert(id.into(), spell);
         revision(&mut state)?;
         Ok(PlayResult{state,success:true,facts:vec!["Original spell recorded. Its casting variables will not be recomputed when control changes.".into()]})
     }
@@ -387,7 +391,11 @@ impl Engine {
             return Err(snap.diagnostics.join("; "));
         }
         let mut state = draft.class_play.clone();
-        let spell = state.spells.get_mut(id).ok_or("Unknown spell effect")?;
+        let spell = state
+            .arcane
+            .spells
+            .get_mut(id)
+            .ok_or("Unknown spell effect")?;
         if spell.ended.is_some() {
             return Err("This spell has ended; it cannot be controlled or restored".into());
         }
@@ -473,6 +481,7 @@ impl Engine {
             }
             ControlEvent::Maintain => {
                 if state
+                    .scene
                     .concentration_checks
                     .values()
                     .any(|c| c.spell == id && c.success.is_none())
@@ -500,6 +509,7 @@ impl Engine {
                 spell.controller = SpellController::None;
                 spell.awaiting_reassertion = true;
                 for c in state
+                    .scene
                     .concentration_checks
                     .values_mut()
                     .filter(|c| c.spell == id && c.success.is_none())

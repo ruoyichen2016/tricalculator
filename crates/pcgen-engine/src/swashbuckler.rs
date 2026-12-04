@@ -6,7 +6,7 @@ pub(crate) fn lightly_equipped(
     equipment: &[pcgen_core::EquipmentDefinition],
 ) -> bool {
     use pcgen_core::movement::{ArmorWeight, LoadCategory};
-    let Some(context) = &d.class_play.land_movement else {
+    let Some(context) = &d.class_play.combat.land_movement else {
         return false;
     };
     if context.load != LoadCategory::Light {
@@ -63,6 +63,7 @@ pub(crate) fn insightful_strike(
         return Ok(0);
     }
     d.class_play
+        .scene
         .actors
         .get(target)
         .ok_or("Register the Insightful Strike target")?;
@@ -88,6 +89,7 @@ pub(crate) fn acrobatic_mastery(d: &CharacterDraft, skill: &str) -> bool {
 fn require_flankable(d: &CharacterDraft, target: &str) -> Result<(), String> {
     let actor = d
         .class_play
+        .scene
         .actors
         .get(target)
         .ok_or("Register the flanked creature")?;
@@ -102,6 +104,7 @@ fn require_flankable(d: &CharacterDraft, target: &str) -> Result<(), String> {
 pub(crate) fn melee_flank_delta(d: &CharacterDraft, target: &str) -> Result<i32, String> {
     let Some(flank) = d
         .class_play
+        .combat
         .tactics
         .next_melee_flank
         .as_ref()
@@ -113,12 +116,13 @@ pub(crate) fn melee_flank_delta(d: &CharacterDraft, target: &str) -> Result<i32,
     if let Some(key) = &flank.phantom_threat_effect {
         if !d
             .class_play
+            .combat
             .combat_state
             .effects
             .get(key)
             .is_some_and(|effect| {
                 effect.target == target
-                    && effect.expires > d.class_play.encounter.seconds
+                    && effect.expires > d.class_play.scene.encounter.seconds
                     && matches!(
                         effect.condition,
                         pcgen_core::combat::SpellCondition::PhantomThreat
@@ -132,13 +136,19 @@ pub(crate) fn melee_flank_delta(d: &CharacterDraft, target: &str) -> Result<i32,
             return Err("The bound Phantom Threat expired, was dispelled or is suppressed; clear and record a current qualifying flank".into());
         }
     }
-    let origin = d.class_play.actors.get("self").ok_or("Register self")?;
+    let origin = d
+        .class_play
+        .scene
+        .actors
+        .get("self")
+        .ok_or("Register self")?;
     let victim = d
         .class_play
+        .scene
         .actors
         .get(target)
         .ok_or("Register the flanked target")?;
-    if flank.seconds != d.class_play.encounter.seconds
+    if flank.seconds != d.class_play.scene.encounter.seconds
         || (origin.x, origin.y) != (flank.origin_x, flank.origin_y)
         || (victim.x, victim.y) != (flank.target_x, flank.target_y)
         || origin.touch_reach_feet == 0
@@ -170,7 +180,9 @@ pub(crate) fn lucky_attack_roll(
     facts: &mut Vec<String>,
 ) -> Result<u32, String> {
     let Some(lucky) = queued.filter(|lucky| {
-        lucky.target == target && lucky.phase == phase && lucky.seconds == state.encounter.seconds
+        lucky.target == target
+            && lucky.phase == phase
+            && lucky.seconds == state.scene.encounter.seconds
     }) else {
         return Ok(original);
     };
@@ -194,6 +206,7 @@ fn spend_lucky(
 ) -> Result<(), String> {
     if d.level_in_class("Swashbuckler") < 11
         || state
+            .scene
             .resources
             .daily
             .get("swashbuckler_lucky")
@@ -203,7 +216,11 @@ fn spend_lucky(
     {
         return Err("Lucky requires Swashbuckler 11 and its single unspent daily use across all check kinds".into());
     }
-    state.resources.daily.insert("swashbuckler_lucky".into(), 1);
+    state
+        .scene
+        .resources
+        .daily
+        .insert("swashbuckler_lucky".into(), 1);
     Ok(())
 }
 
@@ -217,18 +234,20 @@ pub(crate) fn lucky_save_roll(
     facts: &mut Vec<String>,
 ) -> Result<u32, String> {
     let matches = state
+        .combat
         .tactics
         .next_lucky_save
         .as_ref()
         .is_some_and(|queued| {
             queued.source == casting
                 && queued.save == save
-                && queued.seconds == state.encounter.seconds
+                && queued.seconds == state.scene.encounter.seconds
         });
     if !matches {
         return Ok(original);
     }
     let queued = state
+        .combat
         .tactics
         .next_lucky_save
         .take()
@@ -268,6 +287,7 @@ pub(crate) fn critical_abilities(
             pcgen_core::class_play::BodyImmunity::CriticalHits,
         )
         || state
+            .scene
             .actors
             .get(target)
             .is_none_or(|actor| actor.body == pcgen_core::class_play::TargetBody::Object)
@@ -296,6 +316,7 @@ pub(crate) fn spell_critical_abilities(
         return Ok(());
     }
     let event = state
+        .scene
         .cast_effects
         .get(casting)
         .ok_or("Critical spell event unavailable")?;
@@ -341,11 +362,13 @@ impl crate::Engine {
     ) -> Result<crate::class_play::PlayResult, String> {
         let retry = d
             .class_play
+            .martial_stealth
             .slippery_mind
             .get(key)
             .ok_or("Unknown Slippery Mind retry")?;
         if d.level_in_class("Swashbuckler") < 11
             || d.class_play
+                .scene
                 .resources
                 .daily
                 .get("swashbuckler_lucky")
@@ -354,25 +377,32 @@ impl crate::Engine {
                 >= 1
             || !(1..=20).contains(&reroll)
             || retry.resolved
-            || d.class_play.encounter.seconds != retry.due_seconds
-            || d.class_play.tactics.next_lucky_save.is_some()
+            || d.class_play.scene.encounter.seconds != retry.due_seconds
+            || d.class_play.combat.tactics.next_lucky_save.is_some()
             || d.class_play
+                .scene
                 .actors
                 .get("self")
                 .is_none_or(|actor| actor.dead)
-            || !d.class_play.combat_state.effects.values().any(|effect| {
-                effect.casting == retry.casting
-                    && effect.target == "self"
-                    && effect.expires > d.class_play.encounter.seconds
-            })
+            || !d
+                .class_play
+                .combat
+                .combat_state
+                .effects
+                .values()
+                .any(|effect| {
+                    effect.casting == retry.casting
+                        && effect.target == "self"
+                        && effect.expires > d.class_play.scene.encounter.seconds
+                })
         {
             return Err("Queue Lucky for a due, unresolved Slippery Mind save with a surviving self, an ongoing source and one unspent daily use".into());
         }
         let mut state = d.class_play.clone();
-        state.tactics.next_lucky_save = Some(pcgen_core::tactics::NativeLuckySave {
+        state.combat.tactics.next_lucky_save = Some(pcgen_core::tactics::NativeLuckySave {
             source: slippery_lucky_source(key, retry),
             save: retry.save,
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             reroll,
         });
         crate::feature_resolution::finish(state,true,vec![format!("Conditional Lucky replacement {reroll} queued for Slippery Mind retry {key}. It can replace a failed retry roll, not create a second Slippery Mind chance.")])
@@ -386,12 +416,14 @@ impl crate::Engine {
     ) -> Result<crate::class_play::PlayResult, String> {
         let exposure = d
             .class_play
+            .combat
             .tactics
             .poison_exposures
             .get(index)
             .ok_or("Unknown poison exposure")?;
         let progress = d
             .class_play
+            .combat
             .tactics
             .poison_progress
             .get(&index)
@@ -400,6 +432,7 @@ impl crate::Engine {
         if exposure.target != "self"
             || d.level_in_class("Swashbuckler") < 11
             || d.class_play
+                .scene
                 .resources
                 .daily
                 .get("swashbuckler_lucky")
@@ -407,14 +440,14 @@ impl crate::Engine {
                 .unwrap_or(0)
                 >= 1
             || !(1..=20).contains(&reroll)
-            || d.class_play.tactics.next_lucky_save.is_some()
+            || d.class_play.combat.tactics.next_lucky_save.is_some()
             || !secondary && progress.initial_resolved
             || secondary && (!progress.initial_resolved || progress.secondary_resolved)
         {
             return Err("Queue Lucky for an unresolved poison stage on self, with Swashbuckler 11 and an unspent shared daily use".into());
         }
         if secondary
-            && d.class_play.encounter.seconds
+            && d.class_play.scene.encounter.seconds
                 < exposure
                     .seconds
                     .checked_add(60)
@@ -424,10 +457,10 @@ impl crate::Engine {
         }
         let source = crate::poison_damage::lucky_source(index, exposure, secondary);
         let mut state = d.class_play.clone();
-        state.tactics.next_lucky_save = Some(pcgen_core::tactics::NativeLuckySave {
+        state.combat.tactics.next_lucky_save = Some(pcgen_core::tactics::NativeLuckySave {
             source,
             save: pcgen_core::magic::SaveKind::Fortitude,
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             reroll,
         });
         crate::feature_resolution::finish(state,true,vec![format!("Conditional Lucky poison {} Fortitude replacement {reroll} queued for exposure {index} on self. Native poison immunity and the actual failed stage save still determine whether a use is spent.",if secondary {"secondary"} else {"initial"})])
@@ -441,11 +474,13 @@ impl crate::Engine {
     ) -> Result<crate::class_play::PlayResult, String> {
         let cast = d
             .class_play
+            .scene
             .cast_effects
             .get(casting)
             .ok_or("Register the incoming casting before selecting its Lucky save")?;
         if d.level_in_class("Swashbuckler") < 11
             || d.class_play
+                .scene
                 .resources
                 .daily
                 .get("swashbuckler_lucky")
@@ -457,15 +492,15 @@ impl crate::Engine {
             || !cast.defense.as_ref().is_some_and(|rule| rule.save == save)
             || cast.ended
             || cast.resolved.contains_key(&format!("{}:self", cast.round))
-            || d.class_play.tactics.next_lucky_save.is_some()
+            || d.class_play.combat.tactics.next_lucky_save.is_some()
         {
             return Err("Queue one Lucky reroll for an unresolved native spell save with Swashbuckler 11 and one unspent shared daily use".into());
         }
         let mut state = d.class_play.clone();
-        state.tactics.next_lucky_save = Some(pcgen_core::tactics::NativeLuckySave {
+        state.combat.tactics.next_lucky_save = Some(pcgen_core::tactics::NativeLuckySave {
             source: casting.into(),
             save,
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             reroll,
         });
         crate::feature_resolution::finish(state,true,vec![format!("Conditional Lucky {save:?} replacement d20 {reroll} queued for self against {casting}. Only a failed actual matching spell save spends Lucky; SR, immunity, waived saves and other checks do not trigger it.")])
@@ -475,7 +510,7 @@ impl crate::Engine {
         d: &CharacterDraft,
     ) -> Result<crate::class_play::PlayResult, String> {
         let mut state = d.class_play.clone();
-        state.tactics.next_lucky_save = None;
+        state.combat.tactics.next_lucky_save = None;
         crate::feature_resolution::finish(
             state,
             true,
@@ -490,6 +525,7 @@ impl crate::Engine {
         if r.event.trim().is_empty()
             || r.event.len() > 200
             || d.class_play
+                .combat
                 .tactics
                 .swashbuckler_lucky_checks
                 .contains_key(&r.event)
@@ -512,7 +548,7 @@ impl crate::Engine {
                     return Err("Choose one of the six ability abbreviations".into());
                 }
                 if key == "CON"
-                    && d.class_play.actors.get("self").is_some_and(|actor| {
+                    && d.class_play.scene.actors.get("self").is_some_and(|actor| {
                         matches!(
                             actor.body,
                             pcgen_core::class_play::TargetBody::Undead
@@ -551,14 +587,14 @@ impl crate::Engine {
         let mut state = d.class_play.clone();
         spend_lucky(d, &mut state)?;
         let success = reroll_total >= i64::from(r.dc);
-        state.tactics.swashbuckler_lucky_checks.insert(
+        state.combat.tactics.swashbuckler_lucky_checks.insert(
             r.event.clone(),
             pcgen_core::tactics::LuckyCheckResult {
                 request: r.clone(),
                 original_total,
                 reroll_total,
                 success,
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
             },
         );
         crate::feature_resolution::finish(state,success,vec![format!("Lucky {:?} {}: original d20 {} total {original_total} failed DC {}; mandatory replacement d20 {} total {reroll_total}, success {success}. One shared daily Lucky use spent. Natural 1/20 do not automatically decide ordinary skill or ability checks. Apply the check's task consequences separately; an already committed task is not replayed.",r.kind,r.subject,r.original,r.dc,r.reroll)])
@@ -572,6 +608,7 @@ impl crate::Engine {
     ) -> Result<crate::class_play::PlayResult, String> {
         if d.level_in_class("Swashbuckler") < 11
             || d.class_play
+                .scene
                 .resources
                 .daily
                 .get("swashbuckler_lucky")
@@ -579,15 +616,15 @@ impl crate::Engine {
                 .unwrap_or(0)
                 >= 1
             || !(1..=20).contains(&reroll)
-            || !d.class_play.actors.contains_key(target)
-            || d.class_play.tactics.next_lucky_attack.is_some()
+            || !d.class_play.scene.actors.contains_key(target)
+            || d.class_play.combat.tactics.next_lucky_attack.is_some()
         {
             return Err("Queue one conditional Lucky reroll for a registered target with Swashbuckler 11 and an unspent daily use".into());
         }
         let mut state = d.class_play.clone();
-        state.tactics.next_lucky_attack = Some(pcgen_core::tactics::NativeLuckyAttack {
+        state.combat.tactics.next_lucky_attack = Some(pcgen_core::tactics::NativeLuckyAttack {
             target: target.into(),
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             phase,
             reroll,
         });
@@ -598,7 +635,7 @@ impl crate::Engine {
         d: &CharacterDraft,
     ) -> Result<crate::class_play::PlayResult, String> {
         let mut state = d.class_play.clone();
-        state.tactics.next_lucky_attack = None;
+        state.combat.tactics.next_lucky_attack = None;
         crate::feature_resolution::finish(
             state,
             true,
@@ -616,13 +653,19 @@ impl crate::Engine {
         if !qualifying_flank
             || ![0, 2, 4].contains(&included_bonus)
             || target == "self"
-            || d.class_play.tactics.next_melee_flank.is_some()
+            || d.class_play.combat.tactics.next_melee_flank.is_some()
         {
             return Err("Confirm a qualifying flank after threatening/opposite-side/anti-flanking rules, supply included flanking bonus 0, 2 or 4, and resolve/clear any earlier queue".into());
         }
-        let origin = d.class_play.actors.get("self").ok_or("Register self")?;
+        let origin = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let victim = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Register the flanked creature")?;
@@ -638,10 +681,10 @@ impl crate::Engine {
         }
         crate::monk_actions::require_same_plane(&d.class_play, "self", target)?;
         let mut state = d.class_play.clone();
-        state.tactics.next_melee_flank = Some(pcgen_core::tactics::NativeMeleeFlank {
+        state.combat.tactics.next_melee_flank = Some(pcgen_core::tactics::NativeMeleeFlank {
             phantom_threat_effect: None,
             target: target.into(),
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             origin_x: origin.x,
             origin_y: origin.y,
             target_x: victim.x,
@@ -666,12 +709,13 @@ impl crate::Engine {
         }
         let key = d
             .class_play
+            .combat
             .combat_state
             .effects
             .iter()
             .find(|(_, effect)| {
                 effect.target == target
-                    && effect.expires > d.class_play.encounter.seconds
+                    && effect.expires > d.class_play.scene.encounter.seconds
                     && matches!(
                         effect.condition,
                         pcgen_core::combat::SpellCondition::PhantomThreat
@@ -686,6 +730,7 @@ impl crate::Engine {
         let mut result = self.queue_native_melee_flank(d, target, true, included_bonus)?;
         result
             .state
+            .combat
             .tactics
             .next_melee_flank
             .as_mut()
@@ -699,7 +744,7 @@ impl crate::Engine {
         d: &CharacterDraft,
     ) -> Result<crate::class_play::PlayResult, String> {
         let mut state = d.class_play.clone();
-        state.tactics.next_melee_flank = None;
+        state.combat.tactics.next_melee_flank = None;
         crate::feature_resolution::finish(
             state,
             true,
@@ -713,7 +758,12 @@ impl crate::Engine {
         during_action: bool,
     ) -> Result<crate::class_play::PlayResult, String> {
         crate::monk_actions::require_action_available(d)?;
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if d.level_in_class("Swashbuckler") < 5
             || !during_action
             || actor.dead
@@ -725,14 +775,14 @@ impl crate::Engine {
             return Err("Designate the Swashbuckler Dodge opponent during a capable actor's actual action at class level 5 or higher".into());
         }
         if target == "self"
-            || !d.class_play.actors.get(target).is_some_and(|actor| {
+            || !d.class_play.scene.actors.get(target).is_some_and(|actor| {
                 !actor.dead && actor.body != pcgen_core::class_play::TargetBody::Object
             })
         {
             return Err("Choose another registered creature as the Dodge opponent".into());
         }
         let mut state = d.class_play.clone();
-        state.tactics.swashbuckler_dodge_target = Some(target.into());
+        state.combat.tactics.swashbuckler_dodge_target = Some(target.into());
         crate::feature_resolution::finish(state,true,vec![format!("Swashbuckler Dodge opponent set to {target} during an existing action; no additional action or daily use. Only this class designation changes; a separate Dodge feat target remains independent. Armor/load and attack-specific Dexterity eligibility are checked when defending.")])
     }
 
@@ -747,14 +797,24 @@ impl crate::Engine {
         if level < 5
             || !melee
             || denied_dexterity
-            || d.class_play.tactics.swashbuckler_dodge_target.as_deref() != Some(attacker)
+            || d.class_play
+                .combat
+                .tactics
+                .swashbuckler_dodge_target
+                .as_deref()
+                != Some(attacker)
         {
             return Ok(0);
         }
-        if !d.class_play.actors.contains_key(attacker) {
+        if !d.class_play.scene.actors.contains_key(attacker) {
             return Err("Register the selected attacking opponent".into());
         }
-        let actor = d.class_play.actors.get("self").ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if actor.dead
             || actor.unconscious
             || crate::confusion_movement::running_denies_dex(&d.class_play, "self")
@@ -770,6 +830,7 @@ impl crate::Engine {
             .iter()
             .any(|name| crate::combat::condition(&d.class_play, "self", name))
             || d.class_play
+                .scene
                 .protections
                 .get("self")
                 .is_some_and(|protection| protection.helpless)
@@ -817,23 +878,35 @@ impl crate::Engine {
             || !(0..=4).contains(&r.included_class_bonus)
             || r.attacker == "self"
             || d.class_play
+                .combat
                 .tactics
                 .swashbuckler_defenses
                 .contains_key(&r.event)
             || d.class_play
+                .combat
                 .tactics
                 .incoming_weapon_hits
                 .contains_key(&r.event)
-            || d.class_play.tactics.deflected_attacks.contains(&r.event)
+            || d.class_play
+                .combat
+                .tactics
+                .deflected_attacks
+                .contains(&r.event)
         {
             return Err("Supply a unique actual melee-weapon attack, bounded complete attack/AC totals, the included class dodge contribution and current source evidence".into());
         }
         let attacker = d
             .class_play
+            .scene
             .actors
             .get(&r.attacker)
             .ok_or("Register the attacking creature")?;
-        let defender = d.class_play.actors.get("self").ok_or("Register self")?;
+        let defender = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         if attacker.dead || attacker.unconscious || defender.dead {
             return Err(
                 "The actual attacker must be alive/conscious and the defender alive".into(),
@@ -880,11 +953,11 @@ impl crate::Engine {
         } else {
             crate::combat::note_confusion_attack(d, &mut state, &r.attacker, "self");
         }
-        state.tactics.swashbuckler_defenses.insert(
+        state.combat.tactics.swashbuckler_defenses.insert(
             r.event.clone(),
             pcgen_core::tactics::SwashbucklerMeleeDefense {
                 attacker: r.attacker.clone(),
-                seconds: d.class_play.encounter.seconds,
+                seconds: d.class_play.scene.encounter.seconds,
                 die: r.die,
                 attack_bonus: r.attack_bonus,
                 supplied_ac: r.supplied_ac,

@@ -7,16 +7,19 @@ use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     if d.level_in_class("Knight") < 20
-        && d.class_play.loyal_death_uses.is_empty()
-        && d.class_play.loyal_death_closed_declarations.is_empty()
+        && d.class_play.combat.loyal_death_uses.is_empty()
+        && d.class_play
+            .combat
+            .loyal_death_closed_declarations
+            .is_empty()
     {
         return;
     }
     out.push_str("<details><summary>Loyal Beyond Death</summary><p>Declare the actual intact-body survival choice before a supported direct weapon or native spell injury. If final HP reaches zero or below, spend one shared Knight's Challenge use for one more round. Damage is not reduced and no extra action is granted.</p>");
-    for closed in &d.class_play.loyal_death_closed_declarations {
+    for closed in &d.class_play.combat.loyal_death_closed_declarations {
         out.push_str(&format!("<p>Unused survival declaration {} closed at {}: {}. Original source {}. No survival challenge use spent.</p>",escape(&closed.declaration.hit),closed.closed,escape(&closed.reason),escape(&closed.declaration.source)));
     }
-    if let Some(declaration) = &d.class_play.loyal_death_declaration {
+    if let Some(declaration) = &d.class_play.combat.loyal_death_declaration {
         out.push_str(&format!(
             "<p>Declared injury {}, second {}. {}</p>",
             escape(&declaration.hit),
@@ -68,6 +71,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         out.push_str("<button>Clear unused injury declaration</button></form>");
     } else if !d
         .class_play
+        .combat
         .loyal_death_uses
         .iter()
         .any(|record| record.ended.is_none())
@@ -134,7 +138,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         );
         out.push_str("<p>Protects only the knight's actual absorbed packet. The original ally, attacker, split and DR ordering remain captured.</p><button>Declare survival for Shield Ally absorption</button></form>");
     }
-    for record in &d.class_play.loyal_death_uses {
+    for record in &d.class_play.combat.loyal_death_uses {
         out.push_str(&format!(
             "<p>Hit {}, activated {}, current deadline {}, paid rounds {}, ended {:?}. {}</p>",
             escape(&record.hit),

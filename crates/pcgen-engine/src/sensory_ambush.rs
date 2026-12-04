@@ -17,9 +17,15 @@ pub(crate) fn condition(state: &ClassPlay, target: &str, name: &str) -> bool {
         "deaf" | "deafened" => SensoryAmbushKind::RingTheEar,
         _ => return false,
     };
-    state.sensory_ambush_effects.iter().any(|effect| {
-        effect.target == target && effect.kind == kind && live(effect, state.encounter.seconds)
-    })
+    state
+        .martial_stealth
+        .sensory_ambush_effects
+        .iter()
+        .any(|effect| {
+            effect.target == target
+                && effect.kind == kind
+                && live(effect, state.scene.encounter.seconds)
+        })
 }
 /// A real named-condition cure ends its source, preserving the paid attack and
 /// save evidence instead of allowing a removed generic flag to reappear.
@@ -29,9 +35,9 @@ pub(crate) fn end_conditions(
     names: &[&str],
     reason: &str,
 ) -> usize {
-    let now = state.encounter.seconds;
+    let now = state.scene.encounter.seconds;
     let mut count = 0;
-    for effect in &mut state.sensory_ambush_effects {
+    for effect in &mut state.martial_stealth.sensory_ambush_effects {
         let name = match effect.kind {
             SensoryAmbushKind::DazzlingStrike => "dazzled",
             SensoryAmbushKind::RingTheEar => "deafened",
@@ -57,31 +63,37 @@ pub(crate) fn pending_precision_cost(
     pool: AmbushPrecisionPool,
 ) -> usize {
     let erosion = state
+        .martial_stealth
         .eldritch_erosion_attack
         .as_ref()
         .filter(|attack| attack.target == target && attack.precision == pool)
         .map_or(0, |_| 2);
     let hinder = state
+        .martial_stealth
         .hinder_attack
         .as_ref()
         .filter(|attack| attack.target == target && attack.precision == pool)
         .map_or(0, |_| 1);
     let dazzling = state
+        .martial_stealth
         .dazzling_strike_attack
         .as_ref()
         .filter(|attack| attack.target == target && attack.precision == pool)
         .map_or(0, |attack| attack.dice_forgone as usize);
     let ring = state
+        .martial_stealth
         .ring_the_ear_attack
         .as_ref()
         .filter(|attack| attack.target == target && attack.precision == pool)
         .map_or(0, |_| 1);
     let painful = state
+        .martial_stealth
         .painful_strike_attack
         .as_ref()
         .filter(|attack| attack.target == target && attack.precision == pool)
         .map_or(0, |_| 2);
     let weaken = state
+        .martial_stealth
         .weaken_heart_attack
         .as_ref()
         .filter(|attack| attack.target == target && attack.precision == pool)
@@ -99,15 +111,17 @@ fn light_anchors(
         String,
         ([i32; 2], pcgen_core::class_play::EncounterPlane),
     > = state
+        .scene
         .native_illumination
         .values()
         .filter(|light| {
-            light.started <= state.encounter.seconds
-                && light.expires > state.encounter.seconds
+            light.started <= state.scene.encounter.seconds
+                && light.expires > state.scene.encounter.seconds
                 && light.ended.is_none()
         })
         .map(|light| {
             state
+                .scene
                 .actors
                 .get(&light.anchor)
                 .map(|actor| {
@@ -167,6 +181,7 @@ impl Engine {
             AmbushPrecisionPool::SneakAttack => {
                 let attack = d
                     .class_play
+                    .combat
                     .tactics
                     .rogue_sneak_attack
                     .as_ref()
@@ -180,6 +195,7 @@ impl Engine {
             AmbushPrecisionPool::SuddenStrike => {
                 let attack = d
                     .class_play
+                    .combat
                     .tactics
                     .sudden_strike
                     .as_ref()
@@ -193,6 +209,7 @@ impl Engine {
             AmbushPrecisionPool::Skirmish => {
                 let attack = d
                     .class_play
+                    .combat
                     .tactics
                     .skirmish_strike
                     .as_ref()
@@ -224,17 +241,25 @@ impl Engine {
         ] {
             let actor = d
                 .class_play
+                .scene
                 .actors
                 .get(id)
                 .ok_or("Register both actual Dazzling Strike actors")?;
             let mut native_bright = false;
-            for light in d.class_play.native_illumination.values().filter(|light| {
-                light.started <= d.class_play.encounter.seconds
-                    && light.expires > d.class_play.encounter.seconds
-                    && light.ended.is_none()
-            }) {
+            for light in d
+                .class_play
+                .scene
+                .native_illumination
+                .values()
+                .filter(|light| {
+                    light.started <= d.class_play.scene.encounter.seconds
+                        && light.expires > d.class_play.scene.encounter.seconds
+                        && light.ended.is_none()
+                })
+            {
                 let anchor = d
                     .class_play
+                    .scene
                     .actors
                     .get(&light.anchor)
                     .ok_or("Register each active illumination anchor")?;
@@ -245,6 +270,7 @@ impl Engine {
                 }
                 let cast = d
                     .class_play
+                    .scene
                     .cast_effects
                     .get(&light.casting)
                     .ok_or("Native illumination casting missing")?;
@@ -284,13 +310,20 @@ impl Engine {
                     return Err("Active native darkness at either position needs explicit light/darkness overlap resolution; ambient-bright evidence cannot override it".into());
                 }
                 if definition.name.eq_ignore_ascii_case("Light") {
-                    for dark in d.class_play.native_illumination.values().filter(|effect| {
-                        effect.started <= d.class_play.encounter.seconds
-                            && effect.expires > d.class_play.encounter.seconds
-                            && effect.ended.is_none()
-                    }) {
+                    for dark in d
+                        .class_play
+                        .scene
+                        .native_illumination
+                        .values()
+                        .filter(|effect| {
+                            effect.started <= d.class_play.scene.encounter.seconds
+                                && effect.expires > d.class_play.scene.encounter.seconds
+                                && effect.ended.is_none()
+                        })
+                    {
                         let dark_cast = d
                             .class_play
+                            .scene
                             .cast_effects
                             .get(&dark.casting)
                             .ok_or("Native illumination casting missing")?;
@@ -310,6 +343,7 @@ impl Engine {
                         };
                         let dark_anchor = d
                             .class_play
+                            .scene
                             .actors
                             .get(&dark.anchor)
                             .ok_or("Register the active darkness anchor")?;
@@ -337,10 +371,11 @@ impl Engine {
                 if !evidence.native_paths_uncovered {
                     return Err("Record clear actual light paths from Dancing Lights before using its brightness".into());
                 }
-                if d.class_play.native_illumination.values().any(|dark| {
+                if d.class_play.scene.native_illumination.values().any(|dark| {
                     dark.ended.is_none()
-                        && dark.expires > d.class_play.encounter.seconds
+                        && dark.expires > d.class_play.scene.encounter.seconds
                         && d.class_play
+                            .scene
                             .cast_effects
                             .get(&dark.casting)
                             .is_some_and(|cast| {
@@ -377,7 +412,11 @@ impl Engine {
         {
             return Err("Acquire Dazzling Strike (Dragon 344) with precision +2d6 and declare its positive die cost before the actual attack roll, with a source".into());
         }
-        if d.class_play.dazzling_strike_attack.is_some() {
+        if d.class_play
+            .martial_stealth
+            .dazzling_strike_attack
+            .is_some()
+        {
             return Err("Resolve or clear the previous Dazzling Strike declaration".into());
         }
         let (count, damage) = self.sensory_precision(d, target, precision)?;
@@ -390,14 +429,20 @@ impl Engine {
             return Err("Dazzling Strike must leave one qualified die in its selected pool after every declared ambush cost".into());
         }
         self.require_dazzling_bright(d, target, &illumination)?;
-        let own = d.class_play.actors.get("self").ok_or("Register self")?;
+        let own = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let other = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Register the target")?;
         let mut state = d.class_play.clone();
-        state.dazzling_strike_attack = Some(DazzlingStrikeAttack {
+        state.martial_stealth.dazzling_strike_attack = Some(DazzlingStrikeAttack {
             target: target.into(),
             precision,
             dice_forgone,
@@ -408,7 +453,7 @@ impl Engine {
                 crate::monk_actions::actor_plane(&state, target),
             ],
             native_light_anchors: light_anchors(&state)?,
-            declared: state.encounter.seconds,
+            declared: state.scene.encounter.seconds,
             source: source_text.trim().into(),
         });
         crate::feature_resolution::finish(state,true,vec![format!("Dazzling Strike (Dragon 344) declared before the attack: {dice_forgone} distinct {precision:?} dice for {dice_forgone} rounds of dazzled on a qualified hit. Both actual positions are brightly illuminated. No save or separate action; source: {source_text}")])
@@ -433,11 +478,12 @@ impl Engine {
         {
             return Err("Acquire Ring the Ear (Dragon 344), Improved Unarmed Strike and precision +2d6; predeclare one actual class for the ambiguous class-level DC, its ruling source and a Fortitude d20".into());
         }
-        if d.class_play.ring_the_ear_attack.is_some() {
+        if d.class_play.martial_stealth.ring_the_ear_attack.is_some() {
             return Err("Resolve or clear the previous Ring the Ear declaration".into());
         }
         let setup = d
             .class_play
+            .combat
             .combat_state
             .weapon
             .as_ref()
@@ -460,20 +506,20 @@ impl Engine {
         }
         self.effective_save_bonus(d, target, pcgen_core::magic::SaveKind::Fortitude)?;
         let mut state = d.class_play.clone();
-        state.ring_the_ear_attack = Some(RingTheEarAttack {
+        state.martial_stealth.ring_the_ear_attack = Some(RingTheEarAttack {
             target: target.into(),
             precision,
             fortitude_die,
             dc_class: dc_class.into(),
             dc_class_source: dc_class_source.trim().into(),
-            declared: state.encounter.seconds,
+            declared: state.scene.encounter.seconds,
             source: source_text.trim().into(),
         });
         crate::feature_resolution::finish(state,true,vec![format!("Ring the Ear (Dragon 344) declared for the next native unarmed strike against {target}; one distinct {precision:?} die is paid on a qualified hit even if Fortitude succeeds. DC uses actual {dc_class} level under the recorded ruling. Source: {source_text}")])
     }
     pub fn clear_dazzling_strike_attack(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
-        state.dazzling_strike_attack = None;
+        state.martial_stealth.dazzling_strike_attack = None;
         crate::feature_resolution::finish(
             state,
             true,
@@ -484,7 +530,7 @@ impl Engine {
     }
     pub fn clear_ring_the_ear_attack(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
-        state.ring_the_ear_attack = None;
+        state.martial_stealth.ring_the_ear_attack = None;
         crate::feature_resolution::finish(
             state,
             true,
@@ -510,12 +556,16 @@ impl Engine {
         }
         if !self.dazzling_strike_available(d)
             || !(1..=100).contains(&declaration.dice_forgone)
-            || declaration.declared != state.encounter.seconds
+            || declaration.declared != state.scene.encounter.seconds
         {
             return Err("Dazzling Strike needs the acquired feat and current pre-roll illumination declaration; refresh after time advances".into());
         }
-        let own = state.actors.get("self").ok_or("Register self")?;
-        let other = state.actors.get(target).ok_or("Register the target")?;
+        let own = state.scene.actors.get("self").ok_or("Register self")?;
+        let other = state
+            .scene
+            .actors
+            .get(target)
+            .ok_or("Register the target")?;
         if declaration.positions != [[own.x, own.y], [other.x, other.y]]
             || declaration.planes
                 != [
@@ -536,21 +586,25 @@ impl Engine {
         let dice = remaining_dice[..cost].to_vec();
         let forgone = dice.iter().map(|die| i64::from(*die)).sum();
         let expires = state
+            .scene
             .encounter
             .seconds
             .checked_add(u64::from(declaration.dice_forgone) * 6)
             .ok_or("Dazzling Strike duration overflow")?;
-        state.sensory_ambush_effects.push(SensoryAmbushEffect {
-            kind: SensoryAmbushKind::DazzlingStrike,
-            target: target.into(),
-            precision: declaration.precision,
-            forgone_dice: dice,
-            started: state.encounter.seconds,
-            expires,
-            save: None,
-            ended: None,
-            source: declaration.source.clone(),
-        });
+        state
+            .martial_stealth
+            .sensory_ambush_effects
+            .push(SensoryAmbushEffect {
+                kind: SensoryAmbushKind::DazzlingStrike,
+                target: target.into(),
+                precision: declaration.precision,
+                forgone_dice: dice,
+                started: state.scene.encounter.seconds,
+                expires,
+                save: None,
+                ended: None,
+                source: declaration.source.clone(),
+            });
         facts.push(format!("Dragon 344 Dazzling Strike pays {cost} {:?} dice ({forgone} damage): {target} is dazzled until second {expires}. No save; repeated applications have independent expirations without adding penalties. Bright illumination was resolved for both actual positions; source: {}.",declaration.precision,declaration.source));
         Ok(forgone)
     }
@@ -573,7 +627,7 @@ impl Engine {
             return Ok(0);
         }
         if !self.ring_the_ear_available(d)
-            || declaration.declared > state.encounter.seconds
+            || declaration.declared > state.scene.encounter.seconds
             || !source(&declaration.dc_class_source)
             || !(1..=20).contains(&declaration.fortitude_die)
         {
@@ -614,31 +668,35 @@ impl Engine {
             dc,
         );
         let expires = state
+            .scene
             .encounter
             .seconds
             .checked_add(60)
             .ok_or("Ring the Ear duration overflow")?;
         let die = remaining_dice[0];
-        state.sensory_ambush_effects.push(SensoryAmbushEffect {
-            kind: SensoryAmbushKind::RingTheEar,
-            target: target.into(),
-            precision: declaration.precision,
-            forgone_dice: vec![die],
-            started: state.encounter.seconds,
-            expires,
-            save: Some(SensoryAmbushSave {
-                die: declaration.fortitude_die,
-                bonus,
-                dc,
-                passed,
-                dc_class: declaration.dc_class.clone(),
-                class_level: level,
-                strength_modifier: strength,
-                source: declaration.dc_class_source.clone(),
-            }),
-            ended: None,
-            source: declaration.source.clone(),
-        });
+        state
+            .martial_stealth
+            .sensory_ambush_effects
+            .push(SensoryAmbushEffect {
+                kind: SensoryAmbushKind::RingTheEar,
+                target: target.into(),
+                precision: declaration.precision,
+                forgone_dice: vec![die],
+                started: state.scene.encounter.seconds,
+                expires,
+                save: Some(SensoryAmbushSave {
+                    die: declaration.fortitude_die,
+                    bonus,
+                    dc,
+                    passed,
+                    dc_class: declaration.dc_class.clone(),
+                    class_level: level,
+                    strength_modifier: strength,
+                    source: declaration.dc_class_source.clone(),
+                }),
+                ended: None,
+                source: declaration.source.clone(),
+            });
         facts.push(format!("Dragon 344 Ring the Ear pays one {:?} die ({die} damage), Fortitude {}+{bonus} vs {dc}, passed {passed}. On failure {target} cannot hear until second {expires}; no penalty stacking. The source's class-level ambiguity is bound to actual {} {level}, not total character level; ruling: {}.",declaration.precision,declaration.fortitude_die,declaration.dc_class,declaration.dc_class_source));
         Ok(i64::from(die))
     }

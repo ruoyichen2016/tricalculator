@@ -39,7 +39,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         false,
     );
     out.push_str("<button>Declare Weaken the Heart</button></form>");
-    if let Some(attack) = &d.class_play.weaken_heart_attack {
+    if let Some(attack) = &d.class_play.martial_stealth.weaken_heart_attack {
         out.push_str(&format!(
             "<p>Pending against {}, selected {:?} precision. {}</p>",
             escape(&attack.target),
@@ -82,10 +82,10 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         false,
     );
     out.push_str("<p>External actors currently support ordinary physical ability checks from their registered scores. Task-specific bonuses, external skills and action consequences need their own workflow. This form does not grant movement, a free action or task completion.</p><button>Resolve the actual physical check</button></form>");
-    for effect in &d.class_play.weaken_heart_effects {
+    for effect in &d.class_play.martial_stealth.weaken_heart_effects {
         out.push_str(&format!("<p>{}: paid {:?} {:?} dice, Fortitude {}+{} vs {}, saved/immune {}; susceptibility {} through {}. DC class {} {}, ruling {}. {}</p>",escape(&effect.attack.target),effect.forgone_dice,effect.attack.precision,effect.attack.fortitude_die,effect.save_bonus,effect.dc,effect.saved,effect.started,effect.expires,escape(&effect.attack.dc_class),effect.class_level,escape(&effect.attack.dc_class_source),escape(&effect.attack.source)));
     }
-    for attempt in &d.class_play.weaken_heart_attempts {
+    for attempt in &d.class_play.martial_stealth.weaken_heart_attempts {
         out.push_str(&format!(
             "<p>{}: {}, second {}, resulting condition {:?}, immune {}. {}</p>",
             escape(&attempt.event),
@@ -96,7 +96,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             escape(&attempt.source)
         ));
     }
-    for check in &d.class_play.weaken_heart_checks {
+    for check in &d.class_play.martial_stealth.weaken_heart_checks {
         out.push_str(&format!(
             "<p>{}: {} {} check {} vs {}, passed {}. {}</p>",
             escape(&check.event),

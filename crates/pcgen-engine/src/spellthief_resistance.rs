@@ -7,7 +7,11 @@ pub(crate) fn energy_protection(
     base: &Protections,
 ) -> Protections {
     let mut result = base.clone();
-    if d.class_play.tactics.spellthief_supernatural_suppressed {
+    if d.class_play
+        .combat
+        .tactics
+        .spellthief_supernatural_suppressed
+    {
         return result;
     }
     for energy in [
@@ -19,11 +23,12 @@ pub(crate) fn energy_protection(
     ] {
         let active = || {
             d.class_play
+                .combat
                 .tactics
                 .stolen_energy_resistance
                 .iter()
                 .filter(|effect| {
-                    effect.expires > d.class_play.encounter.seconds && effect.energy == energy
+                    effect.expires > d.class_play.scene.encounter.seconds && effect.energy == energy
                 })
         };
         let loss = active()
@@ -100,8 +105,11 @@ impl Engine {
             return Err("Hamper Magic replaces Steal Energy Resistance".into());
         }
         if d.level_in_class("Spellthief") < 3
-            || d.class_play.tactics.spellthief_supernatural_suppressed
-            || d.class_play.tactics.steal_energy_attack.is_some()
+            || d.class_play
+                .combat
+                .tactics
+                .spellthief_supernatural_suppressed
+            || d.class_play.combat.tactics.steal_energy_attack.is_some()
         {
             return Err(
                 "Acquire unsuppressed energy theft and resolve the previous declaration".into(),
@@ -109,24 +117,25 @@ impl Engine {
         }
         let sneak = d
             .class_play
+            .combat
             .tactics
             .rogue_sneak_attack
             .as_ref()
             .filter(|sneak| sneak.target == request.target)
             .ok_or("Queue Sneak Attack against this target first")?;
         if crate::rogue_strike::sneak_damage(d, sneak)? <= 0
-            || !d.class_play.protections.contains_key(&request.target)
+            || !d.class_play.scene.protections.contains_key(&request.target)
             || request.source.trim().is_empty()
         {
             return Err("Require qualified Sneak Attack, recorded protections and the actual resistance source".into());
         }
         let mut state = d.class_play.clone();
-        state.tactics.steal_energy_attack = Some(request);
+        state.combat.tactics.steal_energy_attack = Some(request);
         crate::feature_resolution::finish(state,true,vec!["Energy theft declared for the next native melee Sneak Attack; forgo one distinct d6, consume the declaration on hit or miss. Multiple substitutions require enough distinct Sneak Attack dice.".into()])
     }
     pub fn clear_steal_energy_attack(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
-        state.tactics.steal_energy_attack = None;
+        state.combat.tactics.steal_energy_attack = None;
         crate::feature_resolution::finish(
             state,
             true,
@@ -152,17 +161,30 @@ impl Engine {
         }
         crate::monk_actions::require_action_available(d)?;
         let level = d.level_in_class("Spellthief");
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         if level < 3
             || !hostile && !standard_available
-            || d.class_play.tactics.spellthief_supernatural_suppressed
+            || d.class_play
+                .combat
+                .tactics
+                .spellthief_supernatural_suppressed
             || source.trim().is_empty()
             || source.len() > 4000
         {
             return Err("Energy theft requires Spellthief 3, the appropriate action, unsuppressed power and a resistance source".into());
         }
-        let thief = d.class_play.actors.get("self").ok_or("Register self")?;
-        let actor = d.class_play.actors.get(target).ok_or("Register target")?;
+        let thief = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get(target)
+            .ok_or("Register target")?;
         if target == "self"
             || actor.dead
             || !hostile && !actor.willing()
@@ -187,6 +209,7 @@ impl Engine {
         }
         let base = d
             .class_play
+            .scene
             .protections
             .get(target)
             .ok_or("Register target energy protections")?;
@@ -237,10 +260,12 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .combat
             .tactics
             .stolen_energy_resistance
             .retain(|effect| effect.expires > now);
         state
+            .combat
             .tactics
             .stolen_energy_resistance
             .push(EnergyResistanceTheft {

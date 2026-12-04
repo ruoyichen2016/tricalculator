@@ -50,17 +50,22 @@ pub(crate) fn body_immune(
 }
 pub(crate) fn conscious_source(state: &ClassPlay) -> bool {
     state
+        .scene
         .actors
         .get("self")
         .is_some_and(|actor| !actor.dead && !actor.unconscious)
-        && state.health.get("self").is_none_or(|hp| hp.current >= 0)
+        && state
+            .scene
+            .health
+            .get("self")
+            .is_none_or(|hp| hp.current >= 0)
         && !["unconscious", "sleeping", "asleep"]
             .iter()
             .any(|name| crate::combat::condition(state, "self", name))
 }
 pub(crate) fn refresh(state: &mut ClassPlay) {
     if !conscious_source(state) {
-        state.draconic_aura = None;
+        state.draconic.draconic_aura = None;
     }
 }
 pub(crate) fn adaptation(
@@ -96,16 +101,16 @@ pub(crate) fn bonus(
 ) -> u32 {
     let level = d.level_in_class("Dragon Shaman");
     if level == 0
-        || d.class_play.draconic_aura != Some(aura)
+        || d.class_play.draconic.draconic_aura != Some(aura)
         || !d.draconic_auras.contains(&aura)
         || !compatible_totem(pack, d)
     {
         return 0;
     }
-    let Some(origin) = d.class_play.actors.get("self") else {
+    let Some(origin) = d.class_play.scene.actors.get("self") else {
         return 0;
     };
-    let Some(recipient) = d.class_play.actors.get(target) else {
+    let Some(recipient) = d.class_play.scene.actors.get(target) else {
         return 0;
     };
     if !conscious_source(&d.class_play) || recipient.dead {
@@ -232,6 +237,7 @@ impl Engine {
         }
         let origin = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register the Dragon Shaman")?;
@@ -241,6 +247,7 @@ impl Engine {
         for target in &recipients {
             let actor = d
                 .class_play
+                .scene
                 .actors
                 .get(target)
                 .ok_or("Register each recipient")?;
@@ -257,7 +264,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_swift(&mut state)?;
-        state.shared_draconic_adaptation =
+        state.draconic.shared_draconic_adaptation =
             Some(pcgen_core::dragon_aura::SharedDraconicAdaptation {
                 adaptation: effect,
                 recipients,
@@ -269,6 +276,7 @@ impl Engine {
         crate::combat::require_attention(d)?;
         if !d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -277,8 +285,9 @@ impl Engine {
             return Err("Rescinding sharing requires a free action on the shaman's turn".into());
         }
         let mut state = d.class_play.clone();
-        let passive = state.shared_draconic_adaptation.take().is_some();
+        let passive = state.draconic.shared_draconic_adaptation.take().is_some();
         let deliveries = state
+            .draconic
             .draconic_adaptation_effects
             .iter()
             .filter(|(_, effect)| effect.shared_from.is_some() && !effect.sharing_rescinded)
@@ -288,10 +297,10 @@ impl Engine {
             return Err("No shared adaptation".into());
         }
         for key in &deliveries {
-            if let Some(effect) = state.draconic_adaptation_effects.get_mut(key) {
+            if let Some(effect) = state.draconic.draconic_adaptation_effects.get_mut(key) {
                 effect.sharing_rescinded = true;
             }
-            if let Some(cast) = state.cast_effects.get_mut(key) {
+            if let Some(cast) = state.scene.cast_effects.get_mut(key) {
                 cast.ended = true;
             }
         }
@@ -307,6 +316,7 @@ impl Engine {
             return Some(own);
         }
         d.class_play
+            .draconic
             .shared_draconic_adaptation
             .as_ref()
             .filter(|shared| {
@@ -462,6 +472,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let hit = d
             .class_play
+            .combat
             .tactics
             .incoming_weapon_hits
             .get(hit_id)
@@ -481,6 +492,7 @@ impl Engine {
             .ok_or("No unresolved Energy Shield contact was captured for this hit")?;
         let mut state = d.class_play.clone();
         state
+            .combat
             .tactics
             .incoming_weapon_hits
             .get_mut(hit_id)
@@ -522,33 +534,42 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let turn = d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
             .filter(|ledger| ledger.own_turn_open)
             .ok_or("Begin the actual own turn first")?;
         if d.class_play
+            .draconic
             .draconic_vigor_last_turn
             .is_some_and(|prior| prior >= turn.turn)
         {
             return Err("Draconic Vigor already resolved for this own turn".into());
         }
         if turn.swift_used
-            || d.class_play.tactics.own_standard_action_turn == Some(turn.turn)
+            || d.class_play.combat.tactics.own_standard_action_turn == Some(turn.turn)
             || d.class_play
+                .combat
                 .tactics
                 .own_move_actions
                 .is_some_and(|(id, count)| id == turn.turn && count > 0)
-            || d.class_play.tactics.lowered_spell_resistance_turn == Some(turn.turn)
+            || d.class_play.combat.tactics.lowered_spell_resistance_turn == Some(turn.turn)
             || crate::native_charge::active(&d.class_play)
             || d.class_play
+                .combat
                 .tactics
                 .running_defense
                 .is_some_and(|(id, _)| id == turn.turn)
         {
             return Err("Resolve Vigor at turn start before taking actions".into());
         }
-        let hp = d.class_play.health.get("self").ok_or("Record self HP")?;
+        let hp = d
+            .class_play
+            .scene
+            .health
+            .get("self")
+            .ok_or("Record self HP")?;
         let missing = hp
             .maximum
             .checked_sub(hp.current)
@@ -562,7 +583,7 @@ impl Engine {
         } else {
             0
         };
-        let wounds = d.class_play.nonlethal_wounds.get("self");
+        let wounds = d.class_play.scene.nonlethal_wounds.get("self");
         let nonlethal = wounds.map_or(0, |wounds| wounds.amount);
         let healed =
             rate.min(wounds.map_or(0, |wounds| wounds.fast_healing_eligible.min(wounds.amount)));
@@ -572,8 +593,8 @@ impl Engine {
             (rate - healed).min(eligible_hit_point_loss)
         };
         let mut state = d.class_play.clone();
-        state.draconic_vigor_last_turn = Some(turn.turn);
-        if let Some(wounds) = state.nonlethal_wounds.get_mut("self") {
+        state.draconic.draconic_vigor_last_turn = Some(turn.turn);
+        if let Some(wounds) = state.scene.nonlethal_wounds.get_mut("self") {
             wounds.amount -= healed;
             wounds.fast_healing_eligible = wounds.fast_healing_eligible.saturating_sub(healed);
             if let Some(eligible) = wounds.magical_healing_eligible.as_mut() {
@@ -630,6 +651,7 @@ impl Engine {
         crate::combat::require_attention(d)?;
         let actor = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register the Dragon Shaman")?;
@@ -644,7 +666,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_swift(&mut state)?;
-        state.draconic_aura = Some(aura);
+        state.draconic.draconic_aura = Some(aura);
         crate::feature_resolution::finish(state,true,vec![format!("Draconic Aura {aura:?}: swift action; replaces the previous aura. Self and allies within 30 feet and line of effect benefit. Unconsciousness or death ends the aura.")])
     }
     pub fn dismiss_draconic_aura(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
@@ -652,6 +674,7 @@ impl Engine {
         crate::combat::require_attention(d)?;
         if !d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -663,6 +686,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state
+            .draconic
             .draconic_aura
             .take()
             .ok_or("No active Draconic Aura")?;

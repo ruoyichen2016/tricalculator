@@ -72,7 +72,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     }
     defending_weapon_fields(out);
     out.push_str("<button>Register original object once</button></form>");
-    for (object, item) in &d.class_play.sunder_objects {
+    for (object, item) in &d.class_play.combat.sunder_objects {
         out.push_str(&format!(
             "<p>{}: {} held by {}, {:?}; normal hardness {}, HP {}/{}. {}</p>",
             escape(object),
@@ -196,7 +196,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     );
     out.push_str("</details>");
     out.push_str("<p>Self's ordinary attack and damage modifiers are derived from the character and weapon. The holder's opposed modifier and the object's material statistics remain sourced scene facts. This entry does not yet replace an attack inside a full attack or resolve mixed energy damage against objects.</p><button>Spend standard action and resolve sunder</button></form>");
-    for (event, result) in &d.class_play.sunder_results {
+    for (event, result) in &d.class_play.combat.sunder_results {
         out.push_str(&format!("<p>{}: object {}, attack total {}, opposed total {:?}, object AC {:?}, hit {}; damage {}, effective hardness {} (normal {}), HP lost {}, remaining {}, destroyed {}. Destruction aura applied {}. {}</p>",escape(event),escape(&result.request.object),result.attack_total,result.opposed_total,result.armor_class,result.hit,result.damage_before_hardness,result.effective_hardness,result.normal_hardness,result.hp_lost,result.remaining_hp,result.destroyed,result.destruction_aura.is_some(),escape(&result.request.source)));
         if let Some(focus) = &result.spent_destruction_focus {
             out.push_str(&format!(

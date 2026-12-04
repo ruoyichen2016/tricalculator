@@ -72,7 +72,7 @@ fn render_hiding_and_woodland(out: &mut String, id: &str, d: &CharacterDraft) {
     input(out, "Damage from this undergrowth", "damage", "0", "number");
     out.push_str("<button>Resolve woodland passage</button></form>");
     out.push_str("<p>Actual Woodland Stride move: use one tracked move action along adjacent grid squares. Confirm all other terrain, occupants and interruptions separately. This route grants no charge, run or five-foot step.</p>");
-    for (event, movement) in &d.class_play.woodland_stride_moves {
+    for (event, movement) in &d.class_play.martial_stealth.woodland_stride_moves {
         out.push_str(&format!(
             "<p>{}: turn {}, cost {} feet, {} route squares; source {}.</p>",
             escape(event),

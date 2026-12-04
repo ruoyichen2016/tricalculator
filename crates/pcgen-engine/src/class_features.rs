@@ -143,6 +143,7 @@ impl Engine {
                         .is_some_and(|label| label.trim().eq_ignore_ascii_case(book))
             }) && !draft
                 .class_play
+                .arcane
                 .wu_jen_book_access
                 .get(&book.to_ascii_lowercase())
                 .is_some_and(|record| record.capacity.is_some())
@@ -154,15 +155,16 @@ impl Engine {
         }
         let mut state = draft.class_play.clone();
         let capacity = state
+            .arcane
             .wu_jen_book_access
             .get(&book.to_ascii_lowercase())
             .and_then(|record| record.capacity.clone());
-        state.wu_jen_book_access.insert(
+        state.arcane.wu_jen_book_access.insert(
             book.to_ascii_lowercase(),
             WuJenBookAccess {
                 available,
                 source: source.into(),
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 capacity,
             },
         );
@@ -200,6 +202,7 @@ impl Engine {
             .ok_or("Spellbook page total overflow")?;
         for copy in draft
             .class_play
+            .arcane
             .wu_jen_writings
             .values()
             .flat_map(|writing| writing.inscriptions.iter())
@@ -218,6 +221,7 @@ impl Engine {
         }
         for work in draft
             .class_play
+            .arcane
             .wu_jen_book_reconstructions
             .values()
             .filter(|work| {
@@ -240,6 +244,7 @@ impl Engine {
         }
         let capacity = if let Some(capacity) = draft
             .class_play
+            .arcane
             .wu_jen_book_access
             .get(&book.to_ascii_lowercase())
             .and_then(|record| record.capacity.as_ref())
@@ -279,8 +284,9 @@ impl Engine {
             );
         }
         let mut state = draft.class_play.clone();
-        let now = state.encounter.seconds;
+        let now = state.scene.encounter.seconds;
         let record = state
+            .arcane
             .wu_jen_book_access
             .entry(book.trim().to_ascii_lowercase())
             .or_insert(WuJenBookAccess {
@@ -519,13 +525,14 @@ impl Engine {
                 intelligence_modifier: modifier,
             },
         );
-        let seconds = updated.class_play.encounter.seconds;
+        let seconds = updated.class_play.scene.encounter.seconds;
         let capacity = updated
             .class_play
+            .arcane
             .wu_jen_book_access
             .get(&book.trim().to_ascii_lowercase())
             .and_then(|record| record.capacity.clone());
-        updated.class_play.wu_jen_book_access.insert(
+        updated.class_play.arcane.wu_jen_book_access.insert(
             book.trim().to_ascii_lowercase(),
             WuJenBookAccess {
                 available: true,
@@ -782,6 +789,7 @@ impl Engine {
     ) -> Result<crate::class_play::PlayResult, String> {
         let cast = draft
             .class_play
+            .scene
             .cast_effects
             .get(casting)
             .ok_or("Register the incoming spell before selecting Guardian Spirit")?;
@@ -790,14 +798,15 @@ impl Engine {
             || !(1..=20).contains(&reroll)
             || draft
                 .class_play
+                .scene
                 .resources
                 .daily
                 .get("guardian_spirit_save")
                 .copied()
                 .unwrap_or(0)
                 >= 1
-            || draft.class_play.guardian_spirit_save.is_some()
-            || draft.class_play.tactics.next_lucky_save.is_some()
+            || draft.class_play.arcane.guardian_spirit_save.is_some()
+            || draft.class_play.combat.tactics.next_lucky_save.is_some()
             || cast.ended
             || cast.round >= cast.rounds
             || cast
@@ -813,11 +822,11 @@ impl Engine {
             return Err("Guardian Spirit requires its feat, one unspent daily save reroll, an unresolved save and immediate-use confirmation; resolve other pending save rerolls first".into());
         }
         let mut state = draft.class_play.clone();
-        state.guardian_spirit_save = Some(GuardianSpiritSave {
+        state.arcane.guardian_spirit_save = Some(GuardianSpiritSave {
             kind: GuardianSpiritSaveKind::Spell,
             casting: casting.into(),
             round: cast.round,
-            seconds: state.encounter.seconds,
+            seconds: state.scene.encounter.seconds,
             reroll,
         });
         crate::feature_resolution::finish(state,true,vec![format!("Guardian Spirit replacement d20 {reroll} queued for self against {casting}, round {}. One daily save use is spent only when the actual save is made; the replacement is used even if worse. Immediate use after the original roll must be confirmed before consequences commit.",cast.round)])
@@ -827,7 +836,7 @@ impl Engine {
         draft: &CharacterDraft,
     ) -> Result<crate::class_play::PlayResult, String> {
         let mut state = draft.class_play.clone();
-        if state.guardian_spirit_save.take().is_none() {
+        if state.arcane.guardian_spirit_save.take().is_none() {
             return Err("No pending Guardian Spirit save input to clear".into());
         }
         crate::feature_resolution::finish(state,true,vec!["Pending Guardian Spirit save input cleared. No completed save was changed and no spent daily use was restored.".into()])
@@ -842,29 +851,36 @@ impl Engine {
         original: u32,
         facts: &mut Vec<String>,
     ) -> Result<u32, String> {
-        if !state.guardian_spirit_save.as_ref().is_some_and(|queued| {
-            queued.kind == kind
-                && queued.casting == casting
-                && queued.round == round
-                && queued.seconds == state.encounter.seconds
-        }) {
+        if !state
+            .arcane
+            .guardian_spirit_save
+            .as_ref()
+            .is_some_and(|queued| {
+                queued.kind == kind
+                    && queued.casting == casting
+                    && queued.round == round
+                    && queued.seconds == state.scene.encounter.seconds
+            })
+        {
             return Ok(original);
         }
         if !self.has_guardian_spirit(draft)
             || state
+                .scene
                 .resources
                 .daily
                 .get("guardian_spirit_save")
                 .copied()
                 .unwrap_or(0)
                 >= 1
-            || state.tactics.next_lucky_save.is_some()
+            || state.combat.tactics.next_lucky_save.is_some()
         {
             return Err(
                 "Guardian Spirit save eligibility changed or another save reroll is pending".into(),
             );
         }
         let queued = state
+            .arcane
             .guardian_spirit_save
             .take()
             .ok_or("Guardian Spirit queue unavailable")?;
@@ -872,6 +888,7 @@ impl Engine {
             return Err("Guardian Spirit requires two valid save d20 rolls".into());
         }
         state
+            .scene
             .resources
             .daily
             .insert("guardian_spirit_save".into(), 1);
@@ -1285,7 +1302,12 @@ impl Engine {
         {
             return Err("Identify the taboo violation event and adjudication source".into());
         }
-        if draft.class_play.wu_jen_taboo_breaches.contains_key(event) {
+        if draft
+            .class_play
+            .arcane
+            .wu_jen_taboo_breaches
+            .contains_key(event)
+        {
             return Err("This taboo violation is already recorded".into());
         }
         let taboo = draft
@@ -1297,8 +1319,8 @@ impl Engine {
             return Err("The violated taboo is not yet acquired".into());
         }
         let mut state = draft.class_play.clone();
-        let seconds = state.encounter.seconds;
-        state.wu_jen_taboo_breaches.insert(
+        let seconds = state.scene.encounter.seconds;
+        state.arcane.wu_jen_taboo_breaches.insert(
             event.into(),
             WuJenTabooBreach {
                 extra_secret_slot: None,
@@ -1317,6 +1339,7 @@ impl Engine {
     ) -> Result<(), String> {
         if draft
             .class_play
+            .arcane
             .wu_jen_taboo_breaches
             .values()
             .any(|breach| breach.cleared_at.is_none())
@@ -1344,13 +1367,17 @@ impl Engine {
             || source.trim().is_empty()
             || source.len() > 1000
             || record.acquired_at > draft.total_level()
-            || draft.class_play.wu_jen_taboo_breaches.contains_key(event)
+            || draft
+                .class_play
+                .arcane
+                .wu_jen_taboo_breaches
+                .contains_key(event)
         {
             return Err("Confirm a new actual violation of an acquired extra spell secret taboo with event identity and adjudication source".into());
         }
         let mut state = draft.class_play.clone();
-        let seconds = state.encounter.seconds;
-        state.wu_jen_taboo_breaches.insert(
+        let seconds = state.scene.encounter.seconds;
+        state.arcane.wu_jen_taboo_breaches.insert(
             event.into(),
             WuJenTabooBreach {
                 extra_secret_slot: Some(slot),
@@ -1595,7 +1622,9 @@ impl Engine {
         after: &CharacterDraft,
     ) -> Result<(), String> {
         self.require_wu_jen_native_acquisitions(after)?;
-        if before.class_play.wu_jen_taboo_breaches != after.class_play.wu_jen_taboo_breaches {
+        if before.class_play.arcane.wu_jen_taboo_breaches
+            != after.class_play.arcane.wu_jen_taboo_breaches
+        {
             return Err("Ordinary editing cannot erase or rewrite Wu Jen taboo violations or their day-refresh status; use the native violation and daily refresh operations".into());
         }
         if let Some(history) = &before.build_history {
@@ -1638,7 +1667,7 @@ impl Engine {
                         .is_some_and(|(left, right)| left.trim().eq_ignore_ascii_case(right.trim()))
             })
         };
-        for (id, writing) in &before.class_play.wu_jen_writings {
+        for (id, writing) in &before.class_play.arcane.wu_jen_writings {
             for (index, copy) in writing
                 .inscriptions
                 .iter()
@@ -1647,6 +1676,7 @@ impl Engine {
             {
                 if after
                     .class_play
+                    .arcane
                     .wu_jen_writings
                     .get(id)
                     .and_then(|writing| writing.inscriptions.get(index))
@@ -1662,11 +1692,12 @@ impl Engine {
         }
         for (id, work) in before
             .class_play
+            .arcane
             .wu_jen_book_reconstructions
             .iter()
             .filter(|(_, work)| work.completed.is_some())
         {
-            if after.class_play.wu_jen_book_reconstructions.get(id) != Some(work)
+            if after.class_play.arcane.wu_jen_book_reconstructions.get(id) != Some(work)
                 || !retained(&work.spell)
             {
                 return Err("Ordinary editing cannot rewrite completed Wu Jen reconstruction or remove its physical book entry; record book availability separately".into());
@@ -1937,18 +1968,20 @@ impl Engine {
         }
         if draft
             .class_play
+            .arcane
             .watchful_spirit_initiative
             .contains_key(event)
         {
             return Err("Watchful Spirit already rerolled this initiative event".into());
         }
-        let native = draft.class_play.native_initiative_checks.get(event);
-        if draft.class_play.fate_aura_uses.iter().any(|used| {
+        let native = draft.class_play.scene.native_initiative_checks.get(event);
+        if draft.class_play.psionics.fate_aura_uses.iter().any(|used| {
             used.roll == FateAuraRoll::Initiative
                 && used.recipient == "self"
                 && used.subject == event
         }) || draft
             .class_play
+            .psionics
             .fate_mantle_uses
             .iter()
             .any(|used| used.event == event)
@@ -1956,7 +1989,7 @@ impl Engine {
             return Err("Watchful Spirit combined with an already spent Fate initiative bonus needs explicit selected-die ordering support".into());
         }
         if native.is_some_and(|check| {
-            check.die != original || check.seconds != draft.class_play.encounter.seconds
+            check.die != original || check.seconds != draft.class_play.scene.encounter.seconds
         }) {
             return Err(
                 "Use the original native initiative die immediately at its recorded encounter time"
@@ -1975,6 +2008,7 @@ impl Engine {
         let limit = if guardian { 2 } else { 1 };
         let mut state = draft.class_play.clone();
         let used = state
+            .scene
             .resources
             .daily
             .get("watchful_spirit_initiative")
@@ -1986,8 +2020,8 @@ impl Engine {
         let selected = original.max(reroll);
         let modifier = native.map_or(snapshot.initiative, |check| check.modifier);
         let total = i64::from(selected) + i64::from(modifier);
-        let seconds = state.encounter.seconds;
-        state.watchful_spirit_initiative.insert(
+        let seconds = state.scene.encounter.seconds;
+        state.arcane.watchful_spirit_initiative.insert(
             event.into(),
             WatchfulSpiritInitiative {
                 source: source.into(),
@@ -2000,6 +2034,7 @@ impl Engine {
             },
         );
         state
+            .scene
             .resources
             .daily
             .insert("watchful_spirit_initiative".into(), used + 1);
@@ -2377,7 +2412,7 @@ impl Engine {
                         .filter(|f| f.level <= l.level)
                         .cloned()
                         .map(|mut feature| {
-                            if l.class_id.eq_ignore_ascii_case("Bard") && draft.class_play.bardic_knack_source.is_some() && feature.level==1 {
+                            if l.class_id.eq_ignore_ascii_case("Bard") && draft.class_play.bard.bardic_knack_source.is_some() && feature.level==1 {
                                 feature.name=feature.name.split(',').map(str::trim).filter(|name|!name.eq_ignore_ascii_case("bardic knowledge")).collect::<Vec<_>>().join(", ");
                                 if let Some(start)=feature.summary.find("Bardic knowledge uses ") {
                                     if let Some(end)=feature.summary[start..].find(". ") {feature.summary.replace_range(start..start+end+2,"");}
@@ -2386,16 +2421,16 @@ impl Engine {
                                 feature.coverage.note="Bardic Knowledge surrendered by source-recorded Bardic Knack selection. Shared and specified specialized skill checks implemented and verified; remaining consumers and historical acquisition remain partial. Other composite-row grants retain their separate implementation boundaries.".into();
                             }
                             if l.class_id.eq_ignore_ascii_case("Cleric") && feature.level==1 {
-                                if let Some(record)=&draft.class_play.cleric_war_weapon {
+                                if let Some(record)=&draft.class_play.divine.cleric_war_weapon {
                                     feature.summary.push_str(&format!(" Recorded War-domain weapon: {}; this source currently active: {}. Independent feat choices remain separate.",record.weapon,crate::cleric_war::active_grant(draft).is_some()));
                                 }
-                                if let Some(choice)=&draft.class_play.spontaneous_domain_casting {
+                                if let Some(choice)=&draft.class_play.divine.spontaneous_domain_casting {
                                     feature.summary=feature.summary.replace("Spontaneous cure/inflict conversion consumes a non-domain prepared spell of the same or higher level.","Spontaneous Domain Casting (PHB II p.37) replaces spontaneous cure/inflict conversion: surrender an ordinary prepared spell for a selected-domain spell of the same or lower level. Same-level cure/inflict spells matching original polarity may occupy domain slots.");
                                     feature.summary.push_str(&format!(" Permanent conversion domain: {}. Current access: {}. Original cure/inflict polarity: {}.",choice.domain,draft.domains.iter().any(|domain|domain.eq_ignore_ascii_case(&choice.domain)),match choice.original_cure {Some(true)=>"cure",Some(false)=>"inflict",None=>"not recorded"}));
                                     feature.coverage.note.push_str(" Active alternative: source-recorded Spontaneous Domain Casting; native conversion, extra domain preparation and explicit-origin payments are implemented and verified. Metamagic, legacy consumers, historical replay and exceptional domain identities remain boundary-scoped. The surrendered conversion is not granted by this summary.");
                                 }
                             }
-                            if l.class_id.eq_ignore_ascii_case("Hexblade") && draft.class_play.dark_companion.is_some() && feature.name.eq_ignore_ascii_case("Familiar") {
+                            if l.class_id.eq_ignore_ascii_case("Hexblade") && draft.class_play.companions.dark_companion.is_some() && feature.name.eq_ignore_ascii_case("Familiar") {
                                 feature.name="Dark Companion".into();
                                 feature.summary="PHB II p.47: replaces the Hexblade familiar. Create in 24 hours with 100 gp magical materials; a noncreature companion sharing the owner's movement modes, imposing -2 AC and saves on adjacent enemies while occupying its own square. Can be suppressed/dispelled; dispelled companion reforms after 24 hours. Mandatory adjacent recall on loss of line of effect or beyond 120 feet at owner-turn start.".into();
                                 feature.coverage.note="Native creation, movement, suppression, dispel, recall and AC/save consumers are implemented and verified. Additional movement budgets, geometry, automatic return-square selection and remaining external consumers are boundary-scoped. Selection alone does not create the companion. Other classes' familiar grants remain independent.".into();
@@ -2776,7 +2811,7 @@ pub(crate) fn resolve_feature_values(
             });
         }
         if l.class_id.eq_ignore_ascii_case("Bard")
-            && d.class_play.bardic_knack_source.is_some()
+            && d.class_play.bard.bardic_knack_source.is_some()
             && d.level_in_class("Bard") > 0
         {
             out.push(ResolvedClassFeature {
@@ -2792,7 +2827,7 @@ pub(crate) fn resolve_feature_values(
             });
         }
         if l.class_id.eq_ignore_ascii_case("Hexblade")
-            && d.class_play.dark_companion.is_some()
+            && d.class_play.companions.dark_companion.is_some()
             && d.level_in_class("Hexblade") >= 4
         {
             out.push(ResolvedClassFeature {
@@ -2808,7 +2843,7 @@ pub(crate) fn resolve_feature_values(
             });
         }
         if l.class_id.eq_ignore_ascii_case("Cleric") {
-            if d.class_play.cleric_war_weapon.is_some() {
+            if d.class_play.divine.cleric_war_weapon.is_some() {
                 let grant = crate::cleric_war::active_grant(d);
                 out.push(ResolvedClassFeature {
                     classification: None,
@@ -2829,7 +2864,7 @@ pub(crate) fn resolve_feature_values(
                     resolution: None,
                 });
             }
-            if let Some(choice) = &d.class_play.spontaneous_domain_casting {
+            if let Some(choice) = &d.class_play.divine.spontaneous_domain_casting {
                 out.push(ResolvedClassFeature {
                     classification: None,
                     class_id: l.class_id.clone(),
@@ -2859,19 +2894,19 @@ pub(crate) fn resolve_feature_values(
         }
         for f in m.feature_values.iter().filter(|f| f.at_level <= l.level) {
             if l.class_id.eq_ignore_ascii_case("Bard")
-                && d.class_play.bardic_knack_source.is_some()
+                && d.class_play.bard.bardic_knack_source.is_some()
                 && f.name.eq_ignore_ascii_case("Bardic Knowledge")
             {
                 continue;
             }
             if l.class_id.eq_ignore_ascii_case("Hexblade")
-                && d.class_play.dark_companion.is_some()
+                && d.class_play.companions.dark_companion.is_some()
                 && f.name.eq_ignore_ascii_case("Familiar")
             {
                 continue;
             }
             if l.class_id.eq_ignore_ascii_case("Favored Soul")
-                && d.class_play.favored_soul_deitys_favor.is_some()
+                && d.class_play.divine.favored_soul_deitys_favor.is_some()
                 && matches!(
                     f.name.as_str(),
                     "Deity's Weapon Focus" | "Deity's Weapon Specialization"
@@ -2936,7 +2971,7 @@ impl Engine {
         if d.level_in_class("Cleric") == 0
             || source.trim().is_empty()
             || source.len() > 1000
-            || d.class_play.spontaneous_domain_casting.is_some()
+            || d.class_play.divine.spontaneous_domain_casting.is_some()
         {
             return Err("Select Spontaneous Domain Casting at Cleric 1 with its actual acquisition source; an existing permanent choice cannot be overwritten".into());
         }
@@ -2960,20 +2995,26 @@ impl Engine {
             return Err("The selected domain is not available in the active native catalog".into());
         }
         let mut state = d.class_play.clone();
-        state.spontaneous_domain_casting = Some(pcgen_core::class_play::SpontaneousDomainCasting {
-            domain: selected.clone(),
-            source: source.trim().into(),
-            selected_at: state.encounter.seconds,
-            original_cure: state.cleric_polarity.as_ref().map(|record| record.cure),
-            polarity_source: state
-                .cleric_polarity
-                .as_ref()
-                .map(|record| record.source.clone()),
-            context: Some(pcgen_core::class_play::SpontaneousDomainContext {
-                alignment: d.alignment.clone(),
-                deity: d.deity.clone(),
-            }),
-        });
+        state.divine.spontaneous_domain_casting =
+            Some(pcgen_core::class_play::SpontaneousDomainCasting {
+                domain: selected.clone(),
+                source: source.trim().into(),
+                selected_at: state.scene.encounter.seconds,
+                original_cure: state
+                    .divine
+                    .cleric_polarity
+                    .as_ref()
+                    .map(|record| record.cure),
+                polarity_source: state
+                    .divine
+                    .cleric_polarity
+                    .as_ref()
+                    .map(|record| record.source.clone()),
+                context: Some(pcgen_core::class_play::SpontaneousDomainContext {
+                    alignment: d.alignment.clone(),
+                    deity: d.deity.clone(),
+                }),
+            });
         crate::feature_resolution::finish(state,true,vec![format!("Spontaneous Domain Casting selected for {selected}. This records the permanent replacement choice; native conversion and additional domain preparation use their own operations and current implementation boundaries. No spell or resource granted. Source: {source}")])
     }
 }
@@ -3013,6 +3054,7 @@ impl Engine {
         }
         let key = format!("cleric|{}", definition.name.to_ascii_lowercase());
         if d.class_play
+            .scene
             .resources
             .prepared_spent
             .get(&key)
@@ -3022,7 +3064,11 @@ impl Engine {
         {
             return Err("Record slot provenance before spending any copy; aggregate expenditure does not identify which slot was consumed")?;
         }
-        if d.class_play.cleric_preparation_kinds.contains_key(&key) {
+        if d.class_play
+            .divine
+            .cleric_preparation_kinds
+            .contains_key(&key)
+        {
             return Err("Current preparation provenance already recorded; do not overwrite its actual slot origins")?;
         }
         let level = definition
@@ -3036,6 +3082,7 @@ impl Engine {
         }
         let existing = d
             .class_play
+            .divine
             .cleric_preparation_kinds
             .values()
             .filter(|record| record.level == level)
@@ -3047,8 +3094,8 @@ impl Engine {
         }
 
         let mut state = d.class_play.clone();
-        let now = state.encounter.seconds;
-        state.cleric_preparation_kinds.insert(
+        let now = state.scene.encounter.seconds;
+        state.divine.cleric_preparation_kinds.insert(
             key,
             pcgen_core::class_play::ClericPreparationKinds {
                 spell: definition.name.clone(),

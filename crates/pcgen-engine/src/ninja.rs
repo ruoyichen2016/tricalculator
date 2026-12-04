@@ -6,6 +6,7 @@ pub(crate) fn unarmored_light(
 ) -> bool {
     let light = d
         .class_play
+        .combat
         .land_movement
         .as_ref()
         .is_none_or(|context| context.load == pcgen_core::movement::LoadCategory::Light);
@@ -33,7 +34,7 @@ pub(crate) fn acrobatics(d: &CharacterDraft) -> i32 {
     }
 }
 pub(crate) fn ghost_mind_active(d: &CharacterDraft) -> bool {
-    d.level_in_class("Ninja") >= 14 && !d.class_play.tactics.ninja_ki_suppressed
+    d.level_in_class("Ninja") >= 14 && !d.class_play.combat.tactics.ninja_ki_suppressed
 }
 pub(crate) fn sudden_strike_damage(
     d: &CharacterDraft,
@@ -64,12 +65,14 @@ fn sudden_strike_damage_for_delivery(
     }
     let target = d
         .class_play
+        .scene
         .actors
         .get(&r.target)
         .ok_or("Register the Sudden Strike target")?;
     if ranged {
         let origin = d
             .class_play
+            .scene
             .actors
             .get("self")
             .ok_or("Register the ranged Sudden Strike attacker")?;
@@ -123,19 +126,19 @@ impl Engine {
         d: &CharacterDraft,
         r: pcgen_core::tactics::NinjaSuddenStrike,
     ) -> Result<PlayResult, String> {
-        if d.class_play.tactics.sudden_strike.is_some() {
+        if d.class_play.combat.tactics.sudden_strike.is_some() {
             return Err("Resolve or clear the previous Sudden Strike queue".into());
         }
         if sudden_strike_damage(d, &r)? == 0 {
             return Err("Sudden Strike requires denied Dexterity, no concealment, reachable discernible vitals and a lethal attack; flanking alone is insufficient".into());
         }
         let mut state = d.class_play.clone();
-        state.tactics.sudden_strike = Some(r);
+        state.combat.tactics.sudden_strike = Some(r);
         crate::feature_resolution::finish(state,true,vec!["Sudden Strike facts queued for one native melee attack. The next attack consumes this queue even on a miss or different target; the extra dice do not multiply on a critical.".into()])
     }
     pub fn clear_ninja_sudden_strike(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
-        state.tactics.sudden_strike = None;
+        state.combat.tactics.sudden_strike = None;
         crate::feature_resolution::finish(
             state,
             true,
@@ -149,16 +152,23 @@ impl Engine {
         ordinary_visibility: bool,
     ) -> Result<PlayResult, String> {
         use pcgen_core::class_play::{EncounterPlane, TargetPath};
-        let observer = d.class_play.actors.get("self").ok_or("Register self")?;
+        let observer = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let actor = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Register the observed target")?;
         if target == "self" {
             return Err("Choose another observed creature".into());
         }
-        let active = d.level_in_class("Ninja") >= 16 && !d.class_play.tactics.ninja_ki_suppressed;
+        let active =
+            d.level_in_class("Ninja") >= 16 && !d.class_play.combat.tactics.ninja_ki_suppressed;
         let origin_plane = crate::monk_actions::actor_plane(&d.class_play, "self");
         let target_plane = crate::monk_actions::actor_plane(&d.class_play, target);
         let plane_visible = origin_plane == target_plane
@@ -186,11 +196,17 @@ impl Engine {
         if !ghost_mind_active(d) || !(1..=20).contains(&die) {
             return Err("Ghost Mind requires unsuppressed Ninja 14 and a caster-level d20".into());
         }
-        if d.class_play.tactics.ghost_mind_checks.contains_key(casting) {
+        if d.class_play
+            .combat
+            .tactics
+            .ghost_mind_checks
+            .contains_key(casting)
+        {
             return Err("This casting already has a Ghost Mind check; do not reroll it".into());
         }
         let cast = d
             .class_play
+            .scene
             .cast_effects
             .get(casting)
             .ok_or("Register the actual scrying casting")?;
@@ -219,7 +235,7 @@ impl Engine {
         let total = i64::from(die) + i64::from(cast.caster_level);
         let passed = total >= dc as i64;
         let mut state = d.class_play.clone();
-        state.tactics.ghost_mind_checks.insert(
+        state.combat.tactics.ghost_mind_checks.insert(
             casting.into(),
             pcgen_core::tactics::GhostMindCheck {
                 caster_actor: cast.caster_actor.clone(),
@@ -269,7 +285,7 @@ impl Engine {
             .as_ref()
             .map(|draft| &draft.class_play)
             .unwrap_or(&d.class_play);
-        let actor = state.actors.get("self").ok_or("Register self")?;
+        let actor = state.scene.actors.get("self").ok_or("Register self")?;
         if actor.dead
             || actor.unconscious
             || ["paralyzed", "dazed", "stunned", "bound", "immobilized"]
@@ -335,7 +351,7 @@ impl Engine {
         let leap = d.level_in_class("Ninja") >= 4
             && unarmored_light(d, &snapshot.equipment)
             && !supernatural_suppressed
-            && !d.class_play.tactics.ninja_ki_suppressed;
+            && !d.class_play.combat.tactics.ninja_ki_suppressed;
         let running = actual_running_start || leap;
         let has_run = snapshot
             .active_abilities

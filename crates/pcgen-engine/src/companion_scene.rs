@@ -8,7 +8,7 @@ impl Engine {
         let selection = d
             .animal_companion
             .as_ref()
-            .filter(|_| !d.class_play.animal_companion_retired)
+            .filter(|_| !d.class_play.companions.animal_companion_retired)
             .ok_or("No active animal companion")?;
         let target = selection
             .actor_id
@@ -50,13 +50,14 @@ impl Engine {
         let touch_ac = stats
             .touch_armor_class
             .ok_or("Record sourced base touch AC")?;
-        if !d.class_play.tactics.actors.contains_key(target) {
+        if !d.class_play.combat.tactics.actors.contains_key(target) {
             return Err(
                 "Record companion tactical defense facts before synchronizing normal AC".into(),
             );
         }
         let actor = d
             .class_play
+            .scene
             .actors
             .get(target)
             .ok_or("Companion actor is unavailable")?;
@@ -65,6 +66,7 @@ impl Engine {
         }
         if crate::necromancy::negative_levels(&d.class_play, target) > 0
             || d.class_play
+                .divine
                 .necromancy
                 .actors
                 .get(target)
@@ -73,7 +75,12 @@ impl Engine {
             return Err("Resolve the companion's level loss before synchronizing growth".into());
         }
         let mut state = d.class_play.clone();
-        let afflicted = state.necromancy.actors.entry(target.into()).or_default();
+        let afflicted = state
+            .divine
+            .necromancy
+            .actors
+            .entry(target.into())
+            .or_default();
         afflicted.scores = stats.scores.clone();
         let base_con = stats.scores["CON"];
         let constitution = (i64::from(base_con)
@@ -84,17 +91,22 @@ impl Engine {
         let maximum = (stats.hit_points + i64::from(delta) * i64::from(stats.total_hit_dice))
             .max(i64::from(stats.total_hit_dice));
         afflicted.constitution_hp_loss = stats.hit_points - maximum;
-        let hp = state.health.entry(target.into()).or_insert(HitPoints {
-            maximum,
-            current: maximum,
-            temporary: 0,
-            stable: false,
-        });
+        let hp = state
+            .scene
+            .health
+            .entry(target.into())
+            .or_insert(HitPoints {
+                maximum,
+                current: maximum,
+                temporary: 0,
+                stable: false,
+            });
         let wounds = (hp.maximum - hp.current).max(0);
         hp.maximum = maximum;
         hp.current = maximum.checked_sub(wounds).ok_or("Companion HP overflow")?;
         let current = hp.current;
         let scene = state
+            .scene
             .actors
             .get_mut(target)
             .ok_or("Companion actor unavailable")?;
@@ -105,10 +117,11 @@ impl Engine {
             scene.unconscious = true;
         }
         let resistance = state
+            .scene
             .defenses
             .get(target)
             .map_or(0, |defense| defense.spell_resistance);
-        state.defenses.insert(
+        state.scene.defenses.insert(
             target.into(),
             SpellDefenses {
                 fortitude: stats.fortitude,
@@ -118,6 +131,7 @@ impl Engine {
             },
         );
         let combat = state
+            .scene
             .encounter
             .combat
             .entry(target.into())
@@ -133,10 +147,10 @@ impl Engine {
         combat.hit_dice = stats.total_hit_dice;
         combat.intelligence = stats.scores["INT"] as u32;
         combat.base_attack_bonus = stats.base_attack_bonus;
-        if let Some(tactics) = state.tactics.actors.get_mut(target) {
+        if let Some(tactics) = state.combat.tactics.actors.get_mut(target) {
             tactics.armor_class = armor_class;
         }
-        state.protections.entry(target.into()).or_default();
+        state.scene.protections.entry(target.into()).or_default();
         crate::feature_resolution::finish(state,true,vec![format!(
             "Companion {target}: synchronized HD {}, BAB {}, saves, base ability scores and AC. HP {current}/{maximum}; {wounds} damage and existing temporary HP retained. Existing unconsciousness is not cleared automatically.",stats.total_hit_dice,stats.base_attack_bonus)])
     }

@@ -151,7 +151,7 @@ fn all_class_levels_before_joker_extremes() {
         arcane.advancement.push(f);
     }
     for (id, x) in [("self", 0), ("ally", 1)] {
-        arcane.class_play.actors.insert(
+        arcane.class_play.scene.actors.insert(
             id.into(),
             SceneActor {
                 body: TargetBody::Living,
@@ -168,7 +168,7 @@ fn all_class_levels_before_joker_extremes() {
             },
         );
     }
-    arcane.class_play.resources.tapestry = Some(TapestryState {
+    arcane.class_play.scene.resources.tapestry = Some(TapestryState {
         casting_track: "Sorcerer".into(),
         members: vec!["ally".into()],
         remaining_seconds: 86400,

@@ -16,7 +16,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
 }
 
 fn render_patron_fall_and_powers(out: &mut String, id: &str, d: &CharacterDraft, class_level: u32) {
-    if let Some(fall) = &d.class_play.divine_mind_fall {
+    if let Some(fall) = &d.class_play.psionics.divine_mind_fall {
         out.push_str(&format!("<p>Ex-Divine Mind since {}: {}. Class powers and advancement are unavailable pending appropriate atonement.</p>",fall.seconds,escape(&fall.source)));
         begin(out, id, d.class_play.revision, "divine_mind_atonement");
         input(
@@ -122,12 +122,12 @@ fn render_patron_fall_and_powers(out: &mut String, id: &str, d: &CharacterDraft,
 }
 
 fn render_basic_auras_and_meditations(out: &mut String, id: &str, d: &CharacterDraft) {
-    if let Some(state) = &d.class_play.divine_mind_auras {
+    if let Some(state) = &d.class_play.psionics.divine_mind_auras {
         out.push_str(&format!(
             "<p>Basic auras: {:?}; changed at {}; suppressed {}. {}</p>",
             state.active,
             state.seconds,
-            d.class_play.divine_mind_aura_suppression.is_some(),
+            d.class_play.psionics.divine_mind_aura_suppression.is_some(),
             escape(&state.source)
         ));
     }
@@ -236,7 +236,7 @@ fn render_basic_auras_and_meditations(out: &mut String, id: &str, d: &CharacterD
     out.push_str("<label>Energy type when Energy aura takes effect<select name=activation_energy><option value=cold>Cold</option><option value=electricity>Electricity</option><option value=fire>Fire</option></select></label><p>This choice is saved together with activation. Beginning meditation does not activate or change the energy type.</p>");
     out.push_str("<label>Elements subtype when Elements aura takes effect<select name=activation_element><option value=air>Air</option><option value=earth>Earth</option><option value=fire>Fire</option><option value=water>Water</option></select></label><p>This aura alignment is independent of the granted ability's element chosen when gaining focus.</p>");
     out.push_str("<button>Change supported psychic auras</button></form>");
-    if let Some(aura) = &d.class_play.divine_mind_auras {
+    if let Some(aura) = &d.class_play.psionics.divine_mind_auras {
         if let Some(element) = aura.element {
             out.push_str(&format!("<p>Elements aura alignment: {element:?}. Current emitter focus is required for attack DR bypass. {}</p>",escape(aura.element_source.as_deref().unwrap_or(""))));
         }
@@ -251,7 +251,7 @@ fn render_basic_auras_and_meditations(out: &mut String, id: &str, d: &CharacterD
         false,
     );
     out.push_str("<p>Select once at the activation second. A new type requires another legal aura activation.</p><button>Select Energy aura type</button></form>");
-    if let Some(aura) = &d.class_play.divine_mind_auras {
+    if let Some(aura) = &d.class_play.psionics.divine_mind_auras {
         if let Some(energy) = aura.energy {
             out.push_str(&format!(
                 "<p>Energy aura choice: {:?}. {}</p>",
@@ -264,7 +264,7 @@ fn render_basic_auras_and_meditations(out: &mut String, id: &str, d: &CharacterD
             ));
         }
     }
-    for session in &d.class_play.divine_mind_aura_meditations {
+    for session in &d.class_play.psionics.divine_mind_aura_meditations {
         // Session history is separate from continuous recipient exposure.
         out.push_str(&format!(
             "<p>Aura meditation {:?}: started {}, ready {}, completed {:?}; {}. Source: {}</p>",
@@ -281,6 +281,7 @@ fn render_basic_auras_and_meditations(out: &mut String, id: &str, d: &CharacterD
         ));
     }
     if d.class_play
+        .psionics
         .divine_mind_aura_meditations
         .last()
         .is_some_and(|session| session.completed.is_none() && session.interrupted.is_none())
@@ -297,7 +298,7 @@ fn render_basic_auras_and_meditations(out: &mut String, id: &str, d: &CharacterD
 }
 
 fn render_mantle_slots(out: &mut String, id: &str, d: &CharacterDraft, class_level: u32) {
-    for (event, result) in &d.class_play.physical_power_checks {
+    for (event, result) in &d.class_play.psionics.physical_power_checks {
         if result.request.spend_freedom_focus {
             out.push_str(&format!(
                 "<p>Freedom mantle focus spent: +{} to this check.</p>",

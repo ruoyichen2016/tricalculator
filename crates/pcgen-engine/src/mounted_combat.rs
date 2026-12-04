@@ -21,8 +21,18 @@ impl Engine {
         mount: Option<&str>,
     ) -> Result<PlayResult, String> {
         if let Some(target) = mount {
-            let rider = d.class_play.actors.get("self").ok_or("Register self")?;
-            let actor = d.class_play.actors.get(target).ok_or("Unknown mount")?;
+            let rider = d
+                .class_play
+                .scene
+                .actors
+                .get("self")
+                .ok_or("Register self")?;
+            let actor = d
+                .class_play
+                .scene
+                .actors
+                .get(target)
+                .ok_or("Unknown mount")?;
             if target == "self"
                 || rider.dead
                 || rider.unconscious
@@ -45,7 +55,7 @@ impl Engine {
             }
         }
         let mut state = d.class_play.clone();
-        state.tactics.riding_mount = mount.map(str::to_string);
+        state.combat.tactics.riding_mount = mount.map(str::to_string);
         crate::feature_resolution::finish(state,true,vec![format!("Riding relationship recorded: {}. Mounting/dismounting action costs are adjudicated separately.",mount.unwrap_or("none"))])
     }
 
@@ -61,12 +71,19 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         if id.trim().is_empty()
             || id.len() > 200
-            || d.class_play.tactics.incoming_weapon_hits.contains_key(id)
-            || d.class_play.trap_weapon_attacks.contains_key(id)
-            || d.class_play.tactics.deflected_attacks.contains(id)
+            || d.class_play
+                .combat
+                .tactics
+                .incoming_weapon_hits
+                .contains_key(id)
+            || d.class_play
+                .martial_stealth
+                .trap_weapon_attacks
+                .contains_key(id)
+            || d.class_play.combat.tactics.deflected_attacks.contains(id)
             || attacker == target
-            || !d.class_play.actors.contains_key(attacker)
-            || !d.class_play.actors.contains_key(target)
+            || !d.class_play.scene.actors.contains_key(attacker)
+            || !d.class_play.scene.actors.contains_key(target)
             || !(-1000..=1000).contains(&attack_total)
         {
             return Err("Record a unique confirmed weapon-hit ID, separate registered actors and a bounded attack total".into());
@@ -89,7 +106,7 @@ impl Engine {
         let mut state = d.class_play.clone();
         let elements_aura = crate::mantle_elements_aura::capture(d, attacker, target)?;
         crate::combat::note_confusion_attack(d, &mut state, attacker, target);
-        state.tactics.incoming_weapon_hits.insert(
+        state.combat.tactics.incoming_weapon_hits.insert(
             id.into(),
             IncomingWeaponHit {
                 attack_ward_sources: crate::attack_wards::source_ids(
@@ -98,12 +115,12 @@ impl Engine {
                     source == PhysicalWeaponSource::Ranged,
                 ),
                 elements_aura,
-                registered_seconds: Some(state.encounter.seconds),
+                registered_seconds: Some(state.scene.encounter.seconds),
                 spirit_form_defense: if target == "self"
                     && crate::spirit_form::active(&d.class_play)
                 {
                     Some(pcgen_core::spirit_shaman::SpiritFormWeaponDefense {
-                        seconds: state.encounter.seconds,
+                        seconds: state.scene.encounter.seconds,
                         source_incorporeal: crate::spirit_form::incorporeal(
                             &d.class_play,
                             attacker,
@@ -153,13 +170,14 @@ impl Engine {
                 ninja_invisibility: target == "self"
                     && crate::ninja_ghost::invisible(&d.class_play),
                 ninja_ki_miss_chance: if target == "self"
-                    && !d.class_play.tactics.ninja_ki_suppressed
+                    && !d.class_play.combat.tactics.ninja_ki_suppressed
                 {
                     d.class_play
+                        .combat
                         .tactics
                         .ninja_ki_dodge
                         .as_ref()
-                        .filter(|effect| effect.expires > d.class_play.encounter.seconds)
+                        .filter(|effect| effect.expires > d.class_play.scene.encounter.seconds)
                         .map_or(0, |effect| effect.miss_chance)
                 } else {
                     0
@@ -187,6 +205,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let hit = d
             .class_play
+            .combat
             .tactics
             .incoming_weapon_hits
             .get(hit_id)
@@ -195,12 +214,18 @@ impl Engine {
             return Err("This hit is resolved, cancelled or already checked".into());
         }
         require_resolved_weapon_miss_chance(hit)?;
-        if d.class_play.tactics.riding_mount.as_deref() != Some(hit.target.as_str()) {
+        if d.class_play.combat.tactics.riding_mount.as_deref() != Some(hit.target.as_str()) {
             return Err("This hit must target the mount currently being ridden".into());
         }
-        let rider = d.class_play.actors.get("self").ok_or("Register self")?;
+        let rider = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
         let mount = d
             .class_play
+            .scene
             .actors
             .get(&hit.target)
             .ok_or("Mount unavailable")?;
@@ -225,8 +250,8 @@ impl Engine {
         {
             return Err("The rider cannot make this mounted reaction".into());
         }
-        if d.class_play.mounted_combat_used_turn.is_some()
-            && d.class_play.tactics.reactive_actions.is_none()
+        if d.class_play.combat.mounted_combat_used_turn.is_some()
+            && d.class_play.combat.tactics.reactive_actions.is_none()
         {
             return Err(
                 "Restore actual turn tracking before another turn-bound Mounted Combat attempt"
@@ -235,16 +260,19 @@ impl Engine {
         }
         let tracked_turn = d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
             .map(|turn| turn.turn);
         let used_this_round = if let Some(turn) = tracked_turn {
-            d.class_play.mounted_combat_used_turn == Some(turn)
-                || d.class_play.mounted_combat_used_turn.is_none()
-                    && d.class_play.tactics.mounted_combat_next_use > d.class_play.encounter.seconds
+            d.class_play.combat.mounted_combat_used_turn == Some(turn)
+                || d.class_play.combat.mounted_combat_used_turn.is_none()
+                    && d.class_play.combat.tactics.mounted_combat_next_use
+                        > d.class_play.scene.encounter.seconds
         } else {
-            d.class_play.tactics.mounted_combat_next_use > d.class_play.encounter.seconds
+            d.class_play.combat.tactics.mounted_combat_next_use
+                > d.class_play.scene.encounter.seconds
         };
         if used_this_round {
             return Err("Mounted Combat has already been attempted this actual round; advancing seconds does not refresh it".into());
@@ -276,13 +304,15 @@ impl Engine {
         let total = self.skill_check_total(d, "Ride", Some(ride_die), true)?;
         let negated = total > i64::from(hit.attack_total);
         let mut state = d.class_play.clone();
-        state.tactics.mounted_combat_next_use = state
+        state.combat.tactics.mounted_combat_next_use = state
+            .scene
             .encounter
             .seconds
             .checked_add(6)
             .ok_or("Time overflow")?;
-        state.mounted_combat_used_turn = tracked_turn;
+        state.combat.mounted_combat_used_turn = tracked_turn;
         let recorded = state
+            .combat
             .tactics
             .incoming_weapon_hits
             .get_mut(hit_id)
@@ -300,6 +330,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let hit = d
             .class_play
+            .combat
             .tactics
             .incoming_weapon_hits
             .get(hit_id)
@@ -310,11 +341,12 @@ impl Engine {
         let mut state = d.class_play.clone();
         if hit.cancelled {
             let mut facts = vec!["The hit was cancelled; no weapon damage can be applied.".into()];
-            if state.time_mantle_damage.contains_key(hit_id) {
+            if state.psionics.time_mantle_damage.contains_key(hit_id) {
                 crate::time_mantle::capture(d, &mut state, hit_id, 0, 0, None, &mut facts)?;
             }
-            let now = state.encounter.seconds;
+            let now = state.scene.encounter.seconds;
             let recorded = state
+                .combat
                 .tactics
                 .incoming_weapon_hits
                 .get_mut(hit_id)
@@ -336,7 +368,7 @@ impl Engine {
                 return Err("Resolve this hit's captured Spirit Form nonmagical immunity / independent damage-ignore first".into());
             }
             if defense.immune || defense.ignored {
-                if state.time_mantle_damage.contains_key(hit_id) {
+                if state.psionics.time_mantle_damage.contains_key(hit_id) {
                     crate::time_mantle::capture(
                         d,
                         &mut state,
@@ -348,12 +380,13 @@ impl Engine {
                     )?;
                 }
                 let recorded = state
+                    .combat
                     .tactics
                     .incoming_weapon_hits
                     .get_mut(hit_id)
                     .ok_or("Hit disappeared")?;
                 recorded.resolved_damage = Some(0);
-                recorded.resolved_at = Some(state.encounter.seconds);
+                recorded.resolved_at = Some(state.scene.encounter.seconds);
                 if defense.immune {
                     if let Some(shield) = recorded.energy_shield.as_mut() {
                         shield.resolved = true;
@@ -415,6 +448,7 @@ impl Engine {
             }
             let target = d
                 .class_play
+                .scene
                 .actors
                 .get(&hit.target)
                 .ok_or("Damage target unavailable")?;
@@ -450,7 +484,7 @@ impl Engine {
         }
         let traits = hit.traits.iter().copied().collect();
         let aura_adjustment = if let Some(record) =
-            d.class_play.divine_mind_ally_attacks.get(hit_id)
+            d.class_play.psionics.divine_mind_ally_attacks.get(hit_id)
         {
             if !record.hit
                 || record.attacker != hit.attacker
@@ -513,6 +547,7 @@ impl Engine {
         };
         let energy = d
             .class_play
+            .psionics
             .divine_mind_ally_attacks
             .get(hit_id)
             .and_then(|record| record.energy);
@@ -574,7 +609,7 @@ impl Engine {
                 return Err("Massive-damage dice must be d20 results".into());
             }
         }
-        let damage_event_start = state.native_damage_events.len();
+        let damage_event_start = state.combat.native_damage_events.len();
         if amount > 0 {
             let fortitude =
                 self.effective_save_bonus(d, &hit.target, pcgen_core::magic::SaveKind::Fortitude)?;
@@ -593,7 +628,7 @@ impl Engine {
                     crate::loyal_death::trigger(self, d, &mut state, hit_id, amount, &mut facts)?;
                 }
                 let knight_hp = if hit.target == "self" {
-                    let hp = state.health.get("self").ok_or("Self HP missing")?;
+                    let hp = state.scene.health.get("self").ok_or("Self HP missing")?;
                     Some((
                         hp.current,
                         hp.current
@@ -627,7 +662,7 @@ impl Engine {
                 }
             }
         }
-        if amount == 0 && state.time_mantle_damage.contains_key(hit_id) {
+        if amount == 0 && state.psionics.time_mantle_damage.contains_key(hit_id) {
             crate::time_mantle::capture(d, &mut state, hit_id, 0, 0, None, &mut facts)?;
         }
         if absorbed > 0 {
@@ -637,6 +672,7 @@ impl Engine {
                 self, d, &mut state, hit_id, absorbed, &mut facts,
             )?;
             let hp = state
+                .scene
                 .health
                 .get("self")
                 .ok_or("Shield Ally self HP missing")?;
@@ -669,12 +705,14 @@ impl Engine {
             facts.push(format!("Shield Ally: {amount} damage to ally; {absorbed} damage to knight. Odd half-damage remainder stays with the ally."));
         }
         state
+            .combat
             .tactics
             .incoming_weapon_hits
             .get_mut(hit_id)
             .ok_or("Hit unavailable")?
             .resolved_damage = Some(amount);
         for event in state
+            .combat
             .native_damage_events
             .iter_mut()
             .skip(damage_event_start)
@@ -683,14 +721,15 @@ impl Engine {
             event.source = format!("Resolved incoming weapon hit {hit_id}");
         }
         state
+            .combat
             .tactics
             .incoming_weapon_hits
             .get_mut(hit_id)
             .ok_or("Hit unavailable")?
-            .resolved_at = Some(state.encounter.seconds);
+            .resolved_at = Some(state.scene.encounter.seconds);
         crate::pain_mantle::reflect(self, d, &mut state, hit_id, amount, &mut facts)?;
-        state.tactics.last_other_melee_damage = if amount > 0
-            && !state.time_mantle_damage.contains_key(hit_id)
+        state.combat.tactics.last_other_melee_damage = if amount > 0
+            && !state.psionics.time_mantle_damage.contains_key(hit_id)
             && hit.source == PhysicalWeaponSource::Melee
             && hit.attacker != "self"
         {

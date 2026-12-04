@@ -29,6 +29,7 @@ pub(crate) fn apply(
     facts: &mut Vec<String>,
 ) -> Result<(), String> {
     let actor = state
+        .scene
         .actors
         .get(target)
         .ok_or("Register actual Heal recipient")?;
@@ -41,7 +42,7 @@ pub(crate) fn apply(
     if caster_level == 0 {
         return Err("Heal requires a positive original caster level".into());
     }
-    if state.encounter.conditions.iter().any(|condition| {
+    if state.scene.encounter.conditions.iter().any(|condition| {
         condition.target == target
             && matches!(
                 condition.name.as_str(),
@@ -50,17 +51,21 @@ pub(crate) fn apply(
     }) {
         return Err("Heal's Feeblemind/Insanity restoration needs source-bound mental-score/control data; do not erase a condition flag while leaving its source modifications".into());
     }
-    if state.necromancy.diseases.iter().any(|case| {
+    if state.divine.necromancy.diseases.iter().any(|case| {
         case.target == target
-            && state.disease_cure_blocks.get(target).is_some_and(|blocks| {
-                blocks
-                    .iter()
-                    .any(|name| name.eq_ignore_ascii_case(&case.rule.name))
-            })
+            && state
+                .scene
+                .disease_cure_blocks
+                .get(target)
+                .is_some_and(|blocks| {
+                    blocks
+                        .iter()
+                        .any(|name| name.eq_ignore_ascii_case(&case.rule.name))
+                })
     }) {
         return Err("Resolve the disease's specific cure restriction before Heal; no partial cure/HP commit is allowed".into());
     }
-    let ability = state.necromancy.actors.get(target).ok_or(
+    let ability = state.divine.necromancy.actors.get(target).ok_or(
         "Record recipient ability scores/damage/drain before resolving Heal's ability-damage cure",
     )?;
     let damage = ability
@@ -74,6 +79,7 @@ pub(crate) fn apply(
     }
     // Cure actual current cases/exposures, not future poison or disease immunity.
     let diseases = state
+        .divine
         .necromancy
         .diseases
         .iter()
@@ -81,15 +87,21 @@ pub(crate) fn apply(
         .map(|case| case.rule.name.clone())
         .collect::<Vec<_>>();
     state
+        .divine
         .necromancy
         .diseases
         .retain(|case| case.target != target);
     let mut poisons = 0;
-    for (index, exposure) in state.tactics.poison_exposures.iter().enumerate() {
+    for (index, exposure) in state.combat.tactics.poison_exposures.iter().enumerate() {
         if exposure.target != target {
             continue;
         }
-        let progress = state.tactics.poison_progress.entry(index).or_default();
+        let progress = state
+            .combat
+            .tactics
+            .poison_progress
+            .entry(index)
+            .or_default();
         if !progress.initial_resolved || !progress.secondary_resolved {
             poisons += 1;
         }
@@ -108,10 +120,11 @@ pub(crate) fn apply(
     ));
     facts.push(format!("Heal ended {poison_conditions} source-bound temporary poison conditions, including effects outside its ordinary named-condition list."));
     state
+        .scene
         .encounter
         .conditions
         .retain(|condition| condition.target != target || !cured_condition(&condition.name));
-    state.combat_state.effects.retain(|_, effect| {
+    state.combat.combat_state.effects.retain(|_, effect| {
         effect.target != target
             || !matches!(
                 effect.condition,
@@ -122,12 +135,12 @@ pub(crate) fn apply(
                     | SpellCondition::Sickened
             )
     });
-    state.tactics.stunned_until.remove(target);
-    state.tactics.dazed_until.remove(target);
+    state.combat.tactics.stunned_until.remove(target);
+    state.combat.tactics.dazed_until.remove(target);
     crate::monk_actions::end_stunning_fist_stuns(state, target, "Native Heal removed stunned");
     crate::class_actions::end_devoted_dazes(state, target, "Native Heal removed dazed");
     if target == "self" {
-        state.encounter.fatigued = false;
+        state.scene.encounter.fatigued = false;
     }
     let healing = i64::from(caster_level.min(15)) * 10;
     crate::encounter_health::apply_magical_healing(state, target, healing, false, facts)?;

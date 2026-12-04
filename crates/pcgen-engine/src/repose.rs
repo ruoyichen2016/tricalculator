@@ -7,11 +7,12 @@ pub(crate) fn consume(
     check: &str,
     facts: &mut Vec<String>,
 ) -> Result<i32, String> {
-    let Some(declaration) = state.repose_declaration.clone() else {
+    let Some(declaration) = state.psionics.repose_declaration.clone() else {
         return Ok(0);
     };
-    if declaration.seconds != state.encounter.seconds
+    if declaration.seconds != state.scene.encounter.seconds
         || !state
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
@@ -39,12 +40,12 @@ pub(crate) fn consume(
             });
         }
     }
-    state.repose_declaration = None;
-    state.psionic_focus = None;
-    state.repose_uses.push(ReposeUse {
+    state.psionics.repose_declaration = None;
+    state.psionics.psionic_focus = None;
+    state.psionics.repose_uses.push(ReposeUse {
         declaration,
         check: check.into(),
-        seconds: state.encounter.seconds,
+        seconds: state.scene.encounter.seconds,
         bonus: 5,
         sources,
     });
@@ -59,7 +60,7 @@ impl Engine {
         actual_free_action: bool,
         before_roll: bool,
     ) -> Result<PlayResult, String> {
-        if d.class_play.fate_mantle_concentration.is_some() {
+        if d.class_play.psionics.fate_mantle_concentration.is_some() {
             return Err("Clear the unused Fate Concentration choice before declaring Repose; one focus cannot pay both".into());
         }
         crate::divine_mind::require_repose_focus(d)?;
@@ -67,20 +68,21 @@ impl Engine {
             || !before_roll
             || source.trim().is_empty()
             || source.len() > 4000
-            || d.class_play.repose_declaration.is_some()
+            || d.class_play.psionics.repose_declaration.is_some()
         {
             return Err("Declare the next actual Repose Concentration use before rolling with sourced free-action circumstances and no prior declaration pending".into());
         }
         let turn = d
             .class_play
+            .combat
             .tactics
             .reactive_actions
             .as_ref()
             .filter(|turn| turn.own_turn_open)
             .ok_or("This Repose free-action path requires a tracked actual own turn")?;
         let mut state = d.class_play.clone();
-        state.repose_declaration = Some(ReposeDeclaration {
-            seconds: state.encounter.seconds,
+        state.psionics.repose_declaration = Some(ReposeDeclaration {
+            seconds: state.scene.encounter.seconds,
             turn: turn.turn,
             source: source.trim().into(),
         });
@@ -88,7 +90,7 @@ impl Engine {
     }
     pub fn clear_repose_check(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
-        state.repose_declaration = None;
+        state.psionics.repose_declaration = None;
         crate::feature_resolution::finish(
             state,
             true,

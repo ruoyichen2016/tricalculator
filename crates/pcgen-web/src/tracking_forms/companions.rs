@@ -4,9 +4,9 @@ use crate::ui::escape;
 use pcgen_engine::CharacterDraft;
 
 pub(super) fn render_dark_companion(out: &mut String, id: &str, d: &CharacterDraft) {
-    if d.level_in_class("Hexblade") >= 4 || d.class_play.dark_companion.is_some() {
+    if d.level_in_class("Hexblade") >= 4 || d.class_play.companions.dark_companion.is_some() {
         out.push_str("<details><summary>Dark Companion — PHB II p.47</summary><p>Replaces the Hexblade familiar at level 4. Creation requires 24 hours and 100 gp magical materials. Additional movement budgets, elevation and automatic return-square selection remain unfinished. Magical interactions require their actual externally resolved outcome.</p>");
-        if d.class_play.dark_companion.is_none() {
+        if d.class_play.companions.dark_companion.is_none() {
             begin(out, id, d.class_play.revision, "dark_companion_select");
             input(
                 out,
@@ -129,7 +129,7 @@ pub(super) fn render_dark_companion(out: &mut String, id: &str, d: &CharacterDra
                 false,
             );
             out.push_str("<button>Resolve mandatory return when timer is due</button></form>");
-            if let Some(companion) = &d.class_play.dark_companion {
+            if let Some(companion) = &d.class_play.companions.dark_companion {
                 for (cause, source) in &companion.suppression_causes {
                     out.push_str(&format!(
                         "<p>Active suppression {}: {}</p>",
@@ -192,7 +192,7 @@ pub(super) fn render_dark_companion(out: &mut String, id: &str, d: &CharacterDra
 }
 
 pub(super) fn render_familiar_augment(out: &mut String, id: &str, d: &CharacterDraft) {
-    if let Some(designation) = &d.class_play.familiar_touch_designation {
+    if let Some(designation) = &d.class_play.companions.familiar_touch_designation {
         out.push_str(&format!("<p>Touch casting {} was assigned to familiar {} at {}. The master cannot also deliver it. Willing and ordinary corporeal unwilling delivery use the held-touch form with actual external action evidence; exceptional defenses and full turn tracking remain incomplete.</p>",escape(&designation.casting),escape(&designation.familiar),designation.seconds));
         if let Some(reason) = &designation.unavailable {
             out.push_str(&format!("<p>Current delivery unavailable: {}. Held spell data is retained; no transfer back to the master is inferred.</p>",escape(reason)));
@@ -220,7 +220,7 @@ pub(super) fn render_familiar_augment(out: &mut String, id: &str, d: &CharacterD
         );
         out.push_str("<label>Familiar-to-object physical path<select name=physical_path><option value=clear>Clear</option><option value=obscured>Obscured but physically clear</option><option value=blocked>Blocked</option></select></label><p>Only spells verified not to affect objects use this path. One touch is consumed; no object effect, movement or action is granted.</p><button>Record familiar incidental object contact</button></form>");
     }
-    for (casting, session) in &d.class_play.augment_familiar_sessions {
+    for (casting, session) in &d.class_play.companions.augment_familiar_sessions {
         out.push_str(&format!("<details><summary>Augment Familiar: {}</summary><p>Target: {}. Concentration through {}; tail length {} seconds; tail expiry {:?}. DR 5/magic, typed enhancement/resistance bonuses and native injury checks are connected. Familiar attacks/HP and other distractions still require integration.</p>",escape(casting),escape(&session.target),session.concentration_until,session.tail_seconds,session.tail_until));
         if let Some(source) = session
             .guide_source

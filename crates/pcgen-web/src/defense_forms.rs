@@ -7,20 +7,20 @@ use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::{collections::BTreeMap, fmt::Write};
 fn actors(out: &mut String, d: &CharacterDraft) {
     out.push_str("<label>Target<select name=\"target\">");
-    for id in d.class_play.actors.keys() {
+    for id in d.class_play.scene.actors.keys() {
         let _ = write!(out, "<option>{}</option>", escape(id));
     }
     out.push_str("</select></label>");
 }
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     out.push_str("<section id=\"defenses\"><h2>Damage & defenses</h2><p>Resolve targets of recorded spells, then review their HP. Enter target defenses and protections before resolving damage. Advance ongoing effects individually.</p>");
-    if d.class_play.actors.is_empty() {
+    if d.class_play.scene.actors.is_empty() {
         out.push_str("<p class=\"empty-state\">Add a scene actor to set up defenses and HP.</p>");
     }
-    for target in d.class_play.actors.keys() {
+    for target in d.class_play.scene.actors.keys() {
         actor_defenses(out, id, d, target);
     }
-    for (target, hp) in &d.class_play.health {
+    for (target, hp) in &d.class_play.scene.health {
         let _ = write!(
             out,
             "<p><strong>{}</strong>: HP {} / {}; temporary {}; {}</p>",
@@ -28,7 +28,12 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             hp.current,
             hp.maximum,
             hp.temporary,
-            if d.class_play.actors.get(target).is_some_and(|a| a.dead) {
+            if d.class_play
+                .scene
+                .actors
+                .get(target)
+                .is_some_and(|a| a.dead)
+            {
                 "dead / destroyed"
             } else if hp.current < 0 {
                 if hp.stable {
@@ -43,7 +48,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             }
         );
     }
-    if d.class_play.actors.contains_key("self") {
+    if d.class_play.scene.actors.contains_key("self") {
         out.push_str("<details><summary>Environmental endurance check</summary><p>Resolve a listed environmental check using current character bonuses. The hazard determines the difficulty and consequences; this form does not apply damage or advance time.</p>");
         begin(out, id, d.class_play.revision, "environmental_check");
         out.push_str("<label>Situation<select name=situation>");
@@ -85,6 +90,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         out.push_str("<label>Temperature or underwater exposure recipient<select name=exposure_target><option value=self>Self</option>");
         for target in d
             .class_play
+            .scene
             .actors
             .keys()
             .filter(|target| target.as_str() != "self")
@@ -150,10 +156,11 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         "number",
     );
     out.push_str("<button>Resolve dying turn</button></form></details>");
-    for (key, c) in &d.class_play.concentration_checks {
+    for (key, c) in &d.class_play.scene.concentration_checks {
         let _ = write!(out, "<p>{}</p>", escape(&c.fact));
         if c.success.is_none()
             && d.class_play
+                .arcane
                 .spells
                 .get(&c.spell)
                 .is_some_and(|s| s.ended.is_none() && s.controller == SpellController::Incantatrix)
@@ -168,7 +175,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             out.push_str("<button>Resolve concentration</button></form>");
         }
     }
-    for (key, c) in d.class_play.cast_effects.iter().rev() {
+    for (key, c) in d.class_play.scene.cast_effects.iter().rev() {
         let _ = write!(
             out,
             "<details><summary>{} · {} · CL {} / DC {}</summary>",
@@ -190,6 +197,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
                 let prefix = format!("{}:", c.round);
                 let due = d
                     .class_play
+                    .scene
                     .spell_defense_times
                     .get(key)
                     .and_then(|times| {
@@ -201,7 +209,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
                     })
                     .and_then(|seconds| seconds.checked_add(6));
                 if let Some(due) = due {
-                    let _=write!(out,"<p>Next damage round due at encounter second {due}; current second {}.</p>",d.class_play.encounter.seconds);
+                    let _=write!(out,"<p>Next damage round due at encounter second {due}; current second {}.</p>",d.class_play.scene.encounter.seconds);
                 } else {
                     out.push_str("<p>The current damage round needs a timestamped resolution before advancement.</p>");
                 }
@@ -224,7 +232,13 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             );
         }
         if c.spell.eq_ignore_ascii_case("Magic Missile") && !c.ended {
-            if let Some(allocation) = d.class_play.tactics.magic_missile_allocations.get(key) {
+            if let Some(allocation) = d
+                .class_play
+                .combat
+                .tactics
+                .magic_missile_allocations
+                .get(key)
+            {
                 for target in allocation
                     .targets
                     .iter()
@@ -325,7 +339,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
                     "number",
                 );
                 out.push_str("<label>Destination visibility<select name=destination_path><option value=unknown>Unrecorded</option><option value=clear>Visible clear path</option><option value=transparent>Visible through transparent barrier</option></select></label>");
-                for effect in d.class_play.combat_state.effects.values() {
+                for effect in d.class_play.combat.combat_state.effects.values() {
                     input(
                         out,
                         &format!(
@@ -633,7 +647,7 @@ fn actor_defenses(out: &mut String, id: &str, d: &CharacterDraft, target: &str) 
         r#"<details><summary>{} · HP &amp; defenses</summary>"#,
         escape(target)
     );
-    let def = d.class_play.defenses.get(target);
+    let def = d.class_play.scene.defenses.get(target);
     begin(out, id, d.class_play.revision, "save_defenses");
     let _ = write!(
         out,
@@ -669,7 +683,7 @@ fn actor_defenses(out: &mut String, id: &str, d: &CharacterDraft, target: &str) 
         r#"<input type="hidden" name="target" value="{}"><h3>HP &amp; protections</h3><p>Saved values are filled in below. For energy resistance, use the highest applicable value. A blank HP field means it has not been recorded.</p>"#,
         escape(target)
     );
-    let hp = d.class_play.health.get(target);
+    let hp = d.class_play.scene.health.get(target);
     for (label, key, v) in [
         ("Maximum HP", "maximum", hp.map(|h| h.maximum)),
         ("Current HP", "current", hp.map(|h| h.current)),
@@ -689,7 +703,7 @@ fn actor_defenses(out: &mut String, id: &str, d: &CharacterDraft, target: &str) 
         "stable",
         hp.is_some_and(|h| h.stable),
     );
-    let p = d.class_play.protections.get(target);
+    let p = d.class_play.scene.protections.get(target);
     for (key, energy) in energies() {
         let n = p
             .and_then(|p| p.resistance.get(&energy))

@@ -1,15 +1,20 @@
 //! CAd p.17 Steal Spell Resistance: independent timed SR gain and fixed target loss.
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
 pub(crate) fn spell_resistance(d: &CharacterDraft, target: &str, base: u32) -> u32 {
-    if d.class_play.tactics.spellthief_supernatural_suppressed {
+    if d.class_play
+        .combat
+        .tactics
+        .spellthief_supernatural_suppressed
+    {
         return base;
     }
     let active = || {
         d.class_play
+            .combat
             .tactics
             .stolen_spell_resistance
             .iter()
-            .filter(|effect| effect.expires > d.class_play.encounter.seconds)
+            .filter(|effect| effect.expires > d.class_play.scene.encounter.seconds)
     };
     let loss = if active().any(|effect| effect.target == target) {
         5
@@ -66,6 +71,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         crate::ambush::require_sr_theft_compatible(d, &request.target)?;
         if d.class_play
+            .martial_stealth
             .eldritch_erosion_attack
             .as_ref()
             .is_some_and(|attack| attack.target == request.target)
@@ -74,13 +80,17 @@ impl Engine {
         }
         crate::spellthief::require_supernatural_use(d, "self")?;
         if d.level_in_class("Spellthief") < 15
-            || d.class_play.tactics.spellthief_supernatural_suppressed
-            || d.class_play.tactics.steal_sr_attack.is_some()
+            || d.class_play
+                .combat
+                .tactics
+                .spellthief_supernatural_suppressed
+            || d.class_play.combat.tactics.steal_sr_attack.is_some()
         {
             return Err("Require unsuppressed Spellthief 15 and no pending SR theft".into());
         }
         let sneak = d
             .class_play
+            .combat
             .tactics
             .rogue_sneak_attack
             .as_ref()
@@ -88,12 +98,14 @@ impl Engine {
             .ok_or("Queue a qualified Sneak Attack against this target first")?;
         let other = usize::from(
             d.class_play
+                .combat
                 .tactics
                 .steal_spell_attack
                 .as_ref()
                 .is_some_and(|effect| effect.target == request.target),
         ) + usize::from(
             d.class_play
+                .combat
                 .tactics
                 .steal_energy_attack
                 .as_ref()
@@ -102,17 +114,17 @@ impl Engine {
         if sneak.dice.len() < 3 + other
             || crate::rogue_strike::sneak_damage(d, sneak)? <= 0
             || request.source.trim().is_empty()
-            || !d.class_play.defenses.contains_key(&request.target)
+            || !d.class_play.scene.defenses.contains_key(&request.target)
         {
             return Err("SR theft needs three distinct Sneak Attack d6 plus dice for other substitutions, registered target defenses and an SR source".into());
         }
         let mut state = d.class_play.clone();
-        state.tactics.steal_sr_attack = Some(request);
+        state.combat.tactics.steal_sr_attack = Some(request);
         crate::feature_resolution::finish(state,true,vec!["Steal Spell Resistance declared for the next melee Sneak Attack; forgo three distinct d6 on a qualified hit. Misses and different targets consume the declaration.".into()])
     }
     pub fn clear_steal_sr_attack(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
-        state.tactics.steal_sr_attack = None;
+        state.combat.tactics.steal_sr_attack = None;
         crate::feature_resolution::finish(
             state,
             true,
@@ -132,17 +144,30 @@ impl Engine {
         crate::spellthief::require_supernatural_use(d, "self")?;
         crate::monk_actions::require_action_available(d)?;
         let level = d.level_in_class("Spellthief");
-        let now = d.class_play.encounter.seconds;
+        let now = d.class_play.scene.encounter.seconds;
         if level < 15
             || !hostile && !standard_available
-            || d.class_play.tactics.spellthief_supernatural_suppressed
+            || d.class_play
+                .combat
+                .tactics
+                .spellthief_supernatural_suppressed
             || source.trim().is_empty()
             || source.len() > 4000
         {
             return Err("Steal Spell Resistance requires Spellthief 15, the appropriate action, unsuppressed power and a source".into());
         }
-        let thief = d.class_play.actors.get("self").ok_or("Register self")?;
-        let actor = d.class_play.actors.get(target).ok_or("Register target")?;
+        let thief = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or("Register self")?;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get(target)
+            .ok_or("Register target")?;
         if target == "self"
             || actor.dead
             || !hostile && !actor.willing()
@@ -165,6 +190,7 @@ impl Engine {
             crate::monk_actions::require_same_plane(&d.class_play, "self", target)?;
         }
         if d.class_play
+            .combat
             .tactics
             .stolen_spell_resistance
             .iter()
@@ -203,19 +229,19 @@ impl Engine {
             .min(original);
         let mut state = d.class_play.clone();
         state
+            .combat
             .tactics
             .stolen_spell_resistance
             .retain(|effect| effect.expires > now);
-        state
-            .tactics
-            .stolen_spell_resistance
-            .push(pcgen_core::spelltheft::SpellResistanceTheft {
+        state.combat.tactics.stolen_spell_resistance.push(
+            pcgen_core::spelltheft::SpellResistanceTheft {
                 target: target.into(),
                 original,
                 gained,
                 expires,
                 source: source.into(),
-            });
+            },
+        );
         crate::feature_resolution::finish(state,true,vec![format!("Steal Spell Resistance via {}: target SR {original} reduced by five, minimum zero; thief gains SR {gained} until {expires}. Duration {rounds} rounds, capped by temporary-source expiry. Independent SR uses the highest value and never adds; same target cannot be reused until this theft ends.",if hostile {"Sneak Attack substitution"} else {"standard-action willing touch"})])
     }
 }

@@ -12,6 +12,7 @@ fn floor(level: u32) -> Result<u64, String> {
 }
 fn hd(d: &CharacterDraft, state: &ClassPlay) -> Result<u32, String> {
     let hd = state
+        .scene
         .encounter
         .combat
         .get("self")
@@ -33,8 +34,8 @@ pub(crate) fn spend(
         return Ok(());
     }
     let hd = hd(d, state)?;
-    let now = state.encounter.seconds;
-    let ledger=state.experience.as_mut().ok_or("Record actual current XP/ECL before paying a native XP cost; advancement-lane gains do not prove spendable XP")?;
+    let now = state.scene.encounter.seconds;
+    let ledger=state.scene.experience.as_mut().ok_or("Record actual current XP/ECL before paying a native XP cost; advancement-lane gains do not prove spendable XP")?;
     if ledger.character_levels != d.total_level()
         || ledger.hit_dice != hd
         || ledger.race_id != d.race_id
@@ -73,7 +74,7 @@ impl Engine {
             || source.trim().is_empty()
             || source.len() > 1000
             || balance > i64::MAX as u64
-            || d.class_play.experience.is_some()
+            || d.class_play.scene.experience.is_some()
         {
             return Err("Record actual sourced current XP once; use explicit gains/expenditures later, never reinitialize to refund paid costs".into());
         }
@@ -82,7 +83,7 @@ impl Engine {
             return Err("Actual ECL must include HD/level adjustment, with current XP at least its level floor".into());
         }
         let mut state = d.class_play.clone();
-        state.experience = Some(NativeExperience {
+        state.scene.experience = Some(NativeExperience {
             balance,
             effective_level,
             character_levels: d.total_level(),
@@ -117,6 +118,7 @@ impl Engine {
         let mut state = d.class_play.clone();
         if gain {
             let ledger = state
+                .scene
                 .experience
                 .as_mut()
                 .ok_or("Initialize actual XP first")?;
@@ -134,7 +136,7 @@ impl Engine {
                 .ok_or("XP balance overflow")?;
             ledger.entries.push(ExperienceEntry {
                 event: event.trim().into(),
-                seconds: state.encounter.seconds,
+                seconds: state.scene.encounter.seconds,
                 change: i64::from(amount),
                 source: source.trim().into(),
             });
@@ -155,7 +157,11 @@ impl Engine {
         }
         let actual_hd = hd(d, &d.class_play)?;
         let mut state = d.class_play.clone();
-        let ledger = state.experience.as_mut().ok_or("Initialize XP first")?;
+        let ledger = state
+            .scene
+            .experience
+            .as_mut()
+            .ok_or("Initialize XP first")?;
         if effective_level < actual_hd || ledger.balance < floor(effective_level)? {
             return Err("Current XP/HD do not support this actual effective level".into());
         }
