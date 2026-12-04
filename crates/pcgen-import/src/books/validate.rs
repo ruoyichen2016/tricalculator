@@ -1,0 +1,661 @@
+//! Integrity, `.lst`-trap, playability, and catalog parity validation for TOML rulebooks.
+
+use super::entity_schema::{TomlClassKind, TomlRace, TomlSpell};
+use super::manifest_schema::{BookManifestFile, CatalogBookEntry};
+use pcgen_core::{RacePlayability, RewriteStage};
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+fn has_version_suffix(value: &str) -> bool {
+    value
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|tok| !tok.is_empty())
+        .any(|tok| {
+            let lower = tok.to_ascii_lowercase();
+            lower == "v1" || lower == "v2" || lower.ends_with("v1") || lower.ends_with("v2")
+        })
+}
+
+fn contains_lst_header_or_dummy(value: &str) -> bool {
+    let lower = value.to_ascii_lowercase();
+    lower.contains("sourcelong:")
+        || lower.contains("sourceshort:")
+        || lower.contains("sourcepage:")
+        || lower.contains("a dummy entry")
+}
+
+fn contains_name_placeholder(value: &str) -> bool {
+    value.to_ascii_lowercase().contains("[name]")
+}
+
+fn check_clean_text(context: &str, value: &str) -> Result<(), String> {
+    if contains_lst_header_or_dummy(value) {
+        return Err(format!(
+            "{context}: raw PCGen .lst header/dummy artifact detected in '{value}'"
+        ));
+    }
+    if contains_name_placeholder(value) {
+        return Err(format!(
+            "{context}: unexpanded [NAME] placeholder detected in '{value}'"
+        ));
+    }
+    Ok(())
+}
+
+fn is_monster_hd_pseudo_class(name: &str) -> bool {
+    let lower = name.trim().to_ascii_lowercase();
+    matches!(
+        lower.as_str(),
+        "aberration"
+            | "animal"
+            | "construct"
+            | "dragon"
+            | "elemental"
+            | "fey"
+            | "giant"
+            | "humanoid"
+            | "magical beast"
+            | "monstrous humanoid"
+            | "ooze"
+            | "outsider"
+            | "plant"
+            | "undead"
+            | "vermin"
+            | "<none>"
+    ) || lower.starts_with("companion (")
+}
+
+fn is_hidden_spell_carrier(name: &str) -> bool {
+    let trimmed = name.trim();
+    let lower = trimmed.to_ascii_lowercase();
+    matches!(
+        lower.as_str(),
+        "precocious spells" | "corrupted spells" | "epic spells" | "psispell" | "ardent mantle"
+    ) || lower.starts_with("ex-")
+        || lower.starts_with("ex ")
+        || lower.starts_with("companion (")
+        || lower.contains("spells (")
+        || lower.ends_with(" spells")
+        || trimmed.contains('<')
+        || trimmed.contains('>')
+}
+
+fn is_non_vancian_subsystem_spell(spell: &TomlSpell) -> Option<&'static str> {
+    if spell.is_psionic {
+        return Some(
+            "is_psionic = true is forbidden in [[spells]]; move psionic powers to [[powers]]",
+        );
+    }
+    let school_lower = spell.school.trim().to_ascii_lowercase();
+    if matches!(
+        school_lower.as_str(),
+        "maneuver"
+            | "stance"
+            | "vestige"
+            | "mystery"
+            | "shadow mystery"
+            | "utterance"
+            | "invocation"
+            | "soulmeld"
+            | "psionic"
+            | "psionics"
+            | "clairsentience"
+            | "metacreativity"
+            | "psychokinesis"
+            | "psychometabolism"
+            | "psychoportation"
+            | "telepathy"
+            | "desert wind"
+            | "devoted spirit"
+            | "diamond mind"
+            | "iron heart"
+            | "setting sun"
+            | "shadow hand"
+            | "stone dragon"
+            | "tiger claw"
+            | "white raven"
+            | "evolving mind"
+            | "crafted tool"
+            | "perfected map"
+    ) {
+        return Some("non-Vancian subsystem school is forbidden in [[spells]]");
+    }
+    if spell.descriptors.iter().any(|d| {
+        matches!(
+            d.trim().to_ascii_lowercase().as_str(),
+            "vestige"
+                | "mystery"
+                | "shadow mystery"
+                | "utterance"
+                | "invocation"
+                | "soulmeld"
+                | "maneuver"
+                | "stance"
+                | "psionic"
+                | "incarnum"
+        )
+    }) {
+        return Some("non-Vancian subsystem descriptor is forbidden in [[spells]]");
+    }
+    if spell.class_levels.keys().any(|k| {
+        matches!(
+            k.trim().to_ascii_lowercase().as_str(),
+            "crusader"
+                | "swordsage"
+                | "warblade"
+                | "binder"
+                | "shadowcaster"
+                | "truenamer"
+                | "warlock"
+                | "dragonfire adept"
+                | "incarnate"
+                | "soulborn"
+                | "totemist"
+                | "psion"
+                | "wilder"
+                | "psychic warrior"
+                | "lurk"
+                | "ardent"
+                | "divine mind"
+                | "erudite"
+        )
+    }) {
+        return Some("non-Vancian subsystem class list is forbidden in [[spells]]");
+    }
+    None
+}
+
+pub(super) fn resolve_playability(
+    kind: &str,
+    id: &str,
+    playability: Option<RacePlayability>,
+    playable: Option<bool>,
+) -> Result<RacePlayability, String> {
+    if let (Some(explicit), Some(playable)) = (playability, playable) {
+        match (explicit, playable) {
+            (RacePlayability::Playable, false) => {
+                return Err(format!(
+                    "{kind} '{id}': playability = 'playable' conflicts with playable = false"
+                ));
+            }
+            (RacePlayability::NonPlayable, true) => {
+                return Err(format!(
+                    "{kind} '{id}': playability = 'non_playable' conflicts with playable = true"
+                ));
+            }
+            _ => {}
+        }
+    }
+    Ok(playability.unwrap_or(if playable == Some(false) {
+        RacePlayability::NonPlayable
+    } else {
+        RacePlayability::Playable
+    }))
+}
+
+pub(super) fn resolve_race_playability(race: &TomlRace) -> Result<RacePlayability, String> {
+    resolve_playability("race", &race.id, race.playability, race.playable)
+}
+
+fn has_non_playable_la_marker(name: &str, summary: &str) -> bool {
+    let combined = format!("{name} {summary}").to_ascii_lowercase();
+    combined.contains("la: —")
+        || combined.contains("la —")
+        || combined.contains("la:—")
+        || combined.contains("la: -")
+        || combined.contains("la:-")
+        || combined.contains("non-playable")
+        || combined.contains("nonplayable")
+}
+
+#[allow(clippy::too_many_arguments)]
+fn validate_playability_and_la(
+    book_id: &str,
+    kind: &str,
+    id: &str,
+    name: &str,
+    summary: &str,
+    playability: Option<RacePlayability>,
+    playable: Option<bool>,
+    level_adjustment: Option<i32>,
+) -> Result<(), String> {
+    let resolved = resolve_playability(kind, id, playability, playable)?;
+    if resolved == RacePlayability::NonPlayable && level_adjustment.is_some() {
+        return Err(format!(
+            "book '{book_id}' {kind} '{id}': NonPlayable {kind} must not set level_adjustment (omit for LA: —)"
+        ));
+    }
+    if let Some(la) = level_adjustment {
+        if la < 0 {
+            return Err(format!(
+                "book '{book_id}' {kind} '{id}': negative level_adjustment ({la}) is invalid"
+            ));
+        }
+    }
+    if resolved == RacePlayability::Playable
+        && level_adjustment.unwrap_or(0) == 0
+        && has_non_playable_la_marker(name, summary)
+    {
+        return Err(format!(
+            "book '{book_id}' {kind} '{id}': LA: — / NonPlayable marker cannot be paired with Playable LA 0"
+        ));
+    }
+    Ok(())
+}
+
+fn check_entity_clean(
+    book_id: &str,
+    kind: &str,
+    id: &str,
+    name: &str,
+    summary: &str,
+) -> Result<(), String> {
+    if has_version_suffix(id) {
+        return Err(format!(
+            "book '{book_id}' {kind} '{id}': version suffix (v1/v2) is forbidden in id"
+        ));
+    }
+    check_clean_text(&format!("book '{book_id}' {kind} '{id}' id"), id)?;
+    check_clean_text(&format!("book '{book_id}' {kind} '{id}' name"), name)?;
+    check_clean_text(&format!("book '{book_id}' {kind} '{id}' summary"), summary)?;
+    Ok(())
+}
+
+fn validate_book_header_and_paths(
+    book: &BookManifestFile,
+    file_paths: &[PathBuf],
+) -> Result<(), String> {
+    if has_version_suffix(&book.format) || book.format.contains("/1") || book.format.contains("/2")
+    {
+        return Err(format!(
+            "book '{}': versioned format '{}' is forbidden (must be versionless)",
+            book.id, book.format
+        ));
+    }
+    if has_version_suffix(&book.id) {
+        return Err(format!(
+            "book '{}': version suffix (v1/v2) is forbidden in book id",
+            book.id
+        ));
+    }
+    for path in file_paths {
+        if let Some(name) = path.file_name().and_then(|s| s.to_str()) {
+            if has_version_suffix(name) {
+                return Err(format!(
+                    "book '{}': version suffix (v1/v2) is forbidden in file '{}'",
+                    book.id,
+                    path.display()
+                ));
+            }
+            if name == "book.toml" {
+                if let Some(dir_name) = path
+                    .parent()
+                    .and_then(|p| p.file_name())
+                    .and_then(|s| s.to_str())
+                {
+                    if has_version_suffix(dir_name) {
+                        return Err(format!(
+                            "book '{}': version suffix (v1/v2) is forbidden in directory '{}'",
+                            book.id, dir_name
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    check_clean_text("book.id", &book.id)?;
+    check_clean_text("book.title", &book.title)?;
+    Ok(())
+}
+
+fn validate_book_races(book: &BookManifestFile) -> Result<(), String> {
+    for r in &book.races {
+        check_entity_clean(&book.id, "race", &r.id, &r.name, &r.summary)?;
+        validate_playability_and_la(
+            &book.id,
+            "race",
+            &r.id,
+            &r.name,
+            &r.summary,
+            r.playability,
+            r.playable,
+            r.level_adjustment,
+        )?;
+        let rhd = r.racial_hd.unwrap_or(0);
+        if rhd > 0 {
+            match r.racial_hit_die {
+                Some(4 | 6 | 8 | 10 | 12) => {}
+                other => {
+                    return Err(format!(
+                        "book '{}' race '{}': racial_hd = {rhd} requires valid racial_hit_die (4/6/8/10/12), found {:?}",
+                        book.id, r.id, other
+                    ));
+                }
+            }
+        } else if r.racial_hit_die.is_some() {
+            return Err(format!(
+                "book '{}' race '{}': racial_hit_die set without positive racial_hd",
+                book.id, r.id
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn validate_book_classes(book: &BookManifestFile) -> Result<(), String> {
+    for c in &book.classes {
+        check_entity_clean(&book.id, "class", &c.id, &c.name, &c.description)?;
+        if matches!(
+            c.kind,
+            TomlClassKind::Base | TomlClassKind::Npc | TomlClassKind::Prestige
+        ) && (is_monster_hd_pseudo_class(&c.id) || is_monster_hd_pseudo_class(&c.name))
+        {
+            return Err(format!(
+                "book '{}' class '{}': monster HD pseudo-class is forbidden in base/npc/prestige classes",
+                book.id, c.id
+            ));
+        }
+        if is_hidden_spell_carrier(&c.id) || is_hidden_spell_carrier(&c.name) {
+            return Err(format!(
+                "book '{}' class '{}': hidden spell-list carrier is forbidden in [[classes]]",
+                book.id, c.id
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Validates a parsed [`BookManifestFile`] and its constituent TOML file paths against
+/// known `.lst` conversion traps, race playability invariants, and versionless naming rules.
+pub fn validate_book_integrity(
+    book: &BookManifestFile,
+    file_paths: &[PathBuf],
+) -> Result<(), String> {
+    validate_book_header_and_paths(book, file_paths)?;
+
+    for s in &book.skills {
+        check_entity_clean(&book.id, "skill", &s.id, &s.name, "")?;
+    }
+    validate_book_races(book)?;
+    for f in &book.feats {
+        check_entity_clean(&book.id, "feat", &f.id, &f.name, &f.summary)?;
+    }
+    for sp in &book.spells {
+        check_entity_clean(&book.id, "spell", &sp.id, &sp.name, &sp.summary)?;
+        if let Some(reason) = is_non_vancian_subsystem_spell(sp) {
+            return Err(format!("book '{}' spell '{}': {reason}", book.id, sp.id));
+        }
+    }
+    for p in &book.powers {
+        check_entity_clean(&book.id, "power", &p.id, &p.name, &p.summary)?;
+    }
+    for sm in &book.soulmelds {
+        check_entity_clean(&book.id, "soulmeld", &sm.id, &sm.name, &sm.summary)?;
+    }
+    for inv in &book.invocations {
+        check_entity_clean(&book.id, "invocation", &inv.id, &inv.name, &inv.summary)?;
+    }
+    for v in &book.vestiges {
+        check_entity_clean(&book.id, "vestige", &v.id, &v.name, &v.summary)?;
+    }
+    for m in &book.mysteries {
+        check_entity_clean(&book.id, "mystery", &m.id, &m.name, &m.summary)?;
+    }
+    for u in &book.utterances {
+        check_entity_clean(&book.id, "utterance", &u.id, &u.name, &u.summary)?;
+    }
+    for m in &book.maneuvers {
+        check_entity_clean(&book.id, "maneuver", &m.id, &m.name, &m.summary)?;
+    }
+    validate_book_classes(book)?;
+    for v in &book.variants {
+        check_entity_clean(&book.id, "variant", &v.id, &v.name, &v.summary)?;
+    }
+    for t in &book.templates {
+        check_entity_clean(&book.id, "template", &t.id, &t.name, &t.summary)?;
+        validate_playability_and_la(
+            &book.id,
+            "template",
+            &t.id,
+            &t.name,
+            &t.summary,
+            t.playability,
+            t.playable,
+            t.level_adjustment,
+        )?;
+    }
+    for d in &book.domains {
+        check_entity_clean(&book.id, "domain", &d.id, &d.name, "")?;
+    }
+    for d in &book.deities {
+        check_entity_clean(&book.id, "deity", &d.id, &d.name, "")?;
+    }
+    for eq in &book.equipment {
+        check_entity_clean(&book.id, "equipment", &eq.id, &eq.name, &eq.summary)?;
+    }
+    for em in &book.equipment_modifiers {
+        check_entity_clean(
+            &book.id,
+            "equipment_modifier",
+            &em.id,
+            &em.name,
+            &em.summary,
+        )?;
+    }
+    for cm in &book.companion_mods {
+        check_entity_clean(&book.id, "companion_mod", &cm.id, &cm.companion_type, "")?;
+    }
+    for ext in &book.spell_list_extensions {
+        check_clean_text(
+            &format!("book '{}' spell_list_extension", book.id),
+            &ext.spell,
+        )?;
+    }
+    Ok(())
+}
+
+fn count_book_authored_entities(book: &BookManifestFile) -> usize {
+    book.skills.len()
+        + book.races.len()
+        + book.feats.len()
+        + book.spells.len()
+        + book.powers.len()
+        + book.soulmelds.len()
+        + book.invocations.len()
+        + book.vestiges.len()
+        + book.mysteries.len()
+        + book.utterances.len()
+        + book.maneuvers.len()
+        + book.classes.len()
+        + book.variants.len()
+        + book.templates.len()
+        + book.domains.len()
+        + book.deities.len()
+        + book.equipment.len()
+        + book.equipment_modifiers.len()
+        + book.companion_mods.len()
+        + book.spell_list_extensions.len()
+}
+
+fn check_book_supersedes_targets<'a>(
+    book_id: &str,
+    kind_label: &str,
+    entries: impl Iterator<Item = (&'a str, &'a [String])>,
+    catalog_by_id: &BTreeMap<&str, &CatalogBookEntry>,
+) -> Result<(), String> {
+    for (entry_id, list) in entries {
+        for target in list {
+            let parts: Vec<&str> = target.split(':').collect();
+            if parts.len() != 3 || parts.iter().any(|p| p.trim().is_empty()) {
+                return Err(format!(
+                    "book '{book_id}' {kind_label} '{entry_id}': malformed supersedes target '{target}' (expected '<book>:<kind>:<id>')"
+                ));
+            }
+            if !catalog_by_id.contains_key(parts[0]) {
+                return Err(format!(
+                    "book '{book_id}' {kind_label} '{entry_id}': supersedes target '{target}' references unknown catalog book '{}'",
+                    parts[0]
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Validates parity between `bahamut_sources.toml` catalog entries and discovered `data/books/*/book.toml` manifests.
+pub fn validate_catalog_parity(
+    catalog: &[CatalogBookEntry],
+    books: &[(PathBuf, BookManifestFile)],
+) -> Result<(), String> {
+    let catalog_by_id: BTreeMap<&str, &CatalogBookEntry> =
+        catalog.iter().map(|c| (c.id.as_str(), c)).collect();
+    let mut seen_books: BTreeMap<&str, &BookManifestFile> = BTreeMap::new();
+
+    for (path, book) in books {
+        if path.file_name().and_then(|n| n.to_str()) == Some("book.toml") {
+            if let Some(dir_name) = path
+                .parent()
+                .and_then(|p| p.file_name())
+                .and_then(|s| s.to_str())
+            {
+                if dir_name != book.id {
+                    return Err(format!(
+                        "{}: book.id '{}' does not match parent directory '{}'",
+                        path.display(),
+                        book.id,
+                        dir_name
+                    ));
+                }
+            }
+        }
+        let cat = catalog_by_id.get(book.id.as_str()).ok_or_else(|| {
+            format!(
+                "{}: book '{}' is missing from source catalog",
+                path.display(),
+                book.id
+            )
+        })?;
+        if book.tier != cat.tier {
+            return Err(format!(
+                "book '{}': tier {:?} mismatches catalog tier {:?}",
+                book.id, book.tier, cat.tier
+            ));
+        }
+        if book.edition != cat.edition {
+            return Err(format!(
+                "book '{}': edition '{}' mismatches catalog edition '{}'",
+                book.id, book.edition, cat.edition
+            ));
+        }
+        if book.publisher != cat.publisher {
+            return Err(format!(
+                "book '{}': publisher '{}' mismatches catalog publisher '{}'",
+                book.id, book.publisher, cat.publisher
+            ));
+        }
+        if let Some(book_stage) = book.stage {
+            if book_stage != cat.stage {
+                return Err(format!(
+                    "book '{}': stage {:?} mismatches catalog stage {:?}",
+                    book.id, book_stage, cat.stage
+                ));
+            }
+        }
+        let authored = count_book_authored_entities(book);
+        if authored > 0 && cat.stage == RewriteStage::Indexed {
+            return Err(format!(
+                "book '{}': has {authored} authored entities but catalog stage is still 'indexed'",
+                book.id
+            ));
+        }
+
+        check_book_supersedes_targets(
+            &book.id,
+            "skill",
+            book.skills
+                .iter()
+                .map(|s| (s.id.as_str(), s.supersedes.as_slice())),
+            &catalog_by_id,
+        )?;
+        check_book_supersedes_targets(
+            &book.id,
+            "race",
+            book.races
+                .iter()
+                .map(|r| (r.id.as_str(), r.supersedes.as_slice())),
+            &catalog_by_id,
+        )?;
+        check_book_supersedes_targets(
+            &book.id,
+            "feat",
+            book.feats
+                .iter()
+                .map(|f| (f.id.as_str(), f.supersedes.as_slice())),
+            &catalog_by_id,
+        )?;
+        check_book_supersedes_targets(
+            &book.id,
+            "spell",
+            book.spells
+                .iter()
+                .map(|sp| (sp.id.as_str(), sp.supersedes.as_slice())),
+            &catalog_by_id,
+        )?;
+        check_book_supersedes_targets(
+            &book.id,
+            "class",
+            book.classes
+                .iter()
+                .map(|c| (c.id.as_str(), c.supersedes.as_slice())),
+            &catalog_by_id,
+        )?;
+        check_book_supersedes_targets(
+            &book.id,
+            "template",
+            book.templates
+                .iter()
+                .map(|t| (t.id.as_str(), t.supersedes.as_slice())),
+            &catalog_by_id,
+        )?;
+        check_book_supersedes_targets(
+            &book.id,
+            "equipment",
+            book.equipment
+                .iter()
+                .map(|eq| (eq.id.as_str(), eq.supersedes.as_slice())),
+            &catalog_by_id,
+        )?;
+        check_book_supersedes_targets(
+            &book.id,
+            "equipment_modifier",
+            book.equipment_modifiers
+                .iter()
+                .map(|em| (em.id.as_str(), em.supersedes.as_slice())),
+            &catalog_by_id,
+        )?;
+
+        seen_books.insert(book.id.as_str(), book);
+    }
+
+    for cat in catalog {
+        if matches!(
+            cat.stage,
+            RewriteStage::Rewritten | RewriteStage::InProgress
+        ) {
+            let book = seen_books.get(cat.id.as_str()).ok_or_else(|| {
+                format!(
+                    "catalog entry '{}' has stage {:?} but no data/books/{}/book.toml exists",
+                    cat.id, cat.stage, cat.id
+                )
+            })?;
+            if count_book_authored_entities(book) == 0 {
+                return Err(format!(
+                    "catalog entry '{}' has stage {:?} but zero authored entities",
+                    cat.id, cat.stage
+                ));
+            }
+        }
+    }
+
+    Ok(())
+}

@@ -1,0 +1,753 @@
+//! Entity-level TOML schemas for RAW rulebook definitions.
+
+use crate::native::{CastingAdvance, ClassFeatPool, FeatChoice, NativeCasting};
+use pcgen_core::build::CoverageState;
+use pcgen_core::magic::{ClassMagic, MetamagicCost, SpellProfile, SpellRule};
+use pcgen_core::{
+    AttackProgression, CompanionBonus, DamageReduction, Effect, MysteryGrade, NaturalAttack,
+    Predicate, RacePlayability, SaveProgression, TemplateKind, UtteranceLexicon,
+};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlSkill {
+    pub id: String,
+    pub name: String,
+    pub key_stat: String,
+    #[serde(default)]
+    pub trained_only: bool,
+    #[serde(default)]
+    pub armor_check: bool,
+    #[serde(default)]
+    pub type_tags: Vec<String>,
+    #[serde(default)]
+    pub page: Option<u32>,
+    #[serde(default)]
+    pub supersedes: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum TomlDamageReduction {
+    Simple(String),
+    Conditional {
+        value: String,
+        #[serde(default)]
+        condition: Option<Predicate>,
+    },
+}
+
+impl TomlDamageReduction {
+    pub(super) fn to_damage_reduction(&self) -> DamageReduction {
+        match self {
+            Self::Simple(value) => DamageReduction {
+                value: value.clone(),
+                condition: None,
+            },
+            Self::Conditional { value, condition } => DamageReduction {
+                value: value.clone(),
+                condition: condition.clone(),
+            },
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlRace {
+    pub id: String,
+    pub name: String,
+    #[serde(default = "default_medium_size")]
+    pub size: String,
+    #[serde(default = "default_speed_30")]
+    pub speed_feet: i32,
+    #[serde(default = "default_humanoid")]
+    pub creature_type: String,
+    #[serde(default)]
+    pub subtypes: Vec<String>,
+    #[serde(default)]
+    pub ability_adjustments: BTreeMap<String, i32>,
+    #[serde(default)]
+    pub favored_class: Option<String>,
+    #[serde(default)]
+    pub extra_skill_points_per_level: Option<u32>,
+    #[serde(default)]
+    pub skill_multiplier: Option<u32>,
+    #[serde(default)]
+    pub bonus_first_level_feat: bool,
+    #[serde(default)]
+    pub vision: Vec<String>,
+    #[serde(default)]
+    pub playable: Option<bool>,
+    #[serde(default)]
+    pub playability: Option<RacePlayability>,
+    #[serde(default)]
+    pub level_adjustment: Option<i32>,
+    #[serde(default)]
+    pub racial_hd: Option<u32>,
+    #[serde(default)]
+    pub racial_hit_die: Option<u32>,
+    #[serde(default)]
+    pub damage_reduction: Vec<TomlDamageReduction>,
+    #[serde(default)]
+    pub requirements: Vec<Predicate>,
+    #[serde(default)]
+    pub effects: Vec<Effect>,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub page: Option<u32>,
+    #[serde(default)]
+    pub supersedes: Vec<String>,
+}
+
+fn default_medium_size() -> String {
+    "M".to_string()
+}
+
+fn default_speed_30() -> i32 {
+    30
+}
+
+fn default_humanoid() -> String {
+    "Humanoid".to_string()
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlFeat {
+    pub id: String,
+    pub name: String,
+    #[serde(default = "default_general_feat_types")]
+    pub feat_types: Vec<String>,
+    #[serde(default)]
+    pub repeatable: bool,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub requirements: Vec<Predicate>,
+    #[serde(default)]
+    pub effects: Vec<Effect>,
+    #[serde(default)]
+    pub choice: Option<FeatChoice>,
+    #[serde(default)]
+    pub spell_rule: Option<SpellRule>,
+    #[serde(default)]
+    pub metamagic_cost: Option<MetamagicCost>,
+    #[serde(default)]
+    pub sudden_rule: Option<SpellRule>,
+    #[serde(default)]
+    pub pending: Vec<String>,
+    #[serde(default)]
+    pub page: Option<u32>,
+    #[serde(default)]
+    pub supersedes: Vec<String>,
+}
+
+fn default_general_feat_types() -> Vec<String> {
+    vec!["General".to_string()]
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlSpell {
+    pub id: String,
+    pub name: String,
+    pub school: String,
+    #[serde(default)]
+    pub subschool: Option<String>,
+    #[serde(default)]
+    pub descriptors: Vec<String>,
+    #[serde(default)]
+    pub class_levels: BTreeMap<String, u32>,
+    #[serde(default)]
+    pub domains: Vec<String>,
+    #[serde(default)]
+    pub is_psionic: bool,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub profile: SpellProfile,
+    #[serde(default)]
+    pub page: Option<u32>,
+    #[serde(default)]
+    pub supersedes: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlManeuver {
+    pub id: String,
+    pub name: String,
+    pub discipline: String,
+    pub level: u32,
+    #[serde(default)]
+    pub stance: bool,
+    pub action: String,
+    #[serde(default)]
+    pub prerequisite_count: u32,
+    #[serde(default)]
+    pub teleportation: bool,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub page: Option<u32>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TomlClassKind {
+    #[default]
+    Base,
+    Npc,
+    Prestige,
+    RacialParagon,
+    MonsterProgression,
+}
+
+impl TomlClassKind {
+    pub fn is_prestige(self) -> bool {
+        matches!(self, Self::Prestige)
+    }
+
+    pub fn type_tags(self) -> Vec<String> {
+        match self {
+            Self::Base => vec!["Base".into(), "PC".into()],
+            Self::Npc => vec!["Base".into(), "NPC".into()],
+            Self::Prestige => vec!["Prestige".into(), "PC".into()],
+            Self::RacialParagon => vec!["Base".into(), "PC".into(), "RacialParagon".into()],
+            Self::MonsterProgression => vec!["MonsterProgression".into(), "PC".into()],
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlClassFeature {
+    pub level: u32,
+    #[serde(default)]
+    pub anchor: Option<String>,
+    pub name: String,
+    pub summary: String,
+    #[serde(default = "default_recorded_state")]
+    pub data: CoverageState,
+    #[serde(default)]
+    pub qualification: CoverageState,
+    #[serde(default)]
+    pub execution: CoverageState,
+    #[serde(default)]
+    pub note: String,
+}
+
+fn default_recorded_state() -> CoverageState {
+    CoverageState::Recorded
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlBonusFeatTrack {
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
+    pub levels: Vec<u32>,
+    #[serde(default)]
+    pub allowed_types: Vec<String>,
+    #[serde(default)]
+    pub allowed_feats: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlClass {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub zh_name: Option<String>,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub kind: TomlClassKind,
+    pub hit_die: u32,
+    pub max_level: u32,
+    #[serde(default)]
+    pub psionic: bool,
+    #[serde(default)]
+    pub requires_spellbook: bool,
+    #[serde(default)]
+    pub spell_resistance: Option<String>,
+    pub attack: AttackProgression,
+    pub fortitude: SaveProgression,
+    pub reflex: SaveProgression,
+    pub will: SaveProgression,
+    pub skill_points: u32,
+    #[serde(default)]
+    pub class_skills: Vec<String>,
+    #[serde(default)]
+    pub requirements: Vec<Predicate>,
+    #[serde(default)]
+    pub effects: Vec<Effect>,
+    #[serde(default)]
+    pub feat_pools: Vec<ClassFeatPool>,
+    #[serde(default)]
+    pub bonus_feat_tracks: Vec<TomlBonusFeatTrack>,
+    #[serde(default)]
+    pub casting: Option<NativeCasting>,
+    #[serde(default)]
+    pub advancement: Vec<CastingAdvance>,
+    #[serde(default)]
+    pub magic: ClassMagic,
+    #[serde(default)]
+    pub features: Vec<TomlClassFeature>,
+    #[serde(default)]
+    pub pending: Vec<String>,
+    #[serde(default)]
+    pub page: Option<u32>,
+    #[serde(default)]
+    pub supersedes: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlVariantGrant {
+    pub level: u32,
+    pub name: String,
+    #[serde(default)]
+    pub summary: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlVariantPatch {
+    pub id: String,
+    pub name: String,
+    pub target_class: String,
+    #[serde(default = "default_acf_kind")]
+    pub kind: String,
+    #[serde(default)]
+    pub replaces: Vec<String>,
+    #[serde(default)]
+    pub grants: Vec<TomlVariantGrant>,
+    #[serde(default)]
+    pub add_class_skills: Vec<String>,
+    #[serde(default)]
+    pub override_hit_die: Option<u32>,
+    #[serde(default)]
+    pub override_attack: Option<AttackProgression>,
+    #[serde(default)]
+    pub override_skill_points: Option<u32>,
+    #[serde(default)]
+    pub spellcaster_advance: bool,
+    #[serde(default)]
+    pub effects: Vec<Effect>,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub page: Option<u32>,
+}
+
+fn default_acf_kind() -> String {
+    "acf".to_string()
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlDomain {
+    pub id: String,
+    pub name: String,
+    pub granted_power: String,
+    #[serde(default)]
+    pub spells: BTreeMap<String, String>,
+    #[serde(default)]
+    pub page: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlDeity {
+    pub id: String,
+    pub name: String,
+    pub alignment: String,
+    #[serde(default)]
+    pub domains: Vec<String>,
+    #[serde(default)]
+    pub favored_weapon: Option<String>,
+    #[serde(default)]
+    pub pantheon: Option<String>,
+    #[serde(default)]
+    pub page: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlEquipment {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub cost_gp: f64,
+    #[serde(default)]
+    pub weight_lb: f64,
+    #[serde(default)]
+    pub armor_bonus: i32,
+    #[serde(default)]
+    pub max_dex_bonus: Option<i32>,
+    #[serde(default)]
+    pub armor_check_penalty: i32,
+    #[serde(default)]
+    pub arcane_failure_percent: Option<u32>,
+    #[serde(default)]
+    pub type_tags: Vec<String>,
+    #[serde(default)]
+    pub damage: Option<String>,
+    #[serde(default)]
+    pub crit_mult: Option<String>,
+    #[serde(default)]
+    pub crit_range: Option<i32>,
+    #[serde(default)]
+    pub wield: Option<String>,
+    #[serde(default)]
+    pub base_item: Option<String>,
+    #[serde(default)]
+    pub slots: Option<i32>,
+    #[serde(default)]
+    pub slot: pcgen_core::equipment::EquipSlot,
+    #[serde(default)]
+    pub proficiency: Option<String>,
+    #[serde(default)]
+    pub material: Option<String>,
+    #[serde(default)]
+    pub composition: Option<String>,
+    #[serde(default)]
+    pub equipment_mods: Vec<String>,
+    #[serde(default)]
+    pub alternate_equipment_mods: Vec<String>,
+    #[serde(default)]
+    pub effects: Vec<Effect>,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub page: Option<u32>,
+    #[serde(default)]
+    pub supersedes: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlEquipMod {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub cost_gp: f64,
+    #[serde(default)]
+    pub weight_lb: f64,
+    #[serde(default)]
+    pub armor_bonus: i32,
+    #[serde(default)]
+    pub plus: Option<i32>,
+    #[serde(default)]
+    pub max_dex_bonus_delta: Option<i32>,
+    #[serde(default)]
+    pub armor_check_penalty_delta: Option<i32>,
+    #[serde(default)]
+    pub arcane_failure_delta: Option<i32>,
+    #[serde(default)]
+    pub type_tags: Vec<String>,
+    #[serde(default)]
+    pub item_types: Vec<String>,
+    #[serde(default)]
+    pub armor_types: Vec<String>,
+    #[serde(default)]
+    pub replaces: Vec<String>,
+    #[serde(default)]
+    pub charges: Option<String>,
+    #[serde(default)]
+    pub damage_reduction: Vec<TomlDamageReduction>,
+    #[serde(default)]
+    pub spell_resistance: Option<String>,
+    #[serde(default)]
+    pub requirements: Vec<Predicate>,
+    #[serde(default)]
+    pub effects: Vec<Effect>,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub page: Option<u32>,
+    #[serde(default)]
+    pub supersedes: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlTemplate {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub kind: TemplateKind,
+    #[serde(default)]
+    pub playable: Option<bool>,
+    #[serde(default)]
+    pub playability: Option<RacePlayability>,
+    #[serde(default)]
+    pub level_adjustment: Option<i32>,
+    #[serde(default)]
+    pub cr_adjustment: Option<i32>,
+    #[serde(default)]
+    pub ability_adjustments: BTreeMap<String, i32>,
+    #[serde(default)]
+    pub stat_minimums: BTreeMap<String, i32>,
+    #[serde(default)]
+    pub hit_die_override: Option<String>,
+    #[serde(default)]
+    pub racial_hd: Option<u32>,
+    #[serde(default)]
+    pub type_override: Option<String>,
+    #[serde(default)]
+    pub subtypes: Vec<String>,
+    #[serde(default)]
+    pub vision: Vec<String>,
+    #[serde(default)]
+    pub damage_reduction: Vec<TomlDamageReduction>,
+    #[serde(default)]
+    pub spell_resistance: Option<String>,
+    #[serde(default)]
+    pub natural_attacks: Vec<NaturalAttack>,
+    #[serde(default)]
+    pub add_levels: BTreeMap<String, u32>,
+    #[serde(default)]
+    pub type_tags: Vec<String>,
+    #[serde(default)]
+    pub requirements: Vec<Predicate>,
+    #[serde(default)]
+    pub effects: Vec<Effect>,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub page: Option<u32>,
+    #[serde(default)]
+    pub supersedes: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlCompanionMod {
+    pub id: String,
+    pub companion_type: String,
+    #[serde(default)]
+    pub master_variable: String,
+    #[serde(default)]
+    pub master_level: u32,
+    #[serde(default)]
+    pub hit_dice_bonus: i32,
+    #[serde(default)]
+    pub spell_resistance: Option<String>,
+    #[serde(default)]
+    pub abilities: Vec<String>,
+    #[serde(default)]
+    pub races: Vec<String>,
+    #[serde(default)]
+    pub vision: Vec<String>,
+    #[serde(default)]
+    pub damage_reduction: Vec<TomlDamageReduction>,
+    #[serde(default)]
+    pub natural_attacks: Vec<NaturalAttack>,
+    #[serde(default)]
+    pub bonuses: Vec<CompanionBonus>,
+    #[serde(default)]
+    pub page: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlSpellListExtension {
+    pub spell: String,
+    #[serde(default)]
+    pub source_book: Option<String>,
+    #[serde(default)]
+    pub class_levels: BTreeMap<String, u32>,
+    #[serde(default)]
+    pub domains: Vec<String>,
+    #[serde(default)]
+    pub page: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlPower {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub discipline: String,
+    #[serde(default)]
+    pub subdiscipline: Option<String>,
+    #[serde(default)]
+    pub descriptors: Vec<String>,
+    #[serde(default)]
+    pub classes: BTreeMap<String, u32>,
+    #[serde(default)]
+    pub display: String,
+    #[serde(default)]
+    pub manifesting_time: String,
+    #[serde(default)]
+    pub range: String,
+    #[serde(default)]
+    pub target_or_area: String,
+    #[serde(default)]
+    pub duration: String,
+    #[serde(default)]
+    pub saving_throw: Option<String>,
+    #[serde(default)]
+    pub power_resistance: bool,
+    #[serde(default)]
+    pub power_points: u32,
+    #[serde(default)]
+    pub augment: Option<String>,
+    #[serde(default)]
+    pub xp_cost: Option<String>,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub page: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlSoulmeld {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub classes: Vec<String>,
+    #[serde(default)]
+    pub descriptors: Vec<String>,
+    #[serde(default)]
+    pub chakras: Vec<String>,
+    #[serde(default)]
+    pub alignment_restrictions: Vec<String>,
+    #[serde(default)]
+    pub saving_throw: Option<String>,
+    #[serde(default)]
+    pub spell_resistance: bool,
+    #[serde(default)]
+    pub essentia_capacity_note: Option<String>,
+    #[serde(default)]
+    pub essentia_effect: String,
+    #[serde(default)]
+    pub chakra_effects: BTreeMap<String, String>,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub page: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlInvocation {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub classes: Vec<String>,
+    pub grade: pcgen_core::warlock::InvocationGrade,
+    #[serde(default)]
+    pub equivalent_level: u32,
+    #[serde(default)]
+    pub blast_shape: Option<pcgen_core::warlock::BlastShape>,
+    #[serde(default)]
+    pub blast_essence: Option<pcgen_core::warlock::BlastEssence>,
+    #[serde(default)]
+    pub breath_effect: bool,
+    #[serde(default)]
+    pub duration: String,
+    #[serde(default)]
+    pub saving_throw: Option<String>,
+    #[serde(default)]
+    pub spell_resistance: bool,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub page: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlVestige {
+    pub id: String,
+    pub name: String,
+    pub level: u32,
+    pub binding_dc: u32,
+    #[serde(default)]
+    pub special_requirement: Option<String>,
+    #[serde(default)]
+    pub sign: String,
+    #[serde(default)]
+    pub influence: String,
+    #[serde(default)]
+    pub granted_abilities: Vec<String>,
+    #[serde(default)]
+    pub alignment_note: Option<String>,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub page: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlMystery {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub path: String,
+    #[serde(default)]
+    pub grade: MysteryGrade,
+    pub level: u32,
+    #[serde(default)]
+    pub school: String,
+    #[serde(default)]
+    pub subschool: Option<String>,
+    #[serde(default)]
+    pub descriptors: Vec<String>,
+    #[serde(default)]
+    pub classes: Vec<String>,
+    #[serde(default)]
+    pub casting_time: Option<String>,
+    #[serde(default)]
+    pub range: Option<String>,
+    #[serde(default)]
+    pub duration: Option<String>,
+    #[serde(default)]
+    pub saving_throw: Option<String>,
+    #[serde(default)]
+    pub spell_resistance: Option<bool>,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub page: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlUtterance {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub lexicon: UtteranceLexicon,
+    pub level: u32,
+    #[serde(default)]
+    pub classes: Vec<String>,
+    #[serde(default)]
+    pub range: Option<String>,
+    #[serde(default)]
+    pub duration: Option<String>,
+    #[serde(default)]
+    pub saving_throw: Option<String>,
+    #[serde(default)]
+    pub spell_resistance: bool,
+    #[serde(default)]
+    pub normal_effect: String,
+    #[serde(default)]
+    pub reversed_effect: Option<String>,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub page: Option<u32>,
+}
