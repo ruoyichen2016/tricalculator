@@ -30,13 +30,13 @@
 - **合并与分域集成测试二进制**（减少测试链接开销，完整保留所有用例）：
   - `pcgen-ir`：11 个降低/补丁/谓词测试模块合并为 `crates/pcgen-ir/tests/ir_lowering/`（`--test ir_lowering`）；
   - `pcgen-engine`：29 个合成/规则级测试模块合并为 `crates/pcgen-engine/tests/engine_rules/`（`--test engine_rules`），25 个 `PRE*` 谓词模块归于 `crates/pcgen-engine/tests/predicates.rs`（`--test predicates`），`crates/pcgen-engine/tests/class_registry/` 按 8 个领域子模块 + `main.rs` 组织（`--test class_registry`，共享 `pcgen_test_support::official_engine()`）；
-  - 主要独立回归目标保持原名不变：`bonus_feat_tables`、`build_history`、`martial_case`、`incarnum_case`、`joker_case`、`minmax_verification`、`engine_pack_immutability`、`m0_subsystems`、`native_database`。
+  - 主要独立回归目标保持原名不变：`bonus_feat_tables`、`build_history`、`engine_error`、`martial_case`、`incarnum_case`、`joker_case`、`minmax_verification`、`engine_pack_immutability`、`m0_subsystems`、`native_database`。
 
 ## 2. 数据依赖用例如何标记
 
 项目默认规则集为仓内自包含的模块化 RAW TOML 规则库（`data/books/` +
 `data/profiles/wotc_official.toml`，快照缓存魔数 `GLADPK02`），原 `data/rules/*.rules.json` 已退役。
-`pcgen-core` 的确定性指纹套件（`fingerprint_stability`，验证零 `{:?}` 结构化编码与 `BonusFeatTrack` 敏感性）、`pcgen-cli` 的规则源与校验套件（`cli_validation`）、`pcgen-web` 全量测试（含 `async_and_curated_security`）、78 个 MinMax 构筑及其结构化断言（`data/cases/minmax-builds.json` + `data/cases/minmax-expectations.json`，由 `minmax_verification` 覆盖）、三大极端案例（`data/cases/`）、`bonus_feat_tables`、`engine_pack_immutability` 与 `class_registry`
+`pcgen-core` 的确定性指纹套件（`fingerprint_stability`，验证零 `{:?}` 结构化编码与 `BonusFeatTrack` 敏感性）、`pcgen-cli` 的规则源与校验套件（`cli_validation`）、`pcgen-web` 全量测试（含 `async_and_curated_security`）、78 个 MinMax 构筑及其结构化断言（`data/cases/minmax-builds.json` + `data/cases/minmax-expectations.json`，由 `minmax_verification` 覆盖）、三大极端案例（`data/cases/`）、`bonus_feat_tables`、`engine_error`、`engine_pack_immutability` 与 `class_registry`
 均不再依赖 `../raw/pcgen-master`。
 
 仅少量面向旧版 PCGen `.pcc`/`.lst` 数据包的兼容/等价测试仍依赖外部
@@ -96,7 +96,7 @@ cargo 调用，本地默认 `--offline`，在 `CI` 环境变量存在时联网�
 cargo test -p pcgen-core --test fingerprint_stability
 cargo test -p pcgen-ir --test ir_lowering
 cargo test -p pcgen-engine --test bonus_feat_tables --test build_history \
-  --test martial_case --test incarnum_case --test joker_case \
+  --test engine_error --test martial_case --test incarnum_case --test joker_case \
   --test minmax_verification --test engine_pack_immutability
 cargo test -p pcgen-engine --test engine_rules --test predicates
 cargo test -p pcgen-engine --test class_registry spell_saves   # 豁免路径一致性

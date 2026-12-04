@@ -33,9 +33,9 @@ PCGen-Rust 是围绕统一 Rule IR、`CharacterDraft` / `CharacterSnapshot`
 |---|---|
 | `pcgen-core` | ID、精确有理数、Rule IR、确定性结构化 `rules/v2` 指纹、Advancement、Gestalt、图算法、`EntityCategory`/`ChoiceKind` |
 | `pcgen-formula` | 公式解析与求值 |
-| `pcgen-ir` | 源规则编译：RawRecord、PatchOperation、typed lowering 与公式方言转换 |
-| `pcgen-import` | RAW TOML 书籍/Profile 与 PCGen `.pcc`/`.lst`/`.pcg` 编译，版本化 `.gladpack` 快照缓存（`GLADPK02`） |
-| `pcgen-engine` | `CharacterDraft → Engine(Arc<CompiledRulePack>) → CharacterSnapshot`（领域输入来自 `pcgen-core`，数据驱动奖励专长表与 `OnceLock` 资产缓存） |
+| `pcgen-ir` | 源规则编译：RawRecord、PatchOperation、模块化 `rulepack/`（含按谓词家族拆分的 `rulepack/predicate/`）与公式方言转换 |
+| `pcgen-import` | RAW TOML 书籍/Profile 与 PCGen `.pcc`/`.lst`/`.pcg` 编译（模块化 `books/` 编译器与共享 `SupersessionIndex` 覆盖索引），版本化 `.gladpack` 快照缓存（`GLADPK02`） |
+| `pcgen-engine` | `CharacterDraft → Engine(Arc<CompiledRulePack>) → CharacterSnapshot`（模块化 `engine/` 分阶段求值管道、`EngineError`/`EngineResult` 穷尽映射 `DecisionStatus`、数据驱动奖励专长表与 `OnceLock` 资产缓存） |
 | `pcgen-builder` | 原生存档 envelope、角色仓库、建卡/升级应用服务（`create_draft_with_engine` 零整包克隆） |
 | `pcgen-output` | Snapshot text/json 渲染 |
 | `pcgen-cli` | `pcgen` 命令行（按 `args`/`rules`/`helpers`/`commands/` 分模块；求值与建卡默认使用仓内 RAW TOML `data/profiles/wotc_official.toml`，`--demo` 仅显式启用） |
