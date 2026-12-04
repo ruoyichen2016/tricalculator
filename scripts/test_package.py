@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dry-run smoke for data-pack and release tooling."""
+"""Dry-run smoke for self-contained RAW TOML release and legacy data-pack tooling."""
 
 from __future__ import annotations
 
@@ -50,18 +50,34 @@ def check_licensing() -> None:
             raise SystemExit(f"pack {pack} does not reference {ogl}")
 
 
+def check_launchers() -> None:
+    for name in ("run-web.sh", "run-web.bat"):
+        path = ROOT / "scripts" / name
+        if not path.exists():
+            raise SystemExit(f"missing launcher: {name}")
+        text = path.read_text(encoding="utf-8")
+        if "wotc_official.toml" not in text:
+            raise SystemExit(f"launcher {name} does not reference self-contained wotc_official.toml")
+
+
 def main() -> int:
     check_licensing()
-    for name in ("run-web.sh", "run-web.bat"):
-        if not (ROOT / "scripts" / name).exists():
-            raise SystemExit(f"missing launcher: {name}")
+    check_launchers()
+
+    # Self-contained RAW TOML release dry-run works with zero external PCGen data.
+    run(
+        str(ROOT / "scripts" / "package_release.py"),
+        "--skip-build",
+        "--dry-run",
+    )
+
     if not DATA_ROOT.is_dir():
         if os.environ.get("PCGEN_REQUIRE_DATA"):
             raise SystemExit(f"PCGEN_REQUIRE_DATA is set but {DATA_ROOT} does not exist")
-        # The pack dry-runs read the PCGen snapshot; CI without data checks
-        # licensing and launchers only (the full-data job runs the rest).
-        print(f"skipping pack dry-runs: no PCGen data at {DATA_ROOT}")
-        print("package tooling dry-run OK (licensing/launchers only)")
+        # Legacy PCGen pack dry-runs read ../raw/pcgen-master; CI without data
+        # checks licensing, launchers, and the self-contained RAW TOML release.
+        print(f"skipping legacy pack dry-runs: no PCGen data at {DATA_ROOT}")
+        print("package tooling dry-run OK (RAW TOML release + licensing/launchers)")
         return 0
     for pack in ("rsrd35", "srd30"):
         run(
@@ -76,6 +92,7 @@ def main() -> int:
         str(ROOT / "scripts" / "package_release.py"),
         "--packs",
         "rsrd35",
+        "--skip-build",
         "--dry-run",
     )
     print("package tooling dry-run OK")

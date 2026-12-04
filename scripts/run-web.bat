@@ -2,7 +2,12 @@
 setlocal EnableExtensions
 
 set "DIR=%~dp0"
-set "ROOT=%DIR%.."
+if "%DIR:~-1%"=="\" set "DIR_NOSLASH=%DIR:~0,-1%"
+for %%I in ("%DIR%..") do set "ROOT=%%~fI"
+set "APP_ROOT=%ROOT%"
+if exist "%DIR%pcgen-web.exe" set "APP_ROOT=%DIR_NOSLASH%"
+if exist "%DIR%release.json" set "APP_ROOT=%DIR_NOSLASH%"
+
 set "BIN="
 set "DATA="
 set "CHARACTERS="
@@ -13,6 +18,8 @@ if not "%PCGEN_WEB_BIN%"=="" (
 ) else (
     if exist "%DIR%pcgen-web.exe" (
         set "BIN=%DIR%pcgen-web.exe"
+    ) else if exist "%ROOT%\dist\bin\pcgen-web.exe" (
+        set "BIN=%ROOT%\dist\bin\pcgen-web.exe"
     ) else if exist "%ROOT%\target\release\pcgen-web.exe" (
         set "BIN=%ROOT%\target\release\pcgen-web.exe"
     )
@@ -39,11 +46,15 @@ if not exist "%BIN%" (
     exit /b 1
 )
 
-rem ---- locate data pack (or self-contained RAW TOML workspace) ----
+rem ---- locate self-contained RAW TOML rules (or legacy data pack) ----
 if not "%PCGEN_DATA_ROOT%"=="" (
     set "DATA=%PCGEN_DATA_ROOT%"
 ) else (
-    if exist "%DIR%data\packs\custom\curated\bahamut-all-35e3e" (
+    if exist "%DIR%data\profiles\wotc_official.toml" (
+        set "DATA=%DIR_NOSLASH%"
+    ) else if exist "%APP_ROOT%\data\profiles\wotc_official.toml" (
+        set "DATA=%APP_ROOT%"
+    ) else if exist "%DIR%data\packs\custom\curated\bahamut-all-35e3e" (
         set "DATA=%DIR%data\packs\custom\curated\bahamut-all-35e3e"
     ) else if exist "%ROOT%\data\packs\custom\curated\bahamut-all-35e3e" (
         set "DATA=%ROOT%\data\packs\custom\curated\bahamut-all-35e3e"
@@ -53,19 +64,15 @@ if not "%PCGEN_DATA_ROOT%"=="" (
         set "DATA=%ROOT%\data\packs\rsrd35"
     ) else if exist "%ROOT%\..\raw\pcgen-master" (
         set "DATA=%ROOT%\..\raw\pcgen-master"
-    ) else if exist "%DIR%data\profiles\wotc_official.toml" (
-        set "DATA=%DIR%"
-    ) else if exist "%ROOT%\data\profiles\wotc_official.toml" (
-        set "DATA=%ROOT%"
     ) else (
-        set "DATA=%ROOT%"
+        set "DATA=%APP_ROOT%"
     )
 )
 
 if not exist "%DATA%" (
-    echo [ERROR] data pack not found: %DATA%
+    echo [ERROR] rule data not found: %DATA%
     echo.
-    echo Run scripts\package_datapack.py or set PCGEN_DATA_ROOT.
+    echo Ensure data\profiles\wotc_official.toml exists or set PCGEN_DATA_ROOT.
     echo.
     pause
     exit /b 1
@@ -75,19 +82,20 @@ rem ---- locate/create characters dir ----
 if not "%PCGEN_CHARACTERS_ROOT%"=="" (
     set "CHARACTERS=%PCGEN_CHARACTERS_ROOT%"
 ) else (
-    set "CHARACTERS=%ROOT%\characters"
+    set "CHARACTERS=%APP_ROOT%\characters"
 )
 if not exist "%CHARACTERS%" mkdir "%CHARACTERS%"
 
-echo data root:  %DATA%
-echo characters: %CHARACTERS%
-echo starting:   %BIN%
+echo data root:   %DATA%
+echo cohort root: %APP_ROOT%
+echo characters:  %CHARACTERS%
+echo starting:    %BIN%
 echo.
 echo Opening browser at http://127.0.0.1:8787 after 2 seconds...
 start "" /b cmd /c "timeout /t 2 /nobreak >nul & start http://127.0.0.1:8787"
 
 echo Starting PCGen-Rust Web server. Keep this window open; close it to stop.
-"%BIN%" --data-root "%DATA%" --cohort-root "%ROOT%" --characters-root "%CHARACTERS%"
+"%BIN%" --data-root "%DATA%" --cohort-root "%APP_ROOT%" --characters-root "%CHARACTERS%" %*
 
 echo.
 echo Server stopped.

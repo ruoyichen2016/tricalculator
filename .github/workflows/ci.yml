@@ -56,6 +56,9 @@ jobs:
       - name: Mini import smoke
         run: ./target/debug/pcgen import-report tests/fixtures/campaign-mini/mini.pcc
 
+      - name: Validate RAW TOML books and profiles
+        run: cargo run -q -p pcgen-import --bin pcgen-validate
+
       - name: Package tooling dry-run
         run: python3 scripts/test_package.py
 
