@@ -242,23 +242,25 @@ pub mod dragon_aura {
 }
 
 pub mod dragon_vitality {
-    use crate::CharacterDraft;
+    use crate::{CharacterDraft, EngineError, EngineResult};
 
-    pub fn flight_from_features(
+    pub fn flight_from_features_checked(
         d: &CharacterDraft,
         features: &[crate::play_queries::class_features::ResolvedClassFeature],
-    ) -> Result<pcgen_core::movement::DraconicFlight, String> {
+    ) -> EngineResult<pcgen_core::movement::DraconicFlight> {
         use pcgen_core::movement::{DraconicFlight, LoadCategory};
         let wings = features
             .iter()
             .find(|feature| feature.class_id == "Dragon Shaman" && feature.name == "Draconic Wings")
-            .ok_or("Acquire Draconic Wings first")?;
+            .ok_or_else(|| EngineError::rule_failure("Acquire Draconic Wings first"))?;
         let load = d
             .class_play
             .combat
             .land_movement
             .as_ref()
-            .ok_or("Record carried load before deriving winged flight")?
+            .ok_or_else(|| {
+                EngineError::missing_evidence("Record carried load before deriving winged flight")
+            })?
             .load;
         let blocked = matches!(load, LoadCategory::Heavy | LoadCategory::Overloaded);
         let speed = if blocked {
@@ -272,14 +274,21 @@ pub mod dragon_vitality {
                     } else {
                         "speed_feet"
                     })
-                    .ok_or("Draconic wing speed unavailable")?,
+                    .ok_or_else(|| EngineError::rule_data("Draconic wing speed unavailable"))?,
             )
-            .map_err(|_| "Invalid draconic wing speed")?
+            .map_err(|_| EngineError::invalid_input("Invalid draconic wing speed"))?
         };
         Ok(DraconicFlight {
             speed_feet: speed,
             good_maneuverability: true,
             heavy_load_prevents_flight: blocked,
         })
+    }
+
+    pub fn flight_from_features(
+        d: &CharacterDraft,
+        features: &[crate::play_queries::class_features::ResolvedClassFeature],
+    ) -> Result<pcgen_core::movement::DraconicFlight, String> {
+        flight_from_features_checked(d, features).map_err(Into::into)
     }
 }

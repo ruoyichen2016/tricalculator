@@ -51,7 +51,7 @@ pub fn class_magic<'a>(pack: &'a CompiledRulePack, id: &str) -> Option<&'a Class
 }
 
 /// Native school choices are canonical restrictions, independent of Java tags.
-pub(crate) fn native_prohibited_schools_checked(
+pub fn native_prohibited_schools(
     pack: &CompiledRulePack,
     draft: &CharacterDraft,
 ) -> EngineResult<Vec<String>> {
@@ -86,14 +86,6 @@ pub(crate) fn native_prohibited_schools_checked(
         }
     }
     Ok(result)
-}
-
-/// Legacy `String`-error bridge for callers pushing directly into `Vec<String>` diagnostics.
-pub fn native_prohibited_schools(
-    pack: &CompiledRulePack,
-    draft: &CharacterDraft,
-) -> Result<Vec<String>, String> {
-    native_prohibited_schools_checked(pack, draft).map_err(Into::into)
 }
 
 pub fn serde_rule_name(rule: SpellRule) -> &'static str {

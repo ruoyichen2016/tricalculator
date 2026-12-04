@@ -1,5 +1,6 @@
 //! Runtime state types and key-normalization helpers for effect evaluation.
 
+use crate::snapshot::SnapshotDomain;
 use pcgen_core::progression::SaveKind;
 use pcgen_core::{CastingType, SpellPowerType};
 use pcgen_formula::{Value as FormulaValue, VariableResolver};
@@ -64,6 +65,8 @@ pub struct EffectState {
     pub choice_bindings: BTreeMap<String, Vec<String>>,
     pub unresolved_choices: Vec<String>,
     pub diagnostics: Vec<String>,
+    /// Diagnostics attributed to their originating [`SnapshotDomain`].
+    pub domain_diagnostics: BTreeMap<SnapshotDomain, Vec<String>>,
     pub applied_effects: usize,
     pub structural_effects_skipped: usize,
     /// Base creature size (from the draft's race), used by size predicates.
@@ -225,6 +228,40 @@ pub struct EffectState {
     pub domains: BTreeSet<String>,
     /// Total Hit Dice for `PREHD`.
     pub hit_dice: u32,
+}
+
+impl EffectState {
+    pub(crate) fn push_diagnostic(&mut self, domain: SnapshotDomain, message: impl Into<String>) {
+        let message = message.into();
+        if !self.diagnostics.contains(&message) {
+            self.diagnostics.push(message.clone());
+        }
+        let bucket = self.domain_diagnostics.entry(domain).or_default();
+        if !bucket.contains(&message) {
+            bucket.push(message);
+        }
+    }
+
+    pub(crate) fn extend_diagnostics(
+        &mut self,
+        domain: SnapshotDomain,
+        messages: impl IntoIterator<Item = String>,
+    ) {
+        for message in messages {
+            self.push_diagnostic(domain, message);
+        }
+    }
+
+    pub(crate) fn report_formula<T>(
+        &mut self,
+        domain: SnapshotDomain,
+        result: Result<T, pcgen_formula::FormulaError>,
+    ) -> Option<T> {
+        let mut local = Vec::new();
+        let output = crate::derived::report(result, &mut local);
+        self.extend_diagnostics(domain, local);
+        output
+    }
 }
 
 impl VariableResolver for EffectState {

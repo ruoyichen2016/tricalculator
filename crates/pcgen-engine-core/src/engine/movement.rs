@@ -97,11 +97,11 @@ impl Engine {
             && crate::play_queries::dragon_aura::compatible_totem(&self.pack, draft)
             && draft.class_play.combat.land_movement.is_some()
         {
-            match crate::play_queries::class_features::resolve_feature_values(
+            match crate::play_queries::class_features::resolve_feature_values_checked(
                 &self.pack, draft, stats,
             )
             .and_then(|features| {
-                crate::play_queries::dragon_vitality::flight_from_features(draft, &features)
+                crate::play_queries::dragon_vitality::flight_from_features_checked(draft, &features)
             }) {
                 Ok(flight) if flight.speed_feet > 0 => {
                     let speed = movement.entry("fly".into()).or_insert(0);
@@ -120,7 +120,7 @@ impl Engine {
                     *speed = (*speed).max(flight.speed_feet);
                 }
                 Ok(_) => {}
-                Err(error) => diagnostics.push(error),
+                Err(error) => diagnostics.push(error.to_string()),
             }
         }
         if crate::play_queries::warlock_skill_invocations::active(draft, "Fell Flight") {

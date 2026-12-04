@@ -78,16 +78,16 @@ pub(super) fn build_initial_effect_state(
         derive_proficiencies_and_languages(pack, pack_index, draft, &initial);
     let domains = derive_domains(draft);
 
-    let mut diagnostics = Vec::new();
-    if let Some(error) = favored_soul_error {
-        diagnostics.push(error);
-    }
+    let mut stat_diagnostics = Vec::new();
     let mut unresolved_variables = BTreeSet::new();
-    let ability_modifiers =
-        derive_ability_modifiers(pack, draft, &mut diagnostics, &mut unresolved_variables);
+    let ability_modifiers = derive_ability_modifiers(
+        pack,
+        draft,
+        &mut stat_diagnostics,
+        &mut unresolved_variables,
+    );
 
     let mut state = EffectState {
-        diagnostics,
         unresolved_variables,
         size: race_traits.size,
         legs: race_traits.legs,
@@ -133,13 +133,21 @@ pub(super) fn build_initial_effect_state(
         hit_dice: compute_hit_dice(pack, draft),
         ..EffectState::default()
     };
-    state.diagnostics.extend(spellcasting.casting_errors);
+    if let Some(error) = favored_soul_error {
+        state.push_diagnostic(crate::snapshot::SnapshotDomain::Spellcasting, error);
+    }
+    state.extend_diagnostics(crate::snapshot::SnapshotDomain::CoreStats, stat_diagnostics);
+    state.extend_diagnostics(
+        crate::snapshot::SnapshotDomain::Spellcasting,
+        spellcasting.casting_errors,
+    );
 
     seed_active_abilities_and_flaws(pack, pack_index, draft, &mut state);
     seed_runtime_variables(pack, draft, &mut state);
-    state
-        .diagnostics
-        .extend(crate::bab::bab_cycle_diagnostics(pack, &initial));
+    state.extend_diagnostics(
+        crate::snapshot::SnapshotDomain::Combat,
+        crate::bab::bab_cycle_diagnostics(pack, &initial),
+    );
     crate::native_overrides::seed_skill_focus_bindings(pack, draft, &mut state.choice_bindings);
     (initial, state)
 }
@@ -577,7 +585,49 @@ fn derive_equipment_traits(pack: &CompiledRulePack, draft: &CharacterDraft) -> E
         );
         for (id, definition) in &pack.equipment {
             if normalized(id) == lookup || normalized(&definition.name) == lookup {
-                item_types.insert(normalized(item), definition.type_tags.clone());
+                let mut tags = definition.type_tags.clone();
+                let draft_mods = draft
+                    .equipment_modifiers
+                    .get(&item.to_ascii_lowercase())
+                    .map(Vec::as_slice)
+                    .unwrap_or(&[]);
+                for modifier in definition.equipment_mods.iter().chain(draft_mods.iter()) {
+                    let upper = modifier.to_ascii_uppercase();
+                    if upper.strip_prefix("PLUS").is_some_and(|rest| {
+                        rest.strip_suffix(['A', 'S', 'W'])
+                            .is_some_and(|digits| digits.parse::<i32>().is_ok())
+                    }) {
+                        for extra in ["Masterwork", "Enhancement", "Magic"] {
+                            if !tags.iter().any(|t| t.eq_ignore_ascii_case(extra)) {
+                                tags.push(extra.to_string());
+                            }
+                        }
+                    } else if let Some(mod_def) =
+                        pack.equipment_modifiers.get(modifier).or_else(|| {
+                            pack.equipment_modifiers
+                                .iter()
+                                .find(|(k, m)| {
+                                    k.eq_ignore_ascii_case(modifier)
+                                        || m.name.eq_ignore_ascii_case(modifier)
+                                })
+                                .map(|(_, m)| m)
+                        })
+                    {
+                        let is_enhancement_mod = mod_def
+                            .type_tags
+                            .iter()
+                            .any(|tag| tag.eq_ignore_ascii_case("Enhancement"));
+                        for extra in &mod_def.item_types {
+                            if extra.eq_ignore_ascii_case("Enhancement") && !is_enhancement_mod {
+                                continue;
+                            }
+                            if !tags.iter().any(|t| t.eq_ignore_ascii_case(extra)) {
+                                tags.push(extra.clone());
+                            }
+                        }
+                    }
+                }
+                item_types.insert(normalized(item), tags);
                 if let Some(wield) = &definition.wield {
                     item_wields.insert(normalized(item), normalized(wield));
                 }
@@ -666,7 +716,7 @@ fn derive_proficiencies_and_languages(
             })
         });
     let favored_soul_error = if has_fs_deity {
-        favored_soul_weapon.err()
+        favored_soul_weapon.err().map(|error| error.to_string())
     } else {
         None
     };
@@ -805,9 +855,10 @@ fn seed_active_abilities_and_flaws(
             .count()
     };
     if flaws_count > 2 {
-        state
-            .diagnostics
-            .push("At most two creation flaws are permitted".into());
+        state.push_diagnostic(
+            crate::snapshot::SnapshotDomain::General,
+            "At most two creation flaws are permitted",
+        );
     }
 }
 

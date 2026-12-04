@@ -4,10 +4,11 @@ use super::super::equipment_and_skills::equipment_totals;
 use super::super::stats::{effective_class_levels, size_modifier_from_rank};
 use super::super::validation::collect_divine_tracks;
 use super::super::Engine;
+use crate::derived::DiagnosticSink;
 use crate::draft::{CharacterDraft, ClassLevelSummary};
 use crate::effects::{apply_effects_with_index, EffectState, TypedBonus};
 use crate::progression::ProgressSource;
-use crate::snapshot::SpellEffectApplication;
+use crate::snapshot::{DomainValidity, SnapshotDomain, SpellEffectApplication};
 use pcgen_core::domain::EquipmentDefinition;
 use pcgen_core::{
     evaluate_faith, plan_gestalt, DomainSpell, FaithDecision, FaithPolicy, GestaltPlan,
@@ -54,23 +55,26 @@ impl Engine {
     pub(super) fn prepare_effect_state(
         &self,
         draft: &CharacterDraft,
-        diagnostics: &mut Vec<String>,
+        diagnostics: &mut DiagnosticSink,
     ) -> PreparedEvaluation {
         let pack_index = self.effect_index();
-        diagnostics.extend(crate::play_queries::class_features::validate_class_choices(
-            &self.pack, pack_index, draft,
-        ));
+        diagnostics.extend(
+            SnapshotDomain::General,
+            crate::play_queries::class_features::validate_class_choices(
+                &self.pack, pack_index, draft,
+            ),
+        );
         let effect_state = apply_effects_with_index(&self.pack, draft, pack_index);
-        diagnostics.extend(effect_state.diagnostics.clone());
+        diagnostics.merge_effect_state(&effect_state);
         if let Err(error) = crate::play_queries::class_features::validate_replacements(
             &self.pack, pack_index, draft,
         ) {
-            diagnostics.push(error);
+            diagnostics.push(SnapshotDomain::General, error.to_string());
         }
         if let Err(error) = crate::play_queries::class_features::validate_sudden_feats(
             &self.pack, pack_index, draft,
         ) {
-            diagnostics.push(error);
+            diagnostics.push(SnapshotDomain::General, error.to_string());
         }
         for class in effective_class_levels(&self.pack, draft) {
             if let Err(error) = crate::play_queries::class_features::learned_spells(
@@ -79,7 +83,7 @@ impl Engine {
                 draft,
                 &class.class_id,
             ) {
-                diagnostics.push(error);
+                diagnostics.push(SnapshotDomain::Spellcasting, error.to_string());
             }
         }
         let class_levels = effective_class_levels(&self.pack, draft);
@@ -96,7 +100,7 @@ impl Engine {
         draft: &CharacterDraft,
         effect_state: &EffectState,
         class_levels: &[ClassLevelSummary],
-        diagnostics: &mut Vec<String>,
+        diagnostics: &mut DiagnosticSink,
     ) -> CoreStatsContext {
         let mut stats = crate::play_queries::feature_resolution::encounter_base_stats(draft);
         if let Some(race) = self.race(&draft.race_id) {
@@ -140,7 +144,9 @@ impl Engine {
         } else {
             class_levels.iter().map(|entry| entry.level).sum()
         };
-        let mut stat_mods = self.ability_modifiers(&stats, diagnostics);
+        let mut stat_mods = diagnostics.record_for(SnapshotDomain::CoreStats, |diags| {
+            self.ability_modifiers(&stats, diags)
+        });
         if draft.class_play.divine.necromancy.lich {
             stat_mods.insert("CON".into(), 0);
         }
@@ -164,7 +170,7 @@ impl Engine {
         &self,
         draft: &CharacterDraft,
         con_mod: i32,
-        diagnostics: &mut Vec<String>,
+        diagnostics: &mut DiagnosticSink,
     ) -> i32 {
         if !crate::play_queries::druid_actions::replaces_physical(draft, "CON") {
             return con_mod;
@@ -172,13 +178,15 @@ impl Engine {
         let mut natural = draft.clone();
         natural.class_play.divine.wild_shape = None;
         let original = self.evaluate(&natural);
-        if !original.is_available() {
-            diagnostics.extend(
-                original
-                    .diagnostics
-                    .iter()
-                    .map(|message| format!("Wild Shape natural-form HP: {message}")),
-            );
+        if let DomainValidity::Unavailable { reasons } =
+            original.domain_validity(SnapshotDomain::CoreStats)
+        {
+            for message in reasons {
+                diagnostics.push(
+                    SnapshotDomain::Combat,
+                    format!("Wild Shape natural-form HP: {message}"),
+                );
+            }
         }
         let score = original.stats.get("CON").copied().unwrap_or(10);
         if draft.class_play.divine.necromancy.lich {
@@ -197,9 +205,12 @@ impl Engine {
         &self,
         draft: &CharacterDraft,
         dex_mod: i32,
-        diagnostics: &mut Vec<String>,
+        diagnostics: &mut DiagnosticSink,
     ) -> EquipmentDefenseContext {
-        let equipment = self.resolve_equipment(draft, diagnostics);
+        let equipment = diagnostics
+            .record_for_many(&[SnapshotDomain::Combat, SnapshotDomain::Skills], |diags| {
+                self.resolve_equipment(draft, diags)
+            });
         let (armor_bonus, shield_bonus, max_dex, armor_check_penalty) =
             equipment_totals(&equipment);
         let spirit_form = crate::play_queries::spirit_form::active(&draft.class_play);
@@ -247,7 +258,7 @@ impl Engine {
         effect_state: &EffectState,
         stat_mods: &BTreeMap<String, i32>,
         total_level: u32,
-        diagnostics: &mut Vec<String>,
+        diagnostics: &mut DiagnosticSink,
     ) -> Option<GestaltPlan> {
         if !draft.is_gestalt() {
             return None;
@@ -281,7 +292,16 @@ impl Engine {
             stat_mods.get("INT").copied().unwrap_or(0),
             &GestaltPolicy::default(),
         );
-        diagnostics.extend(source.diagnostics.into_inner());
+        for message in source.diagnostics.into_inner() {
+            diagnostics.push_many(
+                &[
+                    SnapshotDomain::Combat,
+                    SnapshotDomain::Skills,
+                    SnapshotDomain::General,
+                ],
+                message,
+            );
+        }
         Some(plan)
     }
 
@@ -293,16 +313,16 @@ impl Engine {
         effect_state: &EffectState,
         class_levels: &[ClassLevelSummary],
         stats: &mut BTreeMap<String, i32>,
-        diagnostics: &mut Vec<String>,
+        diagnostics: &mut DiagnosticSink,
     ) -> FaithAndSpellsContext {
         let divine_tracks = collect_divine_tracks(draft);
         let faith_decisions = evaluate_faith(&divine_tracks, FaithPolicy::default());
         for decision in &faith_decisions {
             for error in &decision.errors {
-                diagnostics.push(error.clone());
+                diagnostics.push(SnapshotDomain::Spellcasting, error.clone());
             }
             for warning in &decision.warnings {
-                diagnostics.push(warning.clone());
+                diagnostics.push(SnapshotDomain::Spellcasting, warning.clone());
             }
         }
         let mut domain_spells = BTreeMap::new();

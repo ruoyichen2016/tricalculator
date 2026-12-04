@@ -11,11 +11,13 @@ pub mod cleric_faith {
             .is_none_or(|event| event.restored)
     }
 
-    pub fn require(d: &CharacterDraft) -> Result<(), String> {
+    pub fn require(d: &CharacterDraft) -> crate::EngineResult<()> {
         if active(d) {
             Ok(())
         } else {
-            Err("Ex-Cleric spellcasting and domain preparation remain unavailable until actual atonement is recorded".into())
+            Err(crate::EngineError::rule_failure(
+                "Ex-Cleric spellcasting and domain preparation remain unavailable until actual atonement is recorded",
+            ))
         }
     }
 
@@ -92,7 +94,8 @@ pub mod favored_soul {
     pub fn favored_weapon(
         pack: &pcgen_core::CompiledRulePack,
         d: &CharacterDraft,
-    ) -> Result<Option<String>, String> {
+    ) -> crate::EngineResult<Option<String>> {
+        use crate::EngineError;
         if d.level_in_class("Favored Soul") == 0 {
             return Ok(None);
         }
@@ -108,9 +111,11 @@ pub mod favored_soul {
                         .and_then(|lane| lane.deity.as_deref())
                 })
             })
-            .ok_or(
-                "Record the Favored Soul's actual deity before deriving its favored-weapon proficiency",
-            )?;
+            .ok_or_else(|| {
+                EngineError::missing_evidence(
+                    "Record the Favored Soul's actual deity before deriving its favored-weapon proficiency",
+                )
+            })?;
         let definition = pack
             .deities
             .iter()
@@ -120,16 +125,22 @@ pub mod favored_soul {
                     || definition.name.eq_ignore_ascii_case(deity)
             })
             .map(|(_, definition)| definition)
-            .ok_or("The Favored Soul deity is not in the native catalog")?;
+            .ok_or_else(|| {
+                EngineError::rule_data("The Favored Soul deity is not in the native catalog")
+            })?;
         if definition.valid_for_deity == Some(false) || definition.valid_for_follower == Some(false)
         {
-            return Err("The selected Favored Soul deity is not available to this follower".into());
+            return Err(EngineError::rule_failure(
+                "The selected Favored Soul deity is not available to this follower",
+            ));
         }
         let weapon = definition
             .favored_weapon
             .as_ref()
             .filter(|weapon| !weapon.trim().is_empty())
-            .ok_or("The selected deity lacks an identified favored weapon")?;
+            .ok_or_else(|| {
+                EngineError::rule_data("The selected deity lacks an identified favored weapon")
+            })?;
         Ok(Some(weapon.trim().into()))
     }
 
@@ -178,7 +189,8 @@ pub mod favored_soul {
         vec![]
     }
 
-    pub fn validate_resistance_choices(d: &CharacterDraft) -> Result<(), String> {
+    pub fn validate_resistance_choices(d: &CharacterDraft) -> crate::EngineResult<()> {
+        use crate::EngineError;
         let mut selected = std::collections::BTreeSet::new();
         for (level, choice) in &d.class_play.divine.favored_soul_resistances {
             if ![5, 10, 15].contains(level)
@@ -186,7 +198,7 @@ pub mod favored_soul {
                 || choice.source.len() > 1000
                 || !selected.insert(choice.energy)
             {
-                return Err("Favored Soul resistance choices require distinct energy types at levels 5, 10 and 15 with bounded sources".into());
+                return Err(EngineError::invalid_input("Favored Soul resistance choices require distinct energy types at levels 5, 10 and 15 with bounded sources"));
             }
         }
         if let Some(source) = &d.class_play.divine.favored_soul_deitys_favor {
@@ -199,31 +211,36 @@ pub mod favored_soul {
                     .favored_soul_alternative_feats
                     .is_empty()
             {
-                return Err("Deity's Favor requires a source and cannot coexist with either replaced weapon bonus feat slot".into());
+                return Err(EngineError::rule_failure("Deity's Favor requires a source and cannot coexist with either replaced weapon bonus feat slot"));
             }
         }
         Ok(())
     }
 
-    pub fn law_axis(d: &CharacterDraft) -> Result<i32, String> {
+    pub fn law_axis(d: &CharacterDraft) -> crate::EngineResult<i32> {
         match d.alignment.trim().to_ascii_uppercase().as_str() {
             "LG" | "LN" | "LE" | "LAWFUL GOOD" | "LAWFUL NEUTRAL" | "LAWFUL EVIL" => Ok(1),
             "CG" | "CN" | "CE" | "CHAOTIC GOOD" | "CHAOTIC NEUTRAL" | "CHAOTIC EVIL" => Ok(-1),
             "NG" | "N" | "TN" | "NN" | "NE" | "NEUTRAL GOOD" | "TRUE NEUTRAL" | "NEUTRAL"
             | "NEUTRAL EVIL" => Ok(0),
-            _ => Err("Record a recognized alignment for Favored Soul capstone DR".into()),
+            _ => Err(crate::EngineError::missing_evidence(
+                "Record a recognized alignment for Favored Soul capstone DR",
+            )),
         }
     }
 
     pub fn damage_reduction(
         d: &CharacterDraft,
-    ) -> Result<Option<pcgen_core::combat::PhysicalReduction>, String> {
+    ) -> crate::EngineResult<Option<pcgen_core::combat::PhysicalReduction>> {
+        use crate::EngineError;
         if let Some(choice) = &d.class_play.divine.favored_soul_dr_choice {
             if !matches!(choice.bypass.as_str(), "silver" | "cold_iron")
                 || choice.source.trim().is_empty()
                 || choice.source.len() > 1000
             {
-                return Err("Invalid Favored Soul DR choice or source".into());
+                return Err(EngineError::invalid_input(
+                    "Invalid Favored Soul DR choice or source",
+                ));
             }
         }
         if d.level_in_class("Favored Soul") < 20
@@ -240,7 +257,11 @@ pub mod favored_soul {
                 .divine
                 .favored_soul_dr_choice
                 .as_ref()
-                .ok_or("Choose silver or cold iron for neutral-axis Favored Soul 20 DR")?
+                .ok_or_else(|| {
+                    EngineError::missing_evidence(
+                        "Choose silver or cold iron for neutral-axis Favored Soul 20 DR",
+                    )
+                })?
                 .bypass
                 .as_str()
             {
@@ -254,25 +275,30 @@ pub mod favored_soul {
         }))
     }
 
-    pub fn moral_axis(d: &CharacterDraft) -> Result<i32, String> {
+    pub fn moral_axis(d: &CharacterDraft) -> crate::EngineResult<i32> {
         match d.alignment.trim().to_ascii_uppercase().as_str() {
             "LG" | "NG" | "CG" | "LAWFUL GOOD" | "NEUTRAL GOOD" | "CHAOTIC GOOD" => Ok(1),
             "LE" | "NE" | "CE" | "LAWFUL EVIL" | "NEUTRAL EVIL" | "CHAOTIC EVIL" => Ok(-1),
             "LN" | "N" | "TN" | "NN" | "CN" | "LAWFUL NEUTRAL" | "TRUE NEUTRAL" | "NEUTRAL"
             | "CHAOTIC NEUTRAL" => Ok(0),
-            _ => Err("Record a recognized moral alignment for Favored Soul wings".into()),
+            _ => Err(crate::EngineError::missing_evidence(
+                "Record a recognized moral alignment for Favored Soul wings",
+            )),
         }
     }
 
     pub fn flight(
         d: &CharacterDraft,
-    ) -> Result<Option<pcgen_core::movement::PermanentWingFlight>, String> {
+    ) -> crate::EngineResult<Option<pcgen_core::movement::PermanentWingFlight>> {
+        use crate::EngineError;
         if let Some(choice) = &d.class_play.divine.favored_soul_wing_choice {
             if !matches!(choice.appearance.as_str(), "feathered" | "batlike")
                 || choice.source.trim().is_empty()
                 || choice.source.len() > 1000
             {
-                return Err("Invalid Favored Soul wing appearance/source".into());
+                return Err(EngineError::invalid_input(
+                    "Invalid Favored Soul wing appearance/source",
+                ));
             }
         }
         if d.level_in_class("Favored Soul") < 17 {
@@ -283,7 +309,11 @@ pub mod favored_soul {
             .combat
             .land_movement
             .as_ref()
-            .ok_or("Record current carried load for permanent Favored Soul flight")?
+            .ok_or_else(|| {
+                EngineError::missing_evidence(
+                    "Record current carried load for permanent Favored Soul flight",
+                )
+            })?
             .load;
         let blocked = load != pcgen_core::movement::LoadCategory::Light;
         let appearance = match moral_axis(d)? {
@@ -329,9 +359,12 @@ pub mod knight_defense {
         normal_speed: u32,
         context: &LandMovementContext,
         run_feat: bool,
-    ) -> Result<LandMovementResult, String> {
+    ) -> crate::EngineResult<LandMovementResult> {
+        use crate::EngineError;
         if normal_speed > 10000 || context.other_speed_cap.is_some_and(|cap| cap > 10000) {
-            return Err("Movement constraints require bounded speeds".into());
+            return Err(EngineError::invalid_input(
+                "Movement constraints require bounded speeds",
+            ));
         }
         let mut armor = ArmorWeight::None;
         for item in equipment.iter().filter(|item| {
@@ -348,9 +381,9 @@ pub mod knight_defense {
                 })
         }) {
             if armor != ArmorWeight::None {
-                return Err(
-                    "Record only one worn armor or an explicit corrected equipment set".into(),
-                );
+                return Err(EngineError::rule_failure(
+                    "Record only one worn armor or an explicit corrected equipment set",
+                ));
             }
             armor = if item
                 .type_tags
@@ -384,13 +417,30 @@ pub mod knight_defense {
                 .standard_reduced_speed
                 .is_some_and(|speed| speed > normal_speed)
             {
-                return Err("Reduced speed cannot exceed the unencumbered speed".into());
+                return Err(EngineError::invalid_input(
+                    "Reduced speed cannot exceed the unencumbered speed",
+                ));
             }
             speed = if let Some(reduced) = context.standard_reduced_speed {
                 reduced
             } else {
-                match normal_speed {0=>0,20=>15,30=>20,40=>30,50=>35,60=>40,70=>50,80=>55,90=>60,100=>70,
-                    _=>return Err("This speed needs an explicit standard reduced speed from its applicable movement rule".into())}
+                match normal_speed {
+                    0 => 0,
+                    20 => 15,
+                    30 => 20,
+                    40 => 30,
+                    50 => 35,
+                    60 => 40,
+                    70 => 50,
+                    80 => 55,
+                    90 => 60,
+                    100 => 70,
+                    _ => {
+                        return Err(EngineError::missing_evidence(
+                            "This speed needs an explicit standard reduced speed from its applicable movement rule",
+                        ))
+                    }
+                }
             };
         }
         if overloaded {
@@ -445,7 +495,7 @@ pub mod paladin {
 pub mod spontaneous_domain {
     use crate::CharacterDraft;
 
-    pub fn cleric_alignment_axes(alignment: &str) -> Result<(i8, i8), String> {
+    pub fn cleric_alignment_axes(alignment: &str) -> crate::EngineResult<(i8, i8)> {
         let key = alignment
             .chars()
             .filter(|c| c.is_ascii_alphabetic())
@@ -461,13 +511,19 @@ pub mod spontaneous_domain {
             "le" | "lawfulevil" => Ok((1, -1)),
             "ne" | "neutralevil" => Ok((0, -1)),
             "ce" | "chaoticevil" => Ok((-1, -1)),
-            _ => Err("Cleric alignment restriction requires an actual recognized alignment".into()),
+            _ => Err(crate::EngineError::invalid_input(
+                "Cleric alignment restriction requires an actual recognized alignment",
+            )),
         }
     }
 
     impl crate::Engine {
         /// Original polarity identity; it does not restore an ACF's surrendered conversion.
-        pub fn cleric_conversion_cure(&self, d: &CharacterDraft) -> Result<Option<bool>, String> {
+        pub fn cleric_conversion_cure(
+            &self,
+            d: &CharacterDraft,
+        ) -> crate::EngineResult<Option<bool>> {
+            use crate::EngineError;
             crate::play_queries::cleric_faith::require(d)?;
             if d.level_in_class("Cleric") == 0 {
                 return Ok(None);
@@ -503,13 +559,12 @@ pub mod spontaneous_domain {
                     || cleric_alignment_axes(&record.alignment)?
                         != cleric_alignment_axes(&d.alignment)?
                 {
-                    return Err("Permanent Cleric polarity needs its original valid source and unchanged alignment/deity context; changed context requires a separate lifecycle".into());
+                    return Err(EngineError::rule_failure("Permanent Cleric polarity needs its original valid source and unchanged alignment/deity context; changed context requires a separate lifecycle"));
                 }
                 if fixed.is_some_and(|cure| cure != record.cure) {
-                    return Err(
-                        "Permanent Cleric polarity conflicts with current mandatory alignment polarity"
-                            .into(),
-                    );
+                    return Err(EngineError::rule_failure(
+                        "Permanent Cleric polarity conflicts with current mandatory alignment polarity",
+                    ));
                 }
                 return Ok(Some(record.cure));
             }
@@ -525,13 +580,15 @@ pub mod spontaneous_domain {
                     .as_deref()
                     .is_none_or(|source| source.trim().is_empty() || source.len() > 1000)
                 {
-                    return Err("Original ACF polarity requires its actual bounded source".into());
+                    return Err(EngineError::missing_evidence(
+                        "Original ACF polarity requires its actual bounded source",
+                    ));
                 }
-                let cure = choice
-                    .original_cure
-                    .ok_or("Original ACF polarity unavailable")?;
+                let cure = choice.original_cure.ok_or_else(|| {
+                    EngineError::missing_evidence("Original ACF polarity unavailable")
+                })?;
                 if fixed.is_some_and(|fixed| fixed != cure) {
-                    return Err("Original ACF polarity conflicts with current mandatory Cleric/deity polarity; reconcile the actual change before using alternative preparations".into());
+                    return Err(EngineError::rule_failure("Original ACF polarity conflicts with current mandatory Cleric/deity polarity; reconcile the actual change before using alternative preparations"));
                 }
                 return Ok(Some(cure));
             }

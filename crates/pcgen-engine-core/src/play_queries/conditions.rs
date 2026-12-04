@@ -572,12 +572,11 @@ pub mod monk_actions {
         state: &pcgen_core::class_play::ClassPlay,
         source: &str,
         target: &str,
-    ) -> Result<(), String> {
+    ) -> crate::EngineResult<()> {
         if actor_plane(state, source) != actor_plane(state, target) {
-            Err(
-                "Ordinary physical interaction cannot cross between Material and Ethereal planes"
-                    .into(),
-            )
+            Err(crate::EngineError::rule_failure(
+                "Ordinary physical interaction cannot cross between Material and Ethereal planes",
+            ))
         } else {
             Ok(())
         }

@@ -129,31 +129,38 @@ pub mod animal_companion {
     impl crate::Engine {
         /// Advance a sourced base animal, preserving its existing feats, racial
         /// modifiers and published save totals. Bonus HD do not resize a companion.
+        pub fn animal_companion_statistics_checked(
+            &self,
+            d: &CharacterDraft,
+            selection: &AnimalCompanionSelection,
+        ) -> crate::EngineResult<Option<pcgen_core::druid::AnimalCompanionStatistics>> {
+            self.companion_statistics_at_hd(d, selection, None)
+        }
+
+        /// Compatibility bridge returning `Result<_, String>` for UI/legacy callers.
         pub fn animal_companion_statistics(
             &self,
             d: &CharacterDraft,
             selection: &AnimalCompanionSelection,
         ) -> Result<Option<pcgen_core::druid::AnimalCompanionStatistics>, String> {
-            self.companion_statistics_at_hd(d, selection, None)
+            self.animal_companion_statistics_checked(d, selection)
+                .map_err(Into::into)
         }
 
-        pub fn companion_statistics_at_hd(
-            &self,
-            d: &CharacterDraft,
-            selection: &AnimalCompanionSelection,
-            at_hd: Option<u32>,
-        ) -> Result<Option<pcgen_core::druid::AnimalCompanionStatistics>, String> {
-            let Some(base) = selection.base_profile.as_ref() else {
-                return Ok(None);
-            };
-            let mut growth = self.animal_companion_growth(d, selection)?;
+        fn validate_companion_base_profile(
+            base: &pcgen_core::druid::CompanionBaseProfile,
+            growth: &pcgen_core::druid::AnimalCompanionGrowth,
+        ) -> crate::EngineResult<()> {
+            use crate::EngineError;
             if base.source.trim().is_empty()
                 || !(1..=100).contains(&base.hit_dice)
                 || base.hit_points < 1
                 || base.hit_points > 100000
                 || base.natural_armor > 100
             {
-                return Err("Supply a sourced animal profile with positive HD and HP".into());
+                return Err(EngineError::invalid_input(
+                    "Supply a sourced animal profile with positive HD and HP",
+                ));
             }
             if [
                 base.base_attack_bonus,
@@ -164,7 +171,9 @@ pub mod animal_companion {
             .iter()
             .any(|value| !(-100..=1000).contains(value))
             {
-                return Err("Base attack and save values must be between -100 and 1000".into());
+                return Err(EngineError::invalid_input(
+                    "Base attack and save values must be between -100 and 1000",
+                ));
             }
             if base
                 .armor_class
@@ -172,7 +181,9 @@ pub mod animal_companion {
                 .chain(base.touch_armor_class)
                 .any(|value| !(-100..=1000).contains(&value))
             {
-                return Err("Base AC values must be between -100 and 1000".into());
+                return Err(EngineError::invalid_input(
+                    "Base AC values must be between -100 and 1000",
+                ));
             }
             for key in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
                 if !base
@@ -180,7 +191,9 @@ pub mod animal_companion {
                     .get(key)
                     .is_some_and(|score| (1..=100).contains(score))
                 {
-                    return Err(format!("Companion base {key} must be between 1 and 100"));
+                    return Err(EngineError::invalid_input(format!(
+                        "Companion base {key} must be between 1 and 100"
+                    )));
                 }
             }
             if base.bonus_hit_die_rolls.len() != growth.bonus_hit_dice as usize
@@ -189,49 +202,21 @@ pub mod animal_companion {
                     .iter()
                     .any(|roll| !(1..=8).contains(roll))
             {
-                return Err(format!(
+                return Err(EngineError::missing_evidence(format!(
                     "Record {} individual bonus d8 rolls",
                     growth.bonus_hit_dice
-                ));
+                )));
             }
-            if let Some(hd) = at_hd {
-                if hd <= base.hit_dice || hd > base.hit_dice + growth.bonus_hit_dice {
-                    return Err("Historical HD is outside current acquired growth".into());
-                }
-                growth.bonus_hit_dice = hd - base.hit_dice;
-                growth.strength_dexterity_bonus = growth.bonus_hit_dice.div_ceil(2);
-                growth.natural_armor_bonus = growth.strength_dexterity_bonus * 2;
-            }
-            let total_hit_dice = base.hit_dice + growth.bonus_hit_dice;
-            if base
-                .ability_increases
-                .keys()
-                .any(|hd| *hd <= base.hit_dice || *hd > base.hit_dice + 12 || hd % 4 != 0)
-            {
-                return Err("Companion ability history must use four-HD thresholds acquired after the base creature's HD".into());
-            }
+            Ok(())
+        }
+
+        fn compute_companion_skills(
+            &self,
+            base: &pcgen_core::druid::CompanionBaseProfile,
+            total_hit_dice: u32,
+        ) -> crate::EngineResult<(std::collections::BTreeMap<String, u32>, u32, u32)> {
+            use crate::EngineError;
             let modifier = |score: i32| (score - 10).div_euclid(2);
-            let mut scores = base.scores.clone();
-            for (_, ability) in base.ability_increases.range(..=total_hit_dice) {
-                *scores
-                    .get_mut(ability.key())
-                    .ok_or("Missing ability score")? += 1;
-            }
-            for key in ["STR", "DEX"] {
-                *scores.get_mut(key).ok_or("Missing physical score")? +=
-                    growth.strength_dexterity_bonus as i32;
-            }
-            let constitution = modifier(scores["CON"]);
-            let con_delta = constitution - modifier(base.scores["CON"]);
-            let mut hit_points = (base.hit_points
-                + i64::from(con_delta) * i64::from(base.hit_dice))
-            .max(i64::from(base.hit_dice))
-                + base
-                    .bonus_hit_die_rolls
-                    .iter()
-                    .take(growth.bonus_hit_dice as usize)
-                    .map(|roll| i64::from((*roll as i32 + constitution).max(1)))
-                    .sum::<i64>();
             // Intelligence increases affect skill points at that HD and later,
             // without retroactively changing earlier levels' skill-point awards.
             let mut intelligence = base.scores["INT"];
@@ -246,7 +231,7 @@ pub mod animal_companion {
                     .find(|skill| {
                         skill.name.eq_ignore_ascii_case(name) || skill.id.eq_ignore_ascii_case(name)
                     })
-                    .ok_or("Unknown companion class skill")?;
+                    .ok_or_else(|| EngineError::invalid_input("Unknown companion class skill"))?;
                 class_skills.insert(skill.name.clone());
             }
             let mut skill_ranks_half = std::collections::BTreeMap::new();
@@ -258,7 +243,7 @@ pub mod animal_companion {
                     .find(|skill| {
                         skill.name.eq_ignore_ascii_case(name) || skill.id.eq_ignore_ascii_case(name)
                     })
-                    .ok_or("Unknown base companion skill")?;
+                    .ok_or_else(|| EngineError::invalid_input("Unknown base companion skill"))?;
                 let cap = (base.hit_dice + 3)
                     * if class_skills.contains(&skill.name) {
                         2
@@ -270,7 +255,9 @@ pub mod animal_companion {
                         .insert(skill.name.clone(), *ranks)
                         .is_some()
                 {
-                    return Err("Invalid base companion ranks or duplicate skill identity".into());
+                    return Err(EngineError::rule_failure(
+                        "Invalid base companion ranks or duplicate skill identity",
+                    ));
                 }
             }
             if base
@@ -278,7 +265,9 @@ pub mod animal_companion {
                 .keys()
                 .any(|hd| *hd <= base.hit_dice || *hd > base.hit_dice + 12)
             {
-                return Err("Skill allocations must belong to acquired bonus Hit Dice".into());
+                return Err(EngineError::rule_failure(
+                    "Skill allocations must belong to acquired bonus Hit Dice",
+                ));
             }
             for hd in base.hit_dice + 1..=total_hit_dice {
                 if base.ability_increases.get(&hd)
@@ -292,33 +281,99 @@ pub mod animal_companion {
                     let spent = purchases
                         .values()
                         .try_fold(0u32, |sum, points| sum.checked_add(*points))
-                        .ok_or("Skill-point overflow")?;
+                        .ok_or_else(|| EngineError::overflow("Skill-point overflow"))?;
                     if spent != budget {
-                        return Err(format!("HD {hd} requires exactly {budget} skill points"));
+                        return Err(EngineError::rule_failure(format!(
+                            "HD {hd} requires exactly {budget} skill points"
+                        )));
                     }
                     for (name, points) in purchases {
                         if *points == 0
                             || *points > 1000
                             || !self.pack().skills.values().any(|skill| skill.name == *name)
                         {
-                            return Err(
-                                "Skill purchases require canonical skills and positive point amounts"
-                                    .into(),
-                            );
+                            return Err(EngineError::invalid_input(
+                                "Skill purchases require canonical skills and positive point amounts",
+                            ));
                         }
                         let scale = if class_skills.contains(name) { 2 } else { 1 };
                         let ranks = skill_ranks_half.entry(name.clone()).or_insert(0);
                         *ranks = ranks
                             .checked_add(points * scale)
-                            .ok_or("Skill rank overflow")?;
+                            .ok_or_else(|| EngineError::overflow("Skill rank overflow"))?;
                         if *ranks > (hd + 3) * scale {
-                            return Err(format!("{name} exceeds its rank cap at HD {hd}"));
+                            return Err(EngineError::rule_failure(format!(
+                                "{name} exceeds its rank cap at HD {hd}"
+                            )));
                         }
                     }
                 } else {
                     unallocated_skill_points += budget;
                 }
             }
+            Ok((
+                skill_ranks_half,
+                additional_skill_points,
+                unallocated_skill_points,
+            ))
+        }
+
+        pub fn companion_statistics_at_hd(
+            &self,
+            d: &CharacterDraft,
+            selection: &AnimalCompanionSelection,
+            at_hd: Option<u32>,
+        ) -> crate::EngineResult<Option<pcgen_core::druid::AnimalCompanionStatistics>> {
+            use crate::EngineError;
+            let Some(base) = selection.base_profile.as_ref() else {
+                return Ok(None);
+            };
+            let mut growth = self.animal_companion_growth_checked(d, selection)?;
+            Self::validate_companion_base_profile(base, &growth)?;
+            if let Some(hd) = at_hd {
+                if hd <= base.hit_dice || hd > base.hit_dice + growth.bonus_hit_dice {
+                    return Err(EngineError::invalid_input(
+                        "Historical HD is outside current acquired growth",
+                    ));
+                }
+                growth.bonus_hit_dice = hd - base.hit_dice;
+                growth.strength_dexterity_bonus = growth.bonus_hit_dice.div_ceil(2);
+                growth.natural_armor_bonus = growth.strength_dexterity_bonus * 2;
+            }
+            let total_hit_dice = base.hit_dice + growth.bonus_hit_dice;
+            if base
+                .ability_increases
+                .keys()
+                .any(|hd| *hd <= base.hit_dice || *hd > base.hit_dice + 12 || hd % 4 != 0)
+            {
+                return Err(EngineError::rule_failure("Companion ability history must use four-HD thresholds acquired after the base creature's HD"));
+            }
+            let modifier = |score: i32| (score - 10).div_euclid(2);
+            let mut scores = base.scores.clone();
+            for (_, ability) in base.ability_increases.range(..=total_hit_dice) {
+                *scores
+                    .get_mut(ability.key())
+                    .ok_or_else(|| EngineError::missing_evidence("Missing ability score"))? += 1;
+            }
+            for key in ["STR", "DEX"] {
+                *scores
+                    .get_mut(key)
+                    .ok_or_else(|| EngineError::missing_evidence("Missing physical score"))? +=
+                    growth.strength_dexterity_bonus as i32;
+            }
+            let constitution = modifier(scores["CON"]);
+            let con_delta = constitution - modifier(base.scores["CON"]);
+            let mut hit_points = (base.hit_points
+                + i64::from(con_delta) * i64::from(base.hit_dice))
+            .max(i64::from(base.hit_dice))
+                + base
+                    .bonus_hit_die_rolls
+                    .iter()
+                    .take(growth.bonus_hit_dice as usize)
+                    .map(|roll| i64::from((*roll as i32 + constitution).max(1)))
+                    .sum::<i64>();
+            let (skill_ranks_half, additional_skill_points, unallocated_skill_points) =
+                self.compute_companion_skills(base, total_hit_dice)?;
             let good_delta = (2 + total_hit_dice / 2) as i32 - (2 + base.hit_dice / 2) as i32;
             let poor_delta = (total_hit_dice / 3) as i32 - (base.hit_dice / 3) as i32;
             if base.feat_acquisitions.iter().any(|(hd, choice)| {
@@ -327,7 +382,7 @@ pub mod animal_companion {
                     || hd % 3 != 0
                     || choice.context.hit_dice != *hd
             }) {
-                return Err("Feat acquisition history must match three-HD thresholds above the base creature's HD".into());
+                return Err(EngineError::rule_failure("Feat acquisition history must match three-HD thresholds above the base creature's HD"));
             }
             let acquired_feats = base
                 .feat_acquisitions
@@ -386,25 +441,34 @@ pub mod animal_companion {
             }))
         }
 
-        pub fn animal_companion_growth(
+        pub fn animal_companion_growth_checked(
             &self,
             d: &CharacterDraft,
             selection: &AnimalCompanionSelection,
-        ) -> Result<AnimalCompanionGrowth, String> {
+        ) -> crate::EngineResult<AnimalCompanionGrowth> {
+            use crate::EngineError;
             let (_, deduction, aquatic, ranger_only) = CORE_ANIMAL_COMPANIONS
                 .iter()
                 .find(|(name, _, _, _)| name.eq_ignore_ascii_case(selection.species.trim()))
-                .ok_or("Unknown Core I animal companion species")?;
+                .ok_or_else(|| {
+                    EngineError::invalid_input("Unknown Core I animal companion species")
+                })?;
             let ranger = d.level_in_class("Ranger");
             let master_level = companion_master_level(d);
             if master_level <= *deduction {
-                return Err("This companion would have an effective Druid level below 1".into());
+                return Err(EngineError::rule_failure(
+                    "This companion would have an effective Druid level below 1",
+                ));
             }
             if *aquatic && !selection.aquatic_campaign {
-                return Err("This companion requires a wholly or partly aquatic campaign".into());
+                return Err(EngineError::rule_failure(
+                    "This companion requires a wholly or partly aquatic campaign",
+                ));
             }
             if *ranger_only && ranger < 4 {
-                return Err("This species is an additional Ranger companion option".into());
+                return Err(EngineError::rule_failure(
+                    "This species is an additional Ranger companion option",
+                ));
             }
             let unmodified = master_level - *deduction;
             let natural_bond_bonus = if self.selected_class_pair_feat(d, "Natural Bond") {
@@ -428,6 +492,15 @@ pub mod animal_companion {
                 multiattack: effective_level >= 9,
                 improved_evasion: effective_level >= 15,
             })
+        }
+
+        pub fn animal_companion_growth(
+            &self,
+            d: &CharacterDraft,
+            selection: &AnimalCompanionSelection,
+        ) -> Result<AnimalCompanionGrowth, String> {
+            self.animal_companion_growth_checked(d, selection)
+                .map_err(Into::into)
         }
     }
 }

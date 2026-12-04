@@ -103,7 +103,7 @@ pub mod divine_mind {
         }
     }
 
-    pub fn axes(alignment: &str) -> Result<(i8, i8), String> {
+    pub fn axes(alignment: &str) -> crate::EngineResult<(i8, i8)> {
         match alignment
             .trim()
             .to_ascii_lowercase()
@@ -119,14 +119,13 @@ pub mod divine_mind {
             "le" | "lawfulevil" => Ok((1, -1)),
             "ne" | "neutralevil" => Ok((0, -1)),
             "ce" | "chaoticevil" => Ok((-1, -1)),
-            _ => Err(
-                "Record one of the nine standard alignments for Divine Mind patron qualification"
-                    .into(),
-            ),
+            _ => Err(crate::EngineError::invalid_input(
+                "Record one of the nine standard alignments for Divine Mind patron qualification",
+            )),
         }
     }
 
-    pub fn compatible(character: &str, deity: &str) -> Result<bool, String> {
+    pub fn compatible(character: &str, deity: &str) -> crate::EngineResult<bool> {
         let (law, moral) = axes(character)?;
         let (divine_law, divine_moral) = axes(deity)?;
         Ok(law * divine_law != -1 && moral * divine_moral != -1)
@@ -474,7 +473,7 @@ pub mod divine_mind {
                             .into(),
                     ]
                 }
-                Err(error) => vec![error],
+                Err(error) => vec![error.to_string()],
             }
         }
     }
@@ -493,7 +492,7 @@ pub mod lurk_drain {
             .is_some_and(|turn| turn.own_turn_open && turn.turn == pool.usable_turn)
     }
 
-    pub fn temporary_available(state: &ClassPlay) -> Result<u32, String> {
+    pub fn temporary_available(state: &ClassPlay) -> crate::EngineResult<u32> {
         state
             .psionics
             .lurk_drained_points
@@ -501,7 +500,7 @@ pub mod lurk_drain {
             .filter(|pool| usable(state, pool))
             .try_fold(0u32, |sum, pool| {
                 sum.checked_add(pool.remaining)
-                    .ok_or("Drained PP total overflow".into())
+                    .ok_or_else(|| crate::EngineError::overflow("Drained PP total overflow"))
             })
     }
 }
@@ -535,7 +534,8 @@ pub mod mantle_senses {
 
     /// Interpret only numeric sense labels already projected by the native trait
     /// accumulator. A formula or an unknown qualifier is not a numeric range.
-    pub fn sense(mode: &str) -> Result<Option<Sense>, String> {
+    pub fn sense(mode: &str) -> crate::EngineResult<Option<Sense>> {
+        use crate::EngineError;
         let normalized = mode.to_ascii_lowercase().replace([' ', '-'], "");
         let numeric = |text: &str| text.parse::<u32>().ok().filter(|value| *value > 0);
         if let Some(rest) = normalized.strip_prefix("darkvision") {
@@ -552,9 +552,9 @@ pub mod mantle_senses {
             return range
                 .map(|value| Some(Sense::Darkvision(value)))
                 .ok_or_else(|| {
-                    format!(
+                    EngineError::invalid_input(format!(
                         "Light and Darkness cannot derive a numeric darkvision range from {mode:?}"
-                    )
+                    ))
                 });
         }
         let rest = normalized
@@ -576,13 +576,15 @@ pub mod mantle_senses {
             return multiplier
                 .map(|value| Some(Sense::LowLight(value)))
                 .ok_or_else(|| {
-                    format!("Light and Darkness cannot derive a low-light multiplier from {mode:?}")
+                    EngineError::invalid_input(format!(
+                        "Light and Darkness cannot derive a low-light multiplier from {mode:?}"
+                    ))
                 });
         }
         Ok(None)
     }
 
-    pub fn senses(modes: &[String]) -> Result<Senses, String> {
+    pub fn senses(modes: &[String]) -> crate::EngineResult<Senses> {
         let mut result = Senses::default();
         for mode in modes {
             match sense(mode)? {
@@ -594,7 +596,9 @@ pub mod mantle_senses {
         Ok(result)
     }
 
-    pub fn available_record(d: &CharacterDraft) -> Result<Option<&LightDarknessSense>, String> {
+    pub fn available_record(
+        d: &CharacterDraft,
+    ) -> crate::EngineResult<Option<&LightDarknessSense>> {
         let divine = d
             .class_play
             .psionics
@@ -635,7 +639,7 @@ pub mod mantle_senses {
                     })
             });
         if divine.is_some() && ardent.is_some() {
-            return Err("Two source-class Light and Darkness decisions require explicit shared-ability acquisition ordering; their enhancements are not automatically doubled".into());
+            return Err(crate::EngineError::needs_ruling("Two source-class Light and Darkness decisions require explicit shared-ability acquisition ordering; their enhancements are not automatically doubled"));
         }
         Ok(divine.or_else(|| ardent.map(|record| &record.sense)))
     }
@@ -643,7 +647,8 @@ pub mod mantle_senses {
     pub fn apply_light_darkness_vision(
         d: &CharacterDraft,
         modes: &mut Vec<String>,
-    ) -> Result<(), String> {
+    ) -> crate::EngineResult<()> {
+        use crate::EngineError;
         let Some(record) = available_record(d)? else {
             return Ok(());
         };
@@ -656,29 +661,27 @@ pub mod mantle_senses {
             MantleSenseChoice::Darkvision => current.darkvision = current.darkvision.max(60),
             MantleSenseChoice::DoubleLowLightVision => {
                 if record.low_light_multiplier < 2 || record.darkvision_feet == 0 {
-                    return Err(
-                        "The recorded low-light enhancement lacks both acquisition-time senses"
-                            .into(),
-                    );
+                    return Err(EngineError::rule_failure(
+                        "The recorded low-light enhancement lacks both acquisition-time senses",
+                    ));
                 }
                 current.low_light = current
                     .low_light
                     .checked_mul(2)
-                    .ok_or("Low-light range overflow")?;
+                    .ok_or_else(|| EngineError::overflow("Low-light range overflow"))?;
             }
             MantleSenseChoice::ExtendDarkvision => {
                 if record.low_light_multiplier < 2 || record.darkvision_feet == 0 {
-                    return Err(
-                        "The recorded darkvision enhancement lacks both acquisition-time senses"
-                            .into(),
-                    );
+                    return Err(EngineError::rule_failure(
+                        "The recorded darkvision enhancement lacks both acquisition-time senses",
+                    ));
                 }
                 // Enhancement does not preserve a base sense that has expired.
                 if current.darkvision > 0 {
                     current.darkvision = current
                         .darkvision
                         .checked_add(30)
-                        .ok_or("Darkvision range overflow")?;
+                        .ok_or_else(|| EngineError::overflow("Darkvision range overflow"))?;
                 }
             }
         }

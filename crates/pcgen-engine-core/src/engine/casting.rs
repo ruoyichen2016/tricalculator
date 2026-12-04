@@ -43,7 +43,7 @@ impl Engine {
         prohibitions
     }
 
-    pub(super) fn class_added_domains(
+    pub(crate) fn class_added_domains(
         &self,
         class_id: &str,
         draft: &CharacterDraft,
@@ -141,7 +141,7 @@ impl Engine {
             let projected = match self.spellthief_casting_projection(draft, class) {
                 Ok(projected) => projected,
                 Err(error) => {
-                    diagnostics.push(error);
+                    diagnostics.push(error.to_string());
                     continue;
                 }
             };

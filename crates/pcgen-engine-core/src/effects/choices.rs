@@ -60,9 +60,10 @@ pub(super) fn apply_choose(
         return;
     }
     state.unresolved_choices.push(spec.to_string());
-    state
-        .diagnostics
-        .push(format!("unresolved choice `{spec}`"));
+    state.push_diagnostic(
+        crate::snapshot::SnapshotDomain::General,
+        format!("unresolved choice `{spec}`"),
+    );
 }
 
 fn record_choice(

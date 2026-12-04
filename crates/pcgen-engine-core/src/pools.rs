@@ -85,13 +85,13 @@ pub(crate) fn ability_pools(
             .entry("rogue_special_ability".into())
             .or_insert(0);
     }
-    match crate::play_queries::class_features::sudden_slots(pack, pack_index, draft) {
+    match crate::play_queries::class_features::sudden_slots_checked(pack, pack_index, draft) {
         Ok(slots) => {
             for slot in slots {
                 ability_pools.insert(slot.pool, i32::from(slot.available));
             }
         }
-        Err(error) => diagnostics.push(error),
+        Err(error) => diagnostics.push(error.to_string()),
     }
     // Explicit class reward lists are restrictions, not merely display hints.
     for (selected_pool, key) in &draft.abilities {

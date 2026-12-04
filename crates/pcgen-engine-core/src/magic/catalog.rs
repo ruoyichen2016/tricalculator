@@ -1,4 +1,4 @@
-use super::metadata::{find_class, native_prohibited_schools_checked};
+use super::metadata::{find_class, native_prohibited_schools};
 use super::progression::casting_levels;
 use crate::{CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::magic::{DomainAccess, ListAccess};
@@ -246,12 +246,10 @@ impl Engine {
         }
         let c = find_class(self.pack(), track)
             .ok_or_else(|| EngineError::invalid_input("Unknown casting class"))?;
-        let projected = self
-            .spellthief_casting_projection(draft, c)
-            .map_err(EngineError::from_legacy)?;
+        let projected = self.spellthief_casting_projection(draft, c)?;
         let c = projected.as_ref().unwrap_or(c);
         if c.id.eq_ignore_ascii_case("Cleric") {
-            crate::play_queries::cleric_faith::require(draft).map_err(EngineError::rule_failure)?;
+            crate::play_queries::cleric_faith::require(draft)?;
         }
         if c.id.eq_ignore_ascii_case("Hexblade") && !crate::play_queries::hexblade::active(draft) {
             return Err(EngineError::rule_failure(
@@ -301,8 +299,7 @@ impl Engine {
             self.effect_index(),
             draft,
             &c.id,
-        )
-        .map_err(EngineError::from_legacy)?;
+        )?;
         let domain_access: Vec<_> = levels
             .iter()
             .filter(|level| {
@@ -312,13 +309,9 @@ impl Engine {
             .filter_map(|l| self.class_magic(&l.class_id).map(|m| (l, m)))
             .flat_map(|(l, m)| m.domains.iter().filter(move |d| d.level <= l.level))
             .collect();
-        let mut prohibited = native_prohibited_schools_checked(self.pack(), draft)?;
+        let mut prohibited = native_prohibited_schools(self.pack(), draft)?;
         if c.id.eq_ignore_ascii_case("Wizard") && draft.level_in_class("Wizard") > 0 {
-            prohibited.extend(
-                crate::play_queries::wizard_specialization::choices(draft)
-                    .map_err(EngineError::from_legacy)?
-                    .1,
-            );
+            prohibited.extend(crate::play_queries::wizard_specialization::choices(draft)?.1);
         }
         let ctx = TrackAccessContext {
             class: c,

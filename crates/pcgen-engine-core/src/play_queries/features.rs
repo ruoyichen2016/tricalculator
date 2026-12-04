@@ -14,7 +14,7 @@ pub mod class_features {
         let mut errors = vec![];
         errors.extend(crate::play_queries::rogue_strike::lurk_learning_errors(d));
         if let Err(error) = crate::play_queries::favored_soul::validate_resistance_choices(d) {
-            errors.push(error);
+            errors.push(error.to_string());
         }
         if d.warlock_energy_resistance
             .is_some_and(|choices| !crate::play_queries::warlock::valid_energy_choices(&choices))
@@ -66,7 +66,8 @@ pub mod class_features {
         pack_index: &crate::effects::PackEffectIndex,
         draft: &CharacterDraft,
         track: &str,
-    ) -> Result<Vec<(String, u32)>, String> {
+    ) -> crate::EngineResult<Vec<(String, u32)>> {
+        use crate::EngineError;
         let mut result = vec![];
         for class in crate::engine::effective_class_levels(pack, draft) {
             if !class.class_id.eq_ignore_ascii_case(track) {
@@ -84,23 +85,27 @@ pub mod class_features {
                     continue;
                 };
                 if *level > class.level {
-                    return Err(format!(
+                    return Err(EngineError::rule_failure(format!(
                         "Advanced Learning at level {level} is not acquired"
-                    ));
+                    )));
                 }
                 let spell = pack
                     .spells
                     .values()
                     .find(|s| s.name.eq_ignore_ascii_case(name.trim()))
-                    .ok_or_else(|| format!("Unknown Advanced Learning spell: {name}"))?;
+                    .ok_or_else(|| {
+                        EngineError::invalid_input(format!(
+                            "Unknown Advanced Learning spell: {name}"
+                        ))
+                    })?;
                 if spell
                     .class_levels
                     .keys()
                     .any(|id| id.eq_ignore_ascii_case(track))
                 {
-                    return Err(
-                        "Advanced Learning must add a spell outside the existing class list".into(),
-                    );
+                    return Err(EngineError::rule_failure(
+                        "Advanced Learning must add a spell outside the existing class list",
+                    ));
                 }
                 let wizard_level = spell
                     .class_levels
@@ -113,16 +118,20 @@ pub mod class_features {
                     })
                     .map(|(_, n)| *n)
                     .min()
-                    .ok_or("Advanced Learning spell is not on an eligible source list")?;
+                    .ok_or_else(|| {
+                        EngineError::rule_failure(
+                            "Advanced Learning spell is not on an eligible source list",
+                        )
+                    })?;
                 if !learning
                     .schools
                     .iter()
                     .any(|school| school.eq_ignore_ascii_case(&spell.school))
                 {
-                    return Err(format!(
+                    return Err(EngineError::rule_failure(format!(
                         "Advanced Learning requires one of these schools: {}",
                         learning.schools.join(", ")
-                    ));
+                    )));
                 }
                 let acquired = draft
                     .advancement
@@ -132,34 +141,40 @@ pub mod class_features {
                             l.class_id.eq_ignore_ascii_case(track) && l.class_level == *level
                         })
                     })
-                    .ok_or("Advanced Learning acquisition frame is unavailable")?;
+                    .ok_or_else(|| {
+                        EngineError::missing_evidence(
+                            "Advanced Learning acquisition frame is unavailable",
+                        )
+                    })?;
                 let mut before = draft.clone();
                 before.advancement.truncate(acquired + 1);
                 let mut errors = vec![];
                 let progression = crate::magic::casting_levels(pack, &before, &mut errors);
                 if !errors.is_empty() {
-                    return Err(errors.join("; "));
+                    return Err(EngineError::missing_evidence(errors.join("; ")));
                 }
-                let cl = progression
-                    .get(track)
-                    .ok_or("Learning casting progression unavailable")?;
+                let cl = progression.get(track).ok_or_else(|| {
+                    EngineError::missing_evidence("Learning casting progression unavailable")
+                })?;
                 let definition = pack
                     .classes
                     .values()
                     .find(|c| c.id.eq_ignore_ascii_case(track))
-                    .ok_or("Learning class unavailable")?;
+                    .ok_or_else(|| EngineError::rule_data("Learning class unavailable"))?;
                 let maximum = definition
                     .spell_slots
                     .get(cl)
                     .and_then(|r| r.len().checked_sub(1))
-                    .ok_or("Learning spell levels unavailable")?;
+                    .ok_or_else(|| EngineError::rule_data("Learning spell levels unavailable"))?;
                 if wizard_level as usize > maximum {
-                    return Err(format!(
+                    return Err(EngineError::rule_failure(format!(
                         "{name} exceeds the spell level known when Advanced Learning was acquired"
-                    ));
+                    )));
                 }
                 if result.iter().any(|(n, _)| n == &spell.name) {
-                    return Err("Advanced Learning cannot add the same spell twice".into());
+                    return Err(EngineError::rule_failure(
+                        "Advanced Learning cannot add the same spell twice",
+                    ));
                 }
                 result.push((spell.name.clone(), wizard_level));
             }
@@ -218,11 +233,12 @@ pub mod class_features {
             .map(|(_, n)| *n)
     }
 
-    pub fn sudden_slots(
+    pub fn sudden_slots_checked(
         pack: &CompiledRulePack,
         pack_index: &crate::effects::PackEffectIndex,
         draft: &CharacterDraft,
-    ) -> Result<Vec<SuddenReplacement>, String> {
+    ) -> crate::EngineResult<Vec<SuddenReplacement>> {
+        use crate::EngineError;
         let mut slots = vec![];
         for class in crate::engine::effective_class_levels(pack, draft) {
             let Some(m) = crate::magic::class_magic_with_index(pack, pack_index, &class.class_id)
@@ -239,7 +255,9 @@ pub mod class_features {
                                 && l.class_level == grant.level
                         })
                     })
-                    .ok_or("Sudden grant acquisition frame unavailable")?
+                    .ok_or_else(|| {
+                        EngineError::missing_evidence("Sudden grant acquisition frame unavailable")
+                    })?
                     .character_level;
                 let pool = sudden_pool(&class.class_id, grant.level);
                 let prior: Vec<_> = draft
@@ -249,9 +267,13 @@ pub mod class_features {
                     .collect();
                 let mut available = false;
                 for (source, name) in prior {
-                    let acquired=selected_level(pack,draft,source,name).ok_or_else(||format!("Record when {name} was acquired before resolving its duplicate class grant"))?;
+                    let acquired = selected_level(pack, draft, source, name).ok_or_else(|| {
+                        EngineError::missing_evidence(format!(
+                            "Record when {name} was acquired before resolving its duplicate class grant"
+                        ))
+                    })?;
                     if acquired == 0 || acquired >= at {
-                        return Err(format!("{name} must have been acquired before character level {at}; it cannot be selected again after its automatic grant"));
+                        return Err(EngineError::rule_failure(format!("{name} must have been acquired before character level {at}; it cannot be selected again after its automatic grant")));
                     }
                     available = true;
                 }
@@ -262,9 +284,9 @@ pub mod class_features {
                     .map(|(_, n)| n.clone())
                     .collect();
                 if selected.len() > 1 || (!available && !selected.is_empty()) {
-                    return Err(format!(
+                    return Err(EngineError::rule_failure(format!(
                         "{pool}: no replacement slot available for this selection"
-                    ));
+                    )));
                 }
                 if let Some(name) = selected.first() {
                     let feat = pack
@@ -273,16 +295,22 @@ pub mod class_features {
                         .find(|e| {
                             e.name.eq_ignore_ascii_case(name) || e.id.key.eq_ignore_ascii_case(name)
                         })
-                        .ok_or_else(|| format!("Unknown replacement feat {name}"))?;
+                        .ok_or_else(|| {
+                            EngineError::invalid_input(format!("Unknown replacement feat {name}"))
+                        })?;
                     if !feat
                         .type_tags
                         .iter()
                         .any(|t| t.eq_ignore_ascii_case("Metamagic"))
                     {
-                        return Err(format!("{name} is not a metamagic feat"));
+                        return Err(EngineError::rule_failure(format!(
+                            "{name} is not a metamagic feat"
+                        )));
                     }
                     if same_feat(name, &grant.feat) {
-                        return Err("Select a different metamagic feat for the replacement".into());
+                        return Err(EngineError::rule_failure(
+                            "Select a different metamagic feat for the replacement",
+                        ));
                     }
                     if draft.abilities.iter().any(|(p, n)| {
                         !p.eq_ignore_ascii_case(&pool)
@@ -293,7 +321,9 @@ pub mod class_features {
                         .get(&feat.id.key)
                         .is_some_and(|a| a.multi == Some(true))
                     {
-                        return Err(format!("{name} is already possessed"));
+                        return Err(EngineError::rule_failure(format!(
+                            "{name} is already possessed"
+                        )));
                     }
                 }
                 slots.push(SuddenReplacement {
@@ -310,12 +340,21 @@ pub mod class_features {
         Ok(slots)
     }
 
+    pub fn sudden_slots(
+        pack: &CompiledRulePack,
+        pack_index: &crate::effects::PackEffectIndex,
+        draft: &CharacterDraft,
+    ) -> Result<Vec<SuddenReplacement>, String> {
+        sudden_slots_checked(pack, pack_index, draft).map_err(Into::into)
+    }
+
     pub fn validate_replacements(
         pack: &CompiledRulePack,
         pack_index: &crate::effects::PackEffectIndex,
         draft: &CharacterDraft,
-    ) -> Result<(), String> {
-        for slot in sudden_slots(pack, pack_index, draft)? {
+    ) -> crate::EngineResult<()> {
+        use crate::EngineError;
+        for slot in sudden_slots_checked(pack, pack_index, draft)? {
             let Some(name) = slot.selected else {
                 continue;
             };
@@ -330,7 +369,7 @@ pub mod class_features {
             });
             let state = crate::effects::apply_effects_with_index(pack, &before, pack_index);
             if !state.diagnostics.is_empty() {
-                return Err(state.diagnostics.join("; "));
+                return Err(EngineError::rule_failure(state.diagnostics.join("; ")));
             }
             let feat = pack
                 .entities
@@ -338,13 +377,16 @@ pub mod class_features {
                 .find(|e| {
                     e.name.eq_ignore_ascii_case(&name) || e.id.key.eq_ignore_ascii_case(&name)
                 })
-                .ok_or("Replacement feat unavailable")?;
+                .ok_or_else(|| EngineError::rule_data("Replacement feat unavailable"))?;
             if feat
                 .requirements
                 .iter()
                 .any(|p| crate::effects::predicate_result(Some(p), &before, &state) != Some(true))
             {
-                return Err(format!("{name}: prerequisites not established at character level {}; record prerequisite feat acquisition levels",slot.character_level));
+                return Err(EngineError::missing_evidence(format!(
+                    "{name}: prerequisites not established at character level {}; record prerequisite feat acquisition levels",
+                    slot.character_level
+                )));
             }
         }
         Ok(())
@@ -354,7 +396,8 @@ pub mod class_features {
         pack: &CompiledRulePack,
         pack_index: &crate::effects::PackEffectIndex,
         draft: &CharacterDraft,
-    ) -> Result<(), String> {
+    ) -> crate::EngineResult<()> {
+        use crate::EngineError;
         for (pool, name) in &draft.abilities {
             let Some(feat) = pack.entities.iter().find(|e| {
                 e.metadata.sudden_rule.is_some()
@@ -365,7 +408,9 @@ pub mod class_features {
             let mut before = draft.clone();
             if let Some(at) = selected_level(pack, draft, pool, name) {
                 if at == 0 || at > draft.total_level() {
-                    return Err(format!("Invalid acquisition level for {name}"));
+                    return Err(EngineError::invalid_input(format!(
+                        "Invalid acquisition level for {name}"
+                    )));
                 }
                 before.advancement.retain(|f| f.character_level <= at);
                 before.abilities.retain(|(p, n)| {
@@ -377,16 +422,16 @@ pub mod class_features {
             }
             let state = crate::effects::apply_effects_with_index(pack, &before, pack_index);
             if !state.diagnostics.is_empty() {
-                return Err(state.diagnostics.join("; "));
+                return Err(EngineError::rule_failure(state.diagnostics.join("; ")));
             }
             if feat
                 .requirements
                 .iter()
                 .any(|p| crate::effects::predicate_result(Some(p), &before, &state) != Some(true))
             {
-                return Err(format!(
+                return Err(EngineError::rule_failure(format!(
                     "{name}: prerequisites are unmet or unavailable before selection"
-                ));
+                )));
             }
         }
         Ok(())
@@ -402,11 +447,12 @@ pub mod class_features {
         pub resolution: Option<pcgen_core::magic::FeatureResolution>,
     }
 
-    pub fn resolve_feature_values(
+    pub fn resolve_feature_values_checked(
         pack: &CompiledRulePack,
         d: &CharacterDraft,
         stats: &std::collections::BTreeMap<String, i32>,
-    ) -> Result<Vec<ResolvedClassFeature>, String> {
+    ) -> crate::EngineResult<Vec<ResolvedClassFeature>> {
+        use crate::EngineError;
         let mut out = vec![];
         for l in crate::engine::effective_class_levels(pack, d) {
             if l.class_id.eq_ignore_ascii_case("Dragon Shaman")
@@ -540,19 +586,26 @@ pub mod class_features {
                 let eval = |formula: &str| {
                     pcgen_formula::Formula::parse(formula)
                         .and_then(|f| f.eval_i32(&vars))
-                        .map_err(|e| format!("{} / {} / {formula}: {e}", l.class_id, f.name))
+                        .map_err(|e| {
+                            EngineError::formula(format!(
+                                "{} / {} / {formula}: {e}",
+                                l.class_id, f.name
+                            ))
+                        })
                 };
                 let values = f
                     .values
                     .iter()
                     .map(|(k, v)| eval(v).map(|n| (k.clone(), n)))
-                    .collect::<Result<_, _>>()?;
+                    .collect::<crate::EngineResult<_>>()?;
                 let daily_uses = f
                     .daily_uses
                     .as_ref()
                     .map(|n| {
                         eval(n).and_then(|n| {
-                            u32::try_from(n).map_err(|_| "Negative resource allowance".into())
+                            u32::try_from(n).map_err(|_| {
+                                EngineError::rule_failure("Negative resource allowance")
+                            })
                         })
                     })
                     .transpose()?;
@@ -568,10 +621,18 @@ pub mod class_features {
         }
         Ok(out)
     }
+
+    pub fn resolve_feature_values(
+        pack: &CompiledRulePack,
+        d: &CharacterDraft,
+        stats: &std::collections::BTreeMap<String, i32>,
+    ) -> Result<Vec<ResolvedClassFeature>, String> {
+        resolve_feature_values_checked(pack, d, stats).map_err(Into::into)
+    }
 }
 
 pub mod wizard_specialization {
-    use crate::CharacterDraft;
+    use crate::{CharacterDraft, EngineError, EngineResult};
 
     pub const SCHOOLS: [&str; 8] = [
         "Abjuration",
@@ -584,27 +645,33 @@ pub mod wizard_specialization {
         "Transmutation",
     ];
 
-    pub fn canonical(name: &str) -> Result<String, String> {
+    pub fn canonical(name: &str) -> EngineResult<String> {
         SCHOOLS
             .iter()
             .find(|school| school.eq_ignore_ascii_case(name.trim()))
             .map(|school| school.to_string())
-            .ok_or("Choose one of the eight actual schools; Universal is not a specialty".into())
+            .ok_or_else(|| {
+                EngineError::invalid_input(
+                    "Choose one of the eight actual schools; Universal is not a specialty",
+                )
+            })
     }
 
-    pub fn choices(d: &CharacterDraft) -> Result<(Option<String>, Vec<String>), String> {
+    pub fn choices(d: &CharacterDraft) -> EngineResult<(Option<String>, Vec<String>)> {
         let Some(record) = &d.class_play.arcane.wizard_specialization else {
             return Ok((None, Vec::new()));
         };
         if record.source.trim().is_empty() || record.source.len() > 1000 {
-            return Err("Wizard school selection requires its actual bounded source".into());
+            return Err(EngineError::missing_evidence(
+                "Wizard school selection requires its actual bounded source",
+            ));
         }
         let school = record.school.as_deref().map(canonical).transpose()?;
         let prohibited = record
             .prohibited
             .iter()
             .map(|school| canonical(school))
-            .collect::<Result<Vec<_>, _>>()?;
+            .collect::<EngineResult<Vec<_>>>()?;
         let unique = prohibited.iter().collect::<std::collections::BTreeSet<_>>();
         let required = match school.as_deref() {
             None => 0,
@@ -617,7 +684,7 @@ pub mod wizard_specialization {
                 .iter()
                 .any(|ban| ban == "Divination" || Some(ban) == school.as_ref())
         {
-            return Err("A generalist bans no school; a Diviner bans one, other specialists two distinct schools, excluding Divination and their specialty".into());
+            return Err(EngineError::rule_failure("A generalist bans no school; a Diviner bans one, other specialists two distinct schools, excluding Divination and their specialty"));
         }
         Ok((school, prohibited))
     }

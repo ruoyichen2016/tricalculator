@@ -52,10 +52,11 @@ pub fn apply_effects_with_index(
     if draft.build_history.is_some() {
         return match draft.materialized() {
             Ok(d) => apply_effects_with_index(pack, &d, pack_index),
-            Err(error) => EffectState {
-                diagnostics: vec![error],
-                ..Default::default()
-            },
+            Err(error) => {
+                let mut state = EffectState::default();
+                state.push_diagnostic(crate::snapshot::SnapshotDomain::CoreStats, error);
+                state
+            }
         };
     }
     // Retract only this class source before seeding identity and prerequisites.
@@ -93,9 +94,9 @@ fn run_effect_fixed_point(
             return next;
         }
         if !seen.insert(signature.clone()) {
-            next.diagnostics.push(
-                "effect activation dependency cycle; conditional effects have no stable result"
-                    .into(),
+            next.push_diagnostic(
+                crate::snapshot::SnapshotDomain::CoreStats,
+                "effect activation dependency cycle; conditional effects have no stable result",
             );
             return next;
         }
@@ -510,9 +511,10 @@ impl ExecutionContext<'_> {
             || resolved.key.contains("%LIST%")
             || resolved.key.contains("%list%")
         {
-            self.state
-                .diagnostics
-                .push(format!("unresolved grant choice `{}`", resolved.key));
+            self.state.push_diagnostic(
+                crate::snapshot::SnapshotDomain::General,
+                format!("unresolved grant choice `{}`", resolved.key),
+            );
             return;
         }
         if unavailable_cleric_grant(self.draft, source_entity, &resolved) {
@@ -540,10 +542,10 @@ impl ExecutionContext<'_> {
                     self.condition_state,
                 )
             {
-                self.state.diagnostics.push(format!(
-                    "grant `{}` failed embedded prerequisites",
-                    resolved.key
-                ));
+                self.state.push_diagnostic(
+                    crate::snapshot::SnapshotDomain::General,
+                    format!("grant `{}` failed embedded prerequisites", resolved.key),
+                );
                 return;
             }
             if !self.active.contains(&target) && self.queued.insert(target) {
@@ -617,7 +619,7 @@ fn evaluate_spell_resistance(
                 .map_err(|error| {
                     crate::derived::context(error, &format!("creature `{}` SR", entity.id.key), raw)
                 });
-            match crate::derived::report(result, &mut state.diagnostics) {
+            match state.report_formula(crate::snapshot::SnapshotDomain::Combat, result) {
                 Some(value) => {
                     state.spell_resistance =
                         Some(state.spell_resistance.map_or(value, |old| old.max(value)))
@@ -646,7 +648,7 @@ fn evaluate_derived_bab_and_saves(
             crate::bab::max_class_bab(pack, draft, &state.variables),
         ),
     ] {
-        match crate::derived::report(result, &mut state.diagnostics) {
+        match state.report_formula(crate::snapshot::SnapshotDomain::Combat, result) {
             Some(value) if key == "BAB" => state.total_bab = value,
             Some(value) => state.highest_class_bab = value,
             None => {
@@ -654,9 +656,9 @@ fn evaluate_derived_bab_and_saves(
             }
         }
     }
-    match crate::derived::report(
+    match state.report_formula(
+        crate::snapshot::SnapshotDomain::Combat,
         crate::bab::derive_base_saves(pack, draft, &state.variables),
-        &mut state.diagnostics,
     ) {
         Some(saves) => {
             state.base_saves = saves;
@@ -710,10 +712,10 @@ fn evaluate_pending_formulas(pending_formulas: Vec<PendingFormula>, state: &mut 
                         vec![pending.target.clone()]
                     };
                 if targets.is_empty() {
-                    state.diagnostics.push(format!(
-                        "Unresolved bonus target choice: {}",
-                        pending.target
-                    ));
+                    state.push_diagnostic(
+                        crate::snapshot::SnapshotDomain::for_bonus_target(&pending.target),
+                        format!("Unresolved bonus target choice: {}", pending.target),
+                    );
                 }
                 for target in targets {
                     let resolved = PendingFormula {
@@ -723,10 +725,13 @@ fn evaluate_pending_formulas(pending_formulas: Vec<PendingFormula>, state: &mut 
                     add_formula_target(state, &resolved, value);
                 }
             }
-            Err(error) => state.diagnostics.push(format!(
-                "unresolved formula `{}` for target `{}`: {}",
-                pending.expression, pending.target, error.message
-            )),
+            Err(error) => state.push_diagnostic(
+                crate::snapshot::SnapshotDomain::for_bonus_target(&pending.target),
+                format!(
+                    "unresolved formula `{}` for target `{}`: {}",
+                    pending.expression, pending.target, error.message
+                ),
+            ),
         }
     }
 }

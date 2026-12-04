@@ -63,6 +63,35 @@ pub(super) fn requirement_label(pre: &Predicate) -> String {
             "Deity requirement ({min_count}): {}",
             names.iter().cloned().collect::<Vec<_>>().join(", ")
         ),
+        Predicate::Domain { names, .. } => format!("Domain requirement: {}", names.join(", ")),
+        Predicate::Item { specs, min_count } => format!(
+            "Requires {min_count} matching item(s): {}",
+            specs
+                .iter()
+                .map(format_item_spec)
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        Predicate::Equipped {
+            specs, min_count, ..
+        } => format!(
+            "Requires {min_count} equipped item(s): {}",
+            specs
+                .iter()
+                .map(format_item_spec)
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        Predicate::HasEntity { entity } => {
+            format!("Requires {} `{}`", entity.entity_type, entity.key)
+        }
+        Predicate::SpecialAbility {
+            prefixes,
+            min_count,
+        } => format!(
+            "Requires {min_count} special ability: {}",
+            prefixes.join(", ")
+        ),
         Predicate::All(items) => items
             .iter()
             .map(requirement_label)
@@ -77,6 +106,15 @@ pub(super) fn requirement_label(pre: &Predicate) -> String {
         Predicate::Always => "No additional prerequisite".into(),
         Predicate::Variable { name, min, max } => format!("{name}: {}", bound(*min, *max)),
         _ => "Additional source requirement; see the attached RAW reference".into(),
+    }
+}
+
+fn format_item_spec(spec: &pcgen_core::ItemSpec) -> String {
+    match spec {
+        pcgen_core::ItemSpec::Name(name) => name.clone(),
+        pcgen_core::ItemSpec::Types(types) => format!("TYPE={}", types.join(".")),
+        pcgen_core::ItemSpec::BaseItem(base) => format!("BASEITEM={base}"),
+        pcgen_core::ItemSpec::WieldCategory(wield) => format!("WIELDCATEGORY={wield}"),
     }
 }
 
@@ -132,7 +170,59 @@ impl Engine {
             .filter_map(|idx| self.pack().entities.get(idx))
             .find(|e| {
                 e.category == category
-                    && (e.id.key.eq_ignore_ascii_case(ident) || e.name.eq_ignore_ascii_case(ident))
+                    && (e.id.key.eq_ignore_ascii_case(ident)
+                        || e.name.eq_ignore_ascii_case(ident)
+                        || crate::effects::normalized(&e.id.key) == norm
+                        || crate::effects::normalized(&e.name) == norm)
+            })
+    }
+
+    pub(super) fn find_equipment_entity(&self, ident: &str) -> Option<&CompiledEntity> {
+        let pack_index = self.effect_index();
+        let norm = crate::effects::normalized(ident);
+        let mut idxs = Vec::new();
+        if let Some(list) = pack_index.by_key.get(&norm) {
+            idxs.extend(list.iter().copied());
+        }
+        if let Some(list) = pack_index.by_name.get(&norm) {
+            idxs.extend(list.iter().copied());
+        }
+        idxs.sort_unstable();
+        idxs.dedup();
+        idxs.into_iter()
+            .filter_map(|idx| self.pack().entities.get(idx))
+            .find(|e| {
+                e.category == EntityCategory::Equipment
+                    && !e.id.entity_type.eq_ignore_ascii_case("equipmod")
+                    && (e.id.key.eq_ignore_ascii_case(ident)
+                        || e.name.eq_ignore_ascii_case(ident)
+                        || crate::effects::normalized(&e.id.key) == norm
+                        || crate::effects::normalized(&e.name) == norm)
+            })
+    }
+
+    pub(super) fn find_equipmod_entity(&self, ident: &str) -> Option<&CompiledEntity> {
+        let pack_index = self.effect_index();
+        let norm = crate::effects::normalized(ident);
+        let mut idxs = Vec::new();
+        if let Some(list) = pack_index.by_key.get(&norm) {
+            idxs.extend(list.iter().copied());
+        }
+        if let Some(list) = pack_index.by_name.get(&norm) {
+            idxs.extend(list.iter().copied());
+        }
+        idxs.sort_unstable();
+        idxs.dedup();
+        idxs.into_iter()
+            .filter_map(|idx| self.pack().entities.get(idx))
+            .find(|e| {
+                (e.category == EntityCategory::EquipmentModifier
+                    || (e.category == EntityCategory::Equipment
+                        && e.id.entity_type.eq_ignore_ascii_case("equipmod")))
+                    && (e.id.key.eq_ignore_ascii_case(ident)
+                        || e.name.eq_ignore_ascii_case(ident)
+                        || crate::effects::normalized(&e.id.key) == norm
+                        || crate::effects::normalized(&e.name) == norm)
             })
     }
 

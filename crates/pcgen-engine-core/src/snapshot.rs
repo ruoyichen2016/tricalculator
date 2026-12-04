@@ -71,9 +71,157 @@ pub struct ClassInteraction {
     pub exchange_level: Option<pcgen_core::ExchangeLevel>,
 }
 
-/// Validity applies to the complete derived result until field-level dependency
-/// validity is available. Diagnostics must never coexist with usable partial
-/// numbers at an output boundary.
+/// Logical evaluation domain for dependency-granular snapshot validity.
+///
+/// Dependencies form a directed acyclic graph rooted at [`SnapshotDomain::CoreStats`]:
+/// - [`SnapshotDomain::CoreStats`] is the root numeric foundation (ability scores,
+///   modifiers, size rank, creature type). Any diagnostic recorded in `CoreStats`
+///   cascades to every other domain.
+/// - [`SnapshotDomain::Combat`], [`SnapshotDomain::Skills`],
+///   [`SnapshotDomain::Spellcasting`], [`SnapshotDomain::Psionics`],
+///   [`SnapshotDomain::Companions`], [`SnapshotDomain::NonVancian`], and
+///   [`SnapshotDomain::General`] each depend on `CoreStats` and are otherwise
+///   isolated from one another unless an evaluation stage records a shared origin
+///   (for example, equipment resolution feeds both `Combat` and `Skills`, and
+///   active Truenaming propagates `Skills` diagnostics to `NonVancian`).
+/// - Unattributed diagnostics present in [`CharacterSnapshot::diagnostics`] without
+///   any entry in [`CharacterSnapshot::domain_diagnostics`] are treated as global
+///   failures and invalidate every domain for strict backward compatibility.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SnapshotDomain {
+    CoreStats,
+    Combat,
+    Skills,
+    Spellcasting,
+    Psionics,
+    Companions,
+    NonVancian,
+    General,
+}
+
+impl SnapshotDomain {
+    /// All snapshot domains in canonical order.
+    pub const ALL: &'static [SnapshotDomain] = &[
+        Self::CoreStats,
+        Self::Combat,
+        Self::Skills,
+        Self::Spellcasting,
+        Self::Psionics,
+        Self::Companions,
+        Self::NonVancian,
+        Self::General,
+    ];
+
+    /// Upstream domains whose diagnostics cascade into `self`.
+    pub const fn dependencies(self) -> &'static [SnapshotDomain] {
+        match self {
+            Self::CoreStats => &[],
+            Self::Combat
+            | Self::Skills
+            | Self::Spellcasting
+            | Self::Psionics
+            | Self::Companions
+            | Self::NonVancian
+            | Self::General => &[Self::CoreStats],
+        }
+    }
+
+    /// Canonical snake_case identifier matching serde output.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::CoreStats => "core_stats",
+            Self::Combat => "combat",
+            Self::Skills => "skills",
+            Self::Spellcasting => "spellcasting",
+            Self::Psionics => "psionics",
+            Self::Companions => "companions",
+            Self::NonVancian => "non_vancian",
+            Self::General => "general",
+        }
+    }
+
+    /// Classify a rule/effect bonus target string (e.g. `STAT.STR`, `COMBAT.AC`,
+    /// `SKILL.Spot`, `CASTERLEVEL.Wizard`) into the domain it modifies.
+    pub fn for_bonus_target(target: &str) -> Self {
+        let upper = target.trim().to_ascii_uppercase();
+        if upper.starts_with("STAT.") || upper == "STAT" || upper.starts_with("SIZEMOD") {
+            Self::CoreStats
+        } else if upper == "HP"
+            || upper.starts_with("HP.")
+            || upper == "BAB"
+            || upper.contains("BASEAB")
+            || upper.contains("EPICAB")
+            || upper == "AC"
+            || upper.starts_with("COMBAT.")
+            || upper.starts_with("SAVE")
+            || upper.starts_with("CHECKS.")
+            || upper.contains("TOHIT")
+            || upper.starts_with("WEAPON")
+            || upper.starts_with("DAMAGE")
+            || upper.starts_with("INIT")
+            || upper.starts_with("MOVE")
+            || upper == "SR"
+            || upper.starts_with("SR.")
+            || upper == "DR"
+            || upper.starts_with("DR.")
+            || upper.starts_with("REACH")
+            || upper.starts_with("TURN")
+        {
+            Self::Combat
+        } else if upper.starts_with("SKILL") {
+            Self::Skills
+        } else if upper.starts_with("CASTERLEVEL")
+            || upper.starts_with("SPELL")
+            || upper.starts_with("DC.")
+            || upper.starts_with("PCLEVEL")
+            || upper.starts_with("DOMAIN")
+        {
+            Self::Spellcasting
+        } else if upper == "PP"
+            || upper.starts_with("POWER")
+            || upper.starts_with("MANIFESTER")
+            || upper.starts_with("PSIONIC")
+        {
+            Self::Psionics
+        } else if upper.starts_with("COMPANION") || upper.starts_with("FOLLOWER") {
+            Self::Companions
+        } else if upper.starts_with("BINDER")
+            || upper.starts_with("VESTIGE")
+            || upper.starts_with("MYSTERY")
+            || upper.starts_with("SHADOWCASTER")
+            || upper.starts_with("TRUENAME")
+            || upper.starts_with("INITIATOR")
+            || upper.starts_with("MANEUVER")
+            || upper.starts_with("ESSENTIA")
+            || upper.starts_with("MELD")
+            || upper.starts_with("INCARNUM")
+        {
+            Self::NonVancian
+        } else {
+            Self::General
+        }
+    }
+}
+
+/// Availability status for a single [`SnapshotDomain`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum DomainValidity {
+    Available,
+    Unavailable { reasons: Vec<String> },
+}
+
+impl DomainValidity {
+    pub fn is_available(&self) -> bool {
+        matches!(self, Self::Available)
+    }
+}
+
+/// Whole-snapshot validity summary retained for backward compatibility.
+///
+/// For domain-granular availability, inspect [`CharacterSnapshot::domain_validity`],
+/// [`CharacterSnapshot::is_domain_available`], and [`CharacterSnapshot::available_in`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
 pub enum SnapshotValidity<'a> {
@@ -100,159 +248,488 @@ impl CharacterSnapshot {
     pub fn available<T>(&self, value: T) -> Option<T> {
         self.is_available().then_some(value)
     }
+
+    /// Record a diagnostic attributed to `domain`, keeping the flat
+    /// [`Self::diagnostics`] list and [`Self::domain_diagnostics`] map synchronized.
+    pub fn record_diagnostic(&mut self, domain: SnapshotDomain, message: impl Into<String>) {
+        let message = message.into();
+        if !self.diagnostics.contains(&message) {
+            self.diagnostics.push(message.clone());
+        }
+        let bucket = self.domain_diagnostics.entry(domain).or_default();
+        if !bucket.contains(&message) {
+            bucket.push(message);
+        }
+    }
+
+    fn has_unattributed_diagnostics(&self) -> bool {
+        self.diagnostics.iter().any(|message| {
+            !self
+                .domain_diagnostics
+                .values()
+                .any(|bucket| bucket.contains(message))
+        })
+    }
+
+    /// Whether `domain` (and all of its upstream dependencies) evaluated without diagnostics.
+    pub fn is_domain_available(&self, domain: SnapshotDomain) -> bool {
+        if self
+            .domain_diagnostics
+            .get(&domain)
+            .is_some_and(|v| !v.is_empty())
+        {
+            return false;
+        }
+        if domain.dependencies().iter().any(|dep| {
+            self.domain_diagnostics
+                .get(dep)
+                .is_some_and(|v| !v.is_empty())
+        }) {
+            return false;
+        }
+        !self.has_unattributed_diagnostics()
+    }
+
+    /// Resolved validity and deduplicated reasons for `domain`, including
+    /// cascaded upstream dependency diagnostics and any unattributed global diagnostics.
+    pub fn domain_validity(&self, domain: SnapshotDomain) -> DomainValidity {
+        let mut reasons = Vec::new();
+        let mut push_unique = |message: &String| {
+            if !reasons.contains(message) {
+                reasons.push(message.clone());
+            }
+        };
+        if let Some(direct) = self.domain_diagnostics.get(&domain) {
+            for message in direct {
+                push_unique(message);
+            }
+        }
+        for dep in domain.dependencies() {
+            if let Some(upstream) = self.domain_diagnostics.get(dep) {
+                for message in upstream {
+                    push_unique(message);
+                }
+            }
+        }
+        for message in &self.diagnostics {
+            if !self
+                .domain_diagnostics
+                .values()
+                .any(|bucket| bucket.contains(message))
+            {
+                push_unique(message);
+            }
+        }
+        if reasons.is_empty() {
+            DomainValidity::Available
+        } else {
+            DomainValidity::Unavailable { reasons }
+        }
+    }
+
+    /// Read a computed candidate only when `domain` (and its dependencies) are valid.
+    pub fn available_in<T>(&self, domain: SnapshotDomain, value: T) -> Option<T> {
+        self.is_domain_available(domain).then_some(value)
+    }
+
+    /// True when at least one evaluation domain produced usable derived values.
+    pub fn any_domain_available(&self) -> bool {
+        SnapshotDomain::ALL
+            .iter()
+            .any(|&domain| self.is_domain_available(domain))
+    }
+
+    /// Full per-domain validity map covering every [`SnapshotDomain`].
+    pub fn domain_validity_map(&self) -> BTreeMap<SnapshotDomain, DomainValidity> {
+        SnapshotDomain::ALL
+            .iter()
+            .map(|&domain| (domain, self.domain_validity(domain)))
+            .collect()
+    }
 }
 
-// Serialize at the model boundary, so JSON exports and direct API serialization
-// cannot accidentally publish partial candidates. Identity and entered level
-// remain readable; all computed fields are null when evaluation is unavailable.
+// Serialize at the model boundary with dependency-granular domain validity, so
+// isolated domain failures suppress only their affected domain while global or
+// CoreStats failures cascade across all dependent domains. Identity and entered
+// level always remain readable.
 impl Serialize for CharacterSnapshot {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeStruct;
-        let extra_non_vancian = usize::from(self.is_available() && self.pact_binding.is_some())
-            + usize::from(self.is_available() && self.shadow_magic.is_some())
-            + usize::from(self.is_available() && self.truenaming.is_some())
-            + usize::from(self.is_available() && self.martial_adept.is_some())
-            + usize::from(self.is_available() && self.incarnum.is_some());
+        let non_vancian_ok = self.is_domain_available(SnapshotDomain::NonVancian);
+        let extra_non_vancian = usize::from(non_vancian_ok && self.pact_binding.is_some())
+            + usize::from(non_vancian_ok && self.shadow_magic.is_some())
+            + usize::from(non_vancian_ok && self.truenaming.is_some())
+            + usize::from(non_vancian_ok && self.martial_adept.is_some())
+            + usize::from(non_vancian_ok && self.incarnum.is_some());
         let mut output =
-            serializer.serialize_struct("CharacterSnapshot", 82 + extra_non_vancian)?;
+            serializer.serialize_struct("CharacterSnapshot", 83 + extra_non_vancian)?;
+        self.serialize_identity_core_and_combat(&mut output)?;
+        self.serialize_casting_psionics_and_abilities(&mut output)?;
+        self.serialize_body_provenance_and_non_vancian(&mut output)?;
+        output.end()
+    }
+}
+
+impl CharacterSnapshot {
+    fn serialize_identity_core_and_combat<S: serde::ser::SerializeStruct>(
+        &self,
+        output: &mut S,
+    ) -> Result<(), S::Error> {
         output.serialize_field("validity", &self.validity())?;
+        output.serialize_field("domain_validity", &self.domain_validity_map())?;
         output.serialize_field("rule_gaps", &self.rule_gaps)?;
-        output.serialize_field("spell_access", &self.available(&self.spell_access))?;
+        output.serialize_field(
+            "spell_access",
+            &self.available_in(SnapshotDomain::Spellcasting, &self.spell_access),
+        )?;
         output.serialize_field("draft_id", &self.draft_id)?;
         output.serialize_field("name", &self.name)?;
         output.serialize_field("race_id", &self.race_id)?;
-        output.serialize_field("creature_type", &self.available(&self.creature_type))?;
-        output.serialize_field("body_immunities", &self.available(&self.body_immunities))?;
+        output.serialize_field(
+            "creature_type",
+            &self.available_in(SnapshotDomain::CoreStats, &self.creature_type),
+        )?;
+        output.serialize_field(
+            "body_immunities",
+            &self.available_in(SnapshotDomain::CoreStats, &self.body_immunities),
+        )?;
         output.serialize_field("total_level", &self.total_level)?;
-        output.serialize_field("size_rank", &self.available(&self.size_rank))?;
-        output.serialize_field("stats", &self.available(&self.stats))?;
-        output.serialize_field("hit_points", &self.available(&self.hit_points))?;
-        output.serialize_field("skill_points", &self.available(&self.skill_points))?;
-        output.serialize_field("feat_slots", &self.available(&self.feat_slots))?;
+        output.serialize_field(
+            "size_rank",
+            &self.available_in(SnapshotDomain::CoreStats, &self.size_rank),
+        )?;
+        output.serialize_field(
+            "stats",
+            &self.available_in(SnapshotDomain::CoreStats, &self.stats),
+        )?;
+        output.serialize_field(
+            "hit_points",
+            &self.available_in(SnapshotDomain::Combat, &self.hit_points),
+        )?;
+        output.serialize_field(
+            "skill_points",
+            &self.available_in(SnapshotDomain::Skills, &self.skill_points),
+        )?;
+        output.serialize_field(
+            "feat_slots",
+            &self.available_in(SnapshotDomain::General, &self.feat_slots),
+        )?;
         output.serialize_field(
             "base_attack_bonus",
-            &self.available(&self.base_attack_bonus),
+            &self.available_in(SnapshotDomain::Combat, &self.base_attack_bonus),
         )?;
-        output.serialize_field("melee_attack", &self.available(&self.melee_attack))?;
-        output.serialize_field("ranged_attack", &self.available(&self.ranged_attack))?;
-        output.serialize_field("grapple_attack", &self.available(&self.grapple_attack))?;
+        output.serialize_field(
+            "melee_attack",
+            &self.available_in(SnapshotDomain::Combat, &self.melee_attack),
+        )?;
+        output.serialize_field(
+            "ranged_attack",
+            &self.available_in(SnapshotDomain::Combat, &self.ranged_attack),
+        )?;
+        output.serialize_field(
+            "grapple_attack",
+            &self.available_in(SnapshotDomain::Combat, &self.grapple_attack),
+        )?;
         output.serialize_field(
             "class_interactions",
-            &self.available(&self.class_interactions),
+            &self.available_in(SnapshotDomain::General, &self.class_interactions),
         )?;
-        output.serialize_field("prohibited_costs", &self.available(&self.prohibited_costs))?;
-        output.serialize_field("initiative", &self.available(&self.initiative))?;
-        output.serialize_field("armor_class", &self.available(&self.armor_class))?;
-        output.serialize_field("armor_bonus", &self.available(&self.armor_bonus))?;
-        output.serialize_field("shield_bonus", &self.available(&self.shield_bonus))?;
-        output.serialize_field("touch_ac", &self.available(&self.touch_ac))?;
-        output.serialize_field("flat_footed_ac", &self.available(&self.flat_footed_ac))?;
-        output.serialize_field("saves", &self.available(&self.saves))?;
-        output.serialize_field("skills", &self.available(&self.skills))?;
-        output.serialize_field("attack_bonuses", &self.available(&self.attack_bonuses))?;
-        output.serialize_field("insight_bonuses", &self.available(&self.insight_bonuses))?;
-        output.serialize_field("caster_levels", &self.available(&self.caster_levels))?;
+        output.serialize_field(
+            "prohibited_costs",
+            &self.available_in(SnapshotDomain::General, &self.prohibited_costs),
+        )?;
+        output.serialize_field(
+            "initiative",
+            &self.available_in(SnapshotDomain::Combat, &self.initiative),
+        )?;
+        output.serialize_field(
+            "armor_class",
+            &self.available_in(SnapshotDomain::Combat, &self.armor_class),
+        )?;
+        output.serialize_field(
+            "armor_bonus",
+            &self.available_in(SnapshotDomain::Combat, &self.armor_bonus),
+        )?;
+        output.serialize_field(
+            "shield_bonus",
+            &self.available_in(SnapshotDomain::Combat, &self.shield_bonus),
+        )?;
+        output.serialize_field(
+            "touch_ac",
+            &self.available_in(SnapshotDomain::Combat, &self.touch_ac),
+        )?;
+        output.serialize_field(
+            "flat_footed_ac",
+            &self.available_in(SnapshotDomain::Combat, &self.flat_footed_ac),
+        )?;
+        output.serialize_field(
+            "saves",
+            &self.available_in(SnapshotDomain::Combat, &self.saves),
+        )?;
+        output.serialize_field(
+            "skills",
+            &self.available_in(SnapshotDomain::Skills, &self.skills),
+        )?;
+        output.serialize_field(
+            "attack_bonuses",
+            &self.available_in(SnapshotDomain::Combat, &self.attack_bonuses),
+        )?;
+        output.serialize_field(
+            "insight_bonuses",
+            &self.available_in(SnapshotDomain::Combat, &self.insight_bonuses),
+        )
+    }
+
+    fn serialize_casting_psionics_and_abilities<S: serde::ser::SerializeStruct>(
+        &self,
+        output: &mut S,
+    ) -> Result<(), S::Error> {
+        output.serialize_field(
+            "caster_levels",
+            &self.available_in(SnapshotDomain::Spellcasting, &self.caster_levels),
+        )?;
         output.serialize_field(
             "caster_level_bonus",
-            &self.available(&self.caster_level_bonus),
+            &self.available_in(SnapshotDomain::Spellcasting, &self.caster_level_bonus),
         )?;
         output.serialize_field(
             "explicit_prepared_count",
-            &self.available(&self.explicit_prepared_count),
+            &self.available_in(SnapshotDomain::Spellcasting, &self.explicit_prepared_count),
         )?;
-        output.serialize_field("spell_dcs", &self.available(&self.spell_dcs))?;
-        output.serialize_field("spell_slots", &self.available(&self.spell_slots))?;
-        output.serialize_field("known_limits", &self.available(&self.known_limits))?;
-        output.serialize_field("prepared_spells", &self.available(&self.prepared_spells))?;
+        output.serialize_field(
+            "spell_dcs",
+            &self.available_in(SnapshotDomain::Spellcasting, &self.spell_dcs),
+        )?;
+        output.serialize_field(
+            "spell_slots",
+            &self.available_in(SnapshotDomain::Spellcasting, &self.spell_slots),
+        )?;
+        output.serialize_field(
+            "known_limits",
+            &self.available_in(SnapshotDomain::Spellcasting, &self.known_limits),
+        )?;
+        output.serialize_field(
+            "prepared_spells",
+            &self.available_in(SnapshotDomain::Spellcasting, &self.prepared_spells),
+        )?;
         output.serialize_field(
             "spell_power_types",
-            &self.available(&self.spell_power_types),
+            &self.available_in(SnapshotDomain::Spellcasting, &self.spell_power_types),
         )?;
-        output.serialize_field("max_spell_level", &self.available(&self.max_spell_level))?;
-        output.serialize_field("has_spellbook", &self.available(&self.has_spellbook))?;
+        output.serialize_field(
+            "max_spell_level",
+            &self.available_in(SnapshotDomain::Spellcasting, &self.max_spell_level),
+        )?;
+        output.serialize_field(
+            "has_spellbook",
+            &self.available_in(SnapshotDomain::Spellcasting, &self.has_spellbook),
+        )?;
         output.serialize_field(
             "prohibited_spells",
-            &self.available(&self.prohibited_spells),
+            &self.available_in(SnapshotDomain::Spellcasting, &self.prohibited_spells),
         )?;
-        output.serialize_field("power_points", &self.available(&self.power_points))?;
+        output.serialize_field(
+            "power_points",
+            &self.available_in(SnapshotDomain::Psionics, &self.power_points),
+        )?;
         output.serialize_field(
             "manifester_levels",
-            &self.available(&self.manifester_levels),
+            &self.available_in(SnapshotDomain::Psionics, &self.manifester_levels),
         )?;
-        output.serialize_field("powers_known", &self.available(&self.powers_known))?;
+        output.serialize_field(
+            "powers_known",
+            &self.available_in(SnapshotDomain::Psionics, &self.powers_known),
+        )?;
         output.serialize_field(
             "powers_unavailable",
-            &self.available(&self.powers_unavailable),
+            &self.available_in(SnapshotDomain::Psionics, &self.powers_unavailable),
         )?;
-        output.serialize_field("ability_lists", &self.available(&self.ability_lists))?;
-        output.serialize_field("ability_pools", &self.available(&self.ability_pools))?;
+        output.serialize_field(
+            "ability_lists",
+            &self.available_in(SnapshotDomain::General, &self.ability_lists),
+        )?;
+        output.serialize_field(
+            "ability_pools",
+            &self.available_in(SnapshotDomain::General, &self.ability_pools),
+        )?;
         output.serialize_field(
             "ability_pool_usage",
-            &self.available(&self.ability_pool_usage),
+            &self.available_in(SnapshotDomain::General, &self.ability_pool_usage),
         )?;
         output.serialize_field(
             "repeatable_abilities",
-            &self.available(&self.repeatable_abilities),
+            &self.available_in(SnapshotDomain::General, &self.repeatable_abilities),
         )?;
-        output.serialize_field("languages", &self.available(&self.languages))?;
-        output.serialize_field("class_choices", &self.available(&self.class_choices))?;
-        output.serialize_field("deity_domains", &self.available(&self.deity_domains))?;
-        output.serialize_field("vision", &self.available(&self.vision))?;
-        output.serialize_field("damage_reduction", &self.available(&self.damage_reduction))?;
-        output.serialize_field("spell_resistance", &self.available(&self.spell_resistance))?;
-        output.serialize_field("natural_attacks", &self.available(&self.natural_attacks))?;
-        output.serialize_field("reach_feet", &self.available(&self.reach_feet))?;
-        output.serialize_field("reach_mult", &self.available(&self.reach_mult))?;
-        output.serialize_field("unarmed_damage", &self.available(&self.unarmed_damage))?;
-        output.serialize_field("unarmed_mult", &self.available(&self.unarmed_mult))?;
-        output.serialize_field("attack_cycle", &self.available(&self.attack_cycle))?;
-        output.serialize_field("movement", &self.available(&self.movement))?;
-        output.serialize_field("equipment", &self.available(&self.equipment))?;
-        output.serialize_field("companions", &self.available(&self.companions))?;
-        output.serialize_field("gestalt", &self.available(&self.gestalt))?;
-        output.serialize_field("faith_decisions", &self.available(&self.faith_decisions))?;
-        output.serialize_field("domain_spells", &self.available(&self.domain_spells))?;
-        output.serialize_field("spell_effects", &self.available(&self.spell_effects))?;
+        output.serialize_field(
+            "languages",
+            &self.available_in(SnapshotDomain::General, &self.languages),
+        )?;
+        output.serialize_field(
+            "class_choices",
+            &self.available_in(SnapshotDomain::General, &self.class_choices),
+        )?;
+        output.serialize_field(
+            "deity_domains",
+            &self.available_in(SnapshotDomain::Spellcasting, &self.deity_domains),
+        )
+    }
+
+    fn serialize_body_provenance_and_non_vancian<S: serde::ser::SerializeStruct>(
+        &self,
+        output: &mut S,
+    ) -> Result<(), S::Error> {
+        output.serialize_field(
+            "vision",
+            &self.available_in(SnapshotDomain::Combat, &self.vision),
+        )?;
+        output.serialize_field(
+            "damage_reduction",
+            &self.available_in(SnapshotDomain::Combat, &self.damage_reduction),
+        )?;
+        output.serialize_field(
+            "spell_resistance",
+            &self.available_in(SnapshotDomain::Combat, &self.spell_resistance),
+        )?;
+        output.serialize_field(
+            "natural_attacks",
+            &self.available_in(SnapshotDomain::Combat, &self.natural_attacks),
+        )?;
+        output.serialize_field(
+            "reach_feet",
+            &self.available_in(SnapshotDomain::Combat, &self.reach_feet),
+        )?;
+        output.serialize_field(
+            "reach_mult",
+            &self.available_in(SnapshotDomain::Combat, &self.reach_mult),
+        )?;
+        output.serialize_field(
+            "unarmed_damage",
+            &self.available_in(SnapshotDomain::Combat, &self.unarmed_damage),
+        )?;
+        output.serialize_field(
+            "unarmed_mult",
+            &self.available_in(SnapshotDomain::Combat, &self.unarmed_mult),
+        )?;
+        output.serialize_field(
+            "attack_cycle",
+            &self.available_in(SnapshotDomain::Combat, &self.attack_cycle),
+        )?;
+        output.serialize_field(
+            "movement",
+            &self.available_in(SnapshotDomain::Combat, &self.movement),
+        )?;
+        output.serialize_field(
+            "equipment",
+            &self.available_in(SnapshotDomain::Combat, &self.equipment),
+        )?;
+        output.serialize_field(
+            "companions",
+            &self.available_in(SnapshotDomain::Companions, &self.companions),
+        )?;
+        output.serialize_field(
+            "gestalt",
+            &self.available_in(SnapshotDomain::General, &self.gestalt),
+        )?;
+        output.serialize_field(
+            "faith_decisions",
+            &self.available_in(SnapshotDomain::Spellcasting, &self.faith_decisions),
+        )?;
+        output.serialize_field(
+            "domain_spells",
+            &self.available_in(SnapshotDomain::Spellcasting, &self.domain_spells),
+        )?;
+        output.serialize_field(
+            "spell_effects",
+            &self.available_in(SnapshotDomain::Spellcasting, &self.spell_effects),
+        )?;
         output.serialize_field(
             "applied_spell_effects",
-            &self.available(&self.applied_spell_effects),
+            &self.available_in(SnapshotDomain::Spellcasting, &self.applied_spell_effects),
         )?;
-        output.serialize_field("variant_effects", &self.available(&self.variant_effects))?;
-        output.serialize_field("explanations", &self.available(&self.explanations))?;
+        output.serialize_field(
+            "variant_effects",
+            &self.available_in(SnapshotDomain::General, &self.variant_effects),
+        )?;
+        output.serialize_field(
+            "explanations",
+            &self.available_in(SnapshotDomain::General, &self.explanations),
+        )?;
         output.serialize_field("diagnostics", &self.diagnostics)?;
-        output.serialize_field("variables", &self.available(&self.variables))?;
+        output.serialize_field(
+            "variables",
+            &self.available_in(SnapshotDomain::General, &self.variables),
+        )?;
         output.serialize_field(
             "external_modifiers",
-            &self.available(&self.external_modifiers),
+            &self.available_in(SnapshotDomain::General, &self.external_modifiers),
         )?;
-        output.serialize_field("active_abilities", &self.available(&self.active_abilities))?;
-        output.serialize_field("choices", &self.available(&self.choices))?;
-        output.serialize_field("choice_bindings", &self.available(&self.choice_bindings))?;
-        output.serialize_field("active_states", &self.available(&self.active_states))?;
+        output.serialize_field(
+            "active_abilities",
+            &self.available_in(SnapshotDomain::General, &self.active_abilities),
+        )?;
+        output.serialize_field(
+            "choices",
+            &self.available_in(SnapshotDomain::General, &self.choices),
+        )?;
+        output.serialize_field(
+            "choice_bindings",
+            &self.available_in(SnapshotDomain::General, &self.choice_bindings),
+        )?;
+        output.serialize_field(
+            "active_states",
+            &self.available_in(SnapshotDomain::General, &self.active_states),
+        )?;
         output.serialize_field(
             "unresolved_choices",
-            &self.available(&self.unresolved_choices),
+            &self.available_in(SnapshotDomain::General, &self.unresolved_choices),
         )?;
-        output.serialize_field("applied_effects", &self.available(&self.applied_effects))?;
-        output.serialize_field("provenance", &self.available(&self.provenance))?;
-        output.serialize_field("turning", &self.available(&self.turning))?;
-        output.serialize_field("uncanny_dodge", &self.available(&self.uncanny_dodge))?;
-        if let Some(pact_binding) = self.available(self.pact_binding.as_ref()).flatten() {
+        output.serialize_field(
+            "applied_effects",
+            &self.available_in(SnapshotDomain::General, &self.applied_effects),
+        )?;
+        output.serialize_field(
+            "provenance",
+            &self.available_in(SnapshotDomain::General, &self.provenance),
+        )?;
+        output.serialize_field(
+            "turning",
+            &self.available_in(SnapshotDomain::Combat, &self.turning),
+        )?;
+        output.serialize_field(
+            "uncanny_dodge",
+            &self.available_in(SnapshotDomain::Combat, &self.uncanny_dodge),
+        )?;
+        if let Some(pact_binding) = self
+            .available_in(SnapshotDomain::NonVancian, self.pact_binding.as_ref())
+            .flatten()
+        {
             output.serialize_field("pact_binding", pact_binding)?;
         }
-        if let Some(shadow_magic) = self.available(self.shadow_magic.as_ref()).flatten() {
+        if let Some(shadow_magic) = self
+            .available_in(SnapshotDomain::NonVancian, self.shadow_magic.as_ref())
+            .flatten()
+        {
             output.serialize_field("shadow_magic", shadow_magic)?;
         }
-        if let Some(truenaming) = self.available(self.truenaming.as_ref()).flatten() {
+        if let Some(truenaming) = self
+            .available_in(SnapshotDomain::NonVancian, self.truenaming.as_ref())
+            .flatten()
+        {
             output.serialize_field("truenaming", truenaming)?;
         }
-        if let Some(martial_adept) = self.available(self.martial_adept.as_ref()).flatten() {
+        if let Some(martial_adept) = self
+            .available_in(SnapshotDomain::NonVancian, self.martial_adept.as_ref())
+            .flatten()
+        {
             output.serialize_field("martial_adept", martial_adept)?;
         }
-        if let Some(incarnum) = self.available(self.incarnum.as_ref()).flatten() {
+        if let Some(incarnum) = self
+            .available_in(SnapshotDomain::NonVancian, self.incarnum.as_ref())
+            .flatten()
+        {
             output.serialize_field("incarnum", incarnum)?;
         }
-        output.end()
+        Ok(())
     }
 }
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -383,6 +860,8 @@ pub struct CharacterSnapshot {
     pub variant_effects: BTreeMap<String, Vec<String>>,
     pub explanations: BTreeMap<String, Vec<Contribution>>,
     pub diagnostics: Vec<String>,
+    /// Diagnostics grouped by the [`SnapshotDomain`] that produced them.
+    pub domain_diagnostics: BTreeMap<SnapshotDomain, Vec<String>>,
     pub variables: BTreeMap<String, i32>,
     pub external_modifiers: BTreeMap<String, i32>,
     pub active_abilities: Vec<String>,

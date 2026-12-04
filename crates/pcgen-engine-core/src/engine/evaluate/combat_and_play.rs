@@ -5,9 +5,10 @@ use super::super::stats::{normalized_name, save_ability_modifier};
 use super::super::Engine;
 use super::typed_bonuses::{attack_bonus_targets, save_bonus_components, skill_bonus_components};
 use crate::bonuses::{stacked_components, BonusPolicy};
+use crate::derived::DiagnosticSink;
 use crate::draft::{CharacterDraft, ClassLevelSummary};
 use crate::effects::{EffectState, TypedBonus};
-use crate::snapshot::{AbilityPoolUsage, ClassInteraction, SpellEffectApplication};
+use crate::snapshot::{AbilityPoolUsage, ClassInteraction, SnapshotDomain, SpellEffectApplication};
 use pcgen_core::{DomainSpell, GestaltPlan, ProhibitedSpell, SaveKind};
 use std::collections::BTreeMap;
 
@@ -34,6 +35,24 @@ pub(super) struct ProgressionAndPoolsOutcome {
     pub(super) repeatable_abilities: Vec<String>,
     pub(super) languages: Vec<String>,
     pub(super) class_choices: BTreeMap<String, String>,
+}
+
+pub(super) struct ProgressionAndPoolsInput<'a> {
+    pub(super) draft: &'a CharacterDraft,
+    pub(super) effect_state: &'a EffectState,
+    pub(super) class_levels: &'a [ClassLevelSummary],
+    pub(super) gestalt: Option<&'a GestaltPlan>,
+    pub(super) stat_mods: &'a BTreeMap<String, i32>,
+    pub(super) total_level: u32,
+}
+
+pub(super) struct SpellAccessInput<'a> {
+    pub(super) draft: &'a CharacterDraft,
+    pub(super) effect_state: &'a EffectState,
+    pub(super) domain_spells: &'a BTreeMap<String, Vec<DomainSpell>>,
+    pub(super) prepared_spells: &'a BTreeMap<String, u32>,
+    pub(super) spell_bonuses: &'a [SpellEffectApplication],
+    pub(super) caster_levels: &'a BTreeMap<String, i32>,
 }
 
 pub(super) struct SpellAccessOutcome {
@@ -102,7 +121,7 @@ impl Engine {
         gestalt: Option<&GestaltPlan>,
         stat_mods: &BTreeMap<String, i32>,
         all_typed_bonuses: &[TypedBonus],
-        diagnostics: &mut Vec<String>,
+        diagnostics: &mut DiagnosticSink,
     ) -> BTreeMap<String, i32> {
         let mut saves = if let Some(plan) = gestalt {
             let mut saves = BTreeMap::new();
@@ -128,9 +147,10 @@ impl Engine {
             let mut fort = save_ability_modifier(stat_mods, SaveKind::Fortitude);
             let mut reflex = save_ability_modifier(stat_mods, SaveKind::Reflex);
             let mut will = save_ability_modifier(stat_mods, SaveKind::Will);
-            if let Some(base) = crate::derived::report(
+            if let Some(base) = crate::derived::report_in(
                 crate::bab::derive_base_saves(&self.pack, draft, &effect_state.variables),
                 diagnostics,
+                SnapshotDomain::Combat,
             ) {
                 fort += base.get(&SaveKind::Fortitude).copied().unwrap_or_default();
                 reflex += base.get(&SaveKind::Reflex).copied().unwrap_or_default();
@@ -153,9 +173,9 @@ impl Engine {
         &self,
         draft: &CharacterDraft,
         effect_state: &EffectState,
-        diagnostics: &mut Vec<String>,
+        diagnostics: &mut DiagnosticSink,
     ) -> i32 {
-        crate::derived::report(
+        crate::derived::report_in(
             crate::bab::compute_bab(
                 &self.pack,
                 draft,
@@ -163,6 +183,7 @@ impl Engine {
                 &effect_state.external_modifiers,
             ),
             diagnostics,
+            SnapshotDomain::Combat,
         )
         .unwrap_or_default()
     }
@@ -176,12 +197,16 @@ impl Engine {
         stats: &BTreeMap<String, i32>,
         armor_check_penalty: i32,
         all_typed_bonuses: &[TypedBonus],
-        diagnostics: &mut Vec<String>,
+        diagnostics: &mut DiagnosticSink,
     ) -> BTreeMap<String, i32> {
         // Recompute ability modifiers for skill math using post-spell stats:
         // `stat_mods` was computed before spell STAT bonuses were folded.
-        let skill_stat_mods = self.ability_modifiers(stats, diagnostics);
-        let mut skills = self.skills(draft, &skill_stat_mods, armor_check_penalty, diagnostics);
+        let skill_stat_mods = diagnostics.record_for(SnapshotDomain::CoreStats, |diags| {
+            self.ability_modifiers(stats, diags)
+        });
+        let mut skills = diagnostics.record_for(SnapshotDomain::Skills, |diags| {
+            self.skills(draft, &skill_stat_mods, armor_check_penalty, diags)
+        });
         for (skill, total) in stacked_components(all_typed_bonuses, skill_bonus_components) {
             // Apply typed skill bonuses.  Skills already tracked by the draft
             // are updated in place; untrained-but-usable skills that only
@@ -294,10 +319,12 @@ impl Engine {
         class_levels: &[ClassLevelSummary],
         stat_mods: &BTreeMap<String, i32>,
         negative_levels: i32,
-        diagnostics: &mut Vec<String>,
+        diagnostics: &mut DiagnosticSink,
     ) -> CastingPsionicsOutcome {
         let (mut caster_levels, spell_dcs, mut spell_slots, known_limits, prepared_spells) =
-            self.spellcasting(draft, class_levels, stat_mods, diagnostics);
+            diagnostics.record_for(SnapshotDomain::Spellcasting, |diags| {
+                self.spellcasting(draft, class_levels, stat_mods, diags)
+            });
         for loss in draft
             .class_play
             .divine
@@ -414,17 +441,19 @@ impl Engine {
 
     /// Stage 12: Evaluate skill points, feat slots, class interactions, ability pools
     /// (including overspend and non-MULT diagnostics), and languages.
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn evaluate_progression_and_pools(
         &self,
-        draft: &CharacterDraft,
-        effect_state: &EffectState,
-        class_levels: &[ClassLevelSummary],
-        gestalt: Option<&GestaltPlan>,
-        stat_mods: &BTreeMap<String, i32>,
-        total_level: u32,
-        diagnostics: &mut Vec<String>,
+        input: ProgressionAndPoolsInput<'_>,
+        diagnostics: &mut DiagnosticSink,
     ) -> ProgressionAndPoolsOutcome {
+        let ProgressionAndPoolsInput {
+            draft,
+            effect_state,
+            class_levels,
+            gestalt,
+            stat_mods,
+            total_level,
+        } = input;
         let pack_index = self.effect_index();
         let skill_points = if let Some(plan) = gestalt {
             plan.frames
@@ -451,22 +480,27 @@ impl Engine {
             .collect();
         let prohibited_costs: BTreeMap<String, i32> = pack_index.prohibited_costs.clone();
         let ability_lists: BTreeMap<String, Vec<String>> = pack_index.ability_lists.clone();
-        let ability_pools = crate::pools::ability_pools(
-            &self.pack,
-            pack_index,
-            effect_state,
-            draft,
-            feat_slots,
-            diagnostics,
-        );
+        let ability_pools = diagnostics.record_for(SnapshotDomain::General, |diags| {
+            crate::pools::ability_pools(
+                &self.pack,
+                pack_index,
+                effect_state,
+                draft,
+                feat_slots,
+                diags,
+            )
+        });
         let ability_pool_usage =
             crate::pools::ability_pool_usage(&self.pack, draft, &ability_pools);
         for (category_id, usage) in &ability_pool_usage {
             if usage.spent > usage.pool {
-                diagnostics.push(format!(
-                    "ability pool `{}` overspent: spent {} of {}",
-                    category_id, usage.spent, usage.pool
-                ));
+                diagnostics.push(
+                    SnapshotDomain::General,
+                    format!(
+                        "ability pool `{}` overspent: spent {} of {}",
+                        category_id, usage.spent, usage.pool
+                    ),
+                );
             }
             for (ability, count) in &usage.selection_counts {
                 if *count > 1 {
@@ -482,9 +516,10 @@ impl Engine {
                             "rogue_special_ability_~_skill_mastery" | "skill_mastery"
                         );
                     if !multi && !native_repeatable {
-                        diagnostics.push(format!(
-                            "ability `{ability}` selected {count} times without MULT"
-                        ));
+                        diagnostics.push(
+                            SnapshotDomain::General,
+                            format!("ability `{ability}` selected {count} times without MULT"),
+                        );
                     }
                 }
             }
@@ -510,17 +545,19 @@ impl Engine {
 
     /// Stage 13: Collect spell effect summaries, prohibited schools (including native
     /// specialist/Focused Studies checks), and per-track spell access catalogs.
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn collect_spell_effects_and_access(
         &self,
-        draft: &CharacterDraft,
-        effect_state: &EffectState,
-        domain_spells: &BTreeMap<String, Vec<DomainSpell>>,
-        prepared_spells: &BTreeMap<String, u32>,
-        spell_bonuses: &[SpellEffectApplication],
-        caster_levels: &BTreeMap<String, i32>,
-        diagnostics: &mut Vec<String>,
+        input: SpellAccessInput<'_>,
+        diagnostics: &mut DiagnosticSink,
     ) -> SpellAccessOutcome {
+        let SpellAccessInput {
+            draft,
+            effect_state,
+            domain_spells,
+            prepared_spells,
+            spell_bonuses,
+            caster_levels,
+        } = input;
         let mut spell_effects = Vec::new();
         for (domain, spells) in domain_spells {
             for spell in spells {
@@ -554,9 +591,10 @@ impl Engine {
                                 if s.eq_ignore_ascii_case(&school)
                         )
                     }) {
-                        diagnostics.push(format!(
-                            "Focused Studies must add a new prohibited school: {school}"
-                        ));
+                        diagnostics.push(
+                            SnapshotDomain::Spellcasting,
+                            format!("Focused Studies must add a new prohibited school: {school}"),
+                        );
                     } else {
                         prohibited_spells.push(ProhibitedSpell {
                             target: pcgen_core::ProhibitionTarget::School(school),
@@ -565,7 +603,7 @@ impl Engine {
                     }
                 }
             }
-            Err(error) => diagnostics.push(error),
+            Err(error) => diagnostics.push(SnapshotDomain::Spellcasting, error.to_string()),
         }
         let mut spell_access = BTreeMap::new();
         for track in caster_levels
@@ -577,11 +615,14 @@ impl Engine {
             {
                 continue;
             }
-            match self.spell_catalog(draft, track) {
+            match self.spell_catalog_checked(draft, track) {
                 Ok(catalog) => {
                     spell_access.insert(track.clone(), catalog);
                 }
-                Err(error) => diagnostics.push(format!("{track} spell access: {error}")),
+                Err(error) => diagnostics.push(
+                    SnapshotDomain::Spellcasting,
+                    format!("{track} spell access: {error}"),
+                ),
             }
         }
         SpellAccessOutcome {

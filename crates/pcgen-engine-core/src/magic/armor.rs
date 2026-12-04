@@ -86,18 +86,33 @@ pub(super) fn equipment_armor_context(
     Some(context)
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct ArcaneFailureInput<'a> {
+    pub equipment: &'a [pcgen_core::EquipmentDefinition],
+    pub class_id: &'a str,
+    pub track_magic: Option<&'a ClassMagic>,
+    pub levels: &'a [ClassLevelSummary],
+    pub spell: &'a SpellDefinition,
+    pub power: SpellPowerType,
+    pub applied: &'a [SpellRule],
+    pub explicit_armor: Option<&'a ArmorContext>,
+}
+
 pub fn resolve_arcane_failure_percent(
     pack: &CompiledRulePack,
     draft: &CharacterDraft,
-    equipment: &[pcgen_core::EquipmentDefinition],
-    class_id: &str,
-    track_magic: Option<&ClassMagic>,
-    levels: &[ClassLevelSummary],
-    spell: &SpellDefinition,
-    power: SpellPowerType,
-    applied: &[SpellRule],
-    explicit_armor: Option<&ArmorContext>,
+    input: ArcaneFailureInput<'_>,
 ) -> EngineResult<Option<u32>> {
+    let ArcaneFailureInput {
+        equipment,
+        class_id,
+        track_magic,
+        levels,
+        spell,
+        power,
+        applied,
+        explicit_armor,
+    } = input;
     let derived_armor = if draft
         .equipment_modifiers
         .values()

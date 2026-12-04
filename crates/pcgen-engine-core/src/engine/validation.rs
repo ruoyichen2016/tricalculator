@@ -2,25 +2,38 @@
 
 use super::stats::effective_class_levels;
 use super::Engine;
+use crate::derived::DiagnosticSink;
 use crate::draft::CharacterDraft;
 use crate::progression::ProgressSource;
+use crate::snapshot::SnapshotDomain;
 use pcgen_core::{plan_gestalt, DivineTrack, GestaltPolicy, LaneId};
 
 impl Engine {
     /// Validate structural references and Gestalt policy constraints.
     pub fn validate(&self, draft: &CharacterDraft) -> Vec<String> {
-        let mut diagnostics = Vec::new();
+        let mut sink = DiagnosticSink::default();
+        self.validate_into_sink(draft, &mut sink);
+        sink.diagnostics
+    }
+
+    pub(super) fn validate_into_sink(&self, draft: &CharacterDraft, sink: &mut DiagnosticSink) {
         if let Some(race) = self.race(&draft.race_id) {
             if draft.character_type.eq_ignore_ascii_case("PC") {
                 match race.playability {
                     pcgen_core::RacePlayability::NonPlayable => {
-                        diagnostics.push(format!(
-                            "race `{}` is non-playable (`LA: —`) for PC characters",
-                            race.name
-                        ));
+                        sink.push(
+                            SnapshotDomain::CoreStats,
+                            format!(
+                                "race `{}` is non-playable (`LA: —`) for PC characters",
+                                race.name
+                            ),
+                        );
                     }
                     pcgen_core::RacePlayability::CohortOnly => {
-                        diagnostics.push(format!("race `{}` is cohort-only", race.name));
+                        sink.push(
+                            SnapshotDomain::CoreStats,
+                            format!("race `{}` is cohort-only", race.name),
+                        );
                     }
                     pcgen_core::RacePlayability::Playable => {}
                 }
@@ -28,12 +41,15 @@ impl Engine {
         }
         for entry in effective_class_levels(&self.pack, draft) {
             if self.class(&entry.class_id).is_none() {
-                diagnostics.push(format!("unknown class `{}`", entry.class_id));
+                sink.push(
+                    SnapshotDomain::CoreStats,
+                    format!("unknown class `{}`", entry.class_id),
+                );
             }
         }
         if draft.is_gestalt() {
             let state = self.apply_effects(draft);
-            diagnostics.extend(state.diagnostics.clone());
+            sink.merge_effect_state(&state);
             let source = ProgressSource {
                 draft,
                 pack: &self.pack,
@@ -42,27 +58,46 @@ impl Engine {
                 total_level: draft.total_level(),
                 diagnostics: Default::default(),
             };
+            let int_mod = sink
+                .record_for(SnapshotDomain::CoreStats, |diags| {
+                    self.ability_modifiers(&draft.stats, diags)
+                })
+                .get("INT")
+                .copied()
+                .unwrap_or(0);
             let plan = plan_gestalt(
                 &draft.advancement,
                 &source,
-                self.ability_modifiers(&draft.stats, &mut diagnostics)
-                    .get("INT")
-                    .copied()
-                    .unwrap_or(0),
+                int_mod,
                 &GestaltPolicy::default(),
             );
-            diagnostics.extend(source.diagnostics.into_inner());
+            for message in source.diagnostics.into_inner() {
+                sink.push_many(
+                    &[
+                        SnapshotDomain::Combat,
+                        SnapshotDomain::Skills,
+                        SnapshotDomain::General,
+                    ],
+                    message,
+                );
+            }
             for diagnostic in &plan.diagnostics {
                 if diagnostic.code.starts_with("gestalt.prestige_")
                     || diagnostic.code == "gestalt.dual_progression"
                 {
-                    diagnostics.push(diagnostic.message.clone());
+                    sink.push(SnapshotDomain::CoreStats, diagnostic.message.clone());
                 }
             }
         }
-        diagnostics.extend(self.faith_checks(draft));
-        diagnostics.extend(self.variant_checks(draft));
-        diagnostics
+        sink.extend(
+            SnapshotDomain::Psionics,
+            self.divine_mind_patron_diagnostics(draft),
+        );
+        sink.extend(
+            SnapshotDomain::Spellcasting,
+            self.divine_faith_checks(draft),
+        );
+        sink.extend(SnapshotDomain::CoreStats, self.variant_checks(draft));
     }
 
     /// Diagnose variant selections that cannot be applied as written.
@@ -109,11 +144,8 @@ impl Engine {
         diagnostics
     }
 
-    fn faith_checks(&self, draft: &CharacterDraft) -> Vec<String> {
-        let mut diagnostics = self.divine_mind_patron_diagnostics(draft);
-        diagnostics.extend(crate::play_queries::favored_soul::faith_errors(
-            &self.pack, draft,
-        ));
+    fn divine_faith_checks(&self, draft: &CharacterDraft) -> Vec<String> {
+        let mut diagnostics = crate::play_queries::favored_soul::faith_errors(&self.pack, draft);
         for track in &collect_divine_tracks(draft) {
             if let Some(deity) = &track.deity {
                 self.check_deity_faith(draft, track, deity, &mut diagnostics);

@@ -82,7 +82,7 @@ impl VariableProgram {
                 state.unresolved_variables.insert(name);
             }
         }
-        state.diagnostics.extend(diagnostics);
+        state.extend_diagnostics(crate::snapshot::SnapshotDomain::General, diagnostics);
     }
 }
 

@@ -9,6 +9,16 @@ fn base_feat_name(name: &str) -> &str {
     name.split_once(" (").map_or(name, |(base, _)| base)
 }
 
+pub(super) struct PoolFeatAudit<'a> {
+    pub(super) draft: &'a CharacterDraft,
+    pub(super) before: &'a CharacterDraft,
+    pub(super) level: u32,
+    pub(super) event_index: usize,
+    pub(super) name: &'a str,
+    pub(super) pool: &'a str,
+    pub(super) recorded_through: u32,
+}
+
 impl Engine {
     /// Compute cumulative ordinary feat slots available at `level`:
     /// `(total_slots, base_level_slots, bonus_racial_and_flaw_slots)`.
@@ -262,17 +272,16 @@ impl Engine {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn audit_pool_feat(
-        &self,
-        d: &CharacterDraft,
-        before: &CharacterDraft,
-        level: u32,
-        event_index: usize,
-        name: &str,
-        pool: &str,
-        recorded_through: u32,
-    ) -> Vec<RuleDecision> {
+    pub(super) fn audit_pool_feat(&self, input: PoolFeatAudit<'_>) -> Vec<RuleDecision> {
+        let PoolFeatAudit {
+            draft: d,
+            before,
+            level,
+            event_index,
+            name,
+            pool,
+            recorded_through,
+        } = input;
         let mut out = self.feat_acquisition(before, name, level, recorded_through >= level);
         let after = match d.build_at(level, event_index + 1) {
             Ok(a) => a,

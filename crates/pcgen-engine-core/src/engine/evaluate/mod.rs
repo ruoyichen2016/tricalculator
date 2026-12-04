@@ -5,8 +5,8 @@ mod core_stats;
 pub(super) mod typed_bonuses;
 
 use self::combat_and_play::{
-    compute_attack_and_insight_bonuses, CastingPsionicsOutcome, ProgressionAndPoolsOutcome,
-    SpellAccessOutcome,
+    compute_attack_and_insight_bonuses, CastingPsionicsOutcome, ProgressionAndPoolsInput,
+    ProgressionAndPoolsOutcome, SpellAccessInput, SpellAccessOutcome,
 };
 use self::core_stats::{
     CoreStatsContext, EquipmentDefenseContext, FaithAndSpellsContext, PreparedEvaluation,
@@ -19,9 +19,10 @@ use super::creature_traits::CreatureTraitAccumulator;
 use super::stats::grapple_size_modifier_from_rank;
 use super::Engine;
 use crate::bonuses::stacked_components;
+use crate::derived::DiagnosticSink;
 use crate::draft::{CharacterDraft, ClassLevelSummary};
 use crate::effects::{EffectState, TypedBonus};
-use crate::snapshot::{CharacterSnapshot, CompanionSnapshot};
+use crate::snapshot::{CharacterSnapshot, CompanionSnapshot, SnapshotDomain};
 use pcgen_core::GestaltPlan;
 use std::collections::BTreeMap;
 
@@ -48,7 +49,7 @@ struct SnapshotInputs {
     movement: BTreeMap<String, u32>,
     companions: Vec<CompanionSnapshot>,
     spell_access_out: SpellAccessOutcome,
-    diagnostics: Vec<String>,
+    diagnostics: DiagnosticSink,
 }
 
 impl Engine {
@@ -75,15 +76,16 @@ impl Engine {
                 Ok(d) => {
                     self.evaluate_class_spell_save_context(&d, against_spell, elemental_mastery)
                 }
-                Err(error) => CharacterSnapshot {
-                    diagnostics: vec![error],
-                    ..Default::default()
-                },
+                Err(error) => {
+                    let mut snapshot = CharacterSnapshot::default();
+                    snapshot.record_diagnostic(SnapshotDomain::CoreStats, error);
+                    snapshot
+                }
             };
         }
         let freedom_context = self.scout_freedom_context(draft);
         let draft = freedom_context.as_ref().unwrap_or(draft);
-        let mut diagnostics = Vec::new();
+        let mut diagnostics = DiagnosticSink::default();
 
         let prepared = self.prepare_effect_state(draft, &mut diagnostics);
         let mut core = self.resolve_core_stats(
@@ -128,7 +130,7 @@ impl Engine {
             retain_dex_flat_footed,
         );
         let variant_effects = self.collect_variant_effects(draft);
-        diagnostics.extend(self.validate(draft));
+        self.validate_into_sink(draft, &mut diagnostics);
 
         let negative_levels =
             crate::play_queries::necromancy::negative_levels(&draft.class_play, "self");
@@ -170,36 +172,46 @@ impl Engine {
             &mut diagnostics,
         );
         let pools = self.evaluate_progression_and_pools(
-            draft,
-            &prepared.effect_state,
-            &prepared.class_levels,
-            gestalt.as_ref(),
-            &core.stat_mods,
-            core.total_level,
+            ProgressionAndPoolsInput {
+                draft,
+                effect_state: &prepared.effect_state,
+                class_levels: &prepared.class_levels,
+                gestalt: gestalt.as_ref(),
+                stat_mods: &core.stat_mods,
+                total_level: core.total_level,
+            },
             &mut diagnostics,
         );
 
-        let traits = self.creature_traits(draft, &prepared.effect_state, &mut diagnostics);
-        let movement = self.evaluate_movement(
-            draft,
-            &prepared.effect_state,
-            &defense.equipment,
-            &traits.move_clone,
-            &core.stats,
-            &mut diagnostics,
-        );
+        let traits = diagnostics.record_for(SnapshotDomain::Combat, |diags| {
+            self.creature_traits(draft, &prepared.effect_state, diags)
+        });
+        let movement = diagnostics.record_for(SnapshotDomain::Combat, |diags| {
+            self.evaluate_movement(
+                draft,
+                &prepared.effect_state,
+                &defense.equipment,
+                &traits.move_clone,
+                &core.stats,
+                diags,
+            )
+        });
         let mut master_variables = prepared.effect_state.variables.clone();
         if !prepared.effect_state.unresolved_derived.contains("BAB") {
             master_variables.insert("BAB".into(), base_attack_bonus);
         }
-        let companions = self.companions(draft, &master_variables, &mut diagnostics);
+        let companions = diagnostics.record_for(SnapshotDomain::Companions, |diags| {
+            self.companions(draft, &master_variables, diags)
+        });
         let spell_access_out = self.collect_spell_effects_and_access(
-            draft,
-            &prepared.effect_state,
-            &faith_spells.domain_spells,
-            &casting.prepared_spells,
-            &faith_spells.spell_bonuses,
-            &casting.caster_levels,
+            SpellAccessInput {
+                draft,
+                effect_state: &prepared.effect_state,
+                domain_spells: &faith_spells.domain_spells,
+                prepared_spells: &casting.prepared_spells,
+                spell_bonuses: &faith_spells.spell_bonuses,
+                caster_levels: &casting.caster_levels,
+            },
             &mut diagnostics,
         );
 
@@ -261,7 +273,7 @@ impl Engine {
             movement,
             companions,
             spell_access_out,
-            diagnostics,
+            mut diagnostics,
         } = inputs;
 
         let explanations = build_explanations(
@@ -306,6 +318,10 @@ impl Engine {
                 total_level: core.total_level,
             },
         );
+        if non_vancian.truenaming.is_some() {
+            let skill_reasons = diagnostics.domain_messages(SnapshotDomain::Skills).to_vec();
+            diagnostics.extend(SnapshotDomain::NonVancian, skill_reasons);
+        }
         let rule_gaps = self.collect_rule_gaps(draft, &prepared.class_levels);
         let body_immunities = self.collect_body_immunities(draft, &prepared.effect_state);
         let initiative = compute_initiative(
@@ -394,7 +410,8 @@ impl Engine {
             applied_spell_effects: spell_access_out.applied_spell_effects,
             variant_effects,
             explanations,
-            diagnostics,
+            diagnostics: diagnostics.diagnostics,
+            domain_diagnostics: diagnostics.domain_diagnostics,
             variables: prepared.effect_state.variables,
             external_modifiers: prepared.effect_state.external_modifiers,
             active_abilities: prepared.effect_state.active_abilities.into_iter().collect(),

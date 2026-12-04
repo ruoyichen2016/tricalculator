@@ -33,7 +33,7 @@ pub use engine::{lane_summary, Engine};
 pub use progression::{evaluate_class_formula, ClassProgress};
 pub use snapshot::{
     alignment_morality, AbilityPoolUsage, BoundVestigeSnapshot, CharacterSnapshot,
-    ClassInteraction, CompanionSnapshot, IncarnumSnapshot, MartialAdeptSnapshot,
-    MartialTrackSnapshot, PactBindingSnapshot, ShadowMagicSnapshot, SpellEffectApplication,
-    TruenamingSnapshot, TurningMode, TurningSnapshot,
+    ClassInteraction, CompanionSnapshot, DomainValidity, IncarnumSnapshot, MartialAdeptSnapshot,
+    MartialTrackSnapshot, PactBindingSnapshot, ShadowMagicSnapshot, SnapshotDomain,
+    SnapshotValidity, SpellEffectApplication, TruenamingSnapshot, TurningMode, TurningSnapshot,
 };

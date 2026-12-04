@@ -57,7 +57,7 @@ impl Engine {
             .animal_companion
             .as_ref()
             .filter(|_| !draft.class_play.companions.animal_companion_retired)?;
-        match self.animal_companion_growth(draft, selection) {
+        match self.animal_companion_growth_checked(draft, selection) {
             Ok(growth) => {
                 let mut abilities = vec!["Link".into(), "Share Spells".into()];
                 if growth.improved_evasion {
@@ -72,7 +72,9 @@ impl Engine {
                     abilities.push("Multiattack or an extra primary natural attack at -5, depending on the creature profile".into());
                 }
                 Some(CompanionSnapshot {
-                    animal_statistics: match self.animal_companion_statistics(draft, selection) {
+                    animal_statistics: match self
+                        .animal_companion_statistics_checked(draft, selection)
+                    {
                         Ok(statistics) => statistics,
                         Err(error) => {
                             diagnostics.push(format!("Animal companion profile: {error}"));

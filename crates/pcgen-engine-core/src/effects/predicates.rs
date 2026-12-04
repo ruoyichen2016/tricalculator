@@ -132,13 +132,20 @@ pub(super) fn effect_condition_holds(
     match predicate_result(effect.condition.as_ref(), draft, condition_state) {
         Some(value) => value,
         None => {
+            let domain = match &effect.action {
+                pcgen_core::EffectAction::Modify { modifier } => {
+                    crate::snapshot::SnapshotDomain::for_bonus_target(&modifier.target)
+                }
+                pcgen_core::EffectAction::ModifyFormula { target, .. } => {
+                    crate::snapshot::SnapshotDomain::for_bonus_target(target)
+                }
+                _ => crate::snapshot::SnapshotDomain::General,
+            };
             let message = format!(
                 "unresolved condition {:?} at {}",
                 effect.condition, effect.source.source
             );
-            if !state.diagnostics.contains(&message) {
-                state.diagnostics.push(message);
-            }
+            state.push_diagnostic(domain, message);
             false
         }
     }
@@ -374,6 +381,16 @@ fn entity_is_active(state: &EffectState, draft: &CharacterDraft, entity: &Entity
     match entity.entity_type.to_ascii_lowercase().as_str() {
         "race" => normalized(&draft.race_id) == normalized(&entity.key),
         "class" => draft.level_in_class(&entity.key) > 0,
+        "domain" => state.domains.contains(&normalized(&entity.key)),
+        "equipment" => draft
+            .equipment
+            .iter()
+            .any(|item| normalized(item) == normalized(&entity.key)),
+        "equipmod" => draft
+            .equipment_modifiers
+            .values()
+            .flatten()
+            .any(|modifier| normalized(modifier) == normalized(&entity.key)),
         _ => state
             .active_abilities
             .iter()

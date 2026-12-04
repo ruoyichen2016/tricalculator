@@ -6,10 +6,12 @@ mod retrain;
 mod skills;
 mod spells;
 
+use self::feats::PoolFeatAudit;
+use self::retrain::RetrainFeatAudit;
 use crate::{CharacterDraft, Engine};
 use pcgen_core::{build::*, EntityCategory};
 use serde::Serialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct BuildAudit {
@@ -137,6 +139,118 @@ impl Engine {
                     1,
                     history.recorded_through >= 1,
                 ));
+            }
+        }
+        self.audit_domain_requirements(d, history, out);
+        self.audit_equipment_and_modifier_requirements(d, history, out);
+    }
+
+    fn audit_domain_requirements(
+        &self,
+        d: &CharacterDraft,
+        history: &BuildHistory,
+        out: &mut Vec<RuleDecision>,
+    ) {
+        let mut seen_domains = BTreeSet::new();
+        let mut domain_entries: Vec<(&str, u32)> = Vec::new();
+        for frame in &d.advancement {
+            for lane in &frame.lanes {
+                for domain in &lane.domains {
+                    let key = domain.trim().to_ascii_lowercase();
+                    if !key.is_empty() && seen_domains.insert(key) {
+                        domain_entries.push((domain.as_str(), frame.character_level.max(1)));
+                    }
+                }
+            }
+        }
+        for domain in &d.domains {
+            let key = domain.trim().to_ascii_lowercase();
+            if !key.is_empty() && seen_domains.insert(key) {
+                domain_entries.push((domain.as_str(), 1));
+            }
+        }
+        for (domain, domain_level) in domain_entries {
+            if let Some(domain_entity) = self.find_identity_entity(EntityCategory::Domain, domain) {
+                out.extend(self.requirements_at(
+                    d,
+                    domain_entity,
+                    domain_level,
+                    history.recorded_through >= domain_level,
+                ));
+            }
+        }
+    }
+
+    fn audit_equipment_and_modifier_requirements(
+        &self,
+        d: &CharacterDraft,
+        history: &BuildHistory,
+        out: &mut Vec<RuleDecision>,
+    ) {
+        if d.equipment.is_empty() && d.equipment_modifiers.is_empty() {
+            return;
+        }
+        let current_level = d.total_level().max(1);
+        let complete = history.recorded_through >= current_level;
+        // Reconstruct materialized chronological character state, then re-attach
+        // current equipment & modifier selections (`build_at` clears gear so gear
+        // cannot satisfy historical feat/class prerequisites).
+        let mut current = d.materialized().unwrap_or_else(|_| d.clone());
+        current.build_history = None;
+        current.equipment = d.equipment.clone();
+        current.equipment_modifiers = d.equipment_modifiers.clone();
+        current.equipment_base_items = d.equipment_base_items.clone();
+        current.equipment_display_names = d.equipment_display_names.clone();
+        current.equip_slots = d.equip_slots.clone();
+
+        let mut seen_equipment = BTreeSet::new();
+        let mut seen_mods = BTreeSet::new();
+        let mut modifiers_to_check: Vec<String> = Vec::new();
+
+        for item in &d.equipment {
+            let key_lower = item.to_ascii_lowercase();
+            let lookup = d
+                .equipment_display_names
+                .get(&key_lower)
+                .or_else(|| d.equipment_base_items.get(&key_lower))
+                .map(String::as_str)
+                .unwrap_or(item.as_str())
+                .trim();
+            if seen_equipment.insert(lookup.to_ascii_lowercase()) {
+                if let Some(entity) = self
+                    .find_equipment_entity(lookup)
+                    .or_else(|| self.find_equipment_entity(item))
+                {
+                    out.extend(self.requirements_at(&current, entity, current_level, complete));
+                }
+            }
+            if let Some(def) = self.pack().equipment.get(lookup).or_else(|| {
+                self.pack()
+                    .equipment
+                    .iter()
+                    .find(|(k, def)| {
+                        k.eq_ignore_ascii_case(lookup) || def.name.eq_ignore_ascii_case(lookup)
+                    })
+                    .map(|(_, def)| def)
+            }) {
+                for intrinsic_mod in &def.equipment_mods {
+                    if seen_mods.insert(intrinsic_mod.to_ascii_lowercase()) {
+                        modifiers_to_check.push(intrinsic_mod.clone());
+                    }
+                }
+            }
+        }
+        for mods in d.equipment_modifiers.values() {
+            for modifier in mods {
+                if seen_mods.insert(modifier.to_ascii_lowercase()) {
+                    modifiers_to_check.push(modifier.clone());
+                }
+            }
+        }
+
+        for modifier in &modifiers_to_check {
+            if let Some(mod_entity) = self.find_equipmod_entity(modifier) {
+                out.extend(self.requirements_at(&current, mod_entity, current_level, complete));
             }
         }
     }
@@ -325,15 +439,15 @@ impl Engine {
             };
             match &event.action {
                 Acquisition::PoolFeat { name, pool } => {
-                    out.extend(self.audit_pool_feat(
-                        d,
-                        &before,
-                        event.level,
-                        i,
+                    out.extend(self.audit_pool_feat(PoolFeatAudit {
+                        draft: d,
+                        before: &before,
+                        level: event.level,
+                        event_index: i,
                         name,
                         pool,
-                        history.recorded_through,
-                    ));
+                        recorded_through: history.recorded_through,
+                    }));
                 }
                 Acquisition::Feat { name } => out.extend(self.feat_acquisition(
                     &before,
@@ -342,21 +456,30 @@ impl Engine {
                     history.recorded_through >= event.level,
                 )),
                 Acquisition::RetrainFeat { old, new } => {
-                    out.extend(self.audit_retrain_feat(
-                        d,
+                    out.extend(self.audit_retrain_feat(RetrainFeatAudit {
+                        draft: d,
                         history,
-                        &before,
-                        event.level,
-                        i,
+                        before: &before,
+                        level: event.level,
+                        event_index: i,
                         old,
                         new,
-                    ));
+                    }));
                 }
                 Acquisition::Skill { name, ranks } => {
                     out.push(self.audit_skill_rank_cap(&before, event.level, name, *ranks));
                 }
                 Acquisition::Spell { spell } => {
                     out.extend(self.audit_spell_acquisition(d, &before, event.level, i, spell));
+                }
+                Acquisition::CoreSpontaneousSpell { record, .. } => {
+                    out.extend(self.audit_core_spontaneous_spell(
+                        d,
+                        &before,
+                        event.level,
+                        i,
+                        record,
+                    ));
                 }
                 Acquisition::AbilityIncrease { .. } => {
                     let count = history.events[..=i]
@@ -447,7 +570,7 @@ impl Engine {
             0,
             "Coverage",
             DecisionStatus::NotImplemented,
-            "Chronology, per-level skill-point budgets, skill rank caps, class entry, recorded feat prerequisites, ordinary/pool feat slot quotas, spell-list eligibility, modeled spontaneous known-spell quotas and recorded feat retraining dependencies are audited. Unmodeled spontaneous known-spell tables, original-acquisition-time retraining legality, external campaign/regional evidence and unmodeled special feat/skill exceptions remain outside automated certification.",
+            "Chronology, race/template/domain/equipment/equipment-modifier requirements, per-level skill-point budgets, skill rank caps, class entry, recorded feat prerequisites, ordinary/pool feat slot quotas, spell-list eligibility, pack-driven modeled spontaneous known-spell quotas, recorded feat retraining dependencies and original-acquisition-time retraining legality are audited. Unmodeled spontaneous known-spell tables, external campaign/regional evidence, PHB II retraining table approval and unmodeled special feat/skill exceptions remain outside automated certification.",
             None,
         ));
         out.finalize_tags(d.is_gestalt());

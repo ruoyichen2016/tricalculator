@@ -102,30 +102,36 @@ fn ultimate_magus_auto_target(
         .cloned()
 }
 
+struct MultiKindAdvance<'a> {
+    entry_class_id: &'a str,
+    level: u32,
+    kinds: &'a [String],
+    candidates: &'a [String],
+    chosen: &'a [String],
+}
+
 fn apply_multi_kind_advances(
     pack: &CompiledRulePack,
-    entry_class_id: &str,
-    level: u32,
-    kinds: &[String],
-    candidates: &[String],
-    chosen: &[String],
+    advance: &MultiKindAdvance<'_>,
     advanced: &mut BTreeMap<String, u32>,
     diagnostics: &mut Vec<String>,
 ) {
-    for raw_kind in kinds {
+    for raw_kind in advance.kinds {
         let upper = raw_kind.to_ascii_uppercase();
         if upper.contains("PSIONIC") {
             continue;
         }
         let kind = upper.strip_prefix("SPELLCASTER|").unwrap_or(&upper);
-        let slot_candidates: Vec<_> = candidates
+        let slot_candidates: Vec<_> = advance
+            .candidates
             .iter()
             .filter(|cid| {
                 find_class(pack, cid).is_some_and(|target| matches_advance_kind(raw_kind, target))
             })
             .cloned()
             .collect();
-        let slot_chosen: Vec<_> = chosen
+        let slot_chosen: Vec<_> = advance
+            .chosen
             .iter()
             .filter(|c| slot_candidates.iter().any(|id| id.eq_ignore_ascii_case(c)))
             .cloned()
@@ -142,7 +148,8 @@ fn apply_multi_kind_advances(
             *advanced.entry(target).or_default() += 1;
         } else {
             diagnostics.push(format!(
-                "{entry_class_id} level {level} ({kind}): casting advancement needs one eligible target; chosen {chosen:?}, eligible {slot_candidates:?}"
+                "{} level {} ({kind}): casting advancement needs one eligible target; chosen {:?}, eligible {slot_candidates:?}",
+                advance.entry_class_id, advance.level, advance.chosen
             ));
         }
     }
@@ -235,11 +242,13 @@ pub fn casting_levels(
             if kinds.len() > 1 {
                 apply_multi_kind_advances(
                     pack,
-                    &entry.class_id,
-                    *level,
-                    kinds,
-                    &candidates,
-                    &chosen,
+                    &MultiKindAdvance {
+                        entry_class_id: &entry.class_id,
+                        level: *level,
+                        kinds,
+                        candidates: &candidates,
+                        chosen: &chosen,
+                    },
                     &mut advanced,
                     diagnostics,
                 );

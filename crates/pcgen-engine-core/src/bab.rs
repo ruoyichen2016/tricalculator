@@ -216,21 +216,13 @@ fn static_bab_modifiers(
             if effect.condition.is_some() {
                 continue;
             }
-            let target = match &effect.action {
-                pcgen_core::EffectAction::Modify { modifier } => Some(modifier.target.as_str()),
-                pcgen_core::EffectAction::ModifyFormula { target, .. } => Some(target.as_str()),
-                _ => None,
-            };
-            let Some(target) = target else {
+            // Formula modifiers are intentionally deferred in v1.
+            let pcgen_core::EffectAction::Modify { modifier } = &effect.action else {
                 continue;
             };
+            let target = modifier.target.as_str();
             let upper = target.to_ascii_uppercase();
-            let value = match &effect.action {
-                pcgen_core::EffectAction::Modify { modifier } => modifier.value.floor() as i32,
-                // Formula modifiers are intentionally deferred in v1.
-                pcgen_core::EffectAction::ModifyFormula { .. } => continue,
-                _ => unreachable!(),
-            };
+            let value = modifier.value.floor() as i32;
             if upper == "BAB" || upper.contains("BASEAB") {
                 *baseab.entry(target.to_string()).or_insert(0) += value;
             } else if upper.contains("EPICAB") {

@@ -134,7 +134,7 @@ fn apply_native_vision_modes(
     if let Err(error) =
         crate::play_queries::mantle_senses::apply_light_darkness_vision(draft, vision)
     {
-        diagnostics.push(error);
+        diagnostics.push(error.to_string());
     }
     vision.sort();
     vision.dedup();
@@ -167,7 +167,7 @@ fn apply_native_damage_reductions(
             damage_reduction.push(format!("{}/{bypass}", rule.amount));
         }
         Ok(None) => {}
-        Err(error) => diagnostics.push(error),
+        Err(error) => diagnostics.push(error.to_string()),
     }
     // Same-type reductions do not stack: keep the highest per bypass type.
     *damage_reduction = pcgen_core::collapse_damage_reduction(damage_reduction);

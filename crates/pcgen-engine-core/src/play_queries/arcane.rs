@@ -190,7 +190,8 @@ pub mod spellthief {
             &self,
             d: &CharacterDraft,
             base: &pcgen_core::ClassDefinition,
-        ) -> Result<Option<pcgen_core::ClassDefinition>, String> {
+        ) -> crate::EngineResult<Option<pcgen_core::ClassDefinition>> {
+            use crate::EngineError;
             use pcgen_core::spelltheft::SpellthiefSubstitution;
             if !base.id.eq_ignore_ascii_case("Spellthief")
                 || !d
@@ -203,18 +204,24 @@ pub mod spellthief {
                 .iter()
                 .any(|other| other.conflicts_with(SpellthiefSubstitution::Trickster))
             {
-                return Err("Trickster conflicts with an acquired Spellthief substitution".into());
+                return Err(EngineError::rule_failure(
+                    "Trickster conflicts with an acquired Spellthief substitution",
+                ));
             }
             let bard = self
                 .pack()
                 .classes
                 .values()
                 .find(|class| class.id.eq_ignore_ascii_case("Bard"))
-                .ok_or("Trickster requires the native Bard casting progression")?;
+                .ok_or_else(|| {
+                    EngineError::rule_data("Trickster requires the native Bard casting progression")
+                })?;
             if (1..=20).any(|level| {
                 !bard.spell_slots.contains_key(&level) || !bard.spells_known.contains_key(&level)
             }) {
-                return Err("Trickster requires Bard daily and known spell capacities at every class level 1 through 20".into());
+                return Err(EngineError::rule_data(
+                    "Trickster requires Bard daily and known spell capacities at every class level 1 through 20",
+                ));
             }
             let mut projected = base.clone();
             projected.spell_slots = bard.spell_slots.clone();
